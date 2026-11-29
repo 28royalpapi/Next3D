@@ -1431,6 +1431,29 @@ class MergedModelInputDeduplicationTests(unittest.TestCase):
             self.assertEqual(splits["train"], [])
             self.assertEqual(quarantine[0]["retained_record_id"], "test-canonical")
 
+    def test_different_tool_schemas_are_distinct_model_inputs(self):
+        rows = {
+            "train": [{
+                "record_id": "tool-a",
+                "messages": [{"role": "user", "content": "Run a CAD action."}],
+                "tools": [{"name": "create_box", "parameters": {"width": "mm"}}],
+                "images": [],
+            }],
+            "validation": [{
+                "record_id": "tool-b",
+                "messages": [{"role": "user", "content": "Run a CAD action."}],
+                "tools": [{"name": "create_wall", "parameters": {"length": "mm"}}],
+                "images": [],
+            }],
+            "test": [],
+        }
+        splits, quarantine = module.deduplicate_model_input_splits(
+            rows, data_dir=Path("."), quarantine_source="tool-schema-test"
+        )
+        self.assertEqual(len(splits["train"]), 1)
+        self.assertEqual(len(splits["validation"]), 1)
+        self.assertEqual(quarantine, [])
+
 
 if __name__ == "__main__":
     unittest.main()
