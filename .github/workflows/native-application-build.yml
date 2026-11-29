@@ -266,7 +266,7 @@ jobs:
             --census-output ../../artifacts/capability-census \
             --nextcad-commit 00cb280454069966a2fb0a8e7dc184c46e7b38b3 \
             --nextbim-commit a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b \
-            --timeout-seconds 900
+            --timeout-seconds 300
 
       - name: Capture the real NextCAD interface
         if: runner.os == 'Linux'
