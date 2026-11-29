@@ -22,12 +22,11 @@ TRAINING = Path(__file__).resolve().parent
 
 
 def extract_analytic_corpus_archive(archive_path: Path, destination: Path) -> Path:
-    """Safely extract a flat, audited NextAI corpus bundle for a GPU run."""
+    """Safely extract a complete audited NextAI corpus, including relative image assets."""
     archive_path = archive_path.resolve()
     if not archive_path.is_file():
         raise FileNotFoundError(f"Training data archive not found: {archive_path}")
     required = {"train.jsonl", "validation.jsonl", "test.jsonl", "manifest.json", "corpus_audit.json"}
-    allowed = required | {"milestone-summary.json"}
     destination = destination.resolve()
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
@@ -37,6 +36,7 @@ def extract_analytic_corpus_archive(archive_path: Path, destination: Path) -> Pa
         )
 
     extracted: set[str] = set()
+    total_uncompressed = 0
     try:
         with zipfile.ZipFile(archive_path) as archive:
             for item in archive.infolist():
@@ -44,24 +44,38 @@ def extract_analytic_corpus_archive(archive_path: Path, destination: Path) -> Pa
                     continue
                 relative = PurePosixPath(item.filename)
                 mode = item.external_attr >> 16
+                parts = relative.parts
+                safe_assets_path = len(parts) >= 2 and parts[0] == "assets"
+                safe_root_file = (
+                    len(parts) == 1
+                    and relative.name not in {"", ".", ".."}
+                    and relative.suffix.lower() in {".jsonl", ".json", ".md", ".txt"}
+                )
                 if (
                     relative.is_absolute()
-                    or len(relative.parts) != 1
-                    or ".." in relative.parts
-                    or relative.name not in allowed
+                    or not parts
+                    or "\\" in item.filename
+                    or ":" in parts[0]
+                    or any(part in {"", ".", ".."} or part.startswith(".") for part in parts)
+                    or not (safe_root_file or safe_assets_path)
                     or stat.S_ISLNK(mode)
                 ):
                     raise ValueError(f"Unsafe or unexpected training archive entry: {item.filename!r}")
-                if relative.name in extracted:
-                    raise ValueError(f"Duplicate training archive entry: {relative.name}")
+                key = relative.as_posix()
+                if key in extracted:
+                    raise ValueError(f"Duplicate training archive entry: {key}")
                 if item.file_size < 0 or item.file_size > 3_000_000_000:
-                    raise ValueError(f"Training archive entry has an unsupported size: {relative.name}")
-                target = destination / relative.name
+                    raise ValueError(f"Training archive entry has an unsupported size: {key}")
+                total_uncompressed += item.file_size
+                if total_uncompressed > 10_000_000_000:
+                    raise ValueError("Training archive exceeds the 10 GB uncompressed safety limit.")
+                target = destination.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(item, "r") as source, target.open("xb") as output:
                     copyfileobj(source, output)
                 if target.stat().st_size != item.file_size:
-                    raise ValueError(f"Extracted training archive size mismatch: {relative.name}")
-                extracted.add(relative.name)
+                    raise ValueError(f"Extracted training archive size mismatch: {key}")
+                extracted.add(key)
     except zipfile.BadZipFile as exc:
         raise ValueError(f"Training data archive is not a valid ZIP: {archive_path}") from exc
 
@@ -75,7 +89,6 @@ def extract_analytic_corpus_archive(archive_path: Path, destination: Path) -> Pa
         if (destination / split).stat().st_size <= 0:
             raise ValueError(f"Training data archive contains an empty split: {split}")
     return destination
-
 
 def execute(command: list[str], log_path: Path, env: dict[str, str]) -> None:
     """Stream a subprocess into the console and a persistent run log."""
