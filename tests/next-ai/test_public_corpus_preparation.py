@@ -1340,6 +1340,36 @@ class DesignExecutionCurriculumTests(unittest.TestCase):
         self.assertTrue(all(step["args"]["object_name"] == "B01Beam" for step in response["plan"]))
         self.assertIn("will not create a duplicate", response["message"].lower())
 
+    def test_text_only_duplicate_is_quarantined_without_cross_split_relabeling(self):
+        identical = {
+            "record_id": "bim-training-copy", "source": "Dietmar2020/ifc-bim-alpaca-124k",
+            "system": "NextAI BIM system", "prompt": "Explain IFC wall layers.",
+            "completion": "Use ordered material layers.", "images": [],
+        }
+        validation = {**identical, "record_id": "bim-validation-canonical"}
+        splits, quarantine = module.deduplicate_text_only_splits(
+            {"train": [identical], "validation": [validation], "test": []},
+            quarantine_source="IFC BIM source",
+        )
+        self.assertEqual(splits["train"], [])
+        self.assertEqual(len(splits["validation"]), 1)
+        self.assertEqual(len(quarantine), 1)
+        self.assertEqual(quarantine[0]["record_id"], "bim-training-copy")
+        self.assertEqual(quarantine[0]["retained_record_id"], "bim-validation-canonical")
+        self.assertEqual(quarantine[0]["retained_split"], "validation")
+        self.assertEqual(quarantine[0]["reason"], "exact_normalized_text_model_input_duplicate")
+
+    def test_same_text_with_distinct_images_is_not_deduplicated(self):
+        rows = {
+            "train": [{"record_id": "cad-a", "system": "S", "prompt": "P", "completion": "C", "images": ["a.png"]}],
+            "validation": [{"record_id": "cad-b", "system": "S", "prompt": "P", "completion": "C", "images": ["b.png"]}],
+            "test": [],
+        }
+        splits, quarantine = module.deduplicate_text_only_splits(rows, quarantine_source="CAD source")
+        self.assertEqual(len(splits["train"]), 1)
+        self.assertEqual(len(splits["validation"]), 1)
+        self.assertEqual(quarantine, [])
+
 
 if __name__ == "__main__":
     unittest.main()

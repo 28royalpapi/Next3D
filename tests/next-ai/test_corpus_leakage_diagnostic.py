@@ -64,10 +64,10 @@ class CorpusLeakageDiagnosticTests(unittest.TestCase):
                     ],
                     "images": [image],
                 }
-                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\\n", encoding="utf-8")
+                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
             (root / "test.jsonl").write_text(json.dumps({
                 "record_id": "r3", "messages": [{"role": "user", "content": "Another."}], "images": []
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             report = diagnose(root)
             self.assertEqual(report["summary"]["cross_split_exact_text_groups"], 1)
             self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 0)
@@ -86,8 +86,8 @@ class CorpusLeakageDiagnosticTests(unittest.TestCase):
                     ],
                     "images": [image],
                 }
-                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\\n", encoding="utf-8")
-            (root / "test.jsonl").write_text(json.dumps({"record_id": "r3", "prompt": "test"}) + "\\n", encoding="utf-8")
+                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+            (root / "test.jsonl").write_text(json.dumps({"record_id": "r3", "prompt": "test"}) + "\n", encoding="utf-8")
             report = diagnose(root)
             self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 1)
 
