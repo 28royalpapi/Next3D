@@ -58,7 +58,7 @@ class TrainingArchiveExtractionTests(unittest.TestCase):
             entries = self._required_entries()
             entries["corpus_audit.json"] = json.dumps({"status": "FAIL", "train_text_tokens": 123}).encode()
             self._write_archive(archive, entries)
-            with self.assertRaisesRegex(ValueError, "PASS Qwen-tokenizer audit"):
+            with self.assertRaisesRegex(ValueError, "passing Qwen-tokenizer audit"):
                 runner.extract_analytic_corpus_archive(archive, root / "out")
 
 
