@@ -25,6 +25,8 @@ on:
       - "tests/next-ai/test_expanded_engineering_cases.py"
       - "scripts/collect_nextcad_native_splits.py"
       - "scripts/collect_nextbim_native_splits.py"
+      - "scripts/run_nextcad_capability_census.py"
+      - "training/nextai/discover_nextcad_runtime.FCMacro"
       - "training/nextai/NATIVE_OPERATION_FINISH_LINE_GATE.md"
       - "training/nextai/COMPLETE_NATIVE_CAPABILITY_STANDARD.md"
       - "tests/next-ai/test_public_corpus_preparation.py"
