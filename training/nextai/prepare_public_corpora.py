@@ -307,39 +307,47 @@ def make_bim_record(row: dict[str, Any], record_id: str) -> dict[str, Any] | Non
 
 
 
-def _record_model_text_digest(row: dict[str, Any]) -> str:
-    """Fingerprint the exact text-only supervised input/target, not row metadata."""
-    text = "\\n".join(
-        part for part in (
-            str(row.get("system") or ""),
-            str(row.get("prompt") or ""),
-            str(row.get("completion") or ""),
-        ) if part
-    )
-    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
-def deduplicate_text_only_splits(
+def deduplicate_model_input_splits(
     splits: dict[str, list[dict[str, Any]]],
     *,
+    data_dir: Path,
     quarantine_source: str,
 ) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
-    """Keep one exact text-only model input; retain held-out copies before train.
+    """Deduplicate exact model inputs using text, tool schemas and image bytes.
 
-    Duplicate rows are never silently discarded: each is recorded with its
-    original split, record ID, content fingerprint, and retained canonical row.
-    Records with images are left untouched because different images are distinct
-    model inputs even when the accompanying text is the same.
+    Held-out test copies take precedence, then validation, then training. Every
+    excluded copy is recorded in quarantine with its provenance and retained
+    canonical record. Different image contents remain distinct visual examples.
+    Missing image references fail closed instead of hiding incomplete assets.
     """
+    from audit_nextai_corpus import model_input_hash, render_record_text
+
     result = {split: [] for split in ("train", "validation", "test")}
     seen: dict[str, tuple[str, str]] = {}
     quarantine: list[dict[str, Any]] = []
     for split in ("test", "validation", "train"):
         for row in splits.get(split, []):
-            if row.get("images"):
-                result[split].append(row)
-                continue
-            digest = _record_model_text_digest(row)
+            text, tool_schema = render_record_text(row)
+            image_hashes: list[str] = []
+            for image_ref in row.get("images") or []:
+                candidate = Path(str(image_ref))
+                if not candidate.is_absolute():
+                    candidate = data_dir / candidate
+                if not candidate.is_file():
+                    raise FileNotFoundError(
+                        f"Cannot deduplicate model input with missing image for "
+                        f"{row.get('record_id')}: {candidate}"
+                    )
+                image_hashes.append(_file_sha256(candidate))
+            digest = model_input_hash(text, image_hashes, tool_schema)
             record_id = str(row.get("record_id") or "")
             previous = seen.get(digest)
             if previous:
@@ -349,7 +357,8 @@ def deduplicate_text_only_splits(
                     "split": split,
                     "record_id": record_id,
                     "model_input_sha256": digest,
-                    "reason": "exact_normalized_text_model_input_duplicate",
+                    "image_sha256": image_hashes,
+                    "reason": "exact_normalized_model_input_duplicate",
                     "retained_split": retained_split,
                     "retained_record_id": retained_id,
                 })
@@ -3993,8 +4002,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             record["source_record_index"] = index
             counts[f"bim_{split}_accepted"] += 1
             bim_source_splits[split].append(record)
-    bim_source_splits, bim_duplicate_rows = deduplicate_text_only_splits(
-        bim_source_splits, quarantine_source=BIM_DATASET
+    bim_source_splits, bim_duplicate_rows = deduplicate_model_input_splits(
+        bim_source_splits, data_dir=out, quarantine_source=BIM_DATASET
     )
     quarantine.extend(bim_duplicate_rows)
     counts["bim_duplicate_model_input_rows_quarantined"] = len(bim_duplicate_rows)
@@ -4097,8 +4106,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     master_curriculum_splits, synthetic_splits = separate_master_curriculum_splits(synthetic_splits)
     master_curriculum_coverage = summarize_master_curriculum_splits(master_curriculum_splits)
     scaled_curriculum_splits, synthetic_splits = separate_scaled_curriculum_splits(synthetic_splits)
-    synthetic_splits, synthetic_duplicate_rows = deduplicate_text_only_splits(
-        synthetic_splits, quarantine_source="Next3D original synthetic curriculum"
+    synthetic_splits, synthetic_duplicate_rows = deduplicate_model_input_splits(
+        synthetic_splits, data_dir=out, quarantine_source="Next3D original synthetic curriculum"
     )
     quarantine.extend(synthetic_duplicate_rows)
     counts["synthetic_duplicate_model_input_rows_quarantined"] = len(synthetic_duplicate_rows)
@@ -4193,6 +4202,52 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     train += skill_splits["train"] + capability_splits["train"]
     validation_rows += skill_splits["validation"] + capability_splits["validation"]
     test_rows += skill_splits["test"] + capability_splits["test"]
+
+    # Protect the full analytic curriculum, the 100k authored practical
+    # curriculum, local skills/capability lessons and real native traces.
+    protected_rows = [
+        *analytic_splits["train"], *analytic_splits["validation"], *analytic_splits["test"],
+        *master_curriculum_splits["train"], *master_curriculum_splits["validation"], *master_curriculum_splits["test"],
+        *scaled_curriculum_splits["train"], *scaled_curriculum_splits["validation"], *scaled_curriculum_splits["test"],
+        *skill_splits["train"], *skill_splits["validation"], *skill_splits["test"],
+        *capability_splits["train"], *capability_splits["validation"], *capability_splits["test"],
+        *native_splits["train"], *native_splits["validation"], *native_splits["test"],
+    ]
+    protected_ids = {str(row.get("record_id") or "") for row in protected_rows}
+    protected_ids.discard("")
+    final_split_rows = {
+        "train": train,
+        "validation": validation_rows,
+        "test": test_rows,
+    }
+    final_split_rows, merged_duplicate_rows = deduplicate_model_input_splits(
+        final_split_rows,
+        data_dir=out,
+        quarantine_source="Merged NextAI training corpus",
+    )
+    quarantine.extend(merged_duplicate_rows)
+    counts["merged_duplicate_model_inputs_quarantined"] = len(merged_duplicate_rows)
+    surviving_ids = {
+        str(row.get("record_id") or "")
+        for rows in final_split_rows.values()
+        for row in rows
+    }
+    missing_protected = sorted(protected_ids - surviving_ids)
+    if missing_protected:
+        raise ValueError(
+            "Exact duplicate removal would reduce a protected analytic/first-party/native curriculum. "
+            "Generate distinct source examples before training: " + json.dumps(missing_protected[:20])
+        )
+    train = final_split_rows["train"]
+    validation_rows = final_split_rows["validation"]
+    test_rows = final_split_rows["test"]
+    for split, rows in final_split_rows.items():
+        actual_analytic = Counter(
+            row.get("case_family") for row in rows
+            if row.get("source") == analytic_manifest["source"] and row.get("case_family")
+        )
+        if dict(actual_analytic) != expected_analytic_split_counts[split]:
+            raise ValueError(f"Final duplicate audit changed the {split} analytic family counts.")
     random.Random(args.seed + 1).shuffle(validation_rows)
     random.Random(args.seed + 2).shuffle(test_rows)
     random.Random(args.seed + 3).shuffle(train)

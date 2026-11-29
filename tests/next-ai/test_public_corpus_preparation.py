@@ -1371,5 +1371,58 @@ class DesignExecutionCurriculumTests(unittest.TestCase):
         self.assertEqual(quarantine, [])
 
 
+class MergedModelInputDeduplicationTests(unittest.TestCase):
+    def test_text_only_duplicates_retain_heldout_record_and_quarantine_train_copy(self):
+        rows = {
+            "train": [{
+                "record_id": "train-copy", "source": "source-a",
+                "system": "S", "prompt": "P", "completion": "C", "images": [],
+            }],
+            "validation": [],
+            "test": [{
+                "record_id": "test-canonical", "source": "source-b",
+                "system": "S", "prompt": "P", "completion": "C", "images": [],
+            }],
+        }
+        splits, quarantine = module.deduplicate_model_input_splits(
+            rows, data_dir=Path("."), quarantine_source="test-source"
+        )
+        self.assertEqual(len(splits["test"]), 1)
+        self.assertEqual(splits["train"], [])
+        self.assertEqual(quarantine[0]["retained_record_id"], "test-canonical")
+
+    def test_same_text_with_different_image_bytes_remains_two_records(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "a.png").write_bytes(b"image-A")
+            (root / "b.png").write_bytes(b"image-B")
+            rows = {
+                "train": [{"record_id": "a", "system": "S", "prompt": "P", "completion": "C", "images": ["a.png"]}],
+                "validation": [{"record_id": "b", "system": "S", "prompt": "P", "completion": "C", "images": ["b.png"]}],
+                "test": [],
+            }
+            splits, quarantine = module.deduplicate_model_input_splits(rows, data_dir=root, quarantine_source="CAD")
+            self.assertEqual(len(splits["train"]), 1)
+            self.assertEqual(len(splits["validation"]), 1)
+            self.assertEqual(quarantine, [])
+
+    def test_same_text_and_image_content_are_quarantined_across_splits(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "train.png").write_bytes(b"same-image")
+            (root / "test.png").write_bytes(b"same-image")
+            rows = {
+                "train": [{"record_id": "train-copy", "system": "S", "prompt": "P", "completion": "C", "images": ["train.png"]}],
+                "validation": [],
+                "test": [{"record_id": "test-canonical", "system": "S", "prompt": "P", "completion": "C", "images": ["test.png"]}],
+            }
+            splits, quarantine = module.deduplicate_model_input_splits(rows, data_dir=root, quarantine_source="CAD")
+            self.assertEqual(len(splits["test"]), 1)
+            self.assertEqual(splits["train"], [])
+            self.assertEqual(quarantine[0]["retained_record_id"], "test-canonical")
+
+
 if __name__ == "__main__":
     unittest.main()

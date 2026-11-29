@@ -56,7 +56,7 @@ def diagnose(data_dir: Path) -> dict[str, Any]:
                 if not isinstance(row, dict):
                     raise ValueError(f"{path}:{line_number} is not a JSON object")
                 count += 1
-                text, _schema = render_record_text(row)
+                text, schema = render_record_text(row)
                 image_fingerprints = _image_fingerprints(row, data_dir)
                 metadata = {
                     "split": split,
@@ -69,7 +69,7 @@ def diagnose(data_dir: Path) -> dict[str, Any]:
                     "image_fingerprints": image_fingerprints,
                 }
                 text_groups[_digest(text)].append(metadata)
-                model_input_groups[model_input_hash(text, image_fingerprints)].append(metadata)
+                model_input_groups[model_input_hash(text, image_fingerprints, schema)].append(metadata)
                 for key in ("record_id", "split_group", "source_group_sha256"):
                     value = metadata[key]
                     if value:

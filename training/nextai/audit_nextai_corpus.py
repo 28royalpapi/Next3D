@@ -79,10 +79,15 @@ def _content_hash(text: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def model_input_hash(text: str, image_digests: list[str] | tuple[str, ...] = ()) -> str:
-    """Hash the complete supervised input, including ordered image contents."""
+def model_input_hash(
+    text: str,
+    image_digests: list[str] | tuple[str, ...] = (),
+    tool_schema: str = "",
+) -> str:
+    """Hash text, tool schema and ordered image contents as one model input."""
     payload = json.dumps({
         "text": " ".join(text.split()),
+        "tool_schema": " ".join(tool_schema.split()),
         "images": list(image_digests),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
