@@ -79,6 +79,23 @@ def _content_hash(text: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
+def model_input_hash(text: str, image_digests: list[str] | tuple[str, ...] = ()) -> str:
+    """Hash the complete supervised input, including ordered image contents."""
+    payload = json.dumps({
+        "text": " ".join(text.split()),
+        "images": list(image_digests),
+    }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _percentile(values: list[int], q: float) -> float:
     if not values:
         return 0.0
@@ -109,7 +126,7 @@ def audit_corpus(
     license_counts: Counter = Counter()
     evidence_counts: Counter = Counter()
     global_record_ids: dict[str, str] = {}
-    global_text_hashes: dict[str, str] = {}
+    global_model_input_hashes: dict[str, str] = {}
     image_total = 0
     image_bytes_total = 0
 
@@ -169,19 +186,6 @@ def audit_corpus(
                 schema_token_total += schema_tokens
                 token_lengths.append(tokens)
 
-                digest = _content_hash(text)
-                previous_split = global_text_hashes.get(digest)
-                if previous_split and previous_split != split:
-                    exact_hash_locations[digest].update({previous_split, split})
-                elif previous_split == split:
-                    duplicate_text_records.append({
-                        "sha256": digest,
-                        "split": split,
-                        "record_id": record_id or f"{split}:{line_number}",
-                    })
-                else:
-                    global_text_hashes[digest] = split
-
                 domain = str(row.get("domain") or "unknown")
                 source = str(row.get("source") or "unspecified")
                 license_name = str(row.get("license") or "unspecified")
@@ -197,6 +201,7 @@ def audit_corpus(
                 images = row.get("images") or []
                 if not isinstance(images, list):
                     raise ValueError(f"{path}:{line_number} images must be a JSON array")
+                image_digests: list[str] = []
                 for image_path in images:
                     if not isinstance(image_path, str) or not image_path.strip():
                         raise ValueError(f"{path}:{line_number} contains an empty or non-string image path")
@@ -211,10 +216,25 @@ def audit_corpus(
                             "record_id": record_id or f"{split}:{line_number}",
                             "image": str(image_path),
                         })
+                        image_digests.append("missing:" + str(image_path))
                     else:
                         size = candidate.stat().st_size
                         split_image_bytes += size
                         image_bytes_total += size
+                        image_digests.append(_file_sha256(candidate))
+
+                digest = model_input_hash(text, image_digests)
+                previous_split = global_model_input_hashes.get(digest)
+                if previous_split and previous_split != split:
+                    exact_hash_locations[digest].update({previous_split, split})
+                elif previous_split == split:
+                    duplicate_text_records.append({
+                        "sha256": digest,
+                        "split": split,
+                        "record_id": record_id or f"{split}:{line_number}",
+                    })
+                else:
+                    global_model_input_hashes[digest] = split
 
         split_summaries[split] = {
             "records": record_count,
@@ -253,10 +273,10 @@ def audit_corpus(
     if leakage:
         raise ValueError("Cross-split source identity leakage detected: " + json.dumps(leakage[:12], ensure_ascii=False))
     if content_leakage:
-        raise ValueError("Exact normalized text duplicates cross splits: " + json.dumps(content_leakage[:12], ensure_ascii=False))
+        raise ValueError("Exact normalized model-input duplicates cross splits: " + json.dumps(content_leakage[:12], ensure_ascii=False))
     if duplicate_text_records:
         raise ValueError(
-            "Exact normalized text duplicates within a split would inflate training exposure: "
+            "Exact normalized model-input duplicates within a split would inflate training exposure: "
             + json.dumps(duplicate_text_records[:12], ensure_ascii=False)
         )
     if duplicate_ids:
@@ -284,7 +304,9 @@ def audit_corpus(
         "image_bytes_total": image_bytes_total,
         "missing_image_files": missing_images,
         "cross_split_identity_leakage": 0,
+        "cross_split_exact_model_input_leakage": 0,
         "cross_split_exact_text_leakage": 0,
+        "duplicate_model_input_records_within_split": 0,
         "duplicate_text_records_within_split": 0,
         "duplicate_record_ids": 0,
         "license_record_counts": dict(sorted(license_counts.items())),

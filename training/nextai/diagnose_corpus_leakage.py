@@ -13,24 +13,34 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from audit_nextai_corpus import SPLITS, render_record_text
+from audit_nextai_corpus import SPLITS, model_input_hash, render_record_text
 
 
 def _digest(value: str) -> str:
     return hashlib.sha256(" ".join(value.split()).encode("utf-8")).hexdigest()
 
 
-def _image_fingerprint(row: dict[str, Any]) -> str:
-    images = row.get("images") or []
-    if not images:
-        return ""
-    return hashlib.sha256(
-        json.dumps(images, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+def _image_fingerprints(row: dict[str, Any], data_dir: Path) -> list[str]:
+    """Hash actual ordered image bytes, not filenames or asset paths."""
+    fingerprints: list[str] = []
+    for image_path in row.get("images") or []:
+        candidate = Path(str(image_path))
+        if not candidate.is_absolute():
+            candidate = data_dir / candidate
+        if not candidate.is_file():
+            fingerprints.append("missing:" + str(image_path))
+            continue
+        digest = hashlib.sha256()
+        with candidate.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        fingerprints.append(digest.hexdigest())
+    return fingerprints
 
 
 def diagnose(data_dir: Path) -> dict[str, Any]:
     text_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    model_input_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     identity_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     split_counts: dict[str, int] = {}
     for split in SPLITS:
@@ -47,6 +57,7 @@ def diagnose(data_dir: Path) -> dict[str, Any]:
                     raise ValueError(f"{path}:{line_number} is not a JSON object")
                 count += 1
                 text, _schema = render_record_text(row)
+                image_fingerprints = _image_fingerprints(row, data_dir)
                 metadata = {
                     "split": split,
                     "line": line_number,
@@ -55,9 +66,10 @@ def diagnose(data_dir: Path) -> dict[str, Any]:
                     "source": str(row.get("source") or "unspecified"),
                     "split_group": str(row.get("split_group") or ""),
                     "source_group_sha256": str(row.get("source_group_sha256") or ""),
-                    "image_fingerprint": _image_fingerprint(row),
+                    "image_fingerprints": image_fingerprints,
                 }
                 text_groups[_digest(text)].append(metadata)
+                model_input_groups[model_input_hash(text, image_fingerprints)].append(metadata)
                 for key in ("record_id", "split_group", "source_group_sha256"):
                     value = metadata[key]
                     if value:
@@ -78,28 +90,36 @@ def diagnose(data_dir: Path) -> dict[str, Any]:
             })
         return sorted(output, key=lambda item: (-len(item["splits"]), -item["record_count"], item["fingerprint"]))
 
-    exact = summarize(text_groups, cross_only=True)
+    exact_text = summarize(text_groups, cross_only=True)
+    exact_model_inputs = summarize(model_input_groups, cross_only=True)
     identities = summarize(identity_groups, cross_only=True)
-    within = summarize(text_groups, cross_only=False)
-    within = [item for item in within if len(item["splits"]) == 1]
+    within_text = summarize(text_groups, cross_only=False)
+    within_text = [item for item in within_text if len(item["splits"]) == 1]
+    within_model_inputs = summarize(model_input_groups, cross_only=False)
+    within_model_inputs = [item for item in within_model_inputs if len(item["splits"]) == 1]
     return {
         "schema_version": "nextai.corpus-leakage-diagnostic.v1",
         "read_only": True,
         "split_counts": split_counts,
-        "cross_split_exact_text_groups": exact,
+        "cross_split_exact_text_groups": exact_text,
+        "cross_split_exact_model_input_groups": exact_model_inputs,
         "cross_split_identity_groups": identities,
-        "within_split_duplicate_text_groups": within,
+        "within_split_duplicate_text_groups": within_text,
+        "within_split_duplicate_model_input_groups": within_model_inputs,
         "summary": {
-            "cross_split_exact_text_groups": len(exact),
+            "cross_split_exact_text_groups": len(exact_text),
+            "cross_split_exact_model_input_groups": len(exact_model_inputs),
             "cross_split_identity_groups": len(identities),
-            "within_split_duplicate_text_groups": len(within),
-            "records_in_cross_split_text_groups": sum(x["record_count"] for x in exact),
+            "within_split_duplicate_text_groups": len(within_text),
+            "within_split_duplicate_model_input_groups": len(within_model_inputs),
+            "records_in_cross_split_text_groups": sum(x["record_count"] for x in exact_text),
+            "records_in_cross_split_model_input_groups": sum(x["record_count"] for x in exact_model_inputs),
             "records_in_cross_split_identity_groups": sum(x["record_count"] for x in identities),
         },
         "note": (
-            "This report identifies candidate leakage but does not repair it. "
-            "Image fingerprints are recorded because identical text with different images "
-            "may represent distinct visual supervision."
+            "Text-only duplicates are exact model-input duplicates. The model-input audit also "
+            "includes ordered image-byte fingerprints, so identical prompts paired with different "
+            "images remain distinct visual supervision."
         ),
     }
 

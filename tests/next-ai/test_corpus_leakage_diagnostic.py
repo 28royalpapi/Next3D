@@ -45,9 +45,51 @@ class CorpusLeakageDiagnosticTests(unittest.TestCase):
                 path.write_text(original[split] + "\n", encoding="utf-8")
             report = diagnose(root)
             self.assertEqual(report["summary"]["cross_split_exact_text_groups"], 1)
+            self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 1)
             self.assertEqual(report["summary"]["cross_split_identity_groups"], 1)
             for split in rows:
                 self.assertEqual((root / f"{split}.jsonl").read_text().strip(), original[split])
+
+    def test_same_text_with_different_image_bytes_is_not_duplicate_model_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "a.png").write_bytes(b"image A")
+            (root / "b.png").write_bytes(b"image B")
+            for split, rid, image in (("train", "r1", "a.png"), ("validation", "r2", "b.png")):
+                row = {
+                    "record_id": rid, "domain": "cad_visual", "source": "cad-source",
+                    "messages": [
+                        {"role": "user", "content": "Describe this component."},
+                        {"role": "assistant", "content": "A bracket."},
+                    ],
+                    "images": [image],
+                }
+                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\\n", encoding="utf-8")
+            (root / "test.jsonl").write_text(json.dumps({
+                "record_id": "r3", "messages": [{"role": "user", "content": "Another."}], "images": []
+            }) + "\\n", encoding="utf-8")
+            report = diagnose(root)
+            self.assertEqual(report["summary"]["cross_split_exact_text_groups"], 1)
+            self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 0)
+
+    def test_same_image_bytes_with_different_paths_remains_same_model_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "a.png").write_bytes(b"same image payload")
+            (root / "b.png").write_bytes(b"same image payload")
+            for split, rid, image in (("train", "r1", "a.png"), ("validation", "r2", "b.png")):
+                row = {
+                    "record_id": rid,
+                    "messages": [
+                        {"role": "user", "content": "Describe this component."},
+                        {"role": "assistant", "content": "A bracket."},
+                    ],
+                    "images": [image],
+                }
+                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\\n", encoding="utf-8")
+            (root / "test.jsonl").write_text(json.dumps({"record_id": "r3", "prompt": "test"}) + "\\n", encoding="utf-8")
+            report = diagnose(root)
+            self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 1)
 
 
 if __name__ == "__main__":
