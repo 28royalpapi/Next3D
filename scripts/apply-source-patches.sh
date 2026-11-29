@@ -31,7 +31,7 @@ require_submodule() {
 
 if [[ "$MODE" == "both" || "$MODE" == "nextcad" ]]; then
   echo "Preparing pinned NextCAD source only (plus its required nested dependencies)."
-  git -C "$ROOT" submodule update --init upstream/FreeCAD
+  git -C "$ROOT" submodule update --init --depth 1 --jobs 8 upstream/FreeCAD
   require_submodule "$FREECAD" "FreeCAD"
   actual_freecad="$(git -C "$FREECAD" rev-parse HEAD)"
   [[ "$actual_freecad" == "$EXPECTED_FREECAD" ]] || {
@@ -40,7 +40,7 @@ if [[ "$MODE" == "both" || "$MODE" == "nextcad" ]]; then
   }
 
   # FreeCAD needs its exact nested dependency gitlinks for a native build.
-  git -C "$FREECAD" submodule update --init --recursive
+  git -C "$FREECAD" submodule update --init --recursive --depth 1 --jobs 8
 
   if ! grep -q 'NextAIWorkspace' "$FREECAD/src/Gui/MainWindow.cpp"; then
     git -C "$FREECAD" apply "$ROOT/patches/nextcad.patch"
@@ -52,7 +52,7 @@ fi
 
 if [[ "$MODE" == "both" || "$MODE" == "nextbim" ]]; then
   echo "Preparing pinned Next BIM source only."
-  git -C "$ROOT" submodule update --init upstream/BIMCraft
+  git -C "$ROOT" submodule update --init --depth 1 --jobs 8 upstream/BIMCraft
   require_submodule "$BIMCRAFT" "BIMCraft"
   actual_bimcraft="$(git -C "$BIMCRAFT" rev-parse HEAD)"
   [[ "$actual_bimcraft" == "$EXPECTED_BIMCRAFT" ]] || {
