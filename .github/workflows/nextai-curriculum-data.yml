@@ -28,6 +28,10 @@ on:
       - "tests/next-ai/test_capability_census.py"
       - "docs/next-ai/catalogs/**"
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/**"
+  workflow_run:
+    workflows: ["Native application builds"]
+    types: [completed]
+    branches: [nextai-deep-training]
   workflow_dispatch:
     inputs:
       native_run_id:
@@ -45,6 +49,9 @@ concurrency:
 
 jobs:
   build-and-audit:
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
+      (github.event_name != 'push' || !contains(github.event.head_commit.message, '[run-native-build]'))
     name: Build and audit the real NextAI curriculum
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -52,7 +59,7 @@ jobs:
       - name: Checkout pinned project curriculum
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           submodules: false
           fetch-depth: 1
 
@@ -73,7 +80,7 @@ jobs:
         id: native_census
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_RUN_ID: ${{ inputs.native_run_id }}
+          REQUESTED_RUN_ID: ${{ inputs.native_run_id || github.event.workflow_run.id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -261,7 +268,22 @@ jobs:
             --tokenizer Qwen/Qwen3.5-0.8B \
             --output "$RUNNER_TEMP/nextai-corpus/corpus_audit.json"
 
-      - name: Publish the curriculum audit profile and tokenizer report (no raw dataset upload)
+      - name: Diagnose merged-corpus leakage using provenance metadata only
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/nextai-corpus"
+          if [[ -s "$root/train.jsonl" && -s "$root/validation.jsonl" && -s "$root/test.jsonl" ]]; then
+            python training/nextai/diagnose_corpus_leakage.py \
+              --data-dir "$root" \
+              --output "$root/leakage_diagnostic.json"
+          else
+            echo "Leakage diagnostic unavailable: one or more merged splits were not materialized." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish the curriculum audit profile, tokenizer report and safe leakage diagnostic
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nextai-curriculum-profile
@@ -271,5 +293,6 @@ jobs:
             ${{ runner.temp }}/nextai-capability-census/capability-census.json
             ${{ runner.temp }}/nextai-capability-census/capability-census-report.md
             ${{ runner.temp }}/nextai-corpus/corpus_audit.json
-          if-no-files-found: error
+            ${{ runner.temp }}/nextai-corpus/leakage_diagnostic.json
+          if-no-files-found: warn
           retention-days: 3
