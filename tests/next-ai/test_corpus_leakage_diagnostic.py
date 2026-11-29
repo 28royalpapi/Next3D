@@ -91,6 +91,27 @@ class CorpusLeakageDiagnosticTests(unittest.TestCase):
             report = diagnose(root)
             self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 1)
 
+    def test_different_tool_schemas_do_not_create_a_false_duplicate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for split, rid, tool in (
+                ("train", "r1", {"name": "create_box", "parameters": {"width": "mm"}}),
+                ("validation", "r2", {"name": "create_wall", "parameters": {"length": "mm"}}),
+            ):
+                row = {
+                    "record_id": rid,
+                    "messages": [{"role": "user", "content": "Run a CAD action."}],
+                    "tools": [tool],
+                    "images": [],
+                }
+                (root / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+            (root / "test.jsonl").write_text(
+                json.dumps({"record_id": "r3", "prompt": "held-out"}) + "\n",
+                encoding="utf-8",
+            )
+            report = diagnose(root)
+            self.assertEqual(report["summary"]["cross_split_exact_model_input_groups"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

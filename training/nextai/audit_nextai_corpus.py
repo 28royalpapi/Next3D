@@ -228,7 +228,7 @@ def audit_corpus(
                         image_bytes_total += size
                         image_digests.append(_file_sha256(candidate))
 
-                digest = model_input_hash(text, image_digests)
+                digest = model_input_hash(text, image_digests, schema)
                 previous_split = global_model_input_hashes.get(digest)
                 if previous_split and previous_split != split:
                     exact_hash_locations[digest].update({previous_split, split})
