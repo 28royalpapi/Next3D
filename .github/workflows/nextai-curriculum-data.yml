@@ -28,10 +28,6 @@ on:
       - "tests/next-ai/test_capability_census.py"
       - "docs/next-ai/catalogs/**"
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/**"
-  workflow_run:
-    workflows: ["Native application builds"]
-    types: [completed]
-    branches: [nextai-deep-training]
   workflow_dispatch:
     inputs:
       native_run_id:
@@ -59,7 +55,7 @@ jobs:
       - name: Checkout pinned project curriculum
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           submodules: false
           fetch-depth: 1
 
@@ -80,19 +76,49 @@ jobs:
         id: native_census
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_RUN_ID: ${{ inputs.native_run_id || github.event.workflow_run.id }}
+          REQUESTED_RUN_ID: ${{ inputs.native_run_id }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/native-evidence"
           run_id="$REQUESTED_RUN_ID"
-          if [[ -z "$run_id" ]]; then
-            run_id="$(gh run list \
-              --workflow .github/workflows/native-application-build.yml \
-              --branch "$GITHUB_REF_NAME" --limit 30 \
-              --json databaseId,status,conclusion \
-              --jq '[.[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "failure"))][0].databaseId // ""')"
+          if [[ -n "$run_id" ]]; then
+            echo "Using explicitly requested native run $run_id."
+          else
+            # The native build may still be running when this workflow is queued.
+            # Select the latest non-skipped run on this branch and wait for it;
+            # never fall back to an older completed run while a newer one runs.
+            found_run=false
+            for attempt in $(seq 1 700); do
+              latest="$(gh run list \
+                --workflow .github/workflows/native-application-build.yml \
+                --branch "$GITHUB_REF_NAME" --limit 30 \
+                --json databaseId,status,conclusion \
+                --jq '[.[] | select(.status == "queued" or .status == "in_progress" or (.status == "completed" and .conclusion != "skipped"))][0] // {}')"
+              run_id="$(jq -r '.databaseId // ""' <<< "$latest")"
+              status="$(jq -r '.status // ""' <<< "$latest")"
+              conclusion="$(jq -r '.conclusion // ""' <<< "$latest")"
+              if [[ -z "$run_id" ]]; then
+                echo "No native application build run found for $GITHUB_REF_NAME." >&2
+                exit 1
+              fi
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "Native application run $run_id completed with $conclusion." >&2
+                  exit 1
+                fi
+                found_run=true
+                break
+              fi
+              echo "Native application run $run_id is $status (poll $attempt/700); waiting for matching evidence."
+              sleep 30
+            done
+            if [[ "$found_run" != true ]]; then
+              echo "Timed out waiting for a successful native application build." >&2
+              exit 1
+            fi
           fi
+          echo "NATIVE_APPLICATION_RUN_ID=$run_id" >> "$GITHUB_STEP_SUMMARY"
           runtime_report=""
           nextcad_native_dir=""
           nextbim_native_dir=""
@@ -147,9 +173,12 @@ jobs:
           echo "runtime_report=$runtime_report" >> "$GITHUB_OUTPUT"
           echo "nextcad_native_dir=$nextcad_native_dir" >> "$GITHUB_OUTPUT"
           echo "nextbim_native_dir=$nextbim_native_dir" >> "$GITHUB_OUTPUT"
-          [[ -n "$runtime_report" ]] && echo "NEXTCAD_RUNTIME_CENSUS=AVAILABLE" >> "$GITHUB_STEP_SUMMARY" || echo "NEXTCAD_RUNTIME_CENSUS=NOT CAPTURED; source-only coverage is incomplete." >> "$GITHUB_STEP_SUMMARY"
-          [[ -n "$nextcad_native_dir" ]] && echo "NEXTCAD_NATIVE_SPLITS=VALIDATED" >> "$GITHUB_STEP_SUMMARY" || echo "NEXTCAD_NATIVE_SPLITS=NOT AVAILABLE OR NOT VALIDATED" >> "$GITHUB_STEP_SUMMARY"
-          [[ -n "$nextbim_native_dir" ]] && echo "NEXTBIM_NATIVE_SPLITS=VALIDATED" >> "$GITHUB_STEP_SUMMARY" || echo "NEXTBIM_NATIVE_SPLITS=NOT AVAILABLE OR NOT VALIDATED" >> "$GITHUB_STEP_SUMMARY"
+          [[ -n "$runtime_report" ]] || { echo "Live NextCAD runtime command/API census is mandatory; refusing an incomplete final corpus." >&2; exit 1; }
+          [[ -n "$nextcad_native_dir" ]] || { echo "Validated NextCAD train/validation/test native traces are mandatory." >&2; exit 1; }
+          [[ -n "$nextbim_native_dir" ]] || { echo "Validated Next BIM train/validation/test native traces are mandatory." >&2; exit 1; }
+          echo "NEXTCAD_RUNTIME_CENSUS=AVAILABLE" >> "$GITHUB_STEP_SUMMARY"
+          echo "NEXTCAD_NATIVE_SPLITS=VALIDATED" >> "$GITHUB_STEP_SUMMARY"
+          echo "NEXTBIM_NATIVE_SPLITS=VALIDATED" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build the pinned native capability census
         shell: bash
@@ -162,6 +191,7 @@ jobs:
             --nextcad-source-index docs/next-ai/catalogs/NEXTCAD_WORKBENCH_SOURCE_INDEX.v1.json
             --expected-nextcad-commit 00cb280454069966a2fb0a8e7dc184c46e7b38b3
             --expected-nextbim-commit a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b
+            --require-nextcad-runtime
             --output-dir "$RUNNER_TEMP/nextai-capability-census"
           )
           if [[ -n "$RUNTIME_REPORT" ]]; then
