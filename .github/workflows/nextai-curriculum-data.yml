@@ -49,9 +49,7 @@ concurrency:
 
 jobs:
   build-and-audit:
-    if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
-      (github.event_name != 'push' || !contains(github.event.head_commit.message, '[run-native-build]'))
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: Build and audit the real NextAI curriculum
     runs-on: ubuntu-24.04
     timeout-minutes: 360
