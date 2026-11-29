@@ -32,6 +32,7 @@ report = {
     "application_version": ".".join(str(item) for item in App.Version()),
     "checks": {},
     "results": [],
+    "measurements": {},
 }
 
 def require(condition, message):
