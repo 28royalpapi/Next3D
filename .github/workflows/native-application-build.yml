@@ -1,4 +1,5 @@
 name: Native application builds
+# Explicit final gate invocation uses the [run-native-build] commit marker.
 
 on:
   push:
