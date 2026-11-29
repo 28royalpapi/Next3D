@@ -1347,8 +1347,9 @@ class DesignExecutionCurriculumTests(unittest.TestCase):
             "completion": "Use ordered material layers.", "images": [],
         }
         validation = {**identical, "record_id": "bim-validation-canonical"}
-        splits, quarantine = module.deduplicate_text_only_splits(
+        splits, quarantine = module.deduplicate_model_input_splits(
             {"train": [identical], "validation": [validation], "test": []},
+            data_dir=Path("."),
             quarantine_source="IFC BIM source",
         )
         self.assertEqual(splits["train"], [])
@@ -1357,18 +1358,25 @@ class DesignExecutionCurriculumTests(unittest.TestCase):
         self.assertEqual(quarantine[0]["record_id"], "bim-training-copy")
         self.assertEqual(quarantine[0]["retained_record_id"], "bim-validation-canonical")
         self.assertEqual(quarantine[0]["retained_split"], "validation")
-        self.assertEqual(quarantine[0]["reason"], "exact_normalized_text_model_input_duplicate")
+        self.assertEqual(quarantine[0]["reason"], "exact_normalized_model_input_duplicate")
 
     def test_same_text_with_distinct_images_is_not_deduplicated(self):
-        rows = {
-            "train": [{"record_id": "cad-a", "system": "S", "prompt": "P", "completion": "C", "images": ["a.png"]}],
-            "validation": [{"record_id": "cad-b", "system": "S", "prompt": "P", "completion": "C", "images": ["b.png"]}],
-            "test": [],
-        }
-        splits, quarantine = module.deduplicate_text_only_splits(rows, quarantine_source="CAD source")
-        self.assertEqual(len(splits["train"]), 1)
-        self.assertEqual(len(splits["validation"]), 1)
-        self.assertEqual(quarantine, [])
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "a.png").write_bytes(b"visual A")
+            (root / "b.png").write_bytes(b"visual B")
+            rows = {
+                "train": [{"record_id": "cad-a", "system": "S", "prompt": "P", "completion": "C", "images": ["a.png"]}],
+                "validation": [{"record_id": "cad-b", "system": "S", "prompt": "P", "completion": "C", "images": ["b.png"]}],
+                "test": [],
+            }
+            splits, quarantine = module.deduplicate_model_input_splits(
+                rows, data_dir=root, quarantine_source="CAD source"
+            )
+            self.assertEqual(len(splits["train"]), 1)
+            self.assertEqual(len(splits["validation"]), 1)
+            self.assertEqual(quarantine, [])
 
 
 class MergedModelInputDeduplicationTests(unittest.TestCase):
