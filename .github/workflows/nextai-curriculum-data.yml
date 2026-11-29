@@ -7,6 +7,10 @@ on:
       - ".github/workflows/nextai-curriculum-data.yml"
       - "training/nextai/capability_census.py"
       - "training/nextai/prepare_public_corpora.py"
+      - "training/nextai/run_large_scale_training.py"
+      - "training/nextai/NextAI_Qwen35_Engineering_Student.ipynb"
+      - "tests/next-ai/test_training_archive.py"
+      - "tests/next-ai/test_training_notebook_contract.py"
       - "training/nextai/train_nextai.py"
       - "training/nextai/audit_nextai_corpus.py"
       - "training/nextai/build_capability_curriculum.py"
@@ -71,6 +75,8 @@ jobs:
         run: |
           python -m unittest discover -s tests/next-ai -p 'test_public_corpus_preparation.py' -v
           python -m unittest discover -s tests/next-ai -p 'test_corpus_leakage_diagnostic.py' -v
+          python -m unittest discover -s tests/next-ai -p 'test_training_archive.py' -v
+          python -m unittest discover -s tests/next-ai -p 'test_training_notebook_contract.py' -v
 
       - name: Find validated native capability and execution artifacts, when available
         id: native_census
@@ -297,6 +303,58 @@ jobs:
             --data-dir "$RUNNER_TEMP/nextai-corpus" \
             --tokenizer Qwen/Qwen3.5-0.8B \
             --output "$RUNNER_TEMP/nextai-corpus/corpus_audit.json"
+
+      - name: Package the audited corpus and referenced image assets for Colab
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "nextai-corpus"
+          archive_path = Path(os.environ["RUNNER_TEMP"]) / "nextai-audited-training-corpus.zip"
+          required = ("train.jsonl", "validation.jsonl", "test.jsonl", "manifest.json", "corpus_audit.json")
+          missing = [name for name in required if not (root / name).is_file()]
+          if missing:
+              raise SystemExit("Cannot package incomplete corpus: " + ", ".join(missing))
+          audit = json.loads((root / "corpus_audit.json").read_text(encoding="utf-8"))
+          if audit.get("status") != "PASS":
+              raise SystemExit("Refusing to package without a passing Qwen tokenizer audit.")
+          written = 0
+          with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_symlink():
+                      raise SystemExit(f"Refusing symlink: {p}")
+                  if p.is_file():
+                      name = p.relative_to(root).as_posix()
+                      if name.startswith("../") or "\\" in name:
+                          raise SystemExit(f"Unsafe archive path: {name}")
+                      z.write(p, name)
+                      written += 1
+          with zipfile.ZipFile(archive_path) as z:
+              if z.testzip():
+                  raise SystemExit("ZIP integrity verification failed.")
+              if not set(required).issubset(set(z.namelist())):
+                  raise SystemExit("ZIP missing required corpus files.")
+          h = hashlib.sha256()
+          with archive_path.open("rb") as f:
+              for block in iter(lambda: f.read(1024 * 1024), b""):
+                  h.update(block)
+          size = archive_path.stat().st_size
+          digest = h.hexdigest()
+          print(json.dumps({"files": written, "bytes": size, "sha256": digest}, indent=2))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(f"\n- Audited training archive size: {size:,} bytes\n- SHA-256: `{digest}`\n")
+          PY
+
+      - name: Publish the audited training corpus for the Colab pilot
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-audited-training-corpus
+          path: ${{ runner.temp }}/nextai-audited-training-corpus.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
 
       - name: Diagnose merged-corpus leakage using provenance metadata only
         if: always()
