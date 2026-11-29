@@ -1510,3 +1510,20 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeNextCADAcceptanceReportContractTests(unittest.TestCase):
+    def test_measurements_container_is_initialized_before_native_macro_writes_metrics(self):
+        """Guard the report-schema regression that interrupted all-split collection."""
+        from pathlib import Path
+
+        macro = (
+            Path(__file__).resolve().parents[2]
+            / "training" / "nextai" / "verify_nextcad_ai_native.FCMacro"
+        )
+        source = macro.read_text(encoding="utf-8")
+        report_start = source.index("report = {")
+        report_end = source.index("\n}\n", report_start)
+        report_header = source[report_start:report_end]
+        self.assertIn('"measurements": {},', report_header)
+        self.assertIn('report["measurements"]["boolean_volume_roundtrip"]', source)
