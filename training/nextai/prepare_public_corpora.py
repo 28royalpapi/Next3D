@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import itertools
 import json
 import math
@@ -302,6 +303,61 @@ def make_bim_record(row: dict[str, Any], record_id: str) -> dict[str, Any] | Non
         "source_score": score,
         "source_metadata": metadata,
     }
+
+
+
+
+def _record_model_text_digest(row: dict[str, Any]) -> str:
+    """Fingerprint the exact text-only supervised input/target, not row metadata."""
+    text = "\\n".join(
+        part for part in (
+            str(row.get("system") or ""),
+            str(row.get("prompt") or ""),
+            str(row.get("completion") or ""),
+        ) if part
+    )
+    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()
+
+
+def deduplicate_text_only_splits(
+    splits: dict[str, list[dict[str, Any]]],
+    *,
+    quarantine_source: str,
+) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
+    """Keep one exact text-only model input; retain held-out copies before train.
+
+    Duplicate rows are never silently discarded: each is recorded with its
+    original split, record ID, content fingerprint, and retained canonical row.
+    Records with images are left untouched because different images are distinct
+    model inputs even when the accompanying text is the same.
+    """
+    result = {split: [] for split in ("train", "validation", "test")}
+    seen: dict[str, tuple[str, str]] = {}
+    quarantine: list[dict[str, Any]] = []
+    for split in ("test", "validation", "train"):
+        for row in splits.get(split, []):
+            if row.get("images"):
+                result[split].append(row)
+                continue
+            digest = _record_model_text_digest(row)
+            record_id = str(row.get("record_id") or "")
+            previous = seen.get(digest)
+            if previous:
+                retained_split, retained_id = previous
+                quarantine.append({
+                    "source": str(row.get("source") or quarantine_source),
+                    "split": split,
+                    "record_id": record_id,
+                    "model_input_sha256": digest,
+                    "reason": "exact_normalized_text_model_input_duplicate",
+                    "retained_split": retained_split,
+                    "retained_record_id": retained_id,
+                })
+                continue
+            seen[digest] = (split, record_id)
+            row.setdefault("source_group_sha256", digest)
+            result[split].append(row)
+    return result, quarantine
 
 
 def make_bim_qa_record(row: dict[str, Any], record_id: str, split: str) -> dict[str, Any] | None:
@@ -3924,17 +3980,26 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     "reason": str(exc),
                 })
 
-    for split, maximum in (("train", args.max_bim_train), ("validation", args.max_bim_validation)):
+    bim_source_splits = {"train": [], "validation": [], "test": []}
+    # Validation is admitted first so exact repeats are retained in the held-out
+    # split and their training copies are explicitly quarantined, never moved.
+    for split, maximum in (("validation", args.max_bim_validation), ("train", args.max_bim_train)):
         for index, row in enumerate(load_stream(BIM_DATASET, split, maximum, args.seed)):
             record = make_bim_record(row, f"bim-{split}-{index}")
             if record is None:
                 counts[f"bim_{split}_rejected"] += 1
                 continue
+            record["source_split"] = split
+            record["source_record_index"] = index
             counts[f"bim_{split}_accepted"] += 1
-            if split == "train":
-                groups["bim_ifc_knowledge"].append(record)
-            else:
-                validation.append(record)
+            bim_source_splits[split].append(record)
+    bim_source_splits, bim_duplicate_rows = deduplicate_text_only_splits(
+        bim_source_splits, quarantine_source=BIM_DATASET
+    )
+    quarantine.extend(bim_duplicate_rows)
+    counts["bim_duplicate_model_input_rows_quarantined"] = len(bim_duplicate_rows)
+    groups["bim_ifc_knowledge"].extend(bim_source_splits["train"])
+    validation.extend(bim_source_splits["validation"])
 
     for index, row in enumerate(load_stream(BIM_QA_DATASET, "train", args.max_ifcqa_train, args.seed)):
         record = make_bim_qa_record(row, f"ifc-qa-train-{index}", "train")
@@ -4032,6 +4097,11 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     master_curriculum_splits, synthetic_splits = separate_master_curriculum_splits(synthetic_splits)
     master_curriculum_coverage = summarize_master_curriculum_splits(master_curriculum_splits)
     scaled_curriculum_splits, synthetic_splits = separate_scaled_curriculum_splits(synthetic_splits)
+    synthetic_splits, synthetic_duplicate_rows = deduplicate_text_only_splits(
+        synthetic_splits, quarantine_source="Next3D original synthetic curriculum"
+    )
+    quarantine.extend(synthetic_duplicate_rows)
+    counts["synthetic_duplicate_model_input_rows_quarantined"] = len(synthetic_duplicate_rows)
     scaled_expansion_rows = [
         *scaled_curriculum_splits["train"],
         *scaled_curriculum_splits["validation"],
