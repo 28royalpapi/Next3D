@@ -1,4 +1,5 @@
 name: Build NextAI curriculum corpus
+# Final release-gate push also requests the matching native build via [run-native-build].
 
 on:
   push:
