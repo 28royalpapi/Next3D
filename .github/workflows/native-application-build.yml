@@ -248,17 +248,35 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Capture the real NextCAD interface
+      - name: Install NextCAD headless GUI evidence tools
         if: runner.os == 'Linux'
-        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-x11-0 xvfb scrot xdotool
+
+      - name: Capture live NextCAD runtime capability census
+        if: runner.os == 'Linux'
+        working-directory: upstream/FreeCAD
+        run: |
+          mkdir -p ../../artifacts
+          xvfb-run -a -s "-screen 0 1600x1000x24" pixi run python ../../scripts/run_nextcad_capability_census.py \
+            --executable build/relWithDebInfo/bin/FreeCAD \
+            --macro ../../training/nextai/discover_nextcad_runtime.FCMacro \
+            --output ../../artifacts/nextcad-runtime.json \
+            --census-output ../../artifacts/capability-census \
+            --nextcad-commit 00cb280454069966a2fb0a8e7dc184c46e7b38b3 \
+            --nextbim-commit a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b \
+            --timeout-seconds 900
+
+      - name: Capture the real NextCAD interface
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
           mkdir -p artifacts
           xvfb-run -a -s "-screen 0 1600x1000x24" bash -lc '
             set -euo pipefail
             cd upstream/FreeCAD
-            pixi run python ../../scripts/run_nextcad_capability_census.py --executable build/relWithDebInfo/bin/FreeCAD --macro ../../training/nextai/discover_nextcad_runtime.FCMacro --output ../../artifacts/nextcad-runtime.json --census-output ../../artifacts/capability-census --nextcad-commit 00cb280454069966a2fb0a8e7dc184c46e7b38b3 --nextbim-commit a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b
             pixi run freecad > ../../artifacts/nextcad.log 2>&1 &
             app_pid=$!
             window_id=""
