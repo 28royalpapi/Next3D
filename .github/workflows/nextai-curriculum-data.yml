@@ -8,7 +8,6 @@ on:
       - "training/nextai/capability_census.py"
       - "training/nextai/prepare_public_corpora.py"
       - "training/nextai/run_large_scale_training.py"
-      - "training/nextai/NextAI_Qwen35_Engineering_Student.ipynb"
       - "tests/next-ai/test_training_archive.py"
       - "tests/next-ai/test_training_notebook_contract.py"
       - "training/nextai/train_nextai.py"
