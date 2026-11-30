@@ -151,14 +151,16 @@ class RuntimeMacroSafetyTests(unittest.TestCase):
     def test_runtime_macro_uses_native_discovery_and_never_runs_commands(self):
         source = (ROOT / "training/nextai/discover_nextcad_runtime.FCMacro").read_text(encoding="utf-8")
         self.assertIn("Gui.listCommands()", source)
-        self.assertIn("Gui.Command.get(command_id)", source)
         self.assertIn("Gui.listWorkbenches()", source)
-        self.assertIn("getToolbarItems()", source)
         self.assertIn("python_api_modules", source)
         self.assertIn("sys.modules", source)
-        self.assertIn('read_member(active_workbench, "name")', source)
-        self.assertIn("toolbar_workbenches", source)
-        self.assertIn("menu_command_mapping", source)
+        self.assertIn("registered_without_activation", source)
+        self.assertIn("progress(\"macro_started\")", source)
+        # Native C++ command/workbench object dereferencing was removed because
+        # the previous live metadata census crashed the headless GUI process.
+        self.assertNotIn("Gui.Command.get(", source)
+        self.assertNotIn("Gui.getWorkbench(", source)
+        self.assertNotIn("getToolbarItems(", source)
         self.assertNotIn("Gui.runCommand(", source)
         self.assertNotIn("App.newDocument(", source)
         self.assertNotIn("doc.save(", source)
