@@ -113,7 +113,7 @@ def build(output_dir: Path) -> dict[str, Any]:
         if count != expected:
             raise ValueError(f"{split}.jsonl read-back count mismatch: {count} != {expected}")
     readback = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if readback["total_examples_including_v2_baseline"] != 100_000:
+    if readback["total_examples_including_current_master_baseline"] != 100_000:
         raise ValueError("Manifest read-back total is not 100,000")
     return readback
 
