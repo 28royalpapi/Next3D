@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate a scenario-diverse, split-safe 100k NextAI practical curriculum.
 
-The existing 620 authored v2 examples are retained. This module adds enough
+The current 980 authored v3 master-curriculum examples are retained. This module adds enough
 new L0 scenario blueprints to bring each of the five practical collections to
 20,000 records. It does not generate native execution evidence or engineering
 approvals. The 250k closed-form calculation corpus remains separate.
@@ -517,7 +517,7 @@ def _build_completion(spec: dict[str, Any], scenario: dict[str, Any]) -> dict[st
 
 
 def make_scaled_curriculum_expansion() -> list[dict[str, Any]]:
-    """Return the 99,380 new rows needed to bring every collection to 20,000."""
+    """Return the 99,020 new rows needed to bring every collection to 20,000."""
     baseline = make_master_project_curriculum()
     subject_targets = _subject_target_counts()
     baseline_per_subject = Counter(row["curriculum_subject_id"] for row in baseline)
@@ -583,7 +583,7 @@ def make_scaled_curriculum_expansion() -> list[dict[str, Any]]:
             pools[collection].append(row)
 
     # Split each collection as a unit so the complete practical curriculum is
-    # exactly 80/10/10 after adding the original v2 rows.
+    # exactly 80/10/10 after adding the current v3 master-curriculum rows.
     baseline_by_collection_split = Counter(
         (row["curriculum_collection"], row["curriculum_split"]) for row in baseline
     )
@@ -764,7 +764,7 @@ def summarize_scaled_curriculum(
         "version": VERSION,
         "target_per_collection": TARGET_PER_COLLECTION,
         "collection_count": len(COLLECTIONS),
-        "total_examples_including_v2_baseline": len(all_rows),
+        "total_examples_including_v2_baseline": len(all_rows),  # Legacy compatibility key.\n        "total_examples_including_current_master_baseline": len(all_rows),\n        "master_baseline_version": "nextai-master-curriculum-v3",\n        "master_baseline_records": len(baseline),
         "new_expansion_examples": len(expansion_rows),
         "by_collection": actual,
         "by_split": actual_splits,
