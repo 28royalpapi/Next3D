@@ -4122,7 +4122,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     )
     for split_name, count in scaled_curriculum_coverage["by_split"].items():
         counts[f"practical_curriculum_{split_name}"] = count
-    counts["practical_curriculum_total"] = scaled_curriculum_coverage["total_examples_including_v2_baseline"]
+    counts["practical_curriculum_total"] = scaled_curriculum_coverage["total_examples_including_current_master_baseline"]
     counts["practical_curriculum_expansion_records"] = scaled_curriculum_coverage["new_expansion_examples"]
     for split_name, count in master_curriculum_coverage["by_split"].items():
         counts[f"master_curriculum_{split_name}"] = count
@@ -4195,7 +4195,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     train += master_curriculum_splits["train"]
     validation_rows += master_curriculum_splits["validation"]
     test_rows += master_curriculum_splits["test"]
-    # Keep all 99,380 scale-expansion rows outside public/mixed sampler caps.
+    # Keep all 99,020 scale-expansion rows outside public/mixed sampler caps.
     train += scaled_curriculum_splits["train"]
     validation_rows += scaled_curriculum_splits["validation"]
     test_rows += scaled_curriculum_splits["test"]
@@ -4295,8 +4295,8 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             {"repo": "Swiss Dwellings v3.0.0", "doi": "10.5281/zenodo.7788422", "license": "CC-BY-4.0", "attribution": "Standfest et al., Archilyse AG", "purpose": "Image-grounded architectural floor-plan geometry, room typology and shared-boundary relationships; optional training-only corpus"},
             {"repo": "optional IFC model corpus", "license": "manifest-declared", "purpose": "Parsed IFC2x3/IFC4 model hierarchy, element classes, safe properties, materials and relationships; no original GlobalIds or free-text personal metadata"},
             {"repo": "Next3D original synthetic curriculum", "license": "project-authored", "purpose": "2D drafting, parametric sketches, 3D modeling, documentation, multi-turn CAD/BIM design intake, BIM concepts and construction workflows"},
-            {"repo": "Next3D master project/operator curriculum v2", "license": "project-authored", "purpose": "620 L0 baseline examples across NextCAD, Next BIM, engineering disciplines, integrated projects and operator behaviour; retained outside mixed sampling caps."},
-            {"repo": "Next3D scaled practical curriculum v1", "license": "project-authored", "purpose": "99,380 additional L0 scenarios, bringing each of five practical collections to exactly 20,000 examples (100,000 total including the v2 baseline). Each scenario varies project context, objective, operation, starting state, constraint, input quality, affected input/reference and deliverable. Retained outside mixed sampling caps; not native execution evidence."},
+            {"repo": "Next3D master project/operator curriculum v3", "license": "project-authored", "purpose": "980 L0 authored baseline examples across NextCAD, Next BIM, engineering disciplines, integrated projects and operator behaviour; retained outside mixed sampling caps."},
+            {"repo": "Next3D scaled practical curriculum v1", "license": "project-authored", "purpose": "99,020 additional L0 scenarios, bringing each of five practical collections to exactly 20,000 examples (100,000 total including the 980-example v3 master baseline). Each scenario varies project context, objective, operation, starting state, constraint, input quality, affected input/reference and deliverable. Retained outside mixed sampling caps; not native execution evidence."},
             {"repo": "Next3D local engineering skill packs", "license": "project-authored", "purpose": "Section-level engineering and native-workbench knowledge lessons from the local NextAI skill library; L0 authored knowledge, not native execution traces"},
         ],
         "source_counts": dict(counts),
@@ -4343,7 +4343,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     + master_curriculum_coverage["total"]
                 ),
                 "historical_pre_scale_subtotal": True,
-                "scope_note": "Historical pre-scale subtotal only: 250k analytic + 620 master baseline. The 620 are already included in scaled_practical_curriculum; do not add this historical field to the current combined total.",
+                "scope_note": "Historical pre-scale subtotal only: 250k analytic + 980-example v3 master baseline. The 980 baseline rows are already included in scaled_practical_curriculum; do not add this historical field to the current combined total.",
             },
             "combined_analytic_plus_practical_curriculum": {
                 "train": counts.get("analytic_engineering_train", 0) + scaled_curriculum_coverage["by_split"]["train"],
@@ -4353,9 +4353,9 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                     counts.get("analytic_engineering_train", 0)
                     + counts.get("analytic_engineering_validation", 0)
                     + counts.get("analytic_engineering_test", 0)
-                    + scaled_curriculum_coverage["total_examples_including_v2_baseline"]
+                    + scaled_curriculum_coverage["total_examples_including_current_master_baseline"]
                 ),
-                "scope_note": "Current non-overlapping subtotal: the exact 250k analytic corpus plus the 100k practical curriculum; the 100k practical total already contains the original 620 master baseline. Excludes other public sources, local skill packs, capability metadata and native trace artifacts.",
+                "scope_note": "Current non-overlapping subtotal: the exact 250k analytic corpus plus the 100k practical curriculum; the 100k practical total already contains the current 980-example v3 master baseline. Excludes other public sources, local skill packs, capability metadata and native trace artifacts.",
             },
         },
         "native_execution_trace_records": {
@@ -4383,7 +4383,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             "BuildEng source validation is a publisher-described dataset claim; its examples remain L0 authored reasoning and are not NextCAD/Next BIM execution or professional design approval.",
             "BuildEng has only one published train split; internal validation/test partitions are generated deterministically from normalized category and user-request fingerprints, not published benchmark splits.",
             "Original analytic engineering cases are generated by closed-form formula functions with governing equations, inputs, units and assumptions. They are educational L0 examples, not code-compliant designs or native CAD/BIM traces.",
-            "The practical curriculum subtotal includes the 620 master baseline exactly once; use combined_analytic_plus_practical_curriculum for the current non-overlapping analytic-plus-practical count.",
+            "The practical curriculum subtotal includes the 980-example v3 master baseline exactly once; use combined_analytic_plus_practical_curriculum for the current non-overlapping analytic-plus-practical count.",
         ],
     }
     for application in ("nextcad", "nextbim"):
