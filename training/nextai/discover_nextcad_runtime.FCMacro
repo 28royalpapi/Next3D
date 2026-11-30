@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Bounded, read-only live NextCAD command/API census."""
+"""Bounded, read-only NextCAD runtime census.
+
+This deliberately uses only the two stable global registry calls exposed by
+FreeCADGui. It does not dereference individual C++ command objects, retrieve
+workbench objects, activate workbenches, run commands, or create documents.
+"""
 from __future__ import annotations
 
 import json
@@ -12,51 +17,6 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 
-def safe_text(value):
-    try:
-        return None if value is None else str(value)
-    except Exception:
-        return None
-
-
-def read_member(obj, name):
-    try:
-        value = getattr(obj, name, None)
-        return safe_text(value() if callable(value) else value)
-    except Exception:
-        return None
-
-
-def read_bool(obj, name):
-    try:
-        value = getattr(obj, name, None)
-        return bool(value() if callable(value) else value) if value is not None else None
-    except Exception:
-        return None
-
-
-def toolbar_commands(workbench):
-    """Read existing toolbar registration; never execute the registered commands."""
-    found = []
-    try:
-        groups = workbench.getToolbarItems()
-    except Exception:
-        groups = []
-    for group in list(groups or []):
-        if not isinstance(group, (tuple, list)) or len(group) < 2:
-            continue
-        toolbar_name = safe_text(group[0]) or "toolbar"
-        try:
-            command_items = list(group[1] or [])
-        except Exception:
-            command_items = []
-        for command in command_items:
-            command_id = safe_text(command)
-            if command_id and command_id not in ("Separator", "-----"):
-                found.append((command_id, "toolbar:" + toolbar_name))
-    return found
-
-
 output = os.environ.get("NEXT3D_CAPABILITY_REPORT", "").strip()
 source_commit = os.environ.get("NEXT3D_NEXTCAD_SOURCE_COMMIT", "").strip()
 if not output or not source_commit:
@@ -64,92 +24,49 @@ if not output or not source_commit:
 
 output_path = Path(output).expanduser().resolve()
 output_path.parent.mkdir(parents=True, exist_ok=True)
-print("NEXTCAD census: reading live global command registry", flush=True)
+progress_path = output_path.with_suffix(output_path.suffix + ".progress.json")
 
-# Enumerate the current global command registry exactly once. Do not activate
-# every workbench: activation can initialise plug-ins and is not necessary for
-# observing already-registered native commands and their metadata.
+
+def write_json(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def progress(stage, **details):
+    write_json(progress_path, {
+        "schema_version": "1.0.0",
+        "application": "nextcad",
+        "stage": stage,
+        "captured_at_unix": int(time.time()),
+        "details": details,
+    })
+    print("NEXTCAD census stage: " + stage, flush=True)
+
+
+progress("macro_started")
+try:
+    app_version = ".".join(str(part) for part in App.Version())
+except Exception:
+    app_version = "unknown"
+
+# These return registry IDs, not executable command objects.
+progress("reading_global_commands")
 command_ids = sorted({str(item) for item in Gui.listCommands() if item})
-print("NEXTCAD census: {} live command IDs found".format(len(command_ids)), flush=True)
+progress("global_commands_read", count=len(command_ids))
+if not command_ids:
+    raise RuntimeError("The live global NextCAD command registry is empty")
 
-active_workbench = Gui.activeWorkbench()
-initial_workbench = read_member(active_workbench, "name") or safe_text(active_workbench)
-
+progress("reading_registered_workbenches")
 workbench_ids = sorted({str(item) for item in Gui.listWorkbenches() if item})
-print("NEXTCAD census: {} registered workbench IDs found".format(len(workbench_ids)), flush=True)
+progress("registered_workbenches_read", count=len(workbench_ids))
+if not workbench_ids:
+    raise RuntimeError("The live NextCAD workbench registry is empty")
 
-workbenches = []
-membership = {}
-ui_contexts = {}
-diagnostics = []
-
-for workbench_id in workbench_ids:
-    menu_names = []
-    command_set = set()
-    status = "registered_without_activation"
-    try:
-        wb = Gui.getWorkbench(workbench_id)
-        if wb is None:
-            raise RuntimeError("Gui.getWorkbench returned no registered workbench")
-        try:
-            menu_names = [safe_text(x) for x in list(wb.listMenus() or []) if safe_text(x)]
-        except Exception as exc:
-            diagnostics.append({
-                "workbench": workbench_id,
-                "kind": "menu_metadata_unavailable",
-                "message": safe_text(exc)
-            })
-        for command_id, context in toolbar_commands(wb):
-            command_set.add(command_id)
-            membership.setdefault(command_id, set()).add(workbench_id)
-            ui_contexts.setdefault(command_id, set()).add(context)
-    except Exception as exc:
-        diagnostics.append({
-            "workbench": workbench_id,
-            "kind": "metadata_lookup_failed",
-            "message": safe_text(exc)
-        })
-    workbenches.append({
-        "id": workbench_id,
-        "display_name": workbench_id,
-        "activation_status": status,
-        "menus": menu_names,
-        "toolbar_command_ids": sorted(command_set),
-        "menu_command_mapping": "toolbar_registration_read_without_workbench_activation"
-    })
-
-print("NEXTCAD census: reading metadata for registered command IDs", flush=True)
-commands = []
-for command_id in command_ids:
-    try:
-        command = Gui.Command.get(command_id)
-    except Exception as exc:
-        command = None
-        diagnostics.append({
-            "command": command_id,
-            "kind": "metadata_lookup_failed",
-            "message": safe_text(exc)
-        })
-    commands.append({
-        "id": command_id,
-        "menu_text": read_member(command, "getMenuText"),
-        "tooltip": read_member(command, "getToolTipText"),
-        "status_tip": read_member(command, "getStatusTip"),
-        "whats_this": read_member(command, "getWhatsThis"),
-        "accelerator": read_member(command, "getAccel"),
-        "icon": None,
-        "command_class": read_member(command, "className"),
-        "is_checkable": read_bool(command, "isCheckable"),
-        "is_active_at_census": read_bool(command, "isActive"),
-        "toolbar_workbenches": sorted(membership.get(command_id, set())),
-        "ui_contexts": sorted(ui_contexts.get(command_id, set()))
-    })
-
-print("NEXTCAD census: {} command metadata records collected".format(len(commands)), flush=True)
-
-# Census only known CAD/BIM API modules already loaded by the running application.
-# Use each module namespace dictionary instead of walking the complete Python
-# module graph with dir()/getattr() or importing optional workbenches.
+# Inventory public names only from already-loaded, known CAD/BIM modules.
+# No optional modules are imported and no native command/workbench objects
+# are dereferenced. The pinned source index supplies static module coverage.
 api_roots = {
     "FreeCAD", "FreeCADGui", "Part", "PartDesign", "Sketcher", "Draft",
     "Arch", "TechDraw", "Fem", "Mesh", "MeshPart", "Path", "Points",
@@ -164,50 +81,60 @@ for module_name, module in sorted(list(sys.modules.items()), key=lambda item: st
         continue
     try:
         namespace = vars(module)
+        names = sorted(
+            name for name in namespace.keys()
+            if isinstance(name, str) and name and not name.startswith("_")
+        )
     except Exception:
         continue
-    public_members = []
-    for name, member in sorted(namespace.items(), key=lambda item: str(item[0])):
-        if not isinstance(name, str) or not name or name.startswith("_"):
-            continue
+    members = []
+    for name in names:
         try:
-            kind = "class" if isinstance(member, type) else ("callable" if callable(member) else "value")
+            member = namespace[name]
+            if isinstance(member, type):
+                kind = "class"
+            elif callable(member):
+                kind = "callable"
+            else:
+                kind = "value"
         except Exception:
             kind = "unreadable"
-        documentation = None
-        if kind in {"class", "callable"}:
-            try:
-                doc = member.__doc__
-                if isinstance(doc, str) and doc.strip():
-                    documentation = doc.strip().splitlines()[0][:320]
-            except Exception:
-                pass
-        public_members.append({
-            "name": name,
-            "kind": kind,
-            "documentation": documentation
-        })
+        members.append({"name": name, "kind": kind, "documentation": None})
     api_modules.append({
         "name": module_name,
-        "module_file": Path(namespace["__file__"]).name if namespace.get("__file__") else None,
-        "public_members": public_members
+        "module_file": None,
+        "public_members": members,
     })
 
-print(
-    "NEXTCAD census: {} already-loaded API modules inventoried".format(len(api_modules)),
-    flush=True
-)
-
-try:
-    app_version = ".".join(str(part) for part in App.Version())
-except Exception:
-    app_version = safe_text(getattr(App, "Version", None))
-
-if not command_ids:
-    raise RuntimeError("The live global NextCAD command registry is empty")
-if not workbench_ids:
-    raise RuntimeError("The live NextCAD workbench registry is empty")
-
+progress("building_runtime_report", api_modules=len(api_modules))
+commands = [
+    {
+        "id": command_id,
+        "menu_text": None,
+        "tooltip": None,
+        "status_tip": None,
+        "whats_this": None,
+        "accelerator": None,
+        "icon": None,
+        "command_class": None,
+        "is_checkable": None,
+        "is_active_at_census": None,
+        "toolbar_workbenches": [],
+        "ui_contexts": [],
+    }
+    for command_id in command_ids
+]
+workbenches = [
+    {
+        "id": workbench_id,
+        "display_name": workbench_id,
+        "activation_status": "registered_without_activation",
+        "menus": [],
+        "toolbar_command_ids": [],
+        "menu_command_mapping": "not_enumerated_in_bounded_read_only_census",
+    }
+    for workbench_id in workbench_ids
+]
 report = {
     "schema_version": "1.0.0",
     "application": "nextcad",
@@ -217,31 +144,32 @@ report = {
     "runtime_inventory": {
         "global_command_registry_enumerated": True,
         "global_command_count": len(commands),
-        "active_workbench": initial_workbench,
+        "active_workbench": None,
         "workbenches": workbenches,
         "commands": commands,
         "python_api_modules": api_modules,
-        "python_api_member_count": sum(
-            len(module["public_members"]) for module in api_modules
-        ),
+        "python_api_member_count": sum(len(item["public_members"]) for item in api_modules),
         "python_api_enumeration_scope": (
-            "Public names from namespace dictionaries of known CAD/BIM API modules "
-            "already loaded in the running NextCAD process. Registered command metadata "
-            "and existing toolbar registrations are read without activating workbenches; "
-            "optional modules are not imported and the complete module graph is not scanned."
-        )
+            "Registered command/workbench IDs from the live global NextCAD registries; "
+            "public names and basic Python object kinds from known CAD/BIM modules already "
+            "loaded by the application. Individual native C++ command/workbench objects "
+            "are not dereferenced or activated."
+        ),
     },
-    "diagnostics": diagnostics
+    "diagnostics": [{
+        "kind": "bounded_read_only_capture",
+        "note": (
+            "Live command IDs and registered workbench IDs were enumerated. Command metadata, "
+            "toolbar membership and menu mappings are intentionally omitted because the "
+            "previous per-object metadata census crashed the native process."
+        ),
+    }],
 }
-temporary = output_path.with_suffix(output_path.suffix + ".tmp")
-temporary.write_text(
-    json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-    encoding="utf-8"
-)
-temporary.replace(output_path)
+write_json(output_path, report)
+progress("complete", commands=len(commands), workbenches=len(workbenches), api_modules=len(api_modules))
 print(
-    "NEXTCAD CAPABILITY CENSUS PASS: {} commands, {} workbenches, {} loaded API modules -> {}".format(
-        len(commands), len(workbenches), len(api_modules), output_path
+    "NEXTCAD RUNTIME CENSUS PASS: {} native GUI command IDs, {} workbenches, {} API modules".format(
+        len(commands), len(workbenches), len(api_modules)
     ),
-    flush=True
+    flush=True,
 )
