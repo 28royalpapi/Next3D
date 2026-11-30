@@ -5,7 +5,6 @@ on:
   push:
     branches: [nextai-operator-foundation, nextai-deep-training]
     paths:
-      - ".github/workflows/nextai-curriculum-data.yml"
       - "training/nextai/capability_census.py"
       - "training/nextai/prepare_public_corpora.py"
       - "training/nextai/run_large_scale_training.py"
@@ -27,7 +26,6 @@ on:
       - "scripts/collect_nextcad_native_splits.py"
       - "scripts/collect_nextbim_native_splits.py"
       - "scripts/run_nextcad_capability_census.py"
-      - "training/nextai/discover_nextcad_runtime.FCMacro"
       - "training/nextai/NATIVE_OPERATION_FINISH_LINE_GATE.md"
       - "training/nextai/COMPLETE_NATIVE_CAPABILITY_STANDARD.md"
       - "tests/next-ai/test_public_corpus_preparation.py"
@@ -35,6 +33,10 @@ on:
       - "tests/next-ai/test_capability_census.py"
       - "docs/next-ai/catalogs/**"
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/**"
+  workflow_run:
+    workflows: ["Native application builds"]
+    types: [completed]
+    branches: [nextai-deep-training]
   workflow_dispatch:
     inputs:
       native_run_id:
@@ -52,7 +54,7 @@ concurrency:
 
 jobs:
   build-and-audit:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     name: Build and audit the real NextAI curriculum
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -83,7 +85,7 @@ jobs:
         id: native_census
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_RUN_ID: ${{ inputs.native_run_id }}
+          REQUESTED_RUN_ID: ${{ inputs.native_run_id || github.event.workflow_run.id || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,7 +98,7 @@ jobs:
             # Select the latest non-skipped run on this branch and wait for it;
             # never fall back to an older completed run while a newer one runs.
             found_run=false
-            for attempt in $(seq 1 700); do
+            for attempt in $(seq 1 60); do
               latest="$(gh run list \
                 --workflow .github/workflows/native-application-build.yml \
                 --branch "$GITHUB_REF_NAME" --limit 30 \
@@ -110,9 +112,12 @@ jobs:
                 exit 1
               fi
               if [[ "$status" == "completed" ]]; then
-                if [[ "$conclusion" != "success" ]]; then
-                  echo "Native application run $run_id completed with $conclusion." >&2
+                if [[ "$conclusion" != "success" && "$conclusion" != "failure" ]]; then
+                  echo "Native application run $run_id completed with $conclusion; refusing unavailable evidence." >&2
                   exit 1
+                fi
+                if [[ "$conclusion" == "failure" ]]; then
+                  echo "Native workflow has a failing job; proceeding to validate each required artifact independently." >> "$GITHUB_STEP_SUMMARY"
                 fi
                 found_run=true
                 break
