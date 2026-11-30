@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Bounded, read-only NextCAD runtime census.
 
+[run-native-build] trigger marker for the pinned Linux GUI evidence run.
+
 This deliberately uses only the two stable global registry calls exposed by
 FreeCADGui. It does not dereference individual C++ command objects, retrieve
 workbench objects, activate workbenches, run commands, or create documents.
