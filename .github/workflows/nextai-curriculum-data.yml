@@ -97,7 +97,7 @@ jobs:
             # Select the latest non-skipped run on this branch and wait for it;
             # never fall back to an older completed run while a newer one runs.
             found_run=false
-            for attempt in $(seq 1 60); do
+            for attempt in $(seq 1 700); do
               latest="$(gh run list \
                 --workflow .github/workflows/native-application-build.yml \
                 --branch "$GITHUB_REF_NAME" --limit 30 \
