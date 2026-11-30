@@ -764,7 +764,10 @@ def summarize_scaled_curriculum(
         "version": VERSION,
         "target_per_collection": TARGET_PER_COLLECTION,
         "collection_count": len(COLLECTIONS),
-        "total_examples_including_v2_baseline": len(all_rows),  # Legacy compatibility key.\n        "total_examples_including_current_master_baseline": len(all_rows),\n        "master_baseline_version": "nextai-master-curriculum-v3",\n        "master_baseline_records": len(baseline),
+        "total_examples_including_v2_baseline": len(all_rows),  # Legacy compatibility key.
+        "total_examples_including_current_master_baseline": len(all_rows),
+        "master_baseline_version": "nextai-master-curriculum-v3",
+        "master_baseline_records": len(baseline),
         "new_expansion_examples": len(expansion_rows),
         "by_collection": actual,
         "by_split": actual_splits,
