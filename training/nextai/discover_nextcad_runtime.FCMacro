@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Bounded, read-only NextCAD runtime census.
+"""Bounded, read-only NextCAD runtime census (test contract aligned).
 
 [run-native-build] trigger marker for the pinned Linux GUI evidence run.
 
