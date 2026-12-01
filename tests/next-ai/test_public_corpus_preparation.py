@@ -964,11 +964,11 @@ class PublicCorpusPreparationTests(unittest.TestCase):
             self.assertEqual(test[0]["tools"], tool_schemas)
 
             malformed_tools = dict(json.loads((root / "train.jsonl").read_text()), tools={})
-            (root / "train.jsonl").write_text(json.dumps(malformed_tools) + "\\n", encoding="utf-8")
+            (root / "train.jsonl").write_text(json.dumps(malformed_tools) + "\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 module.read_native(root / "train.jsonl", "nextcad_native", "nextcad", "train")
             (root / "train.jsonl").write_text(
-                json.dumps(json.loads((root / "validation.jsonl").read_text()) | {"split": "train"}) + "\\n",
+                json.dumps(json.loads((root / "validation.jsonl").read_text()) | {"split": "train"}) + "\n",
                 encoding="utf-8",
             )
 
