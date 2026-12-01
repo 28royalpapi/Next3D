@@ -457,6 +457,21 @@ def read_native(
                 raise ValueError(f"Native trace {record_id} has incomplete operation evidence")
             if not re.fullmatch(r"[0-9a-f]{64}", str(evidence.get("operation_trace_sha256") or "")):
                 raise ValueError(f"Native trace {record_id} has no operation-trace fingerprint")
+            tools = row.get("tools")
+            if tools is not None:
+                if not isinstance(tools, list) or not tools:
+                    raise ValueError(f"Native trace {record_id} has an invalid or empty tool-schema list")
+                for tool in tools:
+                    function = tool.get("function") if isinstance(tool, dict) else None
+                    if (
+                        tool.get("type") != "function"
+                        or not isinstance(function, dict)
+                        or not str(function.get("name") or "").strip()
+                        or not isinstance(function.get("parameters"), dict)
+                    ):
+                        raise ValueError(
+                            f"Native trace {record_id} contains a malformed function tool schema"
+                        )
             result.append({
                 "record_id": record_id,
                 "domain": domain,
@@ -471,6 +486,7 @@ def read_native(
                 "privacy": privacy,
                 "native_trace_evidence": evidence,
                 "source_split": expected_split,
+                **({"tools": tools} if tools is not None else {}),
             })
     return result
 

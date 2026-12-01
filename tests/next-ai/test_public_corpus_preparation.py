@@ -898,6 +898,21 @@ class PublicCorpusPreparationTests(unittest.TestCase):
     def test_native_trace_reader_keeps_app_and_splits_separate(self):
         import tempfile
 
+        tool_schemas = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "create_sketch",
+                    "description": "Create a native sketch on a declared plane.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"plane": {"type": "string"}},
+                        "required": ["plane"],
+                        "additionalProperties": False,
+                    },
+                },
+            }
+        ]
         message_set = [
             {"role": "system", "content": "NextAI"},
             {"role": "user", "content": "Create a constrained sketch."},
@@ -924,6 +939,7 @@ class PublicCorpusPreparationTests(unittest.TestCase):
                     "adapter_schema_version": "1.0",
                     "split": split,
                     "messages": message_set,
+                    "tools": tool_schemas,
                     "native_trace_evidence": {
                         "validation_overall": "passed",
                         "round_trip_passed": True,
@@ -943,6 +959,18 @@ class PublicCorpusPreparationTests(unittest.TestCase):
             test = module.read_native(root / "test.jsonl", "nextcad_native", "nextcad", "test")
             self.assertEqual([row["source_split"] for row in train + validation + test],
                              ["train", "validation", "test"])
+            self.assertEqual(train[0]["tools"], tool_schemas)
+            self.assertEqual(validation[0]["tools"], tool_schemas)
+            self.assertEqual(test[0]["tools"], tool_schemas)
+
+            malformed_tools = dict(json.loads((root / "train.jsonl").read_text()), tools={})
+            (root / "train.jsonl").write_text(json.dumps(malformed_tools) + "\\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                module.read_native(root / "train.jsonl", "nextcad_native", "nextcad", "train")
+            (root / "train.jsonl").write_text(
+                json.dumps(json.loads((root / "validation.jsonl").read_text()) | {"split": "train"}) + "\\n",
+                encoding="utf-8",
+            )
 
             wrong_application = dict(json.loads((root / "train.jsonl").read_text()), application="nextbim")
             (root / "train.jsonl").write_text(json.dumps(wrong_application) + "\n", encoding="utf-8")
