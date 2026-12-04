@@ -689,7 +689,7 @@ def main() -> int:
     use_bf16 = bool(torch.cuda.is_bf16_supported())
     run_config = {
         "base_model": args.base_model,
-        "method": "BF16 LoRA supervised fine-tuning",
+        "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
         "num_train_epochs": args.num_train_epochs,
         "max_seq_length": args.max_seq_length,
@@ -699,7 +699,9 @@ def main() -> int:
         "effective_batch_size": args.batch_size * args.gradient_accumulation,
         "learning_rate": args.learning_rate,
         "lora_rank": args.lora_rank,
-        "precision": "bf16" if use_bf16 else "fp16",
+        "precision": "bf16" if use_bf16 else str(next(model.parameters()).dtype).replace("torch.", ""),
+        "bf16_enabled": use_bf16,
+        "fp16_enabled": False,
         "seed": args.seed,
         "curriculum_schedule": curriculum_manifest,
         "unique_training_records": len(train_rows),
@@ -734,7 +736,9 @@ def main() -> int:
         max_steps=args.max_steps,
         num_train_epochs=args.num_train_epochs,
         bf16=use_bf16,
-        fp16=not use_bf16,
+        # Qwen3.5/Unsloth can use an FP32 fallback on GPUs such as T4
+        # that do not support BF16. Do not force mixed FP16 in that case.
+        fp16=False,
         per_device_train_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation,
         learning_rate=args.learning_rate,
