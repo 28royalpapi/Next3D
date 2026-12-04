@@ -32,6 +32,7 @@ def main() -> int:
             "A CUDA GPU is required for Qwen inference. This script does not start or rent compute."
         )
     from unsloth import FastVisionModel
+    from processor_inputs import encode_processor_prompt
 
     model, tokenizer = FastVisionModel.from_pretrained(
         model_name=args.model,
@@ -59,13 +60,11 @@ def main() -> int:
             messages,
             add_generation_prompt=True,
         )
-        # Qwen3.5 uses a multimodal processor; name text explicitly
-        # so the prompt cannot be mistaken for an image source.
-        inputs = tokenizer(
-            text=input_text,
-            add_special_tokens=False,
-            return_tensors="pt",
-        ).to("cuda")
+        inputs = encode_processor_prompt(
+            tokenizer,
+            input_text,
+            device="cuda",
+        )
         with torch.inference_mode():
             generated = model.generate(
                 **inputs,
