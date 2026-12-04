@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BF16 LoRA SFT trainer for the single Qwen3.5-0.8B NextAI student."""
+"""LoRA SFT trainer for the single Qwen3.5-0.8B NextAI student."""
 from __future__ import annotations
 
 import argparse
