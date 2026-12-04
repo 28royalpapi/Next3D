@@ -278,6 +278,7 @@ def main() -> int:
 
     from PIL import Image
     from unsloth import FastVisionModel
+    from processor_inputs import encode_processor_prompt
 
     model, tokenizer = FastVisionModel.from_pretrained(
         model_name=args.model,
@@ -313,23 +314,12 @@ def main() -> int:
             add_generation_prompt=True,
             **template_kwargs,
         )
-        if images:
-            inputs = tokenizer(
-                images=images,
-                text=input_text,
-                add_special_tokens=False,
-                return_tensors="pt",
-            ).to(device)
-        else:
-            # Qwen3.5 uses a multimodal processor. Passing rendered chat text
-            # positionally binds it to the images argument in current
-            # Transformers v5, so the image loader tries to parse chat text
-            # as base64. Always name the text input explicitly.
-            inputs = tokenizer(
-                text=input_text,
-                add_special_tokens=False,
-                return_tensors="pt",
-            ).to(device)
+        inputs = encode_processor_prompt(
+            tokenizer,
+            input_text,
+            images=images or None,
+            device=device,
+        )
         with torch.inference_mode():
             generated = model.generate(
                 **inputs,
