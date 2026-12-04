@@ -116,15 +116,16 @@ def execute(command: list[str], log_path: Path, env: dict[str, str]) -> None:
 
 
 def runtime_manifest(output_dir: Path, token_audit: dict[str, Any]) -> dict[str, Any]:
-    import torch
-    import transformers
-    import trl
-
+    # Unsloth must be imported before Transformers and TRL to apply its patches.
     try:
         import unsloth
         unsloth_version = getattr(unsloth, "__version__", "unknown")
     except Exception:
         unsloth_version = "import-failed"
+
+    import torch
+    import transformers
+    import trl
 
     cuda = torch.cuda.is_available()
     gpu = None
@@ -684,6 +685,8 @@ def main() -> int:
     )
     print("NEXTAI NATIVE TRACE COVERAGE: " + json.dumps(native_coverage, ensure_ascii=False), flush=True)
 
+    # Import Unsloth before the tokenizer/Transformers stack in this process.
+    import unsloth
     from transformers import AutoTokenizer
     from audit_nextai_corpus import audit_corpus
 
