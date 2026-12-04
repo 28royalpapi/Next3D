@@ -59,8 +59,10 @@ def main() -> int:
             messages,
             add_generation_prompt=True,
         )
+        # Qwen3.5 uses a multimodal processor; name text explicitly
+        # so the prompt cannot be mistaken for an image source.
         inputs = tokenizer(
-            input_text,
+            text=input_text,
             add_special_tokens=False,
             return_tensors="pt",
         ).to("cuda")
