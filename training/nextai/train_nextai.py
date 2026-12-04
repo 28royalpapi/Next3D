@@ -607,7 +607,7 @@ def main() -> int:
     import torch
     if not torch.cuda.is_available():
         raise RuntimeError(
-            "CUDA GPU not available. BF16 LoRA must run in an authorised GPU "
+            "CUDA GPU not available. Qwen3.5 LoRA must run in an authorised GPU "
             "environment; no CPU fallback or QLoRA substitution is attempted."
         )
 
