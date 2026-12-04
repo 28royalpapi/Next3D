@@ -806,7 +806,7 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
-        "method": "BF16 LoRA SFT",
+        "method": "LoRA SFT with Unsloth-managed precision",
         "vision_encoder_weights_frozen": False,
         "vision_encoder_lora_adapted": True,
         "language_layers_trainable": True,
@@ -820,7 +820,9 @@ def main() -> int:
         "training_config": str(output / "training_config.json"),
         "max_steps": args.max_steps,
         "num_train_epochs": args.num_train_epochs,
-        "precision": "bf16" if use_bf16 else "fp16",
+        "precision": "bf16" if use_bf16 else str(next(model.parameters()).dtype).replace("torch.", ""),
+        "bf16_enabled": use_bf16,
+        "fp16_enabled": False,
         "max_seq_length": args.max_seq_length,
         "lora_rank": args.lora_rank,
         "training_metrics": train_metrics.metrics,
