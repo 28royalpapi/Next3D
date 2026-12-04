@@ -315,14 +315,18 @@ def main() -> int:
         )
         if images:
             inputs = tokenizer(
-                images,
-                input_text,
+                images=images,
+                text=input_text,
                 add_special_tokens=False,
                 return_tensors="pt",
             ).to(device)
         else:
+            # Qwen3.5 uses a multimodal processor. Passing rendered chat text
+            # positionally binds it to the images argument in current
+            # Transformers v5, so the image loader tries to parse chat text
+            # as base64. Always name the text input explicitly.
             inputs = tokenizer(
-                input_text,
+                text=input_text,
                 add_special_tokens=False,
                 return_tensors="pt",
             ).to(device)
