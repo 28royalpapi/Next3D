@@ -1,0 +1,36 @@
+name: Kaggle connection preflight
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/kaggle-connection-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  authenticate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check that Kaggle secret is configured without printing it
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "::error::KAGGLE_API_TOKEN repository secret is missing or empty."
+            exit 1
+          fi
+          echo "Kaggle API token secret is present (value deliberately not displayed)."
+      - name: Install official Kaggle CLI
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+      - name: Verify authenticated account and API access
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +x
+          kaggle kernels list --mine --page-size 1
+          echo "KAGGLE_AUTHENTICATION=PASS"
