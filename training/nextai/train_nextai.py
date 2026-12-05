@@ -691,6 +691,7 @@ def main() -> int:
         "base_model": args.base_model,
         "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
+        "global_step": int(trainer.state.global_step),
         "num_train_epochs": args.num_train_epochs,
         "max_seq_length": args.max_seq_length,
         "resume_from_checkpoint": str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None,
