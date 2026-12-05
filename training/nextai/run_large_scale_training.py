@@ -792,6 +792,11 @@ def main() -> int:
 
     training_result_path = output_dir / "training_result.json"
     training_result = load_json(training_result_path)
+    actual_steps = int(training_result.get("global_step", 0))
+    if args.max_steps > 0 and actual_steps != args.max_steps:
+        raise RuntimeError(
+            f"Training stopped at optimizer step {actual_steps}, but the requested limit was {args.max_steps}."
+        )
     run_scope = training_run_scope(args.max_steps, token_target_met)
     training_result["run_scope"] = run_scope
     training_result["max_steps_requested"] = args.max_steps
