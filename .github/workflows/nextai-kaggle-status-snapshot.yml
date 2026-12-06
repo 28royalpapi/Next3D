@@ -1,6 +1,6 @@
 name: NextAI Kaggle live status snapshot
 # Include GPU/TPU quota and pulled kernel metadata for runtime configuration diagnosis.
-# Read-only snapshot: inspect account quota and actual kernel settings.
+# Read-only snapshot: inspect verified GPU runtime after the latest notebook submission.
 # Read-only diagnostics for the currently running private kernel.
 
 on:
