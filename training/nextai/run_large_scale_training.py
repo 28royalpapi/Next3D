@@ -795,6 +795,11 @@ def main() -> int:
         training_command += ["--resume-from-checkpoint", str(args.resume_from_checkpoint.resolve())]
     if args.skip_in_training_evaluation:
         training_command.append("--skip-evaluation")
+    # The bounded pilot preserves the LoRA adapter and merged checkpoint.
+    # GGUF conversion is a separate packaging pass and should not consume the
+    # first free T4 window or duplicate several gigabytes of model output.
+    if args.pilot or args.skip_compact_export:
+        training_command.append("--skip-gguf")
     execute(training_command, log_path, env)
 
     training_result_path = output_dir / "training_result.json"
