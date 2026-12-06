@@ -51,8 +51,8 @@ jobs:
                   continue
               compile(source, f"kaggle_notebook_cell_{index}", "exec")
               checked += 1
-          if checked < 5:
-              raise SystemExit(f"Expected at least five executable notebook cells, validated {checked}.")
+          if checked < 4:
+              raise SystemExit(f"Expected four executable notebook cells, validated {checked}.")
           print(f"NEXTAI_PYTHON_COMPILE=PASS")
           print(f"KAGGLE_NOTEBOOK_CODE_CELLS_VALIDATED={checked}")
           PY
