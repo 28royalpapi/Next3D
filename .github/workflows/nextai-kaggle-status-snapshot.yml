@@ -11,6 +11,7 @@ name: NextAI Kaggle live status snapshot
 # Final pre-replacement poll of the previously submitted kernel version.
 # Latest live verification after successful curriculum rebuild and corrected kernel submission.
 # Recheck worker allocation and training artifacts after the latest audit.
+# Check whether the corrected T4 run has been allocated after the latest queue interval.
 
 on:
   workflow_dispatch:
