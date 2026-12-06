@@ -1,4 +1,5 @@
 name: NextAI Kaggle GPU launch
+# Uses the already-created private Kaggle corpus; does not transfer the 2.65 GiB archive again.
 
 on:
   push:
