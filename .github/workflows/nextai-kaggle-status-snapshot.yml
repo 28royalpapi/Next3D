@@ -39,6 +39,7 @@ jobs:
           ref = f"{username}/nextai-qwen35-engineering-pilot"
           print("KAGGLE_KERNEL_REF=" + ref)
           for label, command in [
+              ("OWN_KERNELS", ["kaggle", "kernels", "list", "--mine", "--page-size", "100"]),
               ("STATUS", ["kaggle", "kernels", "status", ref]),
               ("LOGS", ["kaggle", "kernels", "logs", ref]),
               ("OUTPUT_FILES", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
