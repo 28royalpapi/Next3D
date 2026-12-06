@@ -1,4 +1,5 @@
 name: NextAI Kaggle live status snapshot
+# Read-only diagnostics for the currently running private kernel.
 
 on:
   push:
