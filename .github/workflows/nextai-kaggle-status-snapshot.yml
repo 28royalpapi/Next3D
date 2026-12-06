@@ -8,6 +8,7 @@ name: NextAI Kaggle live status snapshot
 # Current follow-up poll after the 08:13 UTC snapshot.
 # Follow-up snapshot after pinning the published Unsloth dependency set.
 # Check current kernel after dependency resolver passed.
+# Final pre-replacement poll of the previously submitted kernel version.
 
 on:
   workflow_dispatch:
