@@ -1,0 +1,150 @@
+name: NextAI Kaggle run monitor and evidence retrieval
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-monitor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-correct-slug-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check six
+
+      - name: Resolve exact Kaggle kernel slug
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from kagglehub.auth import whoami
+          username = whoami()["username"]
+          ref = f"{username}/nextai-qwen3-5-engineering-pilot"
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write("KERNEL_REF=" + ref + chr(10))
+          print("MONITORING_KERNEL=" + ref)
+          PY
+
+      - name: Monitor the existing Kaggle execution
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, subprocess, sys, time
+          ref = os.environ["KERNEL_REF"]
+          for minute in range(240):
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + (result.stderr or "")).strip()
+              print(f"[Kaggle monitor {minute + 1}/240] exit={result.returncode} {output}", flush=True)
+              upper = output.upper()
+              if result.returncode == 0 and ("COMPLETE" in upper or "SUCCESS" in upper):
+                  print("KAGGLE_RUN_COMPLETE=YES")
+                  break
+              if "ERROR" in upper or "FAILED" in upper:
+                  logs = subprocess.run(["kaggle", "kernels", "logs", ref], text=True, capture_output=True)
+                  print("----- KAGGLE NOTEBOOK LOGS -----")
+                  print(logs.stdout or logs.stderr)
+                  sys.exit("Kaggle notebook ended in an error state.")
+              if result.returncode != 0:
+                  sys.exit("Kaggle status endpoint became inaccessible; stopping rather than polling an unverified reference.")
+              time.sleep(60)
+          else:
+              sys.exit("Kaggle notebook did not finish within the four-hour monitor window.")
+          PY
+
+      - name: Download notebook outputs from Kaggle
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p kaggle-output/downloaded
+          kaggle kernels output "$KERNEL_REF" -p kaggle-output/downloaded
+          find kaggle-output -maxdepth 4 -type f -printf '%p %s bytes\\n'
+
+      - name: Validate GPU and training checkpoint evidence
+        run: |
+          python - <<'PY'
+          import json, tarfile, tempfile, hashlib, sys
+          from pathlib import Path
+          root = Path("kaggle-output/downloaded")
+          receipt_files = list(root.rglob("kaggle_execution_receipt.json"))
+          bundles = list(root.rglob("nextai-training-output.tar.gz"))
+          if len(receipt_files) != 1 or len(bundles) != 1:
+              raise SystemExit(f"Expected one receipt and one training bundle; receipts={receipt_files}, bundles={bundles}")
+          receipt = json.loads(receipt_files[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "TRAINED_200_STEPS":
+              raise SystemExit(f"Training receipt status is not TRAINED_200_STEPS: {receipt}")
+          if not receipt.get("gpu_name") or receipt.get("actual_optimizer_steps") != 200:
+              raise SystemExit(f"GPU or optimizer-step evidence is incomplete: {receipt}")
+          with tempfile.TemporaryDirectory(prefix="nextai-evidence-") as temp:
+              with tarfile.open(bundles[0], "r:gz") as archive:
+                  archive.extractall(temp, filter="data")
+              base = Path(temp) / "nextai-training-output"
+              compute_files = list(base.rglob("compute_manifest.json"))
+              result_files = list(base.rglob("training_result.json"))
+              if len(compute_files) != 1 or len(result_files) != 1:
+                  raise SystemExit("Missing unique compute manifest or training result inside Kaggle bundle.")
+              compute = json.loads(compute_files[0].read_text(encoding="utf-8"))
+              training = json.loads(result_files[0].read_text(encoding="utf-8"))
+              steps = int(training.get("global_step", 0))
+              loss = (training.get("training_metrics") or {}).get("train_loss")
+              if compute.get("cuda_available") is not True or not compute.get("gpu_name"):
+                  raise SystemExit(f"CUDA GPU evidence failed: {compute}")
+              if steps != 200 or loss is None:
+                  raise SystemExit(f"Training steps/loss evidence failed: steps={steps}, loss={loss}")
+              if not (base / "adapter").is_dir() or not (base / "merged_16bit").is_dir():
+                  raise SystemExit("Adapter or merged checkpoint directory is missing.")
+              summary = {
+                  "status": "VERIFIED_TRAINED_200_STEPS",
+                  "gpu_name": compute.get("gpu_name"),
+                  "gpu_vram_gib": compute.get("gpu_vram_gib"),
+                  "cuda_runtime": compute.get("cuda_runtime"),
+                  "actual_optimizer_steps": steps,
+                  "train_loss": loss,
+                  "train_runtime_seconds": (training.get("training_metrics") or {}).get("train_runtime"),
+                  "adapter_files": sum(1 for p in (base / "adapter").rglob("*") if p.is_file()),
+                  "merged_checkpoint_files": sum(1 for p in (base / "merged_16bit").rglob("*") if p.is_file()),
+                  "repo_commit": receipt.get("repo_commit"),
+                  "corpus_sha256": receipt.get("corpus_sha256"),
+                  "hugging_face_upload": False
+              }
+              out = Path("kaggle-output/verified-training-summary.json")
+              out.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+              print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Capture logs if any verification step fails
+        if: failure()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p kaggle-output
+          kaggle kernels status "$KERNEL_REF" > kaggle-output/kaggle-status-on-failure.txt 2>&1 || true
+          kaggle kernels logs "$KERNEL_REF" > kaggle-output/kaggle-logs-on-failure.txt 2>&1 || true
+
+      - name: Preserve downloaded model and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-verified-training
+          path: kaggle-output/
+          if-no-files-found: warn
+          retention-days: 30
