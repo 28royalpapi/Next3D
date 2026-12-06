@@ -87,3 +87,4 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 # Live status refresh at 11:54 UTC on 2026-12-06.
+# Immediate queue refresh, requested 2026-12-06 at 12:25 UTC.
