@@ -692,11 +692,17 @@ def main() -> int:
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     use_bf16 = bool(torch.cuda.is_bf16_supported())
+    starting_global_step = 0
+    if args.resume_from_checkpoint is not None:
+        state_path = args.resume_from_checkpoint / "trainer_state.json"
+        if state_path.is_file():
+            state_data = json.loads(state_path.read_text(encoding="utf-8"))
+            starting_global_step = int(state_data.get("global_step", 0))
     run_config = {
         "base_model": args.base_model,
         "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
-        "global_step": int(trainer.state.global_step),
+        "global_step_at_start": starting_global_step,
         "num_train_epochs": args.num_train_epochs,
         "max_seq_length": args.max_seq_length,
         "resume_from_checkpoint": str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None,
