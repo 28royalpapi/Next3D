@@ -1,4 +1,5 @@
 name: NextAI Kaggle stale workflow cleanup
+# Retire duplicate, incorrect-reference supervisors now that the exact kernel slug is monitored.
 
 on:
   push:
