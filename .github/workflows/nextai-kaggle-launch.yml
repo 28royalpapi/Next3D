@@ -7,6 +7,10 @@ on:
       - nextai-deep-training
     paths:
       - ".github/workflows/nextai-kaggle-launch.yml"
+      - "training/nextai/kaggle/nextai_kaggle_training.ipynb"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/run_large_scale_training.py"
+      - "training/nextai/processor_inputs.py"
   workflow_dispatch:
 
 permissions:
@@ -30,6 +34,28 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Validate NextAI source and Kaggle notebook syntax
+        run: |
+          python -m compileall -q training/nextai
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path("training/nextai/kaggle/nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
+          checked = 0
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = "".join(cell.get("source", []))
+              if source.lstrip().startswith("%"):
+                  continue
+              compile(source, f"kaggle_notebook_cell_{index}", "exec")
+              checked += 1
+          if checked < 5:
+              raise SystemExit(f"Expected at least five executable notebook cells, validated {checked}.")
+          print(f"NEXTAI_PYTHON_COMPILE=PASS")
+          print(f"KAGGLE_NOTEBOOK_CODE_CELLS_VALIDATED={checked}")
+          PY
 
       - name: Install Kaggle CLI with compatibility dependency
         run: |
@@ -65,7 +91,7 @@ jobs:
           username = os.environ["KAGGLE_USERNAME"]
           kernel_dir = Path("training/nextai/kaggle")
           metadata = {
-              "id": f"{username}/nextai-qwen35-engineering-pilot",
+              "id": f"{username}/nextai-qwen3-5-engineering-pilot",
               "title": "NextAI Qwen3.5 Engineering Pilot",
               "code_file": "nextai_kaggle_training.ipynb",
               "language": "python",
@@ -143,6 +169,65 @@ jobs:
           kaggle kernels output "$KERNEL_REF" -p kaggle-output/downloaded
           printf '{"kernel_ref":"%s","status":"KAGGLE_COMPLETE","source_branch":"nextai-deep-training"}\n' "$KERNEL_REF" > kaggle-output/downloaded/github-supervision-receipt.json
           find kaggle-output -maxdepth 4 -type f -printf '%p %s bytes\n'
+
+      - name: Verify GPU training receipt and saved checkpoints
+        run: |
+          python - <<'PY'
+          import json, math, tarfile, tempfile
+          from pathlib import Path
+          root = Path("kaggle-output/downloaded")
+          receipts = list(root.rglob("kaggle_execution_receipt.json"))
+          bundles = list(root.rglob("nextai-training-output.tar.gz"))
+          if len(receipts) != 1 or len(bundles) != 1:
+              raise SystemExit(f"Expected one Kaggle receipt and one model bundle; got receipts={len(receipts)}, bundles={len(bundles)}")
+          receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "TRAINED_200_STEPS":
+              raise SystemExit(f"Unexpected Kaggle receipt status: {receipt.get('status')}")
+          if int(receipt.get("actual_optimizer_steps", 0)) != 200:
+              raise SystemExit(f"Expected 200 optimizer steps, got {receipt.get('actual_optimizer_steps')}")
+          if not receipt.get("gpu_name") or receipt.get("hugging_face_upload") is not False:
+              raise SystemExit("GPU evidence missing or Hugging Face upload was not explicitly disabled.")
+          loss = receipt.get("train_loss")
+          if not isinstance(loss, (int, float)) or not math.isfinite(float(loss)):
+              raise SystemExit(f"Invalid measured training loss: {loss}")
+          with tempfile.TemporaryDirectory(prefix="nextai-kaggle-check-") as temp:
+              with tarfile.open(bundles[0], "r:gz") as archive:
+                  archive.extractall(temp, filter="data")
+              base = Path(temp) / "nextai-training-output"
+              result_path = base / "training_result.json"
+              compute_path = base / "compute_manifest.json"
+              if not result_path.is_file() or not compute_path.is_file():
+                  raise SystemExit("Training result or compute manifest missing from the saved bundle.")
+              result = json.loads(result_path.read_text(encoding="utf-8"))
+              compute = json.loads(compute_path.read_text(encoding="utf-8"))
+              metrics = result.get("training_metrics") or {}
+              if int(result.get("global_step", 0)) != 200 or int(result.get("optimizer_steps_completed", 0)) != 200:
+                  raise SystemExit(f"Training result did not record 200 steps: {result.get('global_step')}")
+              if not compute.get("cuda_available") or not compute.get("gpu_name"):
+                  raise SystemExit(f"CUDA manifest is not valid: {compute}")
+              if not (base / "adapter").is_dir() or not (base / "merged_16bit").is_dir():
+                  raise SystemExit("Adapter or merged 16-bit model checkpoint is missing.")
+              if metrics.get("train_loss") is None:
+                  raise SystemExit("Training result does not contain train_loss.")
+              if abs(float(metrics["train_loss"]) - float(loss)) > 1e-8:
+                  raise SystemExit("Receipt train_loss does not match the training result.")
+              summary = {
+                  "status": "VERIFIED_TRAINED_200_STEPS",
+                  "gpu_name": compute["gpu_name"],
+                  "gpu_vram_gib": compute.get("gpu_vram_gib"),
+                  "cuda_runtime": compute.get("cuda_runtime"),
+                  "optimizer_steps": result["global_step"],
+                  "train_loss": metrics["train_loss"],
+                  "train_runtime_seconds": metrics.get("train_runtime"),
+                  "adapter_file_count": sum(p.is_file() for p in (base / "adapter").rglob("*")),
+                  "merged_checkpoint_file_count": sum(p.is_file() for p in (base / "merged_16bit").rglob("*")),
+                  "source_commit": receipt.get("repo_commit"),
+                  "corpus_sha256": receipt.get("corpus_sha256"),
+                  "hugging_face_upload": False
+              }
+              Path("kaggle-output/verified-training-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+              print(json.dumps(summary, indent=2))
+          PY
 
       - name: Preserve Kaggle logs on failure
         if: failure()
