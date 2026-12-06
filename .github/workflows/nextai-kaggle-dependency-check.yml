@@ -49,8 +49,8 @@ jobs:
           expected = {
               "unsloth": "2026.12.3",
               "unsloth-zoo": "2026.12.2",
-              "transformers": "5.18.0",
-              "trl": "1.19.0",
+              "transformers": "5.17.0",
+              "trl": "1.15.0",
           }
           mismatches = {
               name: {"expected": version, "resolved": resolved.get(name)}
