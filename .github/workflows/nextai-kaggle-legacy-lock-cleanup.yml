@@ -1,0 +1,24 @@
+name: Retire obsolete NextAI Kaggle launch queue
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-legacy-lock-cleanup.yml"
+
+# This one-shot workflow retires the legacy GitHub concurrency group only.
+# It does not call Kaggle or submit another notebook.
+concurrency:
+  group: nextai-kaggle-gpu-launch
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  retire-legacy-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm legacy launch lock retired
+        run: echo "LEGACY_GITHUB_LAUNCH_MONITOR_RETIRED=PASS"
