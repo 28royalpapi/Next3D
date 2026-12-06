@@ -3,6 +3,7 @@ name: NextAI Kaggle live status snapshot
 # Fresh read-only poll of the active Kaggle T4 kernel queue.
 # Read-only diagnostics for the currently running private kernel.
 # Fresh queue check after corpus workflow repair.
+# Additional live poll at the finish-line verification checkpoint.
 
 on:
   workflow_dispatch:
