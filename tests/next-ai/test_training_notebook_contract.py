@@ -30,7 +30,7 @@ class TrainingNotebookContractTests(unittest.TestCase):
             if cell.get("cell_type") == "code"
         ]
         install = next((source for source in sources if "%pip install" in source), "")
-        self.assertIn("'transformers==5.18.0'", install)
+        self.assertIn("'transformers==5.17.0'", install)
         self.assertIn("'trl==1.19.0'", install)
         self.assertNotIn("transformers==5.24.1", install)
 
