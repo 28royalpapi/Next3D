@@ -1,6 +1,6 @@
 name: NextAI Kaggle live status snapshot
 # Include GPU/TPU quota and pulled kernel metadata for runtime configuration diagnosis.
-# Read-only poll for Kaggle queue allocation and live runtime logs.
+# Read-only queue poll to capture the current Kaggle GPU scheduler state.
 # Read-only diagnostics for the currently running private kernel.
 
 on:
