@@ -109,18 +109,52 @@ jobs:
 
           probe = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "kaggle-dataset-metadata"
           probe.mkdir(parents=True, exist_ok=True)
-          existing = subprocess.run(
-              ["kaggle", "datasets", "metadata", dataset_ref, "-p", str(probe)],
-              text=True, capture_output=True
-          )
-          if existing.returncode == 0:
+
+          def run_cli(command):
+              return subprocess.run(command, text=True, capture_output=True)
+
+          existing_files = run_cli(["kaggle", "datasets", "files", dataset_ref, "--page-size", "10"])
+          existing_metadata = None
+          if existing_files.returncode != 0:
+              existing_metadata = run_cli(["kaggle", "datasets", "metadata", dataset_ref, "-p", str(probe)])
+          if existing_files.returncode == 0 or (existing_metadata is not None and existing_metadata.returncode == 0):
               command = ["kaggle", "datasets", "version", "-p", str(dataset_dir), "-m", "Refresh audited NextAI corpus from verified GitHub artifact", "-r", "zip"]
               print("KAGGLE_DATASET_ACTION=NEW_PRIVATE_VERSION")
+              upload = run_cli(command)
+              if upload.returncode != 0 and "already exists" in (upload.stderr + upload.stdout).lower():
+                  raise SystemExit("Dataset version upload reported that another run is creating a version; inspect the other active run.")
           else:
               command = ["kaggle", "datasets", "create", "-p", str(dataset_dir)]
               print("KAGGLE_DATASET_ACTION=CREATE_PRIVATE_DATASET")
-          subprocess.run(command, check=True)
-          subprocess.run(["kaggle", "datasets", "status", dataset_ref], check=True)
+              upload = run_cli(command)
+              if upload.returncode != 0 and "already exists" in (upload.stderr + upload.stdout).lower():
+                  command = ["kaggle", "datasets", "version", "-p", str(dataset_dir), "-m", "Refresh audited NextAI corpus from verified GitHub artifact", "-r", "zip"]
+                  upload = run_cli(command)
+              if upload.returncode != 0:
+                  print(upload.stdout)
+                  print(upload.stderr, file=sys.stderr)
+                  raise SystemExit(upload.returncode)
+
+          print(upload.stdout)
+          if upload.stderr.strip():
+              print(upload.stderr, file=sys.stderr)
+
+          # Kaggle's DatasetStatus RPC returned 403 despite a successful private
+          # upload. Verify the actual file listing instead of trusting that RPC.
+          verified = False
+          for attempt in range(20):
+              listing = run_cli(["kaggle", "datasets", "files", dataset_ref, "--page-size", "10"])
+              listing_text = (listing.stdout or "") + (listing.stderr or "")
+              if listing.returncode == 0 and target.name in listing_text:
+                  print("KAGGLE_DATASET_FILES_VERIFICATION=PASS")
+                  print(listing.stdout)
+                  verified = True
+                  break
+              print(f"Waiting for Kaggle dataset file listing ({attempt + 1}/20): {listing_text[-1000:]}")
+              time.sleep(15)
+          if not verified:
+              raise SystemExit("Kaggle did not expose the uploaded archive through the dataset files endpoint within five minutes.")
+
           print("KAGGLE_DATASET_REF=" + dataset_ref)
           print("CORPUS_SHA256=" + corpus_sha)
           PY
