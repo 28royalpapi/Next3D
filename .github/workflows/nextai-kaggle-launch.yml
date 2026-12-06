@@ -2,15 +2,6 @@ name: NextAI Kaggle GPU launch
 # Uses the already-created private Kaggle corpus; does not transfer the 2.65 GiB archive again.
 
 on:
-  push:
-    branches:
-      - nextai-deep-training
-    paths:
-      - ".github/workflows/nextai-kaggle-launch.yml"
-      - "training/nextai/kaggle/nextai_kaggle_training.ipynb"
-      - "training/nextai/train_nextai.py"
-      - "training/nextai/run_large_scale_training.py"
-      - "training/nextai/processor_inputs.py"
   workflow_dispatch:
 
 permissions:
