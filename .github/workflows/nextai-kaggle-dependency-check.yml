@@ -1,0 +1,73 @@
+name: NextAI Kaggle dependency resolver check
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - "training/nextai/kaggle/nextai_kaggle_training.ipynb"
+      - ".github/workflows/nextai-kaggle-dependency-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out Next3D
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve the exact Kaggle training environment without installing it
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check --dry-run --ignore-installed \
+            --report nextai-kaggle-dependency-resolution.json \
+            "unsloth==2026.12.3" \
+            "unsloth_zoo==2026.12.2" \
+            "transformers==5.18.0" \
+            "trl==1.19.0" \
+            datasets peft accelerate bitsandbytes pillow
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("nextai-kaggle-dependency-resolution.json").read_text())
+          resolved = {
+              item["metadata"]["name"].lower().replace("_", "-"): item["metadata"]["version"]
+              for item in report.get("install", [])
+          }
+          expected = {
+              "unsloth": "2026.12.3",
+              "unsloth-zoo": "2026.12.2",
+              "transformers": "5.18.0",
+              "trl": "1.19.0",
+          }
+          mismatches = {
+              name: {"expected": version, "resolved": resolved.get(name)}
+              for name, version in expected.items()
+              if resolved.get(name) != version
+          }
+          if mismatches:
+              raise SystemExit(f"Dependency resolution did not preserve the pinned stack: {mismatches}")
+          print("NEXTAI_KAGGLE_DEPENDENCY_RESOLUTION=PASS")
+          for name, version in expected.items():
+              print(f"{name}=={version}")
+          PY
+
+      - name: Preserve resolver report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-dependency-resolution
+          path: nextai-kaggle-dependency-resolution.json
+          if-no-files-found: error
+          retention-days: 14
