@@ -1,5 +1,5 @@
 name: NextAI Kaggle live status snapshot
-# Refresh live account kernel listing snapshot.
+# Query the actual Kaggle-normalized notebook slug.
 # Read-only diagnostics for the currently running private kernel.
 
 on:
