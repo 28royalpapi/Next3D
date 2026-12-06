@@ -4,6 +4,7 @@ name: NextAI Kaggle live status snapshot
 # Read-only diagnostics for the currently running private kernel.
 # Fresh queue check after corpus workflow repair.
 # Additional live poll at the finish-line verification checkpoint.
+# Poll again after the curriculum isolation gate.
 
 on:
   workflow_dispatch:
