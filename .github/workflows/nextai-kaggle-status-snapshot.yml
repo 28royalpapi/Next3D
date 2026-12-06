@@ -1,4 +1,5 @@
 name: NextAI Kaggle live status snapshot
+# Include GPU/TPU quota and pulled kernel metadata for runtime configuration diagnosis.
 # Read-only runtime snapshot using the verified Kaggle notebook slug.
 # Read-only diagnostics for the currently running private kernel.
 
@@ -41,6 +42,7 @@ jobs:
           print("KAGGLE_KERNEL_REF=" + ref)
           for label, command in [
               ("OWN_KERNELS", ["kaggle", "kernels", "list", "--mine", "--page-size", "100"]),
+              ("GPU_QUOTA", ["kaggle", "quota"]),
               ("STATUS", ["kaggle", "kernels", "status", ref]),
               ("LOGS", ["kaggle", "kernels", "logs", ref]),
               ("OUTPUT_FILES", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
@@ -52,6 +54,17 @@ jobs:
                   handle.write(output)
               print(f"===== {label} (exit={result.returncode}) =====")
               print(output[-20000:])
+          pull_dir = "kaggle-live-snapshot/pulled-notebook"
+          os.makedirs(pull_dir, exist_ok=True)
+          pull = subprocess.run(
+              ["kaggle", "kernels", "pull", "-p", pull_dir, "-k", ref, "-m"],
+              text=True, capture_output=True
+          )
+          pull_text = (pull.stdout or "") + (pull.stderr or "")
+          with open("kaggle-live-snapshot/pull-metadata.txt", "w", encoding="utf-8") as handle:
+              handle.write(pull_text)
+          print(f"===== PULL_METADATA (exit={pull.returncode}) =====")
+          print(pull_text[-12000:])
           PY
 
       - name: Save live Kaggle snapshot
