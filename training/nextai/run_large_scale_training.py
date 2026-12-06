@@ -605,6 +605,11 @@ def main() -> int:
     parser.add_argument("--resume-from-checkpoint", type=Path)
     parser.add_argument("--llama-cpp-dir", type=Path)
     parser.add_argument("--skip-baseline-evaluation", action="store_true")
+    parser.add_argument(
+        "--skip-in-training-evaluation",
+        action="store_true",
+        help="Pass --skip-evaluation to the trainer for a bounded pilot to avoid a full 26k-record validation sweep.",
+    )
     parser.add_argument("--skip-candidate-evaluation", action="store_true")
     parser.add_argument("--skip-engineering-benchmark", action="store_true")
     parser.add_argument("--skip-compact-export", action="store_true")
@@ -788,6 +793,8 @@ def main() -> int:
     ]
     if args.resume_from_checkpoint:
         training_command += ["--resume-from-checkpoint", str(args.resume_from_checkpoint.resolve())]
+    if args.skip_in_training_evaluation:
+        training_command.append("--skip-evaluation")
     execute(training_command, log_path, env)
 
     training_result_path = output_dir / "training_result.json"
