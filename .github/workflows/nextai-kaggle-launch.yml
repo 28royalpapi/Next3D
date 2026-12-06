@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextai-kaggle-gpu-launch
+  group: nextai-kaggle-gpu-launch-corrected
   cancel-in-progress: false
 
 jobs:
