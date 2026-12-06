@@ -51,7 +51,12 @@ jobs:
               if cell.get("cell_type") == "code"
           ]
           install = next((source for source in sources if "%pip install" in source), "")
-          for required in ("'transformers==5.18.0'", "'trl==1.19.0'"):
+          for required in (
+              "'unsloth==2026.12.3'",
+              "'unsloth_zoo==2026.12.2'",
+              "'transformers==5.18.0'",
+              "'trl==1.19.0'",
+          ):
               if required not in install:
                   raise SystemExit(f"Kaggle training dependency pin missing: {required}")
           if "transformers==5.24.1" in install:
