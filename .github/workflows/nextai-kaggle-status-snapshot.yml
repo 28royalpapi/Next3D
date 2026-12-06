@@ -2,6 +2,7 @@ name: NextAI Kaggle live status snapshot
 # Include GPU/TPU quota and pulled kernel metadata for runtime configuration diagnosis.
 # Fresh read-only poll of the active Kaggle T4 kernel queue.
 # Read-only diagnostics for the currently running private kernel.
+# Fresh queue check after corpus workflow repair.
 
 on:
   workflow_dispatch:
