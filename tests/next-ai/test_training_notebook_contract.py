@@ -31,7 +31,7 @@ class TrainingNotebookContractTests(unittest.TestCase):
         ]
         install = next((source for source in sources if "%pip install" in source), "")
         self.assertIn("'transformers==5.17.0'", install)
-        self.assertIn("'trl==1.19.0'", install)
+        self.assertIn("'trl==1.15.0'", install)
         self.assertNotIn("transformers==5.24.1", install)
 
     def test_notebook_uses_complete_audited_corpus_and_bounded_runner(self):
