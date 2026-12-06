@@ -44,7 +44,20 @@ jobs:
               checked += 1
           if checked < 4:
               raise SystemExit(f"Expected four executable notebook cells, validated {checked}.")
+          sources = [
+              (cell.get("source", []) if isinstance(cell.get("source", []), str)
+               else "".join(cell.get("source", [])))
+              for cell in notebook.get("cells", [])
+              if cell.get("cell_type") == "code"
+          ]
+          install = next((source for source in sources if "%pip install" in source), "")
+          for required in ("'transformers==5.18.0'", "'trl==1.19.0'"):
+              if required not in install:
+                  raise SystemExit(f"Kaggle training dependency pin missing: {required}")
+          if "transformers==5.24.1" in install:
+              raise SystemExit("Kaggle notebook requests a Transformers release outside the current Unsloth support ceiling.")
           print(f"NEXTAI_PYTHON_COMPILE=PASS")
+          print(f"UNSLOTH_DEPENDENCY_CONTRACT=PASS")
           print(f"KAGGLE_NOTEBOOK_CODE_CELLS_VALIDATED={checked}")
           PY
 
