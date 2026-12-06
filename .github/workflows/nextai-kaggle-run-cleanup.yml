@@ -1,0 +1,34 @@
+name: NextAI Kaggle stale workflow cleanup
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-run-cleanup.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-obsolete-supervisors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel duplicate transfer and wrong-slug supervisors only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for run_id in 47618678364 47618751559 47618776326; do
+            state="$(gh api "repos/28royalpapi/Next3D/actions/runs/$run_id" --jq '.status' 2>/dev/null || echo unknown)"
+            echo "Run $run_id state=$state"
+            if [ "$state" = "completed" ] || [ "$state" = "unknown" ]; then
+              echo "Skipping run $run_id"
+            else
+              gh api --method POST "repos/28royalpapi/Next3D/actions/runs/$run_id/cancel"
+              echo "Requested cancellation of obsolete GitHub workflow run $run_id"
+            fi
+          done
+          echo "The Kaggle notebook itself is not cancelled by these GitHub workflow cancellations. The corrected monitor continues independently."
