@@ -1,4 +1,5 @@
 name: NextAI Kaggle run monitor and evidence retrieval
+# Monitor the already-running execution; this workflow does not push or restart the notebook.
 
 on:
   push:
