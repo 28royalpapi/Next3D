@@ -5,6 +5,7 @@ name: NextAI Kaggle live status snapshot
 # Fresh queue check after corpus workflow repair.
 # Additional live poll at the finish-line verification checkpoint.
 # Poll again after the curriculum isolation gate.
+# Current follow-up poll after the 08:13 UTC snapshot.
 
 on:
   workflow_dispatch:
