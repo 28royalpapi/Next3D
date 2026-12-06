@@ -575,6 +575,11 @@ def main() -> int:
     parser.add_argument("--curriculum-replay-chunk-size", type=int, default=32)
     parser.add_argument("--skip-gguf", action="store_true")
     parser.add_argument(
+        "--skip-evaluation",
+        action="store_true",
+        help="Skip the full held-out validation sweep for a bounded GPU pilot; training loss and optimizer-step evidence are still recorded.",
+    )
+    parser.add_argument(
         "--resume-from-checkpoint", type=Path,
         help="Resume the same training run from a Trainer checkpoint directory.",
     )
@@ -776,7 +781,15 @@ def main() -> int:
             str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None
         )
     )
-    eval_metrics = trainer.evaluate()
+    eval_metrics = (
+        {
+            "status": "SKIPPED_FOR_BOUNDED_PILOT",
+            "evaluated_records": 0,
+            "reason": "Full-corpus validation is deferred so the bounded GPU pilot can complete within the free runtime window.",
+        }
+        if args.skip_evaluation
+        else trainer.evaluate()
+    )
 
     # Domain-level generative evaluation runs once after training, in the
     # orchestration stage. Do not run a second full validation pass for every
@@ -807,6 +820,8 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
+        "global_step": int(trainer.state.global_step),
+        "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",
         "vision_encoder_weights_frozen": False,
         "vision_encoder_lora_adapted": True,
