@@ -1,0 +1,169 @@
+name: NextAI Kaggle extended monitor-only watchdog
+# Watches the already-submitted Kaggle kernel. This workflow never pushes or starts a training run.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-extended-monitor.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-monitor-only
+  cancel-in-progress: false
+
+jobs:
+  monitor-existing-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check six
+
+      - name: Monitor the existing kernel and verify its trained checkpoint
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, math, os, subprocess, sys, tarfile, tempfile, time
+          from pathlib import Path
+          from kagglehub.auth import whoami
+
+          username = whoami()["username"]
+          ref = f"{username}/nextai-qwen3-5-engineering-pilot"
+          root = Path("kaggle-watchdog")
+          root.mkdir(parents=True, exist_ok=True)
+          (root / "kernel_ref.txt").write_text(ref + "\n", encoding="utf-8")
+          print("WATCHDOG_KERNEL_REF=" + ref, flush=True)
+
+          def capture(label, command):
+              result = subprocess.run(command, text=True, capture_output=True)
+              output = (result.stdout or "") + (result.stderr or "")
+              (root / f"{label}.txt").write_text(output, encoding="utf-8")
+              print(f"===== {label} (exit={result.returncode}) =====", flush=True)
+              print(output[-12000:], flush=True)
+              return result.returncode, output
+
+          complete = False
+          last_status = ""
+          for minute in range(330):
+              code, last_status = capture(
+                  "latest_status",
+                  ["kaggle", "kernels", "status", ref]
+              )
+              upper = last_status.upper()
+              if "COMPLETE" in upper or "SUCCESS" in upper:
+                  complete = True
+                  print("KAGGLE_TRAINING_STATUS=COMPLETE", flush=True)
+                  break
+              if any(term in upper for term in ("ERROR", "FAILED", "CANCELLED")):
+                  capture("failure_logs", ["kaggle", "kernels", "logs", ref])
+                  raise SystemExit("Kaggle reported a failed/cancelled run.")
+              time.sleep(60)
+
+          if not complete:
+              capture("timeout_logs", ["kaggle", "kernels", "logs", ref])
+              raise SystemExit("Existing Kaggle kernel did not finish within the extended 330-minute watch window.")
+
+          output_dir = root / "downloaded"
+          output_dir.mkdir(exist_ok=True)
+          code, output = capture(
+              "download_outputs",
+              ["kaggle", "kernels", "output", ref, "-p", str(output_dir)]
+          )
+          if code != 0:
+              raise SystemExit("Kaggle kernel completed but output download failed.")
+
+          receipts = list(output_dir.rglob("kaggle_execution_receipt.json"))
+          bundles = list(output_dir.rglob("nextai-training-output.tar.gz"))
+          if len(receipts) != 1 or len(bundles) != 1:
+              raise SystemExit(f"Expected one execution receipt and one model bundle; got {len(receipts)} receipts and {len(bundles)} bundles.")
+
+          receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "TRAINED_200_STEPS" or int(receipt.get("actual_optimizer_steps", 0)) != 200:
+              raise SystemExit(f"Training receipt does not verify 200 real optimizer steps: {receipt}")
+          loss = receipt.get("train_loss")
+          if not isinstance(loss, (int, float)) or not math.isfinite(float(loss)):
+              raise SystemExit(f"Training loss is missing or non-finite: {loss}")
+          if not receipt.get("gpu_name") or receipt.get("hugging_face_upload") is not False:
+              raise SystemExit("GPU evidence missing or private Hub upload was not disabled.")
+
+          with tempfile.TemporaryDirectory(prefix="nextai-watchdog-check-") as temp:
+              with tarfile.open(bundles[0], "r:gz") as archive:
+                  archive.extractall(temp, filter="data")
+              base = Path(temp) / "nextai-training-output"
+              result_path = base / "training_result.json"
+              compute_path = base / "compute_manifest.json"
+              if not result_path.is_file() or not compute_path.is_file():
+                  raise SystemExit("Model bundle is missing training_result.json or compute_manifest.json.")
+              result = json.loads(result_path.read_text(encoding="utf-8"))
+              compute = json.loads(compute_path.read_text(encoding="utf-8"))
+              metrics = result.get("training_metrics") or {}
+              if int(result.get("global_step", 0)) != 200 or int(result.get("optimizer_steps_completed", 0)) != 200:
+                  raise SystemExit(f"Model training result does not record exactly 200 optimizer steps: {result.get('global_step')}")
+              if not compute.get("cuda_available") or not compute.get("gpu_name"):
+                  raise SystemExit("CUDA/GPU manifest evidence is missing.")
+              if not (base / "adapter").is_dir() or not (base / "merged_16bit").is_dir():
+                  raise SystemExit("Adapter or merged 16-bit checkpoint directory is missing.")
+              if metrics.get("train_loss") is None or abs(float(metrics["train_loss"]) - float(loss)) > 1e-8:
+                  raise SystemExit("Measured training loss in receipt and model result do not match.")
+              summary = {
+                  "status": "VERIFIED_TRAINED_200_STEPS",
+                  "gpu_name": compute["gpu_name"],
+                  "gpu_vram_gib": compute.get("gpu_vram_gib"),
+                  "cuda_runtime": compute.get("cuda_runtime"),
+                  "optimizer_steps": result["global_step"],
+                  "train_loss": metrics["train_loss"],
+                  "train_runtime_seconds": metrics.get("train_runtime"),
+                  "adapter_file_count": sum(p.is_file() for p in (base / "adapter").rglob("*")),
+                  "merged_checkpoint_file_count": sum(p.is_file() for p in (base / "merged_16bit").rglob("*")),
+                  "source_commit": receipt.get("repo_commit"),
+                  "corpus_sha256": receipt.get("corpus_sha256"),
+                  "hugging_face_upload": False
+              }
+              (root / "verified-training-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+              print(json.dumps(summary, indent=2), flush=True)
+          PY
+
+      - name: Preserve live status, logs, and outputs
+        if: always()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p kaggle-watchdog
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          from kagglehub.auth import whoami
+          ref = f'{whoami()["username"]}/nextai-qwen3-5-engineering-pilot'
+          root = Path("kaggle-watchdog")
+          root.mkdir(exist_ok=True)
+          for label, command in [
+              ("final_status", ["kaggle", "kernels", "status", ref]),
+              ("final_logs", ["kaggle", "kernels", "logs", ref]),
+              ("final_output_files", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
+              ("final_gpu_quota", ["kaggle", "quota"]),
+          ]:
+              result = subprocess.run(command, text=True, capture_output=True)
+              (root / f"{label}.txt").write_text((result.stdout or "") + (result.stderr or ""), encoding="utf-8")
+          PY
+
+      - name: Upload extended Kaggle monitoring evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-extended-monitor-evidence
+          path: kaggle-watchdog/
+          if-no-files-found: warn
+          retention-days: 14
