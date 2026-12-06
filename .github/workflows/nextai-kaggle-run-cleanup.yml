@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for run_id in 47618678364 47618751559 47618776326 47620428259 47620405085; do
+          for run_id in 47618678364 47618751559 47618776326 47620428259 47620405085 47620647002 47620646993 47620646981; do
             state="$(gh api "repos/28royalpapi/Next3D/actions/runs/$run_id" --jq '.status' 2>/dev/null || echo unknown)"
             echo "Run $run_id state=$state"
             if [ "$state" = "completed" ] || [ "$state" = "unknown" ]; then
