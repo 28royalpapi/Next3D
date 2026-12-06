@@ -10,6 +10,7 @@ name: NextAI Kaggle live status snapshot
 # Check current kernel after dependency resolver passed.
 # Final pre-replacement poll of the previously submitted kernel version.
 # Latest live verification after successful curriculum rebuild and corrected kernel submission.
+# Recheck worker allocation and training artifacts after the latest audit.
 
 on:
   workflow_dispatch:
