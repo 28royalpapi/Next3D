@@ -37,7 +37,7 @@ jobs:
           from kagglehub.auth import whoami
 
           username = whoami()["username"]
-          ref = f"{username}/nextai-qwen35-engineering-pilot"
+          ref = f"{username}/nextai-qwen3-5-engineering-pilot"
           print("KAGGLE_KERNEL_REF=" + ref)
           for label, command in [
               ("OWN_KERNELS", ["kaggle", "kernels", "list", "--mine", "--page-size", "100"]),
