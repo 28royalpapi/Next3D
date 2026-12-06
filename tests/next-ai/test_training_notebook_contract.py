@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK = ROOT / "training" / "nextai" / "NextAI_Qwen35_Engineering_Student.ipynb"
 RUNNER = ROOT / "training" / "nextai" / "run_large_scale_training.py"
+KAGGLE_NOTEBOOK = ROOT / "training" / "nextai" / "kaggle" / "nextai_kaggle_training.ipynb"
 
 
 class TrainingNotebookContractTests(unittest.TestCase):
@@ -19,6 +20,19 @@ class TrainingNotebookContractTests(unittest.TestCase):
             for cell in cls.notebook.get("cells", [])
             if cell.get("cell_type") == "code"
         ]
+
+    def test_kaggle_notebook_pins_supported_unsloth_stack(self):
+        notebook = json.loads(KAGGLE_NOTEBOOK.read_text(encoding="utf-8"))
+        sources = [
+            (cell.get("source", []) if isinstance(cell.get("source", []), str)
+             else "".join(cell.get("source", [])))
+            for cell in notebook.get("cells", [])
+            if cell.get("cell_type") == "code"
+        ]
+        install = next((source for source in sources if "%pip install" in source), "")
+        self.assertIn("'transformers==5.18.0'", install)
+        self.assertIn("'trl==1.19.0'", install)
+        self.assertNotIn("transformers==5.24.1", install)
 
     def test_notebook_uses_complete_audited_corpus_and_bounded_runner(self):
         source = next((item for item in self.code if "run_large_scale_training.py" in item), "")
