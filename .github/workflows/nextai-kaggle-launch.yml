@@ -3,6 +3,11 @@ name: NextAI Kaggle GPU launch
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-launch.yml"
 
 permissions:
   contents: read
