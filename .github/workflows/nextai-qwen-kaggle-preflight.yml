@@ -55,7 +55,7 @@ jobs:
           assert "rglob('train.jsonl')" in cell3
           assert "validation.jsonl" in cell3 and "test.jsonl" in cell3 and "manifest.json" in cell3 and "corpus_audit.json" in cell3
           assert "--data-dir" in cell4 and "--data-archive" not in cell4
-          assert "MAX_STEPS = 500" in cell4
+          assert "MAX_STEPS = 1000" in cell4
           assert "PER_DEVICE_BATCH_SIZE = 1" in cell4
           assert "GRADIENT_ACCUMULATION = 8" in cell4
           assert "actual_steps != MAX_STEPS" in cell5
