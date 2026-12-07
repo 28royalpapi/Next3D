@@ -14,7 +14,7 @@ permissions:
 jobs:
   inventory:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -30,8 +30,8 @@ jobs:
           ref="habeeblateef/nextai-audited-training-corpus"
           out=Path("kaggle-full-inventory"); out.mkdir()
           token=None; seen=set(); rows=[]; failures=[]
-          page_size="200"
-          for page in range(1,151):
+          page_size="100"
+          for page in range(1,401):
               cmd=["kaggle","datasets","files",ref,"--page-size",page_size]
               if token:
                   cmd += ["--page-token",token]
@@ -65,7 +65,7 @@ jobs:
                   failures.append({"page":page,"error":"Repeated pagination token"})
                   break
               seen.add(token)
-              time.sleep(1.6)
+              time.sleep(2.0)
           (out/"all-file-rows.txt").write_text("\\n".join(rows)+"\\n",encoding="utf-8")
           important=[x for x in rows if re.search(r"(\\.jsonl|\\.json|\\.zip|\\.tar|\\.gz|\\.parquet|\\.csv|\\.md|\\.txt)(\\s|$)",x,re.I)]
           (out/"training-file-candidates.txt").write_text("\\n".join(important)+"\\n",encoding="utf-8")
