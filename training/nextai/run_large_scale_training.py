@@ -707,7 +707,8 @@ def main() -> int:
     audit = audit_corpus(data_dir, tokenizer, require_test=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     audit_text = json.dumps(audit, indent=2, ensure_ascii=False) + "\n"
-    (data_dir / "corpus_audit.json").write_text(audit_text, encoding="utf-8")
+    # Kaggle dataset mounts under /kaggle/input are read-only. Keep all generated
+    # audit evidence in the writable run directory; never modify the source corpus.
     (output_dir / "corpus_audit.json").write_text(audit_text, encoding="utf-8")
 
     train_tokens = int(audit["train_text_tokens"])
