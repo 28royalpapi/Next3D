@@ -51,7 +51,7 @@ jobs:
               (out/f"page-{page:03d}.txt").write_text(body,encoding="utf-8")
               matches=[line for line in body.splitlines() if "nextai-audited-training-corpus/" in line and not line.startswith("Next Page Token")]
               rows.extend(matches)
-              if page % 10 == 0 or any(re.search(r"/(train|validation|test)\.jsonl\\b",x) for x in matches):
+              if page % 10 == 0 or any(re.search(r"/(train|validation|test)\.jsonl\b",x) for x in matches):
                   print(f"PAGE={page} FILE_ROWS={len(rows)}",flush=True)
                   for line in matches:
                       if re.search(r"(\.jsonl|\.json|\.zip|\.tar|\.gz|\.parquet|\.csv|\.md|\.txt)(\s|$)",line,re.I):
@@ -67,7 +67,7 @@ jobs:
               seen.add(token)
               time.sleep(2.0)
           (out/"all-file-rows.txt").write_text("\\n".join(rows)+"\\n",encoding="utf-8")
-          important=[x for x in rows if re.search(r"(\\.jsonl|\\.json|\\.zip|\\.tar|\\.gz|\\.parquet|\\.csv|\\.md|\\.txt)(\\s|$)",x,re.I)]
+          important=[x for x in rows if re.search(r"(\.jsonl|\.json|\.zip|\.tar|\.gz|\.parquet|\.csv|\.md|\.txt)(\s|$)",x,re.I)]
           (out/"training-file-candidates.txt").write_text("\\n".join(important)+"\\n",encoding="utf-8")
           summary={
             "page_size":int(page_size),
