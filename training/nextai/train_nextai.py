@@ -691,7 +691,14 @@ def main() -> int:
 
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    use_bf16 = bool(torch.cuda.is_bf16_supported())
+    gpu_capability = torch.cuda.get_device_capability(0)
+    # T4 is compute capability 7.5: it supports FP16, but not native BF16.
+    # is_bf16_supported() may report emulation on some PyTorch builds, so gate
+    # BF16 on native hardware capability instead of that broad helper alone.
+    use_bf16 = gpu_capability[0] >= 8 and bool(torch.cuda.is_bf16_supported())
+    use_fp16 = not use_bf16
+    if gpu_capability[0] < 7:
+        raise RuntimeError(f"Unsupported CUDA capability for this training profile: {gpu_capability}")
     starting_global_step = 0
     if args.resume_from_checkpoint is not None:
         state_path = args.resume_from_checkpoint / "trainer_state.json"
@@ -711,9 +718,10 @@ def main() -> int:
         "effective_batch_size": args.batch_size * args.gradient_accumulation,
         "learning_rate": args.learning_rate,
         "lora_rank": args.lora_rank,
-        "precision": "bf16" if use_bf16 else str(next(model.parameters()).dtype).replace("torch.", ""),
+        "precision": "bf16" if use_bf16 else "fp16",
+        "gpu_compute_capability": list(gpu_capability),
         "bf16_enabled": use_bf16,
-        "fp16_enabled": False,
+        "fp16_enabled": use_fp16,
         "seed": args.seed,
         "curriculum_schedule": curriculum_manifest,
         "unique_training_records": len(train_rows),
@@ -748,9 +756,9 @@ def main() -> int:
         max_steps=args.max_steps,
         num_train_epochs=args.num_train_epochs,
         bf16=use_bf16,
-        # Qwen3.5/Unsloth can use an FP32 fallback on GPUs such as T4
-        # that do not support BF16. Do not force mixed FP16 in that case.
-        fp16=False,
+        # Use native BF16 on Ampere+ and FP16 on T4/Turing and earlier
+        # supported CUDA devices. Never rely on BF16 emulation for T4.
+        fp16=use_fp16,
         per_device_train_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation,
         learning_rate=args.learning_rate,
@@ -842,9 +850,10 @@ def main() -> int:
         "training_config": str(output / "training_config.json"),
         "max_steps": args.max_steps,
         "num_train_epochs": args.num_train_epochs,
-        "precision": "bf16" if use_bf16 else str(next(model.parameters()).dtype).replace("torch.", ""),
+        "precision": "bf16" if use_bf16 else "fp16",
+        "gpu_compute_capability": list(gpu_capability),
         "bf16_enabled": use_bf16,
-        "fp16_enabled": False,
+        "fp16_enabled": use_fp16,
         "max_seq_length": args.max_seq_length,
         "lora_rank": args.lora_rank,
         "training_metrics": train_metrics.metrics,
