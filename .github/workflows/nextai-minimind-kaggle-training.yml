@@ -1,0 +1,121 @@
+name: NextAI MiniMind-3 Kaggle GPU fine-tuning
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - "training/nextai/kaggle_minimind/**"
+      - "experiments/minimind/train_pretrained_gpu_pilot.py"
+      - "experiments/minimind/seed_train.jsonl"
+      - "experiments/minimind/seed_validation.jsonl"
+      - ".github/workflows/nextai-minimind-kaggle-training.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit-and-monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-minimind-pilot
+          submodules: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Create private Kaggle notebook and submit T4 GPU run
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
+          username="habeeblateef"
+          ref=f"{username}/nextai-minimind-engineering-pilot"
+          kernel_dir=Path("training/nextai/kaggle_minimind")
+          metadata={
+            "id": ref,
+            "title": "NextAI MiniMind-3 Engineering Fine-Tuning Pilot",
+            "code_file": "nextai_minimind_training.ipynb",
+            "language": "python",
+            "kernel_type": "notebook",
+            "is_private": "true",
+            "enable_gpu": "true",
+            "enable_internet": "true",
+            "machine_shape": "NvidiaTeslaT4",
+            "dataset_sources": [],
+            "competition_sources": [],
+            "kernel_sources": [],
+            "model_sources": []
+          }
+          (kernel_dir/"kernel-metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
+          print("KAGGLE_MINIMIND_KERNEL_REF="+ref)
+          print("KAGGLE_MINIMIND_NOTEBOOK="+str(kernel_dir/"nextai_minimind_training.ipynb"))
+          PY
+          mkdir -p kaggle-minimind-output
+          kaggle kernels push -p training/nextai/kaggle_minimind --accelerator NvidiaTeslaT4 --timeout 14400 | tee kaggle-minimind-output/push.txt
+          echo "habeeblateef/nextai-minimind-engineering-pilot" > kaggle-minimind-output/kernel_ref.txt
+      - name: Monitor Kaggle execution and capture output
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import subprocess, time
+          from pathlib import Path
+          ref="habeeblateef/nextai-minimind-engineering-pilot"
+          out=Path("kaggle-minimind-output")
+          state="UNKNOWN"
+          for attempt in range(1,81):
+              p=subprocess.run(["kaggle","kernels","status",ref],text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/"status-latest.txt").write_text(body,encoding="utf-8")
+              print(f"[Kaggle {attempt}/80] {body.strip()}",flush=True)
+              upper=body.upper()
+              if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper:
+                  state="ERROR"
+                  break
+              if "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
+                  state="COMPLETE"
+                  break
+              if p.returncode:
+                  state="STATUS_API_ERROR"
+                  break
+              state="QUEUED_OR_RUNNING"
+              time.sleep(15)
+          (out/"final-state.txt").write_text(state+"\n",encoding="utf-8")
+          print("KAGGLE_MINIMIND_FINAL_STATE="+state,flush=True)
+          for name,cmd in [
+              ("logs.json",["kaggle","kernels","logs",ref]),
+              ("quota.txt",["kaggle","quota"]),
+          ]:
+              p=subprocess.run(cmd,text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/name).write_text(body,encoding="utf-8")
+              print(f"===== {name} =====\n{body[-18000:]}",flush=True)
+          if state=="COMPLETE":
+              p=subprocess.run(["kaggle","kernels","output",ref,"-p",str(out/"downloaded-output")],text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/"output-download.txt").write_text(body,encoding="utf-8")
+              print("===== KAGGLE OUTPUT DOWNLOAD =====\n"+body[-12000:],flush=True)
+          PY
+      - name: Upload MiniMind Kaggle checkpoint, metrics and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-minimind-kaggle-gpu-pilot
+          path: kaggle-minimind-output/
+          if-no-files-found: warn
+          retention-days: 30
