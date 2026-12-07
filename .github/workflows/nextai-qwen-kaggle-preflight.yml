@@ -47,7 +47,7 @@ jobs:
                   continue
               ast.parse(source, filename=f"notebook-cell-{index}")
               compiled += 1
-          assert compiled == 5, f"Expected five executable code cells, got {compiled}"
+          assert compiled == 4, f"Expected four executable Python code cells (one pip-magic cell excluded), got {compiled}"
 
           cell3="".join(nb["cells"][3]["source"]) if isinstance(nb["cells"][3]["source"],list) else nb["cells"][3]["source"]
           cell4="".join(nb["cells"][4]["source"]) if isinstance(nb["cells"][4]["source"],list) else nb["cells"][4]["source"]
