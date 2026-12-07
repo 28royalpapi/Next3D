@@ -1,0 +1,47 @@
+name: Inspect NextAI Kaggle corpus attachment
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-kaggle-corpus-inspect.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inspect attached dataset file listing and metadata
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          mkdir -p kaggle-corpus-inspection
+          kaggle datasets files habeeblateef/nextai-audited-training-corpus --page-size 100 > kaggle-corpus-inspection/files.txt 2>&1 || true
+          kaggle datasets metadata habeeblateef/nextai-audited-training-corpus -p kaggle-corpus-inspection/metadata || true
+          kaggle datasets status habeeblateef/nextai-audited-training-corpus > kaggle-corpus-inspection/status.txt 2>&1 || true
+          echo "===== DATASET FILES ====="
+          cat kaggle-corpus-inspection/files.txt
+          echo "===== DATASET STATUS ====="
+          cat kaggle-corpus-inspection/status.txt
+          echo "===== METADATA FILES ====="
+          find kaggle-corpus-inspection -maxdepth 2 -type f -printf '%p (%s bytes)\n'
+          if [ -f kaggle-corpus-inspection/metadata/dataset-metadata.json ]; then
+            cat kaggle-corpus-inspection/metadata/dataset-metadata.json
+          fi
+      - name: Upload corpus attachment inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-corpus-inspection
+          path: kaggle-corpus-inspection/
+          if-no-files-found: warn
+          retention-days: 14
