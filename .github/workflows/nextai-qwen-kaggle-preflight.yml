@@ -1,0 +1,75 @@
+name: Validate Qwen Kaggle notebook and training path
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - "training/nextai/kaggle/nextai_kaggle_training.ipynb"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/run_large_scale_training.py"
+      - ".github/workflows/nextai-qwen-kaggle-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile training code
+        run: python -m compileall -q training/nextai
+      - name: Validate notebook, corpus interface, precision and completion gates
+        run: |
+          python - <<'PY'
+          import ast, json
+          from pathlib import Path
+          notebook_path=Path("training/nextai/kaggle/nextai_kaggle_training.ipynb")
+          nb=json.loads(notebook_path.read_text(encoding="utf-8"))
+          assert nb["nbformat"] == 4
+          assert len(nb["cells"]) == 7
+          compiled=0
+          for index,cell in enumerate(nb["cells"]):
+              if cell.get("cell_type") != "code":
+                  continue
+              source=cell.get("source","")
+              if isinstance(source,list):
+                  source="".join(source)
+              if source.lstrip().startswith("%"):
+                  continue
+              ast.parse(source, filename=f"notebook-cell-{index}")
+              compiled += 1
+          assert compiled == 5, f"Expected five executable code cells, got {compiled}"
+
+          cell3="".join(nb["cells"][3]["source"]) if isinstance(nb["cells"][3]["source"],list) else nb["cells"][3]["source"]
+          cell4="".join(nb["cells"][4]["source"]) if isinstance(nb["cells"][4]["source"],list) else nb["cells"][4]["source"]
+          cell5="".join(nb["cells"][5]["source"]) if isinstance(nb["cells"][5]["source"],list) else nb["cells"][5]["source"]
+          assert "rglob('train.jsonl')" in cell3
+          assert "validation.jsonl" in cell3 and "test.jsonl" in cell3 and "manifest.json" in cell3 and "corpus_audit.json" in cell3
+          assert "--data-dir" in cell4 and "--data-archive" not in cell4
+          assert "MAX_STEPS = 500" in cell4
+          assert "PER_DEVICE_BATCH_SIZE = 1" in cell4
+          assert "GRADIENT_ACCUMULATION = 8" in cell4
+          assert "actual_steps != MAX_STEPS" in cell5
+          assert "latest_resume_checkpoint" in cell5
+          runner=Path("training/nextai/run_large_scale_training.py").read_text(encoding="utf-8")
+          trainer=Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
+          assert 'add_argument("--data-dir"' in runner
+          assert 'add_argument("--data-archive"' in runner
+          assert "gpu_capability[0] >= 8" in trainer
+          assert "fp16=use_fp16" in trainer
+          assert '"gpu_compute_capability": list(gpu_capability)' in trainer
+          print("QWEN_KAGGLE_NOTEBOOK_JSON=PASS")
+          print("QWEN_KAGGLE_NOTEBOOK_CELL_SYNTAX=PASS")
+          print("QWEN_KAGGLE_CORPUS_DIRECTORY_INTERFACE=PASS")
+          print("QWEN_KAGGLE_500_STEP_CONTRACT=PASS")
+          print("QWEN_KAGGLE_T4_FP16_SELECTION=PASS")
+          PY
