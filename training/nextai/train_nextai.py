@@ -620,51 +620,70 @@ def main() -> int:
     from unsloth import FastVisionModel
     from unsloth.trainer import UnslothVisionDataCollator
     from trl import SFTConfig, SFTTrainer
-    from torch.utils.data import Dataset
+    from datasets import Dataset
 
     def resolve_image_path(path: str | Path) -> Path:
         candidate = Path(path)
         return candidate if candidate.is_absolute() else args.data_dir / candidate
 
-    class ConversationDataset(Dataset):
-        def __init__(self, rows, indices=None):
-            self.rows = rows
-            self.indices = indices
+    class ConversationDataset:
+        """Hugging Face Arrow Dataset with lazy conversation/image materialization.
 
-        def __len__(self):
-            return len(self.indices) if self.indices is not None else len(self.rows)
+        TRL's SFTTrainer validates the dataset type and rejects a plain PyTorch
+        Dataset. Keep only compact row indices in Arrow storage; decode JSONL
+        records and load image files on demand during collation.
+        """
+        def __new__(cls, rows, indices=None):
+            selected_indices = (
+                list(indices) if indices is not None else list(range(len(rows)))
+            )
+            dataset = Dataset.from_dict({"row_index": selected_indices})
 
-        def __getitem__(self, index):
-            row_index = self.indices[index] if self.indices is not None else index
-            row = self.rows[row_index]
-            if isinstance(row.get("messages"), list):
-                def load_image(path):
-                    with Image.open(resolve_image_path(path)) as image:
-                        return image.convert("RGB").copy()
-                return conversation_row_for_collator(
-                    row,
-                    image_loader=load_image if row.get("images") else None,
-                )
-            content = []
-            for image_path in row.get("images") or []:
-                with Image.open(resolve_image_path(image_path)) as image:
-                    content.append({"type": "image", "image": image.convert("RGB").copy()})
-            prompt = str(row.get("prompt") or "")
-            completion = str(row.get("completion") or "")
-            if content:
-                content.append({"type": "text", "text": prompt})
-                user_content = content
-            else:
-                user_content = prompt
-            messages = []
-            system = str(row.get("system") or "")
-            if system:
-                messages.append({"role": "system", "content": system})
-            messages.extend([
-                {"role": "user", "content": user_content},
-                {"role": "assistant", "content": [{"type": "text", "text": completion}]},
-            ])
-            return {"messages": messages}
+            def materialize(batch):
+                conversations = []
+                for row_index in batch["row_index"]:
+                    row = rows[int(row_index)]
+                    if isinstance(row.get("messages"), list):
+                        def load_image(path):
+                            with Image.open(resolve_image_path(path)) as image:
+                                return image.convert("RGB").copy()
+                        conversation = conversation_row_for_collator(
+                            row,
+                            image_loader=load_image if row.get("images") else None,
+                        )
+                    else:
+                        content = []
+                        for image_path in row.get("images") or []:
+                            with Image.open(resolve_image_path(image_path)) as image:
+                                content.append({
+                                    "type": "image",
+                                    "image": image.convert("RGB").copy(),
+                                })
+                        prompt = str(row.get("prompt") or "")
+                        completion = str(row.get("completion") or "")
+                        if content:
+                            content.append({"type": "text", "text": prompt})
+                            user_content = content
+                        else:
+                            user_content = prompt
+                        messages = []
+                        system = str(row.get("system") or "")
+                        if system:
+                            messages.append({"role": "system", "content": system})
+                        messages.extend([
+                            {"role": "user", "content": user_content},
+                            {
+                                "role": "assistant",
+                                "content": [{"type": "text", "text": completion}],
+                            },
+                        ])
+                        conversation = {"messages": messages}
+                    conversations.append(conversation)
+                return {"messages": conversations}
+
+            dataset.set_transform(materialize)
+            return dataset
+
 
     model, tokenizer = FastVisionModel.from_pretrained(
         model_name=args.base_model,
