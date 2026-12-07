@@ -1,0 +1,71 @@
+name: Diagnose Qwen Kaggle input and kernel status
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-input-diagnosis.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inspect Kaggle dataset files and Qwen kernel
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          mkdir -p kaggle-qwen-input-diagnosis
+          {
+            echo "===== KAGGLE DATASET FILE COMMAND HELP ====="
+            kaggle datasets files --help
+            echo "===== KAGGLE KERNEL STATUS ====="
+            kaggle kernels status habeeblateef/nextai-qwen3-5-engineering-pilot || true
+            echo "===== KAGGLE KERNEL LOGS ====="
+            kaggle kernels logs habeeblateef/nextai-qwen3-5-engineering-pilot || true
+            echo "===== GPU QUOTA ====="
+            kaggle quota || true
+          } | tee kaggle-qwen-input-diagnosis/kaggle-status-and-help.txt
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          out=Path("kaggle-qwen-input-diagnosis")
+          ref="habeeblateef/nextai-audited-training-corpus"
+          help_text=(out/"kaggle-status-and-help.txt").read_text(encoding="utf-8")
+          checks=["train.jsonl","validation.jsonl","test.jsonl","manifest.json","corpus_audit.json","transfer-manifest.json","nextai-audited-training-corpus.zip"]
+          for needle in checks:
+              if "--file-name" in help_text:
+                  cmd=["kaggle","datasets","files",ref,"--file-name",needle,"--page-size","20"]
+              elif "--path" in help_text:
+                  cmd=["kaggle","datasets","files",ref,"--path",needle,"--page-size","20"]
+              else:
+                  cmd=["kaggle","datasets","files",ref,"--page-size","100"]
+                  print("Dataset CLI has no direct filename filter; one listing sample used.",flush=True)
+                  result=subprocess.run(cmd,text=True,capture_output=True)
+                  body=(result.stdout or "")+(result.stderr or "")
+                  (out/"dataset-files-sample.txt").write_text(body,encoding="utf-8")
+                  print(body[:18000],flush=True)
+                  break
+              result=subprocess.run(cmd,text=True,capture_output=True)
+              body=(result.stdout or "")+(result.stderr or "")
+              (out/f"file-query-{needle.replace('/','_')}.txt").write_text(body,encoding="utf-8")
+              print(f"===== FILE QUERY {needle} EXIT {result.returncode} =====",flush=True)
+              print(body[:6000] if body else "(empty)",flush=True)
+          PY
+      - name: Upload Qwen input diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen-kaggle-input-diagnosis
+          path: kaggle-qwen-input-diagnosis/
+          if-no-files-found: warn
+          retention-days: 14
