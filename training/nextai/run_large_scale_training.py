@@ -131,11 +131,16 @@ def runtime_manifest(output_dir: Path, token_audit: dict[str, Any]) -> dict[str,
     gpu = None
     vram = None
     bf16 = False
+    fp16 = False
+    capability = None
     if cuda:
         props = torch.cuda.get_device_properties(0)
         gpu = torch.cuda.get_device_name(0)
         vram = round(props.total_memory / 1024**3, 2)
-        bf16 = bool(torch.cuda.is_bf16_supported())
+        capability = list(torch.cuda.get_device_capability(0))
+        # T4 (7.5) uses FP16; native BF16 is reserved for Ampere+ (8.x).
+        bf16 = capability[0] >= 8 and bool(torch.cuda.is_bf16_supported())
+        fp16 = not bf16 and capability[0] >= 7
 
     result = {
         "python": sys.version,
@@ -147,7 +152,10 @@ def runtime_manifest(output_dir: Path, token_audit: dict[str, Any]) -> dict[str,
         "cuda_available": cuda,
         "gpu_name": gpu,
         "gpu_vram_gib": vram,
+        "gpu_compute_capability": capability,
         "bf16_supported": bf16,
+        "fp16_supported": fp16,
+        "selected_training_precision": "bf16" if bf16 else "fp16" if fp16 else "unsupported",
         "token_audit": {
             "train_text_tokens": token_audit.get("train_text_tokens"),
             "validation_text_tokens": token_audit.get("validation_text_tokens"),
