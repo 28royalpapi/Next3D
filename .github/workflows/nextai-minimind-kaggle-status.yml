@@ -1,0 +1,62 @@
+name: Check MiniMind Kaggle kernel execution
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-minimind-kaggle-status.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Collect actual MiniMind notebook status, logs and checkpoint output
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          mkdir -p minimind-kaggle-status
+          python - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
+          ref="habeeblateef/nextai-minimind-3-engineering-fine-tuning-pilot"
+          out=Path("minimind-kaggle-status")
+          (out/"kernel_ref.txt").write_text(ref+"\n",encoding="utf-8")
+          for name,cmd in [
+              ("status.txt",["kaggle","kernels","status",ref]),
+              ("logs.json",["kaggle","kernels","logs",ref]),
+              ("quota.txt",["kaggle","quota"])
+          ]:
+              p=subprocess.run(cmd,text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/name).write_text(body,encoding="utf-8")
+              print(f"===== {name} exit={p.returncode} =====")
+              print(body[-22000:] if body else "(empty)")
+          status=(out/"status.txt").read_text(encoding="utf-8").upper()
+          if "KERNELWORKERSTATUS.COMPLETE" in status or "KERNELWORKERSTATUS.SUCCESS" in status:
+              target=out/"outputs"; target.mkdir(exist_ok=True)
+              p=subprocess.run(["kaggle","kernels","output",ref,"-p",str(target)],text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/"output-download.txt").write_text(body,encoding="utf-8")
+              print("===== output download =====")
+              print(body[-12000:])
+          PY
+      - name: Upload MiniMind execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-minimind-kaggle-current-evidence
+          path: minimind-kaggle-status/
+          if-no-files-found: warn
+          retention-days: 30
