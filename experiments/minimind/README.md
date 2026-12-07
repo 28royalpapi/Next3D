@@ -33,3 +33,19 @@ Do not promote a MiniMind checkpoint unless it passes finite-loss and checkpoint
 
 
 Status-check correction: the Kaggle API secret expression is now passed as a native GitHub Actions secret expression without an escape prefix; a fresh run is required to verify the current kernel status.
+
+
+## First pretrained MiniMind-3 GPU fine-tuning result — 7 December 2026
+
+The first Kaggle fine-tune from the published `jingyaogong/minimind-3` checkpoint completed on **2 × Tesla T4 GPUs (14.56 GiB each)**. The run completed **120 optimizer updates** over 30 engineering seed records, with six held-out validation records. A 256 MB checkpoint was saved, reloaded, and used for a non-empty inference sanity check.
+
+Measured losses:
+
+- Training loss: **3.332 → 0.149**
+- Validation loss: **3.047 → 3.503**
+
+This is evidence that the pretrained model can be fine-tuned successfully on Kaggle T4 hardware. It is **not** a successful capability result: the validation loss increased while training loss fell, a strong warning of overfitting on the small seed set. Do not promote this checkpoint. The next experiment must use a much larger, more diverse engineering dataset, a more conservative learning rate/regularization schedule, and an untouched engineering evaluation set.
+
+- Kaggle notebook: https://www.kaggle.com/code/habeeblateef/nextai-minimind-3-engineering-fine-tuning-pilot
+- Evidence workflow: https://github.com/28royalpapi/Next3D/actions/runs/47777962883
+- Exact metrics: `experiments/minimind/results/minimind3-kaggle-pilot-2026-12-07.json`
