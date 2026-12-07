@@ -1,0 +1,103 @@
+name: NextAI Kaggle check and MiniMind CPU pilot
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-minimind-pilot.yml"
+      - "experiments/minimind/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kaggle-live-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Kaggle CLI and query the current kernel
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub six
+          python - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          from kagglehub.auth import whoami
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is not available to this workflow.")
+          username = whoami()["username"]
+          ref = f"{username}/nextai-qwen3-5-engineering-pilot"
+          out = Path("kaggle-live-status")
+          out.mkdir(exist_ok=True)
+          (out/"kernel_ref.txt").write_text(ref + "\n")
+          for name, command in [
+              ("status.txt", ["kaggle", "kernels", "status", ref]),
+              ("quota.txt", ["kaggle", "quota"]),
+              ("files.txt", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
+          ]:
+              p = subprocess.run(command, text=True, capture_output=True)
+              body = (p.stdout or "") + (p.stderr or "")
+              (out/name).write_text(body, encoding="utf-8")
+              print(f"===== {name} (exit={p.returncode}) =====")
+              print(body[-12000:])
+              if name == "status.txt" and p.returncode != 0:
+                  raise SystemExit("Kaggle status request failed.")
+          status=(out/"status.txt").read_text().upper()
+          label="RUNNING_OR_ALLOCATED" if "RUNNING" in status else ("QUEUED" if "QUEUED" in status else "OTHER")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"kernel_state={label}\n")
+          print("KAGGLE_KERNEL_STATE="+label)
+          PY
+      - name: Preserve Kaggle status evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-live-status
+          path: kaggle-live-status/
+          if-no-files-found: warn
+          retention-days: 14
+
+  minimind-cpu-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out Next3D experiment branch
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check "transformers>=5.0,<6" "tokenizers>=0.21" safetensors
+      - name: Fetch official MiniMind implementation
+        run: |
+          git clone --depth 1 https://github.com/jingyaogong/minimind.git .minimind-upstream
+          git -C .minimind-upstream rev-parse HEAD | tee minimind-upstream-commit.txt
+      - name: Run supervised engineering CPU pilot
+        run: |
+          python experiments/minimind/train_cpu_pilot.py \
+            --minimind-root .minimind-upstream \
+            --steps 20 \
+            --max-length 128
+      - name: Upload MiniMind checkpoint and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-minimind-cpu-pilot
+          path: |
+            artifacts/minimind-cpu-pilot/
+            minimind-upstream-commit.txt
+          if-no-files-found: warn
+          retention-days: 30
