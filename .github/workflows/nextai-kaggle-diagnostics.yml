@@ -1,0 +1,62 @@
+name: Diagnose failed NextAI Kaggle kernel
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-kaggle-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Collect Kaggle status, logs, files, output and quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          python - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
+          ref = "habeeblateef/nextai-qwen3-5-engineering-pilot"
+          out = Path("kaggle-diagnostics")
+          out.mkdir(exist_ok=True)
+          (out/"kernel_ref.txt").write_text(ref + "\n", encoding="utf-8")
+          for name, command in [
+              ("status.txt", ["kaggle", "kernels", "status", ref]),
+              ("logs.txt", ["kaggle", "kernels", "logs", ref]),
+              ("files.txt", ["kaggle", "kernels", "files", ref, "--page-size", "100"]),
+              ("quota.txt", ["kaggle", "quota"]),
+          ]:
+              p = subprocess.run(command, text=True, capture_output=True)
+              body = (p.stdout or "") + (p.stderr or "")
+              (out/name).write_text(body, encoding="utf-8")
+              print(f"===== {name} (exit={p.returncode}) =====")
+              print(body[-16000:] if body else "(empty)")
+          output_dir=out/"outputs"
+          output_dir.mkdir(exist_ok=True)
+          p=subprocess.run(["kaggle","kernels","output",ref,"-p",str(output_dir)],text=True,capture_output=True)
+          body=(p.stdout or "")+(p.stderr or "")
+          (out/"output_download.txt").write_text(body,encoding="utf-8")
+          print(f"===== output_download (exit={p.returncode}) =====")
+          print(body[-16000:] if body else "(empty)")
+          PY
+      - name: Upload Kaggle diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-error-diagnostics
+          path: kaggle-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
