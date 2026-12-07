@@ -33,8 +33,27 @@ jobs:
           ref="habeeblateef/nextai-minimind-3-engineering-fine-tuning-pilot"
           out=Path("minimind-kaggle-status")
           (out/"kernel_ref.txt").write_text(ref+"\n",encoding="utf-8")
+          state="UNKNOWN"
+          for attempt in range(1,17):
+              p=subprocess.run(["kaggle","kernels","status",ref],text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/"status.txt").write_text(body,encoding="utf-8")
+              print(f"[status poll {attempt}/16] {body.strip()}",flush=True)
+              upper=body.upper()
+              if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper:
+                  state="ERROR"
+                  break
+              if "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
+                  state="COMPLETE"
+                  break
+              if p.returncode:
+                  state="STATUS_API_ERROR"
+                  break
+              state="RUNNING_OR_QUEUED"
+              time.sleep(15)
+          (out/"final-state.txt").write_text(state+"\\n",encoding="utf-8")
+          print("MINIMIND_KERNEL_FINAL_STATE="+state,flush=True)
           for name,cmd in [
-              ("status.txt",["kaggle","kernels","status",ref]),
               ("logs.json",["kaggle","kernels","logs",ref]),
               ("quota.txt",["kaggle","quota"])
           ]:
@@ -43,8 +62,7 @@ jobs:
               (out/name).write_text(body,encoding="utf-8")
               print(f"===== {name} exit={p.returncode} =====")
               print(body[-22000:] if body else "(empty)")
-          status=(out/"status.txt").read_text(encoding="utf-8").upper()
-          if "KERNELWORKERSTATUS.COMPLETE" in status or "KERNELWORKERSTATUS.SUCCESS" in status:
+          if state=="COMPLETE":
               target=out/"outputs"; target.mkdir(exist_ok=True)
               p=subprocess.run(["kaggle","kernels","output",ref,"-p",str(target)],text=True,capture_output=True)
               body=(p.stdout or "")+(p.stderr or "")
