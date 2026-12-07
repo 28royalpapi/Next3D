@@ -30,3 +30,6 @@ Therefore, this pilot trains MiniMind as a distinct student. It does not convert
 ### Promotion gates
 
 Do not promote a MiniMind checkpoint unless it passes finite-loss and checkpoint-reload checks; held-out task evaluation against the untrained baseline; correct unit arithmetic and uncertainty handling; valid structured NextCAD / Next BIM action proposals; native application acceptance including save/reopen and undo; and reproducibility using a pinned upstream commit and dataset hashes.
+
+
+Status-check correction: the Kaggle API secret expression is now passed as a native GitHub Actions secret expression without an escape prefix; a fresh run is required to verify the current kernel status.
