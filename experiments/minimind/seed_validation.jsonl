@@ -1,0 +1,6 @@
+{"prompt":"What is the area of a rectangle 6 m long and 4 m wide?","completion":"The area is 6 m × 4 m = 24 m², assuming a rectangular shape."}
+{"prompt":"What should happen before a model claims that a beam design passes?","completion":"The required inputs and governing code must be known, the calculations must be completed, and the relevant design checks must be verified. A model should not claim a pass without evidence."}
+{"prompt":"Why is a screenshot not enough to verify a CAD feature?","completion":"A screenshot cannot prove editable feature history, solver state, geometry validity, or that the native project was saved and reopened."}
+{"prompt":"What is one reason for keeping CAD and BIM commands in a typed registry?","completion":"A typed registry makes available operations and their argument schemas explicit, enabling permission checks, validation, versioning, and controlled execution."}
+{"prompt":"Does a successful file export prove a complete BIM exchange?","completion":"No. The exported file must be checked for required elements, properties, coordinates, and relationships, and may need a round-trip import test."}
+{"prompt":"What should be reported when a required design input is unknown?","completion":"The unknown input and its effect on the result should be stated clearly. Ask the user for it rather than silently choosing a value."}
