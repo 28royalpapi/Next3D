@@ -1,0 +1,31 @@
+{
+  "run_date_utc": "2026-12-07",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/habeeblateef/nextai-minimind-3-engineering-fine-tuning-pilot",
+  "github_workflow_run": "https://github.com/28royalpapi/Next3D/actions/runs/47777962883",
+  "model": "jingyaogong/minimind-3",
+  "base_revision": "f92512d4cd6142fa9acc0d6022375049a8974bf6",
+  "parameter_count": 63912192,
+  "training_method": "full-parameter supervised fine-tuning",
+  "hardware": {
+    "gpu": "Tesla T4",
+    "visible_gpu_count": 2,
+    "vram_gib_per_gpu": 14.56
+  },
+  "optimizer_steps": 120,
+  "train_records": 30,
+  "validation_records": 6,
+  "batch_size": 2,
+  "max_sequence_length": 256,
+  "learning_rate": 0.00002,
+  "initial_validation_loss": 3.0472511450449624,
+  "final_validation_loss": 3.503340403238932,
+  "first_training_loss": 3.3319180011749268,
+  "last_training_loss": 0.14920444786548615,
+  "watched_weight_delta_l2": 0.006207899656146765,
+  "elapsed_training_seconds": 10.65,
+  "checkpoint_bytes": 256123399,
+  "checkpoint_reload_and_inference": "passed",
+  "generated_sample": "Ask for the missing design inputs and applicable code compliance claims.",
+  "status": "training pipeline passed; model not promoted",
+  "interpretation": "Training loss collapsed while validation loss worsened, indicating overfitting on the tiny seed dataset. Expand and diversify the training data, tune regularization/learning rate, and rerun held-out evaluation before considering promotion."
+}
