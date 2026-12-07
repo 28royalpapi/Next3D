@@ -1,0 +1,73 @@
+name: Read-only Qwen Kaggle live status
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-qwen-kaggle-status.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Query current Qwen kernel, logs and quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          mkdir -p qwen-kaggle-status
+          python - <<'PY'
+          import os, subprocess, time, json
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
+          ref="habeeblateef/nextai-qwen3-5-engineering-pilot"
+          out=Path("qwen-kaggle-status")
+          (out/"kernel-ref.txt").write_text(ref+"\n",encoding="utf-8")
+          state="UNKNOWN"
+          for attempt in range(1,21):
+              p=subprocess.run(["kaggle","kernels","status",ref],text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/"status-latest.txt").write_text(body,encoding="utf-8")
+              upper=body.upper()
+              if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper:
+                  state="ERROR"; break
+              if "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
+                  state="COMPLETE"; break
+              if "KERNELWORKERSTATUS.RUNNING" in upper:
+                  state="RUNNING"
+              elif "KERNELWORKERSTATUS.QUEUED" in upper:
+                  state="QUEUED"
+              elif p.returncode:
+                  state="STATUS_API_ERROR"
+                  break
+              print(f"[Qwen status {attempt}/20] {state}: {body.strip()}",flush=True)
+              time.sleep(30)
+          (out/"final-state.txt").write_text(state+"\n",encoding="utf-8")
+          for name,cmd in [
+              ("kernel-logs.txt",["kaggle","kernels","logs",ref]),
+              ("quota.txt",["kaggle","quota"])
+          ]:
+              p=subprocess.run(cmd,text=True,capture_output=True)
+              body=(p.stdout or "")+(p.stderr or "")
+              (out/name).write_text(body,encoding="utf-8")
+              print(f"===== {name} =====\n{body[-24000:]}",flush=True)
+          print("QWEN_KAGGLE_FINAL_STATE="+state,flush=True)
+          PY
+      - name: Upload Qwen live status evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen-kaggle-live-status
+          path: qwen-kaggle-status/
+          if-no-files-found: warn
+          retention-days: 14
