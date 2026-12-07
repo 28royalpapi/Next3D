@@ -1,0 +1,75 @@
+name: Enumerate all NextAI Kaggle corpus files
+
+on:
+  push:
+    branches:
+      - nextai-minimind-pilot
+    paths:
+      - ".github/workflows/nextai-kaggle-list-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Kaggle CLI and enumerate paginated file listing
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle six
+          kaggle datasets files --help
+          python - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
+          ref="habeeblateef/nextai-audited-training-corpus"
+          out=Path("kaggle-corpus-pages")
+          out.mkdir()
+          page_token=None
+          all_text=[]
+          seen=set()
+          for page in range(1,101):
+              cmd=["kaggle","datasets","files",ref,"--page-size","100"]
+              if page_token:
+                  cmd += ["--page-token",page_token]
+              p=subprocess.run(cmd,text=True,capture_output=True)
+              txt=(p.stdout or "")+(p.stderr or "")
+              (out/f"page-{page:03d}.txt").write_text(txt,encoding="utf-8")
+              print(f"===== PAGE {page} EXIT {p.returncode} =====")
+              print(txt[:14000])
+              if p.returncode:
+                  raise SystemExit(f"Dataset file listing failed on page {page}.")
+              all_text.append(txt)
+              m=re.search(r"Next Page Token\s*=\s*(\S+)",txt)
+              if not m:
+                  break
+              page_token=m.group(1)
+              if page_token in seen:
+                  raise SystemExit("Pagination token repeated; refusing infinite loop.")
+              seen.add(page_token)
+          else:
+              raise SystemExit("More than 100 pages; stop and inspect.")
+          joined="\n\n".join(all_text)
+          (out/"all-pages.txt").write_text(joined,encoding="utf-8")
+          matches=[line for line in joined.splitlines() if any(x in line.lower() for x in ("zip","manifest","train.jsonl","validation.jsonl","test.jsonl","corpus_audit","parquet","jsonl"))]
+          (out/"training-file-candidates.txt").write_text("\n".join(matches)+"\n",encoding="utf-8")
+          print("PAGES_READ",len(all_text))
+          print("TRAINING_FILE_CANDIDATES")
+          print("\n".join(matches[:300]))
+          PY
+      - name: Upload complete Kaggle dataset listing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-corpus-all-pages
+          path: kaggle-corpus-pages/
+          if-no-files-found: warn
+          retention-days: 14
