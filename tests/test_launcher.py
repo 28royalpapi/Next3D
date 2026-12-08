@@ -12,14 +12,15 @@ class SuiteBrandingTests(unittest.TestCase):
         self.assertEqual(launcher.PRODUCT_NAME, "Next3D 2027")
         self.assertEqual(launcher.PRODUCT_VERSION, "2027")
 
-    def test_selected_concept_c_architectural_splash_precedes_chooser(self):
+    def test_selected_concept_c_uses_the_supplied_image_before_chooser(self):
         source = MODULE_PATH.read_text(encoding="utf-8")
-        self.assertIn("self._center(); self._build_splash()", source)
-        self.assertIn("def _build_splash(self)", source)
-        self.assertIn("def _architectural_background", source)
-        self.assertIn("Initializing Next3D 2027...", source)
-        self.assertIn("self.root.after(380,self._build)", source)
-        self.assertIn("def _build(self)", source)
+        asset = MODULE_PATH.parent / "assets" / "next3d-concept-c-splash.png"
+        self.assertTrue(asset.is_file())
+        self.assertIn('tk.PhotoImage(file=str(asset))', source)
+        self.assertIn('original.zoom(3, 3).subsample(2, 2)', source)
+        self.assertIn('splash.pack(fill="both", expand=True)', source)
+        self.assertIn("self.root.after(4200, self._build)", source)
+        self.assertNotIn("def _architectural_background", source)
         self.assertNotIn('LauncherButton(center,"Continue"', source)
         self.assertIn("Choose Your Product", source)
         self.assertIn("Next3D 2027  —  Unified Engineering Suite", source)

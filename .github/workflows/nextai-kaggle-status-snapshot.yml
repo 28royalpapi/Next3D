@@ -1,4 +1,5 @@
 name: NextAI Kaggle live status snapshot
+# Read-only refresh after the dedicated CPU v2 submission and native launcher fixes.
 
 on:
   workflow_dispatch:

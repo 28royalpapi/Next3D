@@ -30,20 +30,24 @@ def windows_titles() -> list[str]:
     user32.EnumWindows(callback_type(visit), 0)
     return found
 
-def make_icon(path: Path) -> None:
-    from PIL import Image, ImageDraw
-    image = Image.new("RGBA", (256, 256), (11, 18, 32, 255))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((3, 3, 252, 252), radius=42, outline=(38, 54, 77, 255), width=8)
-    draw.polygon([(40,210),(40,48),(75,48),(183,174),(183,48),(216,48),
-                  (216,210),(181,210),(73,83),(73,210)], fill=(75,213,196,255))
-    image.save(path, format="ICO", sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
+def make_icon(path: Path, repo: Path) -> None:
+    from PIL import Image
 
+    splash_asset = repo / "apps" / "Next3DLauncher" / "assets" / "next3d-concept-c-splash.png"
+    if not splash_asset.is_file():
+        raise FileNotFoundError(f"Supplied Concept C artwork is missing: {splash_asset}")
+    source = Image.open(splash_asset).convert("RGBA")
+    # Crop the actual Next3D mark from the supplied splash artwork for Explorer.
+    mark = source.crop((112, 24, 196, 98))
+    mark.thumbnail((208, 208), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (256, 256), (245, 249, 252, 255))
+    canvas.alpha_composite(mark, ((256-mark.width)//2, (256-mark.height)//2))
+    canvas.save(path, format="ICO", sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
 def create_shortcut(repo: Path, executable: Path, app: str, output: Path) -> Path:
     desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
     desktop.mkdir(parents=True, exist_ok=True)
     icon = output / "next3d.ico"
-    make_icon(icon)
+    make_icon(icon, repo)
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     if not pythonw.is_file():
         pythonw = Path(sys.executable)

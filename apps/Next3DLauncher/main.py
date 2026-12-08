@@ -83,104 +83,31 @@ class Next3DLauncher:
     PALE="#eaf3f8"; BORDER="#d5e1e9"; WHITE="#ffffff"
     def __init__(self, root: tk.Tk) -> None:
         self.root=root; self.buttons: dict[str,LauncherButton]={}; self._splash_started=False
-        root.title(PRODUCT_NAME); root.configure(bg=self.BG); root.minsize(900,600)
-        root.geometry("1120x700")
-        self._center(); self._build_splash()
+        root.title(PRODUCT_NAME); root.configure(bg=self.BG); root.minsize(720,336)
+        self._center(720,336); self._build_splash()
 
-    def _center(self):
+    def _center(self, width: int = 720, height: int = 336):
         self.root.update_idletasks()
-        sw,sh=self.root.winfo_screenwidth(),self.root.winfo_screenheight()
-        w=min(1120,max(900,sw-80)); h=min(700,max(600,sh-100))
-        self.root.geometry(f"{w}x{h}+{max(0,(sw-w)//2)}+{max(0,(sh-h)//2)}")
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.minsize(width, height)
+        self.root.geometry(
+            f"{width}x{height}+{max(0, (sw-width)//2)}+{max(0, (sh-height)//2)}"
+        )
 
     def _clear_root(self):
         for child in self.root.winfo_children(): child.destroy()
 
-    def _architectural_background(self, canvas: tk.Canvas, w: int, h: int):
-        sx,sy=w/1000,h/600
-        def xy(points): return [v*(sx if i%2==0 else sy) for i,v in enumerate(points)]
-        # Fine architectural drawing grid and pale construction geometry.
-        for x in range(0,1001,40):
-            canvas.create_line(x*sx,0,x*sx,h,fill="#edf3f7",width=1)
-        for y in range(0,601,40):
-            canvas.create_line(0,y*sy,w,y*sy,fill="#edf3f7",width=1)
-        for points in ([20,510,370,160],[80,600,450,210],[560,0,980,420],[470,560,1000,80],
-                       [0,260,300,560],[620,600,1000,230]):
-            canvas.create_line(*xy(points),fill="#dce8ef",width=1)
-        # Perspective three-storey glass building, drawn as real vector linework.
-        c="#5d91b0"; pale="#9bbbd0"; dark="#326b8d"
-        def line(points,color=c,width=2): canvas.create_line(*xy(points),fill=color,width=width)
-        # base and roof perspective
-        line([535,430,760,470,950,365,735,322],dark,3)
-        line([535,230,760,275,950,170,735,125],dark,3)
-        line([535,230,535,430,760,470,760,275],c,3)
-        line([760,275,950,170,950,365,760,470],c,3)
-        line([535,230,735,125,950,170],dark,3)
-        line([520,218,735,108,970,160],pale,2)
-        # floor slabs and façade divisions
-        for z in (292,355):
-            line([535,z,760,z+43,950,z-63],c,2)
-            line([760,z+43,760,z+106,950,z+1],pale,1)
-        for x in (580,630,680,725):
-            line([x,239+(x-535)*.20,x,438+(x-535)*.20],pale,1)
-        for x in (795,845,895):
-            line([x,255-(x-760)*.55,x,449-(x-760)*.55],pale,1)
-        # windows, mullions and ground-floor entrance
-        for y in (255,318,381):
-            for x in (548,592,636,680,724):
-                line([x,y+(x-535)*.20,x+28,y+5+(x-535)*.20],pale,2)
-        for y in (205,268,331):
-            for x in (775,823,871,919):
-                line([x,y-(x-760)*.55,x+28,y-15-(x-760)*.55],pale,2)
-        line([700,392,700,447,744,455,744,401],dark,2)
-        line([720,396,720,450],pale,1)
-        # subtle blueprint dimensions
-        line([515,465,770,510,975,400],pale,1)
-        line([520,220,520,470],pale,1)
-        canvas.create_text(w*.78,h*.88,text="ARCHITECTURE  /  ENGINEERING  /  DESIGN",
-                           fill="#9bb3c3",font=("Segoe UI",8,"bold"))
-
-    def _brand_mark(self, canvas, x, y, scale=1.0, color="#087b9d"):
-        p=[(x,y+48*scale),(x,y),(12*scale+x,y),(42*scale+x,y+36*scale),
-           (42*scale+x,y),(54*scale+x,y),(54*scale+x,y+48*scale),
-           (42*scale+x,y+48*scale),(12*scale+x,y+14*scale),(12*scale+x,y+48*scale)]
-        canvas.create_polygon(*[v for pair in p for v in pair],fill=color,outline="")
-        canvas.create_polygon(x+39*scale,y+5*scale,x+54*scale,y-3*scale,
-                              x+48*scale,y+15*scale,x+36*scale,y+24*scale,
-                              fill="#49b7d1",outline="")
-
     def _build_splash(self):
+        """Display the exact Concept C splash artwork supplied for Next3D 2027."""
         self._clear_root()
-        shell=tk.Frame(self.root,bg=self.BG); shell.pack(fill="both",expand=True)
-        canvas=tk.Canvas(shell,bg=self.BG,highlightthickness=0)
-        canvas.pack(fill="both",expand=True)
-        self.root.update_idletasks()
-        w=max(900,self.root.winfo_width()); h=max(600,self.root.winfo_height())
-        self._architectural_background(canvas,w,h)
-        # Brand left, building right: the exact composition of the selected Concept C.
-        self._brand_mark(canvas,w*.105,h*.285,1.55)
-        canvas.create_text(w*.105,h*.405,text="Next3D",anchor="w",fill="#10243a",
-                           font=("Segoe UI",42,"bold"))
-        canvas.create_text(w*.105+174,h*.405,text="2027",anchor="w",fill="#10243a",
-                           font=("Segoe UI",39,"normal"))
-        canvas.create_text(w*.125,h*.465,text="B U I L D   A   S M A R T E R   T O M O R R O W",
-                           anchor="w",fill="#31485d",font=("Segoe UI",10,"bold"))
-        bar_x,bar_y,bar_w=w*.18,h*.78,w*.42
-        canvas.create_rectangle(bar_x,bar_y,bar_x+bar_w,bar_y+9,fill="#d8e7ed",outline="")
-        progress=canvas.create_rectangle(bar_x,bar_y,bar_x+2,bar_y+9,fill=self.BLUE,outline="")
-        status=canvas.create_text(bar_x+bar_w/2,bar_y+35,text="Initializing Next3D 2027...",
-                                  fill=self.TEXT,font=("Segoe UI",11))
-        self._splash_started=True
-        def tick(value=0):
-            if not self.root.winfo_exists(): return
-            fraction=min(1.0,value/100)
-            canvas.coords(progress,bar_x,bar_y,bar_x+bar_w*fraction,bar_y+9)
-            if value<100:
-                self.root.after(26,lambda:tick(min(100,value+2)))
-            else:
-                canvas.itemconfigure(status,text="Ready")
-                self.root.after(380,self._build)
-        self.root.after(160,lambda:tick())
+        asset = APP_ROOT / "apps" / "Next3DLauncher" / "assets" / "next3d-concept-c-splash.png"
+        if not asset.is_file():
+            raise FileNotFoundError(f"Required Next3D Concept C splash image is missing: {asset}")
+        original = tk.PhotoImage(file=str(asset))
+        self._splash_image = original.zoom(3, 3).subsample(2, 2)
+        splash = tk.Label(self.root, image=self._splash_image, bd=0, highlightthickness=0)
+        splash.pack(fill="both", expand=True)
+        self.root.after(4200, self._build)
 
     def _draw_cad_icon(self,canvas,x,y):
         canvas.create_polygon(x,y-34,x+34,y-14,x+34,y+25,x,y+45,x-34,y+25,x-34,y-14,
@@ -200,6 +127,7 @@ class Next3DLauncher:
     def _build(self):
         self._clear_root()
         self.root.configure(bg="#f5f8fb")
+        self._center(940, 650)
         shell=tk.Frame(self.root,bg="#f5f8fb"); shell.pack(fill="both",expand=True)
         top=tk.Frame(shell,bg="#ffffff",height=76,highlightthickness=1,highlightbackground=self.BORDER)
         top.pack(fill="x"); top.pack_propagate(False)
