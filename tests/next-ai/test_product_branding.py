@@ -39,6 +39,15 @@ class NextCADBrandingTests(unittest.TestCase):
                 '<file>freecad.svg</file></qresource></RCC>',
                 encoding="utf-8",
             )
+            xdg = source / "src" / "XDGData"
+            xdg.mkdir(parents=True)
+            (xdg / "CMakeLists.txt").write_text(
+                "install(\\n"
+                "    FILES org.freecad.FreeCAD.desktop\\n"
+                "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/applications\\n"
+                ")\\n",
+                encoding="utf-8",
+            )
 
             for _ in range(2):
                 subprocess.run(
@@ -54,6 +63,13 @@ class NextCADBrandingTests(unittest.TestCase):
             self.assertIn('Config()["AppIcon"] = "nextcad"', branded)
             self.assertIn('Config()["SplashScreen"] = "nextcadsplash"', branded)
             self.assertIn('Config()["DesktopFileName"] = "com.next3d.nextcad"', branded)
+            desktop = (xdg / "com.next3d.nextcad.desktop").read_text(encoding="utf-8")
+            self.assertIn("Name=NextCAD", desktop)
+            self.assertIn("Icon=nextcad", desktop)
+            self.assertIn("StartupWMClass=NextCAD", desktop)
+            cmake_text = (xdg / "CMakeLists.txt").read_text(encoding="utf-8")
+            self.assertIn("com.next3d.nextcad.desktop", cmake_text)
+            self.assertIn("nextcad.svg", cmake_text)
             self.assertEqual(resources.count("<file>nextcad.svg</file>"), 1)
             self.assertEqual(resources.count("<file>nextcadsplash.svg</file>"), 1)
             self.assertIn("NextCAD", (icons / "nextcadsplash.svg").read_text(encoding="utf-8"))
