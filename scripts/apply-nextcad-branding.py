@@ -92,12 +92,12 @@ def main() -> None:
     qrc_text = qrc.read_text(encoding="utf-8")
     if "<file>nextcad.svg</file>" not in qrc_text:
         replace_once(qrc, "<file>freecad.svg</file>",
-                     "<file>freecad.svg</file>\\n        <file>nextcad.svg</file>",
+                     "<file>freecad.svg</file>\n        <file>nextcad.svg</file>",
                      "NextCAD icon resource registration")
         qrc_text = qrc.read_text(encoding="utf-8")
     if "<file>nextcadsplash.svg</file>" not in qrc_text:
         replace_once(qrc, "<file>freecadsplash.svg</file>",
-                     "<file>freecadsplash.svg</file>\\n        <file>nextcadsplash.svg</file>",
+                     "<file>freecadsplash.svg</file>\n        <file>nextcadsplash.svg</file>",
                      "NextCAD splash resource registration")
 
     final_main = main_gui.read_text(encoding="utf-8")
