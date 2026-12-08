@@ -270,6 +270,13 @@ class NextAIWidget(QtWidgets.QWidget):
         )
         note.setWordWrap(True)
         layout.addWidget(note)
+
+        credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
+        credit.setAlignment(QtCore.Qt.AlignRight)
+        credit.setStyleSheet("color: #8c9bb0; font-size: 9px;")
+        credit.setToolTip("Next3D 2027 product authorship")
+        layout.addWidget(credit)
+
         self._refresh_attachments()
 
     def _refresh_attachments(self):
