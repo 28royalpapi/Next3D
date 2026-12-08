@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Brand BIMCraft's native Assistant as Next AI without changing its default layout.
-
-The native Assistant remains on-demand, preserving BIMCraft's established
-workspace and saved-project behaviour. Only user-facing palette naming and
-legacy palette-name compatibility are changed.
-"""
+"""Brand BIMCraft's native Assistant as Next AI and add the Next3D designer credit."""
 from __future__ import annotations
 
 from pathlib import Path
 import sys
+
+CREDIT = "Designed by Yakub Muhammed Olajuwon"
 
 
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
@@ -29,6 +26,7 @@ def main() -> int:
         raise SystemExit("usage: apply-nextbim-assistant-workspace.py <BIMCraft source root>")
     root = Path(sys.argv[1]).resolve()
     dock = root / "crates/ui-egui/src/dock.rs"
+    assistant = root / "crates/ui-egui/src/assistant.rs"
 
     replace_once(
         dock,
@@ -39,16 +37,44 @@ def main() -> int:
     replace_once(
         dock,
         '        Palette::ALL.into_iter().find(|p| p.name() == name)',
-        '        if name == "Assistant" {\n'
-        '            return Some(Palette::Assistant);\n'
-        '        }\n'
+        '        if name == "Assistant" {\\n'
+        '            return Some(Palette::Assistant);\\n'
+        '        }\\n'
         '        Palette::ALL.into_iter().find(|p| p.name() == name)',
         "Legacy palette-name compatibility",
     )
 
+    early_return = '''            });
+            return;
+        }
+        let ctx = ui.ctx().clone();'''
+    early_return_credit = '''            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+            return;
+        }
+        let ctx = ui.ctx().clone();'''
+    replace_once(assistant, early_return, early_return_credit,
+                 "NextBIM credit when local assistant transport is unavailable")
+
+    palette_end = '''            });
+        });
+    }
+
+    /// File > Settings > Assistant:'''
+    palette_end_credit = '''            });
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+    }
+
+    /// File > Settings > Assistant:'''
+    replace_once(assistant, palette_end, palette_end_credit,
+                 "NextBIM Next AI workspace designer credit")
+
     print(
         "NEXT BIM WORKSPACE PASS: native Assistant is labelled Next AI, "
-        "remains on-demand, and legacy saved palette names remain readable."
+        "remains on-demand, legacy saved palette names remain readable, and designer credit is visible."
     )
     return 0
 
