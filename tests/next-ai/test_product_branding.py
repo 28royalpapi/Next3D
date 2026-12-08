@@ -54,11 +54,16 @@ class NextCADBrandingTests(unittest.TestCase):
             )
 
             for _ in range(2):
-                subprocess.run(
+                result = subprocess.run(
                     [sys.executable, str(NEXTCAD_SCRIPT), str(source)],
-                    check=True,
+                    check=False,
                     capture_output=True,
                     text=True,
+                )
+                self.assertEqual(
+                    result.returncode, 0,
+                    "NextCAD branding patch failed.\\nSTDOUT:\\n"
+                    + result.stdout + "\\nSTDERR:\\n" + result.stderr,
                 )
 
             branded = (main / "MainGui.cpp").read_text(encoding="utf-8")
