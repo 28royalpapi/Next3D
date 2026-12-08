@@ -1,6 +1,13 @@
-# Next 3D
+# Next3D 2027
 
-Next 3D is a desktop selector for two independent native engineering applications:
+Next3D 2027 is the desktop engineering suite. Its agreed product flow is one suite-level identity followed by a simple workspace choice:
+
+1. Show the **Next3D 2027** startup/splash screen.
+2. Show the workspace selector with **NextCAD** and **Next BIM**.
+3. Launch the selected original native application.
+
+The year/version belongs to the suite identity only. The applications are named **NextCAD** and **Next BIM** inside their own windows; they do not need separate 2027 splash branding.
+
 
 - **NextCAD** - the original FreeCAD application with a NextCAD product name and a permanent `Next AI` workspace.
 - **Next BIM** - the original BIMCraft application with a Next BIM product name and a permanent `Next AI` workspace.
@@ -14,10 +21,10 @@ The original source is connected as pinned Git submodules:
 - `upstream/FreeCAD` -> `FreeCAD/FreeCAD` at `00cb280454069966a2fb0a8e7dc184c46e7b38b3`.
 - `upstream/BIMCraft` -> `IPedrax/BIMCraft` at `a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b`.
 
-FreeCAD's nested dependencies are pinned by FreeCAD itself and are fetched recursively. To work on the selected Next AI branch:
+FreeCAD's nested dependencies are pinned by FreeCAD itself and are fetched recursively. To work on the consolidated release candidate:
 
 ```bash
-git clone --recurse-submodules --branch nextcad https://github.com/28royalpapi/Next3D.git
+git clone --recurse-submodules --branch next3d-2027-release https://github.com/28royalpapi/Next3D.git
 cd Next3D
 bash scripts/apply-source-patches.sh
 ```
