@@ -69,7 +69,7 @@ def register_resource(qrc: Path, original: str, addition: str, description: str)
     old = f"<file>{original}</file>"
     if old not in source:
         raise SystemExit(f"{description}: source resource not found in {qrc}")
-    source = source.replace(old, old + "\\n        " + marker, 1)
+    source = source.replace(old, old + "\n        " + marker, 1)
     qrc.write_text(source, encoding="utf-8")
 
 def main() -> None:
