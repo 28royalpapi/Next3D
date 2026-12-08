@@ -36,8 +36,40 @@ jobs:
 
       - name: Install Kaggle CLI
         run: |
-          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub requests
           python -m pip install --disable-pip-version-check six
+
+      - name: Pause the queued GPU session without deleting its kernel
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, subprocess, time, requests
+          token = os.environ["KAGGLE_API_TOKEN"].strip()
+          ref = "habeeblateef/nextai-qwen3-5-engineering-pilot"
+          status = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+          body = ((status.stdout or "") + (status.stderr or "")).strip()
+          print("GPU_STATUS_BEFORE_PAUSE:")
+          print(body)
+          if "KernelWorkerStatus.QUEUED" in body or "KernelWorkerStatus.RUNNING" in body:
+              # The prior push log confirms version 8; Kaggle's cancel-session API
+              # accepts that version number as the kernel session ID.
+              response = requests.post(
+                  "https://www.kaggle.com/api/v1/kernels/cancel-session/8",
+                  headers={"Authorization": f"Bearer {token}"},
+                  timeout=30,
+              )
+              print("GPU_CANCEL_HTTP_STATUS=", response.status_code)
+              print("GPU_CANCEL_RESPONSE=", response.text[:2000])
+              response.raise_for_status()
+              print("GPU_CANCEL_REQUEST=ACCEPTED")
+              time.sleep(20)
+              check = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              print("GPU_STATUS_AFTER_PAUSE:")
+              print((check.stdout or "") + (check.stderr or ""))
+          else:
+              print("GPU_CANCEL_SKIPPED=NO_QUEUED_OR_RUNNING_SESSION")
+          PY
 
       - name: Collect current Kaggle kernel state and logs
         env:
@@ -56,6 +88,8 @@ jobs:
               ("GPU_QUOTA", ["kaggle", "quota"]),
               ("STATUS", ["kaggle", "kernels", "status", ref]),
               ("LOGS", ["kaggle", "kernels", "logs", ref]),
+              ("CPU_STATUS", ["kaggle", "kernels", "status", f"{username}/nextai-qwen3-5-engineering-cpu"]),
+              ("CPU_LOGS", ["kaggle", "kernels", "logs", f"{username}/nextai-qwen3-5-engineering-cpu"]),
               ("OUTPUT_FILES", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
           ]:
               result = subprocess.run(command, text=True, capture_output=True)
