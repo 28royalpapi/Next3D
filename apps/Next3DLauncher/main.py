@@ -5,6 +5,8 @@ import os, subprocess, sys, tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 APP_ROOT = Path(__file__).resolve().parents[2]
+PRODUCT_NAME = "Next3D 2027"
+PRODUCT_VERSION = "2027"
 
 def _candidate_paths(kind: str) -> list[Path]:
     if kind == "nextcad":
@@ -76,8 +78,29 @@ class Next3DLauncher:
     TEXT="#f2f6fc"; MUTED="#9eacc2"; BORDER="#26364d"
     def __init__(self, root: tk.Tk) -> None:
         self.root=root; self.buttons: dict[str,LauncherButton]={}
-        root.title("Next 3D"); root.configure(bg=self.BG); root.minsize(860,560)
-        self._center(); self._build()
+        root.title(PRODUCT_NAME); root.configure(bg=self.BG); root.minsize(860,560)
+        self._center(); self._build_splash()
+
+    def _clear_root(self) -> None:
+        for child in self.root.winfo_children():
+            child.destroy()
+
+    def _build_splash(self) -> None:
+        """The suite identity is the first screen; the workspace chooser follows it."""
+        self._clear_root()
+        shell=tk.Frame(self.root,bg=self.BG)
+        shell.pack(fill="both",expand=True)
+        center=tk.Frame(shell,bg=self.BG)
+        center.place(relx=0.5,rely=0.48,anchor="center")
+        mark=tk.Canvas(center,width=76,height=76,bg=self.BG,highlightthickness=0)
+        mark.pack(pady=(0,20))
+        mark.create_polygon(7,66,7,10,22,10,55,50,55,10,69,10,69,66,53,66,21,27,21,66,
+                            fill=self.ACCENT,outline="")
+        self._label(center,PRODUCT_NAME,size=34,bold=True).pack()
+        self._label(center,"DESKTOP ENGINEERING SUITE",size=10,color=self.MUTED,bold=True).pack(pady=(10,28))
+        continue_button=LauncherButton(center,"Continue",self._build)
+        continue_button.pack(fill="x",ipadx=54)
+        self._label(shell,"CAD  /  BIM  /  ENGINEERING",size=8,color="#71819a").pack(side="bottom",pady=24)
     def _center(self):
         self.root.update_idletasks()
         sw,sh=self.root.winfo_screenwidth(),self.root.winfo_screenheight()
@@ -89,13 +112,14 @@ class Next3DLauncher:
         return tk.Label(parent,text=text,bg=kwargs.pop("bg",self.BG),fg=color or self.TEXT,
                         font=("Segoe UI",size,"bold" if bold else "normal"),**kwargs)
     def _build(self):
+        self._clear_root()
         shell=tk.Frame(self.root,bg=self.BG); shell.pack(fill="both",expand=True)
         top=tk.Frame(shell,bg="#080e19",height=64 if self.compact else 72,highlightthickness=1,highlightbackground=self.BORDER)
         top.pack(fill="x"); top.pack_propagate(False)
         brand=tk.Frame(top,bg="#080e19"); brand.pack(side="left",padx=26 if self.compact else 34,pady=10 if self.compact else 14)
         mark=tk.Canvas(brand,width=40,height=40,bg="#080e19",highlightthickness=0); mark.pack(side="left",padx=(0,12))
         mark.create_polygon(4,34,4,8,12,8,29,27,29,8,36,8,36,34,27,34,11,16,11,34,fill=self.ACCENT,outline="")
-        self._label(brand,"NEXT 3D",size=17,bold=True,bg="#080e19").pack(side="left")
+        self._label(brand,PRODUCT_NAME,size=17,bold=True,bg="#080e19").pack(side="left")
         self._label(brand,"ENGINEERING WORKSPACE",size=8,color=self.MUTED,bg="#080e19").pack(side="left",padx=14,pady=(7,0))
         self._label(top,"NATIVE DESKTOP",size=9,color=self.MUTED,bg="#080e19").pack(side="right",padx=34)
         content=tk.Frame(shell,bg=self.BG); content.pack(fill="both",expand=True,padx=36 if self.compact else 64,
@@ -113,7 +137,7 @@ class Next3DLauncher:
         footer=tk.Frame(content,bg=self.BG); footer.pack(fill="x",pady=(6,0))
         self._label(footer,"Independent native applications  /  Separate model engines  /  Original project formats retained",
                     size=9,color=self.MUTED).pack(side="left")
-        self._label(footer,"NEXT 3D  ·  DEVELOPMENT BUILD",size=8,color="#71819a").pack(side="right")
+        self._label(footer,"NEXT3D 2027",size=8,color="#71819a").pack(side="right")
     def _card(self,parent,col,name,subtitle,description,tag,button_text,key):
         card=tk.Frame(parent,bg=self.PANEL,highlightthickness=1,highlightbackground=self.BORDER)
         card.grid(row=0,column=col,sticky="nsew",padx=(0,14) if col==0 else (14,0))
