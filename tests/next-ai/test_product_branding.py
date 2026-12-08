@@ -60,6 +60,7 @@ class NextCADBrandingTests(unittest.TestCase):
             branded = (main / "MainGui.cpp").read_text(encoding="utf-8")
             resources = (icons / "resource.qrc").read_text(encoding="utf-8")
             self.assertIn('Config()["ExeName"] = "NextCAD"', branded)
+            self.assertIn('Config()["Application"] = "NextCAD"', branded)
             self.assertIn('Config()["AppIcon"] = "nextcad"', branded)
             self.assertIn('Config()["SplashScreen"] = "nextcadsplash"', branded)
             self.assertIn('Config()["DesktopFileName"] = "com.next3d.nextcad"', branded)
