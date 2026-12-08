@@ -1,0 +1,181 @@
+name: NextAI Kaggle CPU-only training launch
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-cpu-launch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-cpu-launch
+  cancel-in-progress: false
+
+jobs:
+  create-and-run-cpu-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the training branch
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate CPU notebook and enforce separate-kernel contract
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("training/nextai/kaggle-cpu")
+          notebook_path = root / "nextai_kaggle_cpu_training.ipynb"
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          cells = notebook.get("cells", [])
+          executable = 0
+          sources = []
+          for index, cell in enumerate(cells):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = "".join(cell.get("source", []))
+              sources.append(source)
+              if source.lstrip().startswith("%"):
+                  continue
+              compile(source, f"cpu_notebook_cell_{index}", "exec")
+              executable += 1
+
+          all_code = "\n".join(sources)
+          required = [
+              'os.environ["CUDA_VISIBLE_DEVICES"] = ""',
+              "torch.cuda.is_available()",
+              'BASE_MODEL = "Qwen/Qwen3.5-0.8B"',
+              "AutoModelForMultimodalLM",
+              "DataCollatorForVisionLanguageModeling",
+              "MAX_STEPS = 1000",
+              "validate_training_splits",
+              "visible_gpu_count",
+          ]
+          missing = [item for item in required if item not in all_code]
+          if missing:
+              raise SystemExit("CPU notebook contract missing: " + ", ".join(missing))
+          if "FastVisionModel" in all_code or "bitsandbytes" in all_code or "unsloth" in all_code.lower():
+              raise SystemExit("CPU notebook must not import GPU/Unsloth/8-bit-specific training stack.")
+
+          notebook_kaggle = notebook.get("metadata", {}).get("kaggle", {})
+          if notebook_kaggle.get("isGpuEnabled") is not False:
+              raise SystemExit("Notebook metadata does not explicitly disable GPU.")
+          if executable < 7:
+              raise SystemExit(f"Too few executable cells validated: {executable}")
+
+          print("CPU_NOTEBOOK_SYNTAX=PASS")
+          print("CPU_ONLY_RUNTIME_GUARD=PASS")
+          print("SAME_QWEN35_08B_MODEL=PASS")
+          print("MULTIMODAL_TRAINING_PATH=PASS")
+          print("NOTEBOOK_CODE_CELLS_VALIDATED=" + str(executable))
+          PY
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check six
+          python -c 'import six, kaggle; print("KAGGLE_CLI_IMPORT=PASS")'
+          kaggle --version
+
+      - name: Resolve Kaggle identity and same audited corpus
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os
+          from kagglehub.auth import whoami
+
+          username = whoami()["username"]
+          if not username:
+              raise SystemExit("Kaggle identity could not be resolved.")
+          dataset_ref = f"{username}/nextai-audited-training-corpus"
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("KAGGLE_USERNAME=" + username + "\n")
+              handle.write("KAGGLE_DATASET_REF=" + dataset_ref + "\n")
+          print("KAGGLE_IDENTITY=PASS")
+          print("CPU_KERNEL_OWNER=" + username)
+          print("ATTACHED_AUDITED_CORPUS=" + dataset_ref)
+          PY
+
+      - name: Prepare a new, private CPU-only Kaggle kernel identity
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          folder = Path("training/nextai/kaggle-cpu")
+          metadata = {
+              "id": f"{os.environ['KAGGLE_USERNAME']}/nextai-qwen3-5-engineering-cpu",
+              "title": "NextAI Qwen3.5 Engineering CPU",
+              "code_file": "nextai_kaggle_cpu_training.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": "true",
+              "enable_gpu": "false",
+              "enable_internet": "true",
+              "machine_shape": "",
+              "dataset_sources": [os.environ["KAGGLE_DATASET_REF"]],
+              "competition_sources": [],
+              "kernel_sources": [],
+              "model_sources": []
+          }
+          (folder / "kernel-metadata.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+          )
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("CPU_KERNEL_REF=" + metadata["id"] + "\n")
+          print("CPU_KERNEL_METADATA_READY=PASS")
+          print("CPU_KERNEL_REF=" + metadata["id"])
+          print("ENABLE_GPU=false")
+          print("MACHINE_SHAPE=<empty>")
+          print("ACCELERATOR_ARGUMENT=NONE")
+          PY
+
+      - name: Push and start the CPU-only Kaggle notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-cpu-launch-evidence
+          # Deliberately no --accelerator option. CPU is fixed in metadata and
+          # enforced again inside the notebook before model loading.
+          kaggle kernels push -p training/nextai/kaggle-cpu --timeout 43200 \
+            2>&1 | tee kaggle-cpu-launch-evidence/kaggle-push.log
+          echo "KAGGLE_CPU_KERNEL_PUSH=PASS"
+          echo "CPU_KERNEL_REF=$CPU_KERNEL_REF"
+
+      - name: Capture the newly submitted CPU kernel status
+        if: always()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p kaggle-cpu-launch-evidence
+          if [ -n "${CPU_KERNEL_REF:-}" ]; then
+            kaggle kernels status "$CPU_KERNEL_REF" \
+              > kaggle-cpu-launch-evidence/status.txt 2>&1 || true
+            kaggle kernels logs "$CPU_KERNEL_REF" \
+              > kaggle-cpu-launch-evidence/initial-logs.txt 2>&1 || true
+            echo "$CPU_KERNEL_REF" > kaggle-cpu-launch-evidence/kernel-ref.txt
+          fi
+          cat kaggle-cpu-launch-evidence/status.txt 2>/dev/null || true
+
+      - name: Preserve CPU launch evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-cpu-launch-evidence
+          path: kaggle-cpu-launch-evidence/
+          if-no-files-found: warn
+          retention-days: 30
