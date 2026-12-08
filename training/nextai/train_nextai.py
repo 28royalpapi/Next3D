@@ -557,6 +557,44 @@ def conversation_row_for_collator(
     return result
 
 
+
+def conversation_batch_for_collator(
+    conversations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build a Hugging Face transform batch in the per-example shape Unsloth expects.
+
+    Dataset.set_transform receives and returns batches. Each output row must expose
+    its messages as a list of role-bearing message objects. Wrapping the existing
+    conversation object inside another messages list creates a nested dictionary
+    after Dataset scalar unbatching and makes Unsloth fail before optimizer step 1.
+    """
+    batch_messages: list[list[dict[str, Any]]] = []
+    batch_template_kwargs: list[dict[str, Any]] = []
+    for index, conversation in enumerate(conversations):
+        if not isinstance(conversation, dict):
+            raise ValueError(f"Collator conversation {index} must be an object.")
+        messages = conversation.get("messages")
+        if not isinstance(messages, list) or not messages:
+            raise ValueError(
+                f"Collator conversation {index} must contain a non-empty messages list."
+            )
+        if not isinstance(messages[0], dict) or not messages[0].get("role"):
+            raise ValueError(
+                f"Collator conversation {index} must start with a role-bearing message."
+            )
+        template_kwargs = conversation.get("chat_template_kwargs") or {}
+        if not isinstance(template_kwargs, dict):
+            raise ValueError(
+                f"Collator conversation {index} chat_template_kwargs must be an object."
+            )
+        batch_messages.append(messages)
+        batch_template_kwargs.append(dict(template_kwargs))
+    return {
+        "messages": batch_messages,
+        "chat_template_kwargs": batch_template_kwargs,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
@@ -679,7 +717,7 @@ def main() -> int:
                         ])
                         conversation = {"messages": messages}
                     conversations.append(conversation)
-                return {"messages": conversations}
+                return conversation_batch_for_collator(conversations)
 
             dataset.set_transform(materialize)
             return dataset
