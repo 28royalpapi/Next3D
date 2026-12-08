@@ -1,5 +1,6 @@
 name: NextAI Kaggle live status snapshot
 # Read-only refresh after CPU v3 relaunch and the latest native acceptance changes.
+# Read-only status refresh for the desktop acceptance run.
 
 on:
   workflow_dispatch:
