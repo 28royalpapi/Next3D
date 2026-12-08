@@ -6,6 +6,8 @@ on:
       - nextai-deep-training
     paths:
       - ".github/workflows/nextai-kaggle-cpu-launch.yml"
+      - "training/nextai/kaggle-cpu/nextai_kaggle_cpu_training.ipynb"
+      - "training/nextai/kaggle-cpu/kernel-metadata.json"
   workflow_dispatch:
 
 permissions:
@@ -62,12 +64,16 @@ jobs:
               "MAX_STEPS = 1000",
               "validate_training_splits",
               "visible_gpu_count",
+              "class CPUOnlyMultimodalTrainer(Trainer)",
+              "CPU_FUSED_LM_HEAD=DISABLED",
           ]
           missing = [item for item in required if item not in all_code]
           if missing:
               raise SystemExit("CPU notebook contract missing: " + ", ".join(missing))
           if "FastVisionModel" in all_code or "bitsandbytes" in all_code or "unsloth" in all_code.lower():
               raise SystemExit("CPU notebook must not import GPU/Unsloth/8-bit-specific training stack.")
+          if "SFTTrainer(" in all_code:
+              raise SystemExit("CPU notebook must not use TRL SFTTrainer's Triton fused loss path.")
 
           notebook_kaggle = notebook.get("metadata", {}).get("kaggle", {})
           if notebook_kaggle.get("isGpuEnabled") is not False:
