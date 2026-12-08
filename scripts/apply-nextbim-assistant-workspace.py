@@ -37,9 +37,9 @@ def main() -> int:
     replace_once(
         dock,
         '        Palette::ALL.into_iter().find(|p| p.name() == name)',
-        '        if name == "Assistant" {\\n'
-        '            return Some(Palette::Assistant);\\n'
-        '        }\\n'
+        '        if name == "Assistant" {\n'
+        '            return Some(Palette::Assistant);\n'
+        '        }\n'
         '        Palette::ALL.into_iter().find(|p| p.name() == name)',
         "Legacy palette-name compatibility",
     )
