@@ -30,6 +30,7 @@ def main() -> int:
     need("NextAIWorkspace" in main_window and 'tr("Next AI")' in main_window,
          "NextCAD permanent native Next AI dock is missing")
     need('Config()["ExeName"] = "NextCAD"' in main_gui, "NextCAD application branding is missing")
+    need('Config()["Application"] = "NextCAD"' in main_gui, "NextCAD Qt application/window identity is missing")
     need('Config()["ExeVendor"] = "Next 3D"' in main_gui, "NextCAD vendor branding is missing")
     need('Config()["AppIcon"] = "nextcad"' in main_gui, "NextCAD application icon is missing")
     need('Config()["SplashScreen"] = "nextcadsplash"' in main_gui, "NextCAD splash screen is missing")
