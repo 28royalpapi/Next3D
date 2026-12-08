@@ -97,7 +97,8 @@ def main() -> None:
 
     replacements = (
         ('App::Application::Config()["ExeName"] = "FreeCAD";',
-         'App::Application::Config()["ExeName"] = "NextCAD";', "NextCAD executable identity"),
+         'App::Application::Config()["ExeName"] = "NextCAD";\n    App::Application::Config()["Application"] = "NextCAD";',
+         "NextCAD executable and Qt application identity"),
         ('App::Application::Config()["ExeVendor"] = "FreeCAD";',
          'App::Application::Config()["ExeVendor"] = "Next 3D";', "Next 3D vendor identity"),
         ('App::Application::Config()["AppIcon"] = "freecad";',
@@ -142,6 +143,7 @@ def main() -> None:
     register_resource(qrc, "freecadsplash.svg", "nextcadsplash.svg", "NextCAD splash resource registration")
     final_main = main_gui.read_text(encoding="utf-8")
     for required in ('Config()["ExeName"] = "NextCAD"',
+                     'Config()["Application"] = "NextCAD"',
                      'Config()["ExeVendor"] = "Next 3D"',
                      'Config()["AppIcon"] = "nextcad"',
                      'Config()["SplashScreen"] = "nextcadsplash"',
