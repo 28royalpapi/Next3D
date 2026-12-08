@@ -37,6 +37,21 @@ NEXTCAD_SPLASH = """<svg xmlns="http://www.w3.org/2000/svg" width="480" height="
 """
 
 
+NEXTCAD_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=NextCAD
+GenericName=Parametric CAD Application
+Comment=Parametric CAD and engineering workspace
+Exec=FreeCAD - --single-instance %F
+TryExec=FreeCAD
+Icon=nextcad
+Terminal=false
+StartupNotify=true
+StartupWMClass=NextCAD
+Categories=Graphics;Science;Education;Engineering;X-CNC;
+MimeType=application/x-extension-fcstd;model/obj;image/vnd.dwg;image/vnd.dxf;model/vnd.collada+xml;application/iges;model/iges;model/step;model/step+zip;model/stl;application/vnd.shp;model/vrml;
+"""
+
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
     source = path.read_text(encoding="utf-8")
     old_count = source.count(old)
@@ -101,17 +116,30 @@ def main() -> None:
     install_asset(icons / "nextcad.svg", NEXTCAD_ICON)
     install_asset(icons / "nextcadsplash.svg", NEXTCAD_SPLASH)
 
-    qrc_text = qrc.read_text(encoding="utf-8")
-    if "<file>nextcad.svg</file>" not in qrc_text:
-        replace_once(qrc, "<file>freecad.svg</file>",
-                     "<file>freecad.svg</file>\n        <file>nextcad.svg</file>",
-                     "NextCAD icon resource registration")
-        qrc_text = qrc.read_text(encoding="utf-8")
-    if "<file>nextcadsplash.svg</file>" not in qrc_text:
-        replace_once(qrc, "<file>freecadsplash.svg</file>",
-                     "<file>freecadsplash.svg</file>\n        <file>nextcadsplash.svg</file>",
-                     "NextCAD splash resource registration")
+    xdg = source / "src/XDGData"
+    install_asset(xdg / "com.next3d.nextcad.desktop", NEXTCAD_DESKTOP)
+    xdg_cmake = xdg / "CMakeLists.txt"
+    cmake_install_old = (
+        "install(\n"
+        "    FILES org.freecad.FreeCAD.desktop\n"
+        "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/applications\n"
+        ")"
+    )
+    cmake_install_new = (
+        "install(\n"
+        "    FILES com.next3d.nextcad.desktop\n"
+        "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/applications\n"
+        ")\n"
+        "install(\n"
+        "    FILES $" + "{CMAKE_CURRENT_SOURCE_DIR}/../Gui/Icons/nextcad.svg\n"
+        "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps\n"
+        ")"
+    )
+    replace_once(xdg_cmake, cmake_install_old, cmake_install_new,
+                 "NextCAD Linux desktop launcher and icon installation")
 
+    register_resource(qrc, "freecad.svg", "nextcad.svg", "NextCAD icon resource registration")
+    register_resource(qrc, "freecadsplash.svg", "nextcadsplash.svg", "NextCAD splash resource registration")
     final_main = main_gui.read_text(encoding="utf-8")
     for required in ('Config()["ExeName"] = "NextCAD"',
                      'Config()["ExeVendor"] = "Next 3D"',
@@ -126,8 +154,14 @@ def main() -> None:
     if "<file>nextcad.svg</file>" not in qrc.read_text(encoding="utf-8") or \
        "<file>nextcadsplash.svg</file>" not in qrc.read_text(encoding="utf-8"):
         raise SystemExit("NextCAD Qt resource registration is incomplete")
+    desktop_text = (source / "src/XDGData/com.next3d.nextcad.desktop").read_text(encoding="utf-8")
+    if "Name=NextCAD" not in desktop_text or "Icon=nextcad" not in desktop_text or "StartupWMClass=NextCAD" not in desktop_text:
+        raise SystemExit("NextCAD Linux desktop launcher identity is incomplete")
+    cmake_text = xdg_cmake.read_text(encoding="utf-8")
+    if "com.next3d.nextcad.desktop" not in cmake_text or "nextcad.svg" not in cmake_text:
+        raise SystemExit("NextCAD Linux desktop launcher/icon install rules are incomplete")
 
-    print("NEXTCAD PRODUCT BRANDING PASS: executable identity, desktop identity, icon and splash are NextCAD.")
+    print("NEXTCAD PRODUCT BRANDING PASS: executable identity, Linux launcher, icon and splash are NextCAD.")
     print("UPSTREAM INTEGRITY: original FreeCAD modules and native engineering functionality are preserved.")
 
 
