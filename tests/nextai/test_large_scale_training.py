@@ -45,6 +45,7 @@ from training.nextai.train_nextai import (
     IndexedJSONL,
     validate_training_splits,
     conversation_row_for_collator,
+    conversation_batch_for_collator,
     build_progressive_curriculum_order,
     curriculum_stage_for_record,
     validate_resume_compatibility,
@@ -1527,3 +1528,45 @@ class NativeNextCADAcceptanceReportContractTests(unittest.TestCase):
         report_header = source[report_start:report_end]
         self.assertIn('"measurements": {},', report_header)
         self.assertIn('report["measurements"]["boolean_volume_roundtrip"]', source)
+
+
+class CollatorConversationBatchTests(unittest.TestCase):
+    def test_batch_unwraps_to_messages_list_expected_by_unsloth(self):
+        tools = [{
+            "type": "function",
+            "function": {"name": "create_sketch", "parameters": {"type": "object"}},
+        }]
+        conversation = conversation_row_for_collator({
+            "messages": [
+                {"role": "system", "content": "Follow engineering instructions."},
+                {"role": "user", "content": "Create a parametric beam."},
+                {"role": "assistant", "content": "I will plan the native CAD operation."},
+            ],
+            "tools": tools,
+        })
+
+        batch = conversation_batch_for_collator([conversation])
+
+        # Dataset.set_transform returns a batch. HF Dataset unwraps the first
+        # dimension for Dataset[index], which must yield a per-row message list.
+        sample = {key: values[0] for key, values in batch.items()}
+        messages = sample["messages"]
+        self.assertIsInstance(messages, list)
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertEqual(messages[1]["role"], "user")
+        self.assertEqual(messages[2]["role"], "assistant")
+        self.assertEqual(sample["chat_template_kwargs"]["tools"], tools)
+
+    def test_batch_keeps_optional_template_kwargs_empty_without_tools(self):
+        messages = [
+            {"role": "user", "content": [{"type": "text", "text": "Explain a slab."}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "A slab is..."}]},
+        ]
+        batch = conversation_batch_for_collator([{"messages": messages}])
+        sample = {key: values[0] for key, values in batch.items()}
+        self.assertEqual(sample["messages"], messages)
+        self.assertEqual(sample["chat_template_kwargs"], {})
+
+    def test_batch_rejects_nested_message_wrappers(self):
+        with self.assertRaisesRegex(ValueError, "non-empty messages list"):
+            conversation_batch_for_collator([{"messages": {"messages": []}}])
