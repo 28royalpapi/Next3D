@@ -109,6 +109,23 @@ class Next3DLauncher:
         splash.pack(fill="both", expand=True)
         self.root.after(4200, self._build)
 
+    def _brand_mark(self, canvas, x, y, scale=1.0):
+        """Compact Next3D identity mark for the chooser title bar."""
+        points = [
+            (x, y + 48*scale), (x, y), (x + 12*scale, y),
+            (x + 42*scale, y + 36*scale), (x + 42*scale, y),
+            (x + 54*scale, y), (x + 54*scale, y + 48*scale),
+            (x + 42*scale, y + 48*scale), (x + 12*scale, y + 14*scale),
+            (x + 12*scale, y + 48*scale),
+        ]
+        canvas.create_polygon(*[coordinate for point in points for coordinate in point],
+                              fill=self.BLUE, outline="")
+        canvas.create_polygon(x + 39*scale, y + 5*scale,
+                              x + 54*scale, y - 3*scale,
+                              x + 48*scale, y + 15*scale,
+                              x + 36*scale, y + 24*scale,
+                              fill="#49b7d1", outline="")
+
     def _draw_cad_icon(self,canvas,x,y):
         canvas.create_polygon(x,y-34,x+34,y-14,x+34,y+25,x,y+45,x-34,y+25,x-34,y-14,
                               fill="#167fc1",outline="")

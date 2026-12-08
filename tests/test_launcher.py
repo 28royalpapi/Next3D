@@ -23,6 +23,7 @@ class SuiteBrandingTests(unittest.TestCase):
         self.assertNotIn("def _architectural_background", source)
         self.assertNotIn('LauncherButton(center,"Continue"', source)
         self.assertIn("Choose Your Product", source)
+        self.assertIn("def _brand_mark", source)
         self.assertIn("Next3D 2027  —  Unified Engineering Suite", source)
 
     def test_chooser_uses_nextcad_and_next_bim_product_names(self):
