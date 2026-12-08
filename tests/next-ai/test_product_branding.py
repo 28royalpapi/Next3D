@@ -46,10 +46,10 @@ class NextCADBrandingTests(unittest.TestCase):
             xdg = source / "src" / "XDGData"
             xdg.mkdir(parents=True)
             (xdg / "CMakeLists.txt").write_text(
-                "install(\\n"
-                "    FILES org.freecad.FreeCAD.desktop\\n"
-                "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/applications\\n"
-                ")\\n",
+                "install(\n"
+                "    FILES org.freecad.FreeCAD.desktop\n"
+                "    DESTINATION $" + "{CMAKE_INSTALL_DATAROOTDIR}/applications\n"
+                ")\n",
                 encoding="utf-8",
             )
 
