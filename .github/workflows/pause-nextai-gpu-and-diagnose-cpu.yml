@@ -55,7 +55,7 @@ jobs:
               # The previous Kaggle push log recorded GPU kernel version 8; the Kaggle API cancel-session endpoint accepts the submitted version number.
               # Kaggle's cancel-session endpoint accepts that version/session ID.
               session_id = 8
-              url = f"https://www.kaggle.com/api/v1/kernels/cancel-session/{session_id}"
+              url = f"https://api.kaggle.com/v1/kernels/cancel-session/{session_id}"
               response = requests.post(
                   url,
                   headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
