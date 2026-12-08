@@ -45,3 +45,4 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# [run-native-build] Verify the patched native FreeCAD and BIMCraft sources end-to-end.
