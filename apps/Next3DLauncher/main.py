@@ -47,6 +47,20 @@ def build_launch_configuration(kind: str, runtime: Path, app_args: list[str] | N
     command = [str(runtime)]
     environment = os.environ.copy()
     environment["NEXT3D_HOME"] = str(APP_ROOT)
+    # Windows needs the native runtime DLL directories on PATH when the launcher
+    # starts a built CAD executable outside the Pixi shell that produced it.
+    if os.name == "nt":
+        runtime_dirs = [runtime.parent]
+        if kind == "nextcad":
+            freecad_env = APP_ROOT / "upstream" / "FreeCAD" / ".pixi" / "envs" / "default"
+            runtime_dirs.extend([
+                freecad_env / "Library" / "bin",
+                freecad_env / "Scripts",
+                APP_ROOT / "upstream" / "FreeCAD" / "build" / "relWithDebInfo" / "bin",
+            ])
+        environment["PATH"] = os.pathsep.join(
+            [*(str(path.resolve()) for path in runtime_dirs), environment.get("PATH", "")]
+        )
     # Next BIM must never install an upstream BIMCraft release over the branded Next 3D build.
     # Its original updater remains in source but is disabled until Next 3D publishes its own release channel.
     if kind == "nextbim":

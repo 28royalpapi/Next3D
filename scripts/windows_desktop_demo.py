@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Capture a real Windows desktop launch: shortcut -> Next3D -> native application.
+
+This harness uses the shipping Tk launcher and the built native executable. It does
+not draw replacement application windows or generate simulated product screenshots.
+"""
+from __future__ import annotations
+import argparse
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+def windows_titles() -> list[str]:
+    user32 = ctypes.windll.user32
+    found: list[str] = []
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def visit(hwnd: int, _param: int) -> bool:
+        if user32.IsWindowVisible(hwnd):
+            size = user32.GetWindowTextLengthW(hwnd)
+            if size:
+                text = ctypes.create_unicode_buffer(size + 1)
+                user32.GetWindowTextW(hwnd, text, size + 1)
+                if text.value.strip():
+                    found.append(text.value.strip())
+        return True
+    user32.EnumWindows(callback_type(visit), 0)
+    return found
+
+def make_icon(path: Path) -> None:
+    from PIL import Image, ImageDraw
+    image = Image.new("RGBA", (256, 256), (11, 18, 32, 255))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((3, 3, 252, 252), radius=42, outline=(38, 54, 77, 255), width=8)
+    draw.polygon([(40,210),(40,48),(75,48),(183,174),(183,48),(216,48),
+                  (216,210),(181,210),(73,83),(73,210)], fill=(75,213,196,255))
+    image.save(path, format="ICO", sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
+
+def create_shortcut(repo: Path, executable: Path, app: str, output: Path) -> Path:
+    desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
+    desktop.mkdir(parents=True, exist_ok=True)
+    icon = output / "next3d.ico"
+    make_icon(icon)
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    if not pythonw.is_file():
+        pythonw = Path(sys.executable)
+    launcher = repo / "apps" / "Next3DLauncher" / "main.py"
+    vbs = output / "launch-next3d.vbs"
+    def vb(value: str) -> str:
+        return '"' + value.replace('"', '""') + '"'
+    lines = [
+        'Set shell = CreateObject("WScript.Shell")',
+        'Set env = shell.Environment("PROCESS")',
+        f'env("NEXTCAD_EXECUTABLE") = {vb(str(executable) if app == "nextcad" else "")}',
+        f'env("NEXTBIM_EXECUTABLE") = {vb(str(executable) if app == "nextbim" else "")}',
+        f'env("NEXT3D_HOME") = {vb(str(repo))}',
+        f'command = Chr(34) & {vb(str(pythonw))} & Chr(34) & " " & Chr(34) & {vb(str(launcher))} & Chr(34)',
+        'shell.Run command, 0, False',
+    ]
+    vbs.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+    shortcut = desktop / "Next3D 2027.lnk"
+    ps = r"""
+$ErrorActionPreference = 'Stop'
+$ws = New-Object -ComObject WScript.Shell
+$link = $ws.CreateShortcut($env:NEXT3D_LINK)
+$link.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$link.Arguments = '"' + $env:NEXT3D_VBS + '"'
+$link.WorkingDirectory = $env:NEXT3D_REPO
+$link.Description = 'Next3D 2027 desktop engineering suite'
+$link.IconLocation = $env:NEXT3D_ICON + ',0'
+$link.Save()
+"""
+    env = os.environ.copy()
+    env.update({"NEXT3D_LINK":str(shortcut),"NEXT3D_VBS":str(vbs),
+                "NEXT3D_REPO":str(repo),"NEXT3D_ICON":str(icon)})
+    subprocess.run(["powershell","-NoProfile","-NonInteractive","-Command",ps],
+                   env=env,check=True,capture_output=True,text=True)
+    if not shortcut.is_file():
+        raise RuntimeError("Windows did not create the Next3D desktop shortcut")
+    return shortcut
+
+def wait_window(title: str, timeout: int = 45):
+    from pywinauto import Desktop
+    deadline = time.monotonic() + timeout
+    last = []
+    while time.monotonic() < deadline:
+        try:
+            window = Desktop(backend="uia").window(title=title)
+            if window.exists(timeout=0.2) and window.is_visible():
+                return window
+        except Exception:
+            pass
+        last = windows_titles()
+        time.sleep(0.5)
+    raise TimeoutError(f"{title!r} window not found; visible windows: {last}")
+
+def click_ui(window, label: str, fallback_x: float, fallback_y: float) -> str:
+    import pyautogui
+    try:
+        control = window.child_window(title=label, control_type="Text")
+        control.wait("visible enabled", timeout=8)
+        control.click_input()
+        return f"UI Automation clicked {label}"
+    except Exception:
+        rect = window.rectangle()
+        x = int(rect.left + rect.width() * fallback_x)
+        y = int(rect.top + rect.height() * fallback_y)
+        pyautogui.click(x, y)
+        return f"mouse fallback clicked {label} at {x},{y}"
+
+def open_desktop_icon(label: str) -> str:
+    import pyautogui
+    from pywinauto import Desktop
+    pyautogui.hotkey("win","d")
+    pyautogui.sleep(2)
+    for backend in ("uia","win32"):
+        try:
+            for root in Desktop(backend=backend).windows():
+                if root.class_name() not in ("Progman","WorkerW"):
+                    continue
+                item = root.child_window(title=label, control_type="ListItem")
+                if item.exists(timeout=1):
+                    item.double_click_input()
+                    return f"double-clicked the actual desktop icon via {backend}"
+        except Exception:
+            pass
+    # Keep the desktop visible and use its native type-to-select behaviour.
+    pyautogui.click(620,420)
+    pyautogui.write(label, interval=0.08)
+    pyautogui.press("enter")
+    return "opened the desktop icon through Windows desktop type-to-select"
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--app", choices=("nextcad","nextbim"), required=True)
+    parser.add_argument("--executable", type=Path, required=True)
+    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/windows-desktop-demo"))
+    parser.add_argument("--app-wait-seconds", type=int, default=25)
+    args = parser.parse_args()
+    if os.name != "nt":
+        raise SystemExit("This capture must run on a real Windows runner")
+    repo, executable = args.repo.resolve(), args.executable.resolve()
+    if not executable.is_file():
+        raise SystemExit(f"Native executable is missing: {executable}")
+    from PIL import ImageGrab
+    import pyautogui
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    video = args.output_dir / f"next3d-{args.app}-windows-desktop.mp4"
+    log = args.output_dir / "ffmpeg.log"
+    evidence = {"platform":"Windows","app":args.app,"launcher_source":str(repo/"apps/Next3DLauncher/main.py"),
+                "native_executable":str(executable),"shortcut_action":None,"splash_action":None,
+                "chooser_action":None,"screenshots":[],"visible_windows":[],"video":str(video)}
+    recorder = None
+    result = 1
+    try:
+        create_shortcut(repo, executable, args.app, args.output_dir)
+        ffmpeg = shutil_which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("FFmpeg is required for a real MP4 desktop recording")
+        log_file = log.open("w", encoding="utf-8", errors="replace")
+        recorder = subprocess.Popen([ffmpeg,"-y","-f","gdigrab","-framerate","15","-draw_mouse","1",
+            "-i","desktop","-an","-c:v","libx264","-preset","ultrafast","-crf","27",
+            "-pix_fmt","yuv420p",str(video)], stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL, stderr=log_file, text=True)
+        time.sleep(2)
+        if recorder.poll() is not None:
+            raise RuntimeError(f"FFmpeg exited early; inspect {log}")
+        ImageGrab.grab().save(args.output_dir/"01-windows-desktop.png")
+        evidence["screenshots"].append(str(args.output_dir/"01-windows-desktop.png"))
+        evidence["shortcut_action"] = open_desktop_icon("Next3D 2027")
+        launcher = wait_window("Next3D 2027", 45)
+        time.sleep(2)
+        ImageGrab.grab().save(args.output_dir/"02-next3d-splash.png")
+        evidence["screenshots"].append(str(args.output_dir/"02-next3d-splash.png"))
+        evidence["splash_action"] = click_ui(launcher,"Continue",0.50,0.65)
+        time.sleep(2)
+        ImageGrab.grab().save(args.output_dir/"03-next3d-chooser.png")
+        evidence["screenshots"].append(str(args.output_dir/"03-next3d-chooser.png"))
+        button = "Open NextCAD" if args.app == "nextcad" else "Open Next BIM"
+        fx = 0.27 if args.app == "nextcad" else 0.73
+        evidence["chooser_action"] = click_ui(launcher,button,fx,0.84)
+        patterns = ("NextCAD","FreeCAD") if args.app == "nextcad" else ("Next BIM","BIMCraft")
+        deadline = time.monotonic() + 150
+        while time.monotonic() < deadline:
+            titles = windows_titles()
+            native = next((title for title in titles if any(p.lower() in title.lower() for p in patterns)),None)
+            if native:
+                evidence["native_window_title"] = native
+                break
+            time.sleep(1)
+        else:
+            raise TimeoutError(f"Native {args.app} window never appeared; visible windows: {titles}")
+        time.sleep(args.app_wait_seconds)
+        native_shot = args.output_dir / f"04-{args.app}-native-window.png"
+        ImageGrab.grab().save(native_shot)
+        evidence["screenshots"].append(str(native_shot))
+        evidence["visible_windows"] = windows_titles()
+        evidence["result"] = "PASS"
+        result = 0
+    except Exception as exc:
+        evidence["result"] = "FAIL"
+        evidence["error"] = f"{type(exc).__name__}: {exc}"
+        evidence["visible_windows"] = windows_titles()
+    finally:
+        if recorder and recorder.poll() is None and recorder.stdin:
+            try:
+                recorder.stdin.write("q\n")
+                recorder.stdin.flush()
+                recorder.wait(timeout=20)
+            except Exception:
+                recorder.terminate()
+                try: recorder.wait(timeout=10)
+                except subprocess.TimeoutExpired: recorder.kill()
+        evidence["video_bytes"] = video.stat().st_size if video.is_file() else 0
+        evidence["report"] = str(args.output_dir/f"next3d-{args.app}-windows-demo.json")
+        Path(evidence["report"]).write_text(json.dumps(evidence,indent=2),encoding="utf-8")
+        print(json.dumps(evidence,indent=2))
+    return result
+
+def shutil_which(name: str):
+    from shutil import which
+    return which(name)
+
+if __name__ == "__main__":
+    raise SystemExit(main())

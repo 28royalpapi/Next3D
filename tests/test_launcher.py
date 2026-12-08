@@ -63,6 +63,15 @@ class RuntimeDiscoveryTests(unittest.TestCase):
         self.assertIn(launcher.APP_ROOT / "upstream" / "FreeCAD" / "build" / "relWithDebInfo" / "bin" / "FreeCAD", cad)
         self.assertIn(launcher.APP_ROOT / "upstream" / "BIMCraft" / "target" / "release" / "bimcraft", bim)
 
+    def test_windows_nextcad_launch_adds_native_runtime_dll_directories(self):
+        from unittest import mock
+        runtime = Path("build") / "relWithDebInfo" / "bin" / "FreeCAD.exe"
+        with mock.patch.object(launcher.os, "name", "nt"):
+            _, environment = launcher.build_launch_configuration("nextcad", runtime, [])
+        self.assertIn(str(runtime.parent.resolve()), environment["PATH"])
+        self.assertIn(str((launcher.APP_ROOT / "upstream" / "FreeCAD" / ".pixi" /
+                           "envs" / "default" / "Library" / "bin").resolve()), environment["PATH"])
+
     def test_nextcad_does_not_pass_a_missing_startup_macro(self):
         command, environment = launcher.build_launch_configuration("nextcad", Path("FreeCAD"), [])
         self.assertEqual(command, ["FreeCAD"])
