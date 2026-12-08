@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.validation_scope == 'full-platform-matrix') || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/nextai-deep-training')) && '[{"os":"Linux","runner":"ubuntu-24.04"},{"os":"Windows","runner":"windows-2025"},{"os":"macOS","runner":"macos-15"}]' || '[{"os":"Linux","runner":"ubuntu-24.04"}]') }}
+        include: ${{ fromJSON('[{"os":"Linux","runner":"ubuntu-24.04"},{"os":"Windows","runner":"windows-2025"},{"os":"macOS","runner":"macos-15"}]') }}
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: 4
     steps:
@@ -336,7 +336,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.validation_scope == 'full-platform-matrix') || (github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/nextai-deep-training')) && '[{"os":"Linux","runner":"ubuntu-22.04"},{"os":"Windows","runner":"windows-latest"},{"os":"macOS","runner":"macos-15"}]' || '[{"os":"Linux","runner":"ubuntu-22.04"}]') }}
+        include: ${{ fromJSON('[{"os":"Linux","runner":"ubuntu-22.04"},{"os":"Windows","runner":"windows-latest"},{"os":"macOS","runner":"macos-15"}]') }}
     steps:
       - name: Checkout all upstream sources
         uses: actions/checkout@v4
