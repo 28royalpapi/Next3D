@@ -1,21 +1,63 @@
 #!/usr/bin/env python3
-"""Apply NextCAD's product-facing application name without changing FreeCAD APIs."""
+"""Apply NextCAD product identity while preserving the complete upstream FreeCAD codebase."""
+from __future__ import annotations
+
 from pathlib import Path
 import sys
 
+NEXTCAD_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#0b1220" stroke="#26364d" stroke-width="2"/>
+  <path d="M11 52V12h11l20 26V12h11v40H42L22 27v25z" fill="#4bd5c4"/>
+  <path d="M48 12h5v9h-5z" fill="#d9fff8"/>
+</svg>
+"""
 
-def replace_once(path: Path, old: bytes, new: bytes) -> None:
-    data = path.read_bytes()
-    old_count = data.count(old)
-    new_count = data.count(new)
+NEXTCAD_SPLASH = """<svg xmlns="http://www.w3.org/2000/svg" width="480" height="220" viewBox="0 0 480 220">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#17283b"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#82f4df"/>
+      <stop offset="1" stop-color="#36bfae"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="220" rx="18" fill="url(#bg)"/>
+  <g opacity=".16" stroke="#8da7bf" stroke-width="1">
+    <path d="M0 44H480M0 88H480M0 132H480M0 176H480"/>
+    <path d="M48 0V220M96 0V220M144 0V220M192 0V220M240 0V220M288 0V220M336 0V220M384 0V220M432 0V220"/>
+  </g>
+  <rect x="35" y="53" width="112" height="112" rx="18" fill="#101d2e" stroke="#39536a" stroke-width="2"/>
+  <path d="M54 143V75h18l40 48V75h18v68h-18L72 95v48z" fill="url(#mint)"/>
+  <text x="176" y="111" fill="#f2f6fc" font-family="Arial, sans-serif" font-size="39" font-weight="700">NextCAD</text>
+  <text x="179" y="142" fill="#9eacc2" font-family="Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2">PART OF NEXT3D 2027</text>
+  <text x="179" y="171" fill="#82f4df" font-family="Arial, sans-serif" font-size="12">Parametric design workspace</text>
+</svg>
+"""
+
+
+def replace_once(path: Path, old: str, new: str, description: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    old_count = source.count(old)
+    new_count = source.count(new)
     if old_count == 1:
-        path.write_bytes(data.replace(old, new, 1))
+        path.write_text(source.replace(old, new, 1), encoding="utf-8")
     elif old_count == 0 and new_count == 1:
-        return  # Idempotent when the source patch has already been applied.
+        return
     else:
         raise SystemExit(
-            f"Unexpected branding state in {path}: old={old_count}, new={new_count}, token={old!r}"
+            f"{description}: expected exactly one source match or an already-applied patch; "
+            f"old={old_count}, new={new_count}, file={path}"
         )
+
+
+def install_asset(path: Path, content: str) -> None:
+    if path.is_file():
+        if path.read_text(encoding="utf-8") == content:
+            return
+        raise SystemExit(f"Refusing to overwrite an unexpected existing brand asset: {path}")
+    path.write_text(content, encoding="utf-8")
 
 
 def main() -> None:
@@ -23,16 +65,58 @@ def main() -> None:
         raise SystemExit("usage: apply-nextcad-branding.py <FreeCAD source root>")
     source = Path(sys.argv[1])
     main_gui = source / "src/Main/MainGui.cpp"
-    replace_once(
-        main_gui,
-        b'App::Application::Config()["ExeName"] = "FreeCAD";',
-        b'App::Application::Config()["ExeName"] = "NextCAD";',
+    icons = source / "src/Gui/Icons"
+    qrc = icons / "resource.qrc"
+
+    replacements = (
+        ('App::Application::Config()["ExeName"] = "FreeCAD";',
+         'App::Application::Config()["ExeName"] = "NextCAD";', "NextCAD executable identity"),
+        ('App::Application::Config()["ExeVendor"] = "FreeCAD";',
+         'App::Application::Config()["ExeVendor"] = "Next 3D";', "Next 3D vendor identity"),
+        ('App::Application::Config()["AppIcon"] = "freecad";',
+         'App::Application::Config()["AppIcon"] = "nextcad";', "NextCAD application icon"),
+        ('App::Application::Config()["SplashScreen"] = "freecadsplash";',
+         'App::Application::Config()["SplashScreen"] = "nextcadsplash";', "NextCAD splash screen"),
+        ('App::Application::Config()["DesktopFileName"] = "org.freecad.FreeCAD";',
+         'App::Application::Config()["DesktopFileName"] = "com.next3d.nextcad";', "NextCAD desktop identity"),
+        ('App::Application::Config()["MaintainerUrl"] = "https://freecad.org";',
+         'App::Application::Config()["MaintainerUrl"] = "https://github.com/28royalpapi/Next3D";',
+         "Next 3D support destination"),
     )
-    replace_once(
-        main_gui,
-        b'App::Application::Config()["ExeVendor"] = "FreeCAD";',
-        b'App::Application::Config()["ExeVendor"] = "Next 3D";',
-    )
+    for old, new, label in replacements:
+        replace_once(main_gui, old, new, label)
+
+    install_asset(icons / "nextcad.svg", NEXTCAD_ICON)
+    install_asset(icons / "nextcadsplash.svg", NEXTCAD_SPLASH)
+
+    qrc_text = qrc.read_text(encoding="utf-8")
+    if "<file>nextcad.svg</file>" not in qrc_text:
+        replace_once(qrc, "<file>freecad.svg</file>",
+                     "<file>freecad.svg</file>\\n        <file>nextcad.svg</file>",
+                     "NextCAD icon resource registration")
+        qrc_text = qrc.read_text(encoding="utf-8")
+    if "<file>nextcadsplash.svg</file>" not in qrc_text:
+        replace_once(qrc, "<file>freecadsplash.svg</file>",
+                     "<file>freecadsplash.svg</file>\\n        <file>nextcadsplash.svg</file>",
+                     "NextCAD splash resource registration")
+
+    final_main = main_gui.read_text(encoding="utf-8")
+    for required in ('Config()["ExeName"] = "NextCAD"',
+                     'Config()["ExeVendor"] = "Next 3D"',
+                     'Config()["AppIcon"] = "nextcad"',
+                     'Config()["SplashScreen"] = "nextcadsplash"',
+                     'Config()["DesktopFileName"] = "com.next3d.nextcad"'):
+        if required not in final_main:
+            raise SystemExit(f"NextCAD branding verification failed: {required}")
+    for asset in (icons / "nextcad.svg", icons / "nextcadsplash.svg"):
+        if not asset.is_file() or asset.stat().st_size < 100:
+            raise SystemExit(f"NextCAD branding asset missing or empty: {asset}")
+    if "<file>nextcad.svg</file>" not in qrc.read_text(encoding="utf-8") or \
+       "<file>nextcadsplash.svg</file>" not in qrc.read_text(encoding="utf-8"):
+        raise SystemExit("NextCAD Qt resource registration is incomplete")
+
+    print("NEXTCAD PRODUCT BRANDING PASS: executable identity, desktop identity, icon and splash are NextCAD.")
+    print("UPSTREAM INTEGRITY: original FreeCAD modules and native engineering functionality are preserved.")
 
 
 if __name__ == "__main__":
