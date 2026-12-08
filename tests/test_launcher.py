@@ -7,6 +7,19 @@ launcher = importlib.util.module_from_spec(spec)
 assert spec and spec.loader
 spec.loader.exec_module(launcher)
 
+class SuiteBrandingTests(unittest.TestCase):
+    def test_single_suite_identity_is_next3d_2027(self):
+        self.assertEqual(launcher.PRODUCT_NAME, "Next3D 2027")
+        self.assertEqual(launcher.PRODUCT_VERSION, "2027")
+
+    def test_launcher_opens_suite_splash_before_workspace_chooser(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn("self._center(); self._build_splash()", source)
+        self.assertIn("def _build_splash(self)", source)
+        self.assertIn('root.title(PRODUCT_NAME)', source)
+        self.assertIn('continue_button=LauncherButton(center,"Continue",self._build)', source)
+
+
 class RuntimeDiscoveryTests(unittest.TestCase):
     def test_unknown_app_is_rejected(self):
         with self.assertRaises(ValueError):
