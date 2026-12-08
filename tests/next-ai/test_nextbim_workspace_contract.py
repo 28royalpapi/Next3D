@@ -35,6 +35,13 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
         self.assertNotIn("right: vec!", source)
         self.assertNotIn("Target::Side", source)
 
+        # The original on-demand Assistant palette is the Next AI workspace.
+        # Do not add a second always-open egui side panel that changes model layout.
+        native_patch = (ROOT / "patches" / "nextbim.patch").read_text(encoding="utf-8")
+        self.assertNotIn("Panel::right", native_patch)
+        self.assertNotIn("egui::Panel::right", native_patch)
+        self.assertIn('match eframe::run_native("Next BIM"', native_patch)
+
 
 if __name__ == "__main__":
     unittest.main()
