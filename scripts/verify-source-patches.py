@@ -31,8 +31,14 @@ def main() -> int:
          "NextCAD permanent native Next AI dock is missing")
     need('Config()["ExeName"] = "NextCAD"' in main_gui, "NextCAD application branding is missing")
     need('Config()["ExeVendor"] = "Next 3D"' in main_gui, "NextCAD vendor branding is missing")
-    need('Config()["AppIcon"] = "freecad"' in main_gui, "Original FreeCAD app icon resource was not preserved")
-    need('Config()["SplashScreen"] = "freecadsplash"' in main_gui, "Original FreeCAD splash resource was not preserved")
+    need('Config()["AppIcon"] = "nextcad"' in main_gui, "NextCAD application icon is missing")
+    need('Config()["SplashScreen"] = "nextcadsplash"' in main_gui, "NextCAD splash screen is missing")
+    need('Config()["DesktopFileName"] = "com.next3d.nextcad"' in main_gui, "NextCAD desktop identity is missing")
+    nextcad_resources = read(freecad / "src/Gui/Icons/resource.qrc")
+    need('<file>nextcad.svg</file>' in nextcad_resources, "NextCAD icon is not in the Qt resource bundle")
+    need('<file>nextcadsplash.svg</file>' in nextcad_resources, "NextCAD splash is not in the Qt resource bundle")
+    need((freecad / "src/Gui/Icons/nextcad.svg").is_file(), "NextCAD app icon artwork is missing")
+    need((freecad / "src/Gui/Icons/nextcadsplash.svg").is_file(), "NextCAD splash artwork is missing")
     for module in ("Part", "PartDesign", "Sketcher", "Assembly", "Draft", "TechDraw", "BIM", "Fem", "CAM"):
         need((freecad / "src/Mod" / module).is_dir(), "upstream FreeCAD %s workbench/module is missing" % module)
 
@@ -87,6 +93,7 @@ def main() -> int:
         need((root / "adapters/nextcad-ai/NextAI/knowledge_packs" / relative).is_file(),
              "NextAI engineering knowledge pack is missing: " + relative)
     need("NATIVE PLAN" in ui and "QMessageBox.question" in ui, "NextCAD mutation approval UI is missing")
+    need("Designed by Yakub Muhammed Olajuwon" in ui, "NextCAD NextAI designer credit is missing")
     need("begin_turn" in tools and "document changed during" in tools, "NextCAD stale-document protection is missing")
 
     bim_main = read(bimcraft / "apps/bimcraft/src/main.rs")
@@ -107,6 +114,8 @@ def main() -> int:
     need('.with_title("Next BIM")' in bim_main and 'run_native("Next BIM"' in bim_main,
          "Next BIM window title/branding is missing")
     need('Palette::Assistant => msg!("Next AI")' in bim_dock, "Native Assistant palette is not branded Next AI")
+    need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
+         "Next BIM NextAI designer credit is missing")
     # Preserve BIMCraft's tested default: Next AI is available on demand, not forced open.
     need('right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],' in bim_dock,
          "Next BIM default Properties/Project Browser workspace was unexpectedly changed")
