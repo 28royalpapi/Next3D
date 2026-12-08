@@ -39,6 +39,12 @@ def main() -> int:
     need('<file>nextcadsplash.svg</file>' in nextcad_resources, "NextCAD splash is not in the Qt resource bundle")
     need((freecad / "src/Gui/Icons/nextcad.svg").is_file(), "NextCAD app icon artwork is missing")
     need((freecad / "src/Gui/Icons/nextcadsplash.svg").is_file(), "NextCAD splash artwork is missing")
+    nextcad_desktop = read(freecad / "src/XDGData/com.next3d.nextcad.desktop")
+    need("Name=NextCAD" in nextcad_desktop and "Icon=nextcad" in nextcad_desktop and "StartupWMClass=NextCAD" in nextcad_desktop,
+         "NextCAD Linux desktop launcher identity is missing")
+    nextcad_xdg_cmake = read(freecad / "src/XDGData/CMakeLists.txt")
+    need("com.next3d.nextcad.desktop" in nextcad_xdg_cmake and "nextcad.svg" in nextcad_xdg_cmake,
+         "NextCAD Linux launcher and icon install rules are missing")
     for module in ("Part", "PartDesign", "Sketcher", "Assembly", "Draft", "TechDraw", "BIM", "Fem", "CAM"):
         need((freecad / "src/Mod" / module).is_dir(), "upstream FreeCAD %s workbench/module is missing" % module)
 
