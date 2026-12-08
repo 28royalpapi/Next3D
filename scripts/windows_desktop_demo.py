@@ -176,8 +176,17 @@ def main() -> int:
         time.sleep(2)
         ImageGrab.grab().save(args.output_dir/"02-next3d-splash.png")
         evidence["screenshots"].append(str(args.output_dir/"02-next3d-splash.png"))
-        evidence["splash_action"] = click_ui(launcher,"Continue",0.50,0.65)
-        time.sleep(2)
+        # The selected Concept C splash completes its progress animation and
+        # transitions automatically into the chooser; no Continue button exists.
+        time.sleep(4)
+        from pywinauto import Desktop
+        chooser = Desktop(backend="uia").window(title="Choose Your Product")
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline and not chooser.exists(timeout=0.2):
+            time.sleep(0.3)
+        if not chooser.exists(timeout=0.2):
+            raise TimeoutError("Next3D splash did not transition to the product chooser")
+        evidence["splash_action"] = "real splash progress completed; automatic transition verified"
         ImageGrab.grab().save(args.output_dir/"03-next3d-chooser.png")
         evidence["screenshots"].append(str(args.output_dir/"03-next3d-chooser.png"))
         button = "Open NextCAD" if args.app == "nextcad" else "Open Next BIM"
