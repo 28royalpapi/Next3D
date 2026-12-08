@@ -13,6 +13,10 @@ CREDIT = "Designed by Yakub Muhammed Olajuwon"
 
 
 class NextCADBrandingTests(unittest.TestCase):
+    def test_native_next_ai_workspace_shows_designer_credit(self):
+        ui = (ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai" / "ui.py").read_text(encoding="utf-8")
+        self.assertIn('credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")', ui)
+        self.assertIn("layout.addWidget(credit)", ui)
     def test_native_identity_icon_and_splash_are_applied_idempotently(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp)
