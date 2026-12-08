@@ -67,7 +67,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-apps-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[run-native-build]') && 'explicit-build' || github.run_id }}
+  # One current native-validation run per PR/branch; superseded builds must not
+  # sit in the hosted-runner queue ahead of the latest source revision.
+  group: native-apps-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
