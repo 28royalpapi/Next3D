@@ -450,6 +450,14 @@ class PublicCorpusPreparationTests(unittest.TestCase):
         self.assertTrue(all(row["completion"].strip() for row in lessons))
         self.assertTrue(all("No native operation was executed" in row["completion"] for row in lessons))
 
+    def test_local_skill_curriculum_has_stable_unique_record_ids(self):
+        lessons = module.make_local_skill_curriculum()
+        first_ids = [row.get("record_id") for row in lessons]
+        second_ids = [row.get("record_id") for row in module.make_local_skill_curriculum()]
+        self.assertTrue(all(first_ids))
+        self.assertEqual(len(first_ids), len(set(first_ids)))
+        self.assertEqual(first_ids, second_ids)
+
     def test_skill_sections_are_kept_together_during_held_out_splitting(self):
         lessons = module.make_local_skill_curriculum()
         splits = module.split_synthetic_curriculum(lessons)
@@ -458,12 +466,17 @@ class PublicCorpusPreparationTests(unittest.TestCase):
         for split, rows in splits.items():
             for row in rows:
                 group = row["split_group"]
-                self.assertEqual(group, "nextai-skill-" + row["skill_name"])
+                self.assertTrue(group.startswith("nextai-skill-"))
                 previous_group_split = split_by_group.setdefault(group, split)
                 self.assertEqual(previous_group_split, split)
                 previous = split_by_skill.setdefault(row["skill_name"], split)
                 self.assertEqual(previous, split)
         self.assertEqual(len(split_by_skill), len({row["skill_name"] for row in lessons}))
+        group_by_skill = {}
+        for row in lessons:
+            previous_group = group_by_skill.setdefault(row["skill_name"], row["split_group"])
+            self.assertEqual(previous_group, row["split_group"])
+        self.assertEqual(len(set(group_by_skill.values())), len(group_by_skill))
         self.assertEqual(sum(len(rows) for rows in splits.values()), len(lessons))
         self.assertTrue({"train", "validation", "test"}.issubset(set(split_by_group.values())))
 
