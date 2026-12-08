@@ -52,7 +52,7 @@ jobs:
 
           gpu_status = command("gpu-status-before-cancel", ["kaggle", "kernels", "status", gpu])
           if "QUEUED" in gpu_status or "RUNNING" in gpu_status or "CANCEL_REQUESTED" in gpu_status:
-              # The previous Kaggle push log recorded GPU kernel version 8.
+              # The previous Kaggle push log recorded GPU kernel version 8; the Kaggle API cancel-session endpoint accepts the submitted version number.
               # Kaggle's cancel-session endpoint accepts that version/session ID.
               session_id = 8
               url = f"https://www.kaggle.com/api/v1/kernels/cancel-session/{session_id}"
