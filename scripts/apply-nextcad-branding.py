@@ -60,6 +60,18 @@ def install_asset(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
 
 
+
+def register_resource(qrc: Path, original: str, addition: str, description: str) -> None:
+    source = qrc.read_text(encoding="utf-8")
+    marker = f"<file>{addition}</file>"
+    if marker in source:
+        return
+    old = f"<file>{original}</file>"
+    if old not in source:
+        raise SystemExit(f"{description}: source resource not found in {qrc}")
+    source = source.replace(old, old + "\\n        " + marker, 1)
+    qrc.write_text(source, encoding="utf-8")
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: apply-nextcad-branding.py <FreeCAD source root>")
