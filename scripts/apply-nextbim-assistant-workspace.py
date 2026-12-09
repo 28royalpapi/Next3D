@@ -49,10 +49,17 @@ def brand_nextbim_source(root: Path) -> None:
     text = text.replace('pub const SOURCE: &str = "https://github.com/IPedrax/BIMCraft";',
                         'pub const SOURCE: &str = "https://github.com/28royalpapi/Next3D";')
     text = text.replace("BIMCraft", "Next BIM")
-    begin = text.find("/// Next BIM's logo")
+    # Accept both the original and already-branded logo comment so the
+    # patch remains idempotent across repeated native build preparations.
+    begin = text.find("/// Next BIM's isometric building mark")
+    if begin < 0:
+        begin = text.find("/// Next BIM's logo")
     if begin < 0:
         raise SystemExit("Next BIM start-page logo block was not found after product-string replacement.")
-    end = text.find("#[cfg(test)]", begin)
+    if "/// Next BIM's isometric building mark" in text[begin:begin + 120]:
+        end = begin
+    else:
+        end = text.find("#[cfg(test)]", begin)
     if end < 0:
         # Locate the end of logo() by balancing Rust braces. This supports
         # pinned upstream revisions that place tests before the logo function.
