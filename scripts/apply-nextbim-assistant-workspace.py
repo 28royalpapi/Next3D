@@ -52,7 +52,7 @@ def brand_nextbim_source(root: Path) -> None:
     begin = text.find("/// Next BIM's logo")
     if begin < 0:
         raise SystemExit("Next BIM start-page logo block was not found after product-string replacement.")
-    end = text.find("\n#[cfg(test)]", begin)
+    end = text.find("#[cfg(test)]", begin)
     if end < 0:
         raise SystemExit("Next BIM start-page logo block has no safe end marker.")
     new_logo = '''/// Next BIM's isometric building mark, used on the native welcome page.
