@@ -1,6 +1,7 @@
 name: NextAI Kaggle live status snapshot
 # Read-only refresh after CPU v3 relaunch and the latest native acceptance changes.
 # Fresh read-only status refresh to verify queued checkpoint continuation.
+# Manual refresh request: 2026-12-09 12:17 UTC.
 
 on:
   workflow_dispatch:
