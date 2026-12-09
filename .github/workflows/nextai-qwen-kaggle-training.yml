@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   submit-train-and-collect:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-qwen-training]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 220
     steps:
