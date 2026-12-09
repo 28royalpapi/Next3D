@@ -207,6 +207,24 @@ class Next3DLauncher:
                 f"Expected a packaged runtime beside Next3D, or set {env_var} to its executable.\n\n"
                 "This is a real runtime check: no placeholder application has been launched.",parent=self.root)
             return
+        # NextAI is optional: start the shared local model server when its
+        # verified package is installed, but never block the CAD/BIM app if it
+        # is absent or still loading.
+        try:
+            from nextai_runtime import ensure_nextai_runtime
+            runtime_status = ensure_nextai_runtime(APP_ROOT)
+            self._nextai_runtime_status = runtime_status
+            state_dir = APP_ROOT / "runtime" / "NextAI" / "state"
+            state_dir.mkdir(parents=True, exist_ok=True)
+            (state_dir / "launcher-status.json").write_text(
+                __import__("json").dumps(runtime_status, indent=2),
+                encoding="utf-8",
+            )
+        except Exception as exc:
+            self._nextai_runtime_status = {
+                "state": "failed",
+                "message": f"Optional NextAI runtime could not start: {type(exc).__name__}: {exc}",
+            }
         try:
             command,environment=build_launch_configuration(kind,runtime)
             subprocess.Popen(command,env=environment)
