@@ -153,12 +153,12 @@ class NextBIMBrandingTests(unittest.TestCase):
             )
             info = put(
                 "packaging/macos/Info.plist.in",
-                '<key>CFBundleDisplayName</key><string>BIMCraft</string>'
-                '<key>CFBundleName</key><string>BIMCraft</string>'
-                '<key>CFBundleExecutable</key><string>BIMCraft</string>'
-                '<key>CFBundleIdentifier</key><string>io.github.ipedrax.bimcraft</string>'
-                '<key>CFBundleIconFile</key><string>BIMCraft</string>'
-                '<key>BIMCraftVersion</key><string>1</string>',
+                '<key>CFBundleDisplayName</key>\\n  <string>BIMCraft</string>\\n'
+                '<key>CFBundleName</key>\\n  <string>BIMCraft</string>\\n'
+                '<key>CFBundleExecutable</key>\\n  <string>BIMCraft</string>\\n'
+                '<key>CFBundleIdentifier</key>\\n  <string>io.github.ipedrax.bimcraft</string>\\n'
+                '<key>CFBundleIconFile</key>\\n  <string>BIMCraft</string>\\n'
+                '<key>BIMCraftVersion</key>\\n  <string>1</string>',
             )
             mac_package = put(
                 "packaging/macos/package.sh",
@@ -209,6 +209,7 @@ class NextBIMBrandingTests(unittest.TestCase):
             self.assertIn("Next BIM.app", mac_package.read_text(encoding="utf-8"))
             self.assertIn("nextbim-256.png", icons_script.read_text(encoding="utf-8"))
             self.assertIn('Package Name="Next BIM"', wix.read_text(encoding="utf-8"))
+            self.assertIn('SourceFile="assets\\\\app-icon\\\\nextbim.ico"', wix.read_text(encoding="utf-8"))
             assets = root / "assets/app-icon"
             for filename in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg"):
                 self.assertTrue((assets / filename).is_file(), filename)
@@ -224,8 +225,11 @@ class Next3DWindowsAcceptanceTests(unittest.TestCase):
         self.assertFalse(module.is_native_app_window(
             "FreeCAD.exe - System Error", ("NextCAD", "FreeCAD")
         ))
+        self.assertFalse(module.is_native_app_window(
+            "FreeCAD", ("NextCAD",)
+        ))
         self.assertTrue(module.is_native_app_window(
-            "FreeCAD", ("NextCAD", "FreeCAD")
+            "NextCAD", ("NextCAD",)
         ))
         self.assertFalse(module.is_native_app_window(
             "BIMCraft - Start", ("Next BIM",)
