@@ -79,6 +79,13 @@ def _resolve_model_files(runtime_dir: Path) -> tuple[Path, Path, dict]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("product") != "Next3D NextAI":
         raise RuntimeError("The local model manifest is not a Next3D NextAI package.")
+    if int(manifest.get("optimizer_steps", 0)) != 3000:
+        raise RuntimeError("The local NextAI package does not carry the verified 3,000-step checkpoint receipt.")
+    if manifest.get("evaluation", {}).get("status") != "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE":
+        raise RuntimeError("The local NextAI package has not passed its held-out candidate evaluation.")
+    total_bytes = int(manifest.get("total_gguf_bytes", 0))
+    if total_bytes <= 0 or total_bytes > 1_500_000_000:
+        raise RuntimeError("The local NextAI GGUF artifacts exceed the 1.5 GB release ceiling.")
     if manifest.get("language_model_quantization") != "Q4_K_M":
         raise RuntimeError("NextAI language model must be Q4_K_M before packaging.")
     if manifest.get("vision_projector_quantization") != "Q8_0":
