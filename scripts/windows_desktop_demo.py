@@ -180,21 +180,22 @@ def main() -> int:
         time.sleep(2)
         ImageGrab.grab().save(args.output_dir/"02-next3d-splash.png")
         evidence["screenshots"].append(str(args.output_dir/"02-next3d-splash.png"))
-        # The selected Concept C splash completes its progress animation and
-        # transitions automatically into the chooser; no Continue button exists.
-        time.sleep(4)
-        chooser = launcher.child_window(title="Choose Your Product", control_type="Text")
-        deadline = time.monotonic() + 12
+        # The real Tk launcher retains its top-level title while switching
+        # from the 720x480 supplied splash to the 940x650 product chooser.
+        # Detect that code-defined window resize instead of relying on UIA
+        # exposing Tk Label controls (which varies between Windows runner images).
+        deadline = time.monotonic() + 20
+        last_size = None
         while time.monotonic() < deadline:
-            try:
-                if chooser.exists(timeout=0.2) and chooser.is_visible():
-                    break
-            except Exception:
-                pass
-            time.sleep(0.3)
+            rect = launcher.rectangle()
+            last_size = (rect.width(), rect.height())
+            if rect.width() >= 900 and rect.height() >= 600:
+                break
+            time.sleep(0.25)
         else:
-            raise TimeoutError("Next3D splash did not transition to the product chooser")
-        evidence["splash_action"] = "real splash progress completed; automatic transition verified"
+            raise TimeoutError(f"Next3D splash did not transition to chooser geometry; last window size={last_size}")
+        time.sleep(0.8)
+        evidence["splash_action"] = f"actual splash auto-transition verified by native window resize to {last_size}"
         ImageGrab.grab().save(args.output_dir/"03-next3d-chooser.png")
         evidence["screenshots"].append(str(args.output_dir/"03-next3d-chooser.png"))
         button = "Open NextCAD" if args.app == "nextcad" else "Open Next BIM"

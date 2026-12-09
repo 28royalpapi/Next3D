@@ -83,8 +83,8 @@ class Next3DLauncher:
     PALE="#eaf3f8"; BORDER="#d5e1e9"; WHITE="#ffffff"
     def __init__(self, root: tk.Tk) -> None:
         self.root=root; self.buttons: dict[str,LauncherButton]={}; self._splash_started=False
-        root.title(PRODUCT_NAME); root.configure(bg=self.BG); root.minsize(720,336)
-        self._center(720,336); self._build_splash()
+        root.title(PRODUCT_NAME); root.configure(bg=self.BG); root.minsize(720,480)
+        self._center(720,480); self._build_splash()
 
     def _center(self, width: int = 720, height: int = 336):
         self.root.update_idletasks()

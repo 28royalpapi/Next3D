@@ -179,24 +179,24 @@ jobs:
           retention-days: 30
 
       - name: Launch NextCAD on Windows
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         working-directory: upstream/FreeCAD
         run: pixi run python ../../scripts/smoke_native.py --executable build/relWithDebInfo/bin/FreeCAD.exe
 
       - name: Prepare Windows desktop video capture
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install Windows UI automation and MP4 recorder
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress
           python -m pip install --disable-pip-version-check pillow pyautogui pywinauto
           ffmpeg -version
       - name: Record real Next3D to NextCAD desktop launch
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         shell: pwsh
         run: |
           python scripts/windows_desktop_demo.py --app nextcad --executable upstream/FreeCAD/build/relWithDebInfo/bin/FreeCAD.exe --output-dir artifacts/windows-nextcad-demo
@@ -445,24 +445,24 @@ jobs:
           retention-days: 30
 
       - name: Launch Next BIM on Windows
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         working-directory: upstream/BIMCraft
         run: python ../../scripts/smoke_native.py --executable target/release/bimcraft.exe
 
       - name: Prepare Windows desktop video capture
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install Windows UI automation and MP4 recorder
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress
           python -m pip install --disable-pip-version-check pillow pyautogui pywinauto
           ffmpeg -version
       - name: Record real Next3D to Next BIM desktop launch
-        if: runner.os == 'Windows'
+        if: always() && runner.os == 'Windows'
         shell: pwsh
         run: |
           python scripts/windows_desktop_demo.py --app nextbim --executable upstream/BIMCraft/target/release/bimcraft.exe --output-dir artifacts/windows-nextbim-demo

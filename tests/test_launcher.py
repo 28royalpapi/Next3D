@@ -20,6 +20,8 @@ class SuiteBrandingTests(unittest.TestCase):
         self.assertIn('original.zoom(3, 3).subsample(2, 2)', source)
         self.assertIn('splash.pack(fill="both", expand=True)', source)
         self.assertIn("self.root.after(4200, self._build)", source)
+        self.assertIn("root.minsize(720,480)", source)
+        self.assertIn("self._center(720,480); self._build_splash()", source)
         self.assertNotIn("def _architectural_background", source)
         self.assertNotIn('LauncherButton(center,"Continue"', source)
         self.assertIn("Choose Your Product", source)
