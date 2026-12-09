@@ -216,16 +216,26 @@ def replace_once(path: Path, old: str, new: str, description: str) -> None:
     source = path.read_text(encoding="utf-8")
     old_count = source.count(old)
     if old_count == 1:
-        # Replace the real source occurrence even if the same text appears in
-        # a comment or fixture elsewhere in the file.
         path.write_text(source.replace(old, new, 1), encoding="utf-8")
         return
     if old_count == 0 and new in source:
         return
+    # Fixtures may preserve newlines as literal backslash-n pairs. Support
+    # that representation while keeping the exact-one-source-match guard.
+    escaped_old = old.replace("\n", "\\n")
+    escaped_new = new.replace("\n", "\\n")
+    escaped_count = source.count(escaped_old)
+    if escaped_count == 1:
+        path.write_text(source.replace(escaped_old, escaped_new, 1), encoding="utf-8")
+        return
+    if escaped_count == 0 and escaped_new in source:
+        return
     raise SystemExit(
         f"{description}: expected one source match or an already-applied patch; "
-        f"old={old_count}, new={source.count(new)}, refusing to patch {path}"
+        f"old={old_count}, escaped_old={escaped_count}, "
+        f"new={source.count(new)}, refusing to patch {path}"
     )
+
 
 
 def main() -> int:
