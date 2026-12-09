@@ -218,7 +218,7 @@ class NextAIWidget(QtWidgets.QWidget):
         layout.addWidget(heading)
 
         status_row = QtWidgets.QHBoxLayout()
-        self.status = QtWidgets.QLabel("Local model: not checked")
+        self.status = QtWidgets.QLabel("NextAI model: not checked")
         self.status.setWordWrap(True)
         status_row.addWidget(self.status, 1)
         self.check_model_button = QtWidgets.QPushButton("Check local model")
@@ -316,7 +316,7 @@ class NextAIWidget(QtWidgets.QWidget):
         if self._runtime_worker is not None:
             return
         self.check_model_button.setEnabled(False)
-        self.status.setText("Checking local Ollama version and selected vision model…")
+        self.status.setText("Checking the local NextAI model server and vision projector…")
         self._runtime_worker = _RuntimeWorker(self)
         self._runtime_worker.completed.connect(self._on_runtime_status)
         self._runtime_worker.failed.connect(self._on_runtime_error)
@@ -327,7 +327,7 @@ class NextAIWidget(QtWidgets.QWidget):
         self.status.setText(str(result.get("message", "Local model status unavailable.")))
 
     def _on_runtime_error(self, message):
-        self.status.setText("Local model check failed: " + str(message))
+        self.status.setText("NextAI model check failed: " + str(message))
 
     def _runtime_check_finished(self):
         worker = self._runtime_worker
@@ -454,7 +454,7 @@ class NextAIWidget(QtWidgets.QWidget):
             worker.deleteLater()
 
     def _on_error(self, message):
-        self.status.setText("Local NextAI unavailable")
+        self.status.setText("Local NextAI is unavailable")
         self._append("Next AI", message)
 
     def _on_reply(self, raw):
