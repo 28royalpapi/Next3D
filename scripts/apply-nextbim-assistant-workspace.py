@@ -181,12 +181,6 @@ fn logo(ui: &Ui, r: Rect) {
         raise SystemExit("Original BIMCraft logo drawing remains in the welcome page.")
     if "nextbim-256.png" not in main.read_text(encoding="utf-8"):
         raise SystemExit("Next BIM app window/taskbar icon is not wired to the new image.")
-    dock_text = (root / "crates/ui-egui/src/dock.rs").read_text(encoding="utf-8")
-    if 'Palette::Assistant => msg!("Next AI")' not in dock_text:
-        raise SystemExit("Dedicated Next AI palette label was not installed.")
-    assistant_text = (root / "crates/ui-egui/src/assistant.rs").read_text(encoding="utf-8")
-    if CREDIT not in assistant_text:
-        raise SystemExit("Next AI designer credit was not installed.")
     if not all((assets / name).is_file() for name in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg")):
         raise SystemExit("One or more Next BIM icon assets were not generated.")
     print("NEXT BIM BRANDING PASS: welcome title, vector logo, window/taskbar/desktop icons and installer identities use Next BIM.")
@@ -257,6 +251,13 @@ def main() -> int:
     /// File > Settings > Assistant:'''
     replace_once(assistant, palette_end, palette_end_credit,
                  "NextBIM Next AI workspace designer credit")
+
+    dock_text = dock.read_text(encoding="utf-8")
+    if 'Palette::Assistant => msg!("Next AI")' not in dock_text:
+        raise SystemExit("Dedicated Next AI palette label was not installed.")
+    assistant_text = assistant.read_text(encoding="utf-8")
+    if CREDIT not in assistant_text:
+        raise SystemExit("Next AI designer credit was not installed.")
 
     print(
         "NEXT BIM WORKSPACE PASS: native Assistant is labelled Next AI, "
