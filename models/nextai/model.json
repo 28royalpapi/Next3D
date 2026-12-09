@@ -1,36 +1,51 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "product": "Next3D NextAI",
-  "status": "selected_for_runtime_validation",
+  "status": "TRAINING_COMPLETE_EVALUATION_AND_COMPACT_EXPORT_PENDING",
   "base_model": "Qwen/Qwen3.5-0.8B",
   "base_parameters": 873400000,
-  "quantized_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-  "quantized_file": "Qwen3.5-0.8B-Artemis-Q4_K_M.gguf",
-  "quantized_file_size_decimal_bytes": 532402496,
+  "fine_tuning": {
+    "method": "Multimodal LoRA supervised fine-tuning",
+    "optimizer_steps_completed": 3000,
+    "training_loss": 0.08206210505962372,
+    "training_runtime_seconds": 6166.6713,
+    "training_epoch_fraction": 0.06908820837003644,
+    "effective_batch_size": 8,
+    "vision_encoder_lora_adapted": true,
+    "language_layers_trainable": true,
+    "kaggle_gpu": "Tesla T4",
+    "execution_receipt_status": "TRAINED_3000_STEPS",
+    "heldout_evaluation": "PENDING",
+    "native_engineering_benchmark": "PENDING"
+  },
   "quantization": "Q4_K_M",
-  "format": "GGUF",
-  "ollama_model_id": "hf.co/turintech/Qwen3.5-0.8B-Artemis-GGUF:Q4_K_M",
-  "minimum_ollama_version_for_vision": "0.40.11",
-  "input_mode": "text_and_image",
   "vision": {
     "enabled": true,
-    "projector_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-    "projector_file": "mmproj-F16.gguf",
-    "projector_file_size_decimal_bytes": 204986976,
+    "projector_quantization_target": "Q8_0",
     "projector_required": true,
-    "supports_image_input": true,
-    "notes": "The model weights and vision projector are separate. The Ollama Hugging Face route should install both; a real image prompt must pass before drawing comprehension is advertised."
+    "image_input_validation": "PENDING_POSTTRAINING_EVALUATION"
   },
-  "shared_endpoint": "http://127.0.0.1:11434/v1/chat/completions",
-  "license": "Apache-2.0",
+  "runtime": {
+    "server": "llama.cpp",
+    "endpoint": "http://127.0.0.1:8001/v1/chat/completions",
+    "health_endpoint": "http://127.0.0.1:8001/health",
+    "model_alias": "next3d-nextai",
+    "binding": "loopback-only",
+    "cloud_fallback": false,
+    "api_key_required": false,
+    "minimum_features": [
+      "OpenAI-compatible chat completions",
+      "tool calls",
+      "multimodal image input"
+    ]
+  },
+  "release_size_limit_decimal_bytes": 1500000000,
+  "compact_model_artifact_bytes": null,
+  "model_files": [],
   "runtime_validation": "pending",
   "tool_call_benchmark_validation": "pending",
   "engineering_benchmark_validation": "pending",
-  "fine_tuning_validation": "pending",
+  "fine_tuning_validation": "training_receipt_verified_3000_steps_evaluation_pending",
   "release_size_validation": "pending",
-  "sha256": {
-    "model": null,
-    "vision_projector": null
-  },
-  "notes": "Q4_K_M selected as the first compact multimodal baseline because the publisher reports stronger BFCL live_simple tool-call results than its Q5_K_M variant at a smaller file size. These vendor-reported general tool-use results are not NextCAD/Next BIM validation. This is not a fine-tuned NextAI model."
+  "notes": "The 3,000-step training target is complete, but this is not a full pass over the complete training corpus. The 16-bit merged checkpoint and trainer bundle are not the release model. NextAI must complete held-out base-versus-candidate evaluation, Q4_K_M language GGUF export, Q8_0 vision projector export, and native NextCAD/Next BIM tool acceptance before release. The 1.5 GB limit applies to the model GGUF artifacts; it is not the entire Next3D installer size."
 }
