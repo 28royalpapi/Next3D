@@ -23,7 +23,9 @@
     "enabled": true,
     "projector_quantization_target": "Q8_0",
     "projector_required": true,
-    "image_input_validation": "PENDING_POSTTRAINING_EVALUATION"
+    "image_input_validation": "PENDING_POSTTRAINING_EVALUATION",
+    "supports_image_input": true,
+    "notes": "The vision projector is a required part of the package. Image-input capability is not considered validated until the held-out multimodal evaluation and native runtime test pass."
   },
   "runtime": {
     "server": "llama.cpp",
