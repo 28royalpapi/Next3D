@@ -125,15 +125,30 @@ def main() -> None:
         ('App::Application::Config()["SplashScreen"] = "freecadsplash";',
          'App::Application::Config()["SplashScreen"] = "nextcadsplash";',
          "NextCAD GUI bootstrap splash"),
-        ('App::Application::Config()["LicenseInfo"] = "FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.\\n";',
-         'App::Application::Config()["LicenseInfo"] = "NextCAD is free and open-source software licensed under the terms of LGPL2+ license.\\n";',
-         "NextCAD visible license text"),
-        ('App::Application::Config()["CreditsInfo"] = "FreeCAD would not be possible without the FreeCAD community.\\n";',
-         'App::Application::Config()["CreditsInfo"] = "NextCAD builds on the work of its open-source contributors.\\n";',
-         "NextCAD visible credits text"),
+
     )
     for old, new, label in gui_bootstrap_replacements:
         replace_once(gui_bootstrap, old, new, label)
+
+    # Match the user-facing license/credits phrases independently of C++ string
+    # escaping; upstream revisions may store these with one or two backslashes.
+    gui_text = gui_bootstrap.read_text(encoding="utf-8")
+    visible_text_replacements = (
+        ("FreeCAD is free and open-source software licensed",
+         "NextCAD is free and open-source software licensed",
+         "NextCAD visible license text"),
+        ("FreeCAD would not be possible without the FreeCAD community.",
+         "NextCAD builds on the work of its open-source contributors.",
+         "NextCAD visible credits text"),
+    )
+    for old_text, new_text, label in visible_text_replacements:
+        if old_text in gui_text:
+            if gui_text.count(old_text) != 1:
+                raise SystemExit(f"{label}: expected one visible phrase, found {gui_text.count(old_text)}")
+            gui_text = gui_text.replace(old_text, new_text, 1)
+        elif new_text not in gui_text:
+            raise SystemExit(f"{label}: neither old nor branded phrase exists in {gui_bootstrap}")
+    gui_bootstrap.write_text(gui_text, encoding="utf-8")
 
     install_asset(icons / "nextcad.svg", NEXTCAD_ICON)
     install_asset(icons / "nextcadsplash.svg", NEXTCAD_SPLASH)
