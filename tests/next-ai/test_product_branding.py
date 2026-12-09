@@ -228,6 +228,9 @@ class NextBIMBrandingTests(unittest.TestCase):
             assets = root / "assets/app-icon"
             for filename in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg"):
                 self.assertTrue((assets / filename).is_file(), filename)
+            brand_script = NEXTBIM_SCRIPT.read_text(encoding="utf-8")
+            self.assertIn('end = text.find("#[cfg(test)]", begin)', brand_script)
+            self.assertIn('Palette::Assistant => msg!("Next AI")', dock.read_text(encoding="utf-8"))
 
 
 class Next3DWindowsAcceptanceTests(unittest.TestCase):
