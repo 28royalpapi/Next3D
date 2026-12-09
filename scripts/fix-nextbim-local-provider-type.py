@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finalize Next BIM's local NextAI provider against the shared llama.cpp server."""
+"""Migrate Next BIM's local provider to the shared fine-tuned NextAI llama.cpp endpoint."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,8 +7,8 @@ import sys
 
 OLD_DISCLOSURE = 't("Attached files go only to the local Ollama service on this computer.")'
 NEW_DISCLOSURE = 't("Attached files go only to the local NextAI service on this computer.").to_owned()'
-PORT_OLD = "127.0.0.1:11434"
-PORT_NEW = "127.0.0.1:8001"
+OLD_ENDPOINT = "127.0.0.1:11434"
+NEW_ENDPOINT = "127.0.0.1:8001"
 
 
 def replace_one(source: str, old: str, new: str, label: str) -> str:
@@ -17,7 +17,54 @@ def replace_one(source: str, old: str, new: str, label: str) -> str:
         return source.replace(old, new, 1)
     if count == 0 and new in source:
         return source
-    raise SystemExit(f"{label}: expected one source match or already-applied replacement; old={count}, new={source.count(new)}")
+    # The branding fixture keeps line breaks as literal backslash-n pairs.
+    escaped_old = old.replace("\n", "\\n")
+    escaped_new = new.replace("\n", "\\n")
+    escaped_count = source.count(escaped_old)
+    if escaped_count == 1:
+        return source.replace(escaped_old, escaped_new, 1)
+    if escaped_count == 0 and escaped_new in source:
+        return source
+    raise SystemExit(
+        f"{label}: expected one source match or an already-applied replacement; "
+        f"old={count}, escaped_old={escaped_count}, new={source.count(new)}"
+    )
+
+
+def migrate_text(source: str) -> str:
+    """Rewrite descriptive source strings without mutating Rust identifiers."""
+    source = source.replace("Ollama", "NextAI")
+    source = source.replace("ollama", "NextAI")
+    source = source.replace(OLD_ENDPOINT, NEW_ENDPOINT)
+    source = source.replace(
+        "Local model (NextAI)",
+        "NextAI (Local)",
+    )
+    source = source.replace(
+        "The installed NextAI tag depends on the user's local model pack; never guess one.",
+        "The packaged NextAI server exposes the fixed model alias next3d-nextai.",
+    )
+    source = source.replace(
+        "Exact installed NextAI model tag",
+        "Configured NextAI model alias",
+    )
+    source = source.replace(
+        "Start NextAI, install a tool-calling model, then enter the exact model tag shown by `NextAI list` above.",
+        "Next3D starts the local NextAI server with the bundled fine-tuned model.",
+    )
+    source = source.replace(
+        "Next BIM connects to NextAI on this computer at 127.0.0.1:8001. No API key is required.",
+        "Next BIM connects to the local NextAI model server at 127.0.0.1:8001. No API key is required.",
+    )
+    source = source.replace(
+        "Your prompt, attached files and selected project context are sent only to the local NextAI service at 127.0.0.1:8001 on this computer. No remote AI provider is contacted.",
+        "Your prompt, attached files and selected project context are sent only to the local NextAI model server at 127.0.0.1:8001 on this computer. No remote AI provider is contacted.",
+    )
+    source = source.replace(
+        "Attached files go only to the local NextAI service on this computer.",
+        "Attached files go only to the local NextAI service on this computer.",
+    )
+    return source
 
 
 def main() -> int:
@@ -34,83 +81,69 @@ def main() -> int:
     if missing:
         raise SystemExit("Next BIM local provider patch is incomplete: " + ", ".join(missing))
 
-    # The upstream Assistant UI has two early-return/render paths. This borrowed
-    # label needs an owned String in the current pinned source revision.
     source = assistant_ui.read_text(encoding="utf-8")
     source = replace_one(source, OLD_DISCLOSURE, NEW_DISCLOSURE, "Next BIM attachment disclosure ownership")
-    source = source.replace(PORT_OLD, PORT_NEW)
-    source = source.replace("Ollama", "llama.cpp").replace("ollama", "llama.cpp")
+    source = migrate_text(source)
     source = source.replace(
-        "llama.cpp model tag shown by `llama.cpp list`",
-        "configured NextAI model alias next3d-nextai",
-    )
-    source = source.replace(
-        "Start llama.cpp, install a tool-calling model, then enter the exact model tag shown by `llama.cpp list` above.",
-        "Next3D starts the local llama.cpp service with the fine-tuned NextAI model alias next3d-nextai.",
-    )
-    source = source.replace(
-        "Exact installed llama.cpp model tag",
+        "Exact installed NextAI model tag",
         "Configured NextAI model alias",
     )
     source = source.replace(
-        "Next BIM connects to llama.cpp on this computer at 127.0.0.1:8001. No API key is required.",
-        "Next BIM connects to the local NextAI model server at 127.0.0.1:8001. No API key is required.",
-    )
-    source = source.replace(
-        "Your prompt, attached files and selected project context are sent only to the local llama.cpp service at 127.0.0.1:8001 on this computer. No remote AI provider is contacted.",
-        "Your prompt, attached files and selected project context are sent only to the local NextAI model server at 127.0.0.1:8001 on this computer. No remote AI provider is contacted.",
-    )
-    source = source.replace(
-        "Attached files go only to the local llama.cpp service on this computer.",
-        "Attached files go only to the local NextAI service on this computer.",
+        "Start NextAI, install a tool-calling model, then enter the exact model tag shown by `NextAI list` above.",
+        "Next3D starts the local NextAI server with the bundled fine-tuned model.",
     )
     assistant_ui.write_text(source, encoding="utf-8")
 
-    # The Local provider is now shared with NextCAD: one alias, one loopback
-    # server, one multimodal model package, and no API key or cloud fallback.
     source = local_provider.read_text(encoding="utf-8")
-    source = source.replace("Ollama", "llama.cpp").replace("ollama", "llama.cpp")
-    source = source.replace(PORT_OLD, PORT_NEW)
+    source = migrate_text(source)
+    source = source.replace(
+        "local_model_ok",
+        "local_model_ok",
+    )
     local_provider.write_text(source, encoding="utf-8")
 
     source = network.read_text(encoding="utf-8")
-    source = source.replace("Ollama", "llama.cpp").replace("ollama", "llama.cpp")
-    source = source.replace(PORT_OLD, PORT_NEW)
+    # Rename test identifiers before human-readable branding replacement.
     source = source.replace(
-        "local_network_allowlist_accepts_only_the_fixed_loopback_llama.cpp_endpoint",
+        "local_network_allowlist_accepts_only_the_fixed_loopback_ollama_endpoint",
         "local_network_allowlist_accepts_only_the_fixed_loopback_nextai_endpoint",
     )
+    source = migrate_text(source)
     network.write_text(source, encoding="utf-8")
 
     source = provider.read_text(encoding="utf-8")
-    source = source.replace("Local model (Ollama)", "Local NextAI (llama.cpp)")
-    source = source.replace(
-        "The installed Ollama tag depends on the user's local model pack; never guess one.",
-        "The packaged NextAI server exposes the shared model alias; never guess a different model.",
+    source = migrate_text(source)
+    source = replace_one(
+        source,
+        'Provider::Local => &[],',
+        'Provider::Local => &["next3d-nextai"],',
+        "Next BIM default local model list",
     )
-    source = replace_one(source, "Provider::Local => &[],", 'Provider::Local => &["next3d-nextai"],', "Next BIM default local model list")
-    source = replace_one(source, 'Provider::Local => "",', 'Provider::Local => "next3d-nextai",', "Next BIM default local model alias")
+    source = replace_one(
+        source,
+        'Provider::Local => "",',
+        'Provider::Local => "next3d-nextai",',
+        "Next BIM default local model alias",
+    )
+    source = source.replace(
+        "Local model (NextAI)",
+        "NextAI (Local)",
+    )
     provider.write_text(source, encoding="utf-8")
 
     source = tests.read_text(encoding="utf-8")
-    source = source.replace("Ollama", "llama.cpp").replace("ollama", "llama.cpp")
-    source = source.replace(
-        "local_provider_accepts_llama.cpp_model_tags",
-        "local_provider_accepts_valid_model_tags",
-    )
-    source = source.replace(
-        "local_llama.cpp_tool_calls_run_through_the_native_bridge",
-        "local_nextai_tool_calls_run_through_the_native_bridge",
-    )
-    source = source.replace(
-        "local_network_allowlist_accepts_only_the_fixed_loopback_llama.cpp_endpoint",
-        "local_network_allowlist_accepts_only_the_fixed_loopback_nextai_endpoint",
-    )
-    source = source.replace(PORT_OLD, PORT_NEW)
+    # Rust test function names must remain valid identifiers (no periods).
+    for old, new in (
+        ("local_provider_accepts_ollama_model_tags", "local_provider_accepts_supported_model_aliases"),
+        ("local_network_allowlist_accepts_only_the_fixed_loopback_ollama_endpoint",
+         "local_network_allowlist_accepts_only_the_fixed_loopback_nextai_endpoint"),
+        ("local_ollama_tool_calls_run_through_the_native_bridge",
+         "local_nextai_tool_calls_run_through_the_native_bridge"),
+    ):
+        source = source.replace(old, new)
+    source = migrate_text(source)
     tests.write_text(source, encoding="utf-8")
 
-    # Reject a partial migration: every source reference must now use the exact
-    # shared loopback endpoint and NextAI model alias.
     final = {
         "assistant_ui": assistant_ui.read_text(encoding="utf-8"),
         "local_provider": local_provider.read_text(encoding="utf-8"),
@@ -118,18 +151,27 @@ def main() -> int:
         "provider": provider.read_text(encoding="utf-8"),
         "tests": tests.read_text(encoding="utf-8"),
     }
-    stale = [f"{name}:{token}" for name, text in final.items()
-             for token in ("Ollama", "ollama", "11434") if token in text]
+    stale = [
+        f"{name}:{token}"
+        for name, text in final.items()
+        for token in ("Ollama", "ollama", "11434", "llama.cpp list")
+        if token in text
+    ]
     if stale:
-        raise SystemExit("Legacy Ollama endpoint references remain: " + ", ".join(stale))
+        raise SystemExit("Legacy local-model wording or endpoint references remain: " + ", ".join(stale))
     if 'pub const URL: &str = "http://127.0.0.1:8001/v1/chat/completions";' not in final["local_provider"]:
         raise SystemExit("Next BIM local provider endpoint is not the shared NextAI llama.cpp endpoint.")
     if 'Provider::Local => "next3d-nextai"' not in final["provider"]:
         raise SystemExit("Next BIM Local provider does not default to next3d-nextai.")
     if 'authority == "127.0.0.1:8001"' not in final["network"]:
-        raise SystemExit("Next BIM network allowlist is not restricted to llama.cpp loopback port 8001.")
-    print("NEXT BIM LOCAL PROVIDER PASS: llama.cpp loopback only, no API key, shared next3d-nextai alias, image/tool payload path preserved.")
-    print("NEXT BIM ATTACHMENT DISCLOSURE PASS: local NextAI only; no remote fallback.")
+        raise SystemExit("Next BIM network allowlist is not restricted to loopback port 8001.")
+    if 'local_network_allowlist_accepts_only_the_fixed_loopback_nextai_endpoint' not in final["tests"]:
+        raise SystemExit("Next BIM loopback allowlist test was not migrated.")
+    if 'local_nextai_tool_calls_run_through_the_native_bridge' not in final["tests"]:
+        raise SystemExit("Next BIM native tool-call test was not migrated.")
+    print("NEXT BIM LOCAL PROVIDER PASS: fixed loopback 127.0.0.1:8001, no API key, shared next3d-nextai model alias.")
+    print("NEXT BIM MULTIMODAL PATH PASS: existing image payload and native tool-call bridge are preserved.")
+    print("NEXT BIM DISCLOSURE PASS: local NextAI only; no remote fallback.")
     return 0
 
 
