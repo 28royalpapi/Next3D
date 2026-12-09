@@ -114,6 +114,27 @@ def main() -> None:
     for old, new, label in replacements:
         replace_once(main_gui, old, new, label)
 
+    # FreeCADGuiPy loads after MainGui.cpp and previously overwrote AppIcon and
+    # SplashScreen with the upstream values. Brand this second runtime entry
+    # point too; otherwise the built GUI can still show the FreeCAD mark.
+    gui_bootstrap = source / "src/Main/FreeCADGuiPy.cpp"
+    gui_bootstrap_replacements = (
+        ('App::Application::Config()["AppIcon"] = "freecad";',
+         'App::Application::Config()["AppIcon"] = "nextcad";',
+         "NextCAD GUI bootstrap app icon"),
+        ('App::Application::Config()["SplashScreen"] = "freecadsplash";',
+         'App::Application::Config()["SplashScreen"] = "nextcadsplash";',
+         "NextCAD GUI bootstrap splash"),
+        ('App::Application::Config()["LicenseInfo"] = "FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.\\n";',
+         'App::Application::Config()["LicenseInfo"] = "NextCAD is free and open-source software licensed under the terms of LGPL2+ license.\\n";',
+         "NextCAD visible license text"),
+        ('App::Application::Config()["CreditsInfo"] = "FreeCAD would not be possible without the FreeCAD community.\\n";',
+         'App::Application::Config()["CreditsInfo"] = "NextCAD builds on the work of its open-source contributors.\\n";',
+         "NextCAD visible credits text"),
+    )
+    for old, new, label in gui_bootstrap_replacements:
+        replace_once(gui_bootstrap, old, new, label)
+
     install_asset(icons / "nextcad.svg", NEXTCAD_ICON)
     install_asset(icons / "nextcadsplash.svg", NEXTCAD_SPLASH)
 
@@ -142,6 +163,13 @@ def main() -> None:
     register_resource(qrc, "freecad.svg", "nextcad.svg", "NextCAD icon resource registration")
     register_resource(qrc, "freecadsplash.svg", "nextcadsplash.svg", "NextCAD splash resource registration")
     final_main = main_gui.read_text(encoding="utf-8")
+    final_gui_bootstrap = gui_bootstrap.read_text(encoding="utf-8")
+    for required in ('Config()["AppIcon"] = "nextcad"',
+                     'Config()["SplashScreen"] = "nextcadsplash"',
+                     'Config()["LicenseInfo"] = "NextCAD is free',
+                     'Config()["CreditsInfo"] = "NextCAD builds'):
+        if required not in final_gui_bootstrap:
+            raise SystemExit(f"NextCAD GUI bootstrap branding verification failed: {required}")
     for required in ('Config()["ExeName"] = "NextCAD"',
                      'Config()["Application"] = "NextCAD"',
                      'Config()["ExeVendor"] = "Next 3D"',
