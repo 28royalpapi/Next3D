@@ -54,7 +54,23 @@ def brand_nextbim_source(root: Path) -> None:
         raise SystemExit("Next BIM start-page logo block was not found after product-string replacement.")
     end = text.find("#[cfg(test)]", begin)
     if end < 0:
-        raise SystemExit("Next BIM start-page logo block has no safe end marker.")
+        # Locate the end of logo() by balancing Rust braces. This supports
+        # pinned upstream revisions that place tests before the logo function.
+        fn_start = text.find("fn logo(", begin)
+        if fn_start < 0:
+            raise SystemExit("Next BIM start-page logo function was not found.")
+        brace_start = text.find("{", fn_start)
+        depth = 0
+        for index in range(brace_start, len(text)):
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+        if end < 0:
+            raise SystemExit("Could not safely locate the end of Next BIM logo() function.")
     new_logo = '''/// Next BIM's isometric building mark, used on the native welcome page.
 fn logo(ui: &Ui, r: Rect) {
     let k = r.width() / 256.0;
