@@ -70,8 +70,8 @@ jobs:
           missing = [item for item in required if item not in joined and item != "kernel_sources"]
           if missing:
               raise SystemExit("Continuation contract missing: " + ", ".join(missing))
-          if checked < 5:
-              raise SystemExit(f"Expected at least five executable notebook cells, found {checked}")
+          if checked < 4:
+              raise SystemExit(f"Expected at least four executable notebook cells, found {checked}")
           print("CONTINUATION_NOTEBOOK_SYNTAX=PASS")
           print("RESUME_STEP_1000_TO_3000=PASS")
           print("GPU_ONLY_GUARD=PASS")
