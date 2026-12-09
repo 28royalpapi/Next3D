@@ -230,6 +230,7 @@ class NextBIMBrandingTests(unittest.TestCase):
                 self.assertTrue((assets / filename).is_file(), filename)
             brand_script = NEXTBIM_SCRIPT.read_text(encoding="utf-8")
             self.assertIn('end = text.find("#[cfg(test)]", begin)', brand_script)
+            self.assertIn('fn_start = text.find("fn logo(", begin)', brand_script)
             self.assertIn('Palette::Assistant => msg!("Next AI")', dock.read_text(encoding="utf-8"))
 
 
