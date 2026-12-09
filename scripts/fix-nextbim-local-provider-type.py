@@ -121,8 +121,18 @@ def main() -> int:
     )
     source = replace_one(
         source,
-        'Provider::Local => "",',
-        'Provider::Local => "next3d-nextai",',
+        '''pub fn default_model(self) -> &'static str {
+        match self {
+            Provider::Local => "",
+            _ => self.models()[0],
+        }
+    }''',
+        '''pub fn default_model(self) -> &'static str {
+        match self {
+            Provider::Local => "next3d-nextai",
+            _ => self.models()[0],
+        }
+    }''',
         "Next BIM default local model alias",
     )
     source = source.replace(
