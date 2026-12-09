@@ -106,7 +106,7 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertEqual(manifest["quantization"], "Q4_K_M")
         self.assertTrue(manifest["vision"]["enabled"])
         self.assertTrue(manifest["vision"]["supports_image_input"])
-        self.assertEqual(manifest["shared_endpoint"], "http://127.0.0.1:8001/v1/chat/completions")
+        self.assertEqual(manifest["runtime"]["endpoint"], "http://127.0.0.1:8001/v1/chat/completions")
         self.assertEqual(manifest["runtime_validation"], "pending")
         self.assertEqual(manifest["release_size_validation"], "pending")
 
