@@ -1,0 +1,103 @@
+name: Retrieve NextAI fine-tuned Kaggle checkpoint
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/nextai-kaggle-checkpoint-retrieval.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-checkpoint-retrieval
+  cancel-in-progress: false
+
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+
+      - name: Verify continuation completed and retrieve its real output files
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          import subprocess
+          from pathlib import Path
+
+          username = whoami()["username"]
+          kernel = f"{username}/nextai-qwen3-5-engineering-continuation"
+          status = subprocess.run(
+              ["kaggle", "kernels", "status", kernel],
+              text=True, capture_output=True, timeout=180
+          )
+          status_text = (status.stdout or "") + (status.stderr or "")
+          print(status_text)
+          if status.returncode != 0 or "COMPLETE" not in status_text.upper():
+              raise SystemExit("The continuation is not confirmed COMPLETE; refusing to retrieve or promote its output.")
+
+          output_dir = Path("kaggle-nextai-output")
+          output_dir.mkdir(parents=True, exist_ok=True)
+          result = subprocess.run(
+              ["kaggle", "kernels", "output", kernel, "-p", str(output_dir)],
+              text=True, capture_output=True, timeout=5400
+          )
+          print(result.stdout)
+          print(result.stderr)
+          if result.returncode != 0:
+              raise SystemExit(f"Kaggle output download failed with exit code {result.returncode}.")
+
+          files = [path for path in output_dir.rglob("*") if path.is_file()]
+          for path in sorted(files):
+              print(f"OUTPUT_FILE {path} {path.stat().st_size} bytes")
+          bundle = output_dir / "nextai-training-output.tar.gz"
+          if not bundle.is_file() or bundle.stat().st_size < 100_000_000:
+              raise SystemExit("Expected training bundle was not downloaded or is unexpectedly small.")
+          print("NEXTAI_CHECKPOINT_RETRIEVAL=PASS")
+          PY
+
+      - name: Inspect archive integrity without modifying model files
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import tarfile
+          from pathlib import Path
+          bundle = Path("kaggle-nextai-output/nextai-training-output.tar.gz")
+          if not bundle.is_file():
+              print("No training bundle is available to inspect.")
+              raise SystemExit(0)
+          with tarfile.open(bundle, "r:gz") as archive:
+              names = archive.getnames()
+              required = [
+                  "nextai-training-output/training_result.json",
+                  "nextai-training-output/compute_manifest.json",
+                  "nextai-training-output/training_config.json",
+                  "nextai-training-output/adapter",
+                  "nextai-training-output/merged_16bit",
+                  "nextai-training-output/checkpoints/checkpoint-3000/trainer_state.json",
+              ]
+              for item in required:
+                  matched = any(name == item or name.startswith(item + "/") for name in names)
+                  print(("PASS " if matched else "MISSING ") + item)
+                  if not matched:
+                      raise SystemExit(f"Checkpoint bundle is missing required entry: {item}")
+          print("NEXTAI_CHECKPOINT_ARCHIVE_INTEGRITY=PASS")
+          PY
+
+      - name: Upload retrieved model bundle and receipt for evaluation/export
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-finetuned-step3000-checkpoint
+          path: kaggle-nextai-output/
+          if-no-files-found: warn
+          retention-days: 30
