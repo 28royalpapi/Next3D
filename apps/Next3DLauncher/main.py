@@ -51,7 +51,11 @@ def build_launch_configuration(kind: str, runtime: Path, app_args: list[str] | N
         runtime_dirs = [runtime.parent]
         if kind == "nextcad":
             freecad_env = APP_ROOT / "upstream" / "FreeCAD" / ".pixi" / "envs" / "default"
-            runtime_dirs.extend([freecad_env/"Library"/"bin", freecad_env/"Scripts",
+            # FreeCAD's Windows executable imports python313.dll from the Pixi
+            # environment root. Library/bin alone is not sufficient for the
+            # Windows DLL loader; include the prefix itself before its DLL dirs.
+            runtime_dirs.extend([freecad_env, freecad_env/"Library"/"bin",
+                                 freecad_env/"Scripts", freecad_env/"Library"/"usr"/"bin",
                                  APP_ROOT/"upstream"/"FreeCAD"/"build"/"relWithDebInfo"/"bin"])
         environment["PATH"] = os.pathsep.join([*(str(p.resolve()) for p in runtime_dirs),
                                                  environment.get("PATH", "")])
@@ -105,7 +109,12 @@ class Next3DLauncher:
             raise FileNotFoundError(f"Required Next3D Concept C splash image is missing: {asset}")
         original = tk.PhotoImage(file=str(asset))
         self._splash_image = original.zoom(3, 3).subsample(2, 2)
-        splash = tk.Label(self.root, image=self._splash_image, bd=0, highlightthickness=0)
+        # Size the real splash window to the artwork itself. This keeps the
+        # supplied reference full-bleed instead of adding grey letterbox bars.
+        self._center(self._splash_image.width(), self._splash_image.height())
+        self.root.configure(bg="#ffffff")
+        splash = tk.Label(self.root, image=self._splash_image, bd=0,
+                          highlightthickness=0, bg="#ffffff")
         splash.pack(fill="both", expand=True)
         self.root.after(4200, self._build)
 
