@@ -139,7 +139,7 @@ def main() -> None:
         gui_text,
     )
     gui_text, credits_count = re.subn(
-        r'(Config\(\)\["CreditsInfo"\]\s*=\s*")FreeCAD would not be possible without the FreeCAD community\.[^"]*(";) ',
+        r'(Config\(\)\["CreditsInfo"\]\s*=\s*")FreeCAD would not be possible without the FreeCAD community\.[^"]*(";)',
         r'\1NextCAD builds on the work of its open-source contributors.\\n\2',
         gui_text,
     )
