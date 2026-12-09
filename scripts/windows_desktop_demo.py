@@ -101,6 +101,16 @@ def wait_window(title: str, timeout: int = 45):
         time.sleep(0.5)
     raise TimeoutError(f"{title!r} window not found; visible windows: {last}")
 
+def is_native_app_window(title: str, patterns: tuple[str, ...]) -> bool:
+    normalized = title.casefold()
+    # A Windows loader dialog is not the native application, even when its
+    # title contains "FreeCAD.exe". Never count error dialogs as app launches.
+    if any(token in normalized for token in (
+        "system error", "application error", "dll missing", "crash report"
+    )):
+        return False
+    return any(pattern.casefold() in normalized for pattern in patterns)
+
 def click_ui(window, label: str, fallback_x: float, fallback_y: float) -> str:
     import pyautogui
     try:
@@ -205,7 +215,14 @@ def main() -> int:
         deadline = time.monotonic() + 150
         while time.monotonic() < deadline:
             titles = windows_titles()
-            native = next((title for title in titles if any(p.lower() in title.lower() for p in patterns)),None)
+            errors = [title for title in titles if
+                      any(token in title.casefold() for token in
+                          ("system error", "application error", "dll missing", "crash report"))]
+            if errors:
+                raise RuntimeError(
+                    f"Windows displayed an application/loader error instead of {args.app}: {errors}"
+                )
+            native = next((title for title in titles if is_native_app_window(title, patterns)), None)
             if native:
                 evidence["native_window_title"] = native
                 break
