@@ -189,15 +189,18 @@ fn logo(ui: &Ui, r: Rect) {
 
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
     source = path.read_text(encoding="utf-8")
-    if new in source:
+    old_count = source.count(old)
+    if old_count == 1:
+        # Replace the real source occurrence even if the same text appears in
+        # a comment or fixture elsewhere in the file.
+        path.write_text(source.replace(old, new, 1), encoding="utf-8")
         return
-    count = source.count(old)
-    if count != 1:
-        raise SystemExit(
-            f"{description}: expected one source match, found {count}; "
-            f"refusing to patch {path}"
-        )
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    if old_count == 0 and new in source:
+        return
+    raise SystemExit(
+        f"{description}: expected one source match or an already-applied patch; "
+        f"old={old_count}, new={source.count(new)}, refusing to patch {path}"
+    )
 
 
 def main() -> int:
