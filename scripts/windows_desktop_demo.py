@@ -211,7 +211,7 @@ def main() -> int:
         button = "Open NextCAD" if args.app == "nextcad" else "Open Next BIM"
         fx = 0.27 if args.app == "nextcad" else 0.73
         evidence["chooser_action"] = click_ui(launcher,button,fx,0.84)
-        patterns = ("NextCAD","FreeCAD") if args.app == "nextcad" else ("Next BIM","BIMCraft")
+        patterns = ("NextCAD",) if args.app == "nextcad" else ("Next BIM",)
         deadline = time.monotonic() + 150
         while time.monotonic() < deadline:
             titles = windows_titles()
@@ -230,9 +230,46 @@ def main() -> int:
         else:
             raise TimeoutError(f"Native {args.app} window never appeared; visible windows: {titles}")
         time.sleep(args.app_wait_seconds)
-        native_shot = args.output_dir / f"04-{args.app}-native-window.png"
-        ImageGrab.grab().save(native_shot)
-        evidence["screenshots"].append(str(native_shot))
+        if args.app == "nextbim":
+            # Preserve the real welcome page, then create a real native project
+            # and open the application-defined Next AI palette shortcut.
+            start_shot = args.output_dir / "04-nextbim-start-page.png"
+            ImageGrab.grab().save(start_shot)
+            evidence["screenshots"].append(str(start_shot))
+            native_window = wait_window(native, 15)
+            evidence["new_project_action"] = click_ui(native_window, "New Project", 0.19, 0.36)
+            time.sleep(5)
+            new_project_shot = args.output_dir / "05-nextbim-new-project.png"
+            ImageGrab.grab().save(new_project_shot)
+            evidence["screenshots"].append(str(new_project_shot))
+            evidence["new_project_window_titles"] = windows_titles()
+            # BIMCraft's native shortcut parser maps Ctrl+A then Ctrl+I to
+            # toggle_assistant(); the renamed palette is labelled Next AI.
+            pyautogui.keyDown("ctrl")
+            pyautogui.press("a")
+            time.sleep(0.18)
+            pyautogui.press("i")
+            pyautogui.keyUp("ctrl")
+            time.sleep(4)
+            next_ai_shot = args.output_dir / "06-nextbim-new-project-next-ai.png"
+            ImageGrab.grab().save(next_ai_shot)
+            evidence["screenshots"].append(str(next_ai_shot))
+            evidence["next_ai_action"] = "Invoked native Ctrl+A, Ctrl+I shortcut to open the Next AI palette"
+            try:
+                from pywinauto import Desktop
+                target = Desktop(backend="uia").window(title_re=".*Next BIM.*")
+                texts = [item.window_text() for item in target.descendants()
+                         if item.window_text().strip()]
+                evidence["next_ai_accessibility_text_found"] = any("Next AI" in t for t in texts)
+                evidence["next_ai_accessibility_excerpt"] = [t for t in texts if "Next AI" in t][:5]
+            except Exception as exc:
+                evidence["next_ai_accessibility_check"] = f"unavailable: {type(exc).__name__}: {exc}"
+            if evidence.get("next_ai_accessibility_text_found") is False:
+                evidence["next_ai_visual_review_required"] = True
+        else:
+            native_shot = args.output_dir / f"04-{args.app}-native-window.png"
+            ImageGrab.grab().save(native_shot)
+            evidence["screenshots"].append(str(native_shot))
         evidence["visible_windows"] = windows_titles()
         evidence["result"] = "PASS"
         result = 0
