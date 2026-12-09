@@ -116,6 +116,7 @@ fn logo(ui: &Ui, r: Rect) {
     metainfo = root / "packaging/linux/io.github.ipedrax.bimcraft.metainfo.xml.in"
     if metainfo.exists():
         source = metainfo.read_text(encoding="utf-8").replace("BIMCraft", "Next BIM")
+        source = source.replace("https://github.com/IPedrax/Next BIM", "https://github.com/28royalpapi/Next3D")
         metainfo.write_text(source, encoding="utf-8")
 
     info = root / "packaging/macos/Info.plist.in"
@@ -133,6 +134,8 @@ fn logo(ui: &Ui, r: Rect) {
                                 "<key>CFBundleExecutable</key>\n  <string>NextBIM</string>")
         source = source.replace("<key>CFBundleIconFile</key>\n  <string>Next BIM</string>",
                                 "<key>CFBundleIconFile</key>\n  <string>NextBIM</string>")
+        source = source.replace("Next BIM contributors", "Next BIM contributors")
+        source = source.replace("BIMCraft contributors", "Next BIM contributors")
         info.write_text(source, encoding="utf-8")
 
     mac_package = root / "packaging/macos/package.sh"
