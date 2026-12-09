@@ -1,6 +1,6 @@
 {
   "id": "habeeblateef/nextai-qwen3-5-post-training-evaluation",
-  "title": "NextAI Qwen3.5 Post-Training Evaluation and Compact Export",
+  "title": "NextAI Qwen3-5 Post Training Evaluation",
   "code_file": "nextai_post_training_evaluation.ipynb",
   "language": "python",
   "kernel_type": "notebook",
