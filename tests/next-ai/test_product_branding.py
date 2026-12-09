@@ -85,6 +85,7 @@ class NextCADBrandingTests(unittest.TestCase):
             self.assertIn("NextCAD", (icons / "nextcadsplash.svg").read_text(encoding="utf-8"))
 
 
+# [run-native-build] Run the complete desktop validation after the native branding fixes.
 class NextBIMBrandingTests(unittest.TestCase):
     def test_native_start_page_icons_packaging_and_next_ai_are_branded_idempotently(self):
         with tempfile.TemporaryDirectory() as tmp:
