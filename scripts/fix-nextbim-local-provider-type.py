@@ -35,6 +35,7 @@ def migrate_text(source: str) -> str:
     """Rewrite descriptive source strings without mutating Rust identifiers."""
     source = source.replace("Ollama", "NextAI")
     source = source.replace("ollama", "NextAI")
+    source = source.replace(r"\\`NextAI list\\`", "`NextAI list`")
     source = source.replace(OLD_ENDPOINT, NEW_ENDPOINT)
     source = source.replace(
         "Local model (NextAI)",
