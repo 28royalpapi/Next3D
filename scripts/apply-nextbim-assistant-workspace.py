@@ -56,7 +56,8 @@ def brand_nextbim_source(root: Path) -> None:
         begin = text.find("/// Next BIM's logo")
     if begin < 0:
         raise SystemExit("Next BIM start-page logo block was not found after product-string replacement.")
-    if "/// Next BIM's isometric building mark" in text[begin:begin + 120]:
+    already_branded_logo = "/// Next BIM's isometric building mark" in text[begin:begin + 120]
+    if already_branded_logo:
         end = begin
     else:
         end = text.find("#[cfg(test)]", begin)
@@ -106,7 +107,8 @@ fn logo(ui: &Ui, r: Rect) {
     p.line_segment([at(129.0,215.0),at(213.0,164.0)], Stroke::new(6.0*k, Color32::from_rgb(16,44,76)));
 }
 '''
-    text = text[:begin] + new_logo + text[end:]
+    if not already_branded_logo:
+        text = text[:begin] + new_logo + text[end:]
     text = text.replace("use egui::epaint::{Mesh, PathShape, Shadow};", "use egui::epaint::{Mesh, Shadow};")
     start.write_text(text, encoding="utf-8")
 
