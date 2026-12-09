@@ -134,7 +134,7 @@ def main() -> None:
     import re
     gui_text = gui_bootstrap.read_text(encoding="utf-8")
     gui_text, license_count = re.subn(
-        r'(Config\(\)\["LicenseInfo"\]\s*=\s*")FreeCAD is free and open-source software licensed[^"]*(";) ',
+        r'(Config\(\)\["LicenseInfo"\]\s*=\s*")FreeCAD is free and open-source software licensed[^"]*(";)',
         r'\1NextCAD is free and open-source software licensed under the terms of LGPL2+ license.\\n\2',
         gui_text,
     )
