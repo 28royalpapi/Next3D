@@ -87,8 +87,10 @@ def main() -> int:
     source = migrate_text(source)
     source = replace_one(
         source,
-        "provider: Provider::Anthropic,\\n            model: Provider::Anthropic.default_model().into(),",
-        "provider: Provider::Local,\\n            model: Provider::Local.default_model().into(),",
+        """provider: Provider::Anthropic,
+            model: Provider::Anthropic.default_model().into(),""",
+        """provider: Provider::Local,
+            model: Provider::Local.default_model().into(),""",
         "Next BIM default assistant provider",
     )
     source = source.replace(
