@@ -28,6 +28,9 @@ class NextBIMLocalRuntimeMigrationTests(unittest.TestCase):
                 'let instructions = "Start Ollama, install a tool-calling model, then enter the exact model tag shown by `ollama list` above.";\n'
                 'let disclosure = "Your prompt, attached files and selected project context are sent only to the local Ollama service at 127.0.0.1:11434 on this computer. No remote AI provider is contacted.";\n'
                 't("Attached files go only to the local Ollama service on this computer.");\n',
+                'let credit = "Designed by Yakub Muhammed Olajuwon";\\n'
+                'provider: Provider::Anthropic,\\n'
+                '            model: Provider::Anthropic.default_model().into(),\\n'
             )
             local = put(
                 "crates/assistant/src/local.rs",
@@ -72,6 +75,8 @@ class NextBIMLocalRuntimeMigrationTests(unittest.TestCase):
             self.assertIn('Provider::Local => ""', lib.read_text(encoding="utf-8"))
             self.assertIn('authority == "127.0.0.1:8001"', net.read_text(encoding="utf-8"))
             self.assertIn("NextAI (Local)", lib.read_text(encoding="utf-8"))
+            self.assertIn("provider: Provider::Local", ui.read_text(encoding="utf-8"))
+            self.assertIn("Designed by Yakub Muhammed Olajuwon", ui.read_text(encoding="utf-8"))
             self.assertIn("Designed by Yakub Muhammed Olajuwon", ui.read_text(encoding="utf-8"))
             for path in (ui, local, net, lib, tests):
                 source = path.read_text(encoding="utf-8")
