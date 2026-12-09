@@ -86,50 +86,132 @@ class NextCADBrandingTests(unittest.TestCase):
 
 
 class NextBIMBrandingTests(unittest.TestCase):
-    def test_native_next_ai_palette_has_creator_credit_and_is_idempotent(self):
+    def test_native_start_page_icons_packaging_and_next_ai_are_branded_idempotently(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            dock = root / "crates" / "ui-egui" / "src" / "dock.rs"
-            assistant = root / "crates" / "ui-egui" / "src" / "assistant.rs"
-            dock.parent.mkdir(parents=True)
-            dock.write_text(
-                '            Palette::Assistant => msg!("Assistant"),\n'
-                '        Palette::ALL.into_iter().find(|p| p.name() == name)\n',
-                encoding="utf-8",
+
+            def put(relative: str, content: str):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+                return path
+
+            dock = put(
+                "crates/ui-egui/src/dock.rs",
+                '            Palette::Assistant => msg!("Assistant"),\\n'
+                '        Palette::ALL.into_iter().find(|p| p.name() == name)\\n',
             )
-            assistant.write_text(
-                '        if self.assistant.chat.is_none() {\n'
-                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\n'
-                '                ui.label(RichText::new(t("No network")).color(pal().muted));\n'
-                '            });\n'
-                '            return;\n'
-                '        }\n'
-                '        let ctx = ui.ctx().clone();\n'
-                '        ScrollArea::vertical().show(ui, |ui| {\n'
-                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\n'
-                '                self.assistant_input(ui);\n'
-                '            });\n'
-                '        });\n'
-                '    }\n\n'
-                '    /// File > Settings > Assistant:\n',
-                encoding="utf-8",
+            assistant = put(
+                "crates/ui-egui/src/assistant.rs",
+                '        if self.assistant.chat.is_none() {\\n'
+                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\\n'
+                '                ui.label(RichText::new(t("No network")).color(pal().muted));\\n'
+                '            });\\n'
+                '            return;\\n'
+                '        }\\n'
+                '        let ctx = ui.ctx().clone();\\n'
+                '        ScrollArea::vertical().show(ui, |ui| {\\n'
+                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\\n'
+                '                self.assistant_input(ui);\\n'
+                '            });\\n'
+                '        });\\n'
+                '    }\\n\\n'
+                '    /// File > Settings > Assistant:\\n',
+            )
+            start_page = put(
+                "crates/ui-egui/src/start.rs",
+                'pub const SOURCE: &str = "https://github.com/IPedrax/BIMCraft";\\n'
+                'ui.label(RichText::new("BIMCraft"));\\n'
+                'msg!("A BIMCraft project or an IFC file.")\\n'
+                '/// BIMCraft\'s logo\\n'
+                'fn logo(ui: &Ui, r: Rect) {\\n'
+                '    p.add(PathShape::convex_polygon(points, fill, stroke));\\n'
+                '}\\n'
+                '#[cfg(test)]\\nmod tests {}\\n',
+            )
+            main = put(
+                "apps/bimcraft/src/main.rs",
+                '//! BIMCraft desktop app\\n'
+                'const APP: &str = "BIMCraft";\\n'
+                '.with_title("BIMCraft")\\n'
+                'include_bytes!("../../../assets/app-icon/bimcraft-256.png")\\n',
+            )
+            build = put("apps/bimcraft/build.rs", 'const ICO: &str = "../../assets/app-icon/bimcraft.ico";\\n')
+            startup = put("apps/bimcraft/src/startup.rs", 'set_title("BIMCraft couldn\'t start");\\n"bimcraft.log"\\n')
+            put("apps/bimcraft/Cargo.toml", 'description = "BIMCraft desktop app"\\n')
+            put("apps/bimcraft-cli/Cargo.toml", 'description = "BIMCraft from the command line"\\n')
+            desktop = put(
+                "packaging/linux/io.github.ipedrax.bimcraft.desktop",
+                "Name=BIMCraft\\nGenericName=Building Information Modeling\\n"
+                "Comment=Model buildings: create and save IFC\\nExec=bimcraft %F\\n"
+                "Icon=io.github.ipedrax.bimcraft\\nStartupWMClass=io.github.ipedrax.bimcraft\\n",
+            )
+            metainfo = put(
+                "packaging/linux/io.github.ipedrax.bimcraft.metainfo.xml.in",
+                '<component><id>io.github.ipedrax.bimcraft</id><name>BIMCraft</name>'
+                '<url>https://github.com/IPedrax/BIMCraft</url></component>',
+            )
+            info = put(
+                "packaging/macos/Info.plist.in",
+                '<key>CFBundleDisplayName</key><string>BIMCraft</string>'
+                '<key>CFBundleName</key><string>BIMCraft</string>'
+                '<key>CFBundleExecutable</key><string>BIMCraft</string>'
+                '<key>CFBundleIdentifier</key><string>io.github.ipedrax.bimcraft</string>'
+                '<key>CFBundleIconFile</key><string>BIMCraft</string>'
+                '<key>BIMCraftVersion</key><string>1</string>',
+            )
+            mac_package = put(
+                "packaging/macos/package.sh",
+                'APP="$WORK/BIMCraft.app"\\ncp "$BIN" "$APP/Contents/MacOS/BIMCraft"\\n'
+                'cp assets/app-icon/bimcraft.icns "$APP/Contents/Resources/BIMCraft.icns"\\n',
+            )
+            icons_script = put(
+                "packaging/icons.sh",
+                'SRC="$DIR/bimcraft-1024.png"\\ncp "$DIR/bimcraft.svg" "$DIR/hicolor/scalable/apps/$ID.svg"\\n',
+            )
+            wix = put(
+                "packaging/windows/bimcraft.wxs",
+                '<Package Name="BIMCraft"><Directory Name="BIMCraft"/>'
+                '<Icon Id="BIMCraftIcon.ico" SourceFile="assets\\\\app-icon\\\\bimcraft.ico"/>'
+                '<Shortcut Name="BIMCraft" Description="BIMCraft project"/>'
+                '<RegistryValue Value="BIMCraft"/></Package>',
             )
 
             for _ in range(2):
-                subprocess.run(
+                result = subprocess.run(
                     [sys.executable, str(NEXTBIM_SCRIPT), str(root)],
-                    check=True,
+                    check=False,
                     capture_output=True,
                     text=True,
                 )
+                self.assertEqual(
+                    result.returncode,
+                    0,
+                    "Next BIM branding patch failed.\\nSTDOUT:\\n"
+                    + result.stdout + "\\nSTDERR:\\n" + result.stderr,
+                )
 
-            dock_text = dock.read_text(encoding="utf-8")
-            assistant_text = assistant.read_text(encoding="utf-8")
-            self.assertIn('Palette::Assistant => msg!("Next AI")', dock_text)
-            self.assertIn('if name == "Assistant"', dock_text)
-            self.assertGreaterEqual(assistant_text.count(CREDIT), 2)
-
-
+            self.assertNotIn("BIMCraft", start_page.read_text(encoding="utf-8"))
+            self.assertIn('RichText::new("Next BIM")', start_page.read_text(encoding="utf-8"))
+            self.assertIn("https://github.com/28royalpapi/Next3D", start_page.read_text(encoding="utf-8"))
+            self.assertIn("nextbim-256.png", main.read_text(encoding="utf-8"))
+            self.assertNotIn("BIMCraft", main.read_text(encoding="utf-8"))
+            self.assertIn("nextbim.ico", build.read_text(encoding="utf-8"))
+            self.assertNotIn("BIMCraft", startup.read_text(encoding="utf-8"))
+            self.assertIn("Next AI", dock.read_text(encoding="utf-8"))
+            self.assertIn('if name == "Assistant"', dock.read_text(encoding="utf-8"))
+            self.assertGreaterEqual(assistant.read_text(encoding="utf-8").count(CREDIT), 2)
+            self.assertIn("Name=Next BIM", desktop.read_text(encoding="utf-8"))
+            self.assertIn("StartupWMClass=com.next3d.nextbim", desktop.read_text(encoding="utf-8"))
+            self.assertIn("<name>Next BIM</name>", metainfo.read_text(encoding="utf-8"))
+            self.assertIn("<string>Next BIM</string>", info.read_text(encoding="utf-8"))
+            self.assertIn("<string>NextBIM</string>", info.read_text(encoding="utf-8"))
+            self.assertIn("Next BIM.app", mac_package.read_text(encoding="utf-8"))
+            self.assertIn("nextbim-256.png", icons_script.read_text(encoding="utf-8"))
+            self.assertIn('Package Name="Next BIM"', wix.read_text(encoding="utf-8"))
+            assets = root / "assets/app-icon"
+            for filename in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg"):
+                self.assertTrue((assets / filename).is_file(), filename)
 
 
 class Next3DWindowsAcceptanceTests(unittest.TestCase):
@@ -145,9 +227,16 @@ class Next3DWindowsAcceptanceTests(unittest.TestCase):
         self.assertTrue(module.is_native_app_window(
             "FreeCAD", ("NextCAD", "FreeCAD")
         ))
-        self.assertTrue(module.is_native_app_window(
-            "Project · Floor Plan: Level 1 · Next BIM", ("Next BIM", "BIMCraft")
+        self.assertFalse(module.is_native_app_window(
+            "BIMCraft - Start", ("Next BIM",)
         ))
+        self.assertTrue(module.is_native_app_window(
+            "Project · Floor Plan: Level 1 · Next BIM", ("Next BIM",)
+        ))
+        demo = path.read_text(encoding="utf-8")
+        self.assertIn('click_ui(native_window, "New Project"', demo)
+        self.assertIn('pyautogui.press("i")', demo)
+        self.assertIn('06-nextbim-new-project-next-ai.png', demo)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
