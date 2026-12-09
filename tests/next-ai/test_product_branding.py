@@ -130,5 +130,24 @@ class NextBIMBrandingTests(unittest.TestCase):
             self.assertGreaterEqual(assistant_text.count(CREDIT), 2)
 
 
+
+
+class Next3DWindowsAcceptanceTests(unittest.TestCase):
+    def test_windows_system_error_is_never_counted_as_nextcad_launch(self):
+        import importlib.util
+        path = ROOT / "scripts" / "windows_desktop_demo.py"
+        spec = importlib.util.spec_from_file_location("windows_desktop_demo", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertFalse(module.is_native_app_window(
+            "FreeCAD.exe - System Error", ("NextCAD", "FreeCAD")
+        ))
+        self.assertTrue(module.is_native_app_window(
+            "FreeCAD", ("NextCAD", "FreeCAD")
+        ))
+        self.assertTrue(module.is_native_app_window(
+            "Project · Floor Plan: Level 1 · Next BIM", ("Next BIM", "BIMCraft")
+        ))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
