@@ -72,7 +72,7 @@ class NextBIMLocalRuntimeMigrationTests(unittest.TestCase):
             self.assertIn('Provider::Local => ""', lib.read_text(encoding="utf-8"))
             self.assertIn('authority == "127.0.0.1:8001"', net.read_text(encoding="utf-8"))
             self.assertIn("NextAI (Local)", lib.read_text(encoding="utf-8"))
-            self.assertIn("Designed by Yakub Muhammed Olajuwon", ui.read_text(encoding="utf-8")) if "Designed by Yakub Muhammed Olajuwon" in ui.read_text(encoding="utf-8") else None
+            self.assertIn("Designed by Yakub Muhammed Olajuwon", ui.read_text(encoding="utf-8"))
             for path in (ui, local, net, lib, tests):
                 source = path.read_text(encoding="utf-8")
                 self.assertNotIn("Ollama", source)
