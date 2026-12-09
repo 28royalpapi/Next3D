@@ -35,6 +35,15 @@ class NextCADBrandingTests(unittest.TestCase):
                 ]),
                 encoding="utf-8",
             )
+            (main / "FreeCADGuiPy.cpp").write_text(
+                '\\n'.join([
+                    'App::Application::Config()["AppIcon"] = "freecad";',
+                    'App::Application::Config()["SplashScreen"] = "freecadsplash";',
+                    'App::Application::Config()["LicenseInfo"] = "FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.\\\\n";',
+                    'App::Application::Config()["CreditsInfo"] = "FreeCAD would not be possible without the FreeCAD community.\\\\n";',
+                ]),
+                encoding="utf-8",
+            )
             # Deliberately include the upstream icon in both resource collections.
             (icons / "resource.qrc").write_text(
                 '<RCC><qresource prefix="/icons"><file>freecad.svg</file>'
@@ -73,6 +82,11 @@ class NextCADBrandingTests(unittest.TestCase):
             self.assertIn('Config()["AppIcon"] = "nextcad"', branded)
             self.assertIn('Config()["SplashScreen"] = "nextcadsplash"', branded)
             self.assertIn('Config()["DesktopFileName"] = "com.next3d.nextcad"', branded)
+            gui_bootstrap = (main / "FreeCADGuiPy.cpp").read_text(encoding="utf-8")
+            self.assertIn('Config()["AppIcon"] = "nextcad"', gui_bootstrap)
+            self.assertIn('Config()["SplashScreen"] = "nextcadsplash"', gui_bootstrap)
+            self.assertIn('Config()["LicenseInfo"] = "NextCAD is free', gui_bootstrap)
+            self.assertIn('Config()["CreditsInfo"] = "NextCAD builds', gui_bootstrap)
             desktop = (xdg / "com.next3d.nextcad.desktop").read_text(encoding="utf-8")
             self.assertIn("Name=NextCAD", desktop)
             self.assertIn("Icon=nextcad", desktop)
