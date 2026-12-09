@@ -41,6 +41,7 @@ jobs:
           kernels = {
               "CPU": f"{username}/nextai-qwen3-5-engineering-cpu",
               "GPU": f"{username}/nextai-qwen3-5-engineering-pilot",
+              "GPU_CONTINUATION": f"{username}/nextai-qwen3-5-engineering-continuation",
           }
           out = Path("kaggle-live-snapshot")
           print("KAGGLE_IDENTITY=" + username)
