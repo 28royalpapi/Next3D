@@ -84,6 +84,12 @@ def main() -> int:
     source = assistant_ui.read_text(encoding="utf-8")
     source = replace_one(source, OLD_DISCLOSURE, NEW_DISCLOSURE, "Next BIM attachment disclosure ownership")
     source = migrate_text(source)
+    source = replace_one(
+        source,
+        "provider: Provider::Anthropic,\\n            model: Provider::Anthropic.default_model().into(),",
+        "provider: Provider::Local,\\n            model: Provider::Local.default_model().into(),",
+        "Next BIM default assistant provider",
+    )
     source = source.replace(
         "Exact installed NextAI model tag",
         "Configured NextAI model alias",
