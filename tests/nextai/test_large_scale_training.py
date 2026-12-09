@@ -1435,7 +1435,7 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
     def test_checkpoint_resume_requires_identical_data_and_curriculum(self):
         previous = {
             "base_model": "Qwen/Qwen3.5-0.8B",
-            "max_steps": -1,
+            "max_steps": 1000,
             "num_train_epochs": 1.0,
             "max_seq_length": 4096,
             "batch_size": 1,
@@ -1462,6 +1462,15 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             },
         }
         validate_resume_compatibility(previous, previous)
+
+        extended = json.loads(json.dumps(previous))
+        extended["max_steps"] = 3000
+        validate_resume_compatibility(previous, extended)
+
+        shortened = json.loads(json.dumps(previous))
+        shortened["max_steps"] = 999
+        with self.assertRaisesRegex(ValueError, "max_steps"):
+            validate_resume_compatibility(previous, shortened)
 
         changed = json.loads(json.dumps(previous))
         changed["data_integrity"]["splits"]["test"]["records_sha256"] = "new-test-data"

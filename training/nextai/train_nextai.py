@@ -447,7 +447,6 @@ def validate_resume_compatibility(
     """Require the identical model, data, schedule and optimizer setup on resume."""
     scalar_keys = (
         "base_model",
-        "max_steps",
         "num_train_epochs",
         "max_seq_length",
         "batch_size",
@@ -462,6 +461,17 @@ def validate_resume_compatibility(
         key for key in scalar_keys
         if previous_config.get(key) != current_config.get(key)
     ]
+
+    # A resumed run may extend its positive optimizer-step ceiling, but must
+    # never reduce it or silently switch between bounded and full-epoch modes.
+    previous_max_steps = int(previous_config.get("max_steps", -1))
+    current_max_steps = int(current_config.get("max_steps", -1))
+    if previous_max_steps != current_max_steps:
+        extending_bounded_run = (
+            previous_max_steps > 0 and current_max_steps > previous_max_steps
+        )
+        if not extending_bounded_run:
+            differences.append("max_steps")
 
     previous_schedule = previous_config.get("curriculum_schedule") or {}
     current_schedule = current_config.get("curriculum_schedule") or {}
