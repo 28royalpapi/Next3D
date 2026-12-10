@@ -37,6 +37,11 @@ def migrate_text(source: str) -> str:
     source = source.replace("ollama", "NextAI")
     source = source.replace("\\`NextAI list\\`", "`NextAI list`")
     source = source.replace(OLD_ENDPOINT, NEW_ENDPOINT)
+    # The generated fixture also carries bare port literals in a few tests.
+    # Scope this migration to the local-provider source files, never the rest
+    # of the upstream repository or unrelated networking dependencies.
+    source = source.replace("11434", "8001")
+    source = source.replace("llama.cpp list", "NextAI model status")
     source = source.replace(
         "Local model (NextAI)",
         "NextAI (Local)",
