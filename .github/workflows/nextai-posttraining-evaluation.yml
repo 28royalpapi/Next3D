@@ -59,6 +59,7 @@ jobs:
               compile(source, f"nextai_posttraining_cell_{index}", "exec")
               code.append(source)
           joined = "\n".join(code)
+          evaluator = Path("training/nextai/evaluate_nextai.py").read_text(encoding="utf-8")
           for required in (
               "optimizer_steps_completed",
               "base-vs-candidate-comparison.json",
@@ -67,9 +68,14 @@ jobs:
               "compact_multimodal_export.py",
               "mmproj-Q8_0.gguf",
               "1_500_000_000",
+              "--max-images-per-record",
+              "--max-image-side",
           ):
               if required not in joined:
                   raise SystemExit("Post-training export contract missing: " + required)
+          for required in ("load_in_4bit=True", "args.max_images_per_record", "args.max_image_side", "Image.Resampling.LANCZOS"):
+              if required not in evaluator:
+                  raise SystemExit("Low-VRAM evaluator contract missing: " + required)
           if "trainer.train(" in joined or "--max-steps" in joined:
               raise SystemExit("Post-training evaluation/export must not start another fine-tuning run.")
           print("POSTTRAINING_NOTEBOOK_SYNTAX=PASS")
