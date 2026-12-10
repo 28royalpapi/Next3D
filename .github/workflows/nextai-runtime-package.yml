@@ -122,20 +122,33 @@ jobs:
             --report artifacts/nextai-runtime-package.json
 
       - name: Run real NextCAD line and floor-plan inference tests
+        id: nextcad_inference
+        continue-on-error: true
         shell: bash
         run: |
-          set -euo pipefail
           python scripts/smoke_nextai_model.py \
             --timeout-seconds 300 \
             --output artifacts/nextai-model-smoke.json
 
       - name: Run real Next BIM native tool-call inference test
+        id: nextbim_inference
+        continue-on-error: true
         shell: bash
         run: |
-          set -euo pipefail
           python scripts/smoke_nextbim_model.py \
             --timeout-seconds 300 \
             --output artifacts/nextbim-model-smoke.json
+
+      - name: Enforce independent NextCAD and NextBIM inference acceptance
+        if: always()
+        shell: bash
+        run: |
+          echo "NextCAD inference outcome: ${{ steps.nextcad_inference.outcome }}"
+          echo "NextBIM inference outcome: ${{ steps.nextbim_inference.outcome }}"
+          if [[ "${{ steps.nextcad_inference.outcome }}" != "success" || "${{ steps.nextbim_inference.outcome }}" != "success" ]]; then
+            echo "At least one application's real-model inference acceptance failed."
+            exit 1
+          fi
 
       - name: Upload verified platform runtime package and inference reports
         if: always()
