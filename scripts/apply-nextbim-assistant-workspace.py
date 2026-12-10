@@ -196,6 +196,7 @@ fn logo(ui: &Ui, r: Rect) {
             ('Name="BIMCraft"', 'Name="Next BIM"'),
             ('Title="BIMCraft"', 'Title="Next BIM"'),
             ('SourceFile="assets\\app-icon\\bimcraft.ico"', 'SourceFile="assets\\app-icon\\nextbim.ico"'),
+            ('SourceFile="assets\\\\app-icon\\\\bimcraft.ico"', 'SourceFile="assets\\\\app-icon\\\\nextbim.ico"'),
             ("BIMCraftIcon.ico", "NextBIMIcon.ico"),
             ("BIMCraft project", "Next BIM project"),
             ("BIMCraft family", "Next BIM family"),
