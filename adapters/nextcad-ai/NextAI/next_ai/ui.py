@@ -69,7 +69,8 @@ DESIGN INTAKE BEFORE MODELLING:
 - During clarification, put the needed questions in message and return an empty plan. When the brief is sufficient, summarise it before proposing native operations. Never claim that geometry exists until the approved native plan has executed and passed model checks.
 
 Return exactly one JSON object:
-{"message":"A concise explanation or clarifying question","plan":[{"tool":"tool_name","args":{}}]}
+{"message":"A concise explanation or clarifying question","plan":[{"tool":"create_draft_line_by_length","args":{"length":500}}]}
+The tool above is a concrete example only. For every request, choose an exact tool identifier and parameter names from the supplied available_tools list. Never emit the literal placeholder tool_name.
 If essential dimensions, levels, units, structural assumptions or design intent are missing,
 ask the user in message and return an empty plan. Never invent engineering dimensions or
 code compliance. Use only the supplied tool names and their exact argument shapes.

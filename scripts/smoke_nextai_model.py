@@ -56,7 +56,7 @@ def wait_for_model(timeout: int) -> dict[str, Any]:
     raise TimeoutError("NextAI did not become ready before the inference smoke-test timeout.")
 
 
-def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200) -> dict[str, Any]:
+def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_seconds: int = 600) -> dict[str, Any]:
     payload = {
         "model": MODEL,
         "messages": messages,
@@ -73,7 +73,7 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200) -> dict[st
         method="POST",
     )
     opener = build_opener(ProxyHandler({}))
-    with opener.open(request, timeout=240) as response:
+    with opener.open(request, timeout=timeout_seconds) as response:
         result = json.loads(response.read().decode("utf-8"))
     content = result["choices"][0]["message"]["content"]
     if not isinstance(content, str) or not content.strip():
@@ -210,19 +210,20 @@ def main() -> int:
         by_name["create_draft_rectangle"],
     ]
     floor_question = (
-        "Prepare an explicitly unscaled 2D bungalow floor-plan zoning proposal on a 20,000 mm "
+        "Prepare an explicitly unscaled 2D three-bedroom bungalow floor-plan zoning proposal on a 20,000 mm "
         "wide by 30,000 mm deep rectangular plot. The road is along the south/front 20,000 mm "
-        "boundary. Include two master bedrooms, each with an ensuite; two regular bedrooms; "
-        "one shared bathroom; a sitting room; a separate family lounge; a kitchen; a dining "
-        "area; and a store. Use closed Draft outlines for the zones and Draft text labels. "
-        "Do not invent door, window, room-object or compliance tools that are not supplied. "
-        "Produce editable schematic zones only, and label the plan as a preliminary concept."
+        "boundary. Include one master bedroom with an ensuite; two regular bedrooms; one shared "
+        "bathroom; one guest WC; a sitting room; a separate family lounge; a dining area; a kitchen; "
+        "a pantry/store; and a laundry/service area. Use closed Draft outlines for the zones and "
+        "Draft text labels. Do not invent door, window, room-object or compliance tools that are "
+        "not supplied. Produce editable schematic zones only, and label the plan as a preliminary "
+        "concept, not a construction drawing."
     )
     floor = post_chat(build_messages(system_prompt, floor_tools, floor_question), max_tokens=1800)
     floor_plan = validate_plan(floor["plan"], schema_map(floor_tools), "bungalow-floor-plan")
     geometry = [step for step in floor_plan if step["tool"] in {"create_draft_wire", "create_draft_rectangle", "create_arch_wall"}]
     labels = [step for step in floor_plan if step["tool"] == "create_draft_text"]
-    if len(geometry) < 2 or not labels:
+    if len(geometry) < 2 or len(labels) < 5:
         raise RuntimeError(
             "NextAI did not produce a multi-step schematic floor-plan plan with geometry and text labels: "
             + json.dumps(floor, ensure_ascii=False)[:3000]
@@ -232,6 +233,7 @@ def main() -> int:
         "message": floor["message"],
         "geometry_steps": len(geometry),
         "label_steps": len(labels),
+        "label_text": [step["args"].get("text", "") for step in labels],
         "plan": floor_plan,
     }
 

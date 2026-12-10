@@ -12,6 +12,9 @@ from apps.Next3DLauncher import nextai_runtime
 
 
 class NextAIRuntimePackageTests(unittest.TestCase):
+    def test_default_context_size_covers_long_engineering_acceptance_prompts(self):
+        self.assertEqual(nextai_runtime.DEFAULT_CONTEXT_SIZE, 16384)
+
     def _write_model_package(self, root: Path) -> tuple[Path, Path]:
         language = root / "nextai-q4_k_m.gguf"
         projector = root / "mmproj-Q8_0.gguf"

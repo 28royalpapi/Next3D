@@ -117,7 +117,7 @@ TOOLS = [
     },
 ]
 
-def request(messages: list[dict], timeout: int = 240) -> dict:
+def request(messages: list[dict], timeout: int = 600) -> dict:
     payload = {
         "model": MODEL,
         "messages": messages,

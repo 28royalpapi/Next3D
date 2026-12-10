@@ -111,6 +111,7 @@ jobs:
           PY
 
       - name: Package the verified Q4 language model, Q8 vision projector and server
+        id: package_runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -132,6 +133,7 @@ jobs:
 
       - name: Run real Next BIM native tool-call inference test
         id: nextbim_inference
+        if: ${{ always() && steps.package_runtime.outcome == 'success' }}
         continue-on-error: true
         shell: bash
         run: |
