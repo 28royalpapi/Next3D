@@ -1,5 +1,5 @@
 name: Native application builds
-# Explicit final gate invocation uses the [run-native-build] commit marker.
+# Final native build and Windows product-tour capture pass; do not supersede while the matrix is running.
 
 on:
   push:
