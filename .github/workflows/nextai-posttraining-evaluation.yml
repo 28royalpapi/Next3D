@@ -70,6 +70,10 @@ jobs:
               "1_500_000_000",
               "--max-images-per-record",
               "--max-image-side",
+              "GGUF_REQUEST_DIR",
+              "OUTPUT_DIR.rglob('*.gguf')",
+              "'Q4_K_M' in path.name.upper()",
+              "'MMPROJ' not in path.name.upper()",
           ):
               if required not in joined:
                   raise SystemExit("Post-training export contract missing: " + required)
