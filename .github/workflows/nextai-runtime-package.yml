@@ -7,6 +7,7 @@ on:
       - ".github/workflows/nextai-runtime-package.yml"
       - "scripts/package_nextai_runtime.py"
       - "scripts/smoke_nextai_model.py"
+      - "scripts/smoke_nextbim_model.py"
       - "scripts/install_nextai_runtime.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
@@ -16,6 +17,7 @@ on:
       - ".github/workflows/nextai-runtime-package.yml"
       - "scripts/package_nextai_runtime.py"
       - "scripts/smoke_nextai_model.py"
+      - "scripts/smoke_nextbim_model.py"
       - "scripts/install_nextai_runtime.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
@@ -68,6 +70,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install native NextAI packaging test dependencies
+        run: python -m pip install --disable-pip-version-check pillow
+
       - name: Retrieve the completed NextAI evaluation/export artifact
         uses: actions/download-artifact@v4
         with:
@@ -116,7 +121,7 @@ jobs:
             --destination runtime/NextAI \
             --report artifacts/nextai-runtime-package.json
 
-      - name: Run real local NextAI inference against line and bungalow-plan requests
+      - name: Run real NextCAD line and floor-plan inference tests
         shell: bash
         run: |
           set -euo pipefail
@@ -124,7 +129,15 @@ jobs:
             --timeout-seconds 300 \
             --output artifacts/nextai-model-smoke.json
 
-      - name: Upload verified platform runtime package and inference report
+      - name: Run real Next BIM native tool-call inference test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/smoke_nextbim_model.py \
+            --timeout-seconds 300 \
+            --output artifacts/nextbim-model-smoke.json
+
+      - name: Upload verified platform runtime package and inference reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -133,5 +146,6 @@ jobs:
             runtime/NextAI/
             artifacts/nextai-runtime-package.json
             artifacts/nextai-model-smoke.json
+            artifacts/nextbim-model-smoke.json
           if-no-files-found: error
           retention-days: 30
