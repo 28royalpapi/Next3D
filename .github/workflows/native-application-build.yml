@@ -537,3 +537,85 @@ jobs:
             echo "Next BIM native application checks ran, but the workspace test suite failed."
             exit 1
           fi
+
+  windows-product-tour:
+    name: Assemble Windows Next3D / NextCAD / Next BIM walkthrough
+    needs: [source-preparation, nextcad, next-bim]
+    if: always() && needs.source-preparation.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download real NextCAD Windows desktop recording
+        uses: actions/download-artifact@v4
+        with:
+          name: next3d-nextcad-windows-desktop-demo
+          path: source-videos/nextcad
+      - name: Download real Next BIM Windows desktop recording
+        uses: actions/download-artifact@v4
+        with:
+          name: next3d-nextbim-windows-desktop-demo
+          path: source-videos/nextbim
+      - name: Verify both new-project and Next AI captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for app in ("nextcad", "nextbim"):
+              root = Path("source-videos") / app
+              report_path = root / f"next3d-{app}-windows-demo.json"
+              video_path = root / f"next3d-{app}-windows-desktop.mp4"
+              if not report_path.is_file() or not video_path.is_file():
+                  raise SystemExit(f"{app}: Windows recording or report is missing.")
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+              if report.get("result") != "PASS" or int(report.get("video_bytes", 0)) <= 0:
+                  raise SystemExit(f"{app}: the real Windows desktop recording did not pass: {report}")
+              if not report.get("new_project_action") or not report.get("next_ai_action"):
+                  raise SystemExit(f"{app}: capture did not exercise a new project and Next AI workspace.")
+              expected = (
+                  "05-nextcad-new-project.png", "06-nextcad-new-project-next-ai.png"
+              ) if app == "nextcad" else (
+                  "05-nextbim-new-project.png", "06-nextbim-new-project-next-ai.png"
+              )
+              for name in expected:
+                  if not (root / name).is_file():
+                      raise SystemExit(f"{app}: missing required capture {name}.")
+              print(f"{app.upper()}_WINDOWS_NEW_PROJECT_NEXT_AI_CAPTURE=PASS")
+              print("UIA Next AI label:", report.get("next_ai_accessibility_text_found"))
+              print("UIA designer credit:", report.get("designer_credit_accessibility_text_found"))
+          PY
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Join the two native Windows recordings
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/windows-next3d-product-tour
+          ffmpeg -y \
+            -i source-videos/nextcad/next3d-nextcad-windows-desktop.mp4 \
+            -i source-videos/nextbim/next3d-nextbim-windows-desktop.mp4 \
+            -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=15,format=yuv420p,setpts=PTS-STARTPTS[v0];[1:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=15,format=yuv420p,setpts=PTS-STARTPTS[v1];[v0][v1]concat=n=2:v=1:a=0[outv]" \
+            -map "[outv]" -an -c:v libx264 -preset veryfast -crf 23 -movflags +faststart \
+            artifacts/windows-next3d-product-tour/Next3D-2027-Windows-Product-Tour.mp4
+          test -s artifacts/windows-next3d-product-tour/Next3D-2027-Windows-Product-Tour.mp4
+          ffprobe -v error -show_entries format=duration,size -of json \
+            artifacts/windows-next3d-product-tour/Next3D-2027-Windows-Product-Tour.mp4 \
+            > artifacts/windows-next3d-product-tour/video-metadata.json
+          cp source-videos/nextcad/next3d-nextcad-windows-demo.json artifacts/windows-next3d-product-tour/
+          cp source-videos/nextbim/next3d-nextbim-windows-demo.json artifacts/windows-next3d-product-tour/
+          cp source-videos/nextcad/01-windows-desktop.png artifacts/windows-next3d-product-tour/01-windows-desktop.png
+          cp source-videos/nextcad/02-next3d-splash.png artifacts/windows-next3d-product-tour/02-next3d-splash.png
+          cp source-videos/nextcad/03-next3d-chooser.png artifacts/windows-next3d-product-tour/03-next3d-chooser.png
+          cp source-videos/nextcad/05-nextcad-new-project.png artifacts/windows-next3d-product-tour/04-nextcad-new-project.png
+          cp source-videos/nextcad/06-nextcad-new-project-next-ai.png artifacts/windows-next3d-product-tour/05-nextcad-new-project-next-ai.png
+          cp source-videos/nextbim/05-nextbim-new-project.png artifacts/windows-next3d-product-tour/06-nextbim-new-project.png
+          cp source-videos/nextbim/06-nextbim-new-project-next-ai.png artifacts/windows-next3d-product-tour/07-nextbim-new-project-next-ai.png
+      - name: Upload combined Windows product walkthrough
+        uses: actions/upload-artifact@v4
+        with:
+          name: next3d-2027-windows-product-tour
+          path: artifacts/windows-next3d-product-tour/
+          if-no-files-found: error
+          retention-days: 30
