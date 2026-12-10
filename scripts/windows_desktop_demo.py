@@ -108,6 +108,11 @@ $link.WorkingDirectory = $env:NEXT3D_REPO
 $link.Description = 'Next3D 2027 desktop engineering suite'
 $link.IconLocation = $env:NEXT3D_ICON + ',0'
 $link.Save()
+$verified = $ws.CreateShortcut($env:NEXT3D_LINK)
+if ($verified.IconLocation -ne ($env:NEXT3D_ICON + ',0')) {
+    throw "Windows did not persist the Next3D icon path: $($verified.IconLocation)"
+}
+Write-Output $verified.IconLocation
 """
     env = os.environ.copy()
     env.update({"NEXT3D_LINK":str(shortcut),"NEXT3D_VBS":str(vbs),
