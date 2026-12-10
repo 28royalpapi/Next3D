@@ -21,7 +21,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Install Kaggle CLI
         run: |
@@ -64,6 +64,27 @@ jobs:
           (out / "quota.txt").write_text(quota_text, encoding="utf-8")
           print("===== KAGGLE QUOTA =====")
           print(quota_text, flush=True)
+
+          # The regular logs endpoint can be empty while a kernel is active.
+          # Current Kaggle CLI supports --follow for live session output.
+          ref = kernels["POSTTRAINING_EVAL_EXPORT"]
+          print("===== POST-TRAINING LIVE LOG FOLLOW (15 MIN READ-ONLY) =====", flush=True)
+          try:
+              live = subprocess.run(
+                  ["kaggle", "kernels", "logs", ref, "--follow", "--interval", "10"],
+                  text=True, capture_output=True, timeout=900
+              )
+              live_body = (live.stdout or "") + (live.stderr or "")
+              (out / "posttraining_eval_export-live-logs.txt").write_text(live_body, encoding="utf-8")
+              print(live_body[-30000:] if live_body else "(no live log lines returned)", flush=True)
+              print("POSTTRAINING_LIVE_LOG_FOLLOW_EXIT=" + str(live.returncode), flush=True)
+          except subprocess.TimeoutExpired as exc:
+              captured = exc.stdout or ""
+              if isinstance(captured, bytes):
+                  captured = captured.decode("utf-8", errors="replace")
+              captured += "\\nLIVE_LOG_FOLLOW_WINDOW_ENDED_AFTER_900_SECONDS; KERNEL_NOT_CANCELLED.\\n"
+              (out / "posttraining_eval_export-live-logs.txt").write_text(captured, encoding="utf-8")
+              print(captured[-30000:], flush=True)
           print("READ_ONLY_STATUS_SNAPSHOT=PASS")
           PY
 
