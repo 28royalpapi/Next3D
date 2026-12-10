@@ -171,8 +171,17 @@ def load_catalog() -> dict[str, dict]:
 def _split_top_level(signature: str) -> list[str]:
     text = signature.strip()
     if text.startswith("{"):
-        end = text.rfind("}")
-        text = text[1:end] if end > 0 else text[1:]
+        depth = 0
+        body_end = None
+        for index, character in enumerate(text):
+            if character == "{":
+                depth += 1
+            elif character == "}":
+                depth -= 1
+                if depth == 0:
+                    body_end = index
+                    break
+        text = text[1:body_end] if body_end is not None else text[1:]
     parts, current, depth = [], [], 0
     for character in text:
         if character in "[{(":
