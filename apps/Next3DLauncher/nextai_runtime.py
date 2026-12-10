@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -130,7 +131,17 @@ def _find_server_binary(runtime_dir: Path) -> Path:
     candidates = [runtime_dir / "bin" / name for name in names]
     candidates += [runtime_dir / name for name in names]
     for candidate in candidates:
-        if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
+        if not candidate.is_file():
+            continue
+        # GitHub Actions ZIP artifacts do not reliably retain POSIX executable
+        # bits. The native runtime package is hash-verified by the installer;
+        # restore the executable bit before attempting to launch it.
+        if os.name != "nt" and not os.access(candidate, os.X_OK):
+            try:
+                candidate.chmod(candidate.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            except OSError:
+                continue
+        if os.name == "nt" or os.access(candidate, os.X_OK):
             return candidate.resolve()
     raise FileNotFoundError("The bundled llama-server executable is not installed in runtime/NextAI/bin.")
 
