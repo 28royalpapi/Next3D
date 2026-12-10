@@ -256,7 +256,7 @@ class NativeToolSafetyTests(unittest.TestCase):
 
         draft = FakeDraft()
         app = SimpleNamespace(Vector=Vector)
-        with patch.object(freecad_tools, "_apps", return_value=(app, None)), \\
+        with patch.object(freecad_tools, "_apps", return_value=(app, None)), \
              patch.dict(sys.modules, {"Draft": draft}):
             result = freecad_tools._create_step(
                 object(), "create_draft_line_by_length",
