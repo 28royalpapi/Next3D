@@ -97,10 +97,21 @@ def main() -> int:
     # The downloaded CI artifact was produced after a previous smoke test had
     # started llama-server. Never reuse that runner's transient PID on a new host.
     runtime_dir = ROOT / "runtime" / "NextAI"
+    server_name = "llama-server.exe" if os.name == "nt" else "llama-server"
+    server_path = runtime_dir / "bin" / server_name
+    if not server_path.is_file():
+        raise RuntimeError(
+            f"Downloaded NextAI runtime is missing {server_path}; "
+            f"bin contents={list((runtime_dir / 'bin').glob('*')) if (runtime_dir / 'bin').is_dir() else 'no bin directory'}"
+        )
+    if os.name != "nt":
+        server_path.chmod(server_path.stat().st_mode | 0o111)
     state_dir = runtime_dir / "state"
     state_dir.mkdir(parents=True, exist_ok=True)
     pid_path = state_dir / "llama-server.pid"
+    log_path = state_dir / "llama-server.log"
     pid_path.unlink(missing_ok=True)
+    log_path.unlink(missing_ok=True)
     runtime_status = nextai_runtime.ensure_nextai_runtime(ROOT, wait_seconds=1.0)
     if runtime_status.get("state") in {"failed", "not-installed"}:
         raise RuntimeError(
