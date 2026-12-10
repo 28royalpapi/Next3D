@@ -69,7 +69,23 @@ def _invalid_opengl_window(process_id: int):
     if os.name != "nt":
         return None
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    # Win32 handles and LPARAM are pointer-sized on 64-bit Windows. Declare
+    # every signature explicitly so ctypes never narrows an HWND to c_int.
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t)
+    user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
+    user32.IsWindowVisible.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)
+    ]
+    user32.GetWindowThreadProcessId.restype = ctypes.c_ulong
+    user32.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(ctypes.c_wchar), ctypes.c_int
+    ]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.EnumWindows.argtypes = [callback_type, ctypes.c_ssize_t]
+    user32.EnumWindows.restype = ctypes.c_int
     found = []
 
     def visit(hwnd, _param):
@@ -309,6 +325,10 @@ class Next3DLauncher:
                 return
             try:
                 user32 = ctypes.WinDLL("user32", use_last_error=True)
+                user32.PostMessageW.argtypes = [
+                    ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t
+                ]
+                user32.PostMessageW.restype = ctypes.c_int
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
                 process.terminate()
                 try:
