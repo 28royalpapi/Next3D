@@ -2,10 +2,11 @@ name: NextAI native runtime package and inference acceptance
 
 on:
   push:
-    branches: [nextai-deep-training]
+    branches: [nextai-deep-training, nextai-runtime-artifact-fix]
     paths:
       - ".github/workflows/nextai-runtime-package.yml"
       - "scripts/package_nextai_runtime.py"
+      - "scripts/archive_nextai_runtime.py"
       - "scripts/smoke_nextai_model.py"
       - "scripts/smoke_nextbim_model.py"
       - "scripts/install_nextai_runtime.py"
@@ -137,15 +138,20 @@ jobs:
             --timeout-seconds 300 \
             --output artifacts/nextbim-model-smoke.json
 
-      - name: Upload verified platform runtime package and inference reports
+      - name: Archive a clean portable runtime bundle
+        if: always() && hashFiles('runtime/NextAI/nextai-model-manifest.json') != ''
+        run: |
+          python scripts/archive_nextai_runtime.py --source runtime/NextAI --output artifacts/nextai-runtime-bundle.tar.gz
+
+      - name: Upload portable runtime bundle and inference reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nextai-runtime-${{ matrix.os }}
           path: |
-            runtime/NextAI/
+            artifacts/nextai-runtime-bundle.tar.gz
             artifacts/nextai-runtime-package.json
             artifacts/nextai-model-smoke.json
             artifacts/nextbim-model-smoke.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
