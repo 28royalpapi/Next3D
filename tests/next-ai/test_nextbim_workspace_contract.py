@@ -27,6 +27,13 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
             source,
         )
 
+    def test_nextbim_branding_preserves_the_publisher_xml_root(self):
+        source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
+
+        self.assertIn("stable publisher XML root", source)
+        self.assertIn('#[serde(rename = "BIMCraftPublisher")]', source)
+        self.assertIn('#[serde(rename = "Next BIMPublisher")]', source)
+
     def test_next_ai_branding_does_not_force_the_assistant_open(self):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
 
