@@ -73,8 +73,9 @@ def main() -> int:
          "NextCAD sketch solver validation is missing")
     need("body.Tip = feature" in tools and "before_volume" in tools and "after_volume" in tools,
          "NextCAD PartDesign feature-history or volume verification is missing")
-    need("image_url" in provider and "MINIMUM_OLLAMA_VERSION" in provider,
-         "NextCAD local multimodal provider or runtime-version gate is missing")
+    need("image_url" in provider and "DEFAULT_ENDPOINT" in provider
+         and "runtime_status" in provider and '127.0.0.1:8001' in provider,
+         "NextCAD shared local multimodal llama.cpp provider is missing")
     need("execute_code" not in registry and "run_python" not in registry,
          "NextCAD default typed registry must not expose arbitrary code execution")
 
