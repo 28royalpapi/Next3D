@@ -94,6 +94,13 @@ def main() -> int:
     import time
     from apps.Next3DLauncher import nextai_runtime
 
+    # The downloaded CI artifact was produced after a previous smoke test had
+    # started llama-server. Never reuse that runner's transient PID on a new host.
+    runtime_dir = ROOT / "runtime" / "NextAI"
+    state_dir = runtime_dir / "state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    pid_path = state_dir / "llama-server.pid"
+    pid_path.unlink(missing_ok=True)
     runtime_status = nextai_runtime.ensure_nextai_runtime(ROOT, wait_seconds=1.0)
     if runtime_status.get("state") in {"failed", "not-installed"}:
         raise RuntimeError(
