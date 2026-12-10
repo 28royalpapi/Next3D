@@ -139,19 +139,36 @@ Write-Output $verified.IconLocation
     return shortcut
 
 def wait_window(title: str, timeout: int = 45):
+    """Find a visible top-level window through UIA, then native Win32 as fallback.
+
+    FreeCAD's Qt window can be visible to EnumWindows while UI Automation fails
+    to expose it on some hosted Windows images. The native Win32 backend is a
+    valid fallback; the desktop title itself is still verified.
+    """
     from pywinauto import Desktop
+
     deadline = time.monotonic() + timeout
     last = []
+    for_backend = ("uia", "win32")
     while time.monotonic() < deadline:
-        try:
-            window = Desktop(backend="uia").window(title=title)
-            if window.exists(timeout=0.2) and window.is_visible():
-                return window
-        except Exception:
-            pass
+        for backend in for_backend:
+            try:
+                desktop = Desktop(backend=backend)
+                for window in desktop.windows():
+                    try:
+                        actual = window.window_text().strip()
+                        if actual.casefold() == title.casefold() and window.is_visible():
+                            return window
+                    except Exception:
+                        continue
+                candidate = desktop.window(title=title)
+                if candidate.exists(timeout=0.2) and candidate.is_visible():
+                    return candidate
+            except Exception:
+                continue
         last = windows_titles()
         time.sleep(0.5)
-    raise TimeoutError(f"{title!r} window not found; visible windows: {last}")
+    raise TimeoutError(f"{title!r} window not found through UIA or Win32; visible windows: {last}")
 
 def accessible_text(window) -> list[str]:
     """Collect visible UI Automation text without relying on a particular widget backend."""
