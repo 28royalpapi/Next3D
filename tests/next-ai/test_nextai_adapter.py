@@ -107,8 +107,11 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertTrue(manifest["vision"]["enabled"])
         self.assertTrue(manifest["vision"]["supports_image_input"])
         self.assertEqual(manifest["runtime"]["endpoint"], "http://127.0.0.1:8001/v1/chat/completions")
-        self.assertEqual(manifest["runtime_validation"], "pending")
-        self.assertEqual(manifest["release_size_validation"], "pending")
+        self.assertEqual(manifest["runtime_validation"], "PENDING_NATIVE_NEXTCAD_NEXTBIM_TESTS")
+        self.assertEqual(manifest["release_size_validation"], "PASS_663231456_OF_1500000000")
+        self.assertEqual(manifest["evaluation"]["status"], "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE")
+        self.assertEqual(manifest["evaluation"]["records_evaluated"], 256)
+        self.assertEqual(manifest["fine_tuning"]["optimizer_steps_completed"], 3000)
 
     def test_offline_native_manual_retrieval(self):
         with TemporaryDirectory() as temp:
