@@ -84,8 +84,9 @@ def main() -> int:
     need(model.get("vision", {}).get("enabled") is True
          and model.get("vision", {}).get("supports_image_input") is True,
          "Shared NextAI model must declare multimodal image input")
-    need(model.get("minimum_ollama_version_for_vision") == "0.40.11",
-         "Shared NextAI model must declare the multimodal Ollama minimum")
+    need(model.get("runtime", {}).get("server") == "llama.cpp"
+         and model.get("runtime", {}).get("endpoint") == "http://127.0.0.1:8001/v1/chat/completions",
+         "Shared NextAI model must declare the local llama.cpp multimodal runtime")
     need(model.get("vision", {}).get("projector_required") is True,
          "Shared NextAI vision projector requirement is missing")
     for relative in (
