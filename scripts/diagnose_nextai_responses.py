@@ -173,18 +173,21 @@ def main() -> int:
     }
     for name, question in scenarios.items():
         messages, selected_tools = request_messages(system_prompt, question)
+        request_bytes = len(json.dumps(messages, ensure_ascii=False).encode("utf-8"))
         try:
             response = smoke.post_chat(messages, max_tokens=1800)
             results["responses"][name] = {
                 "status": "response_received",
                 "message": response.get("message"),
                 "plan": response.get("plan"),
+                "request_bytes": request_bytes,
                 "selected_tool_names": [item["name"] for item in selected_tools],
             }
         except Exception as exc:
             results["responses"][name] = {
                 "status": "error",
                 "error": f"{type(exc).__name__}: {exc}",
+                "request_bytes": request_bytes,
                 "selected_tool_names": [item["name"] for item in selected_tools],
             }
         # Persist each turn immediately so a later slow turn cannot lose earlier evidence.
