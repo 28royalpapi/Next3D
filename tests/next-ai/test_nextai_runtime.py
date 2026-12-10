@@ -67,7 +67,7 @@ class NextAIRuntimePackageTests(unittest.TestCase):
     def test_manifest_rejects_tampered_model_bytes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            language, _, _ = self._write_model_package(root)
+            language, _ = self._write_model_package(root)
             language.write_bytes(b"GGUF-tampered")
             with self.assertRaises(RuntimeError):
                 nextai_runtime._resolve_model_files(root)
