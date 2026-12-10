@@ -43,6 +43,7 @@ jobs:
               "CPU": f"{username}/nextai-qwen3-5-engineering-cpu",
               "GPU": f"{username}/nextai-qwen3-5-engineering-pilot",
               "GPU_CONTINUATION": f"{username}/nextai-qwen3-5-engineering-continuation",
+              "POSTTRAINING_EVAL_EXPORT": f"{username}/nextai-qwen3-5-post-training-evaluation",
           }
           out = Path("kaggle-live-snapshot")
           print("KAGGLE_IDENTITY=" + username)
