@@ -9,6 +9,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 NEXTAI_PACKAGE = ROOT / "adapters" / "nextcad-ai" / "NextAI"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(NEXTAI_PACKAGE))
 
 import smoke_nextai_model as smoke  # noqa: E402
