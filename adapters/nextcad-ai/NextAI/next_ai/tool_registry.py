@@ -213,6 +213,22 @@ TOOLS = [
         "read_only": False,
     },
     {
+        "name": "create_draft_line_by_length",
+        "description": "Create a native Draft line from a length in millimetres. It starts at the origin and points along +X unless a start point or XY angle is supplied.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "length": {"type": "number", "exclusiveMinimum": 0},
+                "start": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3, "default": [0, 0, 0]},
+                "angle_degrees": {"type": "number", "minimum": -360, "maximum": 360, "default": 0},
+                "label": {"type": "string", "maxLength": 120}
+            },
+            "required": ["length"],
+            "additionalProperties": False
+        },
+        "read_only": False,
+    },
+    {
         "name": "create_draft_rectangle",
         "description": "Create a native 2D Draft rectangle in the XY plane, with dimensions in millimetres.",
         "parameters": {
