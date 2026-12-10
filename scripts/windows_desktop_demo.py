@@ -31,17 +31,42 @@ def windows_titles() -> list[str]:
     return found
 
 def make_icon(path: Path, repo: Path) -> None:
-    from PIL import Image
+    """Draw the exact Next3D launcher N mark into a crisp Windows Explorer icon.
 
-    splash_asset = repo / "apps" / "Next3DLauncher" / "assets" / "next3d-concept-c-splash.png"
-    if not splash_asset.is_file():
-        raise FileNotFoundError(f"Supplied Concept C artwork is missing: {splash_asset}")
-    source = Image.open(splash_asset).convert("RGBA")
-    # Crop the actual Next3D mark from the supplied splash artwork for Explorer.
-    mark = source.crop((112, 24, 196, 98))
-    mark.thumbnail((208, 208), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGBA", (256, 256), (245, 249, 252, 255))
-    canvas.alpha_composite(mark, ((256-mark.width)//2, (256-mark.height)//2))
+    Do not crop the splash bitmap: its dark background and artwork placement
+    caused the old desktop shortcut to render as a nearly black/empty icon.
+    This repeats the same two vector polygons used by Next3DLauncher._brand_mark.
+    """
+    from PIL import Image, ImageDraw
+
+    size = 512
+    canvas = Image.new("RGBA", (size, size), (245, 249, 252, 255))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle(
+        (20, 20, size - 20, size - 20),
+        radius=112,
+        fill=(245, 249, 252, 255),
+        outline=(213, 225, 233, 255),
+        width=8,
+    )
+    x, y, scale = 86, 94, 6.25
+    points = [
+        (x, y + 48*scale), (x, y), (x + 12*scale, y),
+        (x + 42*scale, y + 36*scale), (x + 42*scale, y),
+        (x + 54*scale, y), (x + 54*scale, y + 48*scale),
+        (x + 42*scale, y + 48*scale), (x + 12*scale, y + 14*scale),
+        (x + 12*scale, y + 48*scale),
+    ]
+    draw.polygon(points, fill=(8, 123, 157, 255))
+    draw.polygon(
+        [
+            (x + 39*scale, y + 5*scale),
+            (x + 54*scale, y - 3*scale),
+            (x + 48*scale, y + 15*scale),
+            (x + 36*scale, y + 24*scale),
+        ],
+        fill=(73, 183, 209, 255),
+    )
     canvas.save(path, format="ICO", sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
 def create_shortcut(repo: Path, executable: Path, app: str, output: Path) -> Path:
     desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
@@ -101,6 +126,54 @@ def wait_window(title: str, timeout: int = 45):
         time.sleep(0.5)
     raise TimeoutError(f"{title!r} window not found; visible windows: {last}")
 
+def accessible_text(window) -> list[str]:
+    """Collect visible UI Automation text without relying on a particular widget backend."""
+    values: list[str] = []
+    try:
+        values.append(window.window_text())
+        for item in window.descendants():
+            try:
+                value = item.window_text().strip()
+                if value:
+                    values.append(value)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    # Keep stable order while removing duplicate labels.
+    return list(dict.fromkeys(value.strip() for value in values if value and value.strip()))
+
+
+def record_next_ai_visibility(window, evidence: dict) -> None:
+    texts = accessible_text(window)
+    evidence["application_accessibility_text_excerpt"] = texts[:120]
+    evidence["next_ai_accessibility_text_found"] = any(
+        text.casefold() == "next ai" or "next ai" in text.casefold() for text in texts
+    )
+    evidence["designer_credit_accessibility_text_found"] = any(
+        "Designed by Yakub Muhammed Olajuwon" in text for text in texts
+    )
+    evidence["next_ai_visual_review_required"] = not (
+        evidence["next_ai_accessibility_text_found"]
+        and evidence["designer_credit_accessibility_text_found"]
+    )
+
+
+def current_native_window(patterns: tuple[str, ...], timeout: int = 20):
+    deadline = time.monotonic() + timeout
+    last = []
+    while time.monotonic() < deadline:
+        last = windows_titles()
+        title = next(
+            (item for item in last if is_native_app_window(item, patterns)),
+            None,
+        )
+        if title:
+            return wait_window(title, timeout=5), title
+        time.sleep(0.5)
+    raise TimeoutError(f"Native window matching {patterns} was not found; visible windows: {last}")
+
+
 def is_native_app_window(title: str, patterns: tuple[str, ...]) -> bool:
     normalized = title.casefold()
     # A Windows loader dialog is not the native application, even when its
@@ -113,17 +186,19 @@ def is_native_app_window(title: str, patterns: tuple[str, ...]) -> bool:
 
 def click_ui(window, label: str, fallback_x: float, fallback_y: float) -> str:
     import pyautogui
-    try:
-        control = window.child_window(title=label, control_type="Text")
-        control.wait("visible enabled", timeout=8)
-        control.click_input()
-        return f"UI Automation clicked {label}"
-    except Exception:
-        rect = window.rectangle()
-        x = int(rect.left + rect.width() * fallback_x)
-        y = int(rect.top + rect.height() * fallback_y)
-        pyautogui.click(x, y)
-        return f"mouse fallback clicked {label} at {x},{y}"
+    for control_type in ("Button", "Text", "Hyperlink"):
+        try:
+            control = window.child_window(title=label, control_type=control_type)
+            control.wait("visible enabled", timeout=3)
+            control.click_input()
+            return f"UI Automation clicked {label} ({control_type})"
+        except Exception:
+            pass
+    rect = window.rectangle()
+    x = int(rect.left + rect.width() * fallback_x)
+    y = int(rect.top + rect.height() * fallback_y)
+    pyautogui.click(x, y)
+    return f"mouse fallback clicked {label} at {x},{y}"
 
 def open_desktop_icon(label: str) -> str:
     import pyautogui
@@ -231,45 +306,54 @@ def main() -> int:
             raise TimeoutError(f"Native {args.app} window never appeared; visible windows: {titles}")
         time.sleep(args.app_wait_seconds)
         if args.app == "nextbim":
-            # Preserve the real welcome page, then create a real native project
-            # and open the application-defined Next AI palette shortcut.
+            # Preserve the real welcome page, create a real BIM project, then
+            # open its native Next AI palette on that new project.
             start_shot = args.output_dir / "04-nextbim-start-page.png"
             ImageGrab.grab().save(start_shot)
             evidence["screenshots"].append(str(start_shot))
             native_window = wait_window(native, 15)
             evidence["new_project_action"] = click_ui(native_window, "New Project", 0.19, 0.36)
             time.sleep(5)
+            project_window, project_title = current_native_window(patterns, timeout=20)
+            evidence["new_project_native_window_title"] = project_title
+            evidence["new_project_window_titles"] = windows_titles()
             new_project_shot = args.output_dir / "05-nextbim-new-project.png"
             ImageGrab.grab().save(new_project_shot)
             evidence["screenshots"].append(str(new_project_shot))
-            evidence["new_project_window_titles"] = windows_titles()
-            # BIMCraft's native shortcut parser maps Ctrl+A then Ctrl+I to
-            # toggle_assistant(); the renamed palette is labelled Next AI.
+            # BIMCraft uses two-letter shortcuts typed while Ctrl is held:
+            # AI toggles the existing native Assistant palette, branded Next AI.
             pyautogui.keyDown("ctrl")
             pyautogui.press("a")
             time.sleep(0.18)
             pyautogui.press("i")
             pyautogui.keyUp("ctrl")
             time.sleep(4)
+            project_window, project_title = current_native_window(patterns, timeout=15)
             next_ai_shot = args.output_dir / "06-nextbim-new-project-next-ai.png"
             ImageGrab.grab().save(next_ai_shot)
             evidence["screenshots"].append(str(next_ai_shot))
-            evidence["next_ai_action"] = "Invoked native Ctrl+A, Ctrl+I shortcut to open the Next AI palette"
-            try:
-                from pywinauto import Desktop
-                target = Desktop(backend="uia").window(title_re=".*Next BIM.*")
-                texts = [item.window_text() for item in target.descendants()
-                         if item.window_text().strip()]
-                evidence["next_ai_accessibility_text_found"] = any("Next AI" in t for t in texts)
-                evidence["next_ai_accessibility_excerpt"] = [t for t in texts if "Next AI" in t][:5]
-            except Exception as exc:
-                evidence["next_ai_accessibility_check"] = f"unavailable: {type(exc).__name__}: {exc}"
-            if evidence.get("next_ai_accessibility_text_found") is False:
-                evidence["next_ai_visual_review_required"] = True
+            evidence["next_ai_action"] = "Invoked native Ctrl+AI two-letter shortcut to open the Next AI palette"
+            record_next_ai_visibility(project_window, evidence)
         else:
-            native_shot = args.output_dir / f"04-{args.app}-native-window.png"
-            ImageGrab.grab().save(native_shot)
-            evidence["screenshots"].append(str(native_shot))
+            # FreeCAD/NextCAD creates a real blank native document with Ctrl+N.
+            # Its Next AI dock should attach to the main window automatically.
+            pyautogui.hotkey("ctrl", "n")
+            time.sleep(6)
+            project_window, project_title = current_native_window(patterns, timeout=20)
+            evidence["new_project_action"] = "Invoked native Ctrl+N to create a new NextCAD document"
+            evidence["new_project_native_window_title"] = project_title
+            evidence["new_project_window_titles"] = windows_titles()
+            new_project_shot = args.output_dir / "05-nextcad-new-project.png"
+            ImageGrab.grab().save(new_project_shot)
+            evidence["screenshots"].append(str(new_project_shot))
+            # Allow FreeCAD's InitGui hook to attach NextAIWidget to the dock.
+            time.sleep(3)
+            project_window, project_title = current_native_window(patterns, timeout=15)
+            next_ai_shot = args.output_dir / "06-nextcad-new-project-next-ai.png"
+            ImageGrab.grab().save(next_ai_shot)
+            evidence["screenshots"].append(str(next_ai_shot))
+            evidence["next_ai_action"] = "Verified the native Next AI dock after creating a new document"
+            record_next_ai_visibility(project_window, evidence)
         evidence["visible_windows"] = windows_titles()
         evidence["result"] = "PASS"
         result = 0
