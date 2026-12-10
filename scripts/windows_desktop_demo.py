@@ -96,6 +96,8 @@ def create_shortcut(repo: Path, executable: Path, app: str, output: Path) -> Pat
     ]
     vbs.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
     shortcut = desktop / "Next3D 2027.lnk"
+    if shortcut.exists():
+        shortcut.unlink()
     ps = r"""
 $ErrorActionPreference = 'Stop'
 $ws = New-Object -ComObject WScript.Shell
