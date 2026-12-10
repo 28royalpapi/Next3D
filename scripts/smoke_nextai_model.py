@@ -10,6 +10,7 @@ import argparse
 import ast
 import base64
 import json
+from urllib.error import HTTPError
 import os
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 ROOT = Path(__file__).resolve().parents[1]
 NEXTAI_MODULE = ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"
 HOST = "127.0.0.1"
+MAX_RESPONSE_BYTES = 2_000_000
 PORT = 8001
 MODEL = "next3d-nextai"
 
@@ -73,8 +75,12 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200) -> dict[st
         method="POST",
     )
     opener = build_opener(ProxyHandler({}))
-    with opener.open(request, timeout=240) as response:
-        result = json.loads(response.read().decode("utf-8"))
+    try:
+        with opener.open(request, timeout=240) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")
+        raise RuntimeError(f"llama.cpp returned HTTP {exc.code}: {detail[:6000]}") from exc
     content = result["choices"][0]["message"]["content"]
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("NextAI returned an empty response.")
