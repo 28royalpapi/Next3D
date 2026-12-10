@@ -211,6 +211,7 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertNotIn("execute_code", names)
         self.assertNotIn("run_python", names)
         self.assertIn("create_draft_line", names)
+        self.assertIn("create_draft_line_by_length", names)
         self.assertIn("create_arch_wall", names)
         self.assertIn("create_draft_wire", names)
         self.assertIn("create_draft_dimension", names)
@@ -218,6 +219,57 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertIn("create_part_cylinder", names)
         self.assertIn("create_part_sphere", names)
         self.assertIn("create_part_cone", names)
+
+    def test_length_based_line_tool_requires_length_and_defaults_to_xy_origin(self):
+        tools = {item["name"]: item for item in tool_registry.TOOLS}
+        schema = tools["create_draft_line_by_length"]["parameters"]
+        self.assertEqual(schema["required"], ["length"])
+        self.assertEqual(schema["properties"]["start"]["default"], [0, 0, 0])
+        self.assertEqual(schema["properties"]["angle_degrees"]["default"], 0)
+        self.assertFalse(schema["additionalProperties"])
+        self.assertFalse(tools["create_draft_line_by_length"]["read_only"])
+
+    def test_native_length_based_line_uses_requested_length_and_angle(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import math
+        import sys
+        import types
+
+        class Vector:
+            def __init__(self, *values):
+                self.values = tuple(values)
+                self.Length = math.sqrt(sum(value * value for value in values))
+
+        class FakeLine:
+            Name = "NextAILine"
+            Label = "Measured line"
+            TypeId = "Part::Part2DObjectPython"
+
+        class FakeDraft(types.ModuleType):
+            def __init__(self):
+                super().__init__("Draft")
+                self.received = None
+            def make_line(self, start, end):
+                self.received = (start, end)
+                return FakeLine()
+
+        draft = FakeDraft()
+        app = SimpleNamespace(Vector=Vector)
+        with patch.object(freecad_tools, "_apps", return_value=(app, None)), \\
+             patch.dict(sys.modules, {"Draft": draft}):
+            result = freecad_tools._create_step(
+                object(), "create_draft_line_by_length",
+                {"length": 5000, "angle_degrees": 90, "start": [100, 200, 25],
+                 "label": "5 m vertical on plan"}
+            )
+        self.assertEqual(result["length_mm"], 5000.0)
+        self.assertEqual(result["start"], [100.0, 200.0, 25.0])
+        self.assertAlmostEqual(result["end"][0], 100.0, places=6)
+        self.assertAlmostEqual(result["end"][1], 5200.0, places=6)
+        self.assertEqual(result["end"][2], 25.0)
+        self.assertEqual(draft.received[0].values, (100.0, 200.0, 25.0))
+        self.assertAlmostEqual(draft.received[1].values[1] - draft.received[0].values[1], 5000.0, places=6)
 
     def test_native_primitive_tools_have_explicit_geometry_schemas(self):
         tools = {item["name"]: item for item in tool_registry.TOOLS}
