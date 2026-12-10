@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Next3D 2027 desktop launcher: architectural splash and native CAD/BIM chooser."""
 from __future__ import annotations
-import os, subprocess, sys, tkinter as tk
+import ctypes, json, os, shutil, subprocess, sys, time, tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 
@@ -63,6 +63,46 @@ def build_launch_configuration(kind: str, runtime: Path, app_args: list[str] | N
         environment["BIMCRAFT_NO_UPDATE_CHECK"] = "1"
     command.extend(app_args if app_args is not None else sys.argv[1:])
     return command, environment
+
+def _invalid_opengl_window(process_id: int):
+    """Find this process's real FreeCAD 'Invalid OpenGL Version' dialog."""
+    if os.name != "nt":
+        return None
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    found = []
+
+    def visit(hwnd, _param):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        owner = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value != process_id:
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if not length:
+            return True
+        title = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, title, length + 1)
+        value = title.value.strip()
+        if "invalid opengl version" in value.casefold():
+            found.append((hwnd, value))
+            return False
+        return True
+
+    callback = callback_type(visit)
+    user32.EnumWindows(callback, 0)
+    return found[0] if found else None
+
+
+def _software_opengl_dll(runtime: Path) -> Path | None:
+    candidates = [
+        runtime.parent / "opengl32sw.dll",
+        APP_ROOT / "upstream" / "FreeCAD" / ".pixi" / "envs" / "default" / "Library" / "bin" / "opengl32sw.dll",
+        APP_ROOT / "runtime" / "NextCAD" / "bin" / "opengl32sw.dll",
+    ]
+    return next((path for path in candidates if path.is_file()), None)
+
 
 def find_runtime(kind: str) -> Path | None:
     for candidate in _candidate_paths(kind):
@@ -227,9 +267,91 @@ class Next3DLauncher:
             }
         try:
             command,environment=build_launch_configuration(kind,runtime)
-            subprocess.Popen(command,env=environment)
+            process = subprocess.Popen(command,env=environment)
+            if os.name == "nt" and kind == "nextcad":
+                self.root.after(
+                    900,
+                    lambda: self._check_nextcad_opengl(
+                        process, runtime, command, environment, time.monotonic(), False
+                    ),
+                )
         except OSError as exc:
             messagebox.showerror(f"Could not start {product}",str(exc),parent=self.root)
+
+    def _check_nextcad_opengl(self, process, runtime, command, environment, started, fallback_used):
+        if process.poll() is not None:
+            return
+        error_window = _invalid_opengl_window(process.pid)
+        if error_window:
+            hwnd, title = error_window
+            if fallback_used or os.environ.get("NEXTCAD_DISABLE_SOFTWARE_OPENGL_FALLBACK") == "1":
+                messagebox.showerror(
+                    "NextCAD graphics driver error",
+                    f"{title}. NextCAD could not use the system OpenGL driver and its software fallback is unavailable or disabled.",
+                    parent=self.root,
+                )
+                return
+            software_dll = _software_opengl_dll(runtime)
+            target_dll = runtime.parent / "opengl32.dll"
+            if software_dll is None:
+                messagebox.showerror(
+                    "NextCAD graphics driver error",
+                    f"{title}. The Mesa fallback DLL (opengl32sw.dll) was not found beside the NextCAD runtime.",
+                    parent=self.root,
+                )
+                return
+            if target_dll.exists():
+                messagebox.showerror(
+                    "NextCAD graphics driver error",
+                    f"{title}. A local opengl32.dll already exists, so NextCAD will not overwrite it automatically.",
+                    parent=self.root,
+                )
+                return
+            try:
+                user32 = ctypes.WinDLL("user32", use_last_error=True)
+                user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+                process.terminate()
+                try:
+                    process.wait(timeout=6)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+                shutil.copy2(software_dll, target_dll)
+                state = APP_ROOT / "runtime" / "NextAI" / "state" / "nextcad-opengl-fallback.json"
+                state.parent.mkdir(parents=True, exist_ok=True)
+                state.write_text(json.dumps({
+                    "status": "applied",
+                    "reason": title,
+                    "renderer": "Mesa software OpenGL",
+                    "source": str(software_dll),
+                    "application_local_dll": str(target_dll),
+                }, indent=2), encoding="utf-8")
+                retry = subprocess.Popen(command, env=environment)
+                messagebox.showinfo(
+                    "NextCAD graphics compatibility",
+                    "Windows exposed only OpenGL 1.1. NextCAD has switched to its bundled Mesa software renderer and is restarting. Rendering may be slower than with a supported graphics driver.",
+                    parent=self.root,
+                )
+                self.root.after(
+                    1200,
+                    lambda: self._check_nextcad_opengl(
+                        retry, runtime, command, environment, time.monotonic(), True
+                    ),
+                )
+            except Exception as exc:
+                messagebox.showerror(
+                    "NextCAD graphics fallback failed",
+                    f"NextCAD could not activate software OpenGL: {type(exc).__name__}: {exc}",
+                    parent=self.root,
+                )
+            return
+        if time.monotonic() - started < 45:
+            self.root.after(
+                900,
+                lambda: self._check_nextcad_opengl(
+                    process, runtime, command, environment, started, fallback_used
+                ),
+            )
 
 def main()->int:
     root=tk.Tk(); Next3DLauncher(root); root.mainloop(); return 0
