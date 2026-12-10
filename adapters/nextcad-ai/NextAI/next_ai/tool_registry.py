@@ -669,8 +669,28 @@ def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
     ranked = rank_tools(query, limit=len(TOOLS))
     required = ["inspect_document", "discover_capabilities"]
     terms = _terms(query)
+    if terms.intersection({"line", "lines", "segment", "segments"}):
+        required.append("create_draft_line_by_length")
+    if terms.intersection({"floor", "floorplan", "plan", "bungalow", "bedroom", "bedrooms", "residential", "house", "room", "rooms"}):
+        # A floor-plan task must be given the native tools required by the
+        # system prompt's approved 2D zoning workflow; pure relevance ranking
+        # previously omitted wire outlines and room-label annotations.
+        required.extend([
+            "create_draft_wire",
+            "create_draft_text",
+            "create_draft_rectangle",
+            "create_arch_wall",
+            "create_draft_dimension",
+        ])
     if terms.intersection({"schedule", "schedules", "table", "tables", "bom", "bill", "quantities", "quantity", "component"}):
         required.append("create_model_schedule")
+
+    # Preserve declared priority, remove duplicates, and fail clearly if a
+    # task-specific tool is ever removed from the reviewed native registry.
+    required = list(dict.fromkeys(required))
+    missing_required = [name for name in required if name not in {item["name"] for item in TOOLS}]
+    if missing_required:
+        raise RuntimeError("Task-specific native tool schemas are missing: " + ", ".join(missing_required))
 
     selected_names = list(required)
     for item in ranked:
