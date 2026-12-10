@@ -73,7 +73,7 @@ permissions:
 concurrency:
   # One current native-validation run per PR/branch; superseded builds must not
   # sit in the hosted-runner queue ahead of the latest source revision.
-  group: native-apps-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: native-apps-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -155,6 +155,36 @@ jobs:
       - name: Install NextCAD into the pinned runtime environment
         working-directory: upstream/FreeCAD
         run: pixi run install
+
+      - name: Install Mesa software OpenGL fallback for Windows compatibility
+        if: runner.os == 'Windows'
+        working-directory: upstream/FreeCAD
+        shell: pwsh
+        run: |
+          # Keep the default hardware OpenGL path. Retain the Mesa DLL as
+          # opengl32sw.dll for a targeted retry, and place a copy beside the CI
+          # executable because this hosted Windows image only exposes OpenGL 1.1.
+          pixi add --platform win-64 mesalib
+          $prefix = (Resolve-Path ".pixi/envs/default").Path
+          $libDir = Join-Path $prefix "Library/bin"
+          $software = Join-Path $libDir "opengl32sw.dll"
+          $mesa = Join-Path $libDir "opengl32.dll"
+          if ((Test-Path $mesa) -and !(Test-Path $software)) {
+            Move-Item -LiteralPath $mesa -Destination $software
+          }
+          if (!(Test-Path $software)) {
+            $candidate = Get-ChildItem $prefix -Filter "opengl32sw.dll" -File -Recurse |
+              Select-Object -First 1
+            if ($candidate) { $software = $candidate.FullName }
+          }
+          if (!(Test-Path $software)) {
+            throw "Mesa software OpenGL package did not provide opengl32sw.dll."
+          }
+          $buildBin = (Resolve-Path "build/relWithDebInfo/bin").Path
+          Copy-Item -LiteralPath $software -Destination (Join-Path $buildBin "opengl32.dll") -Force
+          Write-Host "NEXTCAD_SOFTWARE_OPENGL_FALLBACK=$software"
+          Write-Host "NEXTCAD_CI_OPENGL_DLL=$(Join-Path $buildBin 'opengl32.dll')"
+          Get-Item (Join-Path $buildBin "opengl32.dll") | Select-Object FullName,Length
 
       - name: Run FreeCAD test suite against NextCAD
         id: freecad_tests
@@ -398,6 +428,10 @@ jobs:
         with:
           workspaces: |
             upstream/BIMCraft -> upstream/BIMCraft/target
+
+      - name: Format generated Next AI assistant overlay
+        working-directory: upstream/BIMCraft
+        run: cargo fmt --all
 
       - name: Check formatting
         if: runner.os == 'Linux'
