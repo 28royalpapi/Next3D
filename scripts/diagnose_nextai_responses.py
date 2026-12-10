@@ -89,7 +89,41 @@ def request_messages(system_prompt: str, question: str) -> tuple[list[dict[str, 
 
 def main() -> int:
     system_prompt = smoke.assignment(smoke.NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
-    smoke.wait_for_model(300)
+    import os
+    import time
+    from apps.Next3DLauncher import nextai_runtime
+
+    runtime_status = nextai_runtime.ensure_nextai_runtime(ROOT, wait_seconds=1.0)
+    runtime_dir = ROOT / "runtime" / "NextAI"
+    state_dir = runtime_dir / "state"
+    log_path = state_dir / "llama-server.log"
+    pid_path = state_dir / "llama-server.pid"
+    deadline = time.monotonic() + 300
+    ready = False
+    while time.monotonic() < deadline:
+        if nextai_runtime._server_model_ready():
+            ready = True
+            break
+        time.sleep(1.0)
+    if not ready:
+        pid_status = "missing"
+        if pid_path.is_file():
+            try:
+                pid = int(pid_path.read_text(encoding="utf-8").strip())
+                os.kill(pid, 0)
+                pid_status = f"alive:{pid}"
+            except Exception as exc:
+                pid_status = f"not-running:{type(exc).__name__}:{exc}"
+        log_tail = ""
+        if log_path.is_file():
+            try:
+                log_tail = log_path.read_text(encoding="utf-8", errors="replace")[-16000:]
+            except OSError as exc:
+                log_tail = f"Could not read server log: {exc}"
+        raise RuntimeError(
+            "NextAI model server did not become ready. "
+            f"initial_status={runtime_status!r}; pid={pid_status}; log_tail={log_tail}"
+        )
 
     scenarios = {
         "line_missing_length": "I need you to draw a line for me.",
