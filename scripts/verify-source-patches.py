@@ -81,7 +81,9 @@ def main() -> int:
 
     model = json.loads((root / "models/nextai/model.json").read_text(encoding="utf-8"))
     need(model.get("quantization") == "Q4_K_M", "Shared NextAI model must use the selected compact Q4 student baseline")
-    need(model.get("input_mode") == "text_and_image", "Shared NextAI model must declare image input")
+    need(model.get("vision", {}).get("enabled") is True
+         and model.get("vision", {}).get("supports_image_input") is True,
+         "Shared NextAI model must declare multimodal image input")
     need(model.get("minimum_ollama_version_for_vision") == "0.40.11",
          "Shared NextAI model must declare the multimodal Ollama minimum")
     need(model.get("vision", {}).get("projector_required") is True,
