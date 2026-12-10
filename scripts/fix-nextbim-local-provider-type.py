@@ -133,22 +133,26 @@ def main() -> int:
         'Provider::Local => &["next3d-nextai"],',
         "Next BIM default local model list",
     )
-    source = replace_one(
-        source,
-        '''pub fn default_model(self) -> &'static str {
-        match self {
-            Provider::Local => "",
-            _ => self.models()[0],
-        }
-    }''',
-        '''pub fn default_model(self) -> &'static str {
-        match self {
-            Provider::Local => "next3d-nextai",
-            _ => self.models()[0],
-        }
-    }''',
-        "Next BIM default local model alias",
-    )
+    # Pin the local alias only inside default_model(), leaving the local
+    # provider's empty API-key value untouched. Upstream formatting differs
+    # between revisions and tests, so avoid matching the whole function body.
+    fn_start = source.find("pub fn default_model(self)")
+    if fn_start < 0:
+        raise SystemExit("Next BIM default_model() function was not found.")
+    fn_end = source.find("\\n}", fn_start)
+    real_end = source.find("\n}", fn_start)
+    candidates = [i for i in (fn_end, real_end) if i >= 0]
+    if not candidates:
+        raise SystemExit("Could not locate the end of Next BIM default_model().")
+    end = min(candidates) + (2 if source[min(candidates):].startswith("\\n}") else 2)
+    block = source[fn_start:end]
+    old_case = 'Provider::Local => ""'
+    new_case = 'Provider::Local => "next3d-nextai"'
+    if block.count(old_case) == 1:
+        block = block.replace(old_case, new_case, 1)
+    elif block.count(new_case) != 1:
+        raise SystemExit("Next BIM default_model() does not contain exactly one local provider case.")
+    source = source[:fn_start] + block + source[end:]
     source = source.replace(
         "Local model (NextAI)",
         "NextAI (Local)",
