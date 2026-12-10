@@ -68,6 +68,11 @@ def make_icon(path: Path, repo: Path) -> None:
         fill=(73, 183, 209, 255),
     )
     canvas.save(path, format="ICO", sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
+    with Image.open(path) as check:
+        check.verify()
+    with Image.open(path) as check:
+        if (256, 256) not in check.ico.sizes():
+            raise RuntimeError("Next3D desktop icon does not contain a 256x256 image.")
 def create_shortcut(repo: Path, executable: Path, app: str, output: Path) -> Path:
     desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
     desktop.mkdir(parents=True, exist_ok=True)
