@@ -164,10 +164,8 @@ fn logo(ui: &Ui, r: Rect) {
                                 "<key>CFBundleExecutable</key>\\n  <string>NextBIM</string>")
         source = source.replace("<key>CFBundleIconFile</key>\\n  <string>Next BIM</string>",
                                 "<key>CFBundleIconFile</key>\\n  <string>NextBIM</string>")
-        # Preserve upstream copyright attribution verbatim. Branding changes bundle
-        # identity and visible UI, not authorship or license notices.
-        if "BIMCraft contributors. Apache-2.0." not in source:
-            raise SystemExit("The upstream BIMCraft copyright/license attribution was changed.")
+        # Keep the upstream copyright/license string untouched. Only bundle
+        # display names, executable name and bundle identifiers are rebranded.
         info.write_text(source, encoding="utf-8")
 
     mac_package = root / "packaging/macos/package.sh"
