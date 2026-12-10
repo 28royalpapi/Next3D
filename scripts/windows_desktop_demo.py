@@ -121,6 +121,21 @@ Write-Output $verified.IconLocation
                    env=env,check=True,capture_output=True,text=True)
     if not shortcut.is_file():
         raise RuntimeError("Windows did not create the Next3D desktop shortcut")
+    # Tell Explorer that the replaced shortcut has a new icon, then refresh
+    # the icon cache before the desktop screenshot is recorded.
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.SHChangeNotify.argtypes = [
+        ctypes.c_long, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p
+    ]
+    shell32.SHChangeNotify.restype = None
+    path_pointer = ctypes.cast(ctypes.c_wchar_p(str(shortcut)), ctypes.c_void_p)
+    shell32.SHChangeNotify(0x00002000, 0x0005, path_pointer, None)  # SHCNE_UPDATEITEM
+    shell32.SHChangeNotify(0x08000000, 0, None, None)  # SHCNE_ASSOCCHANGED
+    refresh_tool = Path(os.environ.get("WINDIR", "C:\\Windows")) / "System32" / "ie4uinit.exe"
+    if refresh_tool.is_file():
+        subprocess.run([str(refresh_tool), "-show"], check=False, timeout=15,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
     return shortcut
 
 def wait_window(title: str, timeout: int = 45):
