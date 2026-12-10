@@ -159,6 +159,11 @@ fn logo(ui: &Ui, r: Rect) {
                                 "<key>CFBundleExecutable</key>\n  <string>NextBIM</string>")
         source = source.replace("<key>CFBundleIconFile</key>\n  <string>Next BIM</string>",
                                 "<key>CFBundleIconFile</key>\n  <string>NextBIM</string>")
+        # Unit-test fixtures may encode plist newlines as literal backslash-n.
+        source = source.replace("<key>CFBundleExecutable</key>\\n  <string>Next BIM</string>",
+                                "<key>CFBundleExecutable</key>\\n  <string>NextBIM</string>")
+        source = source.replace("<key>CFBundleIconFile</key>\\n  <string>Next BIM</string>",
+                                "<key>CFBundleIconFile</key>\\n  <string>NextBIM</string>")
         source = source.replace("Next BIM contributors", "Next BIM contributors")
         source = source.replace("BIMCraft contributors", "Next BIM contributors")
         info.write_text(source, encoding="utf-8")
