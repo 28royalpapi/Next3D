@@ -40,6 +40,7 @@ class NextBIMLocalRuntimeMigrationTests(unittest.TestCase):
             net = put(
                 "crates/assistant/src/net.rs",
                 'let authority = "127.0.0.1:11434";\n'
+                'let allowed_local = host == "127.0.0.1" && authority == "127.0.0.1:11434";\n'
                 'fn local_network_allowlist_accepts_only_the_fixed_loopback_ollama_endpoint() {}\n',
             )
             lib = put(
