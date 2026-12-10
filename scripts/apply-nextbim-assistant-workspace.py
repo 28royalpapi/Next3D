@@ -134,14 +134,15 @@ fn logo(ui: &Ui, r: Rect) {
     # visible product copy. Preserve it exactly so existing BIMCraft exports
     # remain readable and the XML element name stays valid.
     publisher = root / "crates/ui-egui/src/publisher.rs"
-    replace_literal(
-        publisher,
-        '#[serde(rename = "Next BIMPublisher")]',
-        '#[serde(rename = "BIMCraftPublisher")]',
-        "stable publisher XML root",
-    )
-    if '#[serde(rename = "BIMCraftPublisher")]' not in publisher.read_text(encoding="utf-8"):
-        raise SystemExit("Publisher XML root must remain the compatible BIMCraftPublisher identifier.")
+    if publisher.is_file():
+        replace_literal(
+            publisher,
+            '#[serde(rename = "Next BIMPublisher")]',
+            '#[serde(rename = "BIMCraftPublisher")]',
+            "stable publisher XML root",
+        )
+        if '#[serde(rename = "BIMCraftPublisher")]' not in publisher.read_text(encoding="utf-8"):
+            raise SystemExit("Publisher XML root must remain the compatible BIMCraftPublisher identifier.")
 
     desktop = root / "packaging/linux/io.github.ipedrax.bimcraft.desktop"
     if desktop.exists():
