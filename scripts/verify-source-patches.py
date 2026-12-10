@@ -146,7 +146,8 @@ def main() -> int:
          "Next BIM local knowledge is not embedded in the Assistant")
     need("engineering/geotechnical.md" in bim_knowledge_pack and "cad/parametric-cad.md" in bim_knowledge_pack,
          "Next BIM shared CAD and engineering knowledge pack is incomplete")
-    need("http://127.0.0.1:11434/v1/chat/completions" in local_provider, "Next BIM local provider endpoint is missing")
+    need("http://127.0.0.1:8001/v1/chat/completions" in local_provider,
+         "Next BIM shared local NextAI provider endpoint is missing")
     need("allowed_local" in net and 'host == "127.0.0.1"' in net, "Next BIM provider loopback boundary is missing")
     need("Local model mode is available only in this window" in chat, "Next BIM local mode must not leak to Co-Work")
     need("No remote AI provider is contacted" in assistant_ui, "Next BIM local privacy notice is missing")
@@ -161,7 +162,7 @@ def main() -> int:
          "Pinned Next BIM command catalogue must contain all 215 native registrations")
     print("SOURCE CHECK PASS: pinned native apps, full manual workbench/command foundations and both Next AI workspaces are present.")
     print("SOURCE CHECK PASS: NextCAD uses typed, approved, transaction-based local tools; Next BIM reuses its native Assistant and local provider.")
-    print("NOT PROOF: live FreeCAD/Ollama GUI session or successful platform build. CI and live acceptance supply that evidence.")
+    print("NOT PROOF: live NextCAD/Next BIM GUI session or successful platform build. CI and live acceptance supply that evidence.")
     return 0
 
 if __name__ == "__main__":
