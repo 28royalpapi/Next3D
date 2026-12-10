@@ -95,6 +95,11 @@ def main() -> int:
     from apps.Next3DLauncher import nextai_runtime
 
     runtime_status = nextai_runtime.ensure_nextai_runtime(ROOT, wait_seconds=1.0)
+    if runtime_status.get("state") in {"failed", "not-installed"}:
+        raise RuntimeError(
+            "NextAI runtime preflight failed before inference: "
+            + json.dumps(runtime_status, ensure_ascii=False)
+        )
     runtime_dir = ROOT / "runtime" / "NextAI"
     state_dir = runtime_dir / "state"
     log_path = state_dir / "llama-server.log"
