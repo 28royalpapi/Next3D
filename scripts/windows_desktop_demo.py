@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Capture a real Windows desktop launch: shortcut -> Next3D -> native application.
+This is also an acceptance harness for the full-platform native build gate.
 
 This harness uses the shipping Tk launcher and the built native executable. It does
 not draw replacement application windows or generate simulated product screenshots.
