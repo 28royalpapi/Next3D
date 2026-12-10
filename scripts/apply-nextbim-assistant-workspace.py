@@ -130,6 +130,19 @@ fn logo(ui: &Ui, r: Rect) {
             if "BIMCraft" in source:
                 path.write_text(source.replace("BIMCraft", "Next BIM"), encoding="utf-8")
 
+    # The publisher XML root is a persisted interchange-format identifier, not
+    # visible product copy. Preserve it exactly so existing BIMCraft exports
+    # remain readable and the XML element name stays valid.
+    publisher = root / "crates/ui-egui/src/publisher.rs"
+    replace_literal(
+        publisher,
+        '#[serde(rename = "Next BIMPublisher")]',
+        '#[serde(rename = "BIMCraftPublisher")]',
+        "stable publisher XML root",
+    )
+    if '#[serde(rename = "BIMCraftPublisher")]' not in publisher.read_text(encoding="utf-8"):
+        raise SystemExit("Publisher XML root must remain the compatible BIMCraftPublisher identifier.")
+
     desktop = root / "packaging/linux/io.github.ipedrax.bimcraft.desktop"
     if desktop.exists():
         source = desktop.read_text(encoding="utf-8")
