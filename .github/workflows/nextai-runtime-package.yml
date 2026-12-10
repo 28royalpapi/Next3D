@@ -1,0 +1,137 @@
+name: NextAI native runtime package and inference acceptance
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/nextai-runtime-package.yml"
+      - "scripts/package_nextai_runtime.py"
+      - "scripts/smoke_nextai_model.py"
+      - "scripts/install_nextai_runtime.py"
+      - "apps/Next3DLauncher/nextai_runtime.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-runtime-package.yml"
+      - "scripts/package_nextai_runtime.py"
+      - "scripts/smoke_nextai_model.py"
+      - "scripts/install_nextai_runtime.py"
+      - "apps/Next3DLauncher/nextai_runtime.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-runtime-package-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-and-test:
+    name: NextAI runtime / ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Linux
+            runner: ubuntu-24.04
+            server_name: llama-server
+          - os: Windows
+            runner: windows-2025
+            server_name: llama-server.exe
+          - os: macOS
+            runner: macos-15
+            server_name: llama-server
+
+    steps:
+      - name: Checkout Next3D
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Checkout the exact llama.cpp revision used for the export
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: f7c9e791ea1695e3c3ae5912e387d707d37284d3
+          path: llama.cpp
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Retrieve the completed NextAI evaluation/export artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-step3000-evaluated-compact-candidate
+          repository: ${{ github.repository }}
+          run-id: 48474751612
+          github-token: ${{ github.token }}
+          path: candidate-artifact
+
+      - name: Build a static platform-matched llama-server
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S llama.cpp -B llama.cpp/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_STATIC=ON \
+            -DGGML_NATIVE=OFF \
+            -DLLAMA_BUILD_SERVER=ON \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_UI=OFF
+          cmake --build llama.cpp/build --config Release --target llama-server --parallel 4
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          name = "llama-server.exe" if os.name == "nt" else "llama-server"
+          candidates = sorted(Path("llama.cpp/build").rglob(name))
+          if not candidates:
+              raise SystemExit(f"Could not find the built {name} executable.")
+          binary = candidates[0].resolve()
+          if os.name != "nt" and not os.access(binary, os.X_OK):
+              raise SystemExit(f"llama-server is not executable: {binary}")
+          print(f"NEXTAI_LLAMA_SERVER={binary}")
+          Path("llama-server-path.txt").write_text(str(binary), encoding="utf-8")
+          PY
+
+      - name: Package the verified Q4 language model, Q8 vision projector and server
+        shell: bash
+        run: |
+          set -euo pipefail
+          SERVER_BINARY="$(cat llama-server-path.txt)"
+          python scripts/package_nextai_runtime.py \
+            --artifact-root candidate-artifact \
+            --server-binary "$SERVER_BINARY" \
+            --destination runtime/NextAI \
+            --report artifacts/nextai-runtime-package.json
+
+      - name: Run real local NextAI inference against line and bungalow-plan requests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/smoke_nextai_model.py \
+            --timeout-seconds 300 \
+            --output artifacts/nextai-model-smoke.json
+
+      - name: Upload verified platform runtime package and inference report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-runtime-${{ matrix.os }}
+          path: |
+            runtime/NextAI/
+            artifacts/nextai-runtime-package.json
+            artifacts/nextai-model-smoke.json
+          if-no-files-found: error
+          retention-days: 30
