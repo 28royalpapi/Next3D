@@ -1118,6 +1118,17 @@ def _partdesign_step(doc, tool, args):
                     f"'{name}' already exists and is not a PartDesign body."
                 )
             return {"body": existing.Name, "created": False, **_partdesign_body_state(existing)}
+        # Register the native PartDesign types and GeoFeature extensions before
+        # creating a Body. Clean macOS/Windows sessions may not have loaded this
+        # workbench yet when a user asks NextAI for a parametric model.
+        try:
+            import PartDesign  # noqa: F401
+            import PartDesignGui  # noqa: F401
+            _Gui.activateWorkbench("PartDesignWorkbench")
+        except Exception as exc:
+            raise RuntimeError(
+                "NextAI could not initialize the native PartDesign workbench: " + str(exc)
+            ) from exc
         body = doc.addObject("PartDesign::Body", name)
         doc.recompute()
         if body is None or body.TypeId != "PartDesign::Body":
