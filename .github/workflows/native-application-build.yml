@@ -73,7 +73,7 @@ permissions:
 concurrency:
   # One current native-validation run per PR/branch; superseded builds must not
   # sit in the hosted-runner queue ahead of the latest source revision.
-  group: native-apps-${{ github.event.pull_request.number || github.ref }}
+  group: native-apps-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
