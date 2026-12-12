@@ -191,7 +191,12 @@ jobs:
         working-directory: upstream/FreeCAD
         shell: pwsh
         run: |
-          $prefix = Join-Path $env:CONDA_PREFIX "Library"
+          $prefixOutput = & pixi run python -c "import sys; print(sys.prefix)"
+          if ($LASTEXITCODE -ne 0 -or -not $prefixOutput) {
+            throw "Could not resolve the active Pixi Python prefix."
+          }
+          $pixiPrefix = ($prefixOutput | Select-Object -Last 1).Trim()
+          $prefix = Join-Path $pixiPrefix "Library"
           $buildRoot = (Resolve-Path "build/relWithDebInfo").Path
           $searchPaths = @(
             (Join-Path $buildRoot "bin"),
