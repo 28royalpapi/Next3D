@@ -67,7 +67,7 @@ try:
         diagnostics["native_modules"]["_PartDesign_extension_error"] = str(diagnostic_exc)
 
     try:
-        type_api = App.Base.Type
+        type_api = App.Base.TypeId
         for type_name in (
             "App::GeoFeature",
             "Part::Feature",
