@@ -1355,10 +1355,10 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             replay_chunk_size=2,
         )
         self.assertEqual(manifest["stage_order"], [
-            "foundations",
             "cad_bim_fluency",
-            "engineering_disciplines",
             "operator_methods",
+            "foundations",
+            "engineering_disciplines",
             "integrated_projects",
         ])
         self.assertEqual(manifest["unique_training_records"], 10)
@@ -1368,9 +1368,9 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
         self.assertEqual([manifest["stages"][stage]["unique_records"] for stage in manifest["stage_order"]], [2, 2, 2, 2, 2])
         # After each later stage's two new records, one sample from earlier
         # course material is interleaved before the next stage starts.
-        self.assertTrue(all(index in {0, 1} for index in order[4:5]))
-        self.assertTrue(any(index in {0, 1, 2, 3} for index in order[7:8]))
-        self.assertTrue(any(index in set(range(6)) for index in order[10:11]))
+        self.assertTrue(all(index in {2, 3} for index in order[4:5]))
+        self.assertTrue(any(index in {0, 1, 2, 3, 6, 7} for index in order[7:8]))
+        self.assertTrue(any(index in {0, 1, 2, 3, 6, 7} for index in order[10:11]))
         self.assertTrue(any(index in set(range(8)) for index in order[13:14]))
 
     def test_curriculum_order_is_deterministic_for_resume(self):
