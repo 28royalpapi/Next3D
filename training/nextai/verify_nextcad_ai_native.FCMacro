@@ -42,6 +42,79 @@ def require(condition, message):
 try:
     from next_ai import freecad_tools, tool_registry
 
+    # Cross-platform PartDesign diagnostics. Record the registered native type
+    # hierarchy before testing Body creation; do not silently skip this gate.
+    import importlib.util
+    import Part
+    import PartDesign
+    import PartDesignGui
+
+    diagnostics = {
+        "native_modules": {
+            "Part": getattr(Part, "__file__", None),
+            "PartDesign": getattr(PartDesign, "__file__", None),
+            "PartDesignGui": getattr(PartDesignGui, "__file__", None),
+            "_PartDesign_extension": None,
+        },
+        "type_hierarchy": {},
+    }
+    try:
+        extension_spec = importlib.util.find_spec("_PartDesign")
+        diagnostics["native_modules"]["_PartDesign_extension"] = (
+            extension_spec.origin if extension_spec else None
+        )
+    except Exception as diagnostic_exc:
+        diagnostics["native_modules"]["_PartDesign_extension_error"] = str(diagnostic_exc)
+
+    try:
+        type_api = App.Base.TypeId
+        for type_name in (
+            "App::GeoFeature",
+            "Part::Feature",
+            "Part::BodyBase",
+            "PartDesign::Body",
+        ):
+            type_id = type_api.fromName(type_name)
+            if type_id.isBad():
+                diagnostics["type_hierarchy"][type_name] = {
+                    "registered": False,
+                }
+                continue
+            parent = type_id.getParent()
+            diagnostics["type_hierarchy"][type_name] = {
+                "registered": True,
+                "module": type_id.Module,
+                "parent": parent.Name if not parent.isBad() else None,
+                "derived_from_App_GeoFeature": type_id.isDerivedFrom("App::GeoFeature"),
+            }
+    except Exception as diagnostic_exc:
+        diagnostics["type_hierarchy_error"] = (
+            type(diagnostic_exc).__name__ + ": " + str(diagnostic_exc)
+        )
+
+    # Exercise the exact document factory once in isolation. This records whether
+    # the failure is independent of earlier Part operations in the acceptance.
+    probe_doc = None
+    try:
+        probe_doc = App.newDocument("NextAI_PartDesignTypeProbe")
+        probe_body = probe_doc.addObject("PartDesign::Body", "NextAITypeProbe")
+        diagnostics["isolated_body_factory"] = {
+            "status": "PASS",
+            "object_type": getattr(probe_body, "TypeId", None),
+        }
+    except Exception as diagnostic_exc:
+        diagnostics["isolated_body_factory"] = {
+            "status": "FAIL",
+            "error": type(diagnostic_exc).__name__ + ": " + str(diagnostic_exc),
+        }
+    finally:
+        if probe_doc is not None:
+            try:
+                App.closeDocument(probe_doc.Name)
+            except Exception:
+                pass
+    report["diagnostics"] = diagnostics
+
     doc = App.newDocument("NextAI_NativeAcceptance")
     token = freecad_tools.begin_turn()
     allowed = {item["name"] for item in tool_registry.TOOLS}
