@@ -279,10 +279,14 @@ def validate_training_splits(
 
 
 CURRICULUM_STAGE_ORDER = (
-    "foundations",
+    # Put the highest-frequency native CAD/BIM workflows first. The next
+    # stage teaches observe-plan-execute-verify and guided design intake.
+    # Broader engineering foundations and disciplines follow, with integrated
+    # projects last. This is a curriculum-order change, not a scope reduction.
     "cad_bim_fluency",
-    "engineering_disciplines",
     "operator_methods",
+    "foundations",
+    "engineering_disciplines",
     "integrated_projects",
 )
 
