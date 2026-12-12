@@ -186,11 +186,44 @@ jobs:
           Write-Host "NEXTCAD_CI_OPENGL_DLL=$(Join-Path $buildBin 'opengl32.dll')"
           Get-Item (Join-Path $buildBin "opengl32.dll") | Select-Object FullName,Length
 
+      - name: Add installed FreeCAD module DLL directories to Windows test search path
+        if: runner.os == 'Windows'
+        working-directory: upstream/FreeCAD
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:CONDA_PREFIX "Library"
+          $buildRoot = (Resolve-Path "build/relWithDebInfo").Path
+          $searchPaths = @(
+            (Join-Path $buildRoot "bin"),
+            (Join-Path $prefix "bin")
+          )
+          foreach ($moduleRoot in @(
+            (Join-Path $buildRoot "Mod"),
+            (Join-Path $prefix "Mod")
+          )) {
+            if (Test-Path -LiteralPath $moduleRoot) {
+              $searchPaths += Get-ChildItem -LiteralPath $moduleRoot -Directory |
+                ForEach-Object { $_.FullName }
+            }
+          }
+          $searchPaths = $searchPaths |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -Unique
+          foreach ($directory in $searchPaths) {
+            Add-Content -LiteralPath $env:GITHUB_PATH -Value $directory
+          }
+          Write-Host "NEXTCAD_TEST_MODULE_DLL_PATHS:"
+          $searchPaths | ForEach-Object { Write-Host $_ }
+          $moduleFiles = @(
+            Get-ChildItem -LiteralPath (Join-Path $prefix "Mod") -Filter "*.pyd" -File -Recurse -ErrorAction SilentlyContinue
+          )
+          Write-Host "INSTALLED_MODULE_PYD_COUNT=$($moduleFiles.Count)"
+
       - name: Run FreeCAD test suite against NextCAD
         id: freecad_tests
         continue-on-error: true
         working-directory: upstream/FreeCAD
-        run: pixi run test
+        run: pixi run ctest --test-dir build/relWithDebInfo --output-on-failure
 
       - name: Verify NextCAD native create-edit-save-reopen
         working-directory: upstream/FreeCAD
