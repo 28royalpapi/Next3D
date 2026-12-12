@@ -47,12 +47,28 @@ jobs:
               raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
           root=Path("training/nextai/kaggle")
           notebook=json.loads((root/"nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4 and len(notebook.get("cells", [])) == 7
+          compiled=0
+          for index,cell in enumerate(notebook["cells"]):
+              if cell.get("cell_type") != "code":
+                  continue
+              source=cell.get("source", "")
+              source="".join(source) if isinstance(source,list) else source
+              if source.lstrip().startswith("%"):
+                  continue
+              ast.parse(source, filename=f"notebook-cell-{index}")
+              compiled += 1
+          assert compiled == 4, f"Expected four executable notebook code cells, got {compiled}"
+          cell3=notebook["cells"][3]["source"]
+          cell3="".join(cell3) if isinstance(cell3,list) else cell3
           cell4=notebook["cells"][4]["source"]
           cell4="".join(cell4) if isinstance(cell4,list) else cell4
           assert "MAX_STEPS = 6000" in cell4
           assert "--data-dir" in cell4 and "--data-archive" not in cell4
+          assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
+          assert "QWEN_CAD_BIM_STAGE_COVERAGE_PREFLIGHT=PASS" in cell4
           metadata={
-            "id":"habeeblateef/nextai-qwen3-5-cad-bim-priority",
+            "id":"habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
             "title":"NextAI Qwen3.5 CAD-BIM Priority Training",
             "code_file":"nextai_kaggle_training.ipynb",
             "language":"python",
@@ -74,10 +90,10 @@ jobs:
           print("QWEN_GRADIENT_ACCUMULATION=8")
           print("QWEN_NEXT3D_COMMIT="+subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
           PY
-          kaggle kernels status habeeblateef/nextai-qwen3-5-cad-bim-priority > kaggle-qwen-output/previous-status.txt 2>&1 || true
+          kaggle kernels status habeeblateef/nextai-qwen3-5-cad-bim-priority-training > kaggle-qwen-output/previous-status.txt 2>&1 || true
           kaggle quota > kaggle-qwen-output/quota-before-submit.txt 2>&1 || true
           kaggle kernels push -p training/nextai/kaggle --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee kaggle-qwen-output/push.txt
-          echo "habeeblateef/nextai-qwen3-5-cad-bim-priority" > kaggle-qwen-output/kernel-ref.txt
+          echo "habeeblateef/nextai-qwen3-5-cad-bim-priority-training" > kaggle-qwen-output/kernel-ref.txt
       - name: Monitor Kaggle GPU allocation and training for up to four hours
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
@@ -85,7 +101,7 @@ jobs:
           python - <<'PY'
           import json, subprocess, time
           from pathlib import Path
-          ref="habeeblateef/nextai-qwen3-5-cad-bim-priority"
+          ref="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           out=Path("kaggle-qwen-output")
           state="UNKNOWN"
           for attempt in range(1,241):
