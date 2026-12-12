@@ -30,9 +30,22 @@ def main() -> int:
     need("NextAIWorkspace" in main_window and 'tr("Next AI")' in main_window,
          "NextCAD permanent native Next AI dock is missing")
     need('Config()["ExeName"] = "NextCAD"' in main_gui, "NextCAD application branding is missing")
+    need('Config()["Application"] = "NextCAD"' in main_gui, "NextCAD Qt application/window identity is missing")
     need('Config()["ExeVendor"] = "Next 3D"' in main_gui, "NextCAD vendor branding is missing")
-    need('Config()["AppIcon"] = "freecad"' in main_gui, "Original FreeCAD app icon resource was not preserved")
-    need('Config()["SplashScreen"] = "freecadsplash"' in main_gui, "Original FreeCAD splash resource was not preserved")
+    need('Config()["AppIcon"] = "nextcad"' in main_gui, "NextCAD application icon is missing")
+    need('Config()["SplashScreen"] = "nextcadsplash"' in main_gui, "NextCAD splash screen is missing")
+    need('Config()["DesktopFileName"] = "com.next3d.nextcad"' in main_gui, "NextCAD desktop identity is missing")
+    nextcad_resources = read(freecad / "src/Gui/Icons/resource.qrc")
+    need('<file>nextcad.svg</file>' in nextcad_resources, "NextCAD icon is not in the Qt resource bundle")
+    need('<file>nextcadsplash.svg</file>' in nextcad_resources, "NextCAD splash is not in the Qt resource bundle")
+    need((freecad / "src/Gui/Icons/nextcad.svg").is_file(), "NextCAD app icon artwork is missing")
+    need((freecad / "src/Gui/Icons/nextcadsplash.svg").is_file(), "NextCAD splash artwork is missing")
+    nextcad_desktop = read(freecad / "src/XDGData/com.next3d.nextcad.desktop")
+    need("Name=NextCAD" in nextcad_desktop and "Icon=nextcad" in nextcad_desktop and "StartupWMClass=NextCAD" in nextcad_desktop,
+         "NextCAD Linux desktop launcher identity is missing")
+    nextcad_xdg_cmake = read(freecad / "src/XDGData/CMakeLists.txt")
+    need("com.next3d.nextcad.desktop" in nextcad_xdg_cmake and "nextcad.svg" in nextcad_xdg_cmake,
+         "NextCAD Linux launcher and icon install rules are missing")
     for module in ("Part", "PartDesign", "Sketcher", "Assembly", "Draft", "TechDraw", "BIM", "Fem", "CAM"):
         need((freecad / "src/Mod" / module).is_dir(), "upstream FreeCAD %s workbench/module is missing" % module)
 
@@ -60,16 +73,20 @@ def main() -> int:
          "NextCAD sketch solver validation is missing")
     need("body.Tip = feature" in tools and "before_volume" in tools and "after_volume" in tools,
          "NextCAD PartDesign feature-history or volume verification is missing")
-    need("image_url" in provider and "MINIMUM_OLLAMA_VERSION" in provider,
-         "NextCAD local multimodal provider or runtime-version gate is missing")
+    need("image_url" in provider and "DEFAULT_ENDPOINT" in provider
+         and "runtime_status" in provider and '127.0.0.1:8001' in provider,
+         "NextCAD shared local multimodal llama.cpp provider is missing")
     need("execute_code" not in registry and "run_python" not in registry,
          "NextCAD default typed registry must not expose arbitrary code execution")
 
     model = json.loads((root / "models/nextai/model.json").read_text(encoding="utf-8"))
     need(model.get("quantization") == "Q4_K_M", "Shared NextAI model must use the selected compact Q4 student baseline")
-    need(model.get("input_mode") == "text_and_image", "Shared NextAI model must declare image input")
-    need(model.get("minimum_ollama_version_for_vision") == "0.40.11",
-         "Shared NextAI model must declare the multimodal Ollama minimum")
+    need(model.get("vision", {}).get("enabled") is True
+         and model.get("vision", {}).get("supports_image_input") is True,
+         "Shared NextAI model must declare multimodal image input")
+    need(model.get("runtime", {}).get("server") == "llama.cpp"
+         and model.get("runtime", {}).get("endpoint") == "http://127.0.0.1:8001/v1/chat/completions",
+         "Shared NextAI model must declare the local llama.cpp multimodal runtime")
     need(model.get("vision", {}).get("projector_required") is True,
          "Shared NextAI vision projector requirement is missing")
     for relative in (
@@ -87,6 +104,7 @@ def main() -> int:
         need((root / "adapters/nextcad-ai/NextAI/knowledge_packs" / relative).is_file(),
              "NextAI engineering knowledge pack is missing: " + relative)
     need("NATIVE PLAN" in ui and "QMessageBox.question" in ui, "NextCAD mutation approval UI is missing")
+    need("Designed by Yakub Muhammed Olajuwon" in ui, "NextCAD NextAI designer credit is missing")
     need("begin_turn" in tools and "document changed during" in tools, "NextCAD stale-document protection is missing")
 
     bim_main = read(bimcraft / "apps/bimcraft/src/main.rs")
@@ -107,6 +125,8 @@ def main() -> int:
     need('.with_title("Next BIM")' in bim_main and 'run_native("Next BIM"' in bim_main,
          "Next BIM window title/branding is missing")
     need('Palette::Assistant => msg!("Next AI")' in bim_dock, "Native Assistant palette is not branded Next AI")
+    need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
+         "Next BIM NextAI designer credit is missing")
     # Preserve BIMCraft's tested default: Next AI is available on demand, not forced open.
     need('right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],' in bim_dock,
          "Next BIM default Properties/Project Browser workspace was unexpectedly changed")
@@ -126,7 +146,8 @@ def main() -> int:
          "Next BIM local knowledge is not embedded in the Assistant")
     need("engineering/geotechnical.md" in bim_knowledge_pack and "cad/parametric-cad.md" in bim_knowledge_pack,
          "Next BIM shared CAD and engineering knowledge pack is incomplete")
-    need("http://127.0.0.1:11434/v1/chat/completions" in local_provider, "Next BIM local provider endpoint is missing")
+    need("http://127.0.0.1:8001/v1/chat/completions" in local_provider,
+         "Next BIM shared local NextAI provider endpoint is missing")
     need("allowed_local" in net and 'host == "127.0.0.1"' in net, "Next BIM provider loopback boundary is missing")
     need("Local model mode is available only in this window" in chat, "Next BIM local mode must not leak to Co-Work")
     need("No remote AI provider is contacted" in assistant_ui, "Next BIM local privacy notice is missing")
@@ -141,7 +162,7 @@ def main() -> int:
          "Pinned Next BIM command catalogue must contain all 215 native registrations")
     print("SOURCE CHECK PASS: pinned native apps, full manual workbench/command foundations and both Next AI workspaces are present.")
     print("SOURCE CHECK PASS: NextCAD uses typed, approved, transaction-based local tools; Next BIM reuses its native Assistant and local provider.")
-    print("NOT PROOF: live FreeCAD/Ollama GUI session or successful platform build. CI and live acceptance supply that evidence.")
+    print("NOT PROOF: live NextCAD/Next BIM GUI session or successful platform build. CI and live acceptance supply that evidence.")
     return 0
 
 if __name__ == "__main__":

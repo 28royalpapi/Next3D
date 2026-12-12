@@ -1355,10 +1355,10 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             replay_chunk_size=2,
         )
         self.assertEqual(manifest["stage_order"], [
-            "foundations",
             "cad_bim_fluency",
-            "engineering_disciplines",
             "operator_methods",
+            "foundations",
+            "engineering_disciplines",
             "integrated_projects",
         ])
         self.assertEqual(manifest["unique_training_records"], 10)
@@ -1368,9 +1368,9 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
         self.assertEqual([manifest["stages"][stage]["unique_records"] for stage in manifest["stage_order"]], [2, 2, 2, 2, 2])
         # After each later stage's two new records, one sample from earlier
         # course material is interleaved before the next stage starts.
-        self.assertTrue(all(index in {0, 1} for index in order[4:5]))
-        self.assertTrue(any(index in {0, 1, 2, 3} for index in order[7:8]))
-        self.assertTrue(any(index in set(range(6)) for index in order[10:11]))
+        self.assertTrue(all(index in {2, 3} for index in order[4:5]))
+        self.assertTrue(any(index in {0, 1, 2, 3, 6, 7} for index in order[7:8]))
+        self.assertTrue(any(index in {0, 1, 2, 3, 6, 7} for index in order[10:11]))
         self.assertTrue(any(index in set(range(8)) for index in order[13:14]))
 
     def test_curriculum_order_is_deterministic_for_resume(self):
@@ -1435,7 +1435,7 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
     def test_checkpoint_resume_requires_identical_data_and_curriculum(self):
         previous = {
             "base_model": "Qwen/Qwen3.5-0.8B",
-            "max_steps": -1,
+            "max_steps": 1000,
             "num_train_epochs": 1.0,
             "max_seq_length": 4096,
             "batch_size": 1,
@@ -1462,6 +1462,15 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             },
         }
         validate_resume_compatibility(previous, previous)
+
+        extended = json.loads(json.dumps(previous))
+        extended["max_steps"] = 3000
+        validate_resume_compatibility(previous, extended)
+
+        shortened = json.loads(json.dumps(previous))
+        shortened["max_steps"] = 999
+        with self.assertRaisesRegex(ValueError, "max_steps"):
+            validate_resume_compatibility(previous, shortened)
 
         changed = json.loads(json.dumps(previous))
         changed["data_integrity"]["splits"]["test"]["records_sha256"] = "new-test-data"

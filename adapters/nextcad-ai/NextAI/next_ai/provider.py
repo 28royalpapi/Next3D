@@ -1,4 +1,4 @@
-"""Local-only OpenAI-compatible client for the shared Ollama service."""
+"""Local-only OpenAI-compatible client for the shared llama.cpp NextAI server."""
 from __future__ import annotations
 
 import json
@@ -12,9 +12,8 @@ from urllib.request import (
 )
 from urllib.parse import urlsplit
 
-DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1/chat/completions"
-DEFAULT_MODEL = "hf.co/turintech/Qwen3.5-0.8B-Artemis-GGUF:Q4_K_M"
-MINIMUM_OLLAMA_VERSION = (0, 40, 11)
+DEFAULT_ENDPOINT = "http://127.0.0.1:8001/v1/chat/completions"
+DEFAULT_MODEL = "next3d-nextai"
 MAX_REQUEST_BYTES = 16_000_000
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_STATUS_BYTES = 1_000_000
@@ -34,29 +33,23 @@ def _validated_endpoint(endpoint: str = DEFAULT_ENDPOINT) -> str:
     if (
         parts.scheme != "http"
         or parts.hostname != "127.0.0.1"
-        or parts.port != 11434
+        or parts.port != 8001
         or parts.path != "/v1/chat/completions"
         or parts.username
         or parts.password
         or parts.query
         or parts.fragment
     ):
-        raise ProviderError("NextAI only connects to the local model at 127.0.0.1:11434.")
+        raise ProviderError("NextAI only connects to the local llama.cpp server at 127.0.0.1:8001.")
     return endpoint
 
 
-def _version_tuple(value: str) -> tuple[int, int, int]:
-    match = re.search(r"(\d+)\.(\d+)\.(\d+)", str(value))
-    if not match:
-        return (0, 0, 0)
-    return tuple(int(part) for part in match.groups())
-
-
 def _local_get(path: str) -> dict:
-    if path not in {"/api/version", "/api/tags"}:
+    """Read only the local llama.cpp health/model endpoints."""
+    if path not in {"/health", "/v1/models"}:
         raise ProviderError("NextAI requested an unsupported local runtime status path.")
     request = Request(
-        "http://127.0.0.1:11434" + path,
+        "http://127.0.0.1:8001" + path,
         headers={"Accept": "application/json"},
         method="GET",
     )
@@ -66,59 +59,63 @@ def _local_get(path: str) -> dict:
             raw = response.read(MAX_STATUS_BYTES + 1)
     except (HTTPError, URLError, OSError) as exc:
         raise ProviderError(
-            "Ollama is not responding on 127.0.0.1:11434. Start the local Ollama service first."
+            "The local NextAI llama.cpp server is not responding on 127.0.0.1:8001."
         ) from exc
     if len(raw) > MAX_STATUS_BYTES:
         raise ProviderError("The local model service returned an oversized status response.")
     try:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
-        raise ProviderError("The local model service returned invalid status data.") from exc
+        raise ProviderError("The local llama.cpp server returned invalid status data.") from exc
     if not isinstance(value, dict):
-        raise ProviderError("The local model service returned an invalid status object.")
+        raise ProviderError("The local llama.cpp server returned an invalid status object.")
     return value
 
 
 def runtime_status() -> dict:
-    """Check the local Ollama version and whether the selected multimodal model is installed."""
-    version_payload = _local_get("/api/version")
-    version = str(version_payload.get("version", ""))
-    if _version_tuple(version) < MINIMUM_OLLAMA_VERSION:
+    """Verify the local llama.cpp server, selected model alias and reported image modality."""
+    health = _local_get("/health")
+    if str(health.get("status", "")).casefold() != "ok":
         return {
             "ready": False,
-            "version": version or "unknown",
+            "version": "unknown",
             "model": DEFAULT_MODEL,
-            "message": (
-                "Ollama " + (version or "unknown")
-                + " is too old for this multimodal model. Update Ollama to 0.40.11 or newer."
-            ),
+            "message": "The local llama.cpp server has not finished loading NextAI.",
         }
 
-    tags_payload = _local_get("/api/tags")
-    models = tags_payload.get("models", [])
-    installed = []
-    if isinstance(models, list):
-        installed = [
-            str(item.get("name", ""))
-            for item in models
-            if isinstance(item, dict) and item.get("name")
-        ]
-    found = any(name.casefold() == DEFAULT_MODEL.casefold() for name in installed)
-    if not found:
+    model_payload = _local_get("/v1/models")
+    entries = model_payload.get("data", [])
+    selected = next(
+        (
+            item for item in entries
+            if isinstance(item, dict)
+            and str(item.get("id", "")).casefold() == DEFAULT_MODEL.casefold()
+        ),
+        None,
+    ) if isinstance(entries, list) else None
+    if selected is None:
         return {
             "ready": False,
-            "version": version,
+            "version": "llama.cpp",
             "model": DEFAULT_MODEL,
-            "message": (
-                "The selected local model and its vision projector are not installed. "
-                "Run: ollama run " + DEFAULT_MODEL
-            ),
+            "message": "The fine-tuned NextAI model alias is not loaded. Install the NextAI Q4_K_M model and Q8_0 vision projector first.",
+        }
+
+    architecture = selected.get("architecture", {})
+    modalities = architecture.get("input_modalities", []) if isinstance(architecture, dict) else []
+    if modalities and "image" not in modalities:
+        return {
+            "ready": False,
+            "version": "llama.cpp",
+            "model": DEFAULT_MODEL,
+            "message": "The loaded NextAI model does not report image input. Check that its Q8_0 vision projector is loaded.",
         }
     return {
         "ready": True,
-        "version": version,
+        "version": "llama.cpp",
         "model": DEFAULT_MODEL,
-        "message": "Local NextAI model is installed and ready. Image input is enabled if the model pull included its vision projector.",
+        "image_input_reported": "image" in modalities if modalities else None,
+        "message": "The local fine-tuned NextAI model is loaded. Native engineering operations still require application-level validation.",
     }
 
 
@@ -176,7 +173,7 @@ def chat(messages, model: str = DEFAULT_MODEL, endpoint: str = DEFAULT_ENDPOINT)
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (HTTPError, URLError, OSError) as exc:
         raise ProviderError(
-            "The local NextAI model is not responding. Start the selected local Ollama model and try again."
+            "The local NextAI model is not responding. Start the local NextAI llama.cpp server and try again."
         ) from exc
     if len(raw) > MAX_RESPONSE_BYTES:
         raise ProviderError("The local model response exceeded the safety limit.")

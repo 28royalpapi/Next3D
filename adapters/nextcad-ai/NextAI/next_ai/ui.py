@@ -59,6 +59,7 @@ TASK-SPECIFIC ENGINEERING SKILLS AND NATIVE OPERATIONS:
 
 DESIGN INTAKE BEFORE MODELLING:
 - Treat a broad request as the start of a design conversation, not a complete specification.
+- For a simple line request, if length is missing ask for its length before proposing geometry. NextCAD native lengths are in millimetres. Use create_draft_line_by_length; it draws from the origin along +X by default, unless the user supplies a different start point or XY angle. Tell the user about those defaults.
 - For a residential floor plan, ask about bungalow/storey form, number of master bedrooms, total toilets/bathrooms and ensuite/shared/guest split, sitting room versus separate family lounge, optional rooms such as a store, and plot width/depth plus road access. Do not assume these answers.
 - For a vehicle or product, ask intended use, type, occupants or user, envelope dimensions, key interfaces/components, powertrain or operating conditions where relevant, and whether the user wants a concept, packaging model, assembly or manufacturing drawing.
 - For a BIM project, ask project scope/use, site survey and coordinate/datum, levels/storeys, disciplines, geometric and information requirements, deliverables and IFC exchange requirements. For renovation, establish the reliability of existing-condition evidence.
@@ -68,7 +69,8 @@ DESIGN INTAKE BEFORE MODELLING:
 - During clarification, put the needed questions in message and return an empty plan. When the brief is sufficient, summarise it before proposing native operations. Never claim that geometry exists until the approved native plan has executed and passed model checks.
 
 Return exactly one JSON object:
-{"message":"A concise explanation or clarifying question","plan":[{"tool":"tool_name","args":{}}]}
+{"message":"A concise explanation or clarifying question","plan":[{"tool":"create_draft_line_by_length","args":{"length":500}}]}
+The tool above is a concrete example only. For every request, choose an exact tool identifier and parameter names from the supplied available_tools list. Never emit the literal placeholder tool_name.
 If essential dimensions, levels, units, structural assumptions or design intent are missing,
 ask the user in message and return an empty plan. Never invent engineering dimensions or
 code compliance. Use only the supplied tool names and their exact argument shapes.
@@ -218,7 +220,7 @@ class NextAIWidget(QtWidgets.QWidget):
         layout.addWidget(heading)
 
         status_row = QtWidgets.QHBoxLayout()
-        self.status = QtWidgets.QLabel("Local model: not checked")
+        self.status = QtWidgets.QLabel("NextAI model: not checked")
         self.status.setWordWrap(True)
         status_row.addWidget(self.status, 1)
         self.check_model_button = QtWidgets.QPushButton("Check local model")
@@ -270,6 +272,13 @@ class NextAIWidget(QtWidgets.QWidget):
         )
         note.setWordWrap(True)
         layout.addWidget(note)
+
+        credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
+        credit.setAlignment(QtCore.Qt.AlignRight)
+        credit.setStyleSheet("color: #8c9bb0; font-size: 9px;")
+        credit.setToolTip("Next3D 2027 product authorship")
+        layout.addWidget(credit)
+
         self._refresh_attachments()
 
     def _refresh_attachments(self):
@@ -309,7 +318,7 @@ class NextAIWidget(QtWidgets.QWidget):
         if self._runtime_worker is not None:
             return
         self.check_model_button.setEnabled(False)
-        self.status.setText("Checking local Ollama version and selected vision model…")
+        self.status.setText("Checking the local NextAI model server and vision projector…")
         self._runtime_worker = _RuntimeWorker(self)
         self._runtime_worker.completed.connect(self._on_runtime_status)
         self._runtime_worker.failed.connect(self._on_runtime_error)
@@ -320,7 +329,7 @@ class NextAIWidget(QtWidgets.QWidget):
         self.status.setText(str(result.get("message", "Local model status unavailable.")))
 
     def _on_runtime_error(self, message):
-        self.status.setText("Local model check failed: " + str(message))
+        self.status.setText("NextAI model check failed: " + str(message))
 
     def _runtime_check_finished(self):
         worker = self._runtime_worker
@@ -447,7 +456,7 @@ class NextAIWidget(QtWidgets.QWidget):
             worker.deleteLater()
 
     def _on_error(self, message):
-        self.status.setText("Local NextAI unavailable")
+        self.status.setText("Local NextAI is unavailable")
         self._append("Next AI", message)
 
     def _on_reply(self, raw):

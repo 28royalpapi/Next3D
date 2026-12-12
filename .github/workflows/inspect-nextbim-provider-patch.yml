@@ -1,0 +1,36 @@
+name: Inspect pinned Next BIM local provider patch
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/inspect-nextbim-provider-patch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+      - name: Decode the pinned local-provider patch for source audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p provider-audit
+          gzip -dc patches/nextbim-local-provider.patch.gz > provider-audit/nextbim-local-provider.patch
+          echo "=== Local provider endpoints, model defaults and request routes ==="
+          grep -nEi 'ollama|llama|model|11434|8001|chat/completions|api/generate|DEFAULT|LOCAL' provider-audit/nextbim-local-provider.patch | head -n 240 || true
+          echo "=== Changed files ==="
+          grep '^+++ ' provider-audit/nextbim-local-provider.patch || true
+          echo "PATCH_DECODE=PASS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextbim-local-provider-source-audit
+          path: provider-audit/
+          if-no-files-found: error
+          retention-days: 7

@@ -1,36 +1,84 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "product": "Next3D NextAI",
-  "status": "selected_for_runtime_validation",
+  "status": "FINE_TUNED_CANDIDATE_EVALUATED_COMPACT_EXPORT_COMPLETE_RUNTIME_INTEGRATION_PENDING",
   "base_model": "Qwen/Qwen3.5-0.8B",
   "base_parameters": 873400000,
-  "quantized_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-  "quantized_file": "Qwen3.5-0.8B-Artemis-Q4_K_M.gguf",
-  "quantized_file_size_decimal_bytes": 532402496,
+  "fine_tuning": {
+    "method": "Multimodal LoRA supervised fine-tuning",
+    "optimizer_steps_completed": 3000,
+    "training_loss": 0.08206210505962372,
+    "training_runtime_seconds": 6166.6713,
+    "training_epoch_fraction": 0.06908820837003644,
+    "effective_batch_size": 8,
+    "vision_encoder_lora_adapted": true,
+    "language_layers_trainable": true,
+    "kaggle_gpu": "Tesla T4",
+    "execution_receipt_status": "TRAINED_3000_STEPS",
+    "heldout_evaluation": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
+    "native_engineering_benchmark": "PENDING"
+  },
+  "evaluation": {
+    "status": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
+    "records_evaluated": 256,
+    "total_heldout_records": 24625,
+    "sample_sha256": "b125b159b4d99022a762a988a6013a84dd4a60d38f6ba03a79c1eec4af0dcb35",
+    "comparison_file": "base-vs-candidate-comparison.json",
+    "workflow_run_id": 48474751612,
+    "workflow_run_url": "https://github.com/28royalpapi/Next3D/actions/runs/48474751612"
+  },
   "quantization": "Q4_K_M",
   "format": "GGUF",
-  "ollama_model_id": "hf.co/turintech/Qwen3.5-0.8B-Artemis-GGUF:Q4_K_M",
-  "minimum_ollama_version_for_vision": "0.40.11",
-  "input_mode": "text_and_image",
   "vision": {
     "enabled": true,
-    "projector_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-    "projector_file": "mmproj-F16.gguf",
-    "projector_file_size_decimal_bytes": 204986976,
+    "projector_quantization": "Q8_0",
     "projector_required": true,
     "supports_image_input": true,
-    "notes": "The model weights and vision projector are separate. The Ollama Hugging Face route should install both; a real image prompt must pass before drawing comprehension is advertised."
+    "image_input_validation": "NATIVE_RUNTIME_ACCEPTANCE_PENDING",
+    "notes": "The required Q8_0 projector was exported and package-verified. Actual image prompting through the installed local runtime still requires native application acceptance."
   },
-  "shared_endpoint": "http://127.0.0.1:11434/v1/chat/completions",
-  "license": "Apache-2.0",
-  "runtime_validation": "pending",
-  "tool_call_benchmark_validation": "pending",
-  "engineering_benchmark_validation": "pending",
-  "fine_tuning_validation": "pending",
-  "release_size_validation": "pending",
-  "sha256": {
-    "model": null,
-    "vision_projector": null
+  "runtime": {
+    "server": "llama.cpp",
+    "llama_cpp_commit": "f7c9e791ea1695e3c3ae5912e387d707d37284d3",
+    "endpoint": "http://127.0.0.1:8001/v1/chat/completions",
+    "health_endpoint": "http://127.0.0.1:8001/health",
+    "model_alias": "next3d-nextai",
+    "binding": "loopback-only",
+    "cloud_fallback": false,
+    "api_key_required": false,
+    "minimum_features": [
+      "OpenAI-compatible chat completions",
+      "tool calls",
+      "multimodal image input"
+    ]
   },
-  "notes": "Q4_K_M selected as the first compact multimodal baseline because the publisher reports stronger BFCL live_simple tool-call results than its Q5_K_M variant at a smaller file size. These vendor-reported general tool-use results are not NextCAD/Next BIM validation. This is not a fine-tuned NextAI model."
+  "release_size_limit_decimal_bytes": 1500000000,
+  "compact_model_artifact_bytes": 663231456,
+  "model_files": [
+    {
+      "file": "merged_16bit.Q4_K_M.gguf",
+      "size_bytes": 547308320,
+      "sha256": "f09e76a4f38c20c92474c01709352cdc96108dbf6d6e44df28a7d518cc16a56d",
+      "kind": "language_model"
+    },
+    {
+      "file": "mmproj-Q8_0.gguf",
+      "size_bytes": 115923136,
+      "sha256": "dce957aef050b308c803df28efef0e9eb1b3d7a768a7f169467daf7786d3cee0",
+      "kind": "vision_projector"
+    }
+  ],
+  "posttraining_artifact": {
+    "name": "nextai-step3000-evaluated-compact-candidate",
+    "artifact_id": 16371541615,
+    "zip_size_bytes": 2812376583,
+    "sha256": "9eaa6e88e1348fa9aaede6c9b0dfbbe6a248ddbd6c249cf6fd327a33091b7a71",
+    "expires_at": "2027-01-09T05:51:39Z"
+  },
+  "runtime_validation": "PENDING_NATIVE_NEXTCAD_NEXTBIM_TESTS",
+  "tool_call_benchmark_validation": "PENDING",
+  "engineering_benchmark_validation": "PENDING",
+  "fine_tuning_validation": "training_receipt_verified_3000_steps_partial_heldout_diagnostic_complete",
+  "release_size_validation": "PASS_663231456_OF_1500000000",
+  "notes": "The 3,000-step multimodal training receipt, 256-record base-versus-candidate held-out diagnostic, Q4_K_M language GGUF, Q8_0 vision projector, file hashes, and 663,231,456-byte model-package size were verified by GitHub Actions run 48474751612. The 256-record diagnostic is a sample from 24,625 held-out records; it is not a full evaluation of every held-out record. The candidate is trained and exported, but the local runtime has not yet passed native NextCAD/Next BIM inference, tool-call, image-input, and engineering benchmark acceptance. The 1.5 GB limit applies to GGUF model artifacts, not the complete Next3D installer."
 }

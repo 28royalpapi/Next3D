@@ -757,6 +757,28 @@ def _create_step(doc, tool, args):
             obj.Label = str(args["label"])[:120]
         return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId}
 
+    if tool == "create_draft_line_by_length":
+        import Draft
+        length = _number(args.get("length"), "length", 0.001, 1_000_000.0)
+        angle = _number(args.get("angle_degrees", 0.0), "angle_degrees", -360.0, 360.0)
+        start_values = _point(args.get("start", [0, 0, 0]), "start")
+        radians = math.radians(angle)
+        end_values = [
+            start_values[0] + length * math.cos(radians),
+            start_values[1] + length * math.sin(radians),
+            start_values[2],
+        ]
+        start = App.Vector(*start_values)
+        end = App.Vector(*end_values)
+        obj = Draft.make_line(start, end)
+        if obj is None:
+            raise RuntimeError("FreeCAD did not create the length-based Draft line.")
+        if args.get("label"):
+            obj.Label = str(args["label"])[:120]
+        return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId,
+                "length_mm": length, "angle_degrees": angle,
+                "start": start_values, "end": end_values}
+
     if tool == "create_draft_rectangle":
         import Draft
         length = _number(args.get("length"), "length", 0.001, 1_000_000.0)
@@ -1118,6 +1140,17 @@ def _partdesign_step(doc, tool, args):
                     f"'{name}' already exists and is not a PartDesign body."
                 )
             return {"body": existing.Name, "created": False, **_partdesign_body_state(existing)}
+        # Register the native PartDesign types and GeoFeature extensions before
+        # creating a Body. Clean macOS/Windows sessions may not have loaded this
+        # workbench yet when a user asks NextAI for a parametric model.
+        try:
+            import PartDesign  # noqa: F401
+            import PartDesignGui  # noqa: F401
+            _Gui.activateWorkbench("PartDesignWorkbench")
+        except Exception as exc:
+            raise RuntimeError(
+                "NextAI could not initialize the native PartDesign workbench: " + str(exc)
+            ) from exc
         body = doc.addObject("PartDesign::Body", name)
         doc.recompute()
         if body is None or body.TypeId != "PartDesign::Body":
