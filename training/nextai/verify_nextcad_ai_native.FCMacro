@@ -89,7 +89,7 @@ try:
             }
     except Exception as diagnostic_exc:
         diagnostics["type_hierarchy_error"] = (
-            type(exc).__name__ + ": " + str(diagnostic_exc)
+            type(diagnostic_exc).__name__ + ": " + str(diagnostic_exc)
         )
 
     # Exercise the exact document factory once in isolation. This records whether
