@@ -1,18 +1,51 @@
 {
   "schema_version": "1.0.0",
   "product": "NextAI",
-  "purpose": "Initial external CAD/BIM host-integration cohort. Planned targets are not yet implemented or commercially supported.",
+  "purpose": "Initial external CAD/BIM host-integration cohort for a Windows-only first release. Planned targets are not yet implemented or commercially supported.",
   "operating_system_strategy": {
     "initial_release": [
       "windows"
     ],
-    "later_platform_candidates": [
+    "out_of_scope_until_after_initial_release": [
       "macos",
       "linux"
     ],
-    "rule": "A platform is supported per host connector only after that host's native add-in, local communication, lifecycle, and save/reopen acceptance tests pass."
+    "rule": "Every initial connector is Windows-only. Do not advertise or ship support for another operating system until that host connector has its own native add-in, local communication, lifecycle, and save/reopen acceptance tests."
   },
   "external_targets": [
+    {
+      "host_id": "freecad",
+      "product_name": "FreeCAD",
+      "vendor": "FreeCAD community",
+      "family": "cad",
+      "discipline": "general-purpose parametric 3D CAD and engineering design",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "FreeCAD Python API and Workbench/Add-on interface",
+        "primary_adapter_language": "python",
+        "supported_adapter_languages": [
+          "python",
+          "cpp"
+        ],
+        "mechanism": "native_python_addin",
+        "native_ui": "dockable_qt_task_panel_or_workbench_command",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Reuse the compatible NextCAD/FreeCAD adapter core where possible, but build and test the standalone FreeCAD workbench against each explicitly supported upstream FreeCAD release. Do not assume NextCAD fork-specific UI hooks exist upstream."
+      },
+      "initial_capability_groups": [
+        "document_and_selection_inspection",
+        "sketcher_geometry_and_constraints",
+        "part_and_partdesign_features",
+        "assemblies_and_constraints",
+        "draft_and_techdraw",
+        "bim_architecture_and_ifc",
+        "measurements_and_geometry_validation",
+        "native_save_reopen_and_undo"
+      ]
+    },
     {
       "host_id": "autocad",
       "product_name": "AutoCAD",
@@ -134,8 +167,7 @@
         "mechanism": "native_script_or_addin",
         "native_ui": "native_command_and_workspace_panel",
         "supported_operating_systems": [
-          "windows",
-          "macos"
+          "windows"
         ],
         "host_version_policy": "Validate against the installed Fusion API/runtime; keep OS-specific native binaries separate where required."
       },
@@ -199,8 +231,7 @@
         "mechanism": "native_cpp_addin",
         "native_ui": "native_addon_palette_or_dialog",
         "supported_operating_systems": [
-          "windows",
-          "macos"
+          "windows"
         ],
         "host_version_policy": "Compile and validate a distinct compatible add-on for each supported Archicad release and operating system."
       },

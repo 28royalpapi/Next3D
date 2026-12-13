@@ -17,15 +17,15 @@ class UniversalHostRegistryTests(unittest.TestCase):
         cls.manifest_schema = json.loads(MANIFEST_SCHEMA_PATH.read_text(encoding="utf-8"))
         cls.action_schema = json.loads(ACTION_SCHEMA_PATH.read_text(encoding="utf-8"))
 
-    def test_initial_external_cohort_has_four_cad_and_three_bim_hosts(self):
+    def test_initial_external_cohort_has_five_cad_and_three_bim_hosts(self):
         hosts = self.registry["external_targets"]
         cad = [host for host in hosts if host["family"] == "cad"]
         bim = [host for host in hosts if host["family"] == "bim"]
-        self.assertEqual(len(cad), 4)
+        self.assertEqual(len(cad), 5)
         self.assertEqual(len(bim), 3)
         self.assertEqual(
             {host["host_id"] for host in cad},
-            {"autocad", "civil3d", "solidworks", "fusion360"},
+            {"freecad", "autocad", "civil3d", "solidworks", "fusion360"},
         )
         self.assertEqual(
             {host["host_id"] for host in bim},
@@ -35,9 +35,25 @@ class UniversalHostRegistryTests(unittest.TestCase):
     def test_all_initial_external_targets_are_windows_first_and_not_misreported_as_supported(self):
         for host in self.registry["external_targets"]:
             with self.subTest(host=host["host_id"]):
-                self.assertIn("windows", host["integration"]["supported_operating_systems"])
+                self.assertEqual(host["integration"]["supported_operating_systems"], ["windows"])
                 self.assertEqual(host["support_status"], "planned")
                 self.assertEqual(host["cohort"], "initial_external")
+
+    def test_freecad_is_a_standalone_windows_host_and_reuses_the_nextcad_lineage(self):
+        freecad = next(host for host in self.registry["external_targets"] if host["host_id"] == "freecad")
+        self.assertEqual(freecad["family"], "cad")
+        self.assertEqual(freecad["integration"]["primary_adapter_language"], "python")
+        self.assertEqual(freecad["integration"]["mechanism"], "native_python_addin")
+        self.assertEqual(freecad["integration"]["supported_operating_systems"], ["windows"])
+        self.assertIn("NextCAD/FreeCAD adapter core", freecad["integration"]["host_version_policy"])
+
+    def test_non_windows_platforms_are_out_of_scope_for_initial_release(self):
+        strategy = self.registry["operating_system_strategy"]
+        self.assertEqual(strategy["initial_release"], ["windows"])
+        self.assertEqual(set(strategy["out_of_scope_until_after_initial_release"]), {"macos", "linux"})
+        for host in self.registry["external_targets"]:
+            with self.subTest(host=host["host_id"]):
+                self.assertEqual(host["integration"]["supported_operating_systems"], ["windows"])
 
     def test_host_ids_are_unique_across_external_and_internal_hosts(self):
         ids = [host["host_id"] for host in self.registry["external_targets"]]

@@ -1,14 +1,14 @@
 # NextAI — Universal CAD/BIM host integration
 
 **Decision status:** initial host cohort and connector architecture baseline.  
-**Scope:** CAD and BIM only.  
+**Scope:** CAD and BIM only; Windows-only initial release.  
 **Implementation status:** the connector framework and host targets below are the agreed engineering direction; entries marked planned are not working integrations.
 
 ## Product boundary
 
 NextAI is a separately installed, local-first engineering assistant. A customer installs NextAI once and connects it to CAD/BIM products already installed and licensed on that computer. The customer does not need to install NextCAD or Next BIM to use NextAI with another vendor's application.
 
-NextCAD (FreeCAD-based) and Next BIM (BIMCraft-based) remain ecosystem products and existing internal integration targets. They are not prerequisites for third-party host support.
+NextCAD (FreeCAD-based) and Next BIM (BIMCraft-based) remain ecosystem products and existing internal integration targets. NextAI will also integrate with standalone upstream FreeCAD as a separate host target. The standalone FreeCAD connector should reuse compatible portions of the existing NextCAD/FreeCAD adapter core, but it must be packaged and tested against upstream FreeCAD releases rather than assuming NextCAD-specific UI hooks exist.
 
 NextAI does not replace a host application's geometry kernel, BIM database, feature history, transaction system, file format, or engineering solvers. The selected host remains the source of truth for its native project.
 
@@ -58,12 +58,13 @@ If a product lacks a suitable native API, a file-exchange or UI-automation fallb
 
 ## Initial external host cohort
 
-These seven applications are selected to cover general drafting, civil infrastructure, mechanical/product design, architectural BIM and structural BIM. This is a product-coverage selection, not a claim that these are a definitive market-share ranking.
+These eight applications are selected to cover parametric CAD, general drafting, civil infrastructure, mechanical/product design, architectural BIM and structural BIM. This is a product-coverage selection, not a claim that these are a definitive market-share ranking.
 
-### CAD — four initial targets
+### CAD — five initial targets
 
 | Application | Engineering area | Native extension route | Initial adapter language | Initial OS target |
 | --- | --- | --- | --- | --- |
+| FreeCAD | Parametric 3D CAD, engineering design and technical drawings | Python workbench/add-on and Qt dock panel | Python | Windows |
 | AutoCAD | General 2D/3D drafting and design | Managed .NET add-in | C# | Windows |
 | Civil 3D | Civil/infrastructure CAD: surfaces, alignments, profiles, corridors and networks | Civil 3D .NET API over AutoCAD .NET | C# | Windows |
 | SOLIDWORKS | Mechanical parts, assemblies and drawings | COM API / native add-in | C# | Windows |
@@ -77,7 +78,7 @@ These seven applications are selected to cover general drafting, civil infrastru
 | Archicad | Architectural BIM and documentation | C/C++ Add-On | C++ | Windows |
 | Tekla Structures | Structural BIM, detailing and constructible models | Tekla Open API (.NET) | C# | Windows |
 
-The initial full seven-host rollout is **Windows-first** because it gives us one coherent first-release target across this chosen cohort. Fusion and Archicad have macOS extension routes, so macOS can be added for those connectors after dedicated builds and tests. Linux is not in the initial host-support commitment. The local model runtime and shared protocol should remain portable, but portability of the core does not imply that every CAD/BIM host supports every operating system.
+The initial eight-host rollout is **Windows-only**. macOS and Linux are explicitly out of scope for the first release. This keeps installer behaviour, model runtime, native UI integration, permissions and acceptance testing focused on one operating system. The shared protocol can remain portable internally, but we will not advertise or ship another operating system until its own host/version acceptance tests pass.
 
 Official developer references:
 - AutoCAD Managed .NET API: https://help.autodesk.com/cloudhelp/2026/ENU/OARX-DevGuide-Managed/files/GUID-390A47DB-77AF-433A-994C-2AFBBE9996AE.htm
@@ -137,15 +138,16 @@ The host manifest must list only capabilities that are actually implemented. A c
 
 ## Implementation sequence
 
-1. **Universal contract (this change):** host manifest, host-neutral action-plan schema and seven-host registry.
+1. **Universal contract (completed foundation):** host manifest, host-neutral action-plan schema and eight-host registry.
 2. **Common local broker:** connector discovery, version handshake, capability exchange, typed request/result/error protocol and host thread dispatch.
-3. **First external CAD pilot:** AutoCAD Windows C# add-in and native panel, with inspect/create/edit/validate/save/reopen acceptance.
-4. Civil 3D adapter, reusing only the AutoCAD transport and safe infrastructure—not assuming Civil 3D objects are plain AutoCAD entities.
-5. SOLIDWORKS connector.
-6. Autodesk Fusion connector.
-7. Revit connector with native dockable pane and BIM transaction tests.
-8. Archicad C++ add-on, including version- and OS-specific builds.
-9. Tekla Structures connector and structural detailing/quantity acceptance.
-10. Extend capability coverage discipline by discipline; release only tested host/version/OS combinations.
+3. **First external CAD pilot:** standalone FreeCAD Windows workbench/panel. Reuse compatible NextCAD adapter logic, but verify upstream FreeCAD compatibility and packaging independently.
+4. AutoCAD Windows C# add-in and native palette, with inspect/create/edit/validate/save/reopen acceptance.
+5. Civil 3D adapter, reusing only AutoCAD transport and safe infrastructure—not assuming Civil 3D objects are plain AutoCAD entities.
+6. SOLIDWORKS connector.
+7. Autodesk Fusion Windows connector.
+8. Revit connector with native dockable pane and BIM transaction tests.
+9. Archicad Windows C++ add-on.
+10. Tekla Structures connector and structural detailing/quantity acceptance.
+11. Extend capability coverage discipline by discipline; release only tested Windows host/version combinations.
 
-This order starts with the most reusable general CAD API, then its civil-specialist sibling, then mechanical/product CAD, before building out architectural and structural BIM connectors. The shared protocol does not make all native capability sets identical; each host must advertise its real supported operations.
+This order starts with FreeCAD because NextAI already has a FreeCAD-based integration foundation to reuse, then moves to the AutoCAD/Civil 3D family, mechanical/product CAD, and finally architectural and structural BIM connectors. The shared protocol does not make all native capability sets identical; each host must advertise its real supported operations.
