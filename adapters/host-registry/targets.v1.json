@@ -1,0 +1,266 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "purpose": "Initial external CAD/BIM host-integration cohort. Planned targets are not yet implemented or commercially supported.",
+  "operating_system_strategy": {
+    "initial_release": [
+      "windows"
+    ],
+    "later_platform_candidates": [
+      "macos",
+      "linux"
+    ],
+    "rule": "A platform is supported per host connector only after that host's native add-in, local communication, lifecycle, and save/reopen acceptance tests pass."
+  },
+  "external_targets": [
+    {
+      "host_id": "autocad",
+      "product_name": "AutoCAD",
+      "vendor": "Autodesk",
+      "family": "cad",
+      "discipline": "general-purpose drafting and design",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "AutoCAD Managed .NET API",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "dockable_palette_or_native_tool_window",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Build and test a connector for each explicitly supported AutoCAD release; do not assume binary compatibility across releases."
+      },
+      "initial_capability_groups": [
+        "drawing_inspection",
+        "layers_and_properties",
+        "2d_geometry",
+        "3d_solids",
+        "dimensions_and_annotations",
+        "blocks_and_references",
+        "layouts_and_plotting"
+      ]
+    },
+    {
+      "host_id": "civil3d",
+      "product_name": "Autodesk Civil 3D",
+      "vendor": "Autodesk",
+      "family": "cad",
+      "discipline": "civil and infrastructure design",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "Civil 3D .NET API with AutoCAD .NET foundation",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet",
+          "cpp"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "dockable_palette_or_native_tool_window",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Pin the Civil 3D release and matching AutoCAD/Civil 3D assemblies for every tested connector build."
+      },
+      "initial_capability_groups": [
+        "drawing_inspection",
+        "surfaces_and_terrain",
+        "alignments",
+        "profiles",
+        "corridors",
+        "parcels",
+        "pipe_networks",
+        "grading_and_quantities"
+      ]
+    },
+    {
+      "host_id": "solidworks",
+      "product_name": "SOLIDWORKS",
+      "vendor": "Dassault Systèmes",
+      "family": "cad",
+      "discipline": "mechanical part, assembly and manufacturing design",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "SOLIDWORKS COM API",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet",
+          "vbnet",
+          "cpp",
+          "vba"
+        ],
+        "mechanism": "com_addin",
+        "native_ui": "task_pane_or_command_manager_panel",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Test each supported SOLIDWORKS major release and its installed interop assemblies."
+      },
+      "initial_capability_groups": [
+        "part_documents",
+        "feature_tree",
+        "sketches_and_constraints",
+        "features_and_geometry",
+        "assemblies_and_mates",
+        "drawings_and_dimensions",
+        "mass_properties",
+        "interference_checks"
+      ]
+    },
+    {
+      "host_id": "fusion360",
+      "product_name": "Autodesk Fusion",
+      "vendor": "Autodesk",
+      "family": "cad",
+      "discipline": "product design, parametric CAD and manufacturing",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "Autodesk Fusion API",
+        "primary_adapter_language": "python",
+        "supported_adapter_languages": [
+          "python",
+          "cpp",
+          "typescript"
+        ],
+        "mechanism": "native_script_or_addin",
+        "native_ui": "native_command_and_workspace_panel",
+        "supported_operating_systems": [
+          "windows",
+          "macos"
+        ],
+        "host_version_policy": "Validate against the installed Fusion API/runtime; keep OS-specific native binaries separate where required."
+      },
+      "initial_capability_groups": [
+        "design_and_components",
+        "sketches_and_constraints",
+        "parametric_features",
+        "assemblies_and_joints",
+        "drawings",
+        "manufacturing_setup",
+        "measurements_and_validation"
+      ]
+    },
+    {
+      "host_id": "revit",
+      "product_name": "Autodesk Revit",
+      "vendor": "Autodesk",
+      "family": "bim",
+      "discipline": "building architecture, structural and MEP BIM",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "Revit .NET API",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "registered_dockable_pane",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Build and test per Revit major release and its matching RevitAPI/RevitAPIUI assemblies."
+      },
+      "initial_capability_groups": [
+        "project_and_levels",
+        "architectural_elements",
+        "structural_elements",
+        "mep_elements_and_systems",
+        "families_and_parameters",
+        "views_and_sheets",
+        "schedules_and_quantities",
+        "ifc_and_model_validation"
+      ]
+    },
+    {
+      "host_id": "archicad",
+      "product_name": "Graphisoft Archicad",
+      "vendor": "Graphisoft",
+      "family": "bim",
+      "discipline": "architectural BIM and building documentation",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "Archicad C/C++ Add-On API",
+        "primary_adapter_language": "cpp",
+        "supported_adapter_languages": [
+          "cpp"
+        ],
+        "mechanism": "native_cpp_addin",
+        "native_ui": "native_addon_palette_or_dialog",
+        "supported_operating_systems": [
+          "windows",
+          "macos"
+        ],
+        "host_version_policy": "Compile and validate a distinct compatible add-on for each supported Archicad release and operating system."
+      },
+      "initial_capability_groups": [
+        "project_structure_and_stories",
+        "walls_doors_windows_and_slabs",
+        "zones_and_spaces",
+        "objects_and_properties",
+        "views_and_layouts",
+        "schedules_and_quantities",
+        "ifc_exchange_and_validation"
+      ]
+    },
+    {
+      "host_id": "tekla",
+      "product_name": "Tekla Structures",
+      "vendor": "Trimble",
+      "family": "bim",
+      "discipline": "structural BIM, detailing and constructible models",
+      "cohort": "initial_external",
+      "support_status": "planned",
+      "integration": {
+        "api_name": "Tekla Structures Open API (.NET)",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "native_extension_or_dockable_tool_window",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Use the Open API packages and assemblies matching each tested Tekla Structures release; developer licensing prerequisites must be reviewed."
+      },
+      "initial_capability_groups": [
+        "model_and_assembly_inspection",
+        "beams_columns_and_plates",
+        "connections_and_components",
+        "reinforcement",
+        "drawings_and_annotations",
+        "reports_and_quantities",
+        "model_checks_and_interoperability"
+      ]
+    }
+  ],
+  "existing_internal_hosts": [
+    {
+      "host_id": "nextcad",
+      "product_name": "NextCAD (FreeCAD-based)",
+      "family": "cad",
+      "support_status": "prototype",
+      "note": "Existing internal integration retained; repository acceptance notes report candidate inference/connector gaps, so this entry is not a claim of released support."
+    },
+    {
+      "host_id": "nextbim",
+      "product_name": "Next BIM (BIMCraft-based)",
+      "family": "bim",
+      "support_status": "prototype",
+      "note": "Existing internal integration retained; native model operations and local model inference have separate acceptance gates."
+    }
+  ]
+}
