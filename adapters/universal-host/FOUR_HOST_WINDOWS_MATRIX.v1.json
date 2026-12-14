@@ -114,7 +114,7 @@
         "requested_range": "AutoCAD 2014–2027",
         "runtime_mapping": {
           "2014": ".NET Framework 4.0",
-          "2025": ".NET 8",
+          "2025": "Before Update 1.4: .NET 8; Update 1.4+: .NET 10",
           "2027": ".NET 10",
           "2015–2016": ".NET Framework 4.5",
           "2017–2018": ".NET Framework 4.6",
@@ -127,9 +127,10 @@
         "package_format": "Version-specific Autodesk ApplicationPlugins .bundle with PackageContents.xml and release-series metadata.",
         "current_shared_adapter_build_targets": [
           "2021–2024 / net48",
-          "2025 / net8",
           "2026 / net8 or net10 selected by update level",
-          "2027 / net10"
+          "2027 / net10",
+          "2025 before Update 1.4 / net8",
+          "2025 Update 1.4+ / net10"
         ],
         "legacy_adapter_required": [
           "2014–2020: separate framework-specific project, API references and build for each release family"
