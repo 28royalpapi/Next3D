@@ -55,6 +55,16 @@ jobs:
           echo "===== EXISTING KERNEL LOG TAIL ====="
           kaggle kernels logs "$REF" 2>&1 | tail -n 160
           echo "KAGGLE_LOGS_PIPE_EXIT=${PIPESTATUS[0]}"
+          echo "===== NEXTAI POST-TRAINING EXPORT KERNEL STATUS (READ ONLY) ====="
+          POSTTRAINING_REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000"
+          echo "KAGGLE_POSTTRAINING_KERNEL_REF=$POSTTRAINING_REF"
+          kaggle kernels status "$POSTTRAINING_REF" 2>&1
+          echo "KAGGLE_POSTTRAINING_STATUS_EXIT=$?"
+          echo "===== POST-TRAINING EXPORT LOG TAIL ====="
+          kaggle kernels logs "$POSTTRAINING_REF" 2>&1 | tail -n 120
+          echo "KAGGLE_POSTTRAINING_LOGS_EXIT=${PIPESTATUS[0]}"
+          echo "===== QUOTA RECHECK (TRAINING IS ALREADY COMPLETE) ====="
+          kaggle quota 2>&1
       - name: Retrieve and verify the completed training receipt (download only; no Kaggle submission)
         if: success()
         env:
