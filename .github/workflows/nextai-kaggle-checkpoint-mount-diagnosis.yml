@@ -73,3 +73,5 @@ jobs:
           path: kaggle-diagnosis/
           if-no-files-found: warn
           retention-days: 14
+
+# Read-only status recheck requested on 2026-12-14; this workflow never submits or restarts the kernel.
