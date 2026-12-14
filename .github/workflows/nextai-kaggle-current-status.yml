@@ -1,0 +1,36 @@
+name: NextAI Kaggle live status and quota audit
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-current-status.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  status-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Read current priority kernel status and free quota (no submission)
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +e
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          echo "KAGGLE_KERNEL_REF=$REF"
+          kaggle kernels status "$REF" 2>&1
+          echo "KAGGLE_STATUS_EXIT=$?"
+          echo "===== CURRENT KAGGLE QUOTA ====="
+          kaggle quota 2>&1
+          echo "KAGGLE_QUOTA_EXIT=$?"
+          echo "===== EXISTING KERNEL LOG TAIL ====="
+          kaggle kernels logs "$REF" 2>&1 | tail -n 160
+          echo "KAGGLE_LOGS_PIPE_EXIT=${PIPESTATUS[0]}"
