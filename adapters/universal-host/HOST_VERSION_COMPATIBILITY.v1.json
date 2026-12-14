@@ -14,7 +14,7 @@
       "api": "AutoCAD Managed .NET API",
       "runtime": {
         "2014-2024": {"target": "net48", "tier": "legacy_framework_candidate"},
-        "2025": {"target": "net8"},
+        "2025": {"before_update_1.4": "net8", "update_1.4_plus": "net10", "tier": "update_level_required"},
         "2026": {"through_update_1.1": "net8", "from_update_1.2": "net10", "tier": "update_level_required"},
         "2027": {"target": "net10"}
       },

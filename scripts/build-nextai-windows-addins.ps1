@@ -2,6 +2,7 @@
 param(
     [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
     [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
+    [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime,
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2026Runtime,
@@ -22,7 +23,12 @@ $script:built = 0
 function Get-AutoCADRuntime([string]$year) {
     if ([int]$year -le 2024 -and [int]$year -ge 2014) { return "net48" }
     switch ($year) {
-        "2025" { return "net8" }
+        "2025" {
+            if (-not $AutoCAD2025Runtime) {
+                throw "AutoCAD 2025 needs its update level: set -AutoCAD2025Runtime net8 (before Update 1.4) or net10 (Update 1.4+)."
+            }
+            return $AutoCAD2025Runtime
+        }
         "2026" {
             if (-not $AutoCAD2026Runtime) {
                 throw "AutoCAD 2026 needs its update level: set -AutoCAD2026Runtime net8 (through Update 1.1) or net10 (Update 1.2+)."
