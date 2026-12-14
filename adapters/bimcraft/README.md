@@ -58,6 +58,8 @@ This README documents the integration contract and implementation route; it is n
 
 ## Public agent API: local MCP connection to the open BIMCraft project
 
+The pinned upstream release tag is `v1.0.0-pre.1`, while the Cargo workspace package version exposed as MCP `serverInfo.version` is `0.12.0`. NextAI checks that actual server-reported version (minimum `0.12.0`), the negotiated MCP protocol and the required live tools before enabling the connector. It does not infer the runtime version from the Git tag.
+
 The pinned BIMCraft upstream revision contains its public MCP server in apps/bimcraft-cli/src/mcp.rs. It supports the command bimcraft-cli mcp --connect, which attaches to the project already open in the desktop window rather than creating a separate headless model. The documented tools include inspect_model, list_commands, query_elements, render, execute and atomic script. The implementation in adapters/bimcraft/mcp_client.py uses this documented path.
 
 Set BIMCRAFT_CLI to the path of the CLI executable shipped with the installed BIMCraft build if it is not already on PATH. In BIMCraft, enable its local agent bridge under File > Settings > Agents. The connector:
