@@ -67,7 +67,7 @@ public sealed class NextAIShowWorkspaceCommand : IExternalCommand
 {
     public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
     {
-        commandData.Application.GetDockablePane(NextAIApplication.PaneGuid).Show();
+        commandData.Application.GetDockablePane(new DockablePaneId(NextAIApplication.PaneGuid)).Show();
         return Result.Succeeded;
     }
 }

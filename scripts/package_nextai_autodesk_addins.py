@@ -115,6 +115,10 @@ def install_autocad_bundle(bundle: Path, year: str, runtime: str) -> Path:
     plugins = appdata / "Autodesk" / "ApplicationPlugins"
     target = plugins / f"NextAI-{year}-{runtime}.bundle"
     plugins.mkdir(parents=True, exist_ok=True)
+    # Do not leave a second NextAI bundle for the same AutoCAD release/runtime host.
+    for sibling in plugins.glob(f"NextAI-{year}-*.bundle"):
+        if sibling != target and sibling.is_dir():
+            shutil.rmtree(sibling)
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(bundle, target)
@@ -132,6 +136,14 @@ def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
     source_dir = addins_root / f"NextAI-{runtime}"
     if not source_manifest.is_file() or not source_dir.is_dir():
         raise FileNotFoundError("The Revit add-in package is incomplete.")
+    # Only the chosen .NET runtime variant should be registered in this Revit year folder.
+    for other_runtime in {"net8", "net10"} - {runtime}:
+        stale_manifest = target / f"NextAI-{other_runtime}.addin"
+        stale_dir = target / f"NextAI-{other_runtime}"
+        if stale_manifest.exists():
+            stale_manifest.unlink()
+        if stale_dir.exists():
+            shutil.rmtree(stale_dir)
     shutil.copytree(source_dir, target / source_dir.name, dirs_exist_ok=True)
     installed_manifest = target / source_manifest.name
     shutil.copy2(source_manifest, installed_manifest)

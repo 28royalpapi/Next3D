@@ -43,8 +43,10 @@ class AutodeskPackagingTests(unittest.TestCase):
     def test_revit_addin_manifest_uses_application_entry_and_absolute_assembly_path(self):
         addins = packager.build_revit_addin(self.dll, self.root / "dist", "2027", "net10")
         manifest = ET.parse(addins / "NextAI-net10.addin").getroot()
-        self.assertEqual(manifest.findtext("./AddIn/Type"), "Application")
-        self.assertEqual(manifest.findtext("./AddIn/FullClassName"), "NextAI.Revit.NextAIApplication")
+        addin = manifest.find("./AddIn")
+        self.assertIsNotNone(addin)
+        self.assertEqual(addin.attrib["Type"], "Application")
+        self.assertEqual(addin.findtext("FullClassName"), "NextAI.Revit.NextAIApplication")
         self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
 
     def test_packager_rejects_runtime_mismatch(self):
@@ -65,7 +67,7 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn("CreateRibbonTab(tabName)", source)
         self.assertIn('CreateRibbonPanel(tabName, "Engineering Assistant")', source)
         self.assertIn("NextAIShowWorkspaceCommand", source)
-        self.assertIn("GetDockablePane(NextAIApplication.PaneGuid).Show()", source)
+        self.assertIn("GetDockablePane(new DockablePaneId(NextAIApplication.PaneGuid)).Show()", source)
 
     def test_freecad_toolbar_command_is_registered(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
