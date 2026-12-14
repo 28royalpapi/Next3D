@@ -44,7 +44,7 @@ class HostIdentityTests(unittest.TestCase):
         self.assertIn("PaletteSet", hosts["autocad"]["interface"]["nextai_surface"])
         self.assertIn("DatabaseServices", " ".join(hosts["autocad"]["native_api"]["namespaces"]))
         self.assertIn("Workbench", hosts["freecad"]["interface"]["primary_ui"])
-        self.assertIn("embedded Python", hosts["freecad"]["native_api"]["language"])
+        self.assertIn("embedded interpreter", hosts["freecad"]["native_api"]["language"])
         self.assertIn("DockablePane", hosts["revit"]["interface"]["nextai_surface"])
         self.assertIn("ExternalEvent", hosts["revit"]["native_api"]["write_boundary"])
         self.assertIn("existing Assistant palette", hosts["bimcraft"]["interface"]["nextai_surface"])
