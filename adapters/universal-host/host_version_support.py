@@ -51,15 +51,27 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
     raw = str(version)
     match = re.search(r"(20\d{2})", raw)
     year = int(match.group(1)) if match else int(version_parts(raw)[0])
-    if year < 2014:
-        raise HostVersionError("AutoCAD before 2014 requires a separate legacy ARX/LISP bridge.")
+    if year < 2021:
+        legacy_frameworks = {
+            2014: ".NET Framework 4.0",
+            2015: ".NET Framework 4.5",
+            2016: ".NET Framework 4.5",
+            2017: ".NET Framework 4.6",
+            2018: ".NET Framework 4.6",
+            2019: ".NET Framework 4.6",
+            2020: ".NET Framework 4.7",
+        }
+        required = legacy_frameworks.get(year, "a release-specific legacy framework")
+        raise HostVersionError(
+            f"AutoCAD {year} needs its own legacy adapter built for {required}; "
+            "the current shared WPF add-in does not target that framework generation."
+        )
     if year <= 2024:
         return _result(
-            "autocad", raw, "net48", f"AutoCAD {year} SDK",
-            "legacy_framework_candidate" if year < 2021 else "framework_compatibility_family",
-            notes=("Build against the exact installed AutoCAD API DLLs.",
-                   "The host must have .NET Framework 4.8 installed.",
-                   "Each old AutoCAD year still needs native in-app acceptance."),
+            "autocad", raw, "net48", f"AutoCAD {year} SDK", "framework_compatibility_family",
+            notes=("AutoCAD 2021–2024 use .NET Framework 4.8.",
+                   "Build against the exact installed AutoCAD API DLLs.",
+                   "Each year still needs native in-app acceptance."),
         )
     if year == 2025:
         if update is None and len(version_parts(raw)) > 1:
