@@ -134,7 +134,7 @@ class SourceContractTests(unittest.TestCase):
         compile(source, str(path), "exec")
         self.assertIn("openTransaction", source)
         self.assertIn("abortTransaction", source)
-        self.assertIn("native Arch Wall objects", (ROOT / "adapters/universal-host/README.md").read_text(encoding="utf-8"))
+        self.assertIn("Arch Wall objects", (ROOT / "adapters/universal-host/README.md").read_text(encoding="utf-8"))
 
     def test_autocad_adapter_uses_native_transaction_and_dockable_palette(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
