@@ -3,24 +3,29 @@
   "product": "NextAI",
   "operating_system": "Windows",
   "policy": {
-    "statement": "A runtime match is necessary but not sufficient. Each exact application year/update must compile against its API assemblies and pass native UI, local inference, create, validate, undo, save and reopen acceptance.",
+    "statement": "A runtime match is necessary but not sufficient. Each exact application year/update must compile against its API assemblies and pass native UI, local inference, create, validate, undo, save and reopen acceptance. Historical framework targets are mapped separately and remain incompatible until their dedicated legacy adapter and year-specific API tests are delivered.",
     "status": "Compatibility targets, not released year-by-year acceptance.",
     "runtime_detection": "Do not silently choose between .NET 8 and .NET 10 when the installed update level is ambiguous."
   },
   "hosts": {
     "autocad": {
       "family": "CAD",
-      "source_range": "2021-2027",
+      "source_range": "2014-2027 (runtime mapping); current shared adapter build family 2021-2027",
       "api": "AutoCAD Managed .NET API",
       "runtime": {
+        "2014": {
+          "target": "net40",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
         "2020": {
-          "target": "separate net47 legacy adapter",
-          "tier": "not_in_current_adapter"
+          "target": "net47",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
         },
         "2025": {
-          "through_update_1.3": "net8",
-          "from_update_1.4": "net10",
-          "tier": "update_level_required"
+          "target": "net8",
+          "tier": "current_managed_runtime"
         },
         "2026": {
           "through_update_1.1": "net8",
@@ -28,19 +33,18 @@
           "tier": "update_level_required"
         },
         "2027": {
-          "target": "net10"
-        },
-        "2014-2014": {
-          "target": "separate net40 legacy adapter",
-          "tier": "not_in_current_adapter"
+          "target": "net10",
+          "tier": "current_managed_runtime"
         },
         "2015-2016": {
-          "target": "separate net45 legacy adapter",
-          "tier": "not_in_current_adapter"
+          "target": "net45",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
         },
         "2017-2019": {
-          "target": "separate net46 legacy adapter",
-          "tier": "not_in_current_adapter"
+          "target": "net46",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
         },
         "2021-2024": {
           "target": "net48",
@@ -65,11 +69,12 @@
       },
       "before_2014": "Separate legacy ARX/LISP bridge required.",
       "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml",
-      "before_2021": "Separate year-specific managed .NET adapter required: Autodesk's published framework table lists .NET Framework 4.0 (2014), 4.5 (2015-2016), 4.6 (2017-2019), and 4.7 (2020). The current shared WPF adapter does not target those frameworks."
+      "before_2021": "2014–2020 runtime mappings are documented, but each needs a separate legacy adapter and exact API build. They are not loadable with the current shared WPF add-in.",
+      "update_policy": "AutoCAD 2025 is .NET 8; AutoCAD 2026 is .NET 8 through Update 1.1 and .NET 10 from Update 1.2; AutoCAD 2027 is .NET 10."
     },
     "revit": {
       "family": "BIM",
-      "source_range": "2021-2027",
+      "source_range": "2017-2027 (runtime mapping); current shared adapter build family 2021-2027",
       "api": "Revit .NET API",
       "runtime": {
         "2025": {
@@ -81,14 +86,29 @@
           "update_6.5_plus": "net10"
         },
         "2027": {
-          "target": "net10"
+          "target": "net10",
+          "tier": "current_managed_runtime"
+        },
+        "2017-2018": {
+          "target": "net452",
+          "framework": ".NET Framework 4.5.2",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2019-2020": {
+          "target": "net47",
+          "framework": ".NET Framework 4.7",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
         },
         "2021-2024": {
-          "target": "net48"
+          "target": "net48",
+          "tier": "framework_compatibility_family"
         }
       },
-      "before_2021": "Separate API/unit compatibility shim required.",
-      "native_package": "Version-specific Revit .addin manifest"
+      "before_2021": "2017–2020 runtime mappings are documented but need a separate API/unit compatibility project; current shared WPF source uses modern Revit API members and is not yet loadable in these releases.",
+      "native_package": "Version-specific Revit .addin manifest",
+      "before_2017": "Separate older Revit API adapter required."
     },
     "freecad": {
       "family": "CAD",

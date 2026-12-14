@@ -16,7 +16,7 @@ AUTOCAD_SERIES = {
 }
 AUTOCAD_RUNTIMES = {str(year): {"net48"} for year in range(2021, 2025)}
 AUTOCAD_RUNTIMES.update({
-    "2025": {"net8", "net10"},
+    "2025": {"net8"},
     "2026": {"net8", "net10"},
     "2027": {"net10"},
 })

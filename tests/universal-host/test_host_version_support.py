@@ -17,17 +17,19 @@ class AutoCADVersionTests(unittest.TestCase):
         for year in (2021, 2022, 2023, 2024):
             self.assertEqual(resolve_autocad(str(year)).runtime, "net48")
 
-    def test_2014_to_2020_require_separate_legacy_framework_adapters(self):
-        for year in (2014, 2015, 2016, 2017, 2018, 2019, 2020):
+    def test_2014_to_2020_targets_are_known_but_current_adapter_is_incompatible(self):
+        expected = {2014: "net40", 2015: "net45", 2016: "net45",
+                    2017: "net46", 2018: "net46", 2019: "net46", 2020: "net47"}
+        for year, runtime in expected.items():
             with self.subTest(year=year):
-                with self.assertRaises(HostVersionError):
-                    resolve_autocad(str(year))
+                result = resolve_autocad(str(year))
+                self.assertEqual(result.runtime, runtime)
+                self.assertFalse(result.compatible)
+                self.assertEqual(result.support_tier, "legacy_adapter_required")
 
-    def test_2025_update_boundary_and_2027(self):
-        self.assertTrue(resolve_autocad("2025").requires_runtime_selection)
-        self.assertEqual(resolve_autocad("2025", "1.3").runtime, "net8")
-        self.assertEqual(resolve_autocad("2025", "1.4").runtime, "net10")
-        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net10")
+    def test_2025_uses_net8_and_2027_uses_net10(self):
+        self.assertEqual(resolve_autocad("2025").runtime, "net8")
+        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net8")
         self.assertEqual(resolve_autocad("2027").runtime, "net10")
 
     def test_2026_update_runtime_boundary(self):
@@ -46,7 +48,9 @@ class AutoCADProjectRuntimeTests(unittest.TestCase):
         self.assertNotIn("""and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>""", project)
         self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'", project)
         self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
-        self.assertIn("AutoCAD 2025 requires net8 before Update 1.4 or net10 from Update 1.4", project)
+        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'", project)
+        self.assertNotIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
+        self.assertNotIn("AutoCAD2025Runtime", (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8"))
 
 
 class RevitVersionTests(unittest.TestCase):
@@ -65,9 +69,14 @@ class RevitVersionTests(unittest.TestCase):
         self.assertTrue(resolve_revit("2025").requires_runtime_selection)
         self.assertTrue(resolve_revit("2026").requires_runtime_selection)
 
-    def test_pre_2021_needs_legacy_api_port(self):
-        with self.assertRaises(HostVersionError):
-            resolve_revit("2020")
+    def test_2017_to_2020_targets_are_known_but_legacy_adapter_required(self):
+        expected = {2017: "net452", 2018: "net452", 2019: "net47", 2020: "net47"}
+        for year, runtime in expected.items():
+            with self.subTest(year=year):
+                result = resolve_revit(str(year))
+                self.assertEqual(result.runtime, runtime)
+                self.assertFalse(result.compatible)
+                self.assertEqual(result.support_tier, "legacy_adapter_required")
 
 
 class FreeCADVersionTests(unittest.TestCase):

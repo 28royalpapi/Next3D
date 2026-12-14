@@ -41,9 +41,9 @@ def version_parts(value: str) -> tuple[int, ...]:
 
 
 def _result(host: str, version: str, runtime: str | None, sdk: str, tier: str, *,
-            selection: bool = False, options: tuple[str, ...] = (),
-            notes: tuple[str, ...] = ()) -> Compatibility:
-    return Compatibility(host, str(version), True, runtime, sdk, tier,
+            compatible: bool = True, selection: bool = False,
+            options: tuple[str, ...] = (), notes: tuple[str, ...] = ()) -> Compatibility:
+    return Compatibility(host, str(version), compatible, runtime, sdk, tier,
                          "not_yet_native_host_accepted", selection, options, notes)
 
 
@@ -51,22 +51,31 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
     raw = str(version)
     match = re.search(r"(20\d{2})", raw)
     year = int(match.group(1)) if match else int(version_parts(raw)[0])
-    if year < 2021:
-        legacy_frameworks = {
-            2014: ".NET Framework 4.0",
-            2015: ".NET Framework 4.5",
-            2016: ".NET Framework 4.5",
-            2017: ".NET Framework 4.6",
-            2018: ".NET Framework 4.6",
-            2019: ".NET Framework 4.6",
-            2020: ".NET Framework 4.7",
-        }
-        required = legacy_frameworks.get(year, "a release-specific legacy framework")
-        raise HostVersionError(
-            f"AutoCAD {year} needs its own legacy adapter built for {required}; "
-            "the current shared WPF add-in does not target that framework generation."
+
+    # Historical AutoCAD framework mappings. These releases are deliberately
+    # incompatible with the current shared add-in until their separate legacy
+    # projects are built against the matching host SDK.
+    legacy_frameworks = {
+        2014: "net40",
+        2015: "net45",
+        2016: "net45",
+        2017: "net46",
+        2018: "net46",
+        2019: "net46",
+        2020: "net47",
+    }
+    if year < 2014:
+        raise HostVersionError("AutoCAD before 2014 requires a separate legacy ARX/LISP bridge.")
+    if year in legacy_frameworks:
+        runtime = legacy_frameworks[year]
+        return _result(
+            "autocad", raw, runtime, f"AutoCAD {year} SDK",
+            "legacy_adapter_required", compatible=False,
+            notes=(f"AutoCAD {year} uses {runtime}.",
+                   "The current shared WPF add-in does not target this framework.",
+                   "A year-specific legacy project, API references and native acceptance are still required."),
         )
-    if year <= 2024:
+    if 2021 <= year <= 2024:
         return _result(
             "autocad", raw, "net48", f"AutoCAD {year} SDK", "framework_compatibility_family",
             notes=("AutoCAD 2021–2024 use .NET Framework 4.8.",
@@ -74,16 +83,13 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
                    "Each year still needs native in-app acceptance."),
         )
     if year == 2025:
-        if update is None and len(version_parts(raw)) > 1:
-            update = ".".join(str(part) for part in version_parts(raw)[1:])
-        if not update:
-            return _result("autocad", raw, None, "AutoCAD 2025 SDK", "runtime_selection_required",
-                selection=True, options=("net8", "net10"),
-                notes=("AutoCAD 2025.1.4 and later uses .NET 10.", "Earlier AutoCAD 2025 builds use .NET 8.",
-                       "Read the installed update level or choose the matching runtime."))
-        runtime = "net10" if version_parts(update) >= (1, 4) else "net8"
-        return _result("autocad", raw, runtime, "AutoCAD 2025 SDK", "current_managed_runtime",
-                       notes=(f"Runtime selected from update level {update}.",))
+        # Autodesk's compatibility table places every AutoCAD 2025 build on .NET 8.
+        # The .NET 10 transition starts with AutoCAD 2026 Update 1.2.
+        return _result(
+            "autocad", raw, "net8", "AutoCAD 2025 SDK", "current_managed_runtime",
+            notes=("AutoCAD 2025 targets .NET 8.",
+                   "Build against the installed AutoCAD 2025 API DLLs."),
+        )
     if year == 2026:
         if update is None and len(version_parts(raw)) > 1:
             update = ".".join(str(part) for part in version_parts(raw)[1:])
@@ -91,8 +97,8 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
             return _result(
                 "autocad", raw, None, "AutoCAD 2026 SDK", "runtime_selection_required",
                 selection=True, options=("net8", "net10"),
-                notes=("Update 1.2 and later uses .NET 10.",
-                       "AutoCAD 2026 through Update 1.1 uses .NET 8.",
+                notes=("Through Update 1.1 uses .NET 8.",
+                       "Update 1.2 and later uses .NET 10.",
                        "Read the installed update level or choose the matching runtime."),
             )
         runtime = "net10" if version_parts(update) >= (1, 2) else "net8"
@@ -107,11 +113,30 @@ def resolve_revit(version: str, update: str | None = None) -> Compatibility:
     raw = str(version)
     match = re.search(r"(20\d{2})", raw)
     year = int(match.group(1)) if match else int(version_parts(raw)[0])
-    if year < 2021:
-        raise HostVersionError("Revit before 2021 requires a separate legacy API/unit compatibility shim.")
-    if year <= 2024:
-        return _result("revit", raw, "net48", f"Revit {year} API", "framework_compatibility_family",
-                       notes=("Compile against the matching RevitAPI.dll and RevitAPIUI.dll.",))
+
+    legacy_frameworks = {
+        2017: ("net452", ".NET Framework 4.5.2"),
+        2018: ("net452", ".NET Framework 4.5.2"),
+        2019: ("net47", ".NET Framework 4.7"),
+        2020: ("net47", ".NET Framework 4.7"),
+    }
+    if year < 2017:
+        raise HostVersionError("Revit before 2017 requires a separate legacy API adapter.")
+    if year in legacy_frameworks:
+        runtime, framework = legacy_frameworks[year]
+        return _result(
+            "revit", raw, runtime, f"Revit {year} API", "legacy_adapter_required",
+            compatible=False,
+            notes=(f"Revit {year} uses {framework}.",
+                   "The current shared Revit adapter does not target this framework/API generation.",
+                   "A year-specific API/unit shim, build and native acceptance are still required."),
+        )
+    if 2021 <= year <= 2024:
+        return _result(
+            "revit", raw, "net48", f"Revit {year} API", "framework_compatibility_family",
+            notes=("Compile against the matching RevitAPI.dll and RevitAPIUI.dll.",
+                   "The 2021–2024 adapters share .NET Framework 4.8 but still compile against exact year SDKs."),
+        )
     if year in (2025, 2026):
         threshold = (5, 5) if year == 2025 else (6, 5)
         if update is None and len(version_parts(raw)) > 1:
@@ -122,7 +147,7 @@ def resolve_revit(version: str, update: str | None = None) -> Compatibility:
                 selection=True, options=("net8", "net10"),
                 notes=(f"Before update {threshold[0]}.{threshold[1]} uses .NET 8.",
                        f"Update {threshold[0]}.{threshold[1]} and later uses .NET 10.",
-                       "Detect or select the installed update before building."),
+                       "Read or select the installed update before building."),
             )
         runtime = "net10" if version_parts(update) >= threshold else "net8"
         return _result("revit", raw, runtime, f"Revit {year} API", "current_managed_runtime",
@@ -130,7 +155,6 @@ def resolve_revit(version: str, update: str | None = None) -> Compatibility:
     if year == 2027:
         return _result("revit", raw, "net10", "Revit 2027 API", "current_managed_runtime")
     raise HostVersionError(f"Revit {year} is newer than the current SDK/runtime matrix.")
-
 
 def resolve_freecad(version: str, python_version: str) -> Compatibility:
     release = version_parts(version)
