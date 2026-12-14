@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "operating_system": "Windows",
+  "policy": {
+    "statement": "A runtime match is necessary but not sufficient. Each exact application year/update must compile against its API assemblies and pass native UI, local inference, create, validate, undo, save and reopen acceptance.",
+    "status": "Compatibility targets, not released year-by-year acceptance.",
+    "runtime_detection": "Do not silently choose between .NET 8 and .NET 10 when the installed update level is ambiguous."
+  },
+  "hosts": {
+    "autocad": {
+      "family": "CAD",
+      "source_range": "2014-2027",
+      "api": "AutoCAD Managed .NET API",
+      "runtime": {
+        "2014-2024": {"target": "net48", "tier": "legacy_framework_candidate"},
+        "2025": {"target": "net8"},
+        "2026": {"through_update_1.1": "net8", "from_update_1.2": "net10", "tier": "update_level_required"},
+        "2027": {"target": "net10"}
+      },
+      "release_series": {
+        "2014": "R19.1", "2015": "R20.0", "2016": "R20.1", "2017": "R21.0",
+        "2018": "R22.0", "2019": "R23.0", "2020": "R23.1", "2021": "R24.0",
+        "2022": "R24.1", "2023": "R24.2", "2024": "R24.3", "2025": "R25.0",
+        "2026": "R25.1", "2027": "R26.0"
+      },
+      "before_2014": "Separate legacy ARX/LISP bridge required.",
+      "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml"
+    },
+    "revit": {
+      "family": "BIM",
+      "source_range": "2021-2027",
+      "api": "Revit .NET API",
+      "runtime": {
+        "2021-2024": {"target": "net48"},
+        "2025": {"before_update_5.5": "net8", "update_5.5_plus": "net10"},
+        "2026": {"before_update_6.5": "net8", "update_6.5_plus": "net10"},
+        "2027": {"target": "net10"}
+      },
+      "before_2021": "Separate API/unit compatibility shim required.",
+      "native_package": "Version-specific Revit .addin manifest"
+    },
+    "freecad": {
+      "family": "CAD",
+      "source_range": "0.21.x, 1.0.x, 1.1.x, 26.3+",
+      "api": "Embedded FreeCAD Python, Qt/PySide, Draft and Arch APIs",
+      "minimum_python": "3.10",
+      "tier": "feature_probed_python_addon",
+      "required_probes": [
+        "Python 3.10+",
+        "one PySide binding imports",
+        "FreeCAD and FreeCADGui import",
+        "Arch wall/space entry points available before BIM floor-plan tools",
+        "Draft labels/dimensions available before annotation tools"
+      ],
+      "before_0.21": "Separate legacy Python/UI port required."
+    },
+    "bimcraft": {
+      "family": "BIM",
+      "minimum_documented_release": "1.0.0-pre.1",
+      "api": "BIMCraft native Rust command engine and local MCP bridge",
+      "tier": "live_protocol_and_capability_probed",
+      "required_probes": [
+        "bimcraft-cli mcp --connect attaches to the active desktop project",
+        "negotiated MCP protocol is supported",
+        "inspect_model, list_commands, query_elements and script tools exist",
+        "each BIM object command is discovered from live list_commands"
+      ],
+      "older_releases": "Not advertised until their public MCP surface and command schemas are verified."
+    }
+  },
+  "release_gate": [
+    "compile against the version-specific native SDK/runtime",
+    "install the native extension and open the application",
+    "detect full host version, update level and active document",
+    "connect to the local NextAI model only",
+    "test approved native creation and actual object types",
+    "validate geometry, boundaries and relationships",
+    "test decline/no-write, rollback, undo, save and reopen"
+  ]
+}
