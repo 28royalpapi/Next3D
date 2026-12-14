@@ -12,7 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 AUTOCAD_SERIES = {"2025": "R25.0", "2026": "R25.1", "2027": "R26.0"}
-AUTOCAD_RUNTIMES = {"2025": {"net8"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
+AUTOCAD_RUNTIMES = {"2025": {"net8", "net10"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
 REVIT_RUNTIMES = {"2025": {"net8", "net10"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
 APP_BUNDLE_PRODUCT = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A101}"
 APP_BUNDLE_UPGRADE = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A102}"

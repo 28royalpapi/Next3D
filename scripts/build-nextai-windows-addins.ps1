@@ -2,6 +2,7 @@
 param(
     [string[]]$AutoCADYears = @("2027", "2026", "2025"),
     [string[]]$RevitYears = @("2027", "2026", "2025"),
+    [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime = "net10",
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime = "net10",
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime = "net10",
     [ValidateSet("net8", "net10")][string]$Revit2026Runtime = "net10",
@@ -21,7 +22,7 @@ $script:built = 0
 
 function Get-AutoCADRuntime([string]$year) {
     switch ($year) {
-        "2025" { return "net8" }
+        "2025" { return $AutoCAD2025Runtime }
         "2026" { return $AutoCAD2026Runtime }
         "2027" { return "net10" }
         default { throw "Unsupported AutoCAD year: $year" }

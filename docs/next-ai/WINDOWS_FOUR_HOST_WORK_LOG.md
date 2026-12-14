@@ -34,7 +34,7 @@ The shared workflow is requirements intake one question at a time, persistence o
 - Direct generic execute/script writes and project lifecycle operations are blocked by the adapter.
 
 ### Runtime compatibility
-- AutoCAD 2026 uses .NET 10 from Update 1.2 onward and .NET 8 through Update 1.1. AutoCAD 2025 uses .NET 8 and AutoCAD 2027 uses .NET 10.
+- AutoCAD 2025.1.4 and later and AutoCAD 2026 Update 1.2 and later use .NET 10; earlier 2025/2026 builds use .NET 8. AutoCAD 2027 uses .NET 10.
 - Revit 2025.5 and 2026.5 use .NET 10; earlier 2025/2026 builds use .NET 8. Revit 2027 uses .NET 10.
 - The Autodesk projects now accept the matching runtime as an explicit build property.
 - The Windows workflow now installs both .NET SDK lines, checks the PowerShell build script syntax, and compiles the BIMCraft MCP and packaging Python sources.

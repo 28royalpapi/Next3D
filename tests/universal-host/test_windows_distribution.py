@@ -52,11 +52,12 @@ class AutodeskPackagingTests(unittest.TestCase):
     def test_packager_rejects_runtime_mismatch(self):
         with self.assertRaises(SystemExit):
             packager.parse_args([
-                "--host", "autocad", "--year", "2025", "--runtime", "net10",
+                "--host", "autocad", "--year", "2027", "--runtime", "net8",
                 "--assembly", str(self.dll), "--destination-root", str(self.root / "out")
             ])
 
     def test_supported_year_matrix_is_constrained(self):
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2025"], {"net8", "net10"})
 

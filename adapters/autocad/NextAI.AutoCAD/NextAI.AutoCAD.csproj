@@ -3,11 +3,12 @@
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2026'">net10</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
-    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net10</AutoCADRuntime>
     <TargetFramework Condition="'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
