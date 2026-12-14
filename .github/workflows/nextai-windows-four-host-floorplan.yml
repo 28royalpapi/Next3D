@@ -43,7 +43,9 @@ jobs:
             adapters/bimcraft/mcp_client.py \
             scripts/install-nextai-freecad-workbench.py \
             scripts/fix-nextbim-local-provider-type.py \
-            scripts/package_nextai_autodesk_addins.py
+            scripts/package_nextai_autodesk_addins.py \
+            scripts/smoke_nextai_model.py \
+            scripts/smoke_nextbim_model.py
       - name: Validate the Windows host matrix, registry and .NET project XML
         run: |
           python -m json.tool adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json > /dev/null
