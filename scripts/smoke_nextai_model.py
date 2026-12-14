@@ -62,7 +62,30 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max_tokens,
-        "response_format": {"type": "json_object"},
+        "response_format": {
+            "type": "json_schema",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "message": {"type": "string"},
+                    "plan": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tool": {"type": "string"},
+                                "args": {"type": "object"},
+                            },
+                            "required": ["tool", "args"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["message", "plan"],
+                "additionalProperties": False,
+            },
+        },
         "stream": False,
     }
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
