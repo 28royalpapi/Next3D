@@ -229,7 +229,7 @@ fn logo(ui: &Ui, r: Rect) {
     if not all((assets / name).is_file() for name in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg")):
         raise SystemExit("One or more Next BIM icon assets were not generated.")
     print("NEXT BIM BRANDING PASS: welcome title, vector logo, window/taskbar/desktop icons and installer identities use Next BIM.")
-    print("NEXT AI WORKSPACE PASS: dedicated palette remains on-demand and includes designer credit.")
+    print("NEXT AI WORKSPACE PASS: dedicated native Assistant opens by default and includes designer credit.")
     print("UPSTREAM INTEGRITY: original BIMCraft Rust CAD/BIM implementation and project format are preserved.")
 
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
@@ -265,6 +265,72 @@ def main() -> int:
     brand_nextbim_source(root)
     dock = root / "crates/ui-egui/src/dock.rs"
     assistant = root / "crates/ui-egui/src/assistant.rs"
+    dock_tests = root / "crates/ui-egui/src/tests/dock.rs"
+
+    replace_once(
+        dock,
+        '            right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],',
+        '            right: vec![Stack::of(Palette::Properties), Stack { tabs: vec![Palette::Browser, Palette::Assistant], active: 1 }],',
+        "NextAI is the default active BIMCraft startup palette",
+    )
+    replace_once(
+        dock,
+        '            left: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],',
+        '            left: vec![Stack::of(Palette::Properties), Stack { tabs: vec![Palette::Browser, Palette::Assistant], active: 1 }],',
+        "NextAI is available in the Revit-style BIMCraft startup profile",
+    )
+    replace_once(
+        dock,
+        """        for p in Palette::ALL {
+            // The Assistant opens when the user asks: a file from before it was added leaves it closed.
+            if !d.shown(p) && !closed.contains(&p) && p != Palette::Assistant {
+                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.
+                d.put(p, Target::Side(Side::Left));
+                d.left.rotate_right(1);
+            }
+        }
+""",
+        """        for p in Palette::ALL {
+            // The Assistant is NextAI: it is opened after restoring older saved layouts too.
+            if !d.shown(p) && !closed.contains(&p) && p != Palette::Assistant {
+                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.
+                d.put(p, Target::Side(Side::Left));
+                d.left.rotate_right(1);
+            }
+        }
+        // Migrate old saved layouts and activate the existing Assistant palette as NextAI.
+        if d.shown(Palette::Assistant) {
+            d.activate(Palette::Assistant);
+        } else {
+            d.show(Palette::Assistant, true);
+        }
+""",
+        "Migrate existing BIMCraft layouts so NextAI opens at startup",
+    )
+
+    replace_once(
+        dock_tests,
+        "        let stacks = |h: &Harness<BimApp>| docking(h).side(side).iter().map(|s| s.tabs.clone()).collect::<Vec<_>>();",
+        """        let stacks = |h: &Harness<BimApp>| docking(h).side(side).iter().filter_map(|s| {
+            let tabs = s.tabs.iter().copied().filter(|p| *p != Palette::Assistant).collect::<Vec<_>>();
+            (!tabs.is_empty()).then_some(tabs)
+        }).collect::<Vec<_>>();""",
+        "BIMCraft native tests preserve original palette order while NextAI is active in Browser tabs",
+    )
+    replace_once(
+        dock_tests,
+        """    assert_eq!(d.left.len(), 2, "and the Tools palette, which the file doesn't name, first");""",
+        """    assert_eq!(d.left.len(), 3, "Tools, Properties and migrated NextAI startup stack");""",
+        "BIMCraft hostile saved-layout test now expects NextAI migration",
+    )
+    replace_once(
+        dock_tests,
+        """    assert_eq!((d.left[1].tabs.as_slice(), d.left[1].active), ([Palette::Properties].as_slice(), 0));""",
+        """    assert_eq!((d.left[1].tabs.as_slice(), d.left[1].active), ([Palette::Properties].as_slice(), 0));
+    assert_eq!(d.left[2].tabs, [Palette::Assistant]);
+    assert!(d.shown(Palette::Assistant), "NextAI opens when an older saved layout is migrated");""",
+        "BIMCraft native saved-layout migration assertion",
+    )
 
     replace_once(
         assistant,
@@ -326,7 +392,7 @@ def main() -> int:
 
     print(
         "NEXT BIM WORKSPACE PASS: native Assistant is labelled Next AI, "
-        "remains on-demand, legacy saved palette names remain readable, and designer credit is visible."
+        "opens by default, older saved layouts are migrated, and designer credit is visible."
     )
     return 0
 
