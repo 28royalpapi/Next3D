@@ -333,7 +333,7 @@ def discover_capabilities(query: str = ""):
     else:
         selected_commands = command_ids[:120]
     return {
-        "application": "NextCAD (FreeCAD native engine)",
+        "application": "FreeCAD" if __import__("os").environ.get("NEXTAI_HOST_ID", "nextcad").casefold() == "freecad" else "NextCAD (FreeCAD native engine)",
         "version": str(getattr(App, "Version", lambda: "unknown")()),
         "workbenches": workbench_ids,
         "command_count": len(command_ids),
@@ -350,7 +350,7 @@ def begin_turn():
     App, _Gui = _apps()
     doc = App.ActiveDocument
     if doc is None:
-        raise RuntimeError("Open or create a NextCAD document before asking NextAI to modify it.")
+        raise RuntimeError("Open or create a FreeCAD document before asking NextAI to modify it.")
     return {
         "document": doc,
         "name": str(doc.Name),
