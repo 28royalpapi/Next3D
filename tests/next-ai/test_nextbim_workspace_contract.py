@@ -40,6 +40,7 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
         self.assertIn('Palette::Assistant => msg!("Next AI")', source)
         self.assertIn("Designed by Yakub Mohammed Olajuwon", source)
         self.assertIn("ui.set_width(360.0)", source)
+        self.assertNotIn('\\\\n        let ctx = ui.ctx().clone();', source)
         self.assertIn('if name == "Assistant"', source)
         self.assertNotIn("right: vec!", source)
         self.assertNotIn("Target::Side", source)

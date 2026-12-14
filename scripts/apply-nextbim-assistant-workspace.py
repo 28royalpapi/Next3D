@@ -269,7 +269,7 @@ def main() -> int:
     replace_once(
         assistant,
         '        let ctx = ui.ctx().clone();',
-        '        ui.set_width(360.0);\\n        let ctx = ui.ctx().clone();',
+        '        ui.set_width(360.0);\n        let ctx = ui.ctx().clone();',
         "Compact native Next AI Assistant width",
     )
 

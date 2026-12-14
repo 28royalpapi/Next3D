@@ -47,7 +47,7 @@ class AutoCADProjectRuntimeTests(unittest.TestCase):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
         build = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
         packager = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
-        self.assertIn("'$(AutoCADYear)' == '2025'&gt;net8</AutoCADRuntime>", project)
+        self.assertIn("== '2025'\">net8</AutoCADRuntime>", project)
         self.assertIn('"2025" { return "net8" }', build)
         self.assertNotIn("AutoCAD2025Runtime", build)
         self.assertNotIn('"2025": {"net8", "net10"}', packager)
