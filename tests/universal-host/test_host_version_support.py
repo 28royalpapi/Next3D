@@ -27,9 +27,12 @@ class AutoCADVersionTests(unittest.TestCase):
                 self.assertFalse(result.compatible)
                 self.assertEqual(result.support_tier, "legacy_adapter_required")
 
-    def test_2025_uses_net8_and_2027_uses_net10(self):
-        self.assertEqual(resolve_autocad("2025").runtime, "net8")
-        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net8")
+    def test_2025_update_boundary_and_2027_runtime(self):
+        self.assertTrue(resolve_autocad("2025").requires_runtime_selection)
+        self.assertEqual(resolve_autocad("2025", "1.3").runtime, "net8")
+        self.assertEqual(resolve_autocad("2025", "1.4").runtime, "net10")
+        self.assertEqual(resolve_autocad("2025.1.3").runtime, "net8")
+        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net10")
         self.assertEqual(resolve_autocad("2027").runtime, "net10")
 
     def test_2026_update_runtime_boundary(self):
@@ -43,16 +46,15 @@ class AutoCADVersionTests(unittest.TestCase):
 
 
 class AutoCADProjectRuntimeTests(unittest.TestCase):
-    def test_autoCAD_2025_defaults_to_net8_without_update_selection(self):
+    def test_autoCAD_2025_requires_explicit_net8_or_net10_selection(self):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
         build = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
         packager = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
-        self.assertIn("== '2025'\">net8</AutoCADRuntime>", project)
-        self.assertIn('"2025" { return "net8" }', build)
-        self.assertNotIn("AutoCAD2025Runtime", build)
+        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
+        self.assertIn("AutoCAD2025Runtime", build)
+        self.assertIn("Update 1.4", build)
         autocad_matrix = packager.split("REVIT_RUNTIMES", 1)[0]
-        self.assertNotIn('"2025": {"net8", "net10"}', autocad_matrix)
-        self.assertIn('"2025": {"net8"}', autocad_matrix)
+        self.assertIn('"2025": {"net8", "net10"}', autocad_matrix)
 
 
 class RevitVersionTests(unittest.TestCase):
