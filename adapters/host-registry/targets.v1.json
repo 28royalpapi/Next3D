@@ -291,7 +291,14 @@
       "product_name": "Next BIM (BIMCraft-based)",
       "family": "bim",
       "support_status": "prototype",
-      "note": "Existing internal integration retained; native model operations and local model inference have separate acceptance gates."
+      "note": "Legacy product alias for BIMCraft; retained for existing Next3D integrations. Not a separate fifth application."
+    },
+    {
+      "host_id": "bimcraft",
+      "product_name": "BIMCraft (formerly branded NextBIM)",
+      "family": "bim",
+      "support_status": "prototype",
+      "note": "First-release target; reuse the native Rust Assistant and command bridge. The shared NextAI local provider and real Windows acceptance gates remain required."
     }
   ]
 }
