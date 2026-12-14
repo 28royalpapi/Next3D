@@ -83,12 +83,20 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
                    "Each year still needs native in-app acceptance."),
         )
     if year == 2025:
-        # Autodesk's compatibility table places every AutoCAD 2025 build on .NET 8.
-        # The .NET 10 transition starts with AutoCAD 2026 Update 1.2.
+        if update is None and len(version_parts(raw)) > 1:
+            update = ".".join(str(part) for part in version_parts(raw)[1:])
+        if not update:
+            return _result(
+                "autocad", raw, None, "AutoCAD 2025 SDK", "runtime_selection_required",
+                selection=True, options=("net8", "net10"),
+                notes=("Before Update 1.4 uses .NET 8.",
+                       "Update 1.4 and later uses .NET 10.",
+                       "Read or select the installed update before building."),
+            )
+        runtime = "net10" if version_parts(update) >= (1, 4) else "net8"
         return _result(
-            "autocad", raw, "net8", "AutoCAD 2025 SDK", "current_managed_runtime",
-            notes=("AutoCAD 2025 targets .NET 8.",
-                   "Build against the installed AutoCAD 2025 API DLLs."),
+            "autocad", raw, runtime, "AutoCAD 2025 SDK", "current_managed_runtime",
+            notes=(f"Runtime selected from update level {update}.",),
         )
     if year == 2026:
         if update is None and len(version_parts(raw)) > 1:
