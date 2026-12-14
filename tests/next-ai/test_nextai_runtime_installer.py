@@ -89,5 +89,64 @@ class NextAIRuntimeInstallerTests(unittest.TestCase):
                 MODULE.install(model_dir, server, root / "runtime" / "NextAI")
 
 
+    def test_installs_prebuilt_runtime_artifact_into_the_next3d_product_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model_dir, server = self._candidate(root)
+            package = root / "downloaded-artifact" / "runtime" / "NextAI"
+            MODULE.install(model_dir, server, package)
+            destination = root / "Next3D" / "runtime" / "NextAI"
+            receipt = MODULE.install_runtime_package(package, destination)
+            self.assertTrue(receipt["installed"])
+            self.assertEqual(receipt["optimizer_steps"], 6000)
+            self.assertEqual(receipt["model_alias"], "next3d-nextai")
+            self.assertFalse(receipt["cloud_fallback"])
+            self.assertTrue((destination / "nextai-model-manifest.json").is_file())
+            self.assertTrue((destination / "runtime-package-receipt.json").is_file())
+            self.assertTrue((destination / "nextai-q4_k_m.gguf").is_file())
+            self.assertTrue((destination / "mmproj-Q8_0.gguf").is_file())
+            self.assertTrue((destination / "bin" / ("llama-server.exe" if os.name == "nt" else "llama-server")).is_file())
+            installed_manifest = json.loads(
+                (destination / "nextai-model-manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(installed_manifest["runtime"]["model_alias"], "next3d-nextai")
+            self.assertIs(installed_manifest["runtime"]["cloud_fallback"], False)
+            self.assertEqual(installed_manifest["optimizer_steps"], 6000)
+
+    def test_tampered_prebuilt_runtime_artifact_does_not_replace_existing_install(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model_dir, server = self._candidate(root)
+            package = root / "prebuilt" / "NextAI"
+            MODULE.install(model_dir, server, package)
+            destination = root / "Next3D" / "runtime" / "NextAI"
+            MODULE.install_runtime_package(package, destination)
+            original_manifest = (destination / "nextai-model-manifest.json").read_bytes()
+            server_path = package / "bin" / ("llama-server.exe" if os.name == "nt" else "llama-server")
+            server_path.write_bytes(b"tampered-server")
+            with self.assertRaises(RuntimeError):
+                MODULE.install_runtime_package(package, destination)
+            self.assertEqual(
+                (destination / "nextai-model-manifest.json").read_bytes(),
+                original_manifest,
+            )
+            self.assertTrue(
+                (destination / "bin" / ("llama-server.exe" if os.name == "nt" else "llama-server")).is_file()
+            )
+
+    def test_prebuilt_runtime_package_rejects_cloud_fallback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model_dir, server = self._candidate(root)
+            package = root / "prebuilt" / "NextAI"
+            MODULE.install(model_dir, server, package)
+            manifest_path = package / "nextai-model-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["runtime"]["cloud_fallback"] = True
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                MODULE.install_runtime_package(package, root / "Next3D" / "runtime" / "NextAI")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
