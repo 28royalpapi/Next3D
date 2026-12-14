@@ -36,15 +36,15 @@ def show_panel():
 
     dock = QtWidgets.QDockWidget("NextAI", main_window)
     dock.setObjectName(object_name)
-    dock.setMinimumWidth(350)
-    dock.setMinimumHeight(480)
+    dock.setMinimumWidth(340)
+    dock.setMinimumHeight(440)
     try:
         from next_ai.ui import NextAIWidget
         workspace = NextAIWidget(dock)
         workspace.setMinimumWidth(340)
         workspace.setMaximumWidth(390)
         dock.setWidget(workspace)
-        dock.resize(360, 620)
+        dock.resize(360, 560)
     except Exception as exc:
         # Keep the host application usable if the optional model package is not
         # installed or the local model cannot be loaded.
