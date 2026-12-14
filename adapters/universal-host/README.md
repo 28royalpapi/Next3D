@@ -58,14 +58,31 @@ To install the detected add-ins into the current Windows user profile:
 
 The builder checks the installed Autodesk API DLLs, compiles against that installation, and creates native deployment formats: an AutoCAD NextAI.bundle with PackageContents.xml, and a Revit .addin manifest. It skips a missing application year and fails if an installation is present but its API assemblies are missing. Compiled assemblies and manifests are placed under dist/NextAI-Windows. The model/runtime is installed separately and is not copied by this add-in packager.
 
-Runtime selection is version-sensitive:
-- AutoCAD 2025.1.4 and later uses .NET 10; earlier 2025 builds use .NET 8. AutoCAD 2026 Update 1.2 and later uses .NET 10, while AutoCAD 2026 through Update 1.1 uses .NET 8; AutoCAD 2027 uses .NET 10.
-- Revit 2025.5 and later and Revit 2026.5 and later use .NET 10; earlier 2025/2026 builds use .NET 8; Revit 2027 uses .NET 10.
-- The script defaults to the latest .NET 10-compatible 2026 AutoCAD and 2025/2026 Revit builds. For older installed updates, specify -AutoCAD2025Runtime net8, -AutoCAD2026Runtime net8, -Revit2025Runtime net8, and/or -Revit2026Runtime net8.
+### Windows host release compatibility
 
-The Revit add-in creates a NextAI ribbon tab and an Engineering Assistant launcher for its registered dockable pane. AutoCAD's AppBundle loads on the NEXTAI command. These are native application registration routes, not a separate NextAI desktop window.
+The version policy is implemented in adapters/universal-host/host_version_support.py and adapters/universal-host/HOST_VERSION_COMPATIBILITY.v1.json. The resolver reports the runtime and compatibility tier; it does not mark a year released without its own native acceptance test.
 
-The add-in projects intentionally target the supported 2025–2027 managed API/runtime matrix in this build path. Older AutoCAD/Revit .NET Framework 4.8 releases are not included in this package script.
+| Application | Version/update targets | Runtime / compatibility rule |
+|---|---|---|
+| AutoCAD | 2014–2024 | .NET Framework 4.8 candidate; build against that exact year's API DLLs |
+| AutoCAD | 2025 | .NET 8 |
+| AutoCAD | 2026 | Through Update 1.1: .NET 8. Update 1.2+: .NET 10. The update level must be known |
+| AutoCAD | 2027 | .NET 10 |
+| Revit | 2021–2024 | .NET Framework 4.8; compile against matching RevitAPI and RevitAPIUI assemblies |
+| Revit | 2025 | Before 2025.5: .NET 8. 2025.5+: .NET 10 |
+| Revit | 2026 | Before 2026.5: .NET 8. 2026.5+: .NET 10 |
+| Revit | 2027 | .NET 10 |
+| FreeCAD | 0.21.x, 1.0.x, 1.1.x, 26.3+ | Embedded Python 3.10+; probe Qt/PySide, Arch and Draft APIs |
+| BIMCraft | 1.0.0-pre.1+ | Require supported MCP protocol and live tool catalogue; version alone does not guarantee command availability |
+
+AutoCAD before 2014 and Revit before 2021 need separate legacy API adapters; they are not covered by the current .NET add-ins. AutoCAD 2014–2024 and Revit 2021–2024 are legacy-framework candidates: source targets and package formats are provided, but those year-specific add-ins are not marked as accepted until they build against their own installed SDK and pass real application tests.
+
+The Windows builder loops through AutoCAD 2014–2027 and Revit 2021–2027, skipping years that are not installed. It fails on missing API assemblies. For the updates whose .NET generation differs within one product year, choose the matching runtime explicitly:
+
+    .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2026Runtime net8 -Revit2025Runtime net8 -Revit2026Runtime net8
+
+Use net10 for AutoCAD 2026 Update 1.2+ and Revit 2025.5/2026.5+. The default values for these ambiguous updates are intentionally not guessed; the build script requires the version-specific option when those years are installed.
+
 
 ### Standalone FreeCAD
 
