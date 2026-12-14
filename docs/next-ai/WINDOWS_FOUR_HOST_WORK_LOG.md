@@ -61,9 +61,28 @@ The shared AutoCAD/Revit workspace deliberately rejects openings and multi-store
 - FreeCAD: embedded Python API with FreeCAD, FreeCADGui, Draft and Arch modules; the standalone NextAI Workbench is its native UI surface.
 - BIMCraft: the pinned upstream includes the Rust command engine and local MCP server. The agent API connection is bimcraft-cli mcp --connect to the currently open desktop project, protected by BIMCraft's local bridge token.
 
+## Structured model output and native command-discipline hardening
+
+The current branch now uses the pinned llama.cpp server's JSON-Schema-constrained response format:
+- The FreeCAD/NextCAD provider and its model smoke request require a bounded {message, plan} response with typed plan entries.
+- The AutoCAD/Revit WPF conversation requests a {message, brief_updates, floor_plan} structure before it validates or previews a plan.
+- The BIMCraft model smoke prompt and native Assistant knowledge installer now require separate live command discovery for wall, floor, room, door, window, stair and roof, exact use of the returned parameter names, one native command per operation, and correction of schema errors before retrying.
+- The BIMCraft smoke test remains a non-mutating dry run against the static native command catalogue; it does not prove that the installed BIMCraft app performed a real model change.
+
+These are interface and prompt safeguards. The earlier real-model inference acceptance run exposed malformed CAD JSON and invalid BIMCraft tool parameters. **The stricter schema and discovery changes have not yet passed a new real-model inference run.** They must be re-run against the packaged model before claiming that tool calling is solved.
+
 ## Verification status — source tests are not host acceptance
 
-The last green baseline NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c** before the expanded year matrix. The expanded year-compatibility baseline passed CI run 49285313088 on commit 34183e98b61f5e71b8af4a02ba1f92ff2ecde34a with 69 source tests and a successful Windows WPF build. The AutoCAD 2025.1.4 .NET 10 update selector is a new change in this revision and needs its own CI result:
+The last green baseline NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c** before the expanded year matrix. The expanded-year compatibility and model-interface hardening passed the latest NextAI-specific workflow **49288209054** on commit **e3db48090b6aa0bac3e6277918e8798ce49b3b1f**:
+- **74 source-contract tests passed**.
+- The Python agent, standalone FreeCAD workbench, BIMCraft MCP client, BIMCraft knowledge installer, CAD/BIM model smoke clients and Autodesk packager compiled.
+- Host version matrix, host registry and Autodesk/.NET project XML validation passed.
+- Shared WPF workspace builds passed for **net48, net8.0-windows and net10.0-windows**, each with **0 warnings and 0 errors**.
+- The Windows PowerShell Autodesk builder parsed successfully.
+
+Workflow: https://github.com/28royalpapi/Next3D/actions/runs/49288209054
+
+This is source-contract and shared-workspace validation. It does not compile the Autodesk host adapters against SDK DLLs installed with the user’s actual AutoCAD or Revit versions, nor launch the four native Windows apps.
 - **51 unit/source-contract tests passed**.
 - Python agent, standalone FreeCAD workbench, BIMCraft MCP client and packaging helper compiled.
 - Host matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.
