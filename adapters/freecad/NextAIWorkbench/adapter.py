@@ -11,6 +11,7 @@ from urllib.error import URLError
 HERE = Path(__file__).resolve().parent
 CORE_PATHS = [
     Path(os.environ.get("NEXTAI_HOME", "")) / "adapters" / "universal-host",
+    HERE / "universal-host",
     HERE.parents[1] / "universal-host",
 ]
 for candidate in CORE_PATHS:
