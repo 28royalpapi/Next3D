@@ -100,6 +100,15 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
 
 
 class BIMCraftMCPContractTests(unittest.TestCase):
+    def test_real_model_smoke_requires_per_command_discovery_and_checklist(self):
+        source = (ROOT / "scripts/smoke_nextbim_model.py").read_text(encoding="utf-8")
+        for command in ("wall", "floor", "room", "door", "window", "stair", "roof"):
+            self.assertIn("filter", source)
+            self.assertIn(command, source)
+        self.assertIn("Never set type='floor' or type='door' on a wall command", source)
+        self.assertIn('default=18', source)
+        self.assertIn("todo_write checklist", source)
+
     def test_extracts_only_live_command_catalogue_entries(self):
         payload = {
             "commands": [
