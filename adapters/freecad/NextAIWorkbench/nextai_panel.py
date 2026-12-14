@@ -1,6 +1,8 @@
 """Dockable standalone FreeCAD workspace that reuses the reviewed NextAI agent."""
 from __future__ import annotations
 
+import sys
+
 
 def show_panel():
     import FreeCADGui as Gui
@@ -13,6 +15,18 @@ def show_panel():
             from PySide import QtCore, QtGui as QtWidgets
 
     main_window = Gui.getMainWindow()
+    if sys.version_info < (3, 10):
+        QtWidgets.QMessageBox.warning(
+            main_window,
+            "NextAI — FreeCAD runtime not supported",
+            "This FreeCAD installation embeds Python "
+            + ".".join(str(part) for part in sys.version_info[:3])
+            + ". The shared NextAI engineering agent requires Python 3.10 or later. "
+              "Install a compatible FreeCAD build (or a separately packaged legacy NextAI adapter). "
+              "No model changes have been made."
+        )
+        return None
+
     object_name = "NextAIWorkspaceDock"
     for dock in main_window.findChildren(QtWidgets.QDockWidget):
         if dock.objectName() == object_name:
