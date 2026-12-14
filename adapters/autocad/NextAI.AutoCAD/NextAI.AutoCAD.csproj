@@ -3,7 +3,6 @@
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>
-    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2026'">net10</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
     <TargetFramework Condition="'$(AutoCADYear)' &gt;= '2014' and '$(AutoCADYear)' &lt;= '2024' and '$(AutoCADRuntime)' == 'net48'">net48</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
@@ -19,6 +18,9 @@
     <RootNamespace>NextAI.AutoCAD</RootNamespace>
     <AutoCADInstallDir Condition="'$(AutoCADInstallDir)' == ''">C:\Program Files\Autodesk\AutoCAD $(AutoCADYear)</AutoCADInstallDir>
   </PropertyGroup>
+  <Target Name="ValidateNextAIRuntimeSelection" BeforeTargets="PrepareForBuild" Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == ''">
+    <Error Text="AutoCAD 2026 requires -p:AutoCADRuntime=net8 through Update 1.1 or net10 from Update 1.2 onward. Select the installed update's runtime explicitly." />
+  </Target>
   <ItemGroup>
     <Reference Include="AcCoreMgd"><HintPath>$(AutoCADInstallDir)\AcCoreMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcDbMgd"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
