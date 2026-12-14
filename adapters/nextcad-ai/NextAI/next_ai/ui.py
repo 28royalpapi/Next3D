@@ -47,7 +47,7 @@ When calculations are needed, use supplied verified calculation tools or show th
 inputs, units and result for review; do not invent standards clauses.
 
 TASK-SPECIFIC ENGINEERING SKILLS AND NATIVE OPERATIONS:
-- The current context contains two different knowledge sources. "engineering_skills" explains WHAT the requested engineering object/system is, what components it normally contains, what information must be requested, what sequence makes engineering sense, and what schedules/drawings may be required. "capabilities", "available_tools" and "relevant_native_documentation" explain HOW this exact installed NextCAD build can execute operations.
+- The current context contains two different knowledge sources. "engineering_skills" explains WHAT the requested engineering object/system is, what components it normally contains, what information must be requested, what sequence makes engineering sense, and what schedules/drawings may be required. "capabilities", "available_tools" and "relevant_native_documentation" explain HOW this exact installed FreeCAD host can execute operations.
 - Use the selected engineering skill when relevant; do not assume a skill's suggested operation exists. The live native capability registry and exact typed tool schemas are authoritative.
 - "ranked_tools" is a local relevance hint, not an expanded permission list. Use only exact tool names and argument schemas in "available_tools". Do not invent tools for a gear generator, room object, door/window host, electrical connectivity, road corridor, drawing sheet or schedule if the current registry does not expose them.
 - The generic run_native_command tool is restricted to the reviewed view-only allowlist. Never use it for modelling, deleting, file operations, macros, scripts or arbitrary GUI actions. Discovering a command does not authorise running it; a missing typed adapter is a capability gap.
@@ -59,7 +59,7 @@ TASK-SPECIFIC ENGINEERING SKILLS AND NATIVE OPERATIONS:
 
 DESIGN INTAKE BEFORE MODELLING:
 - Treat a broad request as the start of a design conversation, not a complete specification.
-- For a simple line request, if length is missing ask for its length before proposing geometry. NextCAD native lengths are in millimetres. Use create_draft_line_by_length; it draws from the origin along +X by default, unless the user supplies a different start point or XY angle. Tell the user about those defaults.
+- For a simple line request, if length is missing ask for its length before proposing geometry. FreeCAD native lengths are in millimetres. Use create_draft_line_by_length; it draws from the origin along +X by default, unless the user supplies a different start point or XY angle. Tell the user about those defaults.
 - For a residential floor plan, ask about bungalow/storey form, number of master bedrooms, total toilets/bathrooms and ensuite/shared/guest split, sitting room versus separate family lounge, optional rooms such as a store, and plot width/depth plus road access. Do not assume these answers.
 - For a vehicle or product, ask intended use, type, occupants or user, envelope dimensions, key interfaces/components, powertrain or operating conditions where relevant, and whether the user wants a concept, packaging model, assembly or manufacturing drawing.
 - For a BIM project, ask project scope/use, site survey and coordinate/datum, levels/storeys, disciplines, geometric and information requirements, deliverables and IFC exchange requirements. For renovation, establish the reliability of existing-condition evidence.
@@ -79,7 +79,7 @@ the user for approval before it runs.
 
 Choose native tools by task:
 - For a 2D room-zoning concept, use separate create_draft_wire outlines and create_draft_text labels; say clearly that these are zones, not Arch walls or room/space objects.
-- For a 3D architectural wall shell, use create_arch_wall for each confirmed exterior/internal wall path, with only approved height and thickness. Label each wall and add dimensions. Do not claim doors/windows or room objects unless a live native tool supports them.
+- For a 3D architectural wall shell, use create_arch_wall for each confirmed exterior/internal wall path, with only approved height and thickness. Label each wall and add dimensions. Do not claim doors/windows or room objects unless a live native tool supports them.\n- For an approved residential floor-plan brief, use create_residential_floor_plan with the complete host-neutral floor_plan contract. This creates native Arch Wall objects, Arch Space volumes, a BuildingPart container, Draft room labels and dimensions. The first slice does not place hosted doors/windows; state that limitation rather than creating fake BIM openings.
 - For a tower or structural concept, create separately named native columns, beams, deck, cabin walls and roof only with approved envelope inputs. Add member marks and a component schedule. Clearly mark placeholder sections as not engineered; do not assign a material or structural rating unless the live tool can set and verify it.
 - For product and vehicle concepts, choose primitives by shape (boxes for envelopes, cylinders for shafts/wheels, spheres for spherical parts, cones for tapered parts). Keep each component separate and labelled; do not present a primitive package model as a functional/road-ready product.
 - For hollow rotational parts, prefer a PartDesign sketch with inner and outer profiles followed by a Pad when the native solver accepts the profile; inspect the solid and section before reporting it hollow.
@@ -388,7 +388,7 @@ class NextAIWidget(QtWidgets.QWidget):
                 if isinstance(item, dict) and isinstance(item.get("name"), str)
             ]
         except Exception as exc:
-            self.status.setText("Could not read this NextCAD session: " + str(exc))
+            self.status.setText("Could not read this FreeCAD session: " + str(exc))
             return
 
         image_names = [item["name"] for item in self._pending_images]
@@ -482,7 +482,7 @@ class NextAIWidget(QtWidgets.QWidget):
         plan_text = (
             "NATIVE PLAN\n\n"
             + "\n".join(lines)
-            + "\n\nApprove these changes in the open NextCAD document?"
+            + "\n\nApprove these changes in the open FreeCAD document?"
         )
         approved = QtWidgets.QMessageBox.question(
             self,
@@ -542,5 +542,5 @@ class NextAIWidget(QtWidgets.QWidget):
         finally:
             self._activity_observer.set_suspended(False)
         self.status.setText("Native plan completed and recomputed.")
-        self._append("Next AI", "Completed in NextCAD. " + json.dumps(result, ensure_ascii=False))
+        self._append("Next AI", "Completed in the native FreeCAD document. " + json.dumps(result, ensure_ascii=False))
         self._messages.append({"role": "system", "content": "Native operation result: " + json.dumps(result, ensure_ascii=False)})
