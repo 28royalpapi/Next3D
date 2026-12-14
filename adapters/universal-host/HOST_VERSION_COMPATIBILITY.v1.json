@@ -18,11 +18,6 @@
           "tier": "legacy_adapter_required",
           "current_shared_adapter": "not_compatible"
         },
-        "2020": {
-          "target": "net47",
-          "tier": "legacy_adapter_required",
-          "current_shared_adapter": "not_compatible"
-        },
         "2025": {
           "target": "net8",
           "tier": "current_managed_runtime"
@@ -41,8 +36,13 @@
           "tier": "legacy_adapter_required",
           "current_shared_adapter": "not_compatible"
         },
-        "2017-2019": {
+        "2017-2018": {
           "target": "net46",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2019-2020": {
+          "target": "net47",
           "tier": "legacy_adapter_required",
           "current_shared_adapter": "not_compatible"
         },

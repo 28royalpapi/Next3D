@@ -26,6 +26,13 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("new Canvas", control)
         self.assertIn("Visibility.Collapsed", control)
 
+    def test_revit_dockable_pane_opens_automatically_after_startup(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        self.assertIn("application.Idling += ShowNextAIOnFirstIdle", source)
+        self.assertIn("GetDockablePane(new DockablePaneId(PaneGuid)).Show()", source)
+        self.assertIn("application.Idling -= ShowNextAIOnFirstIdle", source)
+        self.assertIn("NextAI could not auto-open", source)
+
     def test_autocad_executes_approved_plan_in_native_command_and_transaction(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
         builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")

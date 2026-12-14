@@ -19,7 +19,7 @@ class AutoCADVersionTests(unittest.TestCase):
 
     def test_2014_to_2020_targets_are_known_but_current_adapter_is_incompatible(self):
         expected = {2014: "net40", 2015: "net45", 2016: "net45",
-                    2017: "net46", 2018: "net46", 2019: "net46", 2020: "net47"}
+                    2017: "net46", 2018: "net46", 2019: "net47", 2020: "net47"}
         for year, runtime in expected.items():
             with self.subTest(year=year):
                 result = resolve_autocad(str(year))

@@ -114,11 +114,11 @@
         "requested_range": "AutoCAD 2014–2027",
         "runtime_mapping": {
           "2014": ".NET Framework 4.0",
-          "2020": ".NET Framework 4.7",
           "2025": ".NET 8",
           "2027": ".NET 10",
           "2015–2016": ".NET Framework 4.5",
-          "2017–2019": ".NET Framework 4.6",
+          "2017–2018": ".NET Framework 4.6",
+          "2019–2020": ".NET Framework 4.7",
           "2021–2024": ".NET Framework 4.8",
           "2026_through_Update_1.1": ".NET 8",
           "2026_Update_1.2_plus": ".NET 10"
@@ -174,8 +174,8 @@
         "byline": "Designed by Yakub Mohammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
-        "native_container": "Revit registered WPF DockablePane on the right, opened from the NextAI ribbon launcher; model writes are dispatched through ExternalEvent."
+        "behaviour": "Auto-open a persistent native right-side docked panel at Revit startup; keep the model viewport and ribbon available.",
+        "native_container": "Revit registered WPF DockablePane on the right; auto-show once Revit is idle after startup, retain the ribbon launcher as fallback, and dispatch model writes through ExternalEvent."
       },
       "version_support": {
         "family": "BIM",
@@ -243,8 +243,8 @@
         "byline": "Designed by Yakub Mohammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
-        "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; show when the NextAI workbench is activated and keep the model viewport visible."
+        "behaviour": "Auto-open a persistent native Qt dock when the enabled workbench is loaded at FreeCAD GUI startup; retain the model viewport.",
+        "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; startup QTimer opens it after GUI initialization, without creating a separate window."
       },
       "version_support": {
         "family": "CAD",
@@ -304,13 +304,13 @@
         "byline": "Designed by Yakub Mohammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
-        "native_container": "Reuse BIMCraft's existing Rust Assistant palette, label it NextAI and constrain its content to approximately 360 px; do not add a second panel."
+        "behaviour": "Auto-open NextAI as the active tab in the existing Assistant/Project Browser dock stack at BIMCraft startup; preserve the Properties and Project Browser palettes.",
+        "native_container": "Reuse BIMCraft's Rust Assistant palette, make NextAI the active tab in the right-side Browser stack on startup, label it NextAI and constrain content to approximately 360 px; do not add a second panel."
       },
       "version_support": {
         "family": "BIM",
         "requested_range": "BIMCraft builds whose live MCP bridge meets the required protocol and capabilities",
-        "runtime_mapping": "Rust desktop process and negotiated MCP protocol; version is not selected by a .NET target framework.",
+        "runtime_mapping": "Rust desktop process and live MCP-probed negotiated protocol; no version-specific .NET runtime target.",
         "native_api": "BIMCraft native Rust command engine via local MCP bridge; inspect_model, list_commands, query_elements and script/execute surface.",
         "required_probes": [
           "MCP serverInfo version >= 0.12.0",

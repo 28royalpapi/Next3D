@@ -35,6 +35,12 @@ class HostIdentityTests(unittest.TestCase):
             self.assertIn("native_api", item["version_support"])
             self.assertIn("acceptance_status", item["version_support"])
 
+    def test_freecad_workbench_auto_opens_the_compact_native_panel_at_gui_startup(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
+        self.assertIn("QTimer.singleShot(0, _show_nextai_on_startup)", source)
+        self.assertIn("from nextai_panel import show_panel", source)
+        self.assertIn("show_panel()", source)
+
     def test_each_target_has_a_native_identity_and_version(self):
         for host_id, product, adapter in (
             ("autocad", "AutoCAD", "autocad-managed-dotnet"),

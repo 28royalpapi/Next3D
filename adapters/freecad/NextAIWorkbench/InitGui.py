@@ -48,3 +48,28 @@ class NextAIWorkbench:
 
 
 Gui.addWorkbench(NextAIWorkbench())
+
+def _show_nextai_on_startup():
+    """Open the dock after FreeCAD has created its main window and dock areas."""
+    try:
+        from nextai_panel import show_panel
+        show_panel()
+    except Exception as exc:
+        try:
+            import FreeCAD
+            FreeCAD.Console.PrintWarning("NextAI startup panel could not open: %s\\n" % exc)
+        except Exception:
+            pass
+
+
+# FreeCAD executes InitGui.py for enabled GUI workbenches during startup.
+# Defer dock creation until its main window and Qt dock areas are ready.
+try:
+    from PySide import QtCore
+except ImportError:
+    try:
+        from PySide2 import QtCore
+    except ImportError:
+        from PySide6 import QtCore
+
+QtCore.QTimer.singleShot(0, _show_nextai_on_startup)

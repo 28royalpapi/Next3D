@@ -9,6 +9,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Events;
 using NextAI.DotNetWorkspace;
 
 namespace NextAI.Revit;
@@ -19,6 +20,8 @@ public sealed class NextAIApplication : IExternalApplication
     private static NextAIPage? _page;
     private static NextAIEventHandler? _handler;
     private static ExternalEvent? _externalEvent;
+    private static UIControlledApplication? _startupApplication;
+    private static int _startupPaneAttempts;
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -28,12 +31,40 @@ public sealed class NextAIApplication : IExternalApplication
         _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
         application.RegisterDockablePane(new DockablePaneId(PaneGuid), "NextAI", new NextAIPaneProvider(_page));
         AddRibbonLauncher(application);
+
+        // DockablePane.Show is deferred until Revit begins idling after the UI has loaded.
+        // Keep the ribbon button as a fallback if Revit temporarily rejects startup docking.
+        _startupApplication = application;
+        _startupPaneAttempts = 0;
+        application.Idling += ShowNextAIOnFirstIdle;
         application.ControlledApplication.ApplicationInitialized += async (_, _) =>
         {
             try { await BrokerRegistration.RegisterAsync(application.ControlledApplication.VersionNumber); }
             catch { /* Revit startup must remain usable when the optional local broker is absent. */ }
         };
         return Result.Succeeded;
+    }
+
+    private static void ShowNextAIOnFirstIdle(object? sender, IdlingEventArgs args)
+    {
+        var application = _startupApplication;
+        if (application is null) return;
+
+        try
+        {
+            application.GetDockablePane(new DockablePaneId(PaneGuid)).Show();
+            application.Idling -= ShowNextAIOnFirstIdle;
+            _page?.ReportProgress("NextAI is open and ready in Revit.");
+        }
+        catch (Exception ex)
+        {
+            _startupPaneAttempts++;
+            if (_startupPaneAttempts >= 5)
+            {
+                application.Idling -= ShowNextAIOnFirstIdle;
+                _page?.ReportProgress("NextAI could not auto-open. Use the NextAI ribbon button. " + ex.Message);
+            }
+        }
     }
 
     private static void AddRibbonLauncher(UIControlledApplication application)
@@ -54,6 +85,10 @@ public sealed class NextAIApplication : IExternalApplication
 
     public Result OnShutdown(UIControlledApplication application)
     {
+        if (_startupApplication is not null)
+            _startupApplication.Idling -= ShowNextAIOnFirstIdle;
+        _startupApplication = null;
+        _startupPaneAttempts = 0;
         _externalEvent?.Dispose();
         _externalEvent = null;
         _handler = null;

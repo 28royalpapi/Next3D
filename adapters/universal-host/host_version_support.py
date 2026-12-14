@@ -61,7 +61,7 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
         2016: "net45",
         2017: "net46",
         2018: "net46",
-        2019: "net46",
+        2019: "net47",
         2020: "net47",
     }
     if year < 2014:
