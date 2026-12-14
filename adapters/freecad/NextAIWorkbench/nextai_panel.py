@@ -1,14 +1,17 @@
-"""Small dockable NextAI workspace for standalone FreeCAD."""
+"""Dockable standalone FreeCAD workspace that reuses the reviewed NextAI agent."""
 from __future__ import annotations
+
 
 def show_panel():
     import FreeCADGui as Gui
     try:
-        from PySide6 import QtWidgets
+        from PySide6 import QtCore, QtWidgets
     except ImportError:
-        from PySide import QtGui as QtWidgets
+        try:
+            from PySide2 import QtCore, QtWidgets
+        except ImportError:
+            from PySide import QtCore, QtGui as QtWidgets
 
-    from adapter import register_with_broker, inspect_document, create_box
     main_window = Gui.getMainWindow()
     object_name = "NextAIWorkspaceDock"
     for dock in main_window.findChildren(QtWidgets.QDockWidget):
@@ -19,54 +22,27 @@ def show_panel():
 
     dock = QtWidgets.QDockWidget("NextAI Engineering Workspace", main_window)
     dock.setObjectName(object_name)
-    content = QtWidgets.QWidget(dock)
-    layout = QtWidgets.QVBoxLayout(content)
-    status = QtWidgets.QLabel("Detected host: FreeCAD")
-    status.setWordWrap(True)
-    layout.addWidget(status)
-
-    connect = QtWidgets.QPushButton("Connect to local NextAI")
-    inspect = QtWidgets.QPushButton("Inspect active document")
-    create = QtWidgets.QPushButton("Create 500 × 300 × 300 mm test box")
-    layout.addWidget(connect)
-    layout.addWidget(inspect)
-    layout.addWidget(create)
-    layout.addStretch(1)
-    dock.setWidget(content)
-    main_window.addDockWidget(2, dock)
-
-    def on_connect():
-        try:
-            result = register_with_broker()
-            status.setText("Connected: " + result["session"]["host"]["product_name"] +
-                           " " + result["session"]["host"]["application_version"])
-        except Exception as exc:
-            status.setText("Local NextAI connection unavailable: " + str(exc))
-
-    def on_inspect():
-        try:
-            result = inspect_document()
-            status.setText("Document inspection complete: " + str(result.get("document")))
-        except Exception as exc:
-            status.setText("Inspection failed: " + str(exc))
-
-    def on_create():
-        answer = QtWidgets.QMessageBox.question(
-            content, "Confirm native change",
-            "Create a parametric 500 × 300 × 300 mm box in the active FreeCAD document?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+    dock.setMinimumWidth(420)
+    dock.setMinimumHeight(420)
+    try:
+        from next_ai.ui import NextAIWidget
+        workspace = NextAIWidget(dock)
+        dock.setWidget(workspace)
+    except Exception as exc:
+        # Keep the host application usable if the optional model package is not
+        # installed or the local model cannot be loaded.
+        content = QtWidgets.QWidget(dock)
+        layout = QtWidgets.QVBoxLayout(content)
+        status = QtWidgets.QLabel(
+            "NextAI's shared FreeCAD agent package is not installed or could not load.\n\n"
+            "Install the NextAI FreeCAD workbench package and check that the local "
+            "NextAI model runtime is available on 127.0.0.1:8001.\n\n"
+            + str(exc)
         )
-        if answer != QtWidgets.QMessageBox.Yes:
-            return
-        try:
-            result = create_box(500, 300, 300)
-            status.setText("Created " + result["object_name"] +
-                           "; volume = " + str(round(result["volume_mm3"], 2)) + " mm³")
-        except Exception as exc:
-            status.setText("Creation failed: " + str(exc))
+        status.setWordWrap(True)
+        layout.addWidget(status)
+        dock.setWidget(content)
 
-    connect.clicked.connect(on_connect)
-    inspect.clicked.connect(on_inspect)
-    create.clicked.connect(on_create)
+    main_window.addDockWidget(QtCore.Qt.RightDockWidgetArea, dock)
     dock.show()
     return dock
