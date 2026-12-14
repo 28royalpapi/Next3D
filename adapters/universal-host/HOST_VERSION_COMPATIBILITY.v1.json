@@ -13,16 +13,39 @@
       "source_range": "2014-2027",
       "api": "AutoCAD Managed .NET API",
       "runtime": {
-        "2014-2024": {"target": "net48", "tier": "legacy_framework_candidate"},
-        "2025": {"before_update_1.4": "net8", "update_1.4_plus": "net10", "tier": "update_level_required"},
-        "2026": {"through_update_1.1": "net8", "from_update_1.2": "net10", "tier": "update_level_required"},
-        "2027": {"target": "net10"}
+        "2025": {
+          "before_update_1.4": "net8",
+          "update_1.4_plus": "net10",
+          "tier": "update_level_required"
+        },
+        "2026": {
+          "through_update_1.1": "net8",
+          "from_update_1.2": "net10",
+          "tier": "update_level_required"
+        },
+        "2027": {
+          "target": "net10"
+        },
+        "2014-2024": {
+          "target": "net48",
+          "tier": "legacy_framework_candidate"
+        }
       },
       "release_series": {
-        "2014": "R19.1", "2015": "R20.0", "2016": "R20.1", "2017": "R21.0",
-        "2018": "R22.0", "2019": "R23.0", "2020": "R23.1", "2021": "R24.0",
-        "2022": "R24.1", "2023": "R24.2", "2024": "R24.3", "2025": "R25.0",
-        "2026": "R25.1", "2027": "R26.0"
+        "2014": "R19.1",
+        "2015": "R20.0",
+        "2016": "R20.1",
+        "2017": "R21.0",
+        "2018": "R22.0",
+        "2019": "R23.0",
+        "2020": "R23.1",
+        "2021": "R24.0",
+        "2022": "R24.1",
+        "2023": "R24.2",
+        "2024": "R24.3",
+        "2025": "R25.0",
+        "2026": "R25.1",
+        "2027": "R26.0"
       },
       "before_2014": "Separate legacy ARX/LISP bridge required.",
       "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml"
@@ -32,17 +55,27 @@
       "source_range": "2021-2027",
       "api": "Revit .NET API",
       "runtime": {
-        "2021-2024": {"target": "net48"},
-        "2025": {"before_update_5.5": "net8", "update_5.5_plus": "net10"},
-        "2026": {"before_update_6.5": "net8", "update_6.5_plus": "net10"},
-        "2027": {"target": "net10"}
+        "2025": {
+          "before_update_5.5": "net8",
+          "update_5.5_plus": "net10"
+        },
+        "2026": {
+          "before_update_6.5": "net8",
+          "update_6.5_plus": "net10"
+        },
+        "2027": {
+          "target": "net10"
+        },
+        "2021-2024": {
+          "target": "net48"
+        }
       },
       "before_2021": "Separate API/unit compatibility shim required.",
       "native_package": "Version-specific Revit .addin manifest"
     },
     "freecad": {
       "family": "CAD",
-      "source_range": "0.21.x, 1.0.x, 1.1.x, 26.3+",
+      "source_range": "0.21.x, 1.0.x, 1.1.x, 26.3.x",
       "api": "Embedded FreeCAD Python, Qt/PySide, Draft and Arch APIs",
       "minimum_python": "3.10",
       "tier": "feature_probed_python_addon",
@@ -53,7 +86,8 @@
         "Arch wall/space entry points available before BIM floor-plan tools",
         "Draft labels/dimensions available before annotation tools"
       ],
-      "before_0.21": "Separate legacy Python/UI port required."
+      "before_0.21": "Separate legacy Python/UI port required.",
+      "note": "Only the FreeCAD 26.3 product family is currently listed; a later product-year major version must be added after Python and native API probes."
     },
     "bimcraft": {
       "family": "BIM",
