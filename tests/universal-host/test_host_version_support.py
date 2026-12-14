@@ -62,6 +62,8 @@ class FreeCADVersionTests(unittest.TestCase):
             resolve_freecad("0.21.2", "3.8.10")
         with self.assertRaises(HostVersionError):
             resolve_freecad("0.20.2", "3.8.10")
+        with self.assertRaises(HostVersionError):
+            resolve_freecad("27.0", "3.12.0")
 
 
 class BIMCraftVersionAndMCPTests(unittest.TestCase):
