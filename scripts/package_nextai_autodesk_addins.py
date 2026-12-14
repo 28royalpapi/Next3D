@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Package compiled NextAI AutoCAD and Revit add-ins using Autodesk native manifests.
-
-Autodesk proprietary API assemblies and the NextAI model runtime are not redistributed.
-"""
+"""Package compiled NextAI AutoCAD and Revit add-ins in Autodesk-native formats."""
 from __future__ import annotations
 
 import argparse
@@ -11,9 +8,25 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 
-AUTOCAD_SERIES = {"2025": "R25.0", "2026": "R25.1", "2027": "R26.0"}
-AUTOCAD_RUNTIMES = {"2025": {"net8", "net10"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
-REVIT_RUNTIMES = {"2025": {"net8", "net10"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
+AUTOCAD_SERIES = {
+    "2014": "R19.1", "2015": "R20.0", "2016": "R20.1", "2017": "R21.0",
+    "2018": "R22.0", "2019": "R23.0", "2020": "R23.1", "2021": "R24.0",
+    "2022": "R24.1", "2023": "R24.2", "2024": "R24.3", "2025": "R25.0",
+    "2026": "R25.1", "2027": "R26.0",
+}
+AUTOCAD_RUNTIMES = {str(year): {"net48"} for year in range(2014, 2025)}
+AUTOCAD_RUNTIMES.update({
+    "2025": {"net8"},
+    "2026": {"net8", "net10"},
+    "2027": {"net10"},
+})
+REVIT_RUNTIMES = {str(year): {"net48"} for year in range(2021, 2025)}
+REVIT_RUNTIMES.update({
+    "2025": {"net8", "net10"},
+    "2026": {"net8", "net10"},
+    "2027": {"net10"},
+})
+ALL_RUNTIMES = {"net48", "net8", "net10"}
 APP_BUNDLE_PRODUCT = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A101}"
 APP_BUNDLE_UPGRADE = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A102}"
 REVIT_ADDIN_ID = "84E64F74-0D20-4F48-9316-9A6DB6B9C2D1"
@@ -34,6 +47,8 @@ def copy_managed_output(assembly: Path, target_dir: Path) -> Path:
 
 
 def build_autocad_bundle(assembly: Path, destination: Path, year: str, runtime: str) -> Path:
+    if year not in AUTOCAD_SERIES or runtime not in AUTOCAD_RUNTIMES.get(year, set()):
+        raise ValueError(f"Unsupported AutoCAD target: {year}/{runtime}")
     bundle = destination / "AutoCAD" / year / runtime / "NextAI.bundle"
     content_dir = bundle / "Contents" / "Windows" / year / runtime
     dll = copy_managed_output(assembly, content_dir)
@@ -60,7 +75,7 @@ def build_autocad_bundle(assembly: Path, destination: Path, year: str, runtime: 
     })
     entry = ET.SubElement(components, "ComponentEntry", {
         "AppName": "NextAI",
-        "AppDescription": "Local NextAI engineering workspace for AutoCAD.",
+        "AppDescription": f"Local NextAI engineering workspace for AutoCAD {year}.",
         "ModuleName": module_name,
         "LoadReasons": "LoadOnCommandInvocation",
     })
@@ -82,26 +97,26 @@ def build_autocad_bundle(assembly: Path, destination: Path, year: str, runtime: 
 
 
 def build_revit_addin(assembly: Path, destination: Path, year: str, runtime: str) -> Path:
+    if runtime not in REVIT_RUNTIMES.get(year, set()):
+        raise ValueError(f"Unsupported Revit target: {year}/{runtime}")
     addins_root = destination / "Revit" / year / runtime / "Addins"
     install_dir = addins_root / f"NextAI-{runtime}"
     dll = copy_managed_output(assembly, install_dir)
     root = ET.Element("RevitAddIns")
     addin = ET.SubElement(root, "AddIn", {"Type": "Application"})
-    fields = (
+    for tag, value in (
         ("Name", "NextAI"),
         ("Assembly", str(dll)),
         ("AddInId", REVIT_ADDIN_ID),
         ("FullClassName", "NextAI.Revit.NextAIApplication"),
         ("VendorId", "N3DX"),
         ("VendorDescription", "Next3D local engineering AI workspace"),
-    )
-    for tag, value in fields:
+    ):
         ET.SubElement(addin, tag).text = value
     ET.indent(root, space="  ")
     manifest = addins_root / f"NextAI-{runtime}.addin"
     manifest.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(root).write(manifest, encoding="utf-8", xml_declaration=True)
-
     parsed = ET.parse(manifest).getroot()
     assembly_path = parsed.findtext("./AddIn/Assembly")
     if not assembly_path or not Path(assembly_path).is_file():
@@ -110,12 +125,13 @@ def build_revit_addin(assembly: Path, destination: Path, year: str, runtime: str
 
 
 def install_autocad_bundle(bundle: Path, year: str, runtime: str) -> Path:
+    if runtime not in AUTOCAD_RUNTIMES.get(year, set()):
+        raise ValueError(f"Unsupported AutoCAD target: {year}/{runtime}")
     import os
     appdata = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
     plugins = appdata / "Autodesk" / "ApplicationPlugins"
     target = plugins / f"NextAI-{year}-{runtime}.bundle"
     plugins.mkdir(parents=True, exist_ok=True)
-    # Do not leave a second NextAI bundle for the same AutoCAD release/runtime host.
     for sibling in plugins.glob(f"NextAI-{year}-*.bundle"):
         if sibling != target and sibling.is_dir():
             shutil.rmtree(sibling)
@@ -128,6 +144,8 @@ def install_autocad_bundle(bundle: Path, year: str, runtime: str) -> Path:
 def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
     if sys.platform != "win32":
         raise OSError("Direct Autodesk add-in installation is supported only on Windows.")
+    if runtime not in REVIT_RUNTIMES.get(year, set()):
+        raise ValueError(f"Unsupported Revit target: {year}/{runtime}")
     import os
     appdata = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
     target = appdata / "Autodesk" / "Revit" / "Addins" / year
@@ -136,8 +154,7 @@ def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
     source_dir = addins_root / f"NextAI-{runtime}"
     if not source_manifest.is_file() or not source_dir.is_dir():
         raise FileNotFoundError("The Revit add-in package is incomplete.")
-    # Only the chosen .NET runtime variant should be registered in this Revit year folder.
-    for other_runtime in {"net8", "net10"} - {runtime}:
+    for other_runtime in ALL_RUNTIMES - {runtime}:
         stale_manifest = target / f"NextAI-{other_runtime}.addin"
         stale_dir = target / f"NextAI-{other_runtime}"
         if stale_manifest.exists():
@@ -157,14 +174,15 @@ def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True, choices=("autocad", "revit"))
-    parser.add_argument("--year", required=True, choices=("2025", "2026", "2027"))
-    parser.add_argument("--runtime", required=True, choices=("net8", "net10"))
+    years = sorted(set(AUTOCAD_RUNTIMES) | set(REVIT_RUNTIMES))
+    parser.add_argument("--year", required=True, choices=years)
+    parser.add_argument("--runtime", required=True, choices=sorted(ALL_RUNTIMES))
     parser.add_argument("--assembly", required=True, type=Path)
     parser.add_argument("--destination-root", required=True, type=Path)
     parser.add_argument("--install", action="store_true")
     args = parser.parse_args(argv)
     matrix = AUTOCAD_RUNTIMES if args.host == "autocad" else REVIT_RUNTIMES
-    if args.runtime not in matrix[args.year]:
+    if args.runtime not in matrix.get(args.year, set()):
         parser.error(f"{args.host} {args.year} does not support runtime {args.runtime} in this package matrix.")
     return args
 
