@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-deep-training
+      - nextai-kaggle-resume-fix
     paths:
       - ".github/workflows/nextai-kaggle-output-recovery-audit.yml"
 
@@ -22,7 +23,7 @@ jobs:
       - name: Check out the exact NextAI resume notebook
         uses: actions/checkout@v4
         with:
-          ref: nextai-deep-training
+          ref: ${{ github.ref_name }}
       - name: Install Kaggle CLI
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
@@ -106,6 +107,22 @@ jobs:
             exit 1
           fi
           echo "NEXTAI_PRIVATE_RESUME_DATASET_READY=$DATASET"
+          echo "===== VERIFY PUBLISHED CHECKPOINT FILES ====="
+          files="$(kaggle datasets files "$DATASET" -v)"
+          echo "$files"
+          for required in \
+            "nextai-resume-checkpoint-2300/checkpoint-2300/adapter_model.safetensors" \
+            "nextai-resume-checkpoint-2300/checkpoint-2300/optimizer.pt" \
+            "nextai-resume-checkpoint-2300/checkpoint-2300/scheduler.pt" \
+            "nextai-resume-checkpoint-2300/checkpoint-2300/rng_state.pth" \
+            "nextai-resume-checkpoint-2300/checkpoint-2300/trainer_state.json" \
+            "training_config.json"; do
+            if ! echo "$files" | grep -Fq "$required"; then
+              echo "RESUME_DATASET_FILE_MISSING=$required"
+              exit 1
+            fi
+          done
+          echo "NEXTAI_PUBLISHED_CHECKPOINT_TREE_VERIFIED=PASS"
       - name: Attach the private checkpoint and submit a 10-hour Kaggle GPU session
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
