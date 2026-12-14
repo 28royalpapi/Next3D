@@ -1,14 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2026'">net10</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
-    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net10</AutoCADRuntime>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' &gt;= '2014' and '$(AutoCADYear)' &lt;= '2024' and '$(AutoCADRuntime)' == 'net48'">net48</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <LangVersion>12.0</LangVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -22,5 +24,7 @@
     <Reference Include="AcDbMgd"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcMgd"><HintPath>$(AutoCADInstallDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 </Project>
