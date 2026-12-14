@@ -82,6 +82,32 @@ class AutodeskPackagingTests(unittest.TestCase):
 
 
 class NativeWorkspaceLaunchTests(unittest.TestCase):
+    def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('type = "json_schema"', source)
+        self.assertIn('message = new { type = "string" }', source)
+        self.assertIn('brief_updates = new { type = "object" }', source)
+        self.assertIn('floor_plan = new', source)
+        self.assertIn('additionalProperties = false', source)
+
+    def test_freecad_model_provider_uses_bounded_typed_plan_schema(self):
+        sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
+        import provider
+        payload = provider.build_payload([{"role": "user", "content": "Draft a room."}])
+        response = payload["response_format"]
+        self.assertEqual(response["type"], "json_schema")
+        schema = response["schema"]
+        self.assertEqual(schema["required"], ["message", "plan"])
+        self.assertEqual(schema["properties"]["plan"]["maxItems"], 20)
+        self.assertFalse(schema["additionalProperties"])
+
+    def test_nextcad_runtime_smoke_uses_the_same_plan_response_shape(self):
+        source = (ROOT / "scripts/smoke_nextai_model.py").read_text(encoding="utf-8")
+        self.assertIn('"type": "json_schema"', source)
+        self.assertIn('"message": {"type": "string"}', source)
+        self.assertIn('"plan": {', source)
+        self.assertIn('"maxItems": 20', source)
+
     def test_revit_registered_pane_has_a_ribbon_button_command(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
         self.assertIn("CreateRibbonTab(tabName)", source)
