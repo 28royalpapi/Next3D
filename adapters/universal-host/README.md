@@ -5,10 +5,10 @@ This branch introduces the first code-level foundation for connecting one NextAI
 ## What is in this pilot
 
 - `nextai_host_core.py`: common host identity, capability registry and host-neutral action-plan validation.
-- `broker.py`: loopback-only local broker with a bearer-token boundary, connector registration, plan routing and execution-result endpoints.
-- `adapters/autocad`: AutoCAD managed .NET add-in prototype, dockable PaletteSet, host detection, drawing inspection, and a confirmed native line/layer operation.
-- `adapters/revit`: Revit .NET add-in prototype, dockable pane, ExternalEvent dispatch, project inspection and a transaction-backed native wall operation.
-- `adapters/freecad`: standalone FreeCAD Python Workbench, dock panel, native document inspection, and parametric box/line operations.
+- `broker.py`: loopback-only local broker with a bearer-token boundary, connector registration, approved-plan routing and execution-result endpoints.
+- `adapters/autocad`: AutoCAD managed .NET add-in prototype, dockable PaletteSet, host detection, drawing inspection, and a confirmed native line/layer operation (`autocad.inspect_drawing`, `autocad.create_line`).
+- `adapters/revit`: Revit .NET add-in prototype, dockable pane, ExternalEvent dispatch, project inspection and a transaction-backed native wall operation (`revit.inspect_project`, `revit.create_wall`).
+- `adapters/freecad`: standalone FreeCAD Python Workbench, dock panel, native document inspection, and parametric box/line operations (`freecad.inspect_document`, `freecad.create_box`, `freecad.create_line`).
 - All connector identities include host ID, host/product version, adapter version, API version and operating system. A connector self-identifies from inside the actual application; filename extensions and executable-name guesses are not treated as proof of the active host.
 
 ## Local protocol

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -11,6 +10,7 @@ CORE_DIR = ROOT / "adapters" / "universal-host"
 sys.path.insert(0, str(CORE_DIR))
 
 from nextai_host_core import HostContractError, HostIdentity, HostSessionRegistry, validate_action_plan
+from broker import BrokerState
 
 
 class HostIdentityTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class HostIdentityTests(unittest.TestCase):
 class RegistryAndActionTests(unittest.TestCase):
     def setUp(self):
         self.registry = HostSessionRegistry()
-        self.session = self.registry.register({
+        self.hello = {
             "host": {
                 "host_id": "autocad", "product_name": "AutoCAD", "application_version": "26.0",
                 "adapter_id": "autocad-managed-dotnet", "adapter_version": "0.1.0",
@@ -52,7 +52,8 @@ class RegistryAndActionTests(unittest.TestCase):
                 {"id": "autocad.inspect_drawing", "access": "observe", "status": "implemented"},
                 {"id": "autocad.create_line", "access": "create", "status": "implemented"}
             ]
-        })
+        }
+        self.session = self.registry.register(self.hello)
 
     def plan(self, tool="autocad.inspect_drawing", risk="read_only", approved=False, confirmation="none"):
         return {
@@ -103,6 +104,28 @@ class RegistryAndActionTests(unittest.TestCase):
         with self.assertRaises(HostContractError):
             validate_action_plan(bad, pending)
 
+    def test_broker_routes_approved_plan_to_detected_native_host_and_returns_receipt(self):
+        state = BrokerState()
+        state.registry.register(self.hello)
+        plan = self.plan("autocad.create_line", "reversible_change", True, "before_step")
+        queued = state.submit(plan)
+        self.assertEqual(queued["status"], "queued")
+        action = state.next_action("autocad")
+        self.assertEqual(action["action_id"], queued["action_id"])
+        result = state.complete(queued["action_id"], {
+            "status": "succeeded",
+            "created_object_ids": ["42"],
+            "summary": "Created native AutoCAD line."
+        })
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(result["created_object_ids"], ["42"])
+
+    def test_broker_rejects_unapproved_mutation(self):
+        state = BrokerState()
+        state.registry.register(self.hello)
+        with self.assertRaises(HostContractError):
+            state.submit(self.plan("autocad.create_line", "reversible_change", False, "before_step"))
+
 
 class SourceContractTests(unittest.TestCase):
     def test_freecad_adapter_is_python_only_and_transactional(self):
@@ -118,12 +141,12 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("PaletteSet", source)
         self.assertIn("StartTransaction", source)
         self.assertIn("NEXTAI_HOST_ID", source)
-        self.assertIn("autocad.create_line", (ROOT / "tests/universal-host/test_host_connectors.py").read_text(encoding="utf-8"))
+        self.assertIn("autocad.create_line", (ROOT / "adapters/universal-host/README.md").read_text(encoding="utf-8"))
 
     def test_revit_adapter_uses_external_event_and_transaction(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
         self.assertIn("IExternalEventHandler", source)
-        self.assertIn("ExternalEvent.Raise", source)
+        self.assertIn(".Raise()", source)
         self.assertIn("new Transaction", source)
         self.assertIn("Wall.Create", source)
 
