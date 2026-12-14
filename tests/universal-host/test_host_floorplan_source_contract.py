@@ -36,6 +36,17 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         for token in ("inspect_model", "list_commands", "query_elements", "execute", "one undo step", "127.0.0.1:8001", "next3d-nextai"):
             self.assertIn(token, source)
 
+    def test_bimcraft_native_assistant_requires_live_command_schema_before_writes(self):
+        installer = (ROOT / "scripts/install-nextbim-ai-knowledge.py").read_text(encoding="utf-8")
+        for token in (
+            "separate focused filters for every native command",
+            "wall, floor, room, door, window, stair and roof separately",
+            "Never use a wall command with type=floor or type=door",
+            "one exact native command per execute call",
+            "Keep element IDs, level IDs and host IDs distinct",
+        ):
+            self.assertIn(token, installer)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0",
