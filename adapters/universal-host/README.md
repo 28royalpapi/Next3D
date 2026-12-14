@@ -73,7 +73,7 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 | Revit | 2026 | Before 2026.5: .NET 8. 2026.5+: .NET 10 |
 | Revit | 2027 | .NET 10 |
 | FreeCAD | 0.21.x, 1.0.x, 1.1.x, 26.3+ | Embedded Python 3.10+; probe Qt/PySide, Arch and Draft APIs |
-| BIMCraft | 1.0.0-pre.1+ | Require supported MCP protocol and live tool catalogue; version alone does not guarantee command availability |
+| BIMCraft | Pinned release tag v1.0.0-pre.1 (MCP serverInfo.version 0.12.0) | Require supported MCP protocol and live tool catalogue; version alone does not guarantee command availability |
 
 AutoCAD before 2014 and Revit before 2021 need separate legacy API adapters; they are not covered by the current .NET add-ins. AutoCAD 2014–2024 and Revit 2021–2024 are legacy-framework candidates: source targets and package formats are provided, but those year-specific add-ins are not marked as accepted until they build against their own installed SDK and pass real application tests.
 
