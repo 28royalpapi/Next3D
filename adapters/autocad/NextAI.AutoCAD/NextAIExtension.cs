@@ -143,7 +143,7 @@ internal static class BrokerRegistration
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");
         if (!File.Exists(tokenPath)) throw new FileNotFoundException("Install NextAI and its local broker token first.");
-        var token = (await File.ReadAllTextAsync(tokenPath)).Trim();
+        var token = File.ReadAllText(tokenPath).Trim();
         if (token.Length < 32) throw new InvalidOperationException("NextAI broker token is invalid.");
         var payload = new
         {
