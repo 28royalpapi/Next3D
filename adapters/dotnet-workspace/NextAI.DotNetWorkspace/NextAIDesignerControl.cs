@@ -252,6 +252,9 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         return new AgentTurn(message, normalised, summary);
     }
 
+    private static double Clamp(double value, double minimum, double maximum)
+        => Math.Max(minimum, Math.Min(maximum, value));
+
     private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
     {
         "building_type", "building_form", "storeys", "room_program", "scale_mode",
@@ -435,7 +438,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             var label = new TextBlock
             {
                 Text = $"{name}\n{width / 1000:0.0} × {depth / 1000:0.0} m",
-                FontSize = Math.Clamp(Math.Min(roomWidth, roomHeight) / 11, 7, 11),
+                FontSize = Clamp(Math.Min(roomWidth, roomHeight) / 11, 7, 11),
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = Brushes.DarkSlateGray,
