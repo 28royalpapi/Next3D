@@ -78,9 +78,9 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 
 AutoCAD 2014–2020 need separate year-specific legacy adapters for the older .NET Framework generations shown above; the current shared WPF add-in does not target them. AutoCAD before 2014 and Revit before 2021 also need separate legacy API adapters. AutoCAD 2021–2024 and Revit 2021–2024 target .NET Framework 4.8, but they remain version-specific candidates until they build against their own installed SDK and pass in-app acceptance.
 
-The Windows builder loops through AutoCAD 2014–2027 and Revit 2021–2027, skipping years that are not installed. It fails on missing API assemblies. For the updates whose .NET generation differs within one product year, choose the matching runtime explicitly:
+The current shared Windows builder targets AutoCAD 2021–2027 and Revit 2021–2027, skipping years that are not installed. It checks the installed native API assemblies before compiling. AutoCAD 2014–2020 and Revit 2017–2020 are documented compatibility targets but are not included in this shared WPF build; each requires a separate legacy framework/API project and compatible panel. For update levels whose .NET generation differs within one product year, choose the matching runtime explicitly:
 
-    .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2025Runtime net8 -AutoCAD2026Runtime net8 -Revit2025Runtime net8 -Revit2026Runtime net8
+    .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2025Runtime net10 -AutoCAD2026Runtime net10 -Revit2025Runtime net10 -Revit2026Runtime net10
 
 Use net10 for AutoCAD 2025 Update 1.4+, AutoCAD 2026 Update 1.2+, and Revit 2025.5/2026.5+. The default values for these ambiguous updates are intentionally not guessed; the build script requires the version-specific option when those years are installed.
 
