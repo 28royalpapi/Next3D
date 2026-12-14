@@ -268,12 +268,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         }
 
         _status.Text = message;
-        if (message.Contains("committed", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("validated", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("rolled back", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("declined", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("no model changes", StringComparison.OrdinalIgnoreCase))
+        if (message.IndexOf("committed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("validated", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0)
             SetBusy(false);
 
         _activity.Children.Add(new TextBlock
