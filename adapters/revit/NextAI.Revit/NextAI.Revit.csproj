@@ -2,8 +2,6 @@
   <PropertyGroup>
     <RevitYear Condition="'$(RevitYear)' == ''">2027</RevitYear>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' &lt;= '2024'">net48</RevitRuntime>
-    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2025'">net10</RevitRuntime>
-    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2026'">net10</RevitRuntime>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2027'">net10</RevitRuntime>
     <TargetFramework Condition="'$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024' and '$(RevitRuntime)' == 'net48'">net48</TargetFramework>
     <TargetFramework Condition="'$(RevitYear)' == '2025' and '$(RevitRuntime)' == 'net8'">net8.0-windows</TargetFramework>
@@ -19,6 +17,9 @@
     <RootNamespace>NextAI.Revit</RootNamespace>
     <RevitInstallDir Condition="'$(RevitInstallDir)' == ''">C:\Program Files\Autodesk\Revit $(RevitYear)</RevitInstallDir>
   </PropertyGroup>
+  <Target Name="ValidateNextAIRuntimeSelection" BeforeTargets="PrepareForBuild" Condition="('$(RevitYear)' == '2025' or '$(RevitYear)' == '2026') and '$(RevitRuntime)' == ''">
+    <Error Text="Revit 2025 requires -p:RevitRuntime=net8 before 2025.5 or net10 from 2025.5 onward. Revit 2026 requires net8 before 2026.5 or net10 from 2026.5 onward. Select the installed update's runtime explicitly." />
+  </Target>
   <ItemGroup>
     <Reference Include="RevitAPI"><HintPath>$(RevitInstallDir)\RevitAPI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="RevitAPIUI"><HintPath>$(RevitInstallDir)\RevitAPIUI.dll</HintPath><Private>false</Private></Reference>
