@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2027'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(AutoCADYear)' == '2025' Or '$(AutoCADYear)' == '2026'">net8.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(AutoCADYear)' &lt;= '2024'">net48</TargetFramework>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2026'">net10</AutoCADRuntime>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>

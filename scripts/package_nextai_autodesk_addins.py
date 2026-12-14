@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Package compiled NextAI AutoCAD and Revit add-ins using Autodesk native manifests.
+
+Autodesk proprietary API assemblies and the NextAI model runtime are not redistributed.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+
+AUTOCAD_SERIES = {"2025": "R25.0", "2026": "R25.1", "2027": "R26.0"}
+AUTOCAD_RUNTIMES = {"2025": {"net8"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
+REVIT_RUNTIMES = {"2025": {"net8", "net10"}, "2026": {"net8", "net10"}, "2027": {"net10"}}
+APP_BUNDLE_PRODUCT = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A101}"
+APP_BUNDLE_UPGRADE = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A102}"
+REVIT_ADDIN_ID = "84E64F74-0D20-4F48-9316-9A6DB6B9C2D1"
+
+
+def copy_managed_output(assembly: Path, target_dir: Path) -> Path:
+    assembly = assembly.expanduser().resolve()
+    if not assembly.is_file() or assembly.suffix.lower() != ".dll":
+        raise FileNotFoundError(f"Compiled add-in DLL does not exist: {assembly}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for candidate in assembly.parent.iterdir():
+        if candidate.is_file() and candidate.suffix.lower() in {".dll", ".json"}:
+            shutil.copy2(candidate, target_dir / candidate.name)
+    copied = target_dir / assembly.name
+    if not copied.is_file():
+        shutil.copy2(assembly, copied)
+    return copied.resolve()
+
+
+def build_autocad_bundle(assembly: Path, destination: Path, year: str, runtime: str) -> Path:
+    bundle = destination / "AutoCAD" / year / runtime / "NextAI.bundle"
+    content_dir = bundle / "Contents" / "Windows" / year / runtime
+    dll = copy_managed_output(assembly, content_dir)
+    module_name = f"./Contents/Windows/{year}/{runtime}/{dll.name}"
+
+    package = ET.Element("ApplicationPackage", {
+        "SchemaVersion": "1.0",
+        "AutodeskProduct": "AutoCAD",
+        "Name": "NextAI",
+        "AppVersion": "0.1.0",
+        "ProductCode": APP_BUNDLE_PRODUCT,
+        "UpgradeCode": APP_BUNDLE_UPGRADE,
+    })
+    ET.SubElement(package, "CompanyDetails", {
+        "Name": "Next3D",
+        "Url": "https://github.com/28royalpapi/Next3D",
+    })
+    components = ET.SubElement(package, "Components")
+    ET.SubElement(components, "RuntimeRequirements", {
+        "OS": "Win64",
+        "Platform": "AutoCAD",
+        "SeriesMin": AUTOCAD_SERIES[year],
+        "SeriesMax": AUTOCAD_SERIES[year],
+    })
+    entry = ET.SubElement(components, "ComponentEntry", {
+        "AppName": "NextAI",
+        "AppDescription": "Local NextAI engineering workspace for AutoCAD.",
+        "ModuleName": module_name,
+        "LoadReasons": "LoadOnCommandInvocation",
+    })
+    commands = ET.SubElement(entry, "Commands", {"GroupName": "NEXTAI"})
+    ET.SubElement(commands, "Command", {"Global": "NEXTAI", "Local": "NEXTAI"})
+    ET.indent(package, space="  ")
+    manifest = bundle / "PackageContents.xml"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(package).write(manifest, encoding="utf-8", xml_declaration=True)
+
+    parsed = ET.parse(manifest).getroot()
+    component = parsed.find("./Components/ComponentEntry")
+    if component is None:
+        raise RuntimeError("AutoCAD AppBundle manifest has no ComponentEntry.")
+    module_path = component.attrib["ModuleName"].removeprefix("./")
+    if not (bundle / module_path).is_file():
+        raise RuntimeError("AutoCAD AppBundle manifest points to a missing module.")
+    return bundle
+
+
+def build_revit_addin(assembly: Path, destination: Path, year: str, runtime: str) -> Path:
+    addins_root = destination / "Revit" / year / runtime / "Addins"
+    install_dir = addins_root / f"NextAI-{runtime}"
+    dll = copy_managed_output(assembly, install_dir)
+    root = ET.Element("RevitAddIns")
+    addin = ET.SubElement(root, "AddIn", {"Type": "Application"})
+    fields = (
+        ("Name", "NextAI"),
+        ("Assembly", str(dll)),
+        ("AddInId", REVIT_ADDIN_ID),
+        ("FullClassName", "NextAI.Revit.NextAIApplication"),
+        ("VendorId", "N3DX"),
+        ("VendorDescription", "Next3D local engineering AI workspace"),
+    )
+    for tag, value in fields:
+        ET.SubElement(addin, tag).text = value
+    ET.indent(root, space="  ")
+    manifest = addins_root / f"NextAI-{runtime}.addin"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(root).write(manifest, encoding="utf-8", xml_declaration=True)
+
+    parsed = ET.parse(manifest).getroot()
+    assembly_path = parsed.findtext("./AddIn/Assembly")
+    if not assembly_path or not Path(assembly_path).is_file():
+        raise RuntimeError("Revit .addin manifest points to a missing assembly.")
+    return addins_root
+
+
+def install_autocad_bundle(bundle: Path, year: str, runtime: str) -> Path:
+    import os
+    appdata = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
+    plugins = appdata / "Autodesk" / "ApplicationPlugins"
+    target = plugins / f"NextAI-{year}-{runtime}.bundle"
+    plugins.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(bundle, target)
+    return target
+
+
+def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
+    if sys.platform != "win32":
+        raise OSError("Direct Autodesk add-in installation is supported only on Windows.")
+    import os
+    appdata = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
+    target = appdata / "Autodesk" / "Revit" / "Addins" / year
+    target.mkdir(parents=True, exist_ok=True)
+    source_manifest = addins_root / f"NextAI-{runtime}.addin"
+    source_dir = addins_root / f"NextAI-{runtime}"
+    if not source_manifest.is_file() or not source_dir.is_dir():
+        raise FileNotFoundError("The Revit add-in package is incomplete.")
+    shutil.copytree(source_dir, target / source_dir.name, dirs_exist_ok=True)
+    installed_manifest = target / source_manifest.name
+    shutil.copy2(source_manifest, installed_manifest)
+    root = ET.parse(installed_manifest).getroot()
+    root.find("./AddIn/Assembly").text = str((target / source_dir.name / "NextAI.Revit.dll").resolve())
+    ET.indent(root, space="  ")
+    ET.ElementTree(root).write(installed_manifest, encoding="utf-8", xml_declaration=True)
+    return target
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", required=True, choices=("autocad", "revit"))
+    parser.add_argument("--year", required=True, choices=("2025", "2026", "2027"))
+    parser.add_argument("--runtime", required=True, choices=("net8", "net10"))
+    parser.add_argument("--assembly", required=True, type=Path)
+    parser.add_argument("--destination-root", required=True, type=Path)
+    parser.add_argument("--install", action="store_true")
+    args = parser.parse_args(argv)
+    matrix = AUTOCAD_RUNTIMES if args.host == "autocad" else REVIT_RUNTIMES
+    if args.runtime not in matrix[args.year]:
+        parser.error(f"{args.host} {args.year} does not support runtime {args.runtime} in this package matrix.")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.host == "autocad":
+        package = build_autocad_bundle(args.assembly, args.destination_root, args.year, args.runtime)
+        print(f"AUTOCAD_APPBUNDLE={package}")
+        if args.install:
+            print(f"AUTOCAD_INSTALLED={install_autocad_bundle(package, args.year, args.runtime)}")
+    else:
+        package = build_revit_addin(args.assembly, args.destination_root, args.year, args.runtime)
+        print(f"REVIT_ADDINS_PACKAGE={package}")
+        if args.install:
+            print(f"REVIT_INSTALLED={install_revit_addin(package, args.year, args.runtime)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

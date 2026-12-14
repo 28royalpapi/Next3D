@@ -46,6 +46,27 @@ dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -p:RevitYear=2027
 
 These source projects need the actual AutoCAD/Revit SDK DLLs in the configured installation directories. The shared WPF conversational workspace can be compiled independently with the .NET project under adapters/dotnet-workspace.
 
+### AutoCAD / Revit Windows packaging and installation
+
+Build and package the Autodesk host versions installed on the Windows machine:
+
+    .\scripts\build-nextai-windows-addins.ps1
+
+To install the detected add-ins into the current Windows user profile:
+
+    .\scripts\build-nextai-windows-addins.ps1 -Install
+
+The builder checks the installed Autodesk API DLLs, compiles against that installation, and creates native deployment formats: an AutoCAD NextAI.bundle with PackageContents.xml, and a Revit .addin manifest. It skips a missing application year and fails if an installation is present but its API assemblies are missing. Compiled assemblies and manifests are placed under dist/NextAI-Windows. The model/runtime is installed separately and is not copied by this add-in packager.
+
+Runtime selection is version-sensitive:
+- AutoCAD 2025 uses .NET 8; AutoCAD 2026 Update 1.2 and later uses .NET 10, while AutoCAD 2026 through Update 1.1 uses .NET 8; AutoCAD 2027 uses .NET 10.
+- Revit 2025.5 and later and Revit 2026.5 and later use .NET 10; earlier 2025/2026 builds use .NET 8; Revit 2027 uses .NET 10.
+- The script defaults to the latest .NET 10-compatible 2026 AutoCAD and 2025/2026 Revit builds. For older installed updates, specify -AutoCAD2026Runtime net8, -Revit2025Runtime net8, and/or -Revit2026Runtime net8.
+
+The Revit add-in creates a NextAI ribbon tab and an Engineering Assistant launcher for its registered dockable pane. AutoCAD's AppBundle loads on the NEXTAI command. These are native application registration routes, not a separate NextAI desktop window.
+
+The add-in projects intentionally target the supported 2025–2027 managed API/runtime matrix in this build path. Older AutoCAD/Revit .NET Framework 4.8 releases are not included in this package script.
+
 ### Standalone FreeCAD
 
 After installing FreeCAD, run from a checked-out Next3D working directory:

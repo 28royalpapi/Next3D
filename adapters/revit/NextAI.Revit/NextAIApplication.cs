@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -26,6 +27,7 @@ public sealed class NextAIApplication : IExternalApplication
         _externalEvent = ExternalEvent.Create(_handler);
         _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
         application.RegisterDockablePane(new DockablePaneId(PaneGuid), "NextAI Engineering Workspace", new NextAIPaneProvider(_page));
+        AddRibbonLauncher(application);
         application.ControlledApplication.ApplicationInitialized += async (_, _) =>
         {
             try { await BrokerRegistration.RegisterAsync(application.ControlledApplication.VersionNumber); }
@@ -34,12 +36,38 @@ public sealed class NextAIApplication : IExternalApplication
         return Result.Succeeded;
     }
 
+    private static void AddRibbonLauncher(UIControlledApplication application)
+    {
+        const string tabName = "NextAI";
+        try { application.CreateRibbonTab(tabName); }
+        catch (Autodesk.Revit.Exceptions.ArgumentException) { /* The tab already exists. */ }
+
+        var panel = application.CreateRibbonPanel(tabName, "Engineering Assistant");
+        var button = new PushButtonData(
+            "NextAIShowWorkspace",
+            "Next AI",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIShowWorkspaceCommand).FullName!);
+        button.ToolTip = "Open the local NextAI engineering workspace for the active Revit project.";
+        panel.AddItem(button);
+    }
+
     public Result OnShutdown(UIControlledApplication application)
     {
         _externalEvent?.Dispose();
         _externalEvent = null;
         _handler = null;
         _page = null;
+        return Result.Succeeded;
+    }
+}
+
+[Transaction(TransactionMode.Manual)]
+public sealed class NextAIShowWorkspaceCommand : IExternalCommand
+{
+    public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+    {
+        commandData.Application.GetDockablePane(NextAIApplication.PaneGuid).Show();
         return Result.Succeeded;
     }
 }

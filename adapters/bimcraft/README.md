@@ -55,3 +55,17 @@ The NextAI first-release host matrix is Windows only. Build and acceptance-test 
 - no shell, arbitrary Rust/Python or macro execution exposed to the model.
 
 This README documents the integration contract and implementation route; it is not a claim that all BIMCraft commands or all Windows acceptance tests have passed.
+
+## Public agent API: local MCP connection to the open BIMCraft project
+
+The pinned BIMCraft upstream revision contains its public MCP server in apps/bimcraft-cli/src/mcp.rs. It supports the command bimcraft-cli mcp --connect, which attaches to the project already open in the desktop window rather than creating a separate headless model. The documented tools include inspect_model, list_commands, query_elements, render, execute and atomic script. The implementation in adapters/bimcraft/mcp_client.py uses this documented path.
+
+Set BIMCRAFT_CLI to the path of the CLI executable shipped with the installed BIMCraft build if it is not already on PATH. In BIMCraft, enable its local agent bridge under File > Settings > Agents. The connector:
+- uses BIMCraft's local bridge and its per-user local token;
+- discovers the tool list and the live native command catalogue from the running build;
+- does not open or replace the active project;
+- composes an atomic command batch and requests a dry-run before any approved write;
+- blocks project lifecycle/file replacement and direct unreviewed command or script calls.
+
+The existing BIMCraft Assistant palette remains the in-app NextAI workspace and continues to use the shared local model route. The MCP connector provides the shared NextAI host agent with a documented connection to the active BIMCraft document. It requires no cloud service or paid API.
+

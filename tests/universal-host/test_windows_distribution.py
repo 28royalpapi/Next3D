@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGER_PATH = ROOT / "scripts" / "package_nextai_autodesk_addins.py"
+spec = importlib.util.spec_from_file_location("nextai_autodesk_packager", PACKAGER_PATH)
+packager = importlib.util.module_from_spec(spec)
+assert spec and spec.loader
+spec.loader.exec_module(packager)
+
+sys.path.insert(0, str(ROOT / "adapters" / "bimcraft"))
+from mcp_client import BIMCraftMCPClient, BIMCraftMCPError, _command_ids, build_atomic_command_script
+
+
+class AutodeskPackagingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.dll = self.root / "build" / "NextAI.dll"
+        self.dll.parent.mkdir(parents=True)
+        self.dll.write_bytes(b"test assembly")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_autocad_appbundle_manifest_points_to_load_on_command_invocation(self):
+        bundle = packager.build_autocad_bundle(self.dll, self.root / "dist", "2026", "net10")
+        manifest = ET.parse(bundle / "PackageContents.xml").getroot()
+        component = manifest.find("./Components/ComponentEntry")
+        self.assertIsNotNone(component)
+        self.assertEqual(component.attrib["LoadReasons"], "LoadOnCommandInvocation")
+        self.assertEqual(component.find("./Commands/Command").attrib["Global"], "NEXTAI")
+        module = component.attrib["ModuleName"].removeprefix("./")
+        self.assertTrue((bundle / module).is_file())
+        self.assertEqual(manifest.find("./Components/RuntimeRequirements").attrib["SeriesMin"], "R25.1")
+
+    def test_revit_addin_manifest_uses_application_entry_and_absolute_assembly_path(self):
+        addins = packager.build_revit_addin(self.dll, self.root / "dist", "2027", "net10")
+        manifest = ET.parse(addins / "NextAI-net10.addin").getroot()
+        self.assertEqual(manifest.findtext("./AddIn/Type"), "Application")
+        self.assertEqual(manifest.findtext("./AddIn/FullClassName"), "NextAI.Revit.NextAIApplication")
+        self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
+
+    def test_packager_rejects_runtime_mismatch(self):
+        with self.assertRaises(SystemExit):
+            packager.parse_args([
+                "--host", "autocad", "--year", "2025", "--runtime", "net10",
+                "--assembly", str(self.dll), "--destination-root", str(self.root / "out")
+            ])
+
+    def test_supported_year_matrix_is_constrained(self):
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2025"], {"net8", "net10"})
+
+
+class NativeWorkspaceLaunchTests(unittest.TestCase):
+    def test_revit_registered_pane_has_a_ribbon_button_command(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        self.assertIn("CreateRibbonTab(tabName)", source)
+        self.assertIn('CreateRibbonPanel(tabName, "Engineering Assistant")', source)
+        self.assertIn("NextAIShowWorkspaceCommand", source)
+        self.assertIn("GetDockablePane(NextAIApplication.PaneGuid).Show()", source)
+
+    def test_freecad_toolbar_command_is_registered(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
+        self.assertIn('Gui.addCommand("NextAI_ShowWorkspace", NextAIShowWorkspaceCommand())', source)
+        self.assertIn('self.appendToolbar("NextAI", ["NextAI_ShowWorkspace"])', source)
+
+    def test_shared_agent_uses_active_host_label(self):
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        self.assertIn("Live active-host context and typed native tools", source)
+
+
+class BIMCraftMCPContractTests(unittest.TestCase):
+    def test_extracts_only_live_command_catalogue_entries(self):
+        payload = {
+            "commands": [
+                {"id": "wall", "label": "Wall", "params": {"points": "array"}},
+                {"id": "door", "label": "Door", "params_doc": "Door placement"},
+            ],
+            "other": {"id": "not_a_command"},
+        }
+        self.assertEqual(_command_ids(payload), {"wall", "door"})
+
+    def test_atomic_script_uses_only_discovered_command_ids(self):
+        text = build_atomic_command_script(
+            [{"command": "wall", "params": {"points": [[0, 0], [5000, 0]]}}],
+            {"wall"},
+        )
+        self.assertEqual(text, 'wall {"points":[[0,0],[5000,0]]}')
+
+    def test_rejects_unknown_and_project_lifecycle_commands(self):
+        with self.assertRaises(BIMCraftMCPError):
+            build_atomic_command_script([{"command": "window", "params": {}}], {"wall"})
+        with self.assertRaises(BIMCraftMCPError):
+            build_atomic_command_script([{"command": "save", "params": {}}], {"save"})
+
+    def test_direct_mutation_tool_calls_are_blocked(self):
+        client = BIMCraftMCPClient(executable="bimcraft-cli")
+        client._tools = {"execute": {"name": "execute"}}
+        with self.assertRaises(BIMCraftMCPError):
+            client.call_tool("execute", {"command": "wall", "params": {}}, approved=True)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
