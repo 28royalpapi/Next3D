@@ -56,10 +56,29 @@ class AutodeskPackagingTests(unittest.TestCase):
                 "--assembly", str(self.dll), "--destination-root", str(self.root / "out")
             ])
 
-    def test_supported_year_matrix_is_constrained(self):
-        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
+    def test_supported_year_matrix_covers_legacy_and_current_releases(self):
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2014"], {"net48"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2024"], {"net48"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2027"], {"net10"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2021"], {"net48"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2024"], {"net48"})
         self.assertEqual(packager.REVIT_RUNTIMES["2025"], {"net8", "net10"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2027"], {"net10"})
+
+    def test_legacy_autocad_appbundle_series_metadata(self):
+        bundle = packager.build_autocad_bundle(self.dll, self.root / "legacy", "2024", "net48")
+        manifest = ET.parse(bundle / "PackageContents.xml").getroot()
+        runtime = manifest.find("./Components/RuntimeRequirements")
+        self.assertEqual(runtime.attrib["SeriesMin"], "R24.3")
+        self.assertTrue((bundle / "Contents/Windows/2024/net48/NextAI.dll").is_file())
+
+    def test_legacy_revit_addin_manifest(self):
+        addins = packager.build_revit_addin(self.dll, self.root / "legacy", "2024", "net48")
+        manifest = ET.parse(addins / "NextAI-net48.addin").getroot()
+        self.assertEqual(manifest.find("./AddIn").attrib["Type"], "Application")
+        self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
 
 
 class NativeWorkspaceLaunchTests(unittest.TestCase):
