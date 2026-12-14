@@ -75,3 +75,5 @@ jobs:
           retention-days: 14
 
 # Read-only status recheck requested on 2026-12-14; this workflow never submits or restarts the kernel.
+
+# Read-only Kaggle kernel status recheck requested 2026-12-14 12:47 UTC; no kernel submission or restart.
