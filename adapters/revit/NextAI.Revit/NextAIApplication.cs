@@ -8,6 +8,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
+using NextAI.DotNetWorkspace;
 
 namespace NextAI.Revit;
 
@@ -23,7 +24,7 @@ public sealed class NextAIApplication : IExternalApplication
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit");
         _handler = new NextAIEventHandler();
         _externalEvent = ExternalEvent.Create(_handler);
-        _page = new NextAIPage(_handler, _externalEvent);
+        _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
         application.RegisterDockablePane(new DockablePaneId(PaneGuid), "NextAI Engineering Workspace", new NextAIPaneProvider(_page));
         application.ControlledApplication.ApplicationInitialized += async (_, _) =>
         {
@@ -55,16 +56,27 @@ internal sealed class NextAIPaneProvider : IDockablePaneProvider
     }
 }
 
-internal enum RequestKind { None, InspectProject, CreateSampleWall }
+internal enum RequestKind { None, InspectProject, CreateSampleWall, CreateFloorPlan }
 
 internal sealed class NextAIEventHandler : IExternalEventHandler
 {
     private readonly object _gate = new();
     private RequestKind _request;
+    private string? _pendingFloorPlanJson;
 
     internal void Queue(RequestKind request)
     {
         lock (_gate) _request = request;
+    }
+
+    internal void QueueFloorPlan(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) throw new ArgumentException("The approved floor-plan JSON is empty.", nameof(json));
+        lock (_gate)
+        {
+            _pendingFloorPlanJson = json;
+            _request = RequestKind.CreateFloorPlan;
+        }
     }
 
     public string GetName() => "NextAI native Revit operation dispatcher";
@@ -72,7 +84,14 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
     public void Execute(UIApplication uiapp)
     {
         RequestKind request;
-        lock (_gate) { request = _request; _request = RequestKind.None; }
+        string? floorPlanJson;
+        lock (_gate)
+        {
+            request = _request;
+            _request = RequestKind.None;
+            floorPlanJson = _pendingFloorPlanJson;
+            _pendingFloorPlanJson = null;
+        }
         var doc = uiapp.ActiveUIDocument?.Document;
         if (doc is null) { TaskDialog.Show("NextAI", "Open a Revit project first."); return; }
 
@@ -84,6 +103,31 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             TaskDialog.Show("NextAI project inspection",
                 $"Host: Revit {uiapp.Application.VersionNumber}\nProject: {doc.Title}\nLevels: {levels.Length}\nModel instances: {elements}\n" +
                 string.Join(", ", levels));
+            return;
+        }
+
+        if (request == RequestKind.CreateFloorPlan)
+        {
+            if (string.IsNullOrWhiteSpace(floorPlanJson))
+            {
+                TaskDialog.Show("NextAI", "The approved floor-plan proposal was not available. No changes were made.");
+                return;
+            }
+            try
+            {
+                var spec = FloorPlanBuilder.FromContractJson(floorPlanJson);
+                var receipt = FloorPlanBuilder.Build(uiapp, spec, userApproved: true);
+                TaskDialog.Show("NextAI floor plan",
+                    $"Generated native Revit floor plan.\\nLevel: {receipt["level"]}\\n" +
+                    $"Walls: {((System.Collections.Generic.List<string>)receipt["wall_element_ids"]).Count}; " +
+                    $"Rooms: {receipt["room_count"]}.\\n" +
+                    "Room boundaries and areas were checked in Revit. Save the project to keep the changes.");
+            }
+            catch (Exception ex)
+            {
+                TaskDialog.Show("NextAI floor-plan generation failed",
+                    "The Revit transaction was rolled back; no partial floor plan was retained.\\n" + ex.Message);
+            }
             return;
         }
 
@@ -126,7 +170,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
 
 internal sealed class NextAIPage : UserControl
 {
-    internal NextAIPage(NextAIEventHandler handler, ExternalEvent externalEvent)
+    internal NextAIPage(NextAIEventHandler handler, ExternalEvent externalEvent, string applicationVersion)
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
         panel.Children.Add(new TextBlock
@@ -146,8 +190,26 @@ internal sealed class NextAIPage : UserControl
             handler.Queue(RequestKind.CreateSampleWall);
             externalEvent.Raise();
         };
+        var designer = new NextAIDesignerControl(
+            "revit",
+            applicationVersion,
+            () => "Native Revit document context is inspected through the Revit API when the approved plan is executed. " +
+                  "The Revit document is the source of truth.");
+        designer.PlanApproved += (_, args) =>
+        {
+            try
+            {
+                handler.QueueFloorPlan(args.FloorPlanJson);
+                externalEvent.Raise();
+            }
+            catch (Exception ex)
+            {
+                TaskDialog.Show("NextAI", "Could not queue the approved Revit floor plan: " + ex.Message);
+            }
+        };
         panel.Children.Add(inspect);
         panel.Children.Add(create);
+        panel.Children.Add(designer);
         Content = panel;
     }
 }
