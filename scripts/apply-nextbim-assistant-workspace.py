@@ -268,8 +268,8 @@ def main() -> int:
 
     replace_once(
         assistant,
-        '        let ctx = ui.ctx().clone();',
-        '        ui.set_width(360.0);\n        let ctx = ui.ctx().clone();',
+        '    pub(crate) fn assistant_palette(&mut self, ui: &mut Ui) {',
+        '    pub(crate) fn assistant_palette(&mut self, ui: &mut Ui) {\n        ui.set_width(360.0);',
         "Compact native Next AI Assistant width",
     )
 
@@ -310,7 +310,7 @@ def main() -> int:
     palette_end_credit = '''            });
         });
         ui.add_space(4.0);
-        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+        ui.label(RichText::new("Designed by Yakub Mohammed Olajuwon").small().color(pal().muted));
     }
 
     /// File > Settings > Assistant:'''
