@@ -35,10 +35,10 @@ The shared workflow is requirements intake one question at a time, persistence o
 
 ### Expanded application-year compatibility
 - Added adapters/universal-host/host_version_support.py and HOST_VERSION_COMPATIBILITY.v1.json.
-- AutoCAD targets 2014–2024 as .NET Framework 4.8 legacy candidates, 2025 as .NET 8 before Update 1.4 or .NET 10 from Update 1.4, 2026 as .NET 8 through Update 1.1 or .NET 10 from Update 1.2, and 2027 as .NET 10.
+- AutoCAD targets 2021–2024 as .NET Framework 4.8, 2025 through Update 1.3 as .NET 8 and Update 1.4+ as .NET 10, 2026 through Update 1.1 as .NET 8 and Update 1.2+ as .NET 10, and 2027 as .NET 10. AutoCAD 2014–2020 use older year-specific .NET Framework generations (4.0/4.5/4.6/4.7) and need a separate legacy adapter; they are not packaged as net48.
 - Revit targets 2021–2024 as .NET Framework 4.8, 2025 as .NET 8 before 2025.5 or .NET 10 from 2025.5, 2026 as .NET 8 before 2026.5 or .NET 10 from 2026.5, and 2027 as .NET 10.
 - Extended the shared WPF project and native C# add-in project files to include net48, net8 and net10 target families. Removed the newer Math.Clamp/File.ReadAllTextAsync/ElementId.Value dependencies from the shared/legacy-compatible source paths.
-- The Windows builder now scans AutoCAD 2014–2027 and Revit 2021–2027 installation folders, skips absent product years before asking for runtime selection, and requires an explicit runtime choice for update-sensitive releases where the installed update level is not known.
+- The Windows builder now scans AutoCAD 2021–2027 and Revit 2021–2027 installation folders, skips absent product years before asking for runtime selection, and requires an explicit runtime choice for update-sensitive releases where the installed update level is not known.
 - Expanded the Autodesk packager to generate AppBundle/.addin manifests for those target-year ranges. Legacy .NET Framework candidates still require exact SDK builds and in-app acceptance.
 - FreeCAD host detection now resolves its embedded Python version; the standalone installer path points to the correct shared universal-host directory. The UI explicitly blocks embedded Python earlier than 3.10 rather than failing with a generic import error.
 - BIMCraft MCP now verifies the actual server version, negotiated protocol and required tools at connection time, and direct generic mutation calls are blocked. Mutations go through the reviewed atomic dry-run/approval path.
