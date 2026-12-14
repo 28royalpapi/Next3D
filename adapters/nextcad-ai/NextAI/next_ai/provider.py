@@ -18,6 +18,28 @@ MAX_REQUEST_BYTES = 16_000_000
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_STATUS_BYTES = 1_000_000
 
+PLAN_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "message": {"type": "string"},
+        "plan": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "tool": {"type": "string"},
+                    "args": {"type": "object"},
+                },
+                "required": ["tool", "args"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["message", "plan"],
+    "additionalProperties": False,
+}
+
 
 class ProviderError(RuntimeError):
     """The local model could not complete a request."""
@@ -148,7 +170,7 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": 2048,
-        "response_format": {"type": "json_object"},
+        "response_format": {"type": "json_schema", "schema": PLAN_RESPONSE_SCHEMA},
         "stream": False,
     }
 
