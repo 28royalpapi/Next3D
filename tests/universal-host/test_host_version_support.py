@@ -34,6 +34,15 @@ class AutoCADVersionTests(unittest.TestCase):
             resolve_autocad("2013")
 
 
+class AutoCADProjectRuntimeTests(unittest.TestCase):
+    def test_autoCAD_2025_requires_explicit_update_runtime(self):
+        project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
+        self.assertNotIn("and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>", project)
+        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'", project)
+        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
+        self.assertIn("AutoCAD 2025 requires net8 before Update 1.4 or net10 from Update 1.4", project)
+
+
 class RevitVersionTests(unittest.TestCase):
     def test_2021_to_2024_framework_family(self):
         for year in range(2021, 2025):
