@@ -17,11 +17,21 @@ namespace NextAI.AutoCAD;
 public sealed class NextAIExtension : IExtensionApplication
 {
     internal static PaletteSet? Palette;
+    private static bool _shownOnFirstDrawing;
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
         AcApp.DocumentManager.DocumentCreated += (_, _) => UpdatePanel();
-        AcApp.DocumentManager.DocumentActivated += (_, _) => UpdatePanel();
+        AcApp.DocumentManager.DocumentActivated += (_, _) =>
+        {
+            UpdatePanel();
+            if (!_shownOnFirstDrawing)
+            {
+                Palette ??= BuildPalette();
+                Palette.Visible = true;
+                _shownOnFirstDrawing = true;
+            }
+        };
     }
 
     public void Terminate() { }
@@ -36,12 +46,12 @@ public sealed class NextAIExtension : IExtensionApplication
 
     private static PaletteSet BuildPalette()
     {
-        var palette = new PaletteSet("NextAI Engineering Workspace",
+        var palette = new PaletteSet("NextAI",
             new Guid("A4CEFA7D-4E47-4CE3-9DD4-2B2D6B29A7E1"))
         {
             Style = PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowCloseButton,
-            MinimumSize = new System.Drawing.Size(300, 220),
-            Size = new System.Drawing.Size(360, 420)
+            MinimumSize = new System.Drawing.Size(340, 460),
+            Size = new System.Drawing.Size(370, 620)
         };
         palette.Add("NextAI", new NextAIWorkspaceControl());
         return palette;
@@ -71,57 +81,28 @@ internal static class HostInfo
 
 internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
 {
-    private readonly System.Windows.Forms.Label _status = new()
-    {
-        Dock = System.Windows.Forms.DockStyle.Top,
-        Height = 70,
-        Text = "Detected host: AutoCAD",
-        AutoSize = false
-    };
+    internal static NextAIDesignerControl? ActiveDesigner;
 
     public NextAIWorkspaceControl()
     {
-        var layout = new System.Windows.Forms.FlowLayoutPanel
-        {
-            Dock = System.Windows.Forms.DockStyle.Fill,
-            FlowDirection = System.Windows.Forms.FlowDirection.TopDown,
-            Padding = new System.Windows.Forms.Padding(12),
-            WrapContents = false,
-            AutoScroll = true
-        };
-        var connect = new System.Windows.Forms.Button { Text = "Connect to local NextAI", AutoSize = true };
-        var inspect = new System.Windows.Forms.Button { Text = "Inspect active drawing", AutoSize = true };
-        var create = new System.Windows.Forms.Button { Text = "Create sample line (current drawing units)", AutoSize = true };
         var designer = new NextAIDesignerControl("autocad", HostInfo.Version(), CurrentDrawingContext);
+        ActiveDesigner = designer;
         designer.PlanApproved += (_, args) =>
         {
+            designer.ReportProgress("Plan approved. Sending native DWG drawing operations to AutoCAD…");
             NextAICommands.PendingFloorPlanJson = args.FloorPlanJson;
             AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAIBUILDFLOORPLAN ", true, false, false);
         };
+
         var designerHost = new ElementHost
         {
             Child = designer,
-            Width = 680,
-            Height = 560,
+            Dock = System.Windows.Forms.DockStyle.Fill,
+            Width = 356,
+            Height = 600,
             AutoSize = false
         };
-        connect.Click += async (_, _) =>
-        {
-            try
-            {
-                await BrokerRegistration.RegisterAsync();
-                _status.Text = $"Connected to local NextAI\nAutoCAD {HostInfo.Version()}";
-            }
-            catch (Exception ex) { _status.Text = "NextAI broker unavailable: " + ex.Message; }
-        };
-        inspect.Click += (_, _) => AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAIINSPECT ", true, false, false);
-        create.Click += (_, _) => AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAICREATELINE ", true, false, false);
-        layout.Controls.Add(_status);
-        layout.Controls.Add(connect);
-        layout.Controls.Add(inspect);
-        layout.Controls.Add(create);
-        layout.Controls.Add(designerHost);
-        Controls.Add(layout);
+        Controls.Add(designerHost);
     }
 
     private static string CurrentDrawingContext()
@@ -192,7 +173,10 @@ public sealed class NextAICommands
         try
         {
             var spec = FloorPlanBuilder.FromContractJson(json);
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("Creating editable DWG wall strips, room outlines, labels and dimensions…");
             var receipt = FloorPlanBuilder.Build(doc, spec, userApproved: true);
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress(
+                "Validated and committed " + receipt["created_object_count"] + " native DWG entities.");
             AcApp.ShowAlertDialog(
                 $"NextAI generated the native AutoCAD floor-plan drawing.\\n" +
                 $"Rooms: {receipt["room_count"]}; entities created: {receipt["created_object_count"]}.\\n" +
@@ -200,6 +184,7 @@ public sealed class NextAICommands
         }
         catch (Exception ex)
         {
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("AutoCAD operation failed; DWG transaction rolled back.");
             AcApp.ShowAlertDialog("NextAI did not complete the floor plan. The DWG transaction was rolled back.\\n" + ex.Message);
         }
     }

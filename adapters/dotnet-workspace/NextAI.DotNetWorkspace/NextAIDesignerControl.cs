@@ -53,6 +53,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
     private readonly Button _approve;
     private readonly TextBlock _status;
     private readonly Canvas _preview;
+    private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
@@ -63,48 +64,74 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         _hostVersion = hostVersion ?? "unknown";
         _projectContext = projectContext;
 
-        var root = new DockPanel { LastChildFill = true, Margin = new Thickness(10) };
-        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-        heading.Children.Add(new TextBlock
+        var root = new Grid
         {
-            Text = "NextAI Design Workspace",
-            FontSize = 17,
-            FontWeight = FontWeights.SemiBold
+            Width = 356,
+            MinWidth = 320,
+            MaxWidth = 380,
+            Margin = new Thickness(5),
+            Background = Brushes.White
+        };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var header = new StackPanel { Margin = new Thickness(2, 0, 2, 7) };
+        header.Children.Add(new TextBlock
+        {
+            Text = "NextAI",
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.Black
         });
-        heading.Children.Add(new TextBlock
+        header.Children.Add(new TextBlock
         {
-            Text = $"Detected host: {_hostId} {_hostVersion}",
-            FontSize = 11,
+            Text = "Designed by Yakub Mohammed Olajuwon",
+            FontSize = 9,
+            Foreground = Brushes.DimGray
+        });
+        header.Children.Add(new TextBlock
+        {
+            Text = "Inside " + _hostId + "  •  " + _hostVersion,
+            FontSize = 10,
+            Foreground = Brushes.Gray,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        _status = new TextBlock
+        {
+            Text = "Local NextAI is ready to check.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 10,
+            Foreground = Brushes.DimGray
+        };
+        _activity = new StackPanel();
+        var activityContent = new StackPanel();
+        activityContent.Children.Add(new TextBlock
+        {
+            Text = "WHAT NEXTAI IS DOING",
+            FontSize = 9,
+            FontWeight = FontWeights.SemiBold,
             Foreground = Brushes.Gray
         });
-        DockPanel.SetDock(heading, Dock.Top);
-        root.Children.Add(heading);
-
-        var footer = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 0) };
-        _status = new TextBlock { Text = "Local NextAI is not checked yet.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
-        _input = new TextBox
+        activityContent.Children.Add(_status);
+        activityContent.Children.Add(_activity);
+        var activityBorder = new Border
         {
-            MinHeight = 56,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            BorderBrush = Brushes.Gainsboro,
+            BorderThickness = new Thickness(1),
+            Background = Brushes.WhiteSmoke,
+            Padding = new Thickness(7),
+            Margin = new Thickness(0, 0, 0, 7),
+            Child = activityContent
         };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        _send = new Button { Content = "Send", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
-        _approve = new Button { Content = "Approve and generate in this application", Padding = new Thickness(14, 6, 14, 6), IsEnabled = false };
-        _send.Click += async (_, _) => await SendAsync();
-        _approve.Click += (_, _) => ApprovePlan();
-        buttons.Children.Add(_send);
-        buttons.Children.Add(_approve);
-        footer.Children.Add(_status);
-        footer.Children.Add(_input);
-        footer.Children.Add(buttons);
-        DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.Add(footer);
+        Grid.SetRow(activityBorder, 1);
+        root.Children.Add(activityBorder);
 
-        var body = new Grid();
-        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _transcript = new TextBox
         {
             IsReadOnly = true,
@@ -112,17 +139,20 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MinHeight = 120
+            MinHeight = 105,
+            FontSize = 11,
+            Padding = new Thickness(7),
+            BorderBrush = Brushes.Gainsboro
         };
-        Grid.SetRow(_transcript, 0);
-        body.Children.Add(_transcript);
+        Grid.SetRow(_transcript, 2);
+        root.Children.Add(_transcript);
 
         _preview = new Canvas
         {
-            Height = 210,
-            MinHeight = 210,
+            Height = 145,
+            MinHeight = 145,
             Background = Brushes.WhiteSmoke,
-            Margin = new Thickness(0, 8, 0, 0),
+            Margin = new Thickness(0, 7, 0, 0),
             ClipToBounds = true,
             Visibility = Visibility.Collapsed
         };
@@ -131,10 +161,67 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             if (_pendingFloorPlan != null)
                 RenderFloorPlanPreview(_pendingFloorPlan);
         };
-        Grid.SetRow(_preview, 1);
-        body.Children.Add(_preview);
-        root.Children.Add(body);
+        Grid.SetRow(_preview, 3);
+        root.Children.Add(_preview);
+
+        var footer = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
+        _input = new TextBox
+        {
+            MinHeight = 42,
+            MaxHeight = 76,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FontSize = 12,
+            Padding = new Thickness(7),
+            ToolTip = "Describe the engineering task. NextAI will ask one missing question at a time."
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        _send = new Button
+        {
+            Content = "Send",
+            MinWidth = 64,
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 7, 0)
+        };
+        _approve = new Button
+        {
+            Content = "Approve & Create",
+            Padding = new Thickness(9, 5, 9, 5),
+            IsEnabled = false,
+            ToolTip = "Create native objects in the open document after reviewing the proposal."
+        };
+        _send.Click += async (_, _) => await SendAsync();
+        _approve.Click += (_, _) => ApprovePlan();
+        buttons.Children.Add(_send);
+        buttons.Children.Add(_approve);
+        footer.Children.Add(_input);
+        footer.Children.Add(buttons);
+        Grid.SetRow(footer, 4);
+        root.Children.Add(footer);
         Content = root;
+    }
+
+    /// <summary>Append a visible, timestamped step to the compact in-host activity log.</summary>
+    public void ReportProgress(string message)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => ReportProgress(message)));
+            return;
+        }
+
+        _status.Text = message;
+        _activity.Children.Add(new TextBlock
+        {
+            Text = "• " + DateTime.Now.ToString("HH:mm:ss") + "  " + message,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 9,
+            Foreground = Brushes.DimGray,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+        while (_activity.Children.Count > 4)
+            _activity.Children.RemoveAt(0);
     }
 
     private async Task SendAsync()
@@ -148,7 +235,8 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
-        _status.Text = "Thinking with the local NextAI model…";
+        ReportProgress("Reading active " + _hostId + " document context…");
+        ReportProgress("Sending request to the local NextAI model…");
         try
         {
             AgentTurn turn = await AskLocalModelAsync(question);
@@ -159,17 +247,17 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
                 _preview.Visibility = Visibility.Visible;
                 RenderFloorPlanPreview(_pendingFloorPlan);
                 _approve.IsEnabled = true;
-                _status.Text = "A schematic preview is ready. Review the rooms, dimensions and assumptions, then approve before native modelling.";
+                ReportProgress("Proposal ready. Review the preview and approve before native modelling.");
                 Append("Proposed layout", turn.Summary + " The panel preview is schematic; no native objects have been created yet.");
             }
             else
             {
-                _status.Text = "Waiting for the next design requirement. No model changes have been made.";
+                ReportProgress("Requirement question prepared. Waiting for your answer; no model changes made.");
             }
         }
         catch (Exception ex)
         {
-            _status.Text = "Local NextAI could not complete this turn. No model changes have been made.";
+            ReportProgress("Local model request failed. No model changes were made.");
             Append("NextAI error", ex.Message);
         }
         finally
@@ -483,13 +571,13 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             _approve.IsEnabled = false;
             _preview.Visibility = Visibility.Collapsed;
             _preview.Children.Clear();
-            _status.Text = "Plan declined. No native model changes were made.";
+            ReportProgress("Plan declined. No native model changes were made.");
             return;
         }
         string approved = _pendingFloorPlan;
         _pendingFloorPlan = null;
         _approve.IsEnabled = false;
-        _status.Text = "Approved. Sending the plan to the native " + _hostId + " model adapter…";
+        ReportProgress("Approved. Queuing native " + _hostId + " objects in the active project…");
         PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved));
     }
 
