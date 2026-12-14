@@ -76,16 +76,21 @@ class FreeCADVersionTests(unittest.TestCase):
 
 class BIMCraftVersionAndMCPTests(unittest.TestCase):
     def test_current_release_and_protocol(self):
-        result = resolve_bimcraft("1.0.0-pre.1", "2025-06-18",
+        result = resolve_bimcraft("0.12.0", "2025-06-18",
             ["desktop_context", "inspect_model", "list_commands", "query_elements", "script"])
         self.assertTrue(result.compatible)
 
     def test_protocol_and_required_tools_are_checked(self):
         tools = ["inspect_model", "list_commands", "query_elements", "script"]
         with self.assertRaises(HostVersionError):
-            resolve_bimcraft("1.0.0-pre.1", "2030-01-01", tools)
+            resolve_bimcraft("0.12.0", "2030-01-01", tools)
         with self.assertRaises(HostVersionError):
-            resolve_bimcraft("1.0.0-pre.1", "2025-06-18", ["inspect_model"])
+            resolve_bimcraft("0.12.0", "2025-06-18", ["inspect_model"])
+
+    def test_older_cargo_server_version_is_rejected(self):
+        with self.assertRaises(HostVersionError):
+            resolve_bimcraft("0.11.9", "2025-06-18",
+                ["inspect_model", "list_commands", "query_elements", "script"])
 
     def test_direct_mutation_is_blocked_even_when_approved_flag_is_true(self):
         client = BIMCraftMCPClient(executable="bimcraft-cli")
