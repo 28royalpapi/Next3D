@@ -104,12 +104,14 @@ def main() -> int:
         need((root / "adapters/nextcad-ai/NextAI/knowledge_packs" / relative).is_file(),
              "NextAI engineering knowledge pack is missing: " + relative)
     need("NATIVE PLAN" in ui and "QMessageBox.question" in ui, "NextCAD mutation approval UI is missing")
-    need("Designed by Yakub Muhammed Olajuwon" in ui, "NextCAD NextAI designer credit is missing")
+    need("Designed by Yakub Mohammed Olajuwon" in ui, "NextCAD NextAI designer credit is missing")
+    need("Designed by Yakub Muhammed Olajuwon" not in ui, "NextCAD must not retain the incorrect designer-credit spelling")
     need("begin_turn" in tools and "document changed during" in tools, "NextCAD stale-document protection is missing")
 
     bim_main = read(bimcraft / "apps/bimcraft/src/main.rs")
     bim_ui = read(bimcraft / "crates/ui-egui/src/lib.rs")
     bim_dock = read(bimcraft / "crates/ui-egui/src/dock.rs")
+    bim_dock_tests = read(bimcraft / "crates/ui-egui/src/tests/dock.rs")
     bim_style = read(bimcraft / "crates/ui-egui/src/style.rs")
     assistant = read(bimcraft / "crates/assistant/src/lib.rs")
     local_provider = read(bimcraft / "crates/assistant/src/local.rs")
@@ -125,13 +127,23 @@ def main() -> int:
     need('.with_title("Next BIM")' in bim_main and 'run_native("Next BIM"' in bim_main,
          "Next BIM window title/branding is missing")
     need('Palette::Assistant => msg!("Next AI")' in bim_dock, "Native Assistant palette is not branded Next AI")
-    need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
+    need("Designed by Yakub Mohammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
          "Next BIM NextAI designer credit is missing")
-    # Preserve BIMCraft's tested default: Next AI is available on demand, not forced open.
-    need('right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],' in bim_dock,
-         "Next BIM default Properties/Project Browser workspace was unexpectedly changed")
-    need('!closed.contains(&p) && p != Palette::Assistant' in bim_dock,
-         "Next AI must remain on-demand when restoring legacy/default project layouts")
+    need("Designed by Yakub Muhammed Olajuwon" not in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
+         "Next BIM must not retain the incorrect designer-credit spelling")
+    # NextAI is the active tab of the established Browser dock stack at startup.
+    need('right: vec![Stack::of(Palette::Properties), Stack { tabs: vec![Palette::Browser, Palette::Assistant], active: 1 }],' in bim_dock,
+         "Next BIM default startup layout must show NextAI beside the model workspace")
+    need('left: vec![Stack::of(Palette::Properties), Stack { tabs: vec![Palette::Browser, Palette::Assistant], active: 1 }],' in bim_dock,
+         "Next BIM Revit-style profile must also show NextAI by default")
+    need('d.activate(Palette::Assistant)' in bim_dock and 'd.show(Palette::Assistant, true)' in bim_dock,
+         "NextAI must migrate older saved layouts and open on startup")
+    need('p != Palette::Assistant' in bim_dock,
+         "NextAI must be excluded from generic palette restoration before explicit startup activation")
+    need('docking(h).side(side).iter().filter_map' in bim_dock_tests,
+         "BIMCraft native palette-order tests must account for the active NextAI tab")
+    need('d.shown(Palette::Assistant)' in bim_dock_tests,
+         "BIMCraft native saved-layout tests must verify NextAI is restored on startup")
     need('if name == "Assistant"' in bim_dock and 'return Some(Palette::Assistant);' in bim_dock,
          "Legacy saved Assistant palette names must still resolve to Next AI")
     need('Panel::right("next-ai-workspace")' not in bim_ui,
