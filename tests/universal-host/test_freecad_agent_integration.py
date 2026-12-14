@@ -39,6 +39,8 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn("from next_ai.ui import NextAIWidget", panel)
         self.assertIn('"next_ai"', installer)
         self.assertIn("knowledge_packs", installer)
+        self.assertIn("universal_host_source = repo / \"adapters\" / \"universal-host\"", installer)
+        self.assertIn('workbench_dest / "universal-host"', installer)
         self.assertIn("127.0.0.1:8001", installer)
 
     def test_freecad_reports_itself_as_a_distinct_host_identity(self):
