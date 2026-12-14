@@ -42,6 +42,30 @@ Rooms must be inside the envelope, must not overlap, and should form a coherent 
 For this first shared floor-plan slice, do not propose door/window openings or floor slabs. If the user requests them, explain that those native hosted elements are the next capability stage; do not omit them silently or draw labels as fake doors/windows. Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
 Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
+    private static string HostOperationProfile(string hostId)
+    {
+        return hostId.ToLowerInvariant() switch
+        {
+            "autocad" => @"ACTIVE HOST: AUTOCAD — CAD DRAFTING.
+Use the AutoCAD desktop mental model: Ribbon, command line, DWG drawing tabs, Model Space/Paper Space, layers, Properties palette, UCS/WCS, object snaps, blocks, xrefs, polylines, lines, arcs, MText and dimensions.
+Native API family: C# with Autodesk.AutoCAD.ApplicationServices, DatabaseServices, EditorInput, Geometry, Runtime and Windows; the active Document/Database is authoritative. The adapter writes DWG entities inside AutoCAD command/document context and a Database Transaction.
+Translate a floor-plan proposal into editable DWG drafting entities on intentional layers. Check drawing units and UCS/WCS. Select the correct model/paper space. Closed polylines and labels are drafting geometry, NOT semantic BIM Rooms. Do not use FreeCAD Python, Revit DB objects or BIMCraft MCP commands.",
+            "freecad" or "nextcad" => @"ACTIVE HOST: FREECAD — PARAMETRIC / DOCUMENT-BASED CAD.
+Use the FreeCAD desktop mental model: Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport. Standalone FreeCAD and NextCAD are distinct host identities even though NextCAD is FreeCAD-based.
+Native API family: FreeCAD's embedded Python, FreeCADGui, Part, Sketcher, PartDesign, Draft and Arch, plus the Qt/PySide binding shipped with this FreeCAD build. Work with the active App document, document objects, Body/Sketch/constraints/features, Placement, Shape and object links. Use native document transactions and recompute.
+Use parametric Sketcher/PartDesign objects when the task needs constrained CAD; use Part/Draft for appropriate geometry and drawing annotations; use Arch objects for architectural semantics only when the installed workbench exposes them. A generic solid is not automatically an Arch/BIM object. Never use AutoCAD command-line/Database APIs or assume Revit family semantics.",
+            "revit" => @"ACTIVE HOST: AUTODESK REVIT — SEMANTIC BIM.
+Use the Revit desktop mental model: Ribbon, Project Browser, Properties palette, Levels, Grids, Families/Types, views, schedules, phases and worksets.
+Native API family: C# with RevitAPI.dll/RevitAPIUI.dll and Autodesk.Revit.DB, DB.Architecture, UI. Inspect the active UIApplication/UIDocument/Document, levels, wall types, family symbols and parameters. Queue model writes through ExternalEvent and execute on Revit's API thread inside a Transaction/TransactionGroup.
+Think in hosted building elements and relationships: Wall, Floor, Room, Level, FamilySymbol/FamilyInstance, room-bounding boundaries and parameters. A plan of lines is not a Revit BIM model. Doors/windows require compatible loaded family symbols and validated host placement. Do not use AutoCAD DWG entity APIs or FreeCAD document objects.",
+            "bimcraft" or "nextbim" => @"ACTIVE HOST: BIMCRAFT — SEMANTIC BIM VIA ITS RUST COMMAND ENGINE.
+Use BIMCraft's own desktop project/model browser, viewport and existing Assistant palette. Do not create a competing panel.
+Native integration is the BIMCraft local MCP bridge. Inspect serverInfo and negotiated protocol; use inspect_model, list_commands and query_elements to understand this exact running project. Only use a command ID and exact parameter schema returned by the live command catalogue. The adapter's approved execute path is the only write route. Never invent a command because another BIM product has an equivalent feature, and never execute generated scripts, macros or arbitrary console text.
+Preserve BIMCraft native element IDs, properties, levels/storeys and model relationships. Wall/door/window/room/floor operations may only be claimed if the exact live catalogue exposes and validates them. Do not substitute AutoCAD polylines or FreeCAD objects.",
+            _ => @"ACTIVE HOST UNKNOWN. Ask the user which supported native application is open and do not propose host-specific API calls until the adapter supplies its identity and capabilities."
+        };
+    }
+
     private readonly string _hostId;
     private readonly string _hostVersion;
     private readonly Func<string>? _projectContext;
@@ -52,6 +76,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
     private readonly Button _send;
     private readonly Button _approve;
     private readonly TextBlock _status;
+    private readonly ProgressBar _busyIndicator;
     private readonly Canvas _preview;
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
@@ -70,7 +95,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             MinWidth = 320,
             MaxWidth = 380,
             Margin = new Thickness(5),
-            Background = Brushes.White
+            Background = new SolidColorBrush(Color.FromRgb(246, 248, 251))
         };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -78,36 +103,52 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new StackPanel { Margin = new Thickness(2, 0, 2, 7) };
-        header.Children.Add(new TextBlock
+        var headerContent = new StackPanel();
+        headerContent.Children.Add(new TextBlock
         {
             Text = "NextAI",
-            FontSize = 16,
+            FontSize = 17,
             FontWeight = FontWeights.Bold,
-            Foreground = Brushes.Black
+            Foreground = Brushes.White
         });
-        header.Children.Add(new TextBlock
+        headerContent.Children.Add(new TextBlock
         {
             Text = "Designed by Yakub Mohammed Olajuwon",
             FontSize = 9,
-            Foreground = Brushes.DimGray
+            Foreground = new SolidColorBrush(Color.FromRgb(193, 214, 235))
         });
-        header.Children.Add(new TextBlock
+        headerContent.Children.Add(new TextBlock
         {
             Text = "Inside " + _hostId + "  •  " + _hostVersion,
             FontSize = 10,
-            Foreground = Brushes.Gray,
-            Margin = new Thickness(0, 2, 0, 0)
+            Foreground = new SolidColorBrush(Color.FromRgb(221, 231, 241)),
+            Margin = new Thickness(0, 3, 0, 0)
         });
+        var header = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(22, 39, 61)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 8, 10, 8),
+            Margin = new Thickness(0, 0, 0, 7),
+            Child = headerContent
+        };
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
         _status = new TextBlock
         {
-            Text = "Local NextAI is ready to check.",
+            Text = "Local NextAI is ready.",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 10,
-            Foreground = Brushes.DimGray
+            Foreground = new SolidColorBrush(Color.FromRgb(65, 79, 96))
+        };
+        _busyIndicator = new ProgressBar
+        {
+            Height = 3,
+            IsIndeterminate = true,
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 5, 0, 2),
+            Foreground = new SolidColorBrush(Color.FromRgb(25, 130, 161))
         };
         _activity = new StackPanel();
         var activityContent = new StackPanel();
@@ -119,13 +160,15 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             Foreground = Brushes.Gray
         });
         activityContent.Children.Add(_status);
+        activityContent.Children.Add(_busyIndicator);
         activityContent.Children.Add(_activity);
         var activityBorder = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(222, 228, 235)),
             BorderThickness = new Thickness(1),
-            Background = Brushes.WhiteSmoke,
-            Padding = new Thickness(7),
+            CornerRadius = new CornerRadius(7),
+            Background = Brushes.White,
+            Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 7),
             Child = activityContent
         };
@@ -141,8 +184,10 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             MinHeight = 105,
             FontSize = 11,
-            Padding = new Thickness(7),
-            BorderBrush = Brushes.Gainsboro
+            Padding = new Thickness(8),
+            Background = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(222, 228, 235)),
+            BorderThickness = new Thickness(1)
         };
         Grid.SetRow(_transcript, 2);
         root.Children.Add(_transcript);
@@ -151,7 +196,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         {
             Height = 145,
             MinHeight = 145,
-            Background = Brushes.WhiteSmoke,
+            Background = Brushes.White,
             Margin = new Thickness(0, 7, 0, 0),
             ClipToBounds = true,
             Visibility = Visibility.Collapsed
@@ -173,7 +218,10 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             FontSize = 12,
-            Padding = new Thickness(7),
+            Padding = new Thickness(8),
+            Background = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(210, 219, 229)),
+            BorderThickness = new Thickness(1),
             ToolTip = "Describe the engineering task. NextAI will ask one missing question at a time."
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
@@ -181,13 +229,21 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         {
             Content = "Send",
             MinWidth = 64,
-            Padding = new Thickness(10, 5, 10, 5),
-            Margin = new Thickness(0, 0, 7, 0)
+            Padding = new Thickness(11, 6, 11, 6),
+            Margin = new Thickness(0, 0, 7, 0),
+            Background = new SolidColorBrush(Color.FromRgb(30, 91, 130)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.SemiBold
         };
         _approve = new Button
         {
             Content = "Approve & Create",
-            Padding = new Thickness(9, 5, 9, 5),
+            Padding = new Thickness(10, 6, 10, 6),
+            Background = new SolidColorBrush(Color.FromRgb(29, 112, 98)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontWeight = FontWeights.SemiBold,
             IsEnabled = false,
             ToolTip = "Create native objects in the open document after reviewing the proposal."
         };
@@ -212,6 +268,14 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         }
 
         _status.Text = message;
+        if (message.Contains("committed", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("validated", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("rolled back", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("declined", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("no model changes", StringComparison.OrdinalIgnoreCase))
+            SetBusy(false);
+
         _activity.Children.Add(new TextBlock
         {
             Text = "• " + DateTime.Now.ToString("HH:mm:ss") + "  " + message,
@@ -224,12 +288,20 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             _activity.Children.RemoveAt(0);
     }
 
+    private void SetBusy(bool busy)
+    {
+        _busyIndicator.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        _busyIndicator.IsIndeterminate = busy;
+        _send.Content = busy ? "Working…" : "Send";
+    }
+
     private async Task SendAsync()
     {
         string question = _input.Text.Trim();
         if (question.Length == 0 || _send.IsEnabled == false) return;
         _input.Clear();
         _send.IsEnabled = false;
+        SetBusy(true);
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
         _preview.Visibility = Visibility.Collapsed;
@@ -262,6 +334,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         }
         finally
         {
+            SetBusy(false);
             _send.IsEnabled = true;
         }
     }
@@ -276,7 +349,10 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             user_message = question
         });
 
-        var messages = new List<object> { new { role = "system", content = SystemPrompt } };
+        var messages = new List<object>
+        {
+            new { role = "system", content = SystemPrompt + Environment.NewLine + Environment.NewLine + HostOperationProfile(_hostId) }
+        };
         foreach (var item in _history.Skip(Math.Max(0, _history.Count - 10)))
             messages.Add(new { role = item.Role, content = item.Content });
         messages.Add(new { role = "user", content = userMessage });
@@ -577,6 +653,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         string approved = _pendingFloorPlan;
         _pendingFloorPlan = null;
         _approve.IsEnabled = false;
+        SetBusy(true);
         ReportProgress("Approved. Queuing native " + _hostId + " objects in the active project…");
         PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved));
     }
