@@ -96,11 +96,21 @@ function Invoke-NextAIBuild([string]$hostName, [string]$year, [string]$runtime, 
 
 foreach ($year in $AutoCADYears) {
     $installDir = Join-Path $env:ProgramFiles "Autodesk/AutoCAD $year"
-    Invoke-NextAIBuild "AutoCAD" $year (Get-AutoCADRuntime $year) $autoProject $installDir
+    if (-not (Test-Path $installDir)) {
+        Write-Host "Skipping AutoCAD $year; not installed."
+        continue
+    }
+    $runtime = Get-AutoCADRuntime $year
+    Invoke-NextAIBuild "AutoCAD" $year $runtime $autoProject $installDir
 }
 foreach ($year in $RevitYears) {
     $installDir = Join-Path $env:ProgramFiles "Autodesk/Revit $year"
-    Invoke-NextAIBuild "Revit" $year (Get-RevitRuntime $year) $revitProject $installDir
+    if (-not (Test-Path $installDir)) {
+        Write-Host "Skipping Revit $year; not installed."
+        continue
+    }
+    $runtime = Get-RevitRuntime $year
+    Invoke-NextAIBuild "Revit" $year $runtime $revitProject $installDir
 }
 
 if ($script:built -eq 0) {
