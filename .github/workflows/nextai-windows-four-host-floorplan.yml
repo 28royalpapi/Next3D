@@ -47,6 +47,7 @@ jobs:
       - name: Validate the Windows host matrix, registry and .NET project XML
         run: |
           python -m json.tool adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json > /dev/null
+          python -m json.tool adapters/universal-host/HOST_VERSION_COMPATIBILITY.v1.json > /dev/null
           python -m json.tool adapters/host-registry/targets.v1.json > /dev/null
           python - <<'PY'
           import xml.etree.ElementTree as ET
@@ -69,8 +70,14 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - name: Build shared local conversation control
-        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
+      - name: Build shared WPF workspace for legacy and current .NET hosts
+        shell: pwsh
+        run: |
+          $project = "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj"
+          foreach ($framework in @("net48", "net8.0-windows", "net10.0-windows")) {
+            dotnet build $project --configuration Release --framework $framework
+            if ($LASTEXITCODE -ne 0) { throw "Shared WPF build failed for $framework" }
+          }
       - name: Parse the Windows Autodesk build script
         shell: pwsh
         run: |
