@@ -21,10 +21,10 @@ class BIMCraftMCPError(RuntimeError):
     """The BIMCraft MCP connection or a validated operation failed."""
 
 
-READ_ONLY_TOOLS = {"inspect_model", "list_commands", "query_elements", "schedule", "render"}
+READ_ONLY_TOOLS = {"desktop_context", "inspect_model", "list_commands", "query_elements", "schedule", "render"}
 MUTATING_TOOLS = {"execute", "script", "save"}
 FORBIDDEN_COMMANDS = {"new_model", "open", "save", "undo", "redo", "script", "pyaddin_save", "pyaddin_run", "pyaddin_button"}
-MCP_PROTOCOL_VERSION = "2025-03-26"
+MCP_PROTOCOL_VERSION = "2025-06-18"
 
 
 def _structured_content(result: Mapping[str, Any]) -> Any:
@@ -228,14 +228,17 @@ class BIMCraftMCPClient:
         *,
         approved: bool = False,
     ) -> Any:
+        if name in MUTATING_TOOLS:
+            raise BIMCraftMCPError(
+                "Direct mutation calls are disabled. Use execute_atomic to discover allowed commands, "
+                "review a dry-run and then execute the approved atomic batch."
+            )
         if name not in self._tools:
             raise BIMCraftMCPError(f"BIMCraft did not advertise MCP tool {name!r}.")
         if self.read_only and name not in READ_ONLY_TOOLS:
             raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
-        if name in MUTATING_TOOLS and not approved:
-            raise BIMCraftMCPError(f"Explicit user approval is required before calling {name}.")
-        if name not in READ_ONLY_TOOLS | MUTATING_TOOLS:
-            raise BIMCraftMCPError(f"MCP tool {name!r} is not in NextAI's reviewed tool allow-list.")
+        if name not in READ_ONLY_TOOLS:
+            raise BIMCraftMCPError(f"MCP tool {name!r} is not in NextAI's reviewed read allow-list.")
         result = self._request("tools/call", {"name": name, "arguments": dict(arguments or {})})
         return _structured_content(result)
 
@@ -245,6 +248,17 @@ class BIMCraftMCPClient:
     def list_commands(self, filter_text: str | None = None) -> Any:
         args = {"filter": filter_text} if filter_text else {}
         return self.call_tool("list_commands", args)
+
+    def _call_mutating_tool(self, name: str, arguments: Mapping[str, Any]) -> Any:
+        if name not in self._tools or name not in MUTATING_TOOLS:
+            raise BIMCraftMCPError(f"BIMCraft did not advertise reviewed mutation tool {name!r}.")
+        if self.read_only:
+            raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
+        result = self._request("tools/call", {"name": name, "arguments": dict(arguments)})
+        return _structured_content(result)
+
+    def desktop_context(self) -> Any:
+        return self.call_tool("desktop_context")
 
     def execute_atomic(
         self,
@@ -259,12 +273,12 @@ class BIMCraftMCPClient:
                 "The live BIMCraft command catalogue could not be parsed into typed command IDs; no changes were made."
             )
         script = build_atomic_command_script(steps, command_ids)
-        preview = self.call_tool("script", {"text": script, "atomic": True, "dry_run": True}, approved=True)
+        preview = self._call_mutating_tool("script", {"text": script, "atomic": True, "dry_run": True})
         if not approved:
             return {"status": "awaiting_user_approval", "dry_run": preview, "atomic": True}
         if self.read_only:
             raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
-        return self.call_tool("script", {"text": script, "atomic": True, "dry_run": False}, approved=True)
+        return self._call_mutating_tool("script", {"text": script, "atomic": True, "dry_run": False})
 
     def close(self) -> None:
         process = self._process
