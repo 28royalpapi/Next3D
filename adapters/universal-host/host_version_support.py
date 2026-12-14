@@ -115,7 +115,11 @@ def resolve_revit(version: str, update: str | None = None) -> Compatibility:
 def resolve_freecad(version: str, python_version: str) -> Compatibility:
     release = version_parts(version)
     python = version_parts(python_version)
-    supported = (release[0] == 0 and release >= (0, 21)) or release[0] == 1 or release[0] >= 26
+    supported = (
+        (release[0] == 0 and release >= (0, 21) and release < (1,))
+        or (release[0] == 1 and release < (2,))
+        or (release[0] == 26 and release >= (26, 3))
+    )
     if not supported:
         raise HostVersionError("Standalone NextAI requires FreeCAD 0.21+; older releases need a legacy Python/UI port.")
     if python < (3, 10):
