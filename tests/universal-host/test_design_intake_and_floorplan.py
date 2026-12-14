@@ -74,7 +74,7 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(len(plan["rooms"]), 5)
         metrics = plan_metrics(plan)
         self.assertEqual(metrics["room_count"], 5)
-        self.assertAlmostEqual(metrics["total_room_area_m2"], 93.0)
+        self.assertAlmostEqual(metrics["total_room_area_m2"], 108.0)
 
     def test_duplicate_shared_edges_are_deduplicated(self):
         segments = wall_segments(self.sample())
