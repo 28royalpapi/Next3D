@@ -185,7 +185,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                     Math.Abs(curve.Curve.Length - UnitUtils.ConvertToInternalUnits(5000, mm)) > 0.01)
                     throw new InvalidOperationException("Revit wall geometry validation failed.");
                 transaction.Commit();
-                TaskDialog.Show("NextAI", $"Created native Revit wall. Element ID: {wall.Id.Value}\nLength: 5000 mm\nHeight: 3000 mm.");
+                TaskDialog.Show("NextAI", $"Created native Revit wall. Element ID: {wall.Id}\nLength: 5000 mm\nHeight: 3000 mm.");
             }
             catch (Exception ex)
             {
@@ -252,7 +252,7 @@ internal static class BrokerRegistration
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");
         if (!File.Exists(tokenPath)) return;
-        var token = (await File.ReadAllTextAsync(tokenPath)).Trim();
+        var token = File.ReadAllText(tokenPath).Trim();
         if (token.Length < 32) return;
         var payload = new
         {
