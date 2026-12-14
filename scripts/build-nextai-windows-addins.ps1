@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
+    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
     [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
     [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime,
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
@@ -21,7 +21,10 @@ $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirector
 $script:built = 0
 
 function Get-AutoCADRuntime([string]$year) {
-    if ([int]$year -le 2024 -and [int]$year -ge 2014) { return "net48" }
+    if ([int]$year -le 2024 -and [int]$year -ge 2021) { return "net48" }
+    if ([int]$year -lt 2021) {
+        throw "AutoCAD $year uses an older .NET Framework generation and needs a separate legacy adapter; the current shared WPF adapter starts at AutoCAD 2021."
+    }
     switch ($year) {
         "2025" {
             if (-not $AutoCAD2025Runtime) {
