@@ -25,6 +25,14 @@ All four hosts use the same local NextAI model (alias next3d-nextai), the same c
 
 The shared intake rules are in adapters/universal-host/design_intake.py; the versioned geometric contract and overlap checks are in adapters/universal-host/floorplan_contract.py.
 
+The host-specific engineering/API vocabulary is recorded in adapters/universal-host/HOST_OPERATION_PROFILES.v1.json and injected into the shared .NET designer's local-model system context:
+- AutoCAD is DWG drafting through the AutoCAD Managed .NET API: Document/Database, Editor, Model Space/Paper Space, UCS/WCS, layers, polylines, blocks, text and dimensions.
+- Standalone FreeCAD is document/parametric CAD through its embedded Python interpreter, native Workbench/Combo View/Model tree/Property editor, Part, Sketcher, PartDesign, Draft and Arch. It uses the Qt/PySide runtime bundled by the installed FreeCAD release.
+- Revit is semantic BIM through RevitAPI/RevitAPIUI, Levels, Families/Types, Walls, Rooms, hosted FamilyInstances, Properties and schedules. Model writes are dispatched with ExternalEvent into a Revit Transaction.
+- BIMCraft is its own Rust BIM command engine and existing Assistant palette. Its MCP server version/protocol and live list_commands catalogue are authoritative; NextAI must not guess command IDs or schemas.
+
+These four interfaces intentionally do not share native commands or object semantics. The common layer standardises conversation, requirements, previews, approvals and receipts; each host adapter is responsible for translating that typed intent into its own native document model.
+
 ## Local model endpoint
 
 The NextAI llama.cpp runtime exposes the one bundled model at:
