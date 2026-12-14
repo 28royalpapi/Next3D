@@ -10,12 +10,16 @@
   "hosts": {
     "autocad": {
       "family": "CAD",
-      "source_range": "2014-2027",
+      "source_range": "2021-2027",
       "api": "AutoCAD Managed .NET API",
       "runtime": {
+        "2020": {
+          "target": "separate net47 legacy adapter",
+          "tier": "not_in_current_adapter"
+        },
         "2025": {
-          "before_update_1.4": "net8",
-          "update_1.4_plus": "net10",
+          "through_update_1.3": "net8",
+          "from_update_1.4": "net10",
           "tier": "update_level_required"
         },
         "2026": {
@@ -26,9 +30,21 @@
         "2027": {
           "target": "net10"
         },
-        "2014-2024": {
+        "2014-2014": {
+          "target": "separate net40 legacy adapter",
+          "tier": "not_in_current_adapter"
+        },
+        "2015-2016": {
+          "target": "separate net45 legacy adapter",
+          "tier": "not_in_current_adapter"
+        },
+        "2017-2019": {
+          "target": "separate net46 legacy adapter",
+          "tier": "not_in_current_adapter"
+        },
+        "2021-2024": {
           "target": "net48",
-          "tier": "legacy_framework_candidate"
+          "tier": "framework_compatibility_family"
         }
       },
       "release_series": {
@@ -48,7 +64,8 @@
         "2027": "R26.0"
       },
       "before_2014": "Separate legacy ARX/LISP bridge required.",
-      "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml"
+      "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml",
+      "before_2021": "Separate year-specific managed .NET adapter required: Autodesk's published framework table lists .NET Framework 4.0 (2014), 4.5 (2015-2016), 4.6 (2017-2019), and 4.7 (2020). The current shared WPF adapter does not target those frameworks."
     },
     "revit": {
       "family": "BIM",
