@@ -1,4 +1,4 @@
-name: NextAI Kaggle partial checkpoint recovery audit
+name: NextAI Kaggle resume from preserved step 2300
 
 on:
   push:
@@ -10,39 +10,171 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextai-qwen-kaggle-resume
+  cancel-in-progress: false
+
 jobs:
-  inspect-output:
+  package-resume-and-launch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
+      - name: Check out the exact NextAI resume notebook
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
       - name: Install Kaggle CLI
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Download and inspect existing cancelled kernel outputs
+      - name: Recover and verify the saved step-2300 checkpoint
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          mkdir -p kaggle-priority-output kaggle-resume-dataset
+          echo "===== CURRENT KAGGLE QUOTA ====="
+          kaggle quota
+          echo "===== CURRENT KERNEL STATUS ====="
+          kaggle kernels status "$REF"
+          kaggle kernels output "$REF" -p kaggle-priority-output
+          python - <<'PY'
+          import hashlib, json, shutil, tarfile
+          from pathlib import Path
+
+          root = Path("kaggle-priority-output")
+          checkpoints = list(root.rglob("checkpoint-2300"))
+          if len(checkpoints) != 1:
+              raise SystemExit(f"EXPECTED_ONE_CHECKPOINT_2300: found={checkpoints}")
+          checkpoint = checkpoints[0]
+          output_root = checkpoint.parent.parent
+          config = output_root / "training_config.json"
+          state_path = checkpoint / "trainer_state.json"
+          if not config.is_file() or not state_path.is_file():
+              raise SystemExit("RESUME_METADATA_MISSING: training_config.json or trainer_state.json")
+          state = json.loads(state_path.read_text(encoding="utf-8"))
+          if int(state.get("global_step", 0)) != 2300:
+              raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
+          for filename in ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth"):
+              if not (checkpoint / filename).is_file():
+                  raise SystemExit(f"RESUME_FILE_MISSING: {filename}")
+          config_data = json.loads(config.read_text(encoding="utf-8"))
+          target = Path("kaggle-resume-dataset")
+          shutil.copy2(config, target / "training_config.json")
+          archive_path = target / "nextai-resume-checkpoint-2300.tar.gz"
+          with tarfile.open(archive_path, "w:gz", compresslevel=3) as archive:
+              archive.add(checkpoint, arcname="checkpoint-2300")
+          metadata = {
+              "title": "NextAI Qwen Priority Resume 2300",
+              "id": "habeeblateef/nextai-qwen-priority-resume-2300-20261214",
+              "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 2300. Not intended for public redistribution.",
+              "licenses": [{"name": "other"}]
+          }
+          (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+          print("NEXTAI_RESUME_CHECKPOINT_VERIFIED=PASS")
+          print("NEXTAI_RESUME_GLOBAL_STEP=2300")
+          print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
+          print("NEXTAI_RESUME_ARCHIVE_BYTES=" + str(archive_path.stat().st_size))
+          print("NEXTAI_RESUME_ARCHIVE_SHA256=" + digest)
+          PY
+      - name: Publish the checkpoint as a private Kaggle dataset
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          if kaggle datasets status "$DATASET" >/dev/null 2>&1; then
+            echo "RESUME_DATASET_ALREADY_EXISTS=$DATASET"
+            kaggle datasets version -p kaggle-resume-dataset -m "Refresh NextAI step-2300 resumable checkpoint" --dir-mode skip
+          else
+            kaggle datasets create -p kaggle-resume-dataset --dir-mode skip
+          fi
+          ready=0
+          for attempt in $(seq 1 20); do
+            status="$(kaggle datasets status "$DATASET" 2>&1 || true)"
+            echo "[Kaggle resume dataset status $attempt/20] $status"
+            if echo "$status" | grep -Eiq "ready|complete|success"; then
+              ready=1
+              break
+            fi
+            sleep 15
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "RESUME_DATASET_NOT_CONFIRMED_READY"
+            exit 1
+          fi
+          echo "NEXTAI_PRIVATE_RESUME_DATASET_READY=$DATASET"
+      - name: Attach the private checkpoint and submit a 10-hour Kaggle GPU session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("training/nextai/kaggle")
+          metadata = {
+              "id": "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
+              "title": "NextAI Qwen3.5 CAD-BIM Priority Training",
+              "code_file": "nextai_kaggle_training.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": "true",
+              "enable_gpu": "true",
+              "enable_internet": "true",
+              "machine_shape": "NvidiaTeslaT4",
+              "dataset_sources": [
+                  "habeeblateef/nextai-audited-training-corpus",
+                  "habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+              ],
+              "competition_sources": [],
+              "kernel_sources": [],
+              "model_sources": []
+          }
+          (root / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          notebook = json.loads((root / "nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
+          cell = notebook["cells"][4]["source"]
+          cell = "".join(cell) if isinstance(cell, list) else cell
+          compile(cell, "nextai-kaggle-cell-4", "exec")
+          assert "--resume-from-checkpoint" in cell
+          assert "MAX_STEPS = 6000" in cell
+          print("NEXTAI_RESUME_NOTEBOOK_SYNTAX=PASS")
+          print("NEXTAI_RESUME_STEP_TARGET=6000")
+          PY
+          echo "===== GPU QUOTA BEFORE RESUME ====="
+          kaggle quota
+          echo "===== SUBMITTING RESUME RUN ====="
+          kaggle kernels push -p training/nextai/kaggle --accelerator NvidiaTeslaT4 --timeout 36000
+          echo "NEXTAI_KAGGLE_RESUME_SUBMITTED=PASS"
+          echo "KAGGLE_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+      - name: Confirm that Kaggle accepted the resumed GPU run
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set +e
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          mkdir -p kaggle-priority-output
-          kaggle kernels output "$REF" -p kaggle-priority-output 2>&1 | tee kaggle-output-download.txt
-          RC=${PIPESTATUS[0]}
-          echo "KAGGLE_OUTPUT_DOWNLOAD_EXIT=$RC"
-          echo "===== OUTPUT FILE INVENTORY ====="
-          find kaggle-priority-output -type f -printf '%s\t%p\n' | sort -nr | head -n 120
-          echo "===== OUTPUT CHECKPOINT DIRECTORIES ====="
-          find kaggle-priority-output -type d -name 'checkpoint-*' -print
-          echo "===== TRAINING CONFIG FILES ====="
-          find kaggle-priority-output -type f \( -name 'training_config.json' -o -name 'trainer_state.json' -o -name 'training_result.json' -o -name 'compute_manifest.json' \) -print
-          echo "===== TOTAL OUTPUT SIZE ====="
-          du -sh kaggle-priority-output 2>&1 || true
-          exit 0
-      - name: Upload recovery inventory only
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-kaggle-partial-recovery-inventory
-          path: kaggle-output-download.txt
-          if-no-files-found: warn
-          retention-days: 7
+          state="UNKNOWN"
+          for attempt in $(seq 1 10); do
+            body="$(kaggle kernels status "$REF" 2>&1)"
+            echo "[Kaggle resumed training status $attempt/10] $body"
+            upper="$(echo "$body" | tr '[:lower:]' '[:upper:]')"
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.ERROR"; then state="ERROR"; break; fi
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.RUNNING"; then state="RUNNING"; break; fi
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.QUEUED"; then state="QUEUED"; fi
+            sleep 30
+          done
+          echo "NEXTAI_KAGGLE_RESUME_STATE=$state"
+          echo "===== KAGGLE GPU QUOTA AFTER SUBMISSION ====="
+          kaggle quota
+          echo "===== LATEST KAGGLE LOGS ====="
+          kaggle kernels logs "$REF" 2>&1 | tail -n 100
+          if [ "$state" = "ERROR" ] || [ "$state" = "UNKNOWN" ]; then
+            exit 1
+          fi
+          if [ "$state" = "QUEUED" ]; then
+            echo "::warning::Kaggle accepted the resume but the GPU worker remains queued."
+          fi
