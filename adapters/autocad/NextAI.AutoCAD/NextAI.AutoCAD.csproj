@@ -5,6 +5,7 @@
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' Or '$(AutoCADYear)' == '2026'">net8.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' &lt;= '2024'">net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>NextAI.AutoCAD</AssemblyName>
@@ -15,5 +16,6 @@
     <Reference Include="AcCoreMgd"><HintPath>$(AutoCADInstallDir)\AcCoreMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcDbMgd"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcMgd"><HintPath>$(AutoCADInstallDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
   </ItemGroup>
 </Project>
