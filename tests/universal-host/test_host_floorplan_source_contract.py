@@ -43,7 +43,8 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             "wall, floor, room, door, window, stair and roof separately",
             "Never use a wall command with type=floor or type=door",
             "one exact native command per execute call",
-            "Keep element IDs, level IDs and host IDs distinct",
+            "Keep element IDs, level IDs and host IDs ",
+            "distinct; a level identifier is not a wall identifier",
         ):
             self.assertIn(token, installer)
 
