@@ -1,0 +1,223 @@
+"""Host-neutral identity, capability routing and action-plan safety checks.
+
+This is a small, dependency-free contract package shared by the native host adapters.
+The CAD/BIM host remains the source of truth for its document and geometry.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from threading import RLock
+from typing import Any, Mapping
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import uuid
+
+SUPPORTED_HOSTS = {
+    "autocad": "AutoCAD",
+    "revit": "Autodesk Revit",
+    "freecad": "FreeCAD",
+    "nextcad": "NextCAD",
+    "nextbim": "Next BIM",
+    "civil3d": "Autodesk Civil 3D",
+}
+VALID_OS = {"windows", "macos", "linux"}
+VALID_RISK = {"read_only", "reversible_change", "project_change", "external_effect", "engineering_analysis"}
+
+
+class HostContractError(ValueError):
+    """A connector handshake or action plan violates the shared contract."""
+
+
+@dataclass(frozen=True)
+class HostIdentity:
+    host_id: str
+    product_name: str
+    application_version: str
+    adapter_id: str
+    adapter_version: str
+    operating_system: str
+    api_version: str | None = None
+    capability_profile: str | None = None
+
+    def validate(self) -> None:
+        if self.host_id not in SUPPORTED_HOSTS:
+            raise HostContractError(f"Unsupported host_id: {self.host_id}")
+        if not self.product_name.strip() or not self.application_version.strip():
+            raise HostContractError("Host product and application version are required.")
+        if not self.adapter_id.strip() or not self.adapter_version.strip():
+            raise HostContractError("Adapter id and version are required.")
+        if self.operating_system not in VALID_OS:
+            raise HostContractError(f"Unsupported operating system: {self.operating_system}")
+
+    def to_dict(self) -> dict[str, Any]:
+        self.validate()
+        return {
+            "host_id": self.host_id,
+            "product_name": self.product_name,
+            "application_version": self.application_version,
+            "adapter_id": self.adapter_id,
+            "adapter_version": self.adapter_version,
+            "api_version": self.api_version,
+            "operating_system": self.operating_system,
+            "capability_profile": self.capability_profile,
+        }
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "HostIdentity":
+        identity = cls(
+            host_id=str(value.get("host_id", "")),
+            product_name=str(value.get("product_name", "")),
+            application_version=str(value.get("application_version", "")),
+            adapter_id=str(value.get("adapter_id", "")),
+            adapter_version=str(value.get("adapter_version", "")),
+            api_version=value.get("api_version"),
+            operating_system=str(value.get("operating_system", "")),
+            capability_profile=value.get("capability_profile"),
+        )
+        identity.validate()
+        return identity
+
+
+@dataclass(frozen=True)
+class HostCapability:
+    id: str
+    access: str
+    status: str = "implemented"
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "HostCapability":
+        capability = cls(
+            id=str(value.get("id", "")),
+            access=str(value.get("access", "")),
+            status=str(value.get("status", "implemented")),
+        )
+        if not capability.id or capability.access not in {"observe", "create", "modify", "delete", "validate"}:
+            raise HostContractError("Capability id/access is invalid.")
+        if capability.status not in {"planned", "implemented", "tested", "released"}:
+            raise HostContractError("Capability status is invalid.")
+        return capability
+
+
+class HostSessionRegistry:
+    """In-memory registry for currently connected, native application sessions."""
+
+    def __init__(self) -> None:
+        self._lock = RLock()
+        self._sessions: dict[str, dict[str, Any]] = {}
+
+    def register(self, hello: Mapping[str, Any]) -> dict[str, Any]:
+        identity = HostIdentity.from_mapping(hello.get("host") or {})
+        capabilities_raw = hello.get("capabilities")
+        if not isinstance(capabilities_raw, list) or not capabilities_raw:
+            raise HostContractError("A host must publish at least one capability.")
+        capabilities = [HostCapability.from_mapping(item) for item in capabilities_raw]
+        ids = [item.id for item in capabilities]
+        if len(ids) != len(set(ids)):
+            raise HostContractError("Duplicate capability identifiers are not allowed.")
+        session_id = uuid.uuid4().hex
+        session = {
+            "session_id": session_id,
+            "host": identity.to_dict(),
+            "capabilities": [item.__dict__ for item in capabilities],
+            "connected_at": time.time(),
+            "last_seen": time.time(),
+        }
+        with self._lock:
+            self._sessions[identity.host_id] = session
+        return self._public_session(session)
+
+    def heartbeat(self, host_id: str) -> dict[str, Any]:
+        with self._lock:
+            session = self._sessions.get(host_id)
+            if session is None:
+                raise HostContractError(f"No active connector for {host_id}.")
+            session["last_seen"] = time.time()
+            return self._public_session(session)
+
+    def get(self, host_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            session = self._sessions.get(host_id)
+            return self._public_session(session) if session else None
+
+    def list(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [self._public_session(item) for item in self._sessions.values()]
+
+    @staticmethod
+    def _public_session(session: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "session_id": session["session_id"],
+            "host": dict(session["host"]),
+            "capabilities": [dict(item) for item in session["capabilities"]],
+            "connected_at": session["connected_at"],
+            "last_seen": session["last_seen"],
+        }
+
+
+def detect_embedded_host(environ: Mapping[str, str] | None = None) -> str | None:
+    """Identify the active host from a native connector marker or FreeCAD runtime.
+
+    AutoCAD and Revit add-ins set NEXTAI_HOST_ID in their own process. FreeCAD can also
+    be detected by its embedded Python modules. We intentionally do not guess from
+    executable names or from a drawing file extension.
+    """
+    env = environ if environ is not None else os.environ
+    marker = env.get("NEXTAI_HOST_ID", "").strip().casefold()
+    if marker in SUPPORTED_HOSTS:
+        return marker
+    if "FreeCAD" in sys.modules and "FreeCADGui" in sys.modules:
+        return "freecad"
+    return None
+
+
+def validate_action_plan(plan: Mapping[str, Any], session: Mapping[str, Any]) -> None:
+    """Reject cross-host, unknown-tool, unapproved or arbitrary-code action plans."""
+    if plan.get("schema_version") != "2.0.0":
+        raise HostContractError("Only host-neutral action-plan schema 2.0.0 is accepted.")
+    target = plan.get("host") or {}
+    identity = session.get("host") or {}
+    for key in ("host_id", "application_version", "adapter_id", "adapter_version", "operating_system"):
+        if str(target.get(key, "")) != str(identity.get(key, "")):
+            raise HostContractError(f"Action plan host {key} does not match the active connector.")
+    steps = plan.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise HostContractError("Action plan must contain at least one step.")
+    capabilities = {str(item["id"]): item for item in session.get("capabilities", [])}
+    for step in steps:
+        tool = str(step.get("tool", ""))
+        if tool in {"execute_code", "execute_python", "run_shell", "shell", "python.exec"} or "code" in tool:
+            raise HostContractError("Arbitrary code and shell execution are not host capabilities.")
+        capability = capabilities.get(tool)
+        if capability is None:
+            raise HostContractError(f"Host does not advertise capability: {tool}")
+        if capability.get("status") not in {"implemented", "tested", "released"}:
+            raise HostContractError(f"Capability is not executable: {tool}")
+        if not isinstance(step.get("arguments"), dict):
+            raise HostContractError(f"Tool arguments must be an object: {tool}")
+        risk = step.get("risk")
+        if risk not in VALID_RISK:
+            raise HostContractError(f"Invalid risk class for {tool}: {risk}")
+        if risk != "read_only" and plan.get("approved_by_user") is not True:
+            raise HostContractError(f"User approval is required before executing {tool}.")
+        if risk != "read_only" and step.get("confirmation") not in {"before_step", "before_plan_execution"}:
+            raise HostContractError(f"Mutation step {tool} must carry an explicit confirmation policy.")
+
+
+def broker_token() -> str:
+    """Load the per-user local broker token without generating or logging secrets."""
+    token = os.environ.get("NEXTAI_BROKER_TOKEN", "").strip()
+    if token:
+        if len(token) < 32:
+            raise HostContractError("NEXTAI_BROKER_TOKEN must contain at least 32 characters.")
+        return token
+    local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
+    path = local_app_data / "NextAI" / "broker.token"
+    if not path.is_file():
+        raise FileNotFoundError(f"NextAI local broker token is missing: {path}")
+    token = path.read_text(encoding="utf-8").strip()
+    if len(token) < 32:
+        raise HostContractError("The installed NextAI broker token is invalid.")
+    return token

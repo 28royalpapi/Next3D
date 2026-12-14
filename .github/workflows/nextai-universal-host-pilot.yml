@@ -1,0 +1,40 @@
+name: NextAI universal host pilot contracts
+
+on:
+  push:
+    branches:
+      - nextai-universal-host-pilot
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/autocad/**"
+      - "adapters/revit/**"
+      - "adapters/freecad/**"
+      - "tests/universal-host/**"
+      - ".github/workflows/nextai-universal-host-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  host-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test shared host identity, routing and approval contract
+        run: python -m unittest discover -s tests/universal-host -p 'test_*.py' -v
+      - name: Compile standalone FreeCAD adapter source
+        run: python -m py_compile adapters/universal-host/nextai_host_core.py adapters/universal-host/broker.py adapters/freecad/NextAIWorkbench/adapter.py adapters/freecad/NextAIWorkbench/InitGui.py adapters/freecad/NextAIWorkbench/nextai_panel.py
+      - name: Validate native connector project files
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in (
+              "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
+              "adapters/revit/NextAI.Revit/NextAI.Revit.csproj",
+          ):
+              ET.parse(path)
+              print("PROJECT_XML_PASS", path)
+          PY

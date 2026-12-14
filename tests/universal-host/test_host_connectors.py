@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+CORE_DIR = ROOT / "adapters" / "universal-host"
+sys.path.insert(0, str(CORE_DIR))
+
+from nextai_host_core import HostContractError, HostIdentity, HostSessionRegistry, validate_action_plan
+
+
+class HostIdentityTests(unittest.TestCase):
+    def test_each_target_has_a_native_identity_and_version(self):
+        for host_id, product, adapter in (
+            ("autocad", "AutoCAD", "autocad-managed-dotnet"),
+            ("revit", "Autodesk Revit", "revit-dotnet"),
+            ("freecad", "FreeCAD", "freecad-native-python"),
+        ):
+            with self.subTest(host_id=host_id):
+                identity = HostIdentity(
+                    host_id, product, "2027", adapter, "0.1.0", "windows", "2027"
+                )
+                self.assertEqual(HostIdentity.from_mapping(identity.to_dict()), identity)
+
+    def test_rejects_unknown_hosts_and_missing_versions(self):
+        with self.assertRaises(HostContractError):
+            HostIdentity("unknown", "Unknown", "1", "x", "1", "windows").validate()
+        with self.assertRaises(HostContractError):
+            HostIdentity("revit", "Autodesk Revit", "", "revit-dotnet", "0.1", "windows").validate()
+
+    def test_native_host_marker_wins_over_file_extension_guessing(self):
+        from nextai_host_core import detect_embedded_host
+        self.assertEqual(detect_embedded_host({"NEXTAI_HOST_ID": "autocad"}), "autocad")
+        self.assertEqual(detect_embedded_host({"NEXTAI_HOST_ID": "revit"}), "revit")
+        self.assertIsNone(detect_embedded_host({}))
+
+
+class RegistryAndActionTests(unittest.TestCase):
+    def setUp(self):
+        self.registry = HostSessionRegistry()
+        self.session = self.registry.register({
+            "host": {
+                "host_id": "autocad", "product_name": "AutoCAD", "application_version": "26.0",
+                "adapter_id": "autocad-managed-dotnet", "adapter_version": "0.1.0",
+                "api_version": "26.0", "operating_system": "windows"
+            },
+            "capabilities": [
+                {"id": "autocad.inspect_drawing", "access": "observe", "status": "implemented"},
+                {"id": "autocad.create_line", "access": "create", "status": "implemented"}
+            ]
+        })
+
+    def plan(self, tool="autocad.inspect_drawing", risk="read_only", approved=False, confirmation="none"):
+        return {
+            "schema_version": "2.0.0",
+            "host": {
+                "host_id": "autocad", "application_version": "26.0",
+                "adapter_id": "autocad-managed-dotnet", "adapter_version": "0.1.0",
+                "operating_system": "windows"
+            },
+            "steps": [{
+                "tool": tool, "arguments": {}, "risk": risk,
+                "confirmation": confirmation
+            }],
+            "approved_by_user": approved
+        }
+
+    def test_read_only_plan_routes_to_advertised_host_tool(self):
+        validate_action_plan(self.plan(), self.session)
+
+    def test_mutation_requires_explicit_approval_and_confirmation(self):
+        with self.assertRaises(HostContractError):
+            validate_action_plan(self.plan("autocad.create_line", "reversible_change"), self.session)
+        with self.assertRaises(HostContractError):
+            validate_action_plan(self.plan("autocad.create_line", "reversible_change", True), self.session)
+        validate_action_plan(
+            self.plan("autocad.create_line", "reversible_change", True, "before_step"),
+            self.session,
+        )
+
+    def test_rejects_wrong_host_version_and_unknown_capability(self):
+        bad = self.plan()
+        bad["host"]["application_version"] = "25.1"
+        with self.assertRaises(HostContractError):
+            validate_action_plan(bad, self.session)
+        with self.assertRaises(HostContractError):
+            validate_action_plan(self.plan("autocad.delete_everything"), self.session)
+
+    def test_rejects_arbitrary_code_tools(self):
+        for tool in ("execute_code", "run_shell", "python.exec"):
+            with self.subTest(tool=tool):
+                with self.assertRaises(HostContractError):
+                    validate_action_plan(self.plan(tool), self.session)
+
+    def test_rejects_unimplemented_capabilities(self):
+        pending = dict(self.session)
+        pending["capabilities"] = [{"id": "autocad.future_tool", "status": "planned", "access": "create"}]
+        bad = self.plan("autocad.future_tool", "reversible_change", True, "before_step")
+        with self.assertRaises(HostContractError):
+            validate_action_plan(bad, pending)
+
+
+class SourceContractTests(unittest.TestCase):
+    def test_freecad_adapter_is_python_only_and_transactional(self):
+        path = ROOT / "adapters/freecad/NextAIWorkbench/adapter.py"
+        source = path.read_text(encoding="utf-8")
+        compile(source, str(path), "exec")
+        self.assertIn("openTransaction", source)
+        self.assertIn("abortTransaction", source)
+        self.assertIn("freecad.create_box", (ROOT / "adapters/universal-host/README.md").read_text(encoding="utf-8"))
+
+    def test_autocad_adapter_uses_native_transaction_and_dockable_palette(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        self.assertIn("PaletteSet", source)
+        self.assertIn("StartTransaction", source)
+        self.assertIn("NEXTAI_HOST_ID", source)
+        self.assertIn("autocad.create_line", (ROOT / "tests/universal-host/test_host_connectors.py").read_text(encoding="utf-8"))
+
+    def test_revit_adapter_uses_external_event_and_transaction(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        self.assertIn("IExternalEventHandler", source)
+        self.assertIn("ExternalEvent.Raise", source)
+        self.assertIn("new Transaction", source)
+        self.assertIn("Wall.Create", source)
+
+    def test_versioned_dotnet_targets_are_explicit(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/NextAI.Revit.csproj").read_text(encoding="utf-8")
+        self.assertIn("net10.0-windows", autocad)
+        self.assertIn("net8.0-windows", autocad)
+        self.assertIn("net10.0-windows", revit)
+        self.assertIn("net8.0-windows", revit)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
