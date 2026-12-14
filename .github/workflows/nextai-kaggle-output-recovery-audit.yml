@@ -28,88 +28,66 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Recover and verify the saved step-2300 checkpoint
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          mkdir -p kaggle-priority-output kaggle-resume-dataset
-          echo "===== CURRENT KAGGLE QUOTA ====="
-          kaggle quota
-          echo "===== CURRENT KERNEL STATUS ====="
-          kaggle kernels status "$REF"
-          kaggle kernels output "$REF" -p kaggle-priority-output
-          python - <<'PY'
-          import hashlib, json, shutil, tarfile
-          from pathlib import Path
-
-          root = Path("kaggle-priority-output")
-          checkpoints = list(root.rglob("checkpoint-2300"))
-          if len(checkpoints) != 1:
-              raise SystemExit(f"EXPECTED_ONE_CHECKPOINT_2300: found={checkpoints}")
-          checkpoint = checkpoints[0]
-          output_root = checkpoint.parent.parent
-          config = output_root / "training_config.json"
-          state_path = checkpoint / "trainer_state.json"
-          if not config.is_file() or not state_path.is_file():
-              raise SystemExit("RESUME_METADATA_MISSING: training_config.json or trainer_state.json")
-          state = json.loads(state_path.read_text(encoding="utf-8"))
-          if int(state.get("global_step", 0)) != 2300:
-              raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
-          for filename in ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth"):
-              if not (checkpoint / filename).is_file():
-                  raise SystemExit(f"RESUME_FILE_MISSING: {filename}")
-          config_data = json.loads(config.read_text(encoding="utf-8"))
-          target = Path("kaggle-resume-dataset")
-          shutil.copy2(config, target / "training_config.json")
-          archive_path = target / "nextai-resume-checkpoint-2300.tar.gz"
-          with tarfile.open(archive_path, "w:gz", compresslevel=3) as archive:
-              archive.add(checkpoint, arcname="checkpoint-2300")
-          metadata = {
-              "title": "NextAI Qwen Priority Resume 2300",
-              "id": "habeeblateef/nextai-qwen-priority-resume-2300-20261214",
-              "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 2300. Not intended for public redistribution.",
-              "licenses": [{"name": "other"}]
-          }
-          (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-          digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-          print("NEXTAI_RESUME_CHECKPOINT_VERIFIED=PASS")
-          print("NEXTAI_RESUME_GLOBAL_STEP=2300")
-          print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
-          print("NEXTAI_RESUME_ARCHIVE_BYTES=" + str(archive_path.stat().st_size))
-          print("NEXTAI_RESUME_ARCHIVE_SHA256=" + digest)
-          PY
-      - name: Publish the checkpoint as a private Kaggle dataset
+      - name: Verify the already-published private step-2300 checkpoint
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
-          if kaggle datasets status "$DATASET" >/dev/null 2>&1; then
-            echo "RESUME_DATASET_ALREADY_EXISTS=$DATASET"
-            kaggle datasets version -p kaggle-resume-dataset -m "Refresh NextAI step-2300 resumable checkpoint" --dir-mode skip
-          else
-            kaggle datasets create -p kaggle-resume-dataset --dir-mode skip
-          fi
-          ready=0
-          for attempt in $(seq 1 20); do
-            status="$(kaggle datasets status "$DATASET" 2>&1 || true)"
-            echo "[Kaggle resume dataset status $attempt/20] $status"
-            if echo "$status" | grep -Eiq "ready|complete|success"; then
-              ready=1
-              break
-            fi
-            sleep 15
-          done
-          if [ "$ready" -ne 1 ]; then
-            echo "RESUME_DATASET_NOT_CONFIRMED_READY"
+          echo "===== CURRENT KAGGLE GPU QUOTA ====="
+          kaggle quota
+          echo "===== EXISTING PRIVATE RESUME DATASET STATUS ====="
+          kaggle datasets status "$DATASET"
+          kaggle datasets files "$DATASET" -v
+          DOWNLOAD_DIR="$(mktemp -d)"
+          kaggle datasets download "$DATASET" -p "$DOWNLOAD_DIR"
+          python - "$DOWNLOAD_DIR" <<'PY'
+          import hashlib, json, sys, zipfile
+          from pathlib import Path
+          archives = list(Path(sys.argv[1]).glob("*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"EXPECTED_ONE_RESUME_DATASET_ZIP: {archives}")
+          with zipfile.ZipFile(archives[0]) as archive:
+              names = set(archive.namelist())
+              prefix = "nextai-resume-checkpoint-2300/checkpoint-2300/"
+              required = (
+                  "adapter_model.safetensors",
+                  "optimizer.pt",
+                  "scheduler.pt",
+                  "rng_state.pth",
+                  "trainer_state.json",
+              )
+              missing = [prefix + item for item in required if prefix + item not in names]
+              if missing:
+                  raise SystemExit("PUBLISHED_RESUME_CHECKPOINT_FILES_MISSING: " + json.dumps(missing))
+              state = json.loads(archive.read(prefix + "trainer_state.json").decode("utf-8"))
+              if int(state.get("global_step", 0)) != 2300:
+                  raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
+              config_name = "training_config.json"
+              if config_name not in names:
+                  raise SystemExit("PUBLISHED_RESUME_TRAINING_CONFIG_MISSING")
+              config = json.loads(archive.read(config_name).decode("utf-8"))
+              adapter_hash = hashlib.sha256(archive.read(prefix + "adapter_model.safetensors")).hexdigest()
+              print("NEXTAI_PRIVATE_CHECKPOINT_DATASET=PASS")
+              print("NEXTAI_RESUME_GLOBAL_STEP=2300")
+              print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config.keys())))
+              print("NEXTAI_RESUME_ADAPTER_SHA256=" + adapter_hash)
+              print("NEXTAI_RESUME_REQUIRED_FILES=PASS")
+          PY
+          echo "NEXTAI_REUSE_EXISTING_PRIVATE_CHECKPOINT=PASS"
+      - name: Confirm the published private checkpoint tree is ready
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          status="$(kaggle datasets status "$DATASET" 2>&1)"
+          echo "$status"
+          if ! echo "$status" | grep -Eiq "ready|complete|success"; then
+            echo "RESUME_DATASET_NOT_READY"
             exit 1
           fi
-          echo "NEXTAI_PRIVATE_RESUME_DATASET_READY=$DATASET"
-          echo "===== VERIFY PUBLISHED CHECKPOINT FILES ====="
           files="$(kaggle datasets files "$DATASET" -v)"
-          echo "$files"
           for required in \
             "nextai-resume-checkpoint-2300/checkpoint-2300/adapter_model.safetensors" \
             "nextai-resume-checkpoint-2300/checkpoint-2300/optimizer.pt" \
