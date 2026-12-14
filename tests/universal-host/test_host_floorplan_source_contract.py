@@ -23,13 +23,17 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             self.assertIn(token, source)
 
     def test_freecad_builder_uses_arch_wall_space_and_native_building_part(self):
-        source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "openTransaction", "commitTransaction", "abortTransaction"):
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/floorplan.py").read_text(encoding="utf-8")
+        dispatcher = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension"):
             self.assertIn(token, source)
+        for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
+            self.assertIn(token, dispatcher)
+        self.assertIn("progress_callback=progress_callback", dispatcher)
 
     def test_bimcraft_integration_uses_existing_native_command_loop(self):
         source = (ROOT / "adapters/bimcraft/README.md").read_text(encoding="utf-8")
-        for token in ("inspect_model", "list_commands", "query_elements", "execute", "one undo step"):
+        for token in ("inspect_model", "list_commands", "query_elements", "execute", "one undo step", "127.0.0.1:8001", "next3d-nextai"):
             self.assertIn(token, source)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
