@@ -64,7 +64,8 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 
 | Application | Version/update targets | Runtime / compatibility rule |
 |---|---|---|
-| AutoCAD | 2014–2024 | .NET Framework 4.8 candidate; build against that exact year's API DLLs |
+| AutoCAD | 2021–2024 | .NET Framework 4.8; build against that exact year's API DLLs |
+| AutoCAD | 2014–2020 | Separate legacy adapter needed: .NET Framework 4.0 (2014), 4.5 (2015–2016), 4.6 (2017–2019), 4.7 (2020) |
 | AutoCAD | 2025 | Before Update 1.4: .NET 8. Update 1.4+: .NET 10 |
 | AutoCAD | 2026 | Through Update 1.1: .NET 8. Update 1.2+: .NET 10. The update level must be known |
 | AutoCAD | 2027 | .NET 10 |
@@ -75,7 +76,7 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 | FreeCAD | 0.21.x, 1.0.x, 1.1.x, 26.3+ | Embedded Python 3.10+; probe Qt/PySide, Arch and Draft APIs |
 | BIMCraft | Pinned release tag v1.0.0-pre.1 (MCP serverInfo.version 0.12.0) | Require supported MCP protocol and live tool catalogue; version alone does not guarantee command availability |
 
-AutoCAD before 2014 and Revit before 2021 need separate legacy API adapters; they are not covered by the current .NET add-ins. AutoCAD 2014–2024 and Revit 2021–2024 are legacy-framework candidates: source targets and package formats are provided, but those year-specific add-ins are not marked as accepted until they build against their own installed SDK and pass real application tests.
+AutoCAD 2014–2020 need separate year-specific legacy adapters for the older .NET Framework generations shown above; the current shared WPF add-in does not target them. AutoCAD before 2014 and Revit before 2021 also need separate legacy API adapters. AutoCAD 2021–2024 and Revit 2021–2024 target .NET Framework 4.8, but they remain version-specific candidates until they build against their own installed SDK and pass in-app acceptance.
 
 The Windows builder loops through AutoCAD 2014–2027 and Revit 2021–2027, skipping years that are not installed. It fails on missing API assemblies. For the updates whose .NET generation differs within one product year, choose the matching runtime explicitly:
 
