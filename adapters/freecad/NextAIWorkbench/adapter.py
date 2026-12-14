@@ -11,13 +11,14 @@ from urllib.error import URLError
 HERE = Path(__file__).resolve().parent
 CORE_PATHS = [
     Path(os.environ.get("NEXTAI_HOME", "")) / "adapters" / "universal-host",
-    HERE.parents[2] / "universal-host",
+    HERE.parents[1] / "universal-host",
 ]
 for candidate in CORE_PATHS:
     if str(candidate) not in sys.path and candidate.is_dir():
         sys.path.insert(0, str(candidate))
 
 from nextai_host_core import HostIdentity, broker_token  # noqa: E402
+from host_version_support import resolve_freecad  # noqa: E402
 
 BROKER = "http://127.0.0.1:8020"
 
@@ -36,6 +37,10 @@ def host_identity() -> HostIdentity:
     App, _Gui, _Part = _app_modules()
     version_parts = App.Version()
     version = ".".join(str(part) for part in version_parts[:3])
+    embedded_python = ".".join(str(part) for part in sys.version_info[:3])
+    compatibility = resolve_freecad(version, embedded_python)
+    if not compatibility.compatible:
+        raise RuntimeError(f"Unsupported FreeCAD runtime: {compatibility.notes}")
     host_id = os.environ.get("NEXTAI_HOST_ID", "freecad").strip().lower()
     product = "NextCAD" if host_id == "nextcad" else "FreeCAD"
     return HostIdentity(
