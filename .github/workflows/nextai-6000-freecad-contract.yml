@@ -1,0 +1,94 @@
+name: NextAI 6,000-step handoff and FreeCAD bedroom contracts
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/nextai-6000-freecad-contract.yml"
+      - ".github/workflows/nextai-posttraining-evaluation.yml"
+      - "ops/kaggle/nextai-posttraining/**"
+      - "scripts/package_nextai_runtime.py"
+      - "scripts/install_nextai_runtime.py"
+      - "scripts/run_nextcad_ai_bedroom_acceptance.py"
+      - "apps/Next3DLauncher/nextai_runtime.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
+      - "tests/next-ai/test_nextai_6000_handoff.py"
+      - "tests/next-ai/test_nextai_runtime.py"
+      - "tests/next-ai/test_nextai_runtime_installer.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  handoff-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the lightweight workflow validation dependency
+        run: python -m pip install --disable-pip-version-check pyyaml
+      - name: Compile the runtime, installer, FreeCAD agent and model-driven runner
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          paths = [
+              "scripts/package_nextai_runtime.py",
+              "scripts/install_nextai_runtime.py",
+              "scripts/run_nextcad_ai_bedroom_acceptance.py",
+              "apps/Next3DLauncher/nextai_runtime.py",
+              "adapters/nextcad-ai/NextAI/next_ai/provider.py",
+              "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py",
+              "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py",
+              "adapters/nextcad-ai/NextAI/next_ai/ui.py",
+              "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro",
+          ]
+          for item in paths:
+              source = Path(item).read_text(encoding="utf-8")
+              compile(source, item, "exec")
+              print("PYTHON_SOURCE_PASS", item)
+          PY
+      - name: Compile every Kaggle evaluation notebook code cell without executing it
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path("ops/kaggle/nextai-posttraining/nextai_post_training_evaluation.ipynb").read_text(encoding="utf-8"))
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", [])
+              source = source if isinstance(source, str) else "".join(source)
+              if source.lstrip().startswith("%"):
+                  continue
+              compile(source, f"nextai_posttraining_cell_{index}", "exec")
+          print("POSTTRAINING_NOTEBOOK_SYNTAX=PASS")
+          PY
+      - name: Validate the linked 6,000-step export and FreeCAD workflow graph
+        run: |
+          python - <<'PY'
+          import json, re, yaml
+          from pathlib import Path
+          metadata = json.loads(Path("ops/kaggle/nextai-posttraining/kernel-metadata.json").read_text(encoding="utf-8"))
+          slug = re.sub(r"[^a-z0-9]+", "-", metadata["title"].casefold()).strip("-")
+          assert metadata["id"].split("/", 1)[1] == slug, (metadata["id"], slug)
+          assert metadata["kernel_sources"] == ["habeeblateef/nextai-qwen3-5-cad-bim-priority-training"]
+          workflow = yaml.safe_load(Path(".github/workflows/nextai-posttraining-evaluation.yml").read_text(encoding="utf-8"))
+          jobs = workflow["jobs"]
+          assert "evaluate-and-export" in jobs
+          assert "package-runtime" in jobs
+          assert "freecad-bedroom" in jobs
+          assert "evaluate-and-export" in jobs["package-runtime"]["needs"]
+          assert "package-runtime" in jobs["freecad-bedroom"]["needs"]
+          print("NEXTAI_6000_EXPORT_PACKAGE_FREECAD_GRAPH=PASS")
+          PY
+      - name: Test the 6,000-step handoff and model-driven FreeCAD scenario
+        run: python -m unittest discover -s tests/next-ai -p "test_nextai_6000_handoff.py" -v
+      - name: Test local runtime manifest and model package installer
+        run: |
+          python -m unittest discover -s tests/next-ai -p "test_nextai_runtime.py" -v
+          python -m unittest discover -s tests/next-ai -p "test_nextai_runtime_installer.py" -v
