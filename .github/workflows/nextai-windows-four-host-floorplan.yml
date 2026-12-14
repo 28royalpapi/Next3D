@@ -43,6 +43,7 @@ jobs:
             adapters/bimcraft/mcp_client.py \
             scripts/install-nextai-freecad-workbench.py \
             scripts/fix-nextbim-local-provider-type.py \
+            scripts/install-nextbim-ai-knowledge.py \
             scripts/package_nextai_autodesk_addins.py \
             scripts/smoke_nextai_model.py \
             scripts/smoke_nextbim_model.py
