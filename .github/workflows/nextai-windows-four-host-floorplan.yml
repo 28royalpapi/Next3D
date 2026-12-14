@@ -15,9 +15,12 @@ on:
       - "adapters/dotnet-workspace/**"
       - "scripts/package_nextai_autodesk_addins.py"
       - "scripts/build-nextai-windows-addins.ps1"
+      - "scripts/apply-nextbim-assistant-workspace.py"
+      - "scripts/verify-source-patches.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "scripts/fix-nextbim-local-provider-type.py"
       - "tests/universal-host/**"
+      - "tests/next-ai/test_nextbim_workspace_contract.py"
       - ".github/workflows/nextai-windows-four-host-floorplan.yml"
 
 permissions:
@@ -34,6 +37,8 @@ jobs:
           python-version: "3.12"
       - name: Run cross-host floor-plan and FreeCAD agent tests
         run: python -m unittest discover -s tests/universal-host -p 'test_*.py' -v
+      - name: Test the BIMCraft native Assistant palette patch contract
+        run: python -m unittest discover -s tests/next-ai -p 'test_nextbim_workspace_contract.py' -v
       - name: Compile Python agent, workbench and installer sources
         run: |
           python -m py_compile \
