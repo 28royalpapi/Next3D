@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
-    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
+    <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
-    <TargetFramework Condition="'$(AutoCADYear)' &gt;= '2014' and '$(AutoCADYear)' &lt;= '2024' and '$(AutoCADRuntime)' == 'net48'">net48</TargetFramework>
+    <TargetFramework Condition="'$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024' and '$(AutoCADRuntime)' == 'net48'">net48</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">net8.0-windows</TargetFramework>
@@ -18,6 +18,9 @@
     <RootNamespace>NextAI.AutoCAD</RootNamespace>
     <AutoCADInstallDir Condition="'$(AutoCADInstallDir)' == ''">C:\Program Files\Autodesk\AutoCAD $(AutoCADYear)</AutoCADInstallDir>
   </PropertyGroup>
+  <Target Name="ValidateNextAIAutocadLegacyRange" BeforeTargets="PrepareForBuild" Condition="'$(AutoCADYear)' &lt; '2021'">
+    <Error Text="AutoCAD 2014-2020 use older .NET Framework generations (4.0/4.5/4.6/4.7). They require a separate legacy adapter and are not supported by this shared WPF project." />
+  </Target>
   <Target Name="ValidateNextAIRuntimeSelection" BeforeTargets="PrepareForBuild" Condition="('$(AutoCADYear)' == '2025' or '$(AutoCADYear)' == '2026') and '$(AutoCADRuntime)' == ''">
     <Error Text="AutoCAD 2025 requires net8 before Update 1.4 or net10 from Update 1.4 onward. AutoCAD 2026 requires net8 through Update 1.1 or net10 from Update 1.2 onward. Select the installed update's runtime explicitly." />
   </Target>
