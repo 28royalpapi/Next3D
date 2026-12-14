@@ -1,17 +1,57 @@
-# BIMCraft connector: use the native assistant, not a second BIM engine
+# BIMCraft connector — retain its native Assistant
 
-BIMCraft is the application that was previously branded NextBIM. Its language is Rust and its project model is not an AutoCAD drawing or a FreeCAD document.
+BIMCraft is the application previously branded NextBIM. It is a Rust application with its own BIM document model, command engine and GUI. It is one of the four initial NextAI Windows hosts alongside AutoCAD, Revit and standalone FreeCAD.
 
-NextAI integrates through BIMCraft's existing Assistant palette and the native command loop:
+**Do not build a second BIMCraft assistant panel.** Reuse BIMCraft's existing native Assistant palette, brand it as Next AI, and connect it to the same local NextAI model used by the other hosts.
 
-- read the current project with `inspect_model`;
-- discover exact operations with `list_commands`;
-- inspect existing objects with `query_elements`;
-- execute the exact command with `execute`;
-- retain BIMCraft's own validation, command rollback and merged undo step.
+## Native application integration
 
-The pinned BIMCraft assistant already understands the native wall/door/window/room/floor workflow. Next3D's existing source preparation installs the local-only NextAI provider patch, brands the native Assistant as **Next AI**, and installs the shared engineering/design intake knowledge. Do not add a second competing panel or bypass the command bridge.
+Next AI must use BIMCraft's existing command loop:
 
-The local provider patch is `patches/nextbim-local-provider.patch.gz`; it talks to the installed local NextAI llama.cpp service and has no paid API or remote fallback. The existing patch is applied by `scripts/apply-source-patches.sh` to the pinned BIMCraft submodule. This host remains Windows-only for the NextAI first release.
+- inspect the open model with inspect_model;
+- discover available operations and their current argument descriptions with list_commands;
+- inspect specific elements with query_elements;
+- execute only the exact native command and schema discovered in the live application with execute;
+- keep each approved multi-step turn inside BIMCraft's native command/undo mechanism.
 
-For residential floor plans, Next AI must ask the user for the building type, storey count, room programme and scaled/schematic choice before it makes changes. It should use `list_commands` to retrieve the live parameter contracts for `wall`, `door`, `window`, `room`, `floor`, `level`, `view` and schedules, then execute a coherent approved sequence. A 2D label or outline must not be described as a native BIM room or hosted door/window.
+BIMCraft's model is not an AutoCAD drawing or FreeCAD document. Keep its native walls, doors, windows, rooms, floors, levels, schedules, views and IFC/property relationships. A command is not considered available just because it appears in a static knowledge file; list_commands at runtime is authoritative.
+
+## One local NextAI model
+
+The local provider preparation is split into two explicit steps:
+
+1. patches/nextbim-local-provider.patch.gz adds the optional local-only provider route.
+2. scripts/fix-nextbim-local-provider-type.py migrates its endpoint and model alias to the shared NextAI llama.cpp service at 127.0.0.1:8001/v1/chat/completions, model alias next3d-nextai.
+
+The migration script verifies the fixed loopback endpoint, shared model alias and allow-list. It keeps the provider keyless and prohibits remote fallback. Do not point BIMCraft to a separate model on Ollama's default port. The model runtime must already be running locally; if it is unavailable, the app must show that state rather than switching to a paid or remote model.
+
+The existing scripts/apply-source-patches.sh runs this migration after applying the pinned provider patch. This is the same runtime used by the AutoCAD/Revit conversational panel and the FreeCAD local agent.
+
+## Residential floor-plan behaviour
+
+The built-in Next AI Assistant should interview the user before calling any write command. Carry confirmed answers forward and ask only one missing question at a time. Establish building type/form, storeys, bedrooms/master-bedroom count, bathroom and ensuite split, living spaces, special rooms, footprint/site dimensions, road access and whether the output is scaled or schematic.
+
+Once the layout is approved:
+
+1. inspect_model and list_commands for the exact live capabilities and project levels;
+2. query relevant existing objects and host relationships;
+3. discover the actual wall, room/space, door/window, floor, level, view and schedule command schemas available in this version;
+4. generate in coherent native BIM stages, with progress/receipts through the existing assistant loop;
+5. query the result and validate object IDs, room boundaries, areas, levels and hosted openings;
+6. report actual model checks and save state; retain one undo step for the approved assistant turn.
+
+BIMCraft may already expose native Doors, Windows, Rooms and Floors through its command catalogue, but this must be established from the running application's live list_commands response. Never invent a command or its arguments. If a command is missing or disallowed to the assistant, report that gap instead of drawing a 2D label and calling it a BIM element.
+
+## Windows-only first release
+
+The NextAI first-release host matrix is Windows only. Build and acceptance-test the pinned BIMCraft version on Windows, including:
+
+- local model ready/unavailable and no remote fallback;
+- native Assistant panel is accessible and branded Next AI;
+- project inspection and exact command discovery;
+- approved wall/room/door/window/floor operations where advertised by the live command registry;
+- cancellation, failed-command rollback and single-turn undo;
+- actual geometry/relationships, save, close and reopen;
+- no shell, arbitrary Rust/Python or macro execution exposed to the model.
+
+This README documents the integration contract and implementation route; it is not a claim that all BIMCraft commands or all Windows acceptance tests have passed.
