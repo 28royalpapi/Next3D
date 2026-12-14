@@ -20,7 +20,7 @@
       "family": "cad",
       "discipline": "general-purpose parametric 3D CAD and engineering design",
       "cohort": "initial_external",
-      "support_status": "planned",
+      "support_status": "prototype",
       "integration": {
         "api_name": "FreeCAD Python API and Workbench/Add-on interface",
         "primary_adapter_language": "python",
@@ -33,7 +33,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Reuse the compatible NextCAD/FreeCAD adapter core where possible, but build and test the standalone FreeCAD workbench against each explicitly supported upstream FreeCAD release. Do not assume NextCAD fork-specific UI hooks exist upstream."
+        "host_version_policy": "Standalone workbench target: FreeCAD 0.21.x, 1.0.x, 1.1.x, and 26.3+ with embedded Python 3.10+; detect and gate the Python version and probe PySide/Arch/Draft capabilities. FreeCAD 0.21 builds embedding Python 3.8 need a legacy agent port. Test each exact host release."
       },
       "initial_capability_groups": [
         "document_and_selection_inspection",
@@ -53,7 +53,7 @@
       "family": "cad",
       "discipline": "general-purpose drafting and design",
       "cohort": "initial_external",
-      "support_status": "planned",
+      "support_status": "prototype",
       "integration": {
         "api_name": "AutoCAD Managed .NET API",
         "primary_adapter_language": "csharp",
@@ -66,7 +66,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Build and test a connector for each explicitly supported AutoCAD release; do not assume binary compatibility across releases."
+        "host_version_policy": "Windows target matrix: AutoCAD 2014–2024 .NET Framework 4.8 candidate, 2025 .NET 8, 2026 update 1.2+ .NET 10 and earlier 2026 .NET 8, 2027 .NET 10. Build against each exact installed SDK; AutoCAD before 2014 needs a separate ARX/LISP adapter. No year is released until its own in-app acceptance passes."
       },
       "initial_capability_groups": [
         "drawing_inspection",
@@ -188,7 +188,7 @@
       "family": "bim",
       "discipline": "building architecture, structural and MEP BIM",
       "cohort": "initial_external",
-      "support_status": "planned",
+      "support_status": "prototype",
       "integration": {
         "api_name": "Revit .NET API",
         "primary_adapter_language": "csharp",
@@ -201,7 +201,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Build and test per Revit major release and its matching RevitAPI/RevitAPIUI assemblies."
+        "host_version_policy": "Windows target matrix: Revit 2021–2024 .NET Framework 4.8, 2025 before 2025.5 .NET 8 and 2025.5+ .NET 10, 2026 before 2026.5 .NET 8 and 2026.5+ .NET 10, 2027 .NET 10. Compile against each exact installed RevitAPI/RevitAPIUI pair; pre-2021 requires a separate API/unit shim."
       },
       "initial_capability_groups": [
         "project_and_levels",
@@ -298,7 +298,7 @@
       "product_name": "BIMCraft (formerly branded NextBIM)",
       "family": "bim",
       "support_status": "prototype",
-      "note": "First-release target; reuse the native Rust Assistant and command bridge. The shared NextAI local provider and real Windows acceptance gates remain required."
+      "note": "BIMCraft 1.0.0-pre.1+ is version-gated by its local MCP server version, supported protocol and required tool list. Every BIM write command remains gated by the live list_commands catalogue and dry-run; older app releases need their own protocol adapter."
     }
   ]
 }
