@@ -61,13 +61,19 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertNotIn("2020", packager.AUTOCAD_RUNTIMES)
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2021"], {"net48"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2024"], {"net48"})
-        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2027"], {"net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2021"], {"net48"})
         self.assertEqual(packager.REVIT_RUNTIMES["2024"], {"net48"})
         self.assertEqual(packager.REVIT_RUNTIMES["2025"], {"net8", "net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2027"], {"net10"})
+
+    def test_autocad_2025_package_uses_only_net8(self):
+        bundle = packager.build_autocad_bundle(self.dll, self.root / "dist-2025", "2025", "net8")
+        self.assertTrue((bundle / "Contents/Windows/2025/net8/NextAI.dll").is_file())
+        with self.assertRaises(ValueError):
+            packager.build_autocad_bundle(self.dll, self.root / "dist-invalid", "2025", "net10")
 
     def test_legacy_autocad_appbundle_series_metadata(self):
         bundle = packager.build_autocad_bundle(self.dll, self.root / "legacy", "2024", "net48")

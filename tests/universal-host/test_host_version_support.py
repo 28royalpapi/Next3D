@@ -43,14 +43,15 @@ class AutoCADVersionTests(unittest.TestCase):
 
 
 class AutoCADProjectRuntimeTests(unittest.TestCase):
-    def test_autoCAD_2025_requires_explicit_update_runtime(self):
+    def test_autoCAD_2025_defaults_to_net8_without_update_selection(self):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
-        self.assertNotIn("""and '$(AutoCADYear)' == '2025'">net8</AutoCADRuntime>""", project)
-        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'", project)
-        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
-        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'", project)
-        self.assertNotIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
-        self.assertNotIn("AutoCAD2025Runtime", (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8"))
+        build = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
+        packager = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
+        self.assertIn("'$(AutoCADYear)' == '2025'&gt;net8</AutoCADRuntime>", project)
+        self.assertIn('"2025" { return "net8" }', build)
+        self.assertNotIn("AutoCAD2025Runtime", build)
+        self.assertNotIn('"2025": {"net8", "net10"}', packager)
+        self.assertIn('"2025": {"net8"}', packager)
 
 
 class RevitVersionTests(unittest.TestCase):
