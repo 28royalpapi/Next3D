@@ -35,6 +35,33 @@ class HostIdentityTests(unittest.TestCase):
             self.assertIn("native_api", item["version_support"])
             self.assertIn("acceptance_status", item["version_support"])
 
+    def test_four_host_operation_profiles_keep_each_native_ui_and_api_distinct(self):
+        profiles = json.loads((ROOT / "adapters/universal-host/HOST_OPERATION_PROFILES.v1.json").read_text(encoding="utf-8"))
+        hosts = profiles["hosts"]
+        self.assertEqual({key: value["family"] for key, value in hosts.items()}, {
+            "autocad": "CAD", "freecad": "CAD", "revit": "BIM", "bimcraft": "BIM"
+        })
+        self.assertIn("PaletteSet", hosts["autocad"]["interface"]["nextai_surface"])
+        self.assertIn("DatabaseServices", " ".join(hosts["autocad"]["native_api"]["namespaces"]))
+        self.assertIn("Workbench", hosts["freecad"]["interface"]["primary_ui"])
+        self.assertIn("embedded Python", hosts["freecad"]["native_api"]["language"])
+        self.assertIn("DockablePane", hosts["revit"]["interface"]["nextai_surface"])
+        self.assertIn("ExternalEvent", hosts["revit"]["native_api"]["write_boundary"])
+        self.assertIn("existing Assistant palette", hosts["bimcraft"]["interface"]["nextai_surface"])
+        self.assertIn("live list_commands", hosts["bimcraft"]["native_api"]["write_boundary"])
+
+    def test_shared_wpf_workspace_uses_host_specific_engineering_prompt_and_visible_busy_state(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("Designed by Yakub Mohammed Olajuwon", source)
+        self.assertIn("HostOperationProfile(_hostId)", source)
+        self.assertIn("ACTIVE HOST: AUTOCAD", source)
+        self.assertIn("ACTIVE HOST: FREECAD", source)
+        self.assertIn("ACTIVE HOST: AUTODESK REVIT", source)
+        self.assertIn("ACTIVE HOST: BIMCRAFT", source)
+        self.assertIn("ProgressBar _busyIndicator", source)
+        self.assertIn("SetBusy(true)", source)
+        self.assertIn("SetBusy(false)", source)
+
     def test_canonical_designer_credit_is_used_by_freecad_and_nextcad_patches(self):
         standalone = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
         patch = (ROOT / "patches/nextcad.patch").read_text(encoding="utf-8")
