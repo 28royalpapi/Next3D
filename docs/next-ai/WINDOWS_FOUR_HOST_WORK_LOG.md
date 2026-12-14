@@ -59,9 +59,18 @@ The shared AutoCAD/Revit workspace deliberately rejects openings and multi-store
 
 ## Verification status — source tests are not host acceptance
 
-The previous revision's NextAI-specific Windows workflow run 49258611492 passed with 40 source-contract tests and successfully compiled the shared WPF workspace. That run validates the previous revision only.
+The latest NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c**:
+- **51 unit/source-contract tests passed**.
+- Python agent, standalone FreeCAD workbench, BIMCraft MCP client and packaging helper compiled.
+- Host matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.
+- Shared WPF workspace built on a Windows 2025 runner with **0 warnings and 0 errors**.
+- Windows PowerShell Autodesk build/installation script parsed successfully.
 
-This change adds tests for native launch wiring, Autodesk manifest generation, framework/runtime selection and BIMCraft MCP command allow-listing and atomic script construction. The updated CI run must be checked before treating those new tests as passed.
+Workflow: https://github.com/28royalpapi/Next3D/actions/runs/49278322992
+
+The earlier failed run 49277662554 had one incorrect test assertion (it treated the Revit .addin Type attribute as a child element). That test was corrected; run 49278002654 passed 51 tests and its Windows job. The current run above additionally covers the AutoCAD 2025.1.4 .NET 10 runtime mapping.
+
+These checks verify source contracts, helper manifests and the shared WPF panel. They do not compile the Autodesk adapters against licensed SDKs installed on a user's PC, nor execute any of the four desktop applications.
 
 Not yet demonstrated:
 - The new AutoCAD/Revit add-in assemblies have not been compiled against the actual installed Autodesk SDK DLLs in this environment or loaded in the real applications.
