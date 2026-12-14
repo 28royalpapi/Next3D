@@ -20,6 +20,7 @@ SUPPORTED_HOSTS = {
     "revit": "Autodesk Revit",
     "freecad": "FreeCAD",
     "nextcad": "NextCAD",
+    "bimcraft": "BIMCraft",
     "nextbim": "Next BIM",
     "civil3d": "Autodesk Civil 3D",
 }
