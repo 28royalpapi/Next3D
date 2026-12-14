@@ -1,6 +1,6 @@
 {
-  "id": "habeeblateef/nextai-qwen3-5-post-training-evaluation",
-  "title": "NextAI Qwen3-5 Post Training Evaluation",
+  "id": "habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000",
+  "title": "NextAI Qwen3.5 6,000-step Post-training Evaluation and Export",
   "code_file": "nextai_post_training_evaluation.ipynb",
   "language": "python",
   "kernel_type": "notebook",
@@ -13,7 +13,7 @@
   ],
   "competition_sources": [],
   "kernel_sources": [
-    "habeeblateef/nextai-qwen3-5-engineering-continuation"
+    "habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
   ],
   "model_sources": []
 }
