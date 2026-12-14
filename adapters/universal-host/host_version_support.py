@@ -134,8 +134,11 @@ def resolve_freecad(version: str, python_version: str) -> Compatibility:
 
 
 def resolve_bimcraft(version: str, protocol_version: str, tools: list[str] | tuple[str, ...]) -> Compatibility:
-    if version_parts(version) < (1, 0, 0):
-        raise HostVersionError("The documented MCP adapter is version-gated to BIMCraft 1.0.0-pre.1 or later.")
+    # The pinned BIMCraft desktop release is labelled 1.0.0-pre.1, but its
+    # actual Rust Cargo package/serverInfo version is 0.12.0. Gate against
+    # the version the MCP server really reports, then validate protocol/tools.
+    if version_parts(version) < (0, 12, 0):
+        raise HostVersionError("BIMCraft MCP 0.12.0 or later is required for the pinned desktop bridge.")
     if protocol_version not in {"2025-06-18", "2025-03-26", "2024-11-05"}:
         raise HostVersionError(f"Unsupported BIMCraft MCP protocol: {protocol_version}")
     required = {"inspect_model", "list_commands", "query_elements", "script"}
