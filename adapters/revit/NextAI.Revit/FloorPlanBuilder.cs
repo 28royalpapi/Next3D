@@ -51,12 +51,11 @@ public static class FloorPlanBuilder
 
         Document doc = uiapp.ActiveUIDocument.Document;
         Level level = ResolveLevel(doc, spec.LevelName);
-        WallType wallType = new FilteredElementCollector(doc).OfClass(typeof(WallType)).Cast<WallType>()
-            .Where(item => item.Kind == WallKind.Basic).OrderBy(item => item.Name).FirstOrDefault()
-            ?? throw new InvalidOperationException("No basic Revit wall type is loaded in this project.");
+        WallType wallType = CreateWallType(doc, spec.WallThicknessMm);
 
-        var createdWallIds = new List<long>();
-        var roomIds = new List<long>();
+        var createdWallIds = new List<string>();
+        var roomIds = new List<string>();
+        var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
         using (Transaction transaction = new(doc, "NextAI: generate residential floor plan"))
         {
@@ -69,8 +68,7 @@ public static class FloorPlanBuilder
                 {
                     Line axis = Line.CreateBound(segment.A, segment.B);
                     Wall wall = Wall.Create(doc, axis, wallType.Id, level.Id, height, 0, false, false);
-                    wall.get_Parameter(BuiltInParameter.WALL_USER_HEIGHT_PARAM)?.Set(height);
-                    createdWallIds.Add(wall.Id.Value);
+                    createdWallIds.Add(wall.Id.ToString());
                 }
 
                 doc.Regenerate();
@@ -86,20 +84,18 @@ public static class FloorPlanBuilder
                     if (room.Area <= 1e-8)
                         throw new InvalidOperationException(
                             $"Room '{roomSpec.Name}' has no valid closed room boundary in Revit. The transaction will be rolled back.");
-                    roomIds.Add(room.Id.Value);
+                    roomIds.Add(room.Id.ToString());
                     roomAreas[roomSpec.Name] = Math.Round(UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters), 3);
+                    createdRooms.Add(new KeyValuePair<RoomSpec, Room>(roomSpec, room));
                 }
 
                 ViewPlan planView = ResolvePlanView(doc, level);
-                foreach (RoomSpec roomSpec in spec.Rooms)
+                foreach (KeyValuePair<RoomSpec, Room> createdRoom in createdRooms)
                 {
+                    RoomSpec roomSpec = createdRoom.Key;
+                    Room room = createdRoom.Value;
                     double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
                     double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
-                    Room room = new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms)
-                        .WhereElementIsNotElementType().Cast<Room>()
-                        .FirstOrDefault(item => item.Name == roomSpec.Name && item.LevelId == level.Id);
-                    if (room == null)
-                        throw new InvalidOperationException($"Revit room '{roomSpec.Name}' disappeared before tagging.");
                     RoomTag tag = doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(cx, cy), planView.Id);
                     if (tag == null)
                         throw new InvalidOperationException($"Revit could not place a tag for room '{roomSpec.Name}'.");
@@ -125,6 +121,8 @@ public static class FloorPlanBuilder
             ["room_element_ids"] = roomIds,
             ["room_areas_m2"] = roomAreas,
             ["room_count"] = roomIds.Count,
+            ["wall_type"] = wallType.Name,
+            ["requested_wall_thickness_mm"] = spec.WallThicknessMm,
             ["units"] = "mm",
             ["deliverable"] = "native Revit walls, bounded Rooms and Room Tags"
         };
@@ -156,6 +154,38 @@ public static class FloorPlanBuilder
                     throw new ArgumentException($"Rooms '{room.Name}' and '{other.Name}' overlap.");
             }
         }
+    }
+
+    private static WallType CreateWallType(Document doc, double requestedThicknessMm)
+    {
+        WallType source = new FilteredElementCollector(doc).OfClass(typeof(WallType)).Cast<WallType>()
+            .Where(item => item.Kind == WallKind.Basic)
+            .OrderBy(item => Math.Abs(UnitUtils.ConvertFromInternalUnits(item.Width, UnitTypeId.Millimeters) - requestedThicknessMm))
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException("No basic Revit wall type is loaded in this project.");
+
+        double requestedWidth = ToInternal(requestedThicknessMm);
+        CompoundStructure structure = source.GetCompoundStructure();
+        if (structure == null || structure.LayerCount == 0 || structure.IsVerticallyCompound)
+            throw new InvalidOperationException("The selected Revit wall type has no editable, non-vertically-compound layer structure.");
+
+        double existingWidth = structure.GetWidth();
+        if (existingWidth <= 0)
+            throw new InvalidOperationException("The selected Revit wall type has zero total layer width.");
+
+        WallType duplicate = (WallType)source.Duplicate(
+            "NextAI " + requestedThicknessMm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+            " mm " + Guid.NewGuid().ToString("N").Substring(0, 6));
+        for (int layerIndex = 0; layerIndex < structure.LayerCount; layerIndex++)
+        {
+            double layerWidth = structure.GetLayerWidth(layerIndex);
+            if (layerWidth > 1e-9)
+                structure.SetLayerWidth(layerIndex, requestedWidth * layerWidth / existingWidth);
+        }
+        duplicate.SetCompoundStructure(structure);
+        if (Math.Abs(duplicate.Width - requestedWidth) > ToInternal(1.0))
+            throw new InvalidOperationException("Revit could not produce the requested wall thickness within 1 mm.");
+        return duplicate;
     }
 
     private static double ToInternal(double millimetres) =>
