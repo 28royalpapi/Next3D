@@ -62,7 +62,7 @@ public sealed class NextAIExtension : IExtensionApplication
         {
             Style = PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowCloseButton,
             MinimumSize = new System.Drawing.Size(340, 460),
-            Size = new System.Drawing.Size(370, 620)
+            Size = new System.Drawing.Size(370, 560)
         };
         palette.Add("NextAI", new NextAIWorkspaceControl());
         return palette;
@@ -110,7 +110,7 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
             Child = designer,
             Dock = System.Windows.Forms.DockStyle.Fill,
             Width = 356,
-            Height = 600,
+            Height = 540,
             AutoSize = false
         };
         Controls.Add(designerHost);
