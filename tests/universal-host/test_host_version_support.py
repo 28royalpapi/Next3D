@@ -50,8 +50,9 @@ class AutoCADProjectRuntimeTests(unittest.TestCase):
         self.assertIn("== '2025'\">net8</AutoCADRuntime>", project)
         self.assertIn('"2025" { return "net8" }', build)
         self.assertNotIn("AutoCAD2025Runtime", build)
-        self.assertNotIn('"2025": {"net8", "net10"}', packager)
-        self.assertIn('"2025": {"net8"}', packager)
+        autocad_matrix = packager.split("REVIT_RUNTIMES", 1)[0]
+        self.assertNotIn('"2025": {"net8", "net10"}', autocad_matrix)
+        self.assertIn('"2025": {"net8"}', autocad_matrix)
 
 
 class RevitVersionTests(unittest.TestCase):
