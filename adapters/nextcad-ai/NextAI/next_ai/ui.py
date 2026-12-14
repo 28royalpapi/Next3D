@@ -14,6 +14,7 @@ except ImportError:
         from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import activity_observer, freecad_tools, provider, tool_registry
+from .response_parser import parse_response as _parse_response
 
 MAX_ATTACHMENTS = 4
 MAX_IMAGE_BYTES = 2_500_000
@@ -132,21 +133,6 @@ class _ChatWorker(QtCore.QThread):
             self.failed.emit(str(exc))
 
 
-def _parse_response(raw):
-    text = raw.strip()
-    try:
-        value = json.loads(text)
-    except ValueError:
-        match = re.search(r"\{.*\}", text, flags=re.DOTALL)
-        if not match:
-            return {"message": raw, "plan": []}
-        value = json.loads(match.group(0))
-    if not isinstance(value, dict) or not isinstance(value.get("message"), str):
-        raise ValueError("NextAI response did not match the required plan format.")
-    plan = value.get("plan", [])
-    if not isinstance(plan, list) or len(plan) > 20:
-        raise ValueError("NextAI returned an invalid or oversized native plan.")
-    return {"message": value["message"], "plan": plan}
 
 
 def _image_data_uri(path):
