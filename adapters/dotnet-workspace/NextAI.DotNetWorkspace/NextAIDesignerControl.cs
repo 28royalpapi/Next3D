@@ -38,7 +38,7 @@ Required intake fields, in order: building_type, building_form, storeys, room_pr
 If scale_mode is scaled, also require site_dimensions_mm with width_mm and depth_mm. If schematic, proposed dimensions are allowed but every generated room must carry dimension_status='proposed'.
 After the required brief is complete, return a complete floor_plan object using schema_version='1.0.0', units='mm', envelope:{width_mm,depth_mm}, wall_height_mm, wall_thickness_mm, rooms:[{id,name,rect:{x_mm,y_mm,width_mm,depth_mm},dimension_status}].
 Rooms must be inside the envelope, must not overlap, and should form a coherent layout with sensible circulation. Do not invent regulatory setbacks or claim planning approval. If a layout is schematic, state that its dimensions are proposals, not surveyed measurements.
-Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
+For this first shared floor-plan slice, do not propose door/window openings or floor slabs. If the user requests them, explain that those native hosted elements are the next capability stage; do not omit them silently or draw labels as fake doors/windows. Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
 Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private readonly string _hostId;
@@ -263,6 +263,11 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         double depth = ReadNumber(envelope, "depth_mm", 1500, 100000);
         _ = ReadNumber(plan, "wall_height_mm", 2000, 10000);
         _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
+        if (plan.TryGetProperty("openings", out JsonElement openings) &&
+            openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0)
+            throw new InvalidOperationException(
+                "This first shared AutoCAD/Revit floor-plan slice does not yet place native hosted doors/windows. " +
+                "No changes were made; ask NextAI for a walls-and-rooms proposal or wait for the openings capability.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 40)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 40 rooms.");
