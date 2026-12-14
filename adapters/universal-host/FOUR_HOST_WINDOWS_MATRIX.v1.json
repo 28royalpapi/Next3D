@@ -38,7 +38,22 @@
       "create_native_objects_visibly",
       "validate_native_geometry_and_relationships",
       "report_execution_receipt"
-    ]
+    ],
+    "assistant_surface": {
+      "form_factor": "Compact extension-like docked side panel, target width 360 logical pixels and maximum 390; never a full-screen takeover.",
+      "brand": "NextAI",
+      "byline": "Designed by Yakub Mohammed Olajuwon",
+      "visible_parts": [
+        "NextAI heading and active host/version",
+        "conversation transcript",
+        "single prompt composer and Send action",
+        "compact activity log showing each work stage",
+        "schematic plan preview only when a proposal is ready",
+        "Approve & Create action only for a validated proposal"
+      ],
+      "execution_visibility": "Display inspect, clarify, prepare proposal, wait for approval, create native objects, validate and receipt steps while the application's own viewport shows native geometry.",
+      "approval": "No write before explicit user approval. A declined proposal must leave the active document unchanged."
+    }
   },
   "hosts": [
     {
@@ -78,7 +93,15 @@
           "door/window host openings and 3D building assemblies are not yet implemented"
         ]
       },
-      "initial_connector_status": "source_prototype_not_yet_native_host_accepted"
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
+        "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; show on first active drawing and run DWG transactions in AutoCAD command context."
+      }
     },
     {
       "host_id": "revit",
@@ -111,7 +134,15 @@
           "real Revit SDK build and room-boundary acceptance tests pending"
         ]
       },
-      "initial_connector_status": "source_prototype_not_yet_native_host_accepted"
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
+        "native_container": "Revit registered WPF DockablePane on the right, opened from the NextAI ribbon launcher; model writes are dispatched through ExternalEvent."
+      }
     },
     {
       "host_id": "freecad",
@@ -143,7 +174,15 @@
           "verify Arch Space and BuildingPart relationships in each supported FreeCAD version"
         ]
       },
-      "initial_connector_status": "source_prototype_not_yet_native_host_accepted"
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
+        "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; show when the NextAI workbench is activated and keep the model viewport visible."
+      }
     },
     {
       "host_id": "bimcraft",
@@ -178,7 +217,15 @@
           "provider patch must use the shared 127.0.0.1:8001 NextAI runtime"
         ]
       },
-      "initial_connector_status": "source_prototype_not_yet_native_host_accepted"
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
+        "native_container": "Reuse BIMCraft's existing Rust Assistant palette, label it NextAI and constrain its content to approximately 360 px; do not add a second panel."
+      }
     }
   ]
 }

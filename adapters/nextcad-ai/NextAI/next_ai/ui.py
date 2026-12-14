@@ -213,7 +213,11 @@ class NextAIWidget(QtWidgets.QWidget):
         self._activity_observer = activity_observer.NextCADActivityObserver()
 
         layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel("Next AI")
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(5)
+        self.setMinimumWidth(340)
+        self.setMaximumWidth(390)
+        heading = QtWidgets.QLabel("NextAI")
         font = heading.font()
         font.setBold(True)
         heading.setFont(font)
@@ -239,6 +243,8 @@ class NextAIWidget(QtWidgets.QWidget):
 
         self.transcript = QtWidgets.QTextEdit()
         self.transcript.setReadOnly(True)
+        self.transcript.setMinimumHeight(150)
+        self.transcript.setMaximumHeight(300)
         self.transcript.setPlaceholderText(
             "Ask Next AI to create a drawing, inspect a model, or use a native CAD workbench."
         )
@@ -273,7 +279,7 @@ class NextAIWidget(QtWidgets.QWidget):
         note.setWordWrap(True)
         layout.addWidget(note)
 
-        credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
+        credit = QtWidgets.QLabel("Designed by Yakub Mohammed Olajuwon")
         credit.setAlignment(QtCore.Qt.AlignRight)
         credit.setStyleSheet("color: #8c9bb0; font-size: 9px;")
         credit.setToolTip("Next3D 2027 product authorship")
@@ -519,7 +525,9 @@ class NextAIWidget(QtWidgets.QWidget):
             action = actions.get(tool_name, "Working in the native model")
             if phase == "completed":
                 action = "Finished: " + action.lower()
-            self.status.setText(f"{action} ({step_index}/{step_total})…")
+            progress_line = f"{action} ({step_index}/{step_total})…"
+            self.status.setText(progress_line)
+            self._append("NextAI activity", progress_line)
             self.status.repaint()
             try:
                 QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)

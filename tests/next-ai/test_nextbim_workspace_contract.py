@@ -38,6 +38,8 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
 
         self.assertIn('Palette::Assistant => msg!("Next AI")', source)
+        self.assertIn("Designed by Yakub Mohammed Olajuwon", source)
+        self.assertIn("ui.set_width(360.0)", source)
         self.assertIn('if name == "Assistant"', source)
         self.assertNotIn("right: vec!", source)
         self.assertNotIn("Target::Side", source)
