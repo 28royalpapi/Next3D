@@ -64,4 +64,4 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - name: Build shared local conversation control
-        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release --no-restore
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
