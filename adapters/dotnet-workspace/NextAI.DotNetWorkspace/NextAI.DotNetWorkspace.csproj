@@ -10,6 +10,7 @@
     <RootNamespace>NextAI.DotNetWorkspace</RootNamespace>
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Net.Http" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
