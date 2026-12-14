@@ -66,7 +66,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Windows target matrix: AutoCAD 2014–2024 .NET Framework 4.8 candidate, 2025 .NET 8, 2026 update 1.2+ .NET 10 and earlier 2026 .NET 8, 2027 .NET 10. Build against each exact installed SDK; AutoCAD before 2014 needs a separate ARX/LISP adapter. No year is released until its own in-app acceptance passes."
+        "host_version_policy": "Windows target matrix: AutoCAD 2021–2024 .NET Framework 4.8; 2025 through Update 1.3 .NET 8 and Update 1.4+ .NET 10; 2026 through Update 1.1 .NET 8 and Update 1.2+ .NET 10; 2027 .NET 10. AutoCAD 2014–2020 each require a separate legacy adapter (.NET Framework 4.0/4.5/4.6/4.7 by year); before 2014 requires ARX/LISP. No year is released until its own in-app acceptance passes."
       },
       "initial_capability_groups": [
         "drawing_inspection",
