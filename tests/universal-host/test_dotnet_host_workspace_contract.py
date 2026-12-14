@@ -18,6 +18,10 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("127.0.0.1:8001/v1/chat/completions", control)
         self.assertIn("next3d-nextai", control)
         self.assertIn("Approve and generate in this application", control)
+        self.assertIn("RenderFloorPlanPreview", control)
+        self.assertIn("SCHEMATIC PREVIEW", control)
+        self.assertIn("new Canvas", control)
+        self.assertIn("Visibility.Collapsed", control)
 
     def test_autocad_executes_approved_plan_in_native_command_and_transaction(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
