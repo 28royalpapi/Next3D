@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-deep-training
+      - nextai-universal-host-pilot
     paths:
       - ".github/workflows/nextai-kaggle-current-status.yml"
 
@@ -28,11 +29,26 @@ jobs:
           DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
           PULL_DIR="$(mktemp -d)"
           kaggle kernels pull "$REF" -p "$PULL_DIR" -m
-          python - "$PULL_DIR/kernel-metadata.json" "$DATASET" <<'PY'
+          echo "===== PRIVATE RESUME DATASET FILE INVENTORY ====="
+          kaggle datasets files "$DATASET" -v
+          DATASET_DIR="$(mktemp -d)"
+          kaggle datasets download "$DATASET" -p "$DATASET_DIR"
+          python - "$PULL_DIR/kernel-metadata.json" "$DATASET" "$DATASET_DIR" <<'PY'
           import json, sys
           from pathlib import Path
+          import zipfile
           metadata = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
           sources = metadata.get("dataset_sources") or []
+          downloaded = list(Path(sys.argv[3]).glob("*.zip"))
+          print("RESUME_DATASET_DOWNLOAD_ARCHIVES=" + json.dumps([p.name for p in downloaded]))
+          if len(downloaded) != 1:
+              raise SystemExit("EXPECTED_ONE_PRIVATE_RESUME_DATASET_DOWNLOAD")
+          with zipfile.ZipFile(downloaded[0]) as archive:
+              names = archive.namelist()
+          print("RESUME_DATASET_DOWNLOADED_FILES=" + json.dumps(names))
+          expected = "nextai-resume-checkpoint-2300.tar.gz"
+          if expected not in names:
+              raise SystemExit("RESUME_CHECKPOINT_ARCHIVE_MISSING_FROM_PUBLISHED_DATASET")
           print("REMOTE_KERNEL_DATASET_SOURCES=" + json.dumps(sources))
           print("REMOTE_RESUME_DATASET_ATTACHED=" + str(sys.argv[2] in sources).upper())
           print("REMOTE_KERNEL_GPU_ENABLED=" + str(metadata.get("enable_gpu")).upper())
