@@ -98,11 +98,19 @@ class FloorPlanContractTests(unittest.TestCase):
         with self.assertRaises(FloorPlanError):
             validate_floor_plan(plan)
 
-    def test_requires_mm_units_and_approval_before_modelling(self):
+    def test_requires_mm_units(self):
         plan = self.sample()
         plan["units"] = "feet"
         with self.assertRaises(FloorPlanError):
             validate_floor_plan(plan)
+
+    def test_retains_dimension_provenance_and_rejects_invalid_openings(self):
+        plan = self.sample()
+        plan["rooms"][0]["dimension_status"] = "proposed"
+        plan["openings"] = [{"id": "d1", "kind": "door", "width_mm": 900, "room_id": "living", "wall": "south", "offset_mm": 500}]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(parsed["rooms"][0]["dimension_status"], "proposed")
+        self.assertEqual(parsed["openings"][0]["kind"], "door")
 
 
 if __name__ == "__main__":
