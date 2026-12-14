@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from install_nextai_runtime import install  # noqa: E402
 
-BUNDLE_NAME = "nextai-step3000-q4-k-m-q8-projector.tar.gz"
+BUNDLE_NAME = "nextai-step6000-q4-k-m-q8-projector.tar.gz"
 MANIFEST_NAME = "nextai-model/nextai-model-manifest.json"
 
 
@@ -50,16 +50,25 @@ def safe_extract_model_bundle(bundle: Path, destination: Path) -> Path:
     if not manifest_path.is_file():
         raise RuntimeError("Extracted model manifest is missing.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("optimizer_steps") != 3000:
-        raise RuntimeError("The model bundle does not identify the completed 3,000-step candidate.")
+    if manifest.get("optimizer_steps") != 6000:
+        raise RuntimeError("The model bundle does not identify the completed 6,000-step candidate.")
     if manifest.get("evaluation", {}).get("status") != "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE":
         raise RuntimeError("The model bundle does not contain the recorded held-out diagnostic.")
     if manifest.get("language_model_quantization") != "Q4_K_M":
         raise RuntimeError("The language model is not Q4_K_M.")
     if manifest.get("vision_projector_quantization") != "Q8_0":
         raise RuntimeError("The vision projector is not Q8_0.")
-    if int(manifest.get("total_gguf_bytes", 0)) != 663_231_456:
-        raise RuntimeError("The model package byte count differs from the verified export receipt.")
+    entries = manifest.get("files")
+    if not isinstance(entries, list) or not entries:
+        raise RuntimeError("The 6,000-step export has no GGUF file inventory.")
+    summed_bytes = sum(int(item.get("size_bytes", -1)) for item in entries)
+    total_bytes = int(manifest.get("total_gguf_bytes", 0))
+    if summed_bytes != total_bytes:
+        raise RuntimeError("The 6,000-step export byte count does not match its file inventory.")
+    if total_bytes <= 0 or total_bytes > 1_500_000_000:
+        raise RuntimeError(f"The 6,000-step export exceeds the 1.5 GB model limit: {total_bytes} bytes.")
+    if {item.get("kind") for item in entries} != {"language_model", "vision_projector"}:
+        raise RuntimeError("The 6,000-step export must contain both language-model and vision-projector GGUF files.")
     return model_dir
 
 

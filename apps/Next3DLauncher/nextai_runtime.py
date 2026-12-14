@@ -80,8 +80,8 @@ def _resolve_model_files(runtime_dir: Path) -> tuple[Path, Path, dict]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("product") != "Next3D NextAI":
         raise RuntimeError("The local model manifest is not a Next3D NextAI package.")
-    if int(manifest.get("optimizer_steps", 0)) != 3000:
-        raise RuntimeError("The local NextAI package does not carry the verified 3,000-step checkpoint receipt.")
+    if int(manifest.get("optimizer_steps", 0)) != 6000:
+        raise RuntimeError("The local NextAI package does not carry the verified 6,000-step checkpoint receipt.")
     if manifest.get("evaluation", {}).get("status") != "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE":
         raise RuntimeError("The local NextAI package has not passed its held-out candidate evaluation.")
     total_bytes = int(manifest.get("total_gguf_bytes", 0))
@@ -175,6 +175,22 @@ def ensure_nextai_runtime(app_root: str | Path, wait_seconds: float = WAIT_SECON
         except (OSError, ValueError, ProcessLookupError):
             pid_path.unlink(missing_ok=True)
 
+    try:
+        gpu_layers = int(os.environ.get("NEXTAI_N_GPU_LAYERS", "99"))
+    except ValueError as exc:
+        return {
+            "state": "failed",
+            "endpoint": f"http://{HOST}:{PORT}/v1/chat/completions",
+            "model": MODEL_ALIAS,
+            "message": "NEXTAI_N_GPU_LAYERS must be a non-negative integer.",
+        }
+    if gpu_layers < 0 or gpu_layers > 999:
+        return {
+            "state": "failed",
+            "endpoint": f"http://{HOST}:{PORT}/v1/chat/completions",
+            "model": MODEL_ALIAS,
+            "message": "NEXTAI_N_GPU_LAYERS must be between 0 and 999.",
+        }
     command = [
         str(server),
         "--model", str(model_path),
@@ -184,7 +200,7 @@ def ensure_nextai_runtime(app_root: str | Path, wait_seconds: float = WAIT_SECON
         "--port", str(PORT),
         "--jinja",
         "--ctx-size", str(DEFAULT_CONTEXT_SIZE),
-        "--n-gpu-layers", "99",
+        "--n-gpu-layers", str(gpu_layers),
     ]
     log_handle = log_path.open("ab")
     creationflags = 0

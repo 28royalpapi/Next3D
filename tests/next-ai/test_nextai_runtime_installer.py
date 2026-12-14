@@ -34,7 +34,7 @@ class NextAIRuntimeInstallerTests(unittest.TestCase):
             })
         manifest = {
             "product": "Next3D NextAI",
-            "optimizer_steps": 3000,
+            "optimizer_steps": 6000,
             "evaluation": {"status": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE"},
             "language_model_quantization": "Q4_K_M",
             "vision_projector_quantization": "Q8_0",

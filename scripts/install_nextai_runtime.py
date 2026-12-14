@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install a verified NextAI GGUF candidate and platform-matched llama-server.
 
-The script packages a model candidate only after its 3,000-step receipt, held-out
+The script packages a model candidate only after its 6,000-step receipt, held-out
 diagnostic, Q4_K_M language GGUF, Q8_0 vision projector, hashes and size limit pass.
 It never downloads model files or training data.
 """
@@ -43,8 +43,8 @@ def validate_model_dir(model_dir: Path) -> tuple[dict[str, Any], list[tuple[Path
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("product") != "Next3D NextAI":
         raise RuntimeError("Model candidate is not labelled Next3D NextAI.")
-    if int(manifest.get("optimizer_steps", 0)) != 3000:
-        raise RuntimeError("Model candidate does not prove 3,000 cumulative optimizer steps.")
+    if int(manifest.get("optimizer_steps", 0)) != 6000:
+        raise RuntimeError("Model candidate does not prove 6,000 cumulative optimizer steps.")
     if manifest.get("evaluation", {}).get("status") != "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE":
         raise RuntimeError("Held-out base-versus-candidate evaluation is not complete.")
     if manifest.get("language_model_quantization") != "Q4_K_M":
@@ -155,7 +155,7 @@ def install(
         package_receipt = {
             "product": "Next3D NextAI",
             "model_alias": MODEL_ALIAS,
-            "optimizer_steps": 3000,
+            "optimizer_steps": 6000,
             "total_gguf_bytes": int(manifest["total_gguf_bytes"]),
             "server_binary": str(binary_target.relative_to(stage)),
             "server_sha256": sha256(binary_target),
