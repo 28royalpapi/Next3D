@@ -14,7 +14,7 @@ AUTOCAD_SERIES = {
     "2022": "R24.1", "2023": "R24.2", "2024": "R24.3", "2025": "R25.0",
     "2026": "R25.1", "2027": "R26.0",
 }
-AUTOCAD_RUNTIMES = {str(year): {"net48"} for year in range(2014, 2025)}
+AUTOCAD_RUNTIMES = {str(year): {"net48"} for year in range(2021, 2025)}
 AUTOCAD_RUNTIMES.update({
     "2025": {"net8", "net10"},
     "2026": {"net8", "net10"},
