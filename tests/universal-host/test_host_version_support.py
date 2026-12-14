@@ -65,6 +65,14 @@ class FreeCADVersionTests(unittest.TestCase):
         with self.assertRaises(HostVersionError):
             resolve_freecad("27.0", "3.12.0")
 
+    def test_standalone_workbench_resolves_the_shared_host_core_and_python_version(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/adapter.py").read_text(encoding="utf-8")
+        self.assertIn('HERE.parents[1] / "universal-host"', source)
+        self.assertIn("resolve_freecad(version, embedded_python)", source)
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        self.assertIn("sys.version_info < (3, 10)", panel)
+
+
 
 class BIMCraftVersionAndMCPTests(unittest.TestCase):
     def test_current_release_and_protocol(self):
