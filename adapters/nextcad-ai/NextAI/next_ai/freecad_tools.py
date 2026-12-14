@@ -715,13 +715,25 @@ def _create_partdesign_pattern(doc, args, pattern_kind):
     }
 
 
-def _create_step(doc, tool, args):
+def _create_step(doc, tool, args, progress_callback=None):
     App, Gui = _apps()
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object.")
 
     if tool == "create_model_schedule":
         return _create_model_schedule(doc, args)
+
+    if tool == "create_residential_floor_plan":
+        from .floorplan import create_floor_plan
+        floor_plan = args.get("floor_plan")
+        if not isinstance(floor_plan, dict):
+            raise ValueError("create_residential_floor_plan requires a floor_plan object.")
+        return create_floor_plan(
+            doc,
+            floor_plan,
+            progress_callback=progress_callback,
+            manage_transaction=False,
+        )
 
     if tool == "boolean_operation":
         return _create_boolean(doc, args)
@@ -1647,7 +1659,7 @@ def execute_plan(token, plan, progress_callback=None):
             if progress_callback is not None:
                 progress_callback(index, len(plan), tool, "starting")
             before_state_hash = _native_document_state_hash(doc)
-            result = _create_step(doc, tool, arguments)
+            result = _create_step(doc, tool, arguments, progress_callback=progress_callback)
             # Recompute and repaint after every real native operation. This makes
             # approved multi-step plans visibly build in the open CAD viewport.
             doc.recompute()
