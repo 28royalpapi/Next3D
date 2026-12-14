@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
@@ -39,6 +40,39 @@ public static class FloorPlanBuilder
         public XYZ A { get; }
         public XYZ B { get; }
         public Segment(XYZ a, XYZ b) { A = a; B = b; }
+    }
+
+    public static FloorPlanSpec FromContractJson(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        if (root.GetProperty("schema_version").GetString() != "1.0.0" ||
+            root.GetProperty("units").GetString() != "mm")
+            throw new InvalidOperationException("Unsupported NextAI floor-plan contract or units.");
+        JsonElement envelope = root.GetProperty("envelope");
+        var spec = new FloorPlanSpec
+        {
+            BuildingName = root.TryGetProperty("building_name", out JsonElement name) ? name.GetString() ?? "NextAI Residential Plan" : "NextAI Residential Plan",
+            WidthMm = envelope.GetProperty("width_mm").GetDouble(),
+            DepthMm = envelope.GetProperty("depth_mm").GetDouble(),
+            WallThicknessMm = root.GetProperty("wall_thickness_mm").GetDouble(),
+            WallHeightMm = root.GetProperty("wall_height_mm").GetDouble(),
+            LevelName = root.TryGetProperty("storey_name", out JsonElement storey) ? storey.GetString() ?? "" : ""
+        };
+        foreach (JsonElement room in root.GetProperty("rooms").EnumerateArray())
+        {
+            JsonElement rect = room.GetProperty("rect");
+            spec.Rooms.Add(new RoomSpec
+            {
+                Id = room.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N"),
+                Name = room.GetProperty("name").GetString() ?? "Room",
+                XMm = rect.GetProperty("x_mm").GetDouble(),
+                YMm = rect.GetProperty("y_mm").GetDouble(),
+                WidthMm = rect.GetProperty("width_mm").GetDouble(),
+                DepthMm = rect.GetProperty("depth_mm").GetDouble()
+            });
+        }
+        return spec;
     }
 
     public static IReadOnlyDictionary<string, object> Build(UIApplication uiapp, FloorPlanSpec spec, bool userApproved)
