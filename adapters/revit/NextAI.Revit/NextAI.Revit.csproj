@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RevitYear Condition="'$(RevitYear)' == ''">2027</RevitYear>
-    <RevitRuntime Condition="'$(RevitRuntime)' == '' and ('$(RevitYear)' == '2025' or '$(RevitYear)' == '2026' or '$(RevitYear)' == '2027')">net10</RevitRuntime>
-    <TargetFramework Condition="'$(RevitYear)' == '2027' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(RevitYear)' == '2026' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(RevitYear)' == '2026' and '$(RevitRuntime)' == 'net8'">net8.0-windows</TargetFramework>
-    <TargetFramework Condition="'$(RevitYear)' == '2025' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' &lt;= '2024'">net48</RevitRuntime>
+    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2025'">net10</RevitRuntime>
+    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2026'">net10</RevitRuntime>
+    <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2027'">net10</RevitRuntime>
+    <TargetFramework Condition="'$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024' and '$(RevitRuntime)' == 'net48'">net48</TargetFramework>
     <TargetFramework Condition="'$(RevitYear)' == '2025' and '$(RevitRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RevitYear)' == '2025' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RevitYear)' == '2026' and '$(RevitRuntime)' == 'net8'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RevitYear)' == '2026' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(RevitYear)' == '2027' and '$(RevitRuntime)' == 'net10'">net10.0-windows</TargetFramework>
+    <LangVersion>12.0</LangVersion>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -18,5 +23,7 @@
     <Reference Include="RevitAPI"><HintPath>$(RevitInstallDir)\RevitAPI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="RevitAPIUI"><HintPath>$(RevitInstallDir)\RevitAPIUI.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 </Project>
