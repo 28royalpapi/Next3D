@@ -11,7 +11,14 @@
     ],
     "release_status": "prototype",
     "support_policy": "These four hosts are the initial implementation cohort, not a claim of released support. A host/version is supported only after its native add-in/workbench, local model connection, typed operations, undo/rollback, validation, save/reopen and Windows acceptance tests pass.",
-    "platform_policy": "The initial product release is Windows only. Do not ship or advertise macOS/Linux support."
+    "platform_policy": "The initial product release is Windows only. Do not ship or advertise macOS/Linux support.",
+    "host_family_map": {
+      "autocad": "CAD — DWG geometry through AutoCAD Managed .NET API.",
+      "freecad": "CAD — parametric/document-based geometry through FreeCAD Python, Draft and Arch/BIM APIs.",
+      "revit": "BIM — semantic building elements and spatial relationships through the Revit .NET API.",
+      "bimcraft": "BIM — semantic building model through the Rust command engine and MCP."
+    },
+    "compatibility_warning": "A listed runtime/API mapping is not proof of an operational add-in. Only entries that compile against the exact installed SDK and pass native Windows UI, local inference, native edit, undo/rollback, validation, save and reopen tests may be marked supported."
   },
   "shared_behaviour": {
     "conversation": "The user describes the desired result; NextAI asks one useful clarification at a time and carries confirmed answers forward.",
@@ -101,6 +108,33 @@
         "maximum_width_logical_px": 390,
         "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
         "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; show on first active drawing and run DWG transactions in AutoCAD command context."
+      },
+      "version_support": {
+        "family": "CAD",
+        "requested_range": "AutoCAD 2014–2027",
+        "runtime_mapping": {
+          "2014": ".NET Framework 4.0",
+          "2020": ".NET Framework 4.7",
+          "2025": ".NET 8",
+          "2027": ".NET 10",
+          "2015–2016": ".NET Framework 4.5",
+          "2017–2019": ".NET Framework 4.6",
+          "2021–2024": ".NET Framework 4.8",
+          "2026_through_Update_1.1": ".NET 8",
+          "2026_Update_1.2_plus": ".NET 10"
+        },
+        "native_api": "AutoCAD Managed .NET API (AcCoreMgd, AcDbMgd, AcMgd), exact SDK assemblies from the installed AutoCAD year.",
+        "package_format": "Version-specific Autodesk ApplicationPlugins .bundle with PackageContents.xml and release-series metadata.",
+        "current_shared_adapter_build_targets": [
+          "2021–2024 / net48",
+          "2025 / net8",
+          "2026 / net8 or net10 selected by update level",
+          "2027 / net10"
+        ],
+        "legacy_adapter_required": [
+          "2014–2020: separate framework-specific project, API references and build for each release family"
+        ],
+        "acceptance_status": "Runtime mapping documented; current shared add-in still requires per-year SDK build and native Windows acceptance. 2014–2020 are not loadable by the current shared WPF project."
       }
     },
     {
@@ -142,6 +176,35 @@
         "maximum_width_logical_px": 390,
         "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
         "native_container": "Revit registered WPF DockablePane on the right, opened from the NextAI ribbon launcher; model writes are dispatched through ExternalEvent."
+      },
+      "version_support": {
+        "family": "BIM",
+        "requested_range": "Revit 2017–2027",
+        "runtime_mapping": {
+          "2027": ".NET 10",
+          "2017–2018": ".NET Framework 4.5.2",
+          "2019–2020": ".NET Framework 4.7",
+          "2021–2024": ".NET Framework 4.8",
+          "2025_before_5.5": ".NET 8",
+          "2025.5_plus": ".NET 10",
+          "2026_before_6.5": ".NET 8",
+          "2026.5_plus": ".NET 10"
+        },
+        "native_api": "Revit .NET API (RevitAPI.dll and RevitAPIUI.dll); a separate SDK reference set and .addin registration per year.",
+        "package_format": "Year-specific Revit .addin application manifest and matching assembly target.",
+        "current_shared_adapter_build_targets": [
+          "2021–2024 / net48",
+          "2025 before 2025.5 / net8",
+          "2025.5+ / net10",
+          "2026 before 2026.5 / net8",
+          "2026.5+ / net10",
+          "2027 / net10"
+        ],
+        "legacy_adapter_required": [
+          "2017–2018 / net452",
+          "2019–2020 / net47; require legacy API/unit shim and older .NET-compatible workspace"
+        ],
+        "acceptance_status": "Runtime mapping documented; current shared add-in starts at 2021. 2017–2020 require separate legacy adapters. All years require matching SDK and in-host acceptance."
       }
     },
     {
@@ -182,6 +245,24 @@
         "maximum_width_logical_px": 390,
         "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
         "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; show when the NextAI workbench is activated and keep the model viewport visible."
+      },
+      "version_support": {
+        "family": "CAD",
+        "requested_range": "FreeCAD 0.21.x, 1.0.x, 1.1.x and 26.3.x",
+        "runtime_mapping": "Uses FreeCAD's embedded Python and its bundled Qt/PySide runtime; do not substitute the system Python interpreter.",
+        "native_api": "FreeCAD Python API, Qt/PySide, Draft and Arch/BIM modules; feature-probe each symbol at workbench startup.",
+        "required_probes": [
+          "FreeCAD and FreeCADGui imports",
+          "Python 3.10+",
+          "PySide binding/Qt major version",
+          "Arch wall/space/building part support",
+          "Draft labels/dimensions",
+          "transaction, recompute, save and reopen"
+        ],
+        "legacy_adapter_required": [
+          "Before FreeCAD 0.21 or embedded Python below 3.10"
+        ],
+        "acceptance_status": "Shared source path implemented; each listed FreeCAD release/embedded runtime still needs native Windows acceptance and save/reopen tests."
       }
     },
     {
@@ -225,6 +306,23 @@
         "maximum_width_logical_px": 390,
         "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
         "native_container": "Reuse BIMCraft's existing Rust Assistant palette, label it NextAI and constrain its content to approximately 360 px; do not add a second panel."
+      },
+      "version_support": {
+        "family": "BIM",
+        "requested_range": "BIMCraft builds whose live MCP bridge meets the required protocol and capabilities",
+        "runtime_mapping": "Rust desktop process and negotiated MCP protocol; version is not selected by a .NET target framework.",
+        "native_api": "BIMCraft native Rust command engine via local MCP bridge; inspect_model, list_commands, query_elements and script/execute surface.",
+        "required_probes": [
+          "MCP serverInfo version >= 0.12.0",
+          "Supported negotiated protocol",
+          "Active desktop project attachment",
+          "Required read/inspect/command discovery tools",
+          "Live command names and typed parameter schemas for each intended object"
+        ],
+        "legacy_adapter_required": [
+          "Any older build missing the required MCP surface; capability must be discovered, never assumed."
+        ],
+        "acceptance_status": "Existing Assistant palette is reused; compatibility is determined from the running build and its live command catalogue. The compact-panel source patch still requires native build and UI acceptance."
       }
     }
   ]

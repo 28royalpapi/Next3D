@@ -14,6 +14,27 @@ from broker import BrokerState
 
 
 class HostIdentityTests(unittest.TestCase):
+    def test_four_host_card_matrix_exposes_distinct_release_and_api_compatibility(self):
+        import json
+        matrix = json.loads((ROOT / "adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json").read_text(encoding="utf-8"))
+        hosts = {item["host_id"]: item for item in matrix["hosts"]}
+        self.assertEqual(hosts["autocad"]["version_support"]["family"], "CAD")
+        self.assertEqual(hosts["autocad"]["version_support"]["requested_range"], "AutoCAD 2014–2027")
+        self.assertIn("2025", hosts["autocad"]["version_support"]["runtime_mapping"])
+        self.assertIn("2026_Update_1.2_plus", hosts["autocad"]["version_support"]["runtime_mapping"])
+        self.assertIn("2014–2020", " ".join(hosts["autocad"]["version_support"]["legacy_adapter_required"]))
+        self.assertEqual(hosts["freecad"]["version_support"]["family"], "CAD")
+        self.assertIn("embedded Python", hosts["freecad"]["version_support"]["runtime_mapping"])
+        self.assertEqual(hosts["revit"]["version_support"]["family"], "BIM")
+        self.assertEqual(hosts["revit"]["version_support"]["requested_range"], "Revit 2017–2027")
+        self.assertIn("2025.5_plus", hosts["revit"]["version_support"]["runtime_mapping"])
+        self.assertIn("2026.5_plus", hosts["revit"]["version_support"]["runtime_mapping"])
+        self.assertEqual(hosts["bimcraft"]["version_support"]["family"], "BIM")
+        self.assertIn("live MCP", hosts["bimcraft"]["version_support"]["runtime_mapping"])
+        for item in hosts.values():
+            self.assertIn("native_api", item["version_support"])
+            self.assertIn("acceptance_status", item["version_support"])
+
     def test_each_target_has_a_native_identity_and_version(self):
         for host_id, product, adapter in (
             ("autocad", "AutoCAD", "autocad-managed-dotnet"),
