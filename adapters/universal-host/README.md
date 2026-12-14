@@ -65,6 +65,7 @@ Use the pinned BIMCraft source preparation in scripts/apply-source-patches.sh. T
 - These are development prototypes; no actual Windows AutoCAD, Revit or standalone FreeCAD installation has yet passed the full end-to-end host acceptance matrix in this branch.
 - The AutoCAD floor-plan slice creates true editable drafting entities, but not semantic Rooms or hosted BIM families.
 - Revit creates Walls and Rooms, but this first slice does not yet create hosted Doors/Windows or Floor slabs. Room Tags depend on available tag types.
+- The shared AutoCAD/Revit conversation panel currently creates one storey/level per approved plan. It refuses to present a single-level result as a complete multi-storey building; coordinated levels, stairs, vertical circulation and inter-storey validation are a later capability stage.
 - Standalone FreeCAD creates native Arch walls/spaces and Draft annotations. Hosted Doors/Windows and full IFC semantics still need implementation and host-version acceptance.
 - BIMCraft uses its live native command catalogue; the available commands and schemas must be discovered in the exact running build.
 - All hosts still require real create/modify/undo/save/reopen and geometry acceptance tests on their supported Windows versions. Do not label a host released just because source compiles or its panel opens.
