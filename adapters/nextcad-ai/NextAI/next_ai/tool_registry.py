@@ -12,7 +12,10 @@ _TOOL_TOKEN = re.compile(r"[a-zA-Z][a-zA-Z0-9_+-]{1,}")
 _TOOL_STOP = {"create", "native", "tool", "the", "with", "from", "and", "for", "use", "read", "only"}
 _TOOL_SYNONYMS = {
     "wall": {"arch", "partition", "wire", "draft", "rectangle", "dimension", "text"},
-    "bedroom": {"room", "residential", "wall", "wire", "text", "dimension"},
+    "bedroom": {"room", "residential", "wall", "wire", "text", "dimension", "bed", "wardrobe", "furniture", "box", "part", "floor", "arch"},
+    "bed": {"bedroom", "furniture", "box", "part"},
+    "wardrobe": {"bedroom", "furniture", "box", "part"},
+    "furniture": {"bed", "wardrobe", "bedroom", "box", "part"},
     "room": {"space", "wall", "wire", "text", "dimension"},
     "house": {"building", "arch", "wall", "roof", "floor", "room"},
     "bungalow": {"house", "building", "arch", "wall", "room"},
@@ -669,6 +672,8 @@ def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
     ranked = rank_tools(query, limit=len(TOOLS))
     required = ["inspect_document", "discover_capabilities"]
     terms = _terms(query)
+    if terms.intersection({"bedroom", "bed", "wardrobe", "furniture"}):
+        required.extend(["create_arch_wall", "create_part_box"])
     if terms.intersection({"schedule", "schedules", "table", "tables", "bom", "bill", "quantities", "quantity", "component"}):
         required.append("create_model_schedule")
 
