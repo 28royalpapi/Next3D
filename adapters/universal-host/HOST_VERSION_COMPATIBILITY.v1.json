@@ -19,8 +19,9 @@
           "current_shared_adapter": "not_compatible"
         },
         "2025": {
-          "target": "net8",
-          "tier": "current_managed_runtime"
+          "before_update_1_4": "net8",
+          "update_1_4_plus": "net10",
+          "tier": "update_level_required"
         },
         "2026": {
           "through_update_1.1": "net8",
@@ -70,7 +71,7 @@
       "before_2014": "Separate legacy ARX/LISP bridge required.",
       "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml",
       "before_2021": "2014–2020 runtime mappings are documented, but each needs a separate legacy adapter and exact API build. They are not loadable with the current shared WPF add-in.",
-      "update_policy": "AutoCAD 2025 is .NET 8; AutoCAD 2026 is .NET 8 through Update 1.1 and .NET 10 from Update 1.2; AutoCAD 2027 is .NET 10."
+      "update_policy": "AutoCAD 2025 uses .NET 8 before Update 1.4 and .NET 10 from Update 1.4; AutoCAD 2026 uses .NET 8 through Update 1.1 and .NET 10 from Update 1.2; AutoCAD 2027 uses .NET 10."
     },
     "revit": {
       "family": "BIM",
