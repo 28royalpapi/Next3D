@@ -1,11 +1,10 @@
 [CmdletBinding()]
 param(
-    [string[]]$AutoCADYears = @("2027", "2026", "2025"),
-    [string[]]$RevitYears = @("2027", "2026", "2025"),
-    [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime = "net10",
-    [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime = "net10",
-    [ValidateSet("net8", "net10")][string]$Revit2025Runtime = "net10",
-    [ValidateSet("net8", "net10")][string]$Revit2026Runtime = "net10",
+    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
+    [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
+    [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
+    [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
+    [ValidateSet("net8", "net10")][string]$Revit2026Runtime,
     [string]$OutputDirectory = "dist/NextAI-Windows",
     [switch]$Install
 )
@@ -21,17 +20,34 @@ $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirector
 $script:built = 0
 
 function Get-AutoCADRuntime([string]$year) {
+    if ([int]$year -le 2024 -and [int]$year -ge 2014) { return "net48" }
     switch ($year) {
-        "2025" { return $AutoCAD2025Runtime }
-        "2026" { return $AutoCAD2026Runtime }
+        "2025" { return "net8" }
+        "2026" {
+            if (-not $AutoCAD2026Runtime) {
+                throw "AutoCAD 2026 needs its update level: set -AutoCAD2026Runtime net8 (through Update 1.1) or net10 (Update 1.2+)."
+            }
+            return $AutoCAD2026Runtime
+        }
         "2027" { return "net10" }
         default { throw "Unsupported AutoCAD year: $year" }
     }
 }
 function Get-RevitRuntime([string]$year) {
+    if ([int]$year -ge 2021 -and [int]$year -le 2024) { return "net48" }
     switch ($year) {
-        "2025" { return $Revit2025Runtime }
-        "2026" { return $Revit2026Runtime }
+        "2025" {
+            if (-not $Revit2025Runtime) {
+                throw "Revit 2025 needs its update level: set -Revit2025Runtime net8 (before 2025.5) or net10 (2025.5+)."
+            }
+            return $Revit2025Runtime
+        }
+        "2026" {
+            if (-not $Revit2026Runtime) {
+                throw "Revit 2026 needs its update level: set -Revit2026Runtime net8 (before 2026.5) or net10 (2026.5+)."
+            }
+            return $Revit2026Runtime
+        }
         "2027" { return "net10" }
         default { throw "Unsupported Revit year: $year" }
     }
@@ -88,9 +104,9 @@ foreach ($year in $RevitYears) {
 }
 
 if ($script:built -eq 0) {
-    throw "No supported AutoCAD or Revit installation was found. Install a supported Windows host or adjust the installation path before building."
+    throw "No supported AutoCAD/Revit installation was found. Install a supported Windows host or adjust its installation path."
 }
 Write-Host "NEXTAI_AUTODESK_BUILD_PASS=$script:built"
 Write-Host "OUTPUT=$outputRoot"
-Write-Host "Install the NextAI local model runtime separately; Autodesk API DLLs are not redistributed."
-if ($Install) { Write-Host "Restart the target Autodesk application to load NextAI." }
+Write-Host "The local model runtime is installed separately; Autodesk proprietary API DLLs are not redistributed."
+if ($Install) { Write-Host "Restart the target application to load NextAI." }
