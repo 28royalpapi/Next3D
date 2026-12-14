@@ -604,13 +604,6 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "object_name": {"type": "string", "minLength": 1, "maxLength": 120},
-    {
-        "name": "edit_native_property",
-        "description": "Edit an existing native object dimension or its Label. Use the actual object Name from inspect_document; geometry is recomputed and validated.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "object_name": {"type": "string", "minLength": 1, "maxLength": 120},
                 "property_name": {"type": "string", "enum": ["Length", "Width", "Height", "Radius", "Radius1", "Radius2", "Label"]},
                 "value": {"type": ["number", "string"]}
             },
@@ -631,7 +624,7 @@ TOOLS = [
             "additionalProperties": False
         },
         "read_only": False
-    },
+    }
 ]
 
 
