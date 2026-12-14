@@ -18,9 +18,10 @@ All four hosts use the same local NextAI model (alias next3d-nextai), the same c
 3. Ask for one missing design requirement at a time (building type, bungalow/duplex/storeys, room programme, master bedrooms, bathroom split, living spaces, special rooms, dimensions and scaled/schematic intent).
 4. Carry confirmed answers forward; do not repeat answered questions.
 5. If actual site/footprint dimensions are absent, ask whether the user accepts an explicitly unscaled schematic. Do not silently invent a site size or regulatory setback.
-6. Generate an editable room layout proposal in the shared floor-plan contract (millimetres), check overlap and envelope limits, show assumptions and seek explicit user approval.
-7. Translate the approved proposal into native objects inside the active application's own API and transaction model.
-8. Validate actual geometry and object relationships, report object IDs, dimensions/areas, warnings and save status. A declined plan causes no model changes.
+6. Generate an editable room layout proposal in the shared floor-plan contract (millimetres), check overlap and envelope limits, and draw a scaled schematic preview in the NextAI panel. The preview shows the envelope, room positions, names and proposed dimensions; it is not a raster plan or a substitute for native objects.
+7. Show assumptions and seek explicit user approval. A declined proposal is discarded without changing the host document.
+8. Translate the approved proposal into native objects inside the active application's own API and transaction model. The generated geometry appears in the native viewport/model and remains editable using the host's own tools.
+9. Validate actual geometry and object relationships, report object IDs, dimensions/areas, warnings and save status.
 
 The shared intake rules are in adapters/universal-host/design_intake.py; the versioned geometric contract and overlap checks are in adapters/universal-host/floorplan_contract.py.
 
