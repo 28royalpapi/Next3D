@@ -20,6 +20,9 @@ class NextAI6000StepHandoffTests(unittest.TestCase):
             metadata["id"],
             "habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000",
         )
+        import re
+        generated_slug = re.sub(r"[^a-z0-9]+", "-", metadata["title"].casefold()).strip("-")
+        self.assertEqual(metadata["id"].split("/", 1)[1], generated_slug)
 
     def test_export_notebook_verifies_six_thousand_steps_and_exports_the_correct_bundle(self):
         notebook = json.loads(

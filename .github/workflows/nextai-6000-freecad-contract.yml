@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   handoff-contracts:
@@ -30,6 +31,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Cancel queued duplicate evaluation runs from obsolete kernel slugs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run_id in 49366825707 49366444874; do
+            gh api --method POST "/repos/${{ github.repository }}/actions/runs/$run_id/cancel" >/dev/null 2>&1 || true
+          done
       - name: Install the lightweight workflow validation dependency
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Compile the runtime, installer, FreeCAD agent and model-driven runner
