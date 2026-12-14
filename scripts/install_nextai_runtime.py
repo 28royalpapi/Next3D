@@ -197,13 +197,187 @@ def install(
     return package_receipt
 
 
+
+def validate_runtime_package(package_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Verify a complete, already-built local runtime package before installation."""
+    package_dir = package_dir.resolve()
+    if not package_dir.is_dir():
+        raise FileNotFoundError(f"NextAI runtime package directory not found: {package_dir}")
+    for item in package_dir.rglob("*"):
+        if item.is_symlink():
+            raise RuntimeError(f"Symbolic links are not permitted in a NextAI package: {item}")
+    manifest_path = package_dir / "nextai-model-manifest.json"
+    receipt_path = package_dir / "runtime-package-receipt.json"
+    if not manifest_path.is_file() or not receipt_path.is_file():
+        raise FileNotFoundError("Runtime package needs both nextai-model-manifest.json and runtime-package-receipt.json.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+
+    if manifest.get("product") != "Next3D NextAI" or receipt.get("product") != "Next3D NextAI":
+        raise RuntimeError("The supplied folder is not a Next3D NextAI runtime package.")
+    if int(manifest.get("optimizer_steps", 0)) != 6000 or int(receipt.get("optimizer_steps", 0)) != 6000:
+        raise RuntimeError("The runtime package does not prove the completed 6,000-step model.")
+    if manifest.get("evaluation", {}).get("status") != "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE":
+        raise RuntimeError("The 6,000-step candidate has not completed its held-out evaluation.")
+    if manifest.get("language_model_quantization") != "Q4_K_M":
+        raise RuntimeError("The packaged language model must be Q4_K_M.")
+    if manifest.get("vision_projector_quantization") != "Q8_0":
+        raise RuntimeError("The packaged vision projector must be Q8_0.")
+    if manifest.get("training_checkpoint_is_not_shipped") is not True:
+        raise RuntimeError("The runtime package must not contain the training checkpoint.")
+    if manifest.get("training_corpus_is_not_shipped") is not True:
+        raise RuntimeError("The runtime package must not contain the training corpus.")
+
+    runtime = manifest.get("runtime")
+    if not isinstance(runtime, dict):
+        raise RuntimeError("The package manifest is missing local runtime settings.")
+    expected_runtime = {
+        "model_alias": MODEL_ALIAS,
+        "endpoint": "http://127.0.0.1:8001/v1/chat/completions",
+        "health_endpoint": "http://127.0.0.1:8001/health",
+        "bind_host": "127.0.0.1",
+        "port": 8001,
+        "cloud_fallback": False,
+        "api_key_required": False,
+    }
+    for key, expected in expected_runtime.items():
+        if runtime.get(key) != expected:
+            raise RuntimeError(f"Runtime setting {key!r} must equal {expected!r}; got {runtime.get(key)!r}.")
+    if receipt.get("model_alias") != MODEL_ALIAS:
+        raise RuntimeError("Runtime package receipt uses a different model alias.")
+    if receipt.get("total_gguf_bytes") != manifest.get("total_gguf_bytes"):
+        raise RuntimeError("Runtime package receipt and model manifest disagree about GGUF package size.")
+
+    entries = manifest.get("files")
+    receipt_entries = receipt.get("files")
+    if not isinstance(entries, list) or not entries or not isinstance(receipt_entries, list):
+        raise RuntimeError("The runtime package has no model file inventory.")
+    expected_receipt = {
+        (str(item.get("file")), int(item.get("size_bytes", -1)), str(item.get("sha256", "")).lower())
+        for item in entries
+    }
+    actual_receipt = {
+        (str(item.get("file")), int(item.get("size_bytes", -1)), str(item.get("sha256", "")).lower())
+        for item in receipt_entries
+    }
+    if actual_receipt != expected_receipt:
+        raise RuntimeError("The package receipt model inventory does not match the manifest.")
+
+    total = 0
+    kinds = set()
+    for item in entries:
+        relative = safe_relative(str(item.get("file", "")))
+        model_file = package_dir / relative
+        if not model_file.is_file():
+            raise FileNotFoundError(f"Packaged GGUF file is missing: {relative}")
+        size = model_file.stat().st_size
+        if size != int(item.get("size_bytes", -1)):
+            raise RuntimeError(f"Packaged GGUF file size mismatch: {relative}")
+        digest = str(item.get("sha256", "")).lower()
+        if not digest or sha256(model_file) != digest:
+            raise RuntimeError(f"Packaged GGUF file hash mismatch: {relative}")
+        with model_file.open("rb") as handle:
+            if handle.read(4) != b"GGUF":
+                raise RuntimeError(f"Packaged model file is not GGUF: {relative}")
+        kind = str(item.get("kind", ""))
+        if kind not in {"language_model", "vision_projector"}:
+            raise RuntimeError(f"Unknown packaged GGUF kind: {kind}")
+        kinds.add(kind)
+        total += size
+    if kinds != {"language_model", "vision_projector"}:
+        raise RuntimeError("The runtime package needs both the language model and vision projector.")
+    if total != int(manifest.get("total_gguf_bytes", 0)) or total > MAX_MODEL_BYTES:
+        raise RuntimeError("GGUF file inventory exceeds the declared package size or 1.5 GB limit.")
+
+    server_relative = safe_relative(str(receipt.get("server_binary", "")))
+    if server_relative.parts[0] != "bin":
+        raise RuntimeError("The local inference server must be packaged under bin/.")
+    server = package_dir / server_relative
+    expected_name = "llama-server.exe" if os.name == "nt" else "llama-server"
+    if server.name != expected_name:
+        raise RuntimeError(f"Package server must be {expected_name} for this operating system.")
+    if not server.is_file():
+        raise FileNotFoundError(f"Packaged llama-server binary is missing: {server_relative}")
+    if sha256(server) != str(receipt.get("server_sha256", "")).lower():
+        raise RuntimeError("Packaged llama-server SHA-256 does not match its receipt.")
+    if os.name != "nt" and not os.access(server, os.X_OK):
+        raise RuntimeError("Packaged llama-server is not executable.")
+    return manifest, receipt
+
+
+def install_runtime_package(
+    runtime_package_dir: Path,
+    destination: Path,
+) -> dict[str, Any]:
+    """Place a verified prebuilt runtime artifact into Next3D/runtime/NextAI.
+
+    This path consumes the Windows/Linux/macOS artifact already produced by CI.
+    It does not retrain, download model weights, or contact a remote inference API.
+    """
+    source = runtime_package_dir.expanduser().resolve()
+    destination = destination.expanduser().resolve()
+    manifest, receipt = validate_runtime_package(source)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="nextai-runtime-package-stage-", dir=destination.parent) as temp:
+        stage = Path(temp) / "NextAI"
+        shutil.copytree(source, stage, symlinks=False)
+        staged_manifest, staged_receipt = validate_runtime_package(stage)
+        if staged_manifest.get("optimizer_steps") != 6000 or staged_receipt.get("optimizer_steps") != 6000:
+            raise RuntimeError("Staged runtime package changed while it was being copied.")
+
+        backup = destination.with_name(destination.name + ".previous")
+        if backup.exists():
+            shutil.rmtree(backup)
+        if destination.exists():
+            destination.replace(backup)
+        try:
+            stage.replace(destination)
+        except Exception:
+            if backup.exists() and not destination.exists():
+                backup.replace(destination)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+
+    return {
+        "product": "Next3D NextAI",
+        "destination": str(destination),
+        "model_alias": MODEL_ALIAS,
+        "optimizer_steps": 6000,
+        "cloud_fallback": False,
+        "total_gguf_bytes": int(manifest["total_gguf_bytes"]),
+        "server_binary": receipt["server_binary"],
+        "installed": True,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, required=True)
-    parser.add_argument("--server-binary", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--runtime-package",
+        type=Path,
+        help="Install an already-built runtime package extracted from the nextai-runtime-Windows Actions artifact.",
+    )
+    mode.add_argument(
+        "--model-dir",
+        type=Path,
+        help="Build a runtime package from an extracted GGUF candidate directory.",
+    )
+    parser.add_argument("--server-binary", type=Path)
     parser.add_argument("--support-dir", type=Path)
     parser.add_argument("--destination", type=Path, default=Path("runtime/NextAI"))
     args = parser.parse_args()
+    if args.runtime_package is not None:
+        if args.server_binary is not None or args.support_dir is not None:
+            parser.error("--server-binary and --support-dir cannot be used with --runtime-package.")
+        receipt = install_runtime_package(args.runtime_package, args.destination)
+        print(json.dumps(receipt, indent=2))
+        print("NEXTAI_RUNTIME_PACKAGE_INSTALL=PASS")
+        return 0
+    if args.server_binary is None:
+        parser.error("--server-binary is required when --model-dir is used.")
     print(json.dumps(install(args.model_dir, args.server_binary, args.destination, args.support_dir), indent=2))
     print("NEXTAI_RUNTIME_INSTALL=PASS")
     return 0
