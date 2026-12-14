@@ -1,0 +1,67 @@
+name: NextAI four-host Windows floor-plan contracts
+
+on:
+  push:
+    branches:
+      - nextai-windows-four-host-floorplan
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/host-registry/**"
+      - "adapters/autocad/**"
+      - "adapters/revit/**"
+      - "adapters/freecad/**"
+      - "adapters/nextcad-ai/NextAI/**"
+      - "adapters/bimcraft/**"
+      - "adapters/dotnet-workspace/**"
+      - "scripts/install-nextai-freecad-workbench.py"
+      - "scripts/fix-nextbim-local-provider-type.py"
+      - "tests/universal-host/**"
+      - ".github/workflows/nextai-windows-four-host-floorplan.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    name: Shared model, intake, geometry and host source contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run cross-host floor-plan and FreeCAD agent tests
+        run: python -m unittest discover -s tests/universal-host -p 'test_*.py' -v
+      - name: Compile Python agent, workbench and installer sources
+        run: |
+          python -m py_compile \
+            adapters/universal-host/*.py \
+            adapters/freecad/NextAIWorkbench/*.py \
+            adapters/nextcad-ai/NextAI/next_ai/*.py \
+            scripts/install-nextai-freecad-workbench.py \
+            scripts/fix-nextbim-local-provider-type.py
+      - name: Validate the Windows host matrix, registry and .NET project XML
+        run: |
+          python -m json.tool adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json > /dev/null
+          python -m json.tool adapters/host-registry/targets.v1.json > /dev/null
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in (
+              "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
+              "adapters/revit/NextAI.Revit/NextAI.Revit.csproj",
+              "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj",
+          ):
+              ET.parse(path)
+              print("PROJECT_XML_PASS", path)
+          PY
+
+  shared-dotnet-workspace:
+    name: Compile shared WPF design conversation workspace
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build shared local conversation control
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release --no-restore
