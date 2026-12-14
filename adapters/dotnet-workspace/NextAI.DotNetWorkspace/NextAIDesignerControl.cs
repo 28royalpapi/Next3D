@@ -1,0 +1,351 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace NextAI.DotNetWorkspace;
+
+public sealed class FloorPlanApprovedEventArgs : EventArgs
+{
+    public string FloorPlanJson { get; }
+    public FloorPlanApprovedEventArgs(string floorPlanJson) => FloorPlanJson = floorPlanJson;
+}
+
+/// <summary>
+/// Local-only conversational design agent. It asks for one missing design requirement at a time,
+/// retains confirmed answers, validates a proposed floor plan, and waits for explicit approval.
+/// The host application remains responsible for native execution and post-operation validation.
+/// </summary>
+public sealed class NextAIDesignerControl : UserControl
+{
+    private const string Endpoint = "http://127.0.0.1:8001/v1/chat/completions";
+    private const string Model = "next3d-nextai";
+    private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
+    {
+        Timeout = TimeSpan.FromSeconds(180)
+    };
+
+    private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
+Your immediate task is residential and general-building floor-plan design. Work with the host application named in HOST_CONTEXT.
+Ask ONE missing requirement question at a time. Do not repeat information already confirmed in CONFIRMED_BRIEF.
+Required intake fields, in order: building_type, building_form, storeys, room_program, scale_mode.
+If scale_mode is scaled, also require site_dimensions_mm with width_mm and depth_mm. If schematic, proposed dimensions are allowed but every generated room must carry dimension_status='proposed'.
+After the required brief is complete, return a complete floor_plan object using schema_version='1.0.0', units='mm', envelope:{width_mm,depth_mm}, wall_height_mm, wall_thickness_mm, rooms:[{id,name,rect:{x_mm,y_mm,width_mm,depth_mm},dimension_status}].
+Rooms must be inside the envelope, must not overlap, and should form a coherent layout with sensible circulation. Do not invent regulatory setbacks or claim planning approval. If a layout is schematic, state that its dimensions are proposals, not surveyed measurements.
+Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
+Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
+
+    private readonly string _hostId;
+    private readonly string _hostVersion;
+    private readonly Func<string>? _projectContext;
+    private readonly List<(string Role, string Content)> _history = new();
+    private readonly Dictionary<string, JsonElement> _brief = new(StringComparer.Ordinal);
+    private readonly TextBox _transcript;
+    private readonly TextBox _input;
+    private readonly Button _send;
+    private readonly Button _approve;
+    private readonly TextBlock _status;
+    private string? _pendingFloorPlan;
+
+    public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
+
+    public NextAIDesignerControl(string hostId, string hostVersion, Func<string>? projectContext = null)
+    {
+        _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
+        _hostVersion = hostVersion ?? "unknown";
+        _projectContext = projectContext;
+
+        var root = new DockPanel { LastChildFill = true, Margin = new Thickness(10) };
+        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        heading.Children.Add(new TextBlock
+        {
+            Text = "NextAI Design Workspace",
+            FontSize = 17,
+            FontWeight = FontWeights.SemiBold
+        });
+        heading.Children.Add(new TextBlock
+        {
+            Text = $"Detected host: {_hostId} {_hostVersion}",
+            FontSize = 11,
+            Foreground = Brushes.Gray
+        });
+        DockPanel.SetDock(heading, Dock.Top);
+        root.Children.Add(heading);
+
+        var footer = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 0) };
+        _status = new TextBlock { Text = "Local NextAI is not checked yet.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+        _input = new TextBox
+        {
+            MinHeight = 56,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        _send = new Button { Content = "Send", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
+        _approve = new Button { Content = "Approve and generate in this application", Padding = new Thickness(14, 6, 14, 6), IsEnabled = false };
+        _send.Click += async (_, _) => await SendAsync();
+        _approve.Click += (_, _) => ApprovePlan();
+        buttons.Children.Add(_send);
+        buttons.Children.Add(_approve);
+        footer.Children.Add(_status);
+        footer.Children.Add(_input);
+        footer.Children.Add(buttons);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
+
+        _transcript = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MinHeight = 180
+        };
+        root.Children.Add(_transcript);
+        Content = root;
+    }
+
+    private async Task SendAsync()
+    {
+        string question = _input.Text.Trim();
+        if (question.Length == 0 || _send.IsEnabled == false) return;
+        _input.Clear();
+        _send.IsEnabled = false;
+        _approve.IsEnabled = false;
+        _pendingFloorPlan = null;
+        Append("You", question);
+        _status.Text = "Thinking with the local NextAI model…";
+        try
+        {
+            AgentTurn turn = await AskLocalModelAsync(question);
+            Append("NextAI", turn.Message);
+            if (turn.FloorPlanJson != null)
+            {
+                _pendingFloorPlan = turn.FloorPlanJson;
+                _approve.IsEnabled = true;
+                _status.Text = "A proposed native floor plan is ready. Review the brief and approve before any model changes.";
+                Append("Proposed layout", turn.Summary);
+            }
+            else
+            {
+                _status.Text = "Waiting for the next design requirement. No model changes have been made.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Local NextAI could not complete this turn. No model changes have been made.";
+            Append("NextAI error", ex.Message);
+        }
+        finally
+        {
+            _send.IsEnabled = true;
+        }
+    }
+
+    private async Task<AgentTurn> AskLocalModelAsync(string question)
+    {
+        string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
+        var userMessage = JsonSerializer.Serialize(new
+        {
+            host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
+            confirmed_brief = _brief.ToDictionary(item => item.Key, item => item.Value),
+            user_message = question
+        });
+
+        var messages = new List<object> { new { role = "system", content = SystemPrompt } };
+        foreach (var item in _history.TakeLast(10))
+            messages.Add(new { role = item.Role, content = item.Content });
+        messages.Add(new { role = "user", content = userMessage });
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            model = Model,
+            messages,
+            temperature = 0.1,
+            max_tokens = 2600,
+            response_format = new { type = "json_object" },
+            stream = false
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = await Http.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+
+        using JsonDocument responseDocument = JsonDocument.Parse(body);
+        string raw = responseDocument.RootElement.GetProperty("choices")[0]
+            .GetProperty("message").GetProperty("content").GetString()
+            ?? throw new InvalidOperationException("The local model returned an empty response.");
+        using JsonDocument answer = JsonDocument.Parse(raw);
+        JsonElement root = answer.RootElement;
+        string message = root.TryGetProperty("message", out JsonElement messageElement)
+            ? messageElement.GetString() ?? "NextAI is ready for your next design requirement."
+            : "NextAI is ready for your next design requirement.";
+
+        if (root.TryGetProperty("brief_updates", out JsonElement updates) && updates.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in updates.EnumerateObject())
+                if (AllowedBriefFields.Contains(property.Name))
+                    _brief[property.Name] = property.Value.Clone();
+        }
+
+        _history.Add(("user", userMessage));
+        _history.Add(("assistant", raw));
+        TrimHistory();
+
+        string? missingQuestion = NextRequiredQuestion();
+        if (missingQuestion != null)
+            return new AgentTurn(message + Environment.NewLine + missingQuestion, null, "");
+
+        if (!root.TryGetProperty("floor_plan", out JsonElement floorPlan) || floorPlan.ValueKind != JsonValueKind.Object)
+            return new AgentTurn(message, null, "");
+
+        ValidateFloorPlan(floorPlan);
+        string normalised = floorPlan.GetRawText();
+        string summary = SummariseFloorPlan(floorPlan);
+        return new AgentTurn(message, normalised, summary);
+    }
+
+    private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
+    {
+        "building_type", "building_form", "storeys", "room_program", "scale_mode",
+        "site_dimensions_mm", "road_edge", "jurisdiction", "preferred_layout"
+    };
+
+    private string? NextRequiredQuestion()
+    {
+        if (!HasText("building_type"))
+            return "First, what type of building is it: a house, apartment, office, shop or another type?";
+        if (!HasText("building_form"))
+            return "Should it be a bungalow, duplex or another multi-storey form?";
+        if (!HasValue("storeys"))
+            return "How many storeys should it have?";
+        if (!HasNonEmptyArray("room_program"))
+            return "How many bedrooms, bathrooms/toilets and other rooms should it contain? Please name any special rooms.";
+        if (!HasText("scale_mode"))
+            return "Should the plan be fitted to actual dimensions, or be a clearly marked schematic?";
+        string mode = GetText("scale_mode").ToLowerInvariant();
+        if (mode is "scaled" or "to_scale" or "site_fitted" or "dimensioned")
+        {
+            if (!_brief.TryGetValue("site_dimensions_mm", out JsonElement dims) ||
+                dims.ValueKind != JsonValueKind.Object ||
+                !dims.TryGetProperty("width_mm", out JsonElement w) || !w.TryGetDouble(out _) ||
+                !dims.TryGetProperty("depth_mm", out JsonElement d) || !d.TryGetDouble(out _))
+                return "What are the actual building footprint dimensions (width × depth) in millimetres?";
+        }
+        return null;
+    }
+
+    private bool HasText(string key) => _brief.TryGetValue(key, out JsonElement value) &&
+        value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
+    private bool HasValue(string key) => _brief.TryGetValue(key, out JsonElement value) &&
+        value.ValueKind != JsonValueKind.Null && value.ValueKind != JsonValueKind.Undefined;
+    private bool HasNonEmptyArray(string key) => _brief.TryGetValue(key, out JsonElement value) &&
+        value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0;
+    private string GetText(string key) => HasText(key) ? _brief[key].GetString()! : "";
+
+    private static void ValidateFloorPlan(JsonElement plan)
+    {
+        if (!plan.TryGetProperty("schema_version", out JsonElement version) || version.GetString() != "1.0.0")
+            throw new InvalidOperationException("The proposed floor plan has an unsupported schema version.");
+        if (!plan.TryGetProperty("units", out JsonElement units) || units.GetString() != "mm")
+            throw new InvalidOperationException("The proposed floor plan must use millimetres.");
+        JsonElement envelope = plan.GetProperty("envelope");
+        double width = ReadNumber(envelope, "width_mm", 1500, 100000);
+        double depth = ReadNumber(envelope, "depth_mm", 1500, 100000);
+        _ = ReadNumber(plan, "wall_height_mm", 2000, 10000);
+        _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
+        JsonElement rooms = plan.GetProperty("rooms");
+        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 40)
+            throw new InvalidOperationException("The proposed plan must contain between 1 and 40 rooms.");
+        var rectangles = new List<(string Name, double X, double Y, double W, double D)>();
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            string name = room.GetProperty("name").GetString() ?? "";
+            JsonElement rect = room.GetProperty("rect");
+            double x = ReadNumber(rect, "x_mm", 0, width);
+            double y = ReadNumber(rect, "y_mm", 0, depth);
+            double w = ReadNumber(rect, "width_mm", 900, width);
+            double d = ReadNumber(rect, "depth_mm", 900, depth);
+            if (x + w > width + 1e-6 || y + d > depth + 1e-6)
+                throw new InvalidOperationException($"Room '{name}' falls outside the proposed building envelope.");
+            foreach (var other in rectangles)
+            {
+                double overlapX = Math.Min(x + w, other.X + other.W) - Math.Max(x, other.X);
+                double overlapY = Math.Min(y + d, other.Y + other.D) - Math.Max(y, other.Y);
+                if (overlapX > 1e-6 && overlapY > 1e-6)
+                    throw new InvalidOperationException($"Rooms '{name}' and '{other.Name}' overlap.");
+            }
+            rectangles.Add((name, x, y, w, d));
+        }
+    }
+
+    private static double ReadNumber(JsonElement element, string property, double minimum, double maximum)
+    {
+        if (!element.TryGetProperty(property, out JsonElement value) || !value.TryGetDouble(out double number) ||
+            double.IsNaN(number) || double.IsInfinity(number) || number < minimum || number > maximum)
+            throw new InvalidOperationException($"The proposed plan contains an invalid {property}.");
+        return number;
+    }
+
+    private static string SummariseFloorPlan(JsonElement plan)
+    {
+        JsonElement envelope = plan.GetProperty("envelope");
+        JsonElement rooms = plan.GetProperty("rooms");
+        string names = string.Join(", ", rooms.EnumerateArray().Select(room => room.GetProperty("name").GetString()));
+        return $"Envelope: {envelope.GetProperty("width_mm").GetDouble():0} × {envelope.GetProperty("depth_mm").GetDouble():0} mm. " +
+               $"Rooms: {rooms.GetArrayLength()}. {names}. All proposed dimensions and positions require your approval.";
+    }
+
+    private void ApprovePlan()
+    {
+        if (_pendingFloorPlan == null) return;
+        MessageBoxResult answer = MessageBox.Show(
+            "Generate these native objects in the open " + _hostId + " project? This is a proposed layout, not planning approval.",
+            "Approve NextAI floor plan", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+        {
+            _pendingFloorPlan = null;
+            _approve.IsEnabled = false;
+            _status.Text = "Plan declined. No native model changes were made.";
+            return;
+        }
+        string approved = _pendingFloorPlan;
+        _pendingFloorPlan = null;
+        _approve.IsEnabled = false;
+        _status.Text = "Approved. Sending the plan to the native " + _hostId + " model adapter…";
+        PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved));
+    }
+
+    private void Append(string role, string message)
+    {
+        _transcript.AppendText(role + Environment.NewLine + message + Environment.NewLine + Environment.NewLine);
+        _transcript.ScrollToEnd();
+    }
+
+    private void TrimHistory()
+    {
+        while (_history.Count > 16) _history.RemoveAt(0);
+    }
+
+    private sealed class AgentTurn
+    {
+        public string Message { get; }
+        public string? FloorPlanJson { get; }
+        public string Summary { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary)
+        {
+            Message = message;
+            FloorPlanJson = floorPlanJson;
+            Summary = summary;
+        }
+    }
+}
