@@ -35,6 +35,15 @@ class HostIdentityTests(unittest.TestCase):
             self.assertIn("native_api", item["version_support"])
             self.assertIn("acceptance_status", item["version_support"])
 
+    def test_canonical_designer_credit_is_used_by_freecad_and_nextcad_patches(self):
+        standalone = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        patch = (ROOT / "patches/nextcad.patch").read_text(encoding="utf-8")
+        expected = "Designed by Yakub Mohammed Olajuwon"
+        self.assertIn(expected, standalone)
+        self.assertIn(expected, patch)
+        self.assertNotIn("Designed by Yakub Muhammed Olajuwon", standalone)
+        self.assertNotIn("Designed by Yakub Muhammed Olajuwon", patch)
+
     def test_freecad_workbench_auto_opens_the_compact_native_panel_at_gui_startup(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
         self.assertIn("QTimer.singleShot(0, _show_nextai_on_startup)", source)

@@ -42,7 +42,7 @@
 +        nextAiContent);
 +    nextAiStatus->setWordWrap(true);
 +    nextAiLayout->addWidget(nextAiStatus);
-+    auto nextAiCredit = new QLabel(QObject::tr("Designed by Yakub Muhammed Olajuwon"), nextAiContent);
++    auto nextAiCredit = new QLabel(QObject::tr("Designed by Yakub Mohammed Olajuwon"), nextAiContent);
 +    nextAiCredit->setStyleSheet(QStringLiteral("color: #8c9bb0; font-size: 9px;"));
 +    nextAiLayout->addWidget(nextAiCredit);
 +    nextAiDock->setWidget(nextAiContent);

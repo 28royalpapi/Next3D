@@ -16,6 +16,7 @@ on:
       - "scripts/package_nextai_autodesk_addins.py"
       - "scripts/build-nextai-windows-addins.ps1"
       - "scripts/apply-nextbim-assistant-workspace.py"
+      - "patches/nextcad.patch"
       - "scripts/verify-source-patches.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "scripts/fix-nextbim-local-provider-type.py"
