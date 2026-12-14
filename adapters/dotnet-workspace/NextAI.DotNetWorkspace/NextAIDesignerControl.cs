@@ -233,6 +233,16 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         if (missingQuestion != null)
             return new AgentTurn(message + Environment.NewLine + missingQuestion, null, "");
 
+        if (TryGetStoreyCount(out int storeyCount) && storeyCount > 1)
+        {
+            return new AgentTurn(
+                "The current native floor-plan builder creates one storey/level per approved plan. " +
+                $"You specified {storeyCount} storeys. I will not generate only one level and call the whole building complete. " +
+                "The multi-storey workflow needs coordinated levels, stairs, vertical circulation and inter-storey checks; that capability is not yet released.",
+                null,
+                "");
+        }
+
         if (!root.TryGetProperty("floor_plan", out JsonElement floorPlan) || floorPlan.ValueKind != JsonValueKind.Object)
             return new AgentTurn(message, null, "");
 
@@ -254,8 +264,8 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             return "First, what type of building is it: a house, apartment, office, shop or another type?";
         if (!HasText("building_form"))
             return "Should it be a bungalow, duplex or another multi-storey form?";
-        if (!HasValue("storeys"))
-            return "How many storeys should it have?";
+        if (!TryGetStoreyCount(out _))
+            return "How many storeys should it have? Please give a whole number.";
         if (!HasNonEmptyArray("room_program"))
             return "How many bedrooms, bathrooms/toilets and other rooms should it contain? Please name any special rooms.";
         if (!HasText("scale_mode"))
@@ -270,6 +280,19 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
                 return "What are the actual building footprint dimensions (width × depth) in millimetres?";
         }
         return null;
+    }
+
+    private bool TryGetStoreyCount(out int count)
+    {
+        count = 0;
+        if (!_brief.TryGetValue("storeys", out JsonElement value))
+            return false;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out count))
+            return count >= 1 && count <= 100;
+        if (value.ValueKind == JsonValueKind.String &&
+            int.TryParse(value.GetString(), out count))
+            return count >= 1 && count <= 100;
+        return false;
     }
 
     private bool HasText(string key) => _brief.TryGetValue(key, out JsonElement value) &&
