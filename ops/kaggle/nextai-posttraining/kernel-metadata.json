@@ -1,6 +1,6 @@
 {
-  "id": "habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000",
-  "title": "NextAI Qwen3 5 Cad Bim Priority Posttraining 6000",
+  "id": "habeeblateef/nextai-6000-posttraining",
+  "title": "NextAI 6000 Posttraining",
   "code_file": "nextai_post_training_evaluation.ipynb",
   "language": "python",
   "kernel_type": "notebook",
