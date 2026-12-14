@@ -94,9 +94,13 @@ python scripts/install-nextai-freecad-workbench.py "$env:APPDATA\FreeCAD\Mod"
 
 FreeCAD's user Mod path varies by installed release/profile; use the actual user Mod folder if it differs. Restart FreeCAD and select the **NextAI** workbench. The local NextAI model runtime is installed separately; the workbench installer copies the connector, shared agent and knowledge, not a model binary.
 
+The current standalone workbench compatibility gate targets FreeCAD 0.21.x, 1.0.x, 1.1.x and 26.3+ when the embedded Python runtime is **3.10 or later**. FreeCAD 0.21 builds that still embed Python 3.8 are intentionally refused by this shared agent; they need a separate legacy Python agent port. The workbench detects PySide/PySide2/PySide6 at runtime and advertises BIM/annotation actions only where the installed Arch and Draft APIs are present. Each supported release still needs its own live model, undo, save and reopen test.
+
 ### BIMCraft
 
 Use the pinned BIMCraft source preparation in scripts/apply-source-patches.sh. The native Assistant remains the panel and the Rust command registry remains the only write path. The provider migration script must finish with the local endpoint 127.0.0.1:8001, alias next3d-nextai, and no remote fallback.
+
+The public MCP adapter is version-gated to BIMCraft 1.0.0-pre.1 or later. On connection it verifies serverInfo.version, the negotiated MCP protocol and required tools (desktop_context, inspect_model, list_commands, query_elements and script). It then discovers exact BIM operations from the live command list. An older BIMCraft release with no compatible public MCP surface is not silently assumed compatible; it needs a version-specific connector.
 
 ## Honest first-slice limitations
 
