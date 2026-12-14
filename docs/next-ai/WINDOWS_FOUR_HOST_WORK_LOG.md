@@ -35,7 +35,7 @@ The shared workflow is requirements intake one question at a time, persistence o
 
 ### Expanded application-year compatibility
 - Added adapters/universal-host/host_version_support.py and HOST_VERSION_COMPATIBILITY.v1.json.
-- AutoCAD targets 2014–2024 as .NET Framework 4.8 legacy candidates, 2025 as .NET 8, 2026 as .NET 8 through Update 1.1 or .NET 10 from Update 1.2, and 2027 as .NET 10.
+- AutoCAD targets 2014–2024 as .NET Framework 4.8 legacy candidates, 2025 as .NET 8 before Update 1.4 or .NET 10 from Update 1.4, 2026 as .NET 8 through Update 1.1 or .NET 10 from Update 1.2, and 2027 as .NET 10.
 - Revit targets 2021–2024 as .NET Framework 4.8, 2025 as .NET 8 before 2025.5 or .NET 10 from 2025.5, 2026 as .NET 8 before 2026.5 or .NET 10 from 2026.5, and 2027 as .NET 10.
 - Extended the shared WPF project and native C# add-in project files to include net48, net8 and net10 target families. Removed the newer Math.Clamp/File.ReadAllTextAsync/ElementId.Value dependencies from the shared/legacy-compatible source paths.
 - The Windows builder now scans AutoCAD 2014–2027 and Revit 2021–2027 installation folders, skips absent product years before asking for runtime selection, and requires an explicit runtime choice for update-sensitive releases where the installed update level is not known.
@@ -63,7 +63,7 @@ The shared AutoCAD/Revit workspace deliberately rejects openings and multi-store
 
 ## Verification status — source tests are not host acceptance
 
-The last green baseline NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c** before the expanded year matrix. The year-compatibility changes above are a newer code revision and still need a fresh CI result:
+The last green baseline NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c** before the expanded year matrix. The expanded year-compatibility baseline passed CI run 49285313088 on commit 34183e98b61f5e71b8af4a02ba1f92ff2ecde34a with 69 source tests and a successful Windows WPF build. The AutoCAD 2025.1.4 .NET 10 update selector is a new change in this revision and needs its own CI result:
 - **51 unit/source-contract tests passed**.
 - Python agent, standalone FreeCAD workbench, BIMCraft MCP client and packaging helper compiled.
 - Host matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.

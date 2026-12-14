@@ -65,7 +65,7 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 | Application | Version/update targets | Runtime / compatibility rule |
 |---|---|---|
 | AutoCAD | 2014–2024 | .NET Framework 4.8 candidate; build against that exact year's API DLLs |
-| AutoCAD | 2025 | .NET 8 |
+| AutoCAD | 2025 | Before Update 1.4: .NET 8. Update 1.4+: .NET 10 |
 | AutoCAD | 2026 | Through Update 1.1: .NET 8. Update 1.2+: .NET 10. The update level must be known |
 | AutoCAD | 2027 | .NET 10 |
 | Revit | 2021–2024 | .NET Framework 4.8; compile against matching RevitAPI and RevitAPIUI assemblies |
@@ -79,9 +79,9 @@ AutoCAD before 2014 and Revit before 2021 need separate legacy API adapters; the
 
 The Windows builder loops through AutoCAD 2014–2027 and Revit 2021–2027, skipping years that are not installed. It fails on missing API assemblies. For the updates whose .NET generation differs within one product year, choose the matching runtime explicitly:
 
-    .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2026Runtime net8 -Revit2025Runtime net8 -Revit2026Runtime net8
+    .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2025Runtime net8 -AutoCAD2026Runtime net8 -Revit2025Runtime net8 -Revit2026Runtime net8
 
-Use net10 for AutoCAD 2026 Update 1.2+ and Revit 2025.5/2026.5+. The default values for these ambiguous updates are intentionally not guessed; the build script requires the version-specific option when those years are installed.
+Use net10 for AutoCAD 2025 Update 1.4+, AutoCAD 2026 Update 1.2+, and Revit 2025.5/2026.5+. The default values for these ambiguous updates are intentionally not guessed; the build script requires the version-specific option when those years are installed.
 
 
 ### Standalone FreeCAD

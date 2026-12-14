@@ -59,7 +59,7 @@ class AutodeskPackagingTests(unittest.TestCase):
     def test_supported_year_matrix_covers_legacy_and_current_releases(self):
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2014"], {"net48"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2024"], {"net48"})
-        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2027"], {"net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2021"], {"net48"})

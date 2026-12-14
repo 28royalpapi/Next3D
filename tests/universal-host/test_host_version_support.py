@@ -17,8 +17,11 @@ class AutoCADVersionTests(unittest.TestCase):
         for year in (2014, 2018, 2021, 2024):
             self.assertEqual(resolve_autocad(str(year)).runtime, "net48")
 
-    def test_2025_and_2027(self):
-        self.assertEqual(resolve_autocad("2025").runtime, "net8")
+    def test_2025_update_boundary_and_2027(self):
+        self.assertTrue(resolve_autocad("2025").requires_runtime_selection)
+        self.assertEqual(resolve_autocad("2025", "1.3").runtime, "net8")
+        self.assertEqual(resolve_autocad("2025", "1.4").runtime, "net10")
+        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net10")
         self.assertEqual(resolve_autocad("2027").runtime, "net10")
 
     def test_2026_update_runtime_boundary(self):
