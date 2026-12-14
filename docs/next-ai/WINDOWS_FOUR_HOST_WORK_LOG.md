@@ -33,11 +33,15 @@ The shared workflow is requirements intake one question at a time, persistence o
 - The connector discovers the advertised tools and live command catalogue, constructs an atomic command batch from discovered IDs, requests a dry-run, and executes only after caller approval.
 - Direct generic execute/script writes and project lifecycle operations are blocked by the adapter.
 
-### Runtime compatibility
-- AutoCAD 2025.1.4 and later and AutoCAD 2026 Update 1.2 and later use .NET 10; earlier 2025/2026 builds use .NET 8. AutoCAD 2027 uses .NET 10.
-- Revit 2025.5 and 2026.5 use .NET 10; earlier 2025/2026 builds use .NET 8. Revit 2027 uses .NET 10.
-- The Autodesk projects now accept the matching runtime as an explicit build property.
-- The Windows workflow now installs both .NET SDK lines, checks the PowerShell build script syntax, and compiles the BIMCraft MCP and packaging Python sources.
+### Expanded application-year compatibility
+- Added adapters/universal-host/host_version_support.py and HOST_VERSION_COMPATIBILITY.v1.json.
+- AutoCAD targets 2014–2024 as .NET Framework 4.8 legacy candidates, 2025 as .NET 8, 2026 as .NET 8 through Update 1.1 or .NET 10 from Update 1.2, and 2027 as .NET 10.
+- Revit targets 2021–2024 as .NET Framework 4.8, 2025 as .NET 8 before 2025.5 or .NET 10 from 2025.5, 2026 as .NET 8 before 2026.5 or .NET 10 from 2026.5, and 2027 as .NET 10.
+- Extended the shared WPF project and native C# add-in project files to include net48, net8 and net10 target families. Removed the newer Math.Clamp/File.ReadAllTextAsync/ElementId.Value dependencies from the shared/legacy-compatible source paths.
+- The Windows builder now scans AutoCAD 2014–2027 and Revit 2021–2027 installation folders, skips absent product years before asking for runtime selection, and requires an explicit runtime choice for update-sensitive releases where the installed update level is not known.
+- Expanded the Autodesk packager to generate AppBundle/.addin manifests for those target-year ranges. Legacy .NET Framework candidates still require exact SDK builds and in-app acceptance.
+- FreeCAD host detection now resolves its embedded Python version; the standalone installer path points to the correct shared universal-host directory. The UI explicitly blocks embedded Python earlier than 3.10 rather than failing with a generic import error.
+- BIMCraft MCP now verifies the actual server version, negotiated protocol and required tools at connection time, and direct generic mutation calls are blocked. Mutations go through the reviewed atomic dry-run/approval path.
 
 ## Current first-slice floor-plan results and limits
 
@@ -59,7 +63,7 @@ The shared AutoCAD/Revit workspace deliberately rejects openings and multi-store
 
 ## Verification status — source tests are not host acceptance
 
-The latest NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c**:
+The last green baseline NextAI-specific Windows workflow run **49278322992** passed on commit **357c16a1ae9d7603fa5c8c052086ae5d1f216c9c** before the expanded year matrix. The year-compatibility changes above are a newer code revision and still need a fresh CI result:
 - **51 unit/source-contract tests passed**.
 - Python agent, standalone FreeCAD workbench, BIMCraft MCP client and packaging helper compiled.
 - Host matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.
@@ -68,7 +72,7 @@ The latest NextAI-specific Windows workflow run **49278322992** passed on commit
 
 Workflow: https://github.com/28royalpapi/Next3D/actions/runs/49278322992
 
-The earlier failed run 49277662554 had one incorrect test assertion (it treated the Revit .addin Type attribute as a child element). That test was corrected; run 49278002654 passed 51 tests and its Windows job. The current run above additionally covers the AutoCAD 2025.1.4 .NET 10 runtime mapping.
+The earlier failed run 49277662554 had one incorrect test assertion (it treated the Revit .addin Type attribute as a child element). That test was corrected; run 49278002654 passed 51 tests and its Windows job. The baseline run is historical evidence only; it predates the current expanded year-compatibility changes.
 
 These checks verify source contracts, helper manifests and the shared WPF panel. They do not compile the Autodesk adapters against licensed SDKs installed on a user's PC, nor execute any of the four desktop applications.
 
