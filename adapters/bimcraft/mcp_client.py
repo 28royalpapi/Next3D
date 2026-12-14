@@ -15,6 +15,12 @@ import subprocess
 import threading
 import time
 from typing import Any, Mapping
+import sys
+
+_UNIVERSAL_HOST = Path(__file__).resolve().parents[1] / "universal-host"
+if str(_UNIVERSAL_HOST) not in sys.path:
+    sys.path.insert(0, str(_UNIVERSAL_HOST))
+from host_version_support import HostVersionError, resolve_bimcraft
 
 
 class BIMCraftMCPError(RuntimeError):
@@ -139,10 +145,26 @@ class BIMCraftMCPClient:
         })
         self._notify("notifications/initialized", {})
         self._tools = self._load_tools()
+        server = initialized.get("serverInfo") or {}
+        server_version = str(server.get("version") or "").strip()
+        negotiated_protocol = str(initialized.get("protocolVersion") or "").strip()
+        if not server_version:
+            self.close()
+            raise BIMCraftMCPError("BIMCraft did not publish its native server version; compatibility cannot be verified.")
+        try:
+            self.compatibility = resolve_bimcraft(
+                server_version,
+                negotiated_protocol,
+                list(self._tools),
+            )
+        except HostVersionError as exc:
+            self.close()
+            raise BIMCraftMCPError(f"This BIMCraft release is not compatible with the current NextAI adapter: {exc}") from exc
         return {
             "status": "connected",
-            "server": initialized.get("serverInfo", {}),
-            "protocol_version": initialized.get("protocolVersion"),
+            "server": server,
+            "protocol_version": negotiated_protocol,
+            "compatibility": self.compatibility.to_dict(),
             "read_only": self.read_only,
             "tools": sorted(self._tools),
         }
