@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
+using Autodesk.Revit.UI;
+
+namespace NextAI.Revit;
+
+/// <summary>
+/// Creates native Revit Wall, Room and RoomTag elements.
+/// Must be called from a valid Revit API context, normally the registered ExternalEvent handler.
+/// </summary>
+public static class FloorPlanBuilder
+{
+    public sealed class FloorPlanSpec
+    {
+        public string BuildingName { get; set; } = "NextAI Residential Plan";
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
+        public double WallThicknessMm { get; set; } = 200;
+        public double WallHeightMm { get; set; } = 3000;
+        public string LevelName { get; set; } = "";
+        public List<RoomSpec> Rooms { get; set; } = new();
+    }
+
+    public sealed class RoomSpec
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public double XMm { get; set; }
+        public double YMm { get; set; }
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
+    }
+
+    private sealed class Segment
+    {
+        public XYZ A { get; }
+        public XYZ B { get; }
+        public Segment(XYZ a, XYZ b) { A = a; B = b; }
+    }
+
+    public static IReadOnlyDictionary<string, object> Build(UIApplication uiapp, FloorPlanSpec spec, bool userApproved)
+    {
+        if (!userApproved)
+            throw new InvalidOperationException("The proposed floor-plan layout needs explicit approval before Revit changes.");
+        if (uiapp?.ActiveUIDocument?.Document == null)
+            throw new InvalidOperationException("Open a Revit project before generating a floor plan.");
+        Validate(spec);
+
+        Document doc = uiapp.ActiveUIDocument.Document;
+        Level level = ResolveLevel(doc, spec.LevelName);
+        WallType wallType = new FilteredElementCollector(doc).OfClass(typeof(WallType)).Cast<WallType>()
+            .Where(item => item.Kind == WallKind.Basic).OrderBy(item => item.Name).FirstOrDefault()
+            ?? throw new InvalidOperationException("No basic Revit wall type is loaded in this project.");
+
+        var createdWallIds = new List<long>();
+        var roomIds = new List<long>();
+        var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
+        using (Transaction transaction = new(doc, "NextAI: generate residential floor plan"))
+        {
+            transaction.Start();
+            try
+            {
+                double baseZ = level.Elevation;
+                double height = ToInternal(spec.WallHeightMm);
+                foreach (Segment segment in GetSegments(spec, baseZ))
+                {
+                    Line axis = Line.CreateBound(segment.A, segment.B);
+                    Wall wall = Wall.Create(doc, axis, wallType.Id, level.Id, height, 0, false, false);
+                    wall.get_Parameter(BuiltInParameter.WALL_USER_HEIGHT_PARAM)?.Set(height);
+                    createdWallIds.Add(wall.Id.Value);
+                }
+
+                doc.Regenerate();
+                foreach (RoomSpec roomSpec in spec.Rooms)
+                {
+                    double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                    double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                    Room room = doc.Create.NewRoom(level, new UV(cx, cy));
+                    if (room == null)
+                        throw new InvalidOperationException($"Revit could not create room '{roomSpec.Name}'.");
+                    room.Name = roomSpec.Name;
+                    doc.Regenerate();
+                    if (room.Area <= 1e-8)
+                        throw new InvalidOperationException(
+                            $"Room '{roomSpec.Name}' has no valid closed room boundary in Revit. The transaction will be rolled back.");
+                    roomIds.Add(room.Id.Value);
+                    roomAreas[roomSpec.Name] = Math.Round(UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters), 3);
+                }
+
+                ViewPlan planView = ResolvePlanView(doc, level);
+                foreach (RoomSpec roomSpec in spec.Rooms)
+                {
+                    double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                    double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                    Room room = new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms)
+                        .WhereElementIsNotElementType().Cast<Room>()
+                        .FirstOrDefault(item => item.Name == roomSpec.Name && item.LevelId == level.Id);
+                    if (room == null)
+                        throw new InvalidOperationException($"Revit room '{roomSpec.Name}' disappeared before tagging.");
+                    RoomTag tag = doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(cx, cy), planView.Id);
+                    if (tag == null)
+                        throw new InvalidOperationException($"Revit could not place a tag for room '{roomSpec.Name}'.");
+                }
+
+                doc.Regenerate();
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.RollBack();
+                throw;
+            }
+        }
+
+        return new Dictionary<string, object>
+        {
+            ["status"] = "succeeded",
+            ["host"] = "revit",
+            ["document"] = doc.Title,
+            ["level"] = level.Name,
+            ["wall_element_ids"] = createdWallIds,
+            ["room_element_ids"] = roomIds,
+            ["room_areas_m2"] = roomAreas,
+            ["room_count"] = roomIds.Count,
+            ["units"] = "mm",
+            ["deliverable"] = "native Revit walls, bounded Rooms and Room Tags"
+        };
+    }
+
+    private static void Validate(FloorPlanSpec spec)
+    {
+        if (spec == null) throw new ArgumentNullException(nameof(spec));
+        if (spec.WidthMm < 1_500 || spec.WidthMm > 100_000 || spec.DepthMm < 1_500 || spec.DepthMm > 100_000)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be 1,500–100,000 mm.");
+        if (spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000 || spec.WallHeightMm < 2_000 || spec.WallHeightMm > 10_000)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Wall dimensions are outside the allowed ranges.");
+        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 40)
+            throw new ArgumentException("The plan must contain 1–40 rooms.");
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < spec.Rooms.Count; i++)
+        {
+            RoomSpec room = spec.Rooms[i];
+            if (room == null || string.IsNullOrWhiteSpace(room.Id) || string.IsNullOrWhiteSpace(room.Name) || !ids.Add(room.Id))
+                throw new ArgumentException($"Room {i + 1} needs a unique ID and name.");
+            if (room.WidthMm < 900 || room.DepthMm < 900 || room.XMm < 0 || room.YMm < 0 ||
+                room.XMm + room.WidthMm > spec.WidthMm || room.YMm + room.DepthMm > spec.DepthMm)
+                throw new ArgumentException($"Room '{room.Name}' lies outside the envelope or has an edge below 900 mm.");
+            foreach (RoomSpec other in spec.Rooms.Take(i))
+            {
+                double overlapX = Math.Min(room.XMm + room.WidthMm, other.XMm + other.WidthMm) - Math.Max(room.XMm, other.XMm);
+                double overlapY = Math.Min(room.YMm + room.DepthMm, other.YMm + other.DepthMm) - Math.Max(room.YMm, other.YMm);
+                if (overlapX > 0.001 && overlapY > 0.001)
+                    throw new ArgumentException($"Rooms '{room.Name}' and '{other.Name}' overlap.");
+            }
+        }
+    }
+
+    private static double ToInternal(double millimetres) =>
+        UnitUtils.ConvertToInternalUnits(millimetres, UnitTypeId.Millimeters);
+
+    private static Level ResolveLevel(Document doc, string requested)
+    {
+        IEnumerable<Level> levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>();
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            Level match = levels.FirstOrDefault(level => string.Equals(level.Name, requested, StringComparison.OrdinalIgnoreCase));
+            if (match != null) return match;
+        }
+        return levels.OrderBy(level => level.Elevation).FirstOrDefault()
+            ?? throw new InvalidOperationException("The Revit project has no Level. Create a level before generating a floor plan.");
+    }
+
+    private static ViewPlan ResolvePlanView(Document doc, Level level)
+    {
+        ViewPlan existing = new FilteredElementCollector(doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>()
+            .FirstOrDefault(view => !view.IsTemplate && view.GenLevel?.Id == level.Id);
+        if (existing != null) return existing;
+        ViewFamilyType type = new FilteredElementCollector(doc).OfClass(typeof(ViewFamilyType)).Cast<ViewFamilyType>()
+            .FirstOrDefault(item => item.ViewFamily == ViewFamily.FloorPlan)
+            ?? throw new InvalidOperationException("The Revit project has no Floor Plan view type.");
+        return ViewPlan.Create(doc, type.Id, level.Id);
+    }
+
+    private static IEnumerable<Segment> GetSegments(FloorPlanSpec spec, double z)
+    {
+        var raw = new Dictionary<string, Segment>(StringComparer.Ordinal);
+        void Add(double x1, double y1, double x2, double y2)
+        {
+            if (Math.Abs(x1 - x2) < 0.001 && Math.Abs(y1 - y2) < 0.001) return;
+            string a = $"{x1:0.###},{y1:0.###}";
+            string b = $"{x2:0.###},{y2:0.###}";
+            string key = string.CompareOrdinal(a, b) <= 0 ? a + "|" + b : b + "|" + a;
+            if (!raw.ContainsKey(key))
+                raw[key] = new Segment(new XYZ(ToInternal(x1), ToInternal(y1), z),
+                                       new XYZ(ToInternal(x2), ToInternal(y2), z));
+        }
+
+        Add(0, 0, spec.WidthMm, 0);
+        Add(spec.WidthMm, 0, spec.WidthMm, spec.DepthMm);
+        Add(spec.WidthMm, spec.DepthMm, 0, spec.DepthMm);
+        Add(0, spec.DepthMm, 0, 0);
+        foreach (RoomSpec room in spec.Rooms)
+        {
+            AddInterior(room.XMm, room.YMm, room.XMm + room.WidthMm, room.YMm, spec, Add);
+            AddInterior(room.XMm + room.WidthMm, room.YMm, room.XMm + room.WidthMm, room.YMm + room.DepthMm, spec, Add);
+            AddInterior(room.XMm + room.WidthMm, room.YMm + room.DepthMm, room.XMm, room.YMm + room.DepthMm, spec, Add);
+            AddInterior(room.XMm, room.YMm + room.DepthMm, room.XMm, room.YMm, spec, Add);
+        }
+        return raw.Values;
+    }
+
+    private static void AddInterior(double x1, double y1, double x2, double y2, FloorPlanSpec spec, Action<double, double, double, double> add)
+    {
+        bool perimeter = (Math.Abs(y1) < 0.001 && Math.Abs(y2) < 0.001) ||
+                         (Math.Abs(y1 - spec.DepthMm) < 0.001 && Math.Abs(y2 - spec.DepthMm) < 0.001) ||
+                         (Math.Abs(x1) < 0.001 && Math.Abs(x2) < 0.001) ||
+                         (Math.Abs(x1 - spec.WidthMm) < 0.001 && Math.Abs(x2 - spec.WidthMm) < 0.001);
+        if (!perimeter) add(x1, y1, x2, y2);
+    }
+}
