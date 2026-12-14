@@ -135,7 +135,10 @@ jobs:
           print(output)
           if result.returncode:
               lowered = output.casefold()
-              if any(token in lowered for token in ("404", "not found", "does not exist", "no such kernel")):
+              if any(token in lowered for token in (
+                  "404", "not found", "does not exist", "no such kernel",
+                  "permission 'kernels.get' was denied"
+              )):
                   action = "push"
                   print("NEW_6000_STEP_POSTTRAINING_KERNEL_WILL_BE_CREATED=PASS")
               else:
@@ -150,9 +153,9 @@ jobs:
                   print("PREVIOUS_6000_STEP_POSTTRAINING_KERNEL_FAILED; CORRECTED_RETRY_ALLOWED=PASS")
               else:
                   raise SystemExit("Unrecognized Kaggle status; refusing to risk a duplicate post-training GPU session.")
-          Path("posttraining-action.txt").write_text(action + "\\n", encoding="utf-8")
+          Path("posttraining-action.txt").write_text(action + "\n", encoding="utf-8")
           with open(Path(__import__("os").environ["GITHUB_OUTPUT"]), "a", encoding="utf-8") as handle:
-              handle.write("action=" + action + "\\n")
+              handle.write("action=" + action + "\n")
           PY
 
       - name: Push the evaluation and export notebook (no training)
