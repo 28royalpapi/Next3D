@@ -189,7 +189,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         });
 
         var messages = new List<object> { new { role = "system", content = SystemPrompt } };
-        foreach (var item in _history.TakeLast(10))
+        foreach (var item in _history.Skip(Math.Max(0, _history.Count - 10)))
             messages.Add(new { role = item.Role, content = item.Content });
         messages.Add(new { role = "user", content = userMessage });
 
