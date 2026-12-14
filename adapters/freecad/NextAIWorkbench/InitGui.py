@@ -1,5 +1,8 @@
 """FreeCAD Workbench registration entry point for the standalone NextAI add-on."""
+import os
 import FreeCADGui as Gui
+
+os.environ["NEXTAI_HOST_ID"] = "freecad"
 
 
 class NextAIWorkbench:
