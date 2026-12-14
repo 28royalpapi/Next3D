@@ -73,24 +73,26 @@ These are interface and prompt safeguards. The earlier real-model inference acce
 
 ## Verification status — source tests are not native application acceptance
 
-The latest NextAI-specific Windows workflow **49289433651** passed on code commit **1193e18deedc1319048215a20deae21ed3f86729**:
-- **75 source-contract tests passed**.
+The latest NextAI-specific Windows workflow **49291129784** passed on code commit **65b64820dd749beb5bcb902007e339e82a1ecac6**:
+- **76 source-contract tests passed**.
 - Python agent, standalone FreeCAD workbench, BIMCraft MCP client, BIMCraft knowledge installer, CAD/BIM model smoke clients and Autodesk packaging helper compiled.
-- Version matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.
-- Shared WPF workspace built for **.NET Framework 4.8, .NET 8 and .NET 10**, with **0 warnings and 0 errors** for all three targets.
-- The Windows PowerShell Autodesk build script parsed successfully.
+- The host-version matrix, adapter registry and AutoCAD/Revit/.NET project XML validated.
+- Shared WPF workspace built for **.NET Framework 4.8, .NET 8 and .NET 10**, with **0 warnings and 0 errors** for each target.
+- The Windows PowerShell Autodesk builder parsed successfully.
 
-Workflow: https://github.com/28royalpapi/Next3D/actions/runs/49289433651
+Workflow: https://github.com/28royalpapi/Next3D/actions/runs/49291129784
 
-This does not compile the AutoCAD/Revit host projects against API assemblies from installed proprietary Autodesk applications, nor does it launch any of the four host applications.
+The corrected AutoCAD legacy boundary is included: this shared WPF adapter uses .NET Framework 4.8 for AutoCAD 2021–2024 only. AutoCAD 2014–2020 require separate adapters for their older .NET Framework 4.0/4.5/4.6/4.7 generations; the current packager and build script no longer label those years net48-compatible.
 
-The earlier real-model package acceptance found that the model sometimes emitted malformed CAD plan JSON and that BIMCraft tool calls used incorrect command/parameter combinations. JSON-Schema-constrained CAD responses and stricter BIMCraft command-discovery instructions have now been added. **The actual packaged-model inference smoke has not yet been rerun successfully with these changes.** This means model-to-native-operation reliability remains unaccepted.
+This is source-contract and shared-workspace validation. It does not compile the AutoCAD/Revit host projects against SDK DLLs from actual installed Autodesk applications, nor does it launch any of the four host applications.
+
+The earlier real-model package acceptance found malformed CAD plan JSON and invalid BIMCraft command/parameter combinations. JSON-Schema-constrained CAD responses and stricter BIMCraft command-discovery instructions have been added, but the actual packaged-model inference smoke has not yet been rerun successfully with those changes.
 
 Not yet demonstrated:
-- AutoCAD or Revit add-in compilation against actual installed Autodesk SDK DLLs and in-app load.
+- AutoCAD or Revit add-in compilation against the actual installed Autodesk SDK DLLs and in-app load.
 - Standalone FreeCAD and BIMCraft Windows workbench/assistant runtime acceptance.
 - Approved creation, decline/no-write, rollback, edit, undo, save, close and reopen in each actual application/year.
-- Successful real-model inference acceptance using the latest JSON schema and the stricter BIMCraft command prompt.
+- Successful real-model inference acceptance using the latest schema and BIMCraft command prompt.
 
 The compatibility entries are build/runtime targets, not a statement that each listed year has passed in-app acceptance. Do not advertise a host/year as released until its own application tests pass.
 
