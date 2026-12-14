@@ -13,9 +13,15 @@ from mcp_client import BIMCraftMCPClient, BIMCraftMCPError, _command_ids, build_
 
 
 class AutoCADVersionTests(unittest.TestCase):
-    def test_2014_to_2024_framework_family(self):
-        for year in (2014, 2018, 2021, 2024):
+    def test_2021_to_2024_framework_family(self):
+        for year in (2021, 2022, 2023, 2024):
             self.assertEqual(resolve_autocad(str(year)).runtime, "net48")
+
+    def test_2014_to_2020_require_separate_legacy_framework_adapters(self):
+        for year in (2014, 2015, 2016, 2017, 2018, 2019, 2020):
+            with self.subTest(year=year):
+                with self.assertRaises(HostVersionError):
+                    resolve_autocad(str(year))
 
     def test_2025_update_boundary_and_2027(self):
         self.assertTrue(resolve_autocad("2025").requires_runtime_selection)
