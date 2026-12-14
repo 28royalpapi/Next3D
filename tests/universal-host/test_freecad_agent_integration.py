@@ -37,7 +37,7 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("from next_ai.ui import NextAIWidget", panel)
-        self.assertIn("next_ai.ui", installer)
+        self.assertIn('"next_ai"', installer)
         self.assertIn("knowledge_packs", installer)
         self.assertIn("127.0.0.1:8001", installer)
 
