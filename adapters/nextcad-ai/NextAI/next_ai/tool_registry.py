@@ -604,71 +604,30 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "object_name": {"type": "string", "minLength": 1, "maxLength": 120},
-                "property_name": {"type": "string", "enum": ["Length", "Width", "Height", "Radius", "Radius1", "Radius2", "Label"    {
-        "name": "create_residential_floor_plan",
-        "description": "Create a coherent, editable native FreeCAD architectural floor plan from an approved host-neutral plan specification. Creates Arch Wall objects, Arch Space objects, a BuildingPart container, and Draft labels and dimensions. It does not create hosted door/window objects in this first capability slice.",
+    {
+        "name": "edit_native_property",
+        "description": "Edit an existing native object dimension or its Label. Use the actual object Name from inspect_document; geometry is recomputed and validated.",
         "parameters": {
             "type": "object",
             "properties": {
-                "floor_plan": {
-                    "type": "object",
-                    "properties": {
-                        "schema_version": {"const": "1.0.0"},
-                        "units": {"const": "mm"},
-                        "building_name": {"type": "string", "maxLength": 120},
-                        "building_type": {"type": "string", "maxLength": 80},
-                        "storey_name": {"type": "string", "maxLength": 80},
-                        "envelope": {
-                            "type": "object",
-                            "properties": {
-                                "width_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
-                                "depth_mm": {"type": "number", "minimum": 1500, "maximum": 100000}
-                            },
-                            "required": ["width_mm", "depth_mm"],
-                            "additionalProperties": False
-                        },
-                        "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
-                        "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
-                        "rooms": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 40,
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "id": {"type": "string", "minLength": 1, "maxLength": 80},
-                                    "name": {"type": "string", "minLength": 1, "maxLength": 80},
-                                    "rect": {
-                                        "type": "object",
-                                        "properties": {
-                                            "x_mm": {"type": "number", "minimum": 0},
-                                            "y_mm": {"type": "number", "minimum": 0},
-                                            "width_mm": {"type": "number", "minimum": 900},
-                                            "depth_mm": {"type": "number", "minimum": 900}
-                                        },
-                                        "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
-                                        "additionalProperties": False
-                                    },
-                                    "dimension_status": {"type": "string", "enum": ["proposed", "user_supplied", "measured"]}
-                                },
-                                "required": ["id", "name", "rect"],
-                                "additionalProperties": False
-                            }
-                        }
-                    },
-                    "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
-                    "additionalProperties": False
-                }
+                "object_name": {"type": "string", "minLength": 1, "maxLength": 120},
+                "property_name": {"type": "string", "enum": ["Length", "Width", "Height", "Radius", "Radius1", "Radius2", "Label"]},
+                "value": {"type": ["number", "string"]}
             },
-            "required": ["floor_plan"],
+            "required": ["object_name", "property_name", "value"],
             "additionalProperties": False
         },
         "read_only": False
     },
-]},
-                "value": {"type": ["number", "string"]}
+    {
+        "name": "create_residential_floor_plan",
+        "description": "Create a coherent editable native FreeCAD architectural floor plan from an approved host-neutral floor_plan specification. Creates Arch walls, Arch Spaces, a BuildingPart container, and Draft labels/dimensions. Hosted doors/windows are not yet available in this first slice.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "floor_plan": {"type": "object"}
             },
-            "required": ["object_name", "property_name", "value"],
+            "required": ["floor_plan"],
             "additionalProperties": False
         },
         "read_only": False
