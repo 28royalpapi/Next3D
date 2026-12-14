@@ -24,8 +24,16 @@ SYSTEM = (
     "z up; a new project has Level 1 (0) and Level 2 (3000). Look before you change: inspect_model shows "
     "the project at a glance, query_elements lists elements with their ids, list_commands (with a filter "
     "such as wall or door) shows a command's parameters. Change the project with execute {command, params}, "
-    "for example wall {points: [[0,0],[8000,0],[8000,6000],[0,6000]], closed: true}, door {at: [2000, 0]}, "
-    "room {point: [4000,3000], name: 'Living'}, modify {id, ...fields}, delete {ids: [...]}. Everything "
+    "for example wall {points: [[0,0],[8000,0],[8000,6000],[0,6000]], closed: true}, "
+    "door {at: [2000, 0]}, window {at: [8000, 3000]}, room {point: [4000,3000], name: 'Living'}, "
+    "floor {} (on a loop of walls), roof {} (over a loop of walls on the level above), "
+    "stair {start: [1000,1000], end: [1000,2000], railings: true}. "
+    "Never set type='floor' or type='door' on a wall command; these are separate native command IDs. "
+    "Before writing, call list_commands with separate filters for wall, floor, room, door, window, stair and roof. "
+    "Use only each returned command ID and its exact parameter names. A wall uses points/closed/height/level; "
+    "a room uses point and name; a door or window uses at and an optional host wall; a floor and roof are separate "
+    "commands; a stair needs its supported start/end fields. Do not invent a parameter to force another object type. "
+    "First create a todo_write checklist with exactly one in_progress item. Everything "
     "you change in one reply of the user's is one undo step. When a request takes three or more steps, first "
     "write a checklist with todo_write (short imperative items, exactly one in_progress) and call it again "
     "as each step finishes, so the user sees where you are; skip it for a quick look or one change. A command "
@@ -346,7 +354,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout-seconds", type=int, default=300)
     parser.add_argument("--output", type=Path, default=ROOT / "artifacts" / "nextbim-model-smoke.json")
-    parser.add_argument("--max-rounds", type=int, default=8)
+    parser.add_argument("--max-rounds", type=int, default=18)
     args = parser.parse_args()
 
     wait_ready(args.timeout_seconds)
@@ -374,7 +382,7 @@ def main() -> int:
     rounds_used = 0
     for turn in range(args.max_rounds):
         rounds_used = turn + 1
-        message = request(messages, timeout=600, max_tokens=1800)
+        message = request(messages, timeout=600, max_tokens=2200)
         calls = message.get("tool_calls")
         if not isinstance(calls, list) or not calls:
             final_message = str(message.get("content") or "")
