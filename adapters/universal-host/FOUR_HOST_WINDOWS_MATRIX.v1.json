@@ -106,8 +106,8 @@
         "byline": "Designed by Yakub Mohammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Persistent native docked side panel; retain the host's main drawing/model viewport.",
-        "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; show on first active drawing and run DWG transactions in AutoCAD command context."
+        "behaviour": "Show the native PaletteSet from AutoCAD extension startup even on the start page; refresh the active DWG context when a drawing is opened.",
+        "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; create/show on extension startup, refresh on DocumentActivated, and run DWG transactions in AutoCAD command context."
       },
       "version_support": {
         "family": "CAD",

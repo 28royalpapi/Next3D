@@ -44,6 +44,12 @@ class HostIdentityTests(unittest.TestCase):
         self.assertNotIn("Designed by Yakub Muhammed Olajuwon", standalone)
         self.assertNotIn("Designed by Yakub Muhammed Olajuwon", patch)
 
+    def test_autocad_palette_is_visible_on_extension_startup_without_waiting_for_a_drawing(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        self.assertIn("Palette ??= BuildPalette();", source)
+        self.assertIn("Palette.Visible = true;", source)
+        self.assertIn("Some AutoCAD start-page states defer palette creation", source)
+
     def test_freecad_workbench_auto_opens_the_compact_native_panel_at_gui_startup(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
         self.assertIn("QTimer.singleShot(0, _show_nextai_on_startup)", source)

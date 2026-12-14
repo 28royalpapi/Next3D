@@ -57,7 +57,7 @@ def _show_nextai_on_startup():
     except Exception as exc:
         try:
             import FreeCAD
-            FreeCAD.Console.PrintWarning("NextAI startup panel could not open: %s\\n" % exc)
+            FreeCAD.Console.PrintWarning("NextAI startup panel could not open: %s\n" % exc)
         except Exception:
             pass
 

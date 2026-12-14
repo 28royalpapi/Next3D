@@ -22,6 +22,17 @@ public sealed class NextAIExtension : IExtensionApplication
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
         AcApp.DocumentManager.DocumentCreated += (_, _) => UpdatePanel();
+        try
+        {
+            Palette ??= BuildPalette();
+            Palette.Visible = true;
+            _shownOnFirstDrawing = true;
+        }
+        catch
+        {
+            // Some AutoCAD start-page states defer palette creation until a drawing is activated.
+            _shownOnFirstDrawing = false;
+        }
         AcApp.DocumentManager.DocumentActivated += (_, _) =>
         {
             UpdatePanel();
