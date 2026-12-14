@@ -193,13 +193,32 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             messages.Add(new { role = item.Role, content = item.Content });
         messages.Add(new { role = "user", content = userMessage });
 
+        var floorPlanSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                message = new { type = "string" },
+                brief_updates = new { type = "object" },
+                floor_plan = new
+                {
+                    anyOf = new object[]
+                    {
+                        new { type = "object" },
+                        new { type = "null" }
+                    }
+                }
+            },
+            required = new[] { "message", "brief_updates", "floor_plan" },
+            additionalProperties = false
+        };
         var payload = JsonSerializer.Serialize(new
         {
             model = Model,
             messages,
             temperature = 0.1,
             max_tokens = 2600,
-            response_format = new { type = "json_object" },
+            response_format = new { type = "json_schema", schema = floorPlanSchema },
             stream = false
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
