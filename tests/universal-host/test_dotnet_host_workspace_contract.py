@@ -48,6 +48,11 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("does not yet place native hosted doors/windows", source)
         self.assertIn('openings.GetArrayLength() > 0', source)
 
+    def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("creates one storey/level per approved plan", source)
+        self.assertIn("coordinated levels, stairs, vertical circulation", source)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
