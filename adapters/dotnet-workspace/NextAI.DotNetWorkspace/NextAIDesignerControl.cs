@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 
 namespace NextAI.DotNetWorkspace;
 
@@ -51,6 +52,7 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
     private readonly Button _send;
     private readonly Button _approve;
     private readonly TextBlock _status;
+    private readonly Canvas _preview;
     private string? _pendingFloorPlan;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
@@ -100,6 +102,9 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
+        var body = new Grid();
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _transcript = new TextBox
         {
             IsReadOnly = true,
@@ -107,9 +112,28 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            MinHeight = 180
+            MinHeight = 120
         };
-        root.Children.Add(_transcript);
+        Grid.SetRow(_transcript, 0);
+        body.Children.Add(_transcript);
+
+        _preview = new Canvas
+        {
+            Height = 210,
+            MinHeight = 210,
+            Background = Brushes.WhiteSmoke,
+            Margin = new Thickness(0, 8, 0, 0),
+            ClipToBounds = true,
+            Visibility = Visibility.Collapsed
+        };
+        _preview.SizeChanged += (_, _) =>
+        {
+            if (_pendingFloorPlan != null)
+                RenderFloorPlanPreview(_pendingFloorPlan);
+        };
+        Grid.SetRow(_preview, 1);
+        body.Children.Add(_preview);
+        root.Children.Add(body);
         Content = root;
     }
 
@@ -121,6 +145,8 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         _send.IsEnabled = false;
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
+        _preview.Visibility = Visibility.Collapsed;
+        _preview.Children.Clear();
         Append("You", question);
         _status.Text = "Thinking with the local NextAI model…";
         try
@@ -130,9 +156,11 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
             if (turn.FloorPlanJson != null)
             {
                 _pendingFloorPlan = turn.FloorPlanJson;
+                _preview.Visibility = Visibility.Visible;
+                RenderFloorPlanPreview(_pendingFloorPlan);
                 _approve.IsEnabled = true;
-                _status.Text = "A proposed native floor plan is ready. Review the brief and approve before any model changes.";
-                Append("Proposed layout", turn.Summary);
+                _status.Text = "A schematic preview is ready. Review the rooms, dimensions and assumptions, then approve before native modelling.";
+                Append("Proposed layout", turn.Summary + " The panel preview is schematic; no native objects have been created yet.");
             }
             else
             {
@@ -310,6 +338,94 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
                $"Rooms: {rooms.GetArrayLength()}. {names}. All proposed dimensions and positions require your approval.";
     }
 
+    private void RenderFloorPlanPreview(string json)
+    {
+        _preview.Children.Clear();
+        if (_preview.ActualWidth <= 80 || _preview.ActualHeight <= 80)
+            return;
+
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement plan = document.RootElement;
+        JsonElement envelope = plan.GetProperty("envelope");
+        double buildingWidth = envelope.GetProperty("width_mm").GetDouble();
+        double buildingDepth = envelope.GetProperty("depth_mm").GetDouble();
+        if (buildingWidth <= 0 || buildingDepth <= 0)
+            return;
+
+        const double padding = 18;
+        double availableWidth = Math.Max(1, _preview.ActualWidth - padding * 2);
+        double availableHeight = Math.Max(1, _preview.ActualHeight - padding * 2 - 20);
+        double scale = Math.Min(availableWidth / buildingWidth, availableHeight / buildingDepth);
+        double drawnWidth = buildingWidth * scale;
+        double drawnHeight = buildingDepth * scale;
+        double originX = (_preview.ActualWidth - drawnWidth) / 2;
+        double originY = padding + 16 + (availableHeight - drawnHeight) / 2;
+
+        var heading = new TextBlock
+        {
+            Text = $"SCHEMATIC PREVIEW   •   {buildingWidth:0} × {buildingDepth:0} mm   •   PROPOSED",
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brushes.DimGray
+        };
+        Canvas.SetLeft(heading, padding);
+        Canvas.SetTop(heading, 3);
+        _preview.Children.Add(heading);
+
+        var outline = new Rectangle
+        {
+            Width = drawnWidth,
+            Height = drawnHeight,
+            Stroke = Brushes.Black,
+            StrokeThickness = 2,
+            Fill = Brushes.White
+        };
+        Canvas.SetLeft(outline, originX);
+        Canvas.SetTop(outline, originY);
+        _preview.Children.Add(outline);
+
+        foreach (JsonElement room in plan.GetProperty("rooms").EnumerateArray())
+        {
+            JsonElement rect = room.GetProperty("rect");
+            double x = rect.GetProperty("x_mm").GetDouble();
+            double y = rect.GetProperty("y_mm").GetDouble();
+            double width = rect.GetProperty("width_mm").GetDouble();
+            double depth = rect.GetProperty("depth_mm").GetDouble();
+            double left = originX + x * scale;
+            double top = originY + (buildingDepth - y - depth) * scale;
+            double roomWidth = width * scale;
+            double roomHeight = depth * scale;
+
+            var roomShape = new Rectangle
+            {
+                Width = roomWidth,
+                Height = roomHeight,
+                Stroke = Brushes.SteelBlue,
+                StrokeThickness = 1.2,
+                Fill = new SolidColorBrush(Color.FromArgb(30, 70, 130, 180))
+            };
+            Canvas.SetLeft(roomShape, left);
+            Canvas.SetTop(roomShape, top);
+            _preview.Children.Add(roomShape);
+
+            string name = room.GetProperty("name").GetString() ?? "Room";
+            var label = new TextBlock
+            {
+                Text = $"{name}\n{width / 1000:0.0} × {depth / 1000:0.0} m",
+                FontSize = Math.Clamp(Math.Min(roomWidth, roomHeight) / 11, 7, 11),
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Brushes.DarkSlateGray,
+                MaxWidth = Math.Max(18, roomWidth - 4),
+                MaxHeight = Math.Max(16, roomHeight - 4)
+            };
+            label.Measure(new Size(label.MaxWidth, label.MaxHeight));
+            Canvas.SetLeft(label, left + Math.Max(2, (roomWidth - label.DesiredSize.Width) / 2));
+            Canvas.SetTop(label, top + Math.Max(2, (roomHeight - label.DesiredSize.Height) / 2));
+            _preview.Children.Add(label);
+        }
+    }
+
     private void ApprovePlan()
     {
         if (_pendingFloorPlan == null) return;
@@ -320,6 +436,8 @@ Return exactly one JSON object: {message:string, brief_updates:object, floor_pla
         {
             _pendingFloorPlan = null;
             _approve.IsEnabled = false;
+            _preview.Visibility = Visibility.Collapsed;
+            _preview.Children.Clear();
             _status.Text = "Plan declined. No native model changes were made.";
             return;
         }
