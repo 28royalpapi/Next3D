@@ -5,6 +5,8 @@ using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Windows;
+using System.Windows.Forms.Integration;
+using NextAI.DotNetWorkspace;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 [assembly: ExtensionApplication(typeof(NextAI.AutoCAD.NextAIExtension))]
@@ -90,6 +92,19 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
         var connect = new System.Windows.Forms.Button { Text = "Connect to local NextAI", AutoSize = true };
         var inspect = new System.Windows.Forms.Button { Text = "Inspect active drawing", AutoSize = true };
         var create = new System.Windows.Forms.Button { Text = "Create sample line (current drawing units)", AutoSize = true };
+        var designer = new NextAIDesignerControl("autocad", HostInfo.Version(), CurrentDrawingContext);
+        designer.PlanApproved += (_, args) =>
+        {
+            NextAICommands.PendingFloorPlanJson = args.FloorPlanJson;
+            AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAIBUILDFLOORPLAN ", true, false, false);
+        };
+        var designerHost = new ElementHost
+        {
+            Child = designer,
+            Width = 680,
+            Height = 560,
+            AutoSize = false
+        };
         connect.Click += async (_, _) =>
         {
             try
@@ -105,7 +120,16 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
         layout.Controls.Add(connect);
         layout.Controls.Add(inspect);
         layout.Controls.Add(create);
+        layout.Controls.Add(designerHost);
         Controls.Add(layout);
+    }
+
+    private static string CurrentDrawingContext()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null) return "No drawing is currently open.";
+        return $"Drawing: {doc.Name}; host version: {HostInfo.Version()}; drawing units enum: {doc.Database.Insunits}. " +
+               "The current model-space geometry is the source of truth. Inspect before modifying existing geometry.";
     }
 }
 
@@ -151,6 +175,35 @@ internal static class BrokerRegistration
 
 public sealed class NextAICommands
 {
+    internal static string? PendingFloorPlanJson;
+
+    [CommandMethod("NEXTAIBUILDFLOORPLAN")]
+    public void BuildApprovedFloorPlan()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null) return;
+        string? json = PendingFloorPlanJson;
+        PendingFloorPlanJson = null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            AcApp.ShowAlertDialog("No approved NextAI floor-plan proposal is queued.");
+            return;
+        }
+        try
+        {
+            var spec = FloorPlanBuilder.FromContractJson(json);
+            var receipt = FloorPlanBuilder.Build(doc, spec, userApproved: true);
+            AcApp.ShowAlertDialog(
+                $"NextAI generated the native AutoCAD floor-plan drawing.\\n" +
+                $"Rooms: {receipt["room_count"]}; entities created: {receipt["created_object_count"]}.\\n" +
+                "This is an editable DWG drafting plan, not a semantic BIM model. Save the drawing to keep it.");
+        }
+        catch (Exception ex)
+        {
+            AcApp.ShowAlertDialog("NextAI did not complete the floor plan. The DWG transaction was rolled back.\\n" + ex.Message);
+        }
+    }
+
     [CommandMethod("NEXTAIINSPECT")]
     public void InspectDrawing()
     {
