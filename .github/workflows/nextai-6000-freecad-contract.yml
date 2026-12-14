@@ -12,6 +12,7 @@ on:
       - "scripts/run_nextcad_ai_bedroom_acceptance.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "tests/next-ai/test_nextai_response_parser.py"
       - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
       - "tests/next-ai/test_nextai_6000_handoff.py"
       - "tests/next-ai/test_nextai_runtime.py"
@@ -53,6 +54,7 @@ jobs:
               "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py",
               "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py",
               "adapters/nextcad-ai/NextAI/next_ai/ui.py",
+              "adapters/nextcad-ai/NextAI/next_ai/response_parser.py",
               "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro",
           ]
           for item in paths:
@@ -96,6 +98,8 @@ jobs:
           PY
       - name: Test the 6,000-step handoff and model-driven FreeCAD scenario
         run: python -m unittest discover -s tests/next-ai -p "test_nextai_6000_handoff.py" -v
+      - name: Test structured model response normalization
+        run: python -m unittest discover -s tests/next-ai -p "test_nextai_response_parser.py" -v
       - name: Test local runtime manifest and model package installer
         run: |
           python -m unittest discover -s tests/next-ai -p "test_nextai_runtime.py" -v
