@@ -91,6 +91,8 @@ public static class FloorPlanBuilder
         var roomIds = new List<string>();
         var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
+        var roomTagIds = new List<string>();
+        var warnings = new List<string>();
         using (Transaction transaction = new(doc, "NextAI: generate residential floor plan"))
         {
             transaction.Start();
@@ -124,15 +126,27 @@ public static class FloorPlanBuilder
                 }
 
                 ViewPlan planView = ResolvePlanView(doc, level);
-                foreach (KeyValuePair<RoomSpec, Room> createdRoom in createdRooms)
+                bool hasRoomTagType = new FilteredElementCollector(doc)
+                    .OfCategory(BuiltInCategory.OST_RoomTags)
+                    .WhereElementIsElementType()
+                    .GetElementCount() > 0;
+                if (!hasRoomTagType)
                 {
-                    RoomSpec roomSpec = createdRoom.Key;
-                    Room room = createdRoom.Value;
-                    double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
-                    double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
-                    RoomTag tag = doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(cx, cy), planView.Id);
-                    if (tag == null)
-                        throw new InvalidOperationException($"Revit could not place a tag for room '{roomSpec.Name}'.");
+                    warnings.Add("No Room Tag family type is loaded. Native Room elements were created, but no Room Tags were placed.");
+                }
+                else
+                {
+                    foreach (KeyValuePair<RoomSpec, Room> createdRoom in createdRooms)
+                    {
+                        RoomSpec roomSpec = createdRoom.Key;
+                        Room room = createdRoom.Value;
+                        double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                        double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                        RoomTag tag = doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(cx, cy), planView.Id);
+                        if (tag == null)
+                            throw new InvalidOperationException($"Revit could not place a tag for room '{roomSpec.Name}'.");
+                        roomTagIds.Add(tag.Id.ToString());
+                    }
                 }
 
                 doc.Regenerate();
@@ -153,8 +167,10 @@ public static class FloorPlanBuilder
             ["level"] = level.Name,
             ["wall_element_ids"] = createdWallIds,
             ["room_element_ids"] = roomIds,
+            ["room_tag_element_ids"] = roomTagIds,
             ["room_areas_m2"] = roomAreas,
             ["room_count"] = roomIds.Count,
+            ["warnings"] = warnings,
             ["wall_type"] = wallType.Name,
             ["requested_wall_thickness_mm"] = spec.WallThicknessMm,
             ["units"] = "mm",
