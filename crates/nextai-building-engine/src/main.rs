@@ -251,10 +251,49 @@ fn add_mep(home: &mut Home, input: &Value, levels: &[Value],
     Ok(())
 }
 
+fn validate_stairwell_alignment(model: &Value) -> Result<(), String> {
+    let levels = model.get("levels").and_then(Value::as_array)
+        .ok_or("building_model.levels must be an array")?;
+    let routes = model.get("vertical_circulation").and_then(Value::as_array)
+        .ok_or("building_model.vertical_circulation must be an array")?;
+    for route in routes {
+        if route.get("kind").and_then(Value::as_str) != Some("staircase") {
+            continue;
+        }
+        let upper_id = text(&route["upper_level_id"], "stair.upper_level_id")?;
+        let upper_index = upper_id.strip_prefix("level-")
+            .and_then(|value| value.parse::<usize>().ok())
+            .ok_or("stair.upper_level_id is not a NextAI level id")?;
+        let upper = levels.get(upper_index).ok_or("Staircase refers to a missing upper level")?;
+        let rooms = upper["floor_plan"]["rooms"].as_array()
+            .ok_or("upper floor_plan.rooms must be an array")?;
+        let footprint = route.get("footprint").ok_or("stair.footprint is required")?;
+        let required = ["x_mm", "y_mm", "width_mm", "depth_mm"];
+        let matching = rooms.iter().any(|room| {
+            let kind = room.get("kind").and_then(Value::as_str).unwrap_or("");
+            if kind != "stairwell" {
+                return false;
+            }
+            required.iter().all(|key| {
+                let expected = footprint.get(*key).and_then(Value::as_f64);
+                let actual = room.get("rect").and_then(|r| r.get(*key)).and_then(Value::as_f64);
+                matches!((expected, actual), (Some(a), Some(b)) if (a - b).abs() <= 1.0)
+            })
+        });
+        if !matching {
+            return Err(format!(
+                "Upper level '{upper_id}' does not contain a stairwell/floor-opening zone aligned with the lower-level stair footprint."
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn build_project(input: Value) -> Result<Value, String> {
     let model = input.get("building_model").ok_or("building_model is required")?;
     let level_values = model.get("levels").and_then(Value::as_array).ok_or("building_model.levels must be an array")?;
     if level_values.is_empty() { return Err("At least one building level is required".into()); }
+    validate_stairwell_alignment(model)?;
     let mut home = Home::new(model.get("building").and_then(|b| b.get("name")).and_then(Value::as_str).unwrap_or("NextAI Building"));
     let mut next_room = 1_u64;
     let mut next_wall = 1_u64;
