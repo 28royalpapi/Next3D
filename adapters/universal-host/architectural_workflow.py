@@ -271,89 +271,149 @@ def create_plan_intent(
     include_stairwell: bool = False,
     stair_preferred_zone: str = "center",
 ) -> dict[str, Any]:
-    """Convert a confirmed room schedule into PlanScript's constrained intent.
+    """Convert a confirmed room schedule into PlanScript's architectural intent.
 
-    This function intentionally produces intent, not room coordinates. The
-    pinned PlanScript solver owns 2D placement, adjacency and openings.
+    Room sizing, circulation and access constraints are explicit. PlanScript
+    owns the spatial solver; this function does not invent coordinates.
     """
     width_m = float(footprint_width_mm) / 1000.0
     depth_m = float(footprint_depth_mm) / 1000.0
     if not 3 <= len(room_program) <= 40:
         raise BuildingModelError("PlanScript input needs between 3 and 40 confirmed room zones.")
-    room_items = []
+    if front_edge not in {"south", "north", "east", "west"}:
+        raise BuildingModelError("front_edge must be south, north, east or west.")
+    if width_m < 6 or depth_m < 6:
+        raise BuildingModelError("The confirmed footprint is too small for the current residential layout solver.")
+
+    defaults = {
+        "bedroom": (10.0, 12.0),
+        "bath": (3.5, 5.0),
+        "kitchen": (7.0, 9.0),
+        "dining": (7.0, 9.0),
+        "living": (16.0, 20.0),
+        "stairwell": (7.0, 11.0),
+        "foyer": (5.0, 6.0),
+        "hall": (4.0, 6.0),
+        "laundry": (3.0, 4.0),
+        "other": (4.0, 5.0),
+    }
+    dimensions = {
+        "bedroom": {"minWidth": 3.0, "minHeight": 3.2, "maxWidth": 5.5, "maxHeight": 6.0},
+        "living": {"minWidth": 3.5, "minHeight": 4.0, "maxWidth": 7.0, "maxHeight": 6.0},
+        "dining": {"minWidth": 2.5, "minHeight": 3.0, "maxWidth": 4.5, "maxHeight": 4.0},
+        "kitchen": {"minWidth": 2.5, "minHeight": 3.0, "maxWidth": 4.5, "maxHeight": 4.5},
+        "bath": {"minWidth": 1.8, "minHeight": 2.0, "maxWidth": 3.0, "maxHeight": 3.0},
+        "stairwell": {
+            "minWidth": 2.4, "minHeight": 4.0, "maxWidth": 4.0, "maxHeight": 6.0,
+            "aspect": {"min": 0.5, "max": 1.0},
+        },
+        "foyer": {"minWidth": 1.8, "minHeight": 2.0, "maxWidth": 4.0, "maxHeight": 4.0},
+    }
+
+    room_items: list[dict[str, Any]] = []
     for index, item in enumerate(room_program):
         name = str(item.get("name", "")).strip()
         if not name:
             raise BuildingModelError(f"room_program[{index}].name is required.")
-        text = name.casefold()
-        if "master" in text and "bedroom" in text:
-            kind = "bedroom"
-        elif "bedroom" in text:
-            kind = "bedroom"
-        elif "en-suite" in text or "ensuite" in text or "bath" in text or "toilet" in text or "wc" in text:
-            kind = "bath"
-        elif "kitchen" in text:
-            kind = "kitchen"
-        elif "dining" in text:
-            kind = "dining"
-        elif "living" in text or "sitting" in text:
-            kind = "living"
-        elif "stairwell" in text:
+        label = name.casefold()
+        if "stairwell" in label or "stair core" in label or "floor opening" in label:
             kind = "stairwell"
-        elif "foyer" in text or "hall" in text or "corridor" in text:
+        elif "foyer" in label or "entrance hall" in label:
+            kind = "foyer"
+        elif "master" in label and "bedroom" in label or "bedroom" in label:
+            kind = "bedroom"
+        elif "en-suite" in label or "ensuite" in label or "bath" in label or "toilet" in label or "wc" in label:
+            kind = "bath"
+        elif "kitchen" in label:
+            kind = "kitchen"
+        elif "dining" in label:
+            kind = "dining"
+        elif "living" in label or "sitting" in label:
+            kind = "living"
+        elif "corridor" in label or "hall" in label or "passage" in label:
             kind = "hall"
-        elif "laundry" in text or "store" in text:
+        elif "laundry" in label or "store" in label or "utility" in label:
             kind = "laundry"
         else:
             kind = "other"
-        min_area = {
-            "bedroom": 10.0, "bath": 3.5, "kitchen": 7.0, "dining": 7.0,
-            "living": 16.0, "stairwell": 5.0, "hall": 4.0, "laundry": 3.0,
-            "other": 4.0,
-        }[kind]
+
+        minimum, target = defaults[kind]
         room = {
             "id": str(item.get("id", f"room-{index + 1}")),
             "label": name,
             "type": kind,
-            "minArea": float(item.get("min_area_m2", min_area)),
-            "targetArea": float(item.get("target_area_m2", min_area * 1.2)),
+            "minArea": float(item.get("min_area_m2", minimum)),
+            "targetArea": float(item.get("target_area_m2", target)),
         }
+        room.update(dimensions.get(kind, {}))
         if kind in {"bedroom", "living", "dining", "kitchen"}:
             room["mustTouchExterior"] = True
-        if kind in {"bedroom", "bath"}:
+        if kind in {"foyer", "stairwell", "hall"}:
+            room["isCirculation"] = True
+        if kind == "foyer":
+            room["mustTouchEdge"] = front_edge
+            room["hasExteriorDoor"] = True
+            room["preferredBands"] = ["center"]
+            room["preferredDepths"] = ["front"]
+        elif kind == "stairwell":
+            room["preferredBands"] = ["center"]
+            room["preferredDepths"] = ["middle"]
+        elif kind in {"bedroom", "bath"}:
             room["preferredBands"] = ["private"]
             room["preferredDepths"] = ["rear", "middle"]
         elif kind in {"living", "dining", "kitchen"}:
             room["preferredBands"] = ["public"]
             room["preferredDepths"] = ["front", "middle"]
-        elif kind == "stairwell":
-            room["preferredBands"] = ["center"]
-            room["preferredDepths"] = ["front", "middle"]
-            room["isCirculation"] = True
         room_items.append(room)
 
-    if include_stairwell and not any(room["type"] == "stairwell" for room in room_items):
+    stair_ids = [room["id"] for room in room_items if room["type"] == "stairwell"]
+    foyer_ids = [room["id"] for room in room_items if room["type"] == "foyer"]
+    living_ids = [room["id"] for room in room_items if room["type"] == "living"]
+    dining_ids = [room["id"] for room in room_items if room["type"] == "dining"]
+    kitchen_ids = [room["id"] for room in room_items if room["type"] == "kitchen"]
+    circulation_id = stair_ids[0] if stair_ids else (foyer_ids[0] if foyer_ids else None)
+    by_id = {room["id"]: room for room in room_items}
+
+    for room in room_items:
+        kind = room["type"]
+        if kind == "stairwell" and foyer_ids:
+            room["adjacentTo"] = [foyer_ids[0]]
+        elif kind == "living":
+            room["adjacentTo"] = [value for value in (foyer_ids[:1] + dining_ids[:1] + kitchen_ids[:1]) if value != room["id"]]
+        elif kind == "dining":
+            room["adjacentTo"] = [value for value in (living_ids[:1] + kitchen_ids[:1]) if value != room["id"]]
+        elif kind == "kitchen":
+            room["adjacentTo"] = [value for value in (living_ids[:1] + dining_ids[:1]) if value != room["id"]]
+        elif kind in {"bedroom", "bath"} and circulation_id:
+            room["adjacentTo"] = [circulation_id]
+
+    if include_stairwell and not stair_ids:
         raise BuildingModelError("A multi-storey PlanScript intent must include a stairwell zone.")
-    if preferred_layout in {"open", "open_plan"}:
-        preset = "open_plan"
-    else:
-        preset = "traditional"
-    band_width = width_m / 3.0
-    depth_height = depth_m / 3.0
+
+    # Match the room-proportion patterns from the pinned two-bedroom
+    # central-stair reference plans, scaling the centre band to the footprint.
+    center_width = min(7.0, max(3.0, width_m * 0.39))
+    side_width = (width_m - center_width) / 2.0
+    middle_depth = min(5.0, max(2.5, depth_m * 0.357))
+    front_depth = (depth_m - middle_depth) / 2.0
+    if side_width <= 0 or front_depth <= 0:
+        raise BuildingModelError("The footprint cannot be divided into usable public, private and circulation zones.")
+
+    preset = "open_plan" if preferred_layout in {"open", "open_plan"} else "traditional"
     return {
         "units": "m",
         "footprint": {"kind": "rect", "min": [0, 0], "max": [width_m, depth_m]},
         "frontEdge": front_edge,
         "defaults": {"doorWidth": 0.9, "windowWidth": 1.5, "exteriorDoorWidth": 1.1},
         "bands": [
-            {"id": "private", "targetWidth": band_width},
-            {"id": "center", "targetWidth": band_width},
-            {"id": "public", "targetWidth": band_width},
+            {"id": "private", "targetWidth": side_width},
+            {"id": "center", "targetWidth": center_width},
+            {"id": "public", "targetWidth": side_width},
         ],
         "depths": [
-            {"id": "front", "targetDepth": depth_height},
-            {"id": "middle", "targetDepth": depth_height},
-            {"id": "rear", "targetDepth": depth_height},
+            {"id": "front", "targetDepth": front_depth},
+            {"id": "middle", "targetDepth": middle_depth},
+            {"id": "rear", "targetDepth": front_depth},
         ],
         "rooms": room_items,
         "hard": {"noOverlap": True, "insideFootprint": True, "allRoomsReachable": True},
