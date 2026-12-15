@@ -18,9 +18,15 @@ public sealed class NextAIExtension : IExtensionApplication
 {
     internal static PaletteSet? Palette;
     private static bool _shownOnFirstDrawing;
+    private static System.Windows.Forms.Timer? _handoffTimer;
+    private static bool _handoffQueued;
+
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+        _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
+        _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
+        _handoffTimer.Start();
         AcApp.DocumentManager.DocumentCreated += (_, _) => UpdatePanel();
         try
         {
@@ -45,7 +51,35 @@ public sealed class NextAIExtension : IExtensionApplication
         };
     }
 
-    public void Terminate() { }
+    public void Terminate()
+    {
+        _handoffTimer?.Stop();
+        _handoffTimer?.Dispose();
+        _handoffTimer = null;
+        try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
+            "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
+    }
+
+    private static void PollApprovedHandoff()
+    {
+        try
+        {
+            HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
+                "autocad-managed-dotnet", "0.1.0");
+            if (_handoffQueued || AcApp.DocumentManager.MdiActiveDocument is not { } doc) return;
+            var claimed = HostHandoffStore.TryClaimNext("autocad");
+            if (claimed is null) return;
+            NextAICommands.PendingHandoff = claimed.Value;
+            _handoffQueued = true;
+            doc.SendStringToExecute("NEXTAIPROCESSHANDOFF ", true, false, false);
+        }
+        catch
+        {
+            // Never interrupt AutoCAD's UI loop because the optional NextAI handoff store is unavailable.
+        }
+    }
+
+    internal static void HandoffFinished() => _handoffQueued = false;
 
     [CommandMethod("NEXTAI", CommandFlags.Session)]
     public static void ShowWorkspace()
@@ -168,6 +202,47 @@ internal static class BrokerRegistration
 public sealed class NextAICommands
 {
     internal static string? PendingFloorPlanJson;
+    internal static (JsonDocument Envelope, string ProcessingPath)? PendingHandoff;
+
+    [CommandMethod("NEXTAIPROCESSHANDOFF")]
+    public void ProcessStandaloneApprovedPlan()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        var handoff = PendingHandoff;
+        PendingHandoff = null;
+        if (handoff is null || doc is null)
+        {
+            NextAIExtension.HandoffFinished();
+            return;
+        }
+        var (envelope, processingPath) = handoff.Value;
+        string requestId = envelope.RootElement.GetProperty("request_id").GetString() ?? "";
+        try
+        {
+            if (envelope.RootElement.GetProperty("host_id").GetString() != "autocad" ||
+                !envelope.RootElement.GetProperty("approved_by_user").GetBoolean())
+                throw new InvalidOperationException("The queued AutoCAD plan is not user-approved for this host.");
+            string json = envelope.RootElement.GetProperty("floor_plan").GetRawText();
+            var spec = FloorPlanBuilder.FromContractJson(json);
+            var receipt = FloorPlanBuilder.Build(doc, spec, userApproved: true);
+            HostHandoffStore.Complete(requestId, "autocad", processingPath,
+                JsonSerializer.Serialize(new { status = "succeeded", native_receipt = receipt,
+                    save_reopen = "not_performed", instruction = "Save the active DWG to persist the native entities." }));
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("Standalone NextAI plan committed as native DWG entities.");
+        }
+        catch (Exception ex)
+        {
+            HostHandoffStore.Complete(requestId, "autocad", processingPath,
+                JsonSerializer.Serialize(new { status = "failed", error = ex.Message, transaction_rollback = true }));
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("Standalone NextAI AutoCAD operation failed; the DWG transaction was rolled back.");
+            AcApp.ShowAlertDialog("NextAI did not complete the approved handoff. No partial transaction was retained.\n" + ex.Message);
+        }
+        finally
+        {
+            envelope.Dispose();
+            NextAIExtension.HandoffFinished();
+        }
+    }
 
     [CommandMethod("NEXTAIBUILDFLOORPLAN")]
     public void BuildApprovedFloorPlan()

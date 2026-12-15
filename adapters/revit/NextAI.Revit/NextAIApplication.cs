@@ -22,6 +22,8 @@ public sealed class NextAIApplication : IExternalApplication
     private static ExternalEvent? _externalEvent;
     private static UIControlledApplication? _startupApplication;
     private static int _startupPaneAttempts;
+    private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
+    private static bool _handoffQueued;
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -37,6 +39,13 @@ public sealed class NextAIApplication : IExternalApplication
         _startupApplication = application;
         _startupPaneAttempts = 0;
         application.Idling += ShowNextAIOnFirstIdle;
+        _handoffTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(2),
+            DispatcherPriority = System.Windows.Threading.DispatcherPriority.Background
+        };
+        _handoffTimer.Tick += (_, _) => PollApprovedHandoff(application.ControlledApplication.VersionNumber);
+        _handoffTimer.Start();
         application.ControlledApplication.ApplicationInitialized += async (_, _) =>
         {
             try { await BrokerRegistration.RegisterAsync(application.ControlledApplication.VersionNumber); }
@@ -66,6 +75,27 @@ public sealed class NextAIApplication : IExternalApplication
             }
         }
     }
+
+    private static void PollApprovedHandoff(string version)
+    {
+        try
+        {
+            HostHandoffStore.WriteConnectorStatus("revit", "Autodesk Revit", version, "revit-dotnet", "0.1.0");
+            if (_handoffQueued || _handler is null || _externalEvent is null) return;
+            var claimed = HostHandoffStore.TryClaimNext("revit");
+            if (claimed is null) return;
+            var value = claimed.Value;
+            _handler.QueueFloorPlanFromHandoff(value.Envelope, value.ProcessingPath);
+            _handoffQueued = true;
+            _externalEvent.Raise();
+        }
+        catch
+        {
+            // Revit remains usable if no standalone NextAI queue is installed or reachable.
+        }
+    }
+
+    internal static void HandoffFinished() => _handoffQueued = false;
 
     private static void AddRibbonLauncher(UIControlledApplication application)
     {
@@ -126,6 +156,19 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
     private readonly object _gate = new();
     private RequestKind _request;
     private string? _pendingFloorPlanJson;
+    private JsonDocument? _pendingEnvelope;
+    private string? _processingPath;
+
+    internal void QueueFloorPlanFromHandoff(JsonDocument envelope, string processingPath)
+    {
+        lock (_gate)
+        {
+            _pendingEnvelope = envelope;
+            _processingPath = processingPath;
+            _pendingFloorPlanJson = envelope.RootElement.GetProperty("floor_plan").GetRawText();
+            _request = RequestKind.CreateFloorPlan;
+        }
+    }
 
     internal void Queue(RequestKind request)
     {
@@ -148,15 +191,33 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
     {
         RequestKind request;
         string? floorPlanJson;
+        JsonDocument? handoffEnvelope;
+        string? processingPath;
         lock (_gate)
         {
             request = _request;
             _request = RequestKind.None;
             floorPlanJson = _pendingFloorPlanJson;
             _pendingFloorPlanJson = null;
+            handoffEnvelope = _pendingEnvelope;
+            _pendingEnvelope = null;
+            processingPath = _processingPath;
+            _processingPath = null;
         }
+        string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         var doc = uiapp.ActiveUIDocument?.Document;
-        if (doc is null) { TaskDialog.Show("NextAI", "Open a Revit project first."); return; }
+        if (doc is null)
+        {
+            if (handoffEnvelope is not null && processingPath is not null)
+            {
+                HostHandoffStore.Complete(requestId, "revit", processingPath,
+                    JsonSerializer.Serialize(new { status = "failed", error = "No active Revit document was open." }));
+                handoffEnvelope.Dispose();
+                NextAIApplication.HandoffFinished();
+            }
+            TaskDialog.Show("NextAI", "Open a Revit project first.");
+            return;
+        }
 
         if (request == RequestKind.InspectProject)
         {
@@ -181,6 +242,12 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                 var spec = FloorPlanBuilder.FromContractJson(floorPlanJson);
                 NextAIPage.ReportProgress("Creating native Revit Walls and bounded Rooms in one transaction…");
                 var receipt = FloorPlanBuilder.Build(uiapp, spec, userApproved: true);
+                if (handoffEnvelope is not null && processingPath is not null)
+                {
+                    HostHandoffStore.Complete(requestId, "revit", processingPath,
+                        JsonSerializer.Serialize(new { status = "succeeded", native_receipt = receipt,
+                            save_reopen = "not_performed", instruction = "Save the active Revit project to persist the native elements." }));
+                }
                 NextAIPage.ReportProgress("Validated and committed " + receipt["room_count"] + " native Revit Rooms.");
                 TaskDialog.Show("NextAI floor plan",
                     $"Generated native Revit floor plan.\\nLevel: {receipt["level"]}\\n" +
@@ -190,9 +257,19 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             }
             catch (Exception ex)
             {
+                if (handoffEnvelope is not null && processingPath is not null)
+                {
+                    HostHandoffStore.Complete(requestId, "revit", processingPath,
+                        JsonSerializer.Serialize(new { status = "failed", error = ex.Message, transaction_rollback = true }));
+                }
                 NextAIPage.ReportProgress("Revit operation failed; transaction rolled back.");
                 TaskDialog.Show("NextAI floor-plan generation failed",
                     "The Revit transaction was rolled back; no partial floor plan was retained.\\n" + ex.Message);
+            }
+            finally
+            {
+                handoffEnvelope?.Dispose();
+                if (handoffEnvelope is not null) NextAIApplication.HandoffFinished();
             }
             return;
         }
