@@ -7,8 +7,8 @@
       0
     ],
     "max": [
-      24,
-      18
+      30,
+      24
     ]
   },
   "frontEdge": "south",
@@ -22,29 +22,29 @@
   "bands": [
     {
       "id": "private",
-      "targetWidth": 7
+      "targetWidth": 9
     },
     {
       "id": "center",
-      "targetWidth": 10
+      "targetWidth": 12
     },
     {
       "id": "public",
-      "targetWidth": 7
+      "targetWidth": 9
     }
   ],
   "depths": [
     {
       "id": "front",
-      "targetDepth": 5
-    },
-    {
-      "id": "middle",
       "targetDepth": 7
     },
     {
+      "id": "middle",
+      "targetDepth": 10
+    },
+    {
       "id": "rear",
-      "targetDepth": 6
+      "targetDepth": 7
     }
   ],
   "rooms": [
@@ -53,11 +53,11 @@
       "type": "foyer",
       "label": "Entrance Foyer",
       "minArea": 6,
-      "targetArea": 16,
+      "targetArea": 18,
       "minWidth": 2,
-      "minHeight": 4,
-      "maxWidth": 4,
-      "maxHeight": 4.5,
+      "minHeight": 4.5,
+      "maxWidth": 6,
+      "maxHeight": 6,
       "mustTouchExterior": false,
       "preferredBands": [
         "center"
@@ -81,8 +81,8 @@
       "targetArea": 14,
       "minWidth": 2.8,
       "minHeight": 4,
-      "maxWidth": 4.5,
-      "maxHeight": 6,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": false,
       "preferredBands": [
         "center"
@@ -95,8 +95,8 @@
         "hall"
       ],
       "aspect": {
-        "min": 0.45,
-        "max": 1.15
+        "min": 0.35,
+        "max": 1.2
       }
     },
     {
@@ -104,11 +104,11 @@
       "type": "hall",
       "label": "Main Circulation Hall",
       "minArea": 12,
-      "targetArea": 16,
+      "targetArea": 18,
       "minWidth": 1.5,
       "minHeight": 4,
-      "maxWidth": 4.5,
-      "maxHeight": 10,
+      "maxWidth": 8,
+      "maxHeight": 18,
       "mustTouchExterior": false,
       "preferredBands": [
         "center"
@@ -137,19 +137,18 @@
       "id": "living",
       "type": "living",
       "label": "Living Room",
-      "minArea": 24,
-      "targetArea": 32,
-      "minWidth": 4.5,
+      "minArea": 22,
+      "targetArea": 28,
+      "minWidth": 4,
       "minHeight": 4,
       "maxWidth": 8,
-      "maxHeight": 7,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "public"
       ],
       "preferredDepths": [
-        "front",
-        "middle"
+        "front"
       ],
       "adjacentTo": [
         "foyer",
@@ -163,17 +162,16 @@
       "type": "dining",
       "label": "Dining",
       "minArea": 10,
-      "targetArea": 14,
+      "targetArea": 15,
       "minWidth": 3,
       "minHeight": 3,
-      "maxWidth": 5,
-      "maxHeight": 5,
+      "maxWidth": 7,
+      "maxHeight": 7,
       "mustTouchExterior": true,
       "preferredBands": [
         "public"
       ],
       "preferredDepths": [
-        "front",
         "middle"
       ],
       "adjacentTo": [
@@ -187,17 +185,16 @@
       "type": "kitchen",
       "label": "Kitchen",
       "minArea": 10,
-      "targetArea": 14,
+      "targetArea": 15,
       "minWidth": 3,
       "minHeight": 3,
-      "maxWidth": 5,
-      "maxHeight": 5,
+      "maxWidth": 7,
+      "maxHeight": 7,
       "mustTouchExterior": true,
       "preferredBands": [
         "public"
       ],
       "preferredDepths": [
-        "middle",
         "rear"
       ],
       "adjacentTo": [
@@ -210,17 +207,19 @@
       "id": "master_bedroom",
       "type": "bedroom",
       "label": "Master Bedroom",
-      "minArea": 16,
-      "targetArea": 18,
-      "minWidth": 3.4,
-      "minHeight": 3.5,
-      "maxWidth": 6,
-      "maxHeight": 6,
+      "minArea": 11,
+      "targetArea": 14,
+      "minWidth": 3,
+      "minHeight": 3.3,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
+        "front",
+        "middle",
         "rear"
       ],
       "adjacentTo": [
@@ -232,17 +231,18 @@
       "id": "bedroom_2",
       "type": "bedroom",
       "label": "Bedroom 2",
-      "minArea": 12,
+      "minArea": 11,
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 5.5,
-      "maxHeight": 5.5,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
+        "front",
         "middle",
         "rear"
       ],
@@ -254,17 +254,18 @@
       "id": "bedroom_3",
       "type": "bedroom",
       "label": "Bedroom 3",
-      "minArea": 12,
+      "minArea": 11,
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 5.5,
-      "maxHeight": 5.5,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
+        "front",
         "middle",
         "rear"
       ],
@@ -276,19 +277,20 @@
       "id": "bedroom_4",
       "type": "bedroom",
       "label": "Bedroom 4",
-      "minArea": 12,
+      "minArea": 11,
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 5.5,
-      "maxHeight": 5.5,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "hall"
@@ -298,19 +300,20 @@
       "id": "bedroom_5",
       "type": "bedroom",
       "label": "Bedroom 5",
-      "minArea": 12,
+      "minArea": 11,
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 5.5,
-      "maxHeight": 5.5,
+      "maxWidth": 8,
+      "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "hall"
@@ -320,19 +323,20 @@
       "id": "bathroom_1",
       "type": "bath",
       "label": "Shared Bathroom 1",
-      "minArea": 5,
+      "minArea": 4,
       "targetArea": 6,
       "minWidth": 1.8,
       "minHeight": 2,
-      "maxWidth": 3.5,
-      "maxHeight": 3.5,
+      "maxWidth": 4,
+      "maxHeight": 4,
       "mustTouchExterior": false,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "hall",
@@ -343,19 +347,20 @@
       "id": "bathroom_2",
       "type": "bath",
       "label": "Shared Bathroom 2",
-      "minArea": 5,
+      "minArea": 4,
       "targetArea": 6,
       "minWidth": 1.8,
       "minHeight": 2,
-      "maxWidth": 3.5,
-      "maxHeight": 3.5,
+      "maxWidth": 4,
+      "maxHeight": 4,
       "mustTouchExterior": false,
       "preferredBands": [
         "private"
       ],
       "preferredDepths": [
-        "rear",
-        "middle"
+        "front",
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "hall",
