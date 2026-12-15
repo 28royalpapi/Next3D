@@ -1,0 +1,73 @@
+# BIMCraft connector — retain its native Assistant
+
+BIMCraft is the application previously branded NextBIM. It is a Rust application with its own BIM document model, command engine and GUI. It is one of the four initial NextAI Windows hosts alongside AutoCAD, Revit and standalone FreeCAD.
+
+**Do not build a second BIMCraft assistant panel.** Reuse BIMCraft's existing native Assistant palette, brand it as Next AI, and connect it to the same local NextAI model used by the other hosts.
+
+## Native application integration
+
+Next AI must use BIMCraft's existing command loop:
+
+- inspect the open model with inspect_model;
+- discover available operations and their current argument descriptions with list_commands;
+- inspect specific elements with query_elements;
+- execute only the exact native command and schema discovered in the live application with execute;
+- keep each approved multi-step turn inside BIMCraft's native command/undo mechanism.
+
+BIMCraft's model is not an AutoCAD drawing or FreeCAD document. Keep its native walls, doors, windows, rooms, floors, levels, schedules, views and IFC/property relationships. A command is not considered available just because it appears in a static knowledge file; list_commands at runtime is authoritative.
+
+## One local NextAI model
+
+The local provider preparation is split into two explicit steps:
+
+1. patches/nextbim-local-provider.patch.gz adds the optional local-only provider route.
+2. scripts/fix-nextbim-local-provider-type.py migrates its endpoint and model alias to the shared NextAI llama.cpp service at 127.0.0.1:8001/v1/chat/completions, model alias next3d-nextai.
+
+The migration script verifies the fixed loopback endpoint, shared model alias and allow-list. It keeps the provider keyless and prohibits remote fallback. Do not point BIMCraft to a separate model on Ollama's default port. The model runtime must already be running locally; if it is unavailable, the app must show that state rather than switching to a paid or remote model.
+
+The existing scripts/apply-source-patches.sh runs this migration after applying the pinned provider patch. This is the same runtime used by the AutoCAD/Revit conversational panel and the FreeCAD local agent.
+
+## Residential floor-plan behaviour
+
+The built-in Next AI Assistant should interview the user before calling any write command. Carry confirmed answers forward and ask only one missing question at a time. Establish building type/form, storeys, bedrooms/master-bedroom count, bathroom and ensuite split, living spaces, special rooms, footprint/site dimensions, road access and whether the output is scaled or schematic.
+
+Once the layout is approved:
+
+1. inspect_model and list_commands for the exact live capabilities and project levels;
+2. query relevant existing objects and host relationships;
+3. discover the actual wall, room/space, door/window, floor, level, view and schedule command schemas available in this version;
+4. generate in coherent native BIM stages, with progress/receipts through the existing assistant loop;
+5. query the result and validate object IDs, room boundaries, areas, levels and hosted openings;
+6. report actual model checks and save state; retain one undo step for the approved assistant turn.
+
+BIMCraft may already expose native Doors, Windows, Rooms and Floors through its command catalogue, but this must be established from the running application's live list_commands response. Never invent a command or its arguments. If a command is missing or disallowed to the assistant, report that gap instead of drawing a 2D label and calling it a BIM element.
+
+## Windows-only first release
+
+The NextAI first-release host matrix is Windows only. Build and acceptance-test the pinned BIMCraft version on Windows, including:
+
+- local model ready/unavailable and no remote fallback;
+- native Assistant panel is accessible and branded Next AI;
+- project inspection and exact command discovery;
+- approved wall/room/door/window/floor operations where advertised by the live command registry;
+- cancellation, failed-command rollback and single-turn undo;
+- actual geometry/relationships, save, close and reopen;
+- no shell, arbitrary Rust/Python or macro execution exposed to the model.
+
+This README documents the integration contract and implementation route; it is not a claim that all BIMCraft commands or all Windows acceptance tests have passed.
+
+## Public agent API: local MCP connection to the open BIMCraft project
+
+The pinned upstream release tag is `v1.0.0-pre.1`, while the Cargo workspace package version exposed as MCP `serverInfo.version` is `0.12.0`. NextAI checks that actual server-reported version (minimum `0.12.0`), the negotiated MCP protocol and the required live tools before enabling the connector. It does not infer the runtime version from the Git tag.
+
+The pinned BIMCraft upstream revision contains its public MCP server in apps/bimcraft-cli/src/mcp.rs. It supports the command bimcraft-cli mcp --connect, which attaches to the project already open in the desktop window rather than creating a separate headless model. The documented tools include inspect_model, list_commands, query_elements, render, execute and atomic script. The implementation in adapters/bimcraft/mcp_client.py uses this documented path.
+
+Set BIMCRAFT_CLI to the path of the CLI executable shipped with the installed BIMCraft build if it is not already on PATH. In BIMCraft, enable its local agent bridge under File > Settings > Agents. The connector:
+- uses BIMCraft's local bridge and its per-user local token;
+- discovers the tool list and the live native command catalogue from the running build;
+- does not open or replace the active project;
+- composes an atomic command batch and requests a dry-run before any approved write;
+- blocks project lifecycle/file replacement and direct unreviewed command or script calls.
+
+The existing BIMCraft Assistant palette remains the in-app NextAI workspace and continues to use the shared local model route. The MCP connector provides the shared NextAI host agent with a documented connection to the active BIMCraft document. It requires no cloud service or paid API.
+

@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class DotNetNativeWorkspaceContractTests(unittest.TestCase):
+    def test_autoCAD_and_revit_embed_the_same_local_conversation_control(self):
+        auto = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("NextAIDesignerControl", auto)
+        self.assertIn("NextAIDesignerControl", revit)
+        self.assertIn("PlanApproved", auto)
+        self.assertIn("PlanApproved", revit)
+        self.assertIn("127.0.0.1:8001/v1/chat/completions", control)
+        self.assertIn("next3d-nextai", control)
+        self.assertIn('Content = "Approve & Create"', control)
+        self.assertIn("Designed by Yakub Mohammed Olajuwon", control)
+        self.assertIn("WHAT NEXTAI IS DOING", control)
+        self.assertIn("public void ReportProgress(string message)", control)
+        self.assertIn("RenderFloorPlanPreview", control)
+        self.assertIn("SCHEMATIC PREVIEW", control)
+        self.assertIn("new Canvas", control)
+        self.assertIn("Visibility.Collapsed", control)
+
+    def test_revit_dockable_pane_opens_automatically_after_startup(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        self.assertIn("application.Idling += ShowNextAIOnFirstIdle", source)
+        self.assertIn("GetDockablePane(new DockablePaneId(PaneGuid)).Show()", source)
+        self.assertIn("application.Idling -= ShowNextAIOnFirstIdle", source)
+        self.assertIn("NextAI could not auto-open", source)
+
+    def test_autocad_executes_approved_plan_in_native_command_and_transaction(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn("NEXTAIBUILDFLOORPLAN", source)
+        self.assertIn("FloorPlanBuilder.Build", source)
+        self.assertIn("StartTransaction", builder)
+        self.assertIn("AlignedDimension", builder)
+        self.assertIn("not semantic BIM Rooms", builder)
+
+    def test_revit_executes_approved_plan_through_external_event_and_transaction(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn("QueueFloorPlan", source)
+        self.assertIn("externalEvent.Raise()", source)
+        self.assertIn("FloorPlanBuilder.Build", source)
+        self.assertIn("Wall.Create", builder)
+        self.assertIn("NewRoom", builder)
+        self.assertIn("room.Area", builder)
+        self.assertIn("transaction.RollBack", builder)
+
+    def test_first_dotnet_floor_plan_slice_refuses_silent_opening_omission(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("does not yet place native hosted doors/windows", source)
+        self.assertIn('openings.GetArrayLength() > 0', source)
+
+    def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("creates one storey/level per approved plan", source)
+        self.assertIn("coordinated levels, stairs, vertical circulation", source)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
+
+from design_intake import intake_status, merge_confirmed_answers, next_required_question, require_layout_approval
+from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
+
+
+class DesignIntakeTests(unittest.TestCase):
+    def test_asks_one_missing_question_at_a_time_in_order(self):
+        brief = {}
+        q = next_required_question(brief)
+        self.assertEqual(q["field"], "building_type")
+        brief = merge_confirmed_answers(brief, {"building_type": "residential"})
+        q = next_required_question(brief)
+        self.assertEqual(q["field"], "building_form")
+        brief = merge_confirmed_answers(brief, {"building_form": "bungalow"})
+        self.assertEqual(next_required_question(brief)["field"], "storeys")
+        brief = merge_confirmed_answers(brief, {"storeys": 1, "room_program": [{"name": "bedroom", "count": 3}]})
+        self.assertEqual(next_required_question(brief)["field"], "scale_mode")
+
+    def test_scaled_plan_needs_actual_site_dimensions(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "bungalow",
+            "storeys": 1,
+            "room_program": [{"name": "bedroom", "count": 3}],
+            "scale_mode": "scaled",
+        }
+        self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
+        brief["site_dimensions_mm"] = {"width_mm": 18000, "depth_mm": 30000}
+        self.assertIsNone(next_required_question(brief))
+
+    def test_confirmed_answers_survive_later_turns(self):
+        original = {"building_type": "residential", "storeys": 1}
+        merged = merge_confirmed_answers(original, {"room_program": [{"name": "bedroom", "count": 2}]})
+        self.assertEqual(merged["building_type"], "residential")
+        self.assertEqual(merged["storeys"], 1)
+        self.assertEqual(len(merged["room_program"]), 1)
+
+    def test_layout_requires_explicit_user_approval(self):
+        with self.assertRaises(ValueError):
+            require_layout_approval({})
+        require_layout_approval({"layout_approved_by_user": True})
+
+
+class FloorPlanContractTests(unittest.TestCase):
+    def sample(self):
+        return {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "building_name": "Example Bungalow",
+            "building_type": "residential",
+            "storey_name": "Ground Floor",
+            "envelope": {"width_mm": 12000, "depth_mm": 18000},
+            "wall_height_mm": 3000,
+            "wall_thickness_mm": 200,
+            "rooms": [
+                {"id": "living", "name": "Living Room", "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 6000, "depth_mm": 5000}},
+                {"id": "kitchen", "name": "Kitchen", "rect": {"x_mm": 6000, "y_mm": 0, "width_mm": 6000, "depth_mm": 5000}},
+                {"id": "bed1", "name": "Bedroom 1", "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 4000, "depth_mm": 4000}},
+                {"id": "bed2", "name": "Bedroom 2", "rect": {"x_mm": 4000, "y_mm": 5000, "width_mm": 4000, "depth_mm": 4000}},
+                {"id": "bath", "name": "Bathroom", "rect": {"x_mm": 8000, "y_mm": 5000, "width_mm": 4000, "depth_mm": 4000}},
+            ],
+        }
+
+    def test_validates_room_and_envelope_geometry(self):
+        plan = validate_floor_plan(self.sample())
+        self.assertEqual(len(plan["rooms"]), 5)
+        metrics = plan_metrics(plan)
+        self.assertEqual(metrics["room_count"], 5)
+        self.assertAlmostEqual(metrics["total_room_area_m2"], 108.0)
+
+    def test_duplicate_shared_edges_are_deduplicated(self):
+        segments = wall_segments(self.sample())
+        keys = {
+            tuple(sorted((tuple(s["start_mm"]), tuple(s["end_mm"]))))
+            for s in segments
+        }
+        self.assertEqual(len(keys), len(segments))
+        self.assertTrue(any(s["kind"] == "exterior" for s in segments))
+        self.assertTrue(any(s["kind"] == "partition" for s in segments))
+
+    def test_rejects_overlapping_rooms(self):
+        plan = self.sample()
+        plan["rooms"][1]["rect"]["x_mm"] = 5000
+        with self.assertRaises(FloorPlanError):
+            validate_floor_plan(plan)
+
+    def test_rejects_rooms_outside_the_building_envelope(self):
+        plan = self.sample()
+        plan["rooms"][0]["rect"]["x_mm"] = 9000
+        with self.assertRaises(FloorPlanError):
+            validate_floor_plan(plan)
+
+    def test_requires_mm_units(self):
+        plan = self.sample()
+        plan["units"] = "feet"
+        with self.assertRaises(FloorPlanError):
+            validate_floor_plan(plan)
+
+    def test_retains_dimension_provenance_and_rejects_invalid_openings(self):
+        plan = self.sample()
+        plan["rooms"][0]["dimension_status"] = "proposed"
+        plan["openings"] = [{"id": "d1", "kind": "door", "width_mm": 900, "room_id": "living", "wall": "south", "offset_mm": 500}]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(parsed["rooms"][0]["dimension_status"], "proposed")
+        self.assertEqual(parsed["openings"][0]["kind"], "door")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

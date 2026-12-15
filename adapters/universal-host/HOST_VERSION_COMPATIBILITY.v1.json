@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "operating_system": "Windows",
+  "policy": {
+    "statement": "A runtime match is necessary but not sufficient. Each exact application year/update must compile against its API assemblies and pass native UI, local inference, create, validate, undo, save and reopen acceptance. Historical framework targets are mapped separately and remain incompatible until their dedicated legacy adapter and year-specific API tests are delivered.",
+    "status": "Compatibility targets, not released year-by-year acceptance.",
+    "runtime_detection": "Do not silently choose between .NET 8 and .NET 10 when the installed update level is ambiguous."
+  },
+  "hosts": {
+    "autocad": {
+      "family": "CAD",
+      "source_range": "2014-2027 (runtime mapping); current shared adapter build family 2021-2027",
+      "api": "AutoCAD Managed .NET API",
+      "runtime": {
+        "2014": {
+          "target": "net40",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2025": {
+          "before_update_1_4": "net8",
+          "update_1_4_plus": "net10",
+          "tier": "update_level_required"
+        },
+        "2026": {
+          "through_update_1.1": "net8",
+          "from_update_1.2": "net10",
+          "tier": "update_level_required"
+        },
+        "2027": {
+          "target": "net10",
+          "tier": "current_managed_runtime"
+        },
+        "2015-2016": {
+          "target": "net45",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2017-2018": {
+          "target": "net46",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2019-2020": {
+          "target": "net47",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2021-2024": {
+          "target": "net48",
+          "tier": "framework_compatibility_family"
+        }
+      },
+      "release_series": {
+        "2014": "R19.1",
+        "2015": "R20.0",
+        "2016": "R20.1",
+        "2017": "R21.0",
+        "2018": "R22.0",
+        "2019": "R23.0",
+        "2020": "R23.1",
+        "2021": "R24.0",
+        "2022": "R24.1",
+        "2023": "R24.2",
+        "2024": "R24.3",
+        "2025": "R25.0",
+        "2026": "R25.1",
+        "2027": "R26.0"
+      },
+      "before_2014": "Separate legacy ARX/LISP bridge required.",
+      "native_package": "Autodesk ApplicationPlugins AppBundle with per-release PackageContents.xml",
+      "before_2021": "2014–2020 runtime mappings are documented, but each needs a separate legacy adapter and exact API build. They are not loadable with the current shared WPF add-in.",
+      "update_policy": "AutoCAD 2025 uses .NET 8 before Update 1.4 and .NET 10 from Update 1.4; AutoCAD 2026 uses .NET 8 through Update 1.1 and .NET 10 from Update 1.2; AutoCAD 2027 uses .NET 10."
+    },
+    "revit": {
+      "family": "BIM",
+      "source_range": "2017-2027 (runtime mapping); current shared adapter build family 2021-2027",
+      "api": "Revit .NET API",
+      "runtime": {
+        "2025": {
+          "before_update_5.5": "net8",
+          "update_5.5_plus": "net10"
+        },
+        "2026": {
+          "before_update_6.5": "net8",
+          "update_6.5_plus": "net10"
+        },
+        "2027": {
+          "target": "net10",
+          "tier": "current_managed_runtime"
+        },
+        "2017-2018": {
+          "target": "net452",
+          "framework": ".NET Framework 4.5.2",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2019-2020": {
+          "target": "net47",
+          "framework": ".NET Framework 4.7",
+          "tier": "legacy_adapter_required",
+          "current_shared_adapter": "not_compatible"
+        },
+        "2021-2024": {
+          "target": "net48",
+          "tier": "framework_compatibility_family"
+        }
+      },
+      "before_2021": "2017–2020 runtime mappings are documented but need a separate API/unit compatibility project; current shared WPF source uses modern Revit API members and is not yet loadable in these releases.",
+      "native_package": "Version-specific Revit .addin manifest",
+      "before_2017": "Separate older Revit API adapter required."
+    },
+    "freecad": {
+      "family": "CAD",
+      "source_range": "0.21.x, 1.0.x, 1.1.x, 26.3.x",
+      "api": "Embedded FreeCAD Python, Qt/PySide, Draft and Arch APIs",
+      "minimum_python": "3.10",
+      "tier": "feature_probed_python_addon",
+      "required_probes": [
+        "Python 3.10+",
+        "one PySide binding imports",
+        "FreeCAD and FreeCADGui import",
+        "Arch wall/space entry points available before BIM floor-plan tools",
+        "Draft labels/dimensions available before annotation tools"
+      ],
+      "before_0.21": "Separate legacy Python/UI port required.",
+      "note": "Only the FreeCAD 26.3 product family is currently listed; a later product-year major version must be added after Python and native API probes."
+    },
+    "bimcraft": {
+      "family": "BIM",
+      "minimum_server_info_version": "0.12.0",
+      "pinned_upstream_release_tag": "v1.0.0-pre.1",
+      "api": "BIMCraft native Rust command engine and local MCP bridge",
+      "tier": "live_protocol_and_capability_probed",
+      "required_probes": [
+        "bimcraft-cli mcp --connect attaches to the active desktop project",
+        "negotiated MCP protocol is supported",
+        "inspect_model, list_commands, query_elements and script tools exist",
+        "each BIM object command is discovered from live list_commands"
+      ],
+      "older_releases": "Not advertised until their public MCP surface and command schemas are verified."
+    }
+  },
+  "release_gate": [
+    "compile against the version-specific native SDK/runtime",
+    "install the native extension and open the application",
+    "detect full host version, update level and active document",
+    "connect to the local NextAI model only",
+    "test approved native creation and actual object types",
+    "validate geometry, boundaries and relationships",
+    "test decline/no-write, rollback, undo, save and reopen"
+  ]
+}
