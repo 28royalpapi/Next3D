@@ -33,12 +33,12 @@ function Get-InstalledProductVersion([string]$installDir, [string]$hostName) {
         if (-not (Test-Path $candidate)) { continue }
         $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($candidate)
         foreach ($value in @($info.ProductVersion, $info.FileVersion)) {
-            if (-not [string]::IsNullOrWhiteSpace($value) -and $value -match '\\d+\\.\\d+') {
+            if (-not [string]::IsNullOrWhiteSpace($value) -and $value -match '\d+\.\d+') {
                 return $value.Trim()
             }
         }
     }
-    throw "Could not read the installed $hostName $($hostName) build from $exeName or its API assembly in $installDir. Update detection stopped safely; no runtime will be guessed."
+    throw "Could not read the installed $hostName build from $exeName or its API assembly in $installDir. Update detection stopped safely; no runtime will be guessed."
 }
 
 function Get-AutoCADRuntime([string]$year, [string]$installDir) {
@@ -58,8 +58,8 @@ function Get-AutoCADRuntime([string]$year, [string]$installDir) {
         "2025" {
             if ($AutoCAD2025Runtime) { return $AutoCAD2025Runtime }
             $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
-            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
-            $build = if ($versionText -match '^\\s*[A-Za-z]\\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
+            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
+            $build = if ($versionText -match '^\s*[A-Za-z]\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
             if ($build -lt 0) { throw "Could not determine the AutoCAD 2025 update from installed build '$versionText'." }
             $runtime = if ($build -ge 189) { "net10" } else { "net8" }
             Write-Host "Detected AutoCAD 2025 build $versionText -> $runtime"
@@ -68,8 +68,8 @@ function Get-AutoCADRuntime([string]$year, [string]$installDir) {
         "2026" {
             if ($AutoCAD2026Runtime) { return $AutoCAD2026Runtime }
             $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
-            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
-            $build = if ($versionText -match '^\\s*[A-Za-z]\\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
+            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
+            $build = if ($versionText -match '^\s*[A-Za-z]\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
             if ($build -lt 0) { throw "Could not determine the AutoCAD 2026 update from installed build '$versionText'." }
             $runtime = if ($build -ge 179) { "net10" } else { "net8" }
             Write-Host "Detected AutoCAD 2026 build $versionText -> $runtime"
@@ -95,7 +95,7 @@ function Get-RevitRuntime([string]$year, [string]$installDir) {
         "2025" {
             if ($Revit2025Runtime) { return $Revit2025Runtime }
             $versionText = Get-InstalledProductVersion $installDir "Revit"
-            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
             $index = if ($numbers.Count -ge 2 -and $numbers[0] -eq 2025) { 1 } elseif ($numbers.Count -ge 2 -and $numbers[0] -eq 25) { 1 } else { -1 }
             if ($index -lt 0) { throw "Could not determine the Revit 2025 update from installed build '$versionText'." }
             $runtime = if ($numbers[$index] -ge 5) { "net10" } else { "net8" }
@@ -105,7 +105,7 @@ function Get-RevitRuntime([string]$year, [string]$installDir) {
         "2026" {
             if ($Revit2026Runtime) { return $Revit2026Runtime }
             $versionText = Get-InstalledProductVersion $installDir "Revit"
-            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
             $index = if ($numbers.Count -ge 2 -and $numbers[0] -eq 2026) { 1 } elseif ($numbers.Count -ge 2 -and $numbers[0] -eq 26) { 1 } else { -1 }
             if ($index -lt 0) { throw "Could not determine the Revit 2026 update from installed build '$versionText'." }
             $runtime = if ($numbers[$index] -ge 5) { "net10" } else { "net8" }
