@@ -183,7 +183,8 @@ class DesignIntakeTests(unittest.TestCase):
             "floor_to_floor_height_mm": 3000,
         }
         question = next_required_question(brief)
-        self.assertIn("stair_preference", question["field"])
+        self.assertEqual(question["field"], "vertical_circulation")
+        self.assertIn("After comparing", question["question"])
         self.assertIn("Nigerian dog-leg", question["question"])
         self.assertIn("open-well half-turn", question["question"])
 
