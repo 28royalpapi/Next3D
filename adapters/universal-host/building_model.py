@@ -92,12 +92,45 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise BuildingModelError(f"levels[{index}].name is required.")
         level_ids.add(level_id)
         elevation = _finite_number(raw.get("elevation_mm"), f"levels[{index}].elevation_mm", 0, 1_000_000)
-        height = _finite_number(raw.get("height_mm"), f"levels[{index}].height_mm", 2000, 20_000)
+        # Distinguish the floor-to-floor datum interval from usable clear
+        # ceiling height and the slab/services zone. Older 1.0.0 inputs that
+        # only supply height_mm remain readable but are marked as legacy.
+        explicit_vertical_dimensions = any(
+            key in raw for key in (
+                "floor_to_floor_height_mm", "clear_ceiling_height_mm",
+                "slab_thickness_mm", "ceiling_service_zone_mm",
+            )
+        )
+        floor_to_floor = _finite_number(
+            raw.get("floor_to_floor_height_mm", raw.get("height_mm")),
+            f"levels[{index}].floor_to_floor_height_mm", 2000, 20_000,
+        )
+        slab_thickness = _finite_number(
+            raw.get("slab_thickness_mm", 0 if not explicit_vertical_dimensions else None),
+            f"levels[{index}].slab_thickness_mm", 0, 1500,
+        )
+        service_zone = _finite_number(
+            raw.get("ceiling_service_zone_mm", 0),
+            f"levels[{index}].ceiling_service_zone_mm", 0, 3000,
+        )
+        clear_ceiling = _finite_number(
+            raw.get("clear_ceiling_height_mm",
+                    floor_to_floor - slab_thickness - service_zone),
+            f"levels[{index}].clear_ceiling_height_mm", 1800, 15_000,
+        )
+        vertical_total = clear_ceiling + service_zone + slab_thickness
+        if vertical_total > floor_to_floor + 1e-6:
+            raise BuildingModelError(
+                f"Level '{level_name}' clear ceiling ({clear_ceiling:g} mm), "
+                f"ceiling service zone ({service_zone:g} mm) and slab ({slab_thickness:g} mm) "
+                f"total {vertical_total:g} mm, exceeding its floor-to-floor height "
+                f"of {floor_to_floor:g} mm."
+            )
         if index == 0 and abs(elevation) > 1e-6:
             raise BuildingModelError("The first level must start at elevation 0 mm.")
         if index > 0:
             previous = levels[index - 1]
-            expected = previous["elevation_mm"] + previous["height_mm"]
+            expected = previous["elevation_mm"] + previous["floor_to_floor_height_mm"]
             if abs(elevation - expected) > 1.0:
                 raise BuildingModelError(
                     f"Level '{level_name}' is not coordinated with the storey below; "
@@ -160,11 +193,22 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
                 "rect": void_rect,
             })
 
+        if explicit_vertical_dimensions and plan["wall_height_mm"] > clear_ceiling + 1.0:
+            raise BuildingModelError(
+                f"Level '{level_name}' wall height ({plan['wall_height_mm']:g} mm) exceeds "
+                f"its clear ceiling height ({clear_ceiling:g} mm)."
+            )
         levels.append({
             "id": level_id,
             "name": level_name,
             "elevation_mm": elevation,
-            "height_mm": height,
+            # height_mm is retained as a compatibility alias only.
+            "height_mm": floor_to_floor,
+            "floor_to_floor_height_mm": floor_to_floor,
+            "clear_ceiling_height_mm": clear_ceiling,
+            "ceiling_service_zone_mm": service_zone,
+            "slab_thickness_mm": slab_thickness,
+            "vertical_dimensions_status": "explicit" if explicit_vertical_dimensions else "legacy_assumed",
             "floor_plate": floor_plate,
             "voids": voids,
             "floor_plan": plan,
@@ -211,40 +255,52 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise BuildingModelError(
                 f"Staircase '{route_id}' needs a supported shape: straight, L, dog_leg, half_turn or spiral."
             )
-        for level in levels:
-            if level["id"] in {lower_id, upper_id}:
-                plate = level["floor_plate"]
-                if (footprint_rect["x_mm"] < plate["x_mm"] - 1e-6 or
-                        footprint_rect["y_mm"] < plate["y_mm"] - 1e-6 or
-                        footprint_rect["x_mm"] + footprint_rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
-                        footprint_rect["y_mm"] + footprint_rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
-                    raise BuildingModelError(
-                        f"Vertical circulation '{route_id}' is not contained by the floor plate on {level['name']}."
-                    )
-                local_rooms = level["floor_plan"]["rooms"]
-                for room in local_rooms:
-                    global_room = {
-                        "x_mm": room["rect"]["x_mm"] + plate["x_mm"],
-                        "y_mm": room["rect"]["y_mm"] + plate["y_mm"],
-                        "width_mm": room["rect"]["width_mm"],
-                        "depth_mm": room["rect"]["depth_mm"],
-                    }
-                    if _overlap(footprint_rect, global_room):
-                        raise BuildingModelError(
-                            f"Vertical circulation '{route_id}' overlaps room '{room['name']}' on {level['name']}."
-                        )
-                local_opening = {
-                    "x_mm": opening_rect["x_mm"] - plate["x_mm"],
-                    "y_mm": opening_rect["y_mm"] - plate["y_mm"],
-                    "width_mm": opening_rect["width_mm"],
-                    "depth_mm": opening_rect["depth_mm"],
-                }
-                if (local_opening["x_mm"] < -1e-6 or local_opening["y_mm"] < -1e-6 or
-                        local_opening["x_mm"] + local_opening["width_mm"] > plate["width_mm"] + 1e-6 or
-                        local_opening["y_mm"] + local_opening["depth_mm"] > plate["depth_mm"] + 1e-6):
-                    raise BuildingModelError(
-                        f"Vertical opening for '{route_id}' must fall within the slab plate on {level['name']}."
-                    )
+        lower_level = levels[level_index[lower_id]]
+        upper_level = levels[level_index[upper_id]]
+        lower_plate = lower_level["floor_plate"]
+        if (footprint_rect["x_mm"] < lower_plate["x_mm"] - 1e-6 or
+                footprint_rect["y_mm"] < lower_plate["y_mm"] - 1e-6 or
+                footprint_rect["x_mm"] + footprint_rect["width_mm"] > lower_plate["x_mm"] + lower_plate["width_mm"] + 1e-6 or
+                footprint_rect["y_mm"] + footprint_rect["depth_mm"] > lower_plate["y_mm"] + lower_plate["depth_mm"] + 1e-6):
+            raise BuildingModelError(
+                f"Vertical circulation '{route_id}' is not contained by the lower floor plate on {lower_level['name']}."
+            )
+        # A stepped-back upper floor need not cover the entire lower stair
+        # flight. Only the actual slab opening at the upper landing must be
+        # inside the upper floor plate. This permits a smaller/offset upper
+        # storey while retaining a physically coordinated stair arrival.
+        upper_plate = upper_level["floor_plate"]
+        if (opening_rect["x_mm"] < upper_plate["x_mm"] - 1e-6 or
+                opening_rect["y_mm"] < upper_plate["y_mm"] - 1e-6 or
+                opening_rect["x_mm"] + opening_rect["width_mm"] > upper_plate["x_mm"] + upper_plate["width_mm"] + 1e-6 or
+                opening_rect["y_mm"] + opening_rect["depth_mm"] > upper_plate["y_mm"] + upper_plate["depth_mm"] + 1e-6):
+            raise BuildingModelError(
+                f"Vertical opening for '{route_id}' must fall within the upper floor slab plate on {upper_level['name']}."
+            )
+        lower_rooms = lower_level["floor_plan"]["rooms"]
+        for room in lower_rooms:
+            global_room = {
+                "x_mm": room["rect"]["x_mm"] + lower_plate["x_mm"],
+                "y_mm": room["rect"]["y_mm"] + lower_plate["y_mm"],
+                "width_mm": room["rect"]["width_mm"],
+                "depth_mm": room["rect"]["depth_mm"],
+            }
+            if _overlap(footprint_rect, global_room):
+                raise BuildingModelError(
+                    f"Vertical circulation '{route_id}' overlaps room '{room['name']}' on lower level {lower_level['name']}."
+                )
+        upper_rooms = upper_level["floor_plan"]["rooms"]
+        for room in upper_rooms:
+            global_room = {
+                "x_mm": room["rect"]["x_mm"] + upper_plate["x_mm"],
+                "y_mm": room["rect"]["y_mm"] + upper_plate["y_mm"],
+                "width_mm": room["rect"]["width_mm"],
+                "depth_mm": room["rect"]["depth_mm"],
+            }
+            if _overlap(opening_rect, global_room):
+                raise BuildingModelError(
+                    f"Vertical opening for '{route_id}' overlaps room '{room['name']}' on upper level {upper_level['name']}."
+                )
         pair = (lower_id, upper_id)
         if pair in connected_pairs:
             # Multiple stairs/lifts can serve one pair, but the route identity remains explicit.
@@ -323,7 +379,7 @@ def derive_massing_elevations(spec: Mapping[str, Any]) -> dict[str, Any]:
     model = validate_building_model(spec)
     width = model["building"]["footprint"]["width_mm"]
     depth = model["building"]["footprint"]["depth_mm"]
-    top_of_walls = model["levels"][-1]["elevation_mm"] + model["levels"][-1]["height_mm"]
+    top_of_walls = model["levels"][-1]["elevation_mm"] + model["levels"][-1]["floor_to_floor_height_mm"]
     total_height = top_of_walls + model["roof"]["height_mm"]
     datums = [
         {"level_id": level["id"], "name": level["name"], "elevation_mm": level["elevation_mm"]}
@@ -378,7 +434,9 @@ def derive_massing_elevations(spec: Mapping[str, Any]) -> dict[str, Any]:
                 "start_mm": start,
                 "end_mm": start + face_span,
                 "bottom_elevation_mm": level["elevation_mm"],
-                "top_elevation_mm": level["elevation_mm"] + level["height_mm"],
+                "top_elevation_mm": level["elevation_mm"] + level["floor_to_floor_height_mm"],
+                "clear_ceiling_height_mm": level["clear_ceiling_height_mm"],
+                "slab_thickness_mm": level["slab_thickness_mm"],
                 "setback_from_reference_edge_mm": start,
                 "floor_plate_rect_mm": dict(plate),
             })
