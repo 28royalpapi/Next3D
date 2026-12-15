@@ -13,7 +13,6 @@ import sys
 import traceback
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 report_path = Path(os.environ["NEXT3D_NEXTCAD_AI_OPERATIONS_REPORT"]).resolve()
 project_root = Path(os.environ["NEXT3D_HOME"]).resolve()
