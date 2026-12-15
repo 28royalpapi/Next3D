@@ -7,8 +7,8 @@
       0
     ],
     "max": [
-      36,
-      30
+      20,
+      36
     ]
   },
   "frontEdge": "south",
@@ -22,29 +22,29 @@
   "bands": [
     {
       "id": "private",
-      "targetWidth": 12
+      "targetWidth": 8.5
     },
     {
       "id": "center",
-      "targetWidth": 12
+      "targetWidth": 3
     },
     {
       "id": "public",
-      "targetWidth": 12
+      "targetWidth": 8.5
     }
   ],
   "depths": [
     {
       "id": "front",
-      "targetDepth": 8
+      "targetDepth": 6
     },
     {
       "id": "middle",
-      "targetDepth": 14
+      "targetDepth": 24
     },
     {
       "id": "rear",
-      "targetDepth": 8
+      "targetDepth": 6
     }
   ],
   "rooms": [
@@ -109,18 +109,17 @@
       "id": "hall",
       "type": "hall",
       "label": "Main Circulation Hall",
-      "minArea": 22,
-      "targetArea": 42,
-      "minWidth": 4,
-      "minHeight": 7.5,
-      "maxWidth": 7,
-      "maxHeight": 12,
+      "minArea": 50,
+      "targetArea": 72,
+      "minWidth": 2.8,
+      "minHeight": 20,
+      "maxWidth": 3.2,
+      "maxHeight": 26,
       "mustTouchExterior": false,
       "preferredBands": [
         "center"
       ],
       "preferredDepths": [
-        "front",
         "middle"
       ],
       "adjacentTo": [
@@ -128,7 +127,14 @@
         "central_stairwell",
         "living",
         "dining",
-        "kitchen"
+        "kitchen",
+        "master_bedroom",
+        "bedroom_2",
+        "bedroom_3",
+        "bedroom_4",
+        "bedroom_5",
+        "bathroom_1",
+        "bathroom_2"
       ],
       "isCirculation": true
     },
@@ -220,12 +226,12 @@
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 8,
+      "maxWidth": 8.5,
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private",
-        "center"
+        "public"
       ],
       "preferredDepths": [
         "front",
@@ -247,12 +253,12 @@
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 8,
+      "maxWidth": 8.5,
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private",
-        "center"
+        "public"
       ],
       "preferredDepths": [
         "front",
@@ -274,12 +280,12 @@
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 8,
+      "maxWidth": 8.5,
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private",
-        "center"
+        "public"
       ],
       "preferredDepths": [
         "front",
@@ -301,12 +307,12 @@
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 8,
+      "maxWidth": 8.5,
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private",
-        "center"
+        "public"
       ],
       "preferredDepths": [
         "front",
@@ -328,12 +334,12 @@
       "targetArea": 14,
       "minWidth": 3,
       "minHeight": 3.3,
-      "maxWidth": 8,
+      "maxWidth": 8.5,
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
         "private",
-        "center"
+        "public"
       ],
       "preferredDepths": [
         "front",
