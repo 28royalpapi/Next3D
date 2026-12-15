@@ -1,7 +1,8 @@
-"""Conversation-state helpers for collecting a usable building-design brief.
+"""Structured, conditional interview state for architectural/CAD/BIM design briefs.
 
-The language model handles phrasing and context. These deterministic rules keep the
-workspace from drawing a scaled plan before its essential inputs are known.
+The LLM extracts the user's answers and handles natural-language conversation.
+These deterministic rules decide which information is still missing and prevent
+a design from being called complete before a usable brief exists.
 """
 from __future__ import annotations
 
@@ -9,50 +10,225 @@ from copy import deepcopy
 from typing import Any, Mapping
 
 
-QUESTION_ORDER = (
-    ("building_type", "What type of building is this floor plan for: a house, an apartment, an office, a shop, or another building?"),
-    ("building_form", "Should it be a bungalow, a duplex, or another multi-storey form?"),
-    ("storeys", "How many storeys should the building have?"),
-    ("room_program", "How many bedrooms, bathrooms/toilets and other rooms should it contain? Please name any special rooms too."),
-    ("scale_mode", "Should I make this to actual site/building dimensions, or create a clearly marked schematic layout?"),
-)
+ALLOWED_BRIEF_FIELDS = {
+    "building_type", "building_form", "storeys",
+    "residential_unit_count", "residential_unit_mix",
+    "commercial_office_count", "commercial_office_size_mode",
+    "commercial_office_sizes_m2", "additional_spaces",
+    "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+    "vertical_circulation", "roof_type", "services_requested",
+    "jurisdiction", "road_edge", "north_rotation_degrees",
+    "preferred_layout", "room_program",
+}
 
 OPTIONAL_PROMPTS = {
-    "site_dimensions_mm": "What are the plot or overall building dimensions in millimetres (width × depth)?",
     "road_edge": "Which side of the plot faces the access road: north, south, east or west?",
-    "north_rotation_degrees": "What is the north direction relative to the drawing's positive Y axis, in degrees?",
-    "jurisdiction": "Which country, state or local authority should later planning checks refer to?",
-    "preferred_layout": "Do you prefer an open-plan living/dining area or separate rooms?",
+    "north_rotation_degrees": "What is north's rotation relative to the drawing's positive Y axis, in degrees?",
+    "preferred_layout": "Do you prefer an open-plan arrangement or separate rooms?",
 }
 
 
-def merge_confirmed_answers(current: Mapping[str, Any] | None, updates: Mapping[str, Any]) -> dict[str, Any]:
-    """Merge model-extracted answers without discarding previously confirmed user input."""
+def _missing(value: Any) -> bool:
+    return value is None or value == "" or value == []
+
+
+def _valid_dimensions(value: Any) -> bool:
+    if not isinstance(value, Mapping):
+        return False
+    try:
+        width = float(value.get("width_mm", 0))
+        depth = float(value.get("depth_mm", 0))
+    except (TypeError, ValueError):
+        return False
+    return width > 0 and depth > 0
+
+
+def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
+    mix = brief.get("residential_unit_mix")
+    count = brief.get("residential_unit_count")
+    if not isinstance(mix, list) or not mix or not isinstance(count, int):
+        return False
+    total = 0
+    for item in mix:
+        if not isinstance(item, Mapping):
+            return False
+        try:
+            quantity = int(item["quantity"])
+            bedrooms = int(item["bedrooms"])
+            bathrooms = int(item["bathrooms"])
+            toilets = int(item["separate_toilets"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if quantity < 1 or min(bedrooms, bathrooms, toilets) < 0:
+            return False
+        total += quantity
+    return total == count
+
+
+def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
+    if _missing(brief.get("residential_unit_count")):
+        return {"field": "residential_unit_count",
+                "question": "How many separate homes or apartments should this floor contain?"}
+    if not _unit_mix_valid(brief):
+        return {"field": "residential_unit_mix",
+                "question": (
+                    "Describe the mix of those homes. For each type, tell me how many units, "
+                    "bedrooms per unit, bathrooms per unit and separate guest toilets per unit. "
+                    "For example: three 2-bedroom units, each with 2 bathrooms and 1 separate WC."
+                )}
+    return None
+
+
+def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
+    count = brief.get("commercial_office_count")
+    if _missing(count) or not isinstance(count, int) or count < 1:
+        return {"field": "commercial_office_count",
+                "question": "How many offices should the commercial floor contain?"}
+    mode = str(brief.get("commercial_office_size_mode", "")).casefold()
+    if mode not in {"equal", "individual"}:
+        return {"field": "commercial_office_size_mode",
+                "question": "Should all offices be the same size, or should each office have its own specified size?"}
+    if mode == "individual":
+        sizes = brief.get("commercial_office_sizes_m2")
+        if not isinstance(sizes, list) or len(sizes) != count:
+            return {"field": "commercial_office_sizes_m2",
+                    "question": f"Give the area in square metres for each of the {count} offices, in order."}
+        try:
+            if any(float(size) <= 0 for size in sizes):
+                raise ValueError
+        except (TypeError, ValueError):
+            return {"field": "commercial_office_sizes_m2",
+                    "question": "Each office size must be a positive area in square metres. Please list the sizes again."}
+    return None
+
+
+def merge_confirmed_answers(
+    current: Mapping[str, Any] | None,
+    updates: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Merge model-extracted answers without discarding confirmed user input."""
     result = deepcopy(dict(current or {}))
     for key, value in updates.items():
-        if key in {"building_type", "building_form", "storeys", "room_program", "scale_mode",
-                   "site_dimensions_mm", "road_edge", "north_rotation_degrees",
-                   "jurisdiction", "preferred_layout"} and value is not None:
+        if key in ALLOWED_BRIEF_FIELDS and value is not None:
             result[key] = deepcopy(value)
     return result
 
 
 def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
-    """Return one question only; optional context is never turned into a blocker."""
-    for key, question in QUESTION_ORDER:
-        value = brief.get(key)
-        if value is None or value == "" or value == []:
+    """Return one conditional interview question, never a generic all-fields questionnaire."""
+    for key, question in (
+        ("building_type", "Is this a residential, commercial, industrial, mixed-use or another type of building?"),
+        ("building_form", "What form should it take: detached house, apartment block, office block, shop, warehouse or another form?"),
+        ("storeys", "How many storeys should the building have?"),
+    ):
+        if _missing(brief.get(key)):
             return {"field": key, "question": question}
+
+    building_type = str(brief.get("building_type", "")).casefold()
+    if building_type in {"residential", "mixed_use"}:
+        question = _residential_questions(brief)
+        if question:
+            return question
+    if building_type in {"commercial", "mixed_use"}:
+        question = _commercial_questions(brief)
+        if question:
+            return question
+    if building_type in {"industrial", "other"} and _missing(brief.get("room_program")):
+        return {"field": "room_program",
+                "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
+
+    if _missing(brief.get("scale_mode")):
+        return {"field": "scale_mode",
+                "question": "Should I design to actual plot/building dimensions, or prepare a clearly marked schematic proposal?"}
 
     mode = str(brief.get("scale_mode", "")).casefold()
     if mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
-        dims = brief.get("site_dimensions_mm")
-        if not isinstance(dims, Mapping) or not dims.get("width_mm") or not dims.get("depth_mm"):
-            return {
-                "field": "site_dimensions_mm",
-                "question": "What are the actual plot or building dimensions (width × depth)? I need them to make a scaled layout."
-            }
+        if not _valid_dimensions(brief.get("plot_dimensions_mm")):
+            return {"field": "plot_dimensions_mm",
+                    "question": "What is the land/plot size in millimetres (width × depth)? Please give the actual site dimensions."}
+        if not _valid_dimensions(brief.get("site_dimensions_mm")):
+            return {"field": "site_dimensions_mm",
+                    "question": "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable."}
+
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        storeys = 1
+    if storeys > 1:
+        vertical = brief.get("vertical_circulation")
+        if not isinstance(vertical, Mapping) or not (
+            vertical.get("stairs") is True or vertical.get("elevator") is True
+        ):
+            return {"field": "vertical_circulation",
+                    "question": "How should people move between floors: staircase, lift, or both? If there is a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it be placed?"}
+        if vertical.get("stairs") is True and _missing(vertical.get("stair_type")):
+            return {"field": "vertical_circulation",
+                    "question": "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral? Where should it sit in the plan?"}
+
+    if _missing(brief.get("roof_type")):
+        return {"field": "roof_type",
+                "question": "What roof form do you want: flat, gable, hip, shed, mansard or another type?"}
+
+    if _missing(brief.get("services_requested")):
+        return {"field": "services_requested",
+                "question": "Which drawing packages should follow this layout: architectural only, or also structural, electrical, mechanical and plumbing? You can request any combination."}
+
+    services = brief.get("services_requested")
+    engineering_services = {"structural", "electrical", "mechanical", "plumbing"}
+    if isinstance(services, list) and engineering_services.intersection(
+        str(item).casefold() for item in services
+    ) and _missing(brief.get("jurisdiction")):
+        return {"field": "jurisdiction",
+                "question": "Which country/state and building-code jurisdiction should govern the engineering and building-services design?"}
+
     return None
+
+
+def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Expand unit/office quantities into unique room names for a later solver."""
+    schedule: list[dict[str, Any]] = []
+    unit_number = 0
+    mix = brief.get("residential_unit_mix", [])
+    if isinstance(mix, list):
+        for item in mix:
+            if not isinstance(item, Mapping):
+                continue
+            for _ in range(int(item.get("quantity", 0))):
+                unit_number += 1
+                label = str(item.get("unit_label") or f"Apartment {unit_number}")
+                for index in range(int(item.get("bedrooms", 0))):
+                    schedule.append({"id": f"unit-{unit_number}-bedroom-{index+1}",
+                                     "name": f"{label} — Bedroom {index+1}", "unit": unit_number})
+                for index in range(int(item.get("bathrooms", 0))):
+                    schedule.append({"id": f"unit-{unit_number}-bathroom-{index+1}",
+                                     "name": f"{label} — Bathroom {index+1}", "unit": unit_number})
+                for index in range(int(item.get("separate_toilets", 0))):
+                    schedule.append({"id": f"unit-{unit_number}-wc-{index+1}",
+                                     "name": f"{label} — Guest WC {index+1}", "unit": unit_number})
+                for index in range(int(item.get("living_areas", 1))):
+                    schedule.append({"id": f"unit-{unit_number}-living-{index+1}",
+                                     "name": f"{label} — Living Area {index+1}", "unit": unit_number})
+                for index in range(int(item.get("kitchens", 1))):
+                    schedule.append({"id": f"unit-{unit_number}-kitchen-{index+1}",
+                                     "name": f"{label} — Kitchen {index+1}", "unit": unit_number})
+
+    office_count = brief.get("commercial_office_count", 0)
+    if isinstance(office_count, int):
+        sizes = brief.get("commercial_office_sizes_m2", [])
+        for index in range(office_count):
+            row: dict[str, Any] = {"id": f"office-{index+1}", "name": f"Office {index+1}"}
+            if isinstance(sizes, list) and len(sizes) == office_count:
+                row["area_m2"] = float(sizes[index])
+            schedule.append(row)
+
+    additional = brief.get("additional_spaces", [])
+    if isinstance(additional, list):
+        for index, name in enumerate(additional):
+            clean = str(name).strip()
+            if clean:
+                schedule.append({"id": f"additional-{index+1}", "name": clean})
+
+    return schedule
 
 
 def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
@@ -62,6 +238,7 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
         "next_question": question,
         "confirmed_fields": sorted(key for key, value in brief.items() if value not in (None, "", [])),
         "optional_fields": sorted(OPTIONAL_PROMPTS),
+        "expected_space_count": len(expected_room_schedule(brief)),
         "allow_proposed_dimensions": bool(brief.get("allow_proposed_dimensions", False)),
     }
 
