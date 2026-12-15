@@ -60,6 +60,15 @@ class NextAIProviderTests(unittest.TestCase):
         sent = json.loads(opener.request.data.decode("utf-8"))
         self.assertEqual(sent["reasoning_effort"], "none")
 
+    def test_windows_shared_designer_client_disables_reasoning_and_diagnoses_empty_content(self):
+        source = (
+            ROOT / "adapters" / "dotnet-workspace" / "NextAI.DotNetWorkspace"
+            / "NextAIDesignerControl.cs"
+        ).read_text(encoding="utf-8")
+        self.assertIn('reasoning_effort = "none"', source)
+        self.assertIn("reasoning_content_chars", source)
+        self.assertIn("completion_tokens", source)
+
     def test_empty_final_content_reports_reasoning_budget_without_exposing_reasoning(self):
         secret_reasoning = "private model reasoning must not be used as a CAD plan"
         opener = FakeOpener({
