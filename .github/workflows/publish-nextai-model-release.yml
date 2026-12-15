@@ -35,7 +35,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Standalone-Windows
-          run-id: 49509247630
+          run-id: 49515256920
           github-token: ${{ github.token }}
           path: release-windows
 
@@ -155,6 +155,12 @@ jobs:
               "runtime/NextAI/bin/llama-server.exe",
               "Install-NextAI-Connectors.ps1",
               "CONNECTORS-README.txt",
+              "connectors/source/adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj",
+              "connectors/source/adapters/autocad-legacy/LegacyAutoCADExtension.cs",
+              "connectors/source/adapters/revit-legacy/NextAI.Revit.Legacy.csproj",
+              "connectors/source/adapters/revit-legacy/LegacyRevitExtension.cs",
+              "connectors/source/adapters/freecad/NextAIWorkbench/InitGui.py",
+              "connectors/source/adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs",
           ]
           missing = [name for name in required if not (root / name).is_file()]
           if missing:
