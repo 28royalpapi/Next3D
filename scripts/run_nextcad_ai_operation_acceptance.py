@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run model-generated primitive CAD acceptance tests in the real FreeCAD GUI."""
+"""Run model-generated native CAD acceptance in FreeCADCmd without opening the GUI."""
 from __future__ import annotations
 
 import argparse
@@ -35,7 +35,7 @@ def stop_started_runtime(runtime_dir: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--executable", required=True)
+    parser.add_argument("--executable", required=True, help="Path to FreeCADCmd.exe; GUI executables are rejected.")
     parser.add_argument("--output", type=Path,
                         default=ROOT / "artifacts" / "nextai-freecad-native-operation-acceptance.json")
     parser.add_argument("--timeout-seconds", type=int, default=1800)
@@ -49,7 +49,12 @@ def main() -> int:
     if not executable.is_absolute():
         executable = (Path.cwd() / executable).resolve()
     if not executable.is_file():
-        raise FileNotFoundError(f"FreeCAD executable not found: {executable}")
+        raise FileNotFoundError(f"FreeCAD command-line executable not found: {executable}")
+    if "freecadcmd" not in executable.name.casefold():
+        raise ValueError(
+            "This controlled acceptance only permits FreeCADCmd (headless native document engine). "
+            "The GUI executable is intentionally rejected to avoid reopening the unstable GUI test path."
+        )
 
     runtime_dir = args.runtime_dir.expanduser().resolve()
     manifest_path = runtime_dir / "nextai-model-manifest.json"
@@ -88,6 +93,7 @@ def main() -> int:
     env["NEXTAI_N_GPU_LAYERS"] = "0"
     env["NEXTAI_REQUEST_TIMEOUT_SECONDS"] = "900"
     env["NEXTAI_MAX_RESPONSE_TOKENS"] = "2048"
+    env["QT_QPA_PLATFORM"] = "offscreen"
     env["NEXT3D_HOME"] = str(ROOT)
     env["NEXT3D_NEXTCAD_AI_MODULE_PATH"] = str(
         ROOT / "upstream" / "FreeCAD" / "src" / "Mod" / "NextAI"
