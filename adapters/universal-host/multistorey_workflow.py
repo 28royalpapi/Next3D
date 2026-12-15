@@ -30,6 +30,7 @@ def create_upper_floor_seed(
     remove_room_ids: list[str] | None = None,
     add_rooms: list[Mapping[str, Any]] | None = None,
     upper_floor_envelope: Mapping[str, Any] | None = None,
+    upper_floor_floor_plate: Mapping[str, Any] | None = None,
     upper_floor_voids: list[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Duplicate an approved plan while reserving the same stairwell opening.
@@ -99,6 +100,26 @@ def create_upper_floor_seed(
         raise MultiStoreyWorkflowError("Upper floor must contain at least one room apart from the stairwell.")
 
     envelope = deepcopy(base["envelope"])
+    floor_plate = {"x_mm": 0.0, "y_mm": 0.0,
+                   "width_mm": float(envelope["width_mm"]),
+                   "depth_mm": float(envelope["depth_mm"])}
+    if upper_floor_floor_plate is not None:
+        try:
+            floor_plate = {
+                "x_mm": float(upper_floor_floor_plate.get("x_mm", 0)),
+                "y_mm": float(upper_floor_floor_plate.get("y_mm", 0)),
+                "width_mm": float(upper_floor_floor_plate["width_mm"]),
+                "depth_mm": float(upper_floor_floor_plate["depth_mm"]),
+            }
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MultiStoreyWorkflowError(
+                "upper_floor_floor_plate must provide numeric x_mm, y_mm, width_mm and depth_mm."
+            ) from exc
+        if any(value != value or value in (float("inf"), float("-inf")) for value in floor_plate.values()):
+            raise MultiStoreyWorkflowError("Upper-floor floor-plate dimensions must be finite.")
+        if floor_plate["x_mm"] < 0 or floor_plate["y_mm"] < 0 or floor_plate["width_mm"] <= 0 or floor_plate["depth_mm"] <= 0:
+            raise MultiStoreyWorkflowError("Upper-floor floor plate needs non-negative offsets and positive dimensions.")
+        envelope = {"width_mm": floor_plate["width_mm"], "depth_mm": floor_plate["depth_mm"]}
     if upper_floor_envelope is not None:
         try:
             envelope = {
@@ -112,6 +133,16 @@ def create_upper_floor_seed(
         if envelope["width_mm"] <= 0 or envelope["depth_mm"] <= 0:
             raise MultiStoreyWorkflowError("Upper-floor envelope dimensions must be positive.")
         sr = stair_rect
+        if upper_floor_floor_plate is not None:
+            # Keep the stair opening aligned in world coordinates while the
+            # upper floor uses its own local origin and may be shifted/set back.
+            sr = deepcopy(stair_rect)
+            sr["x_mm"] -= floor_plate["x_mm"]
+            sr["y_mm"] -= floor_plate["y_mm"]
+            if sr["x_mm"] < -1e-6 or sr["y_mm"] < -1e-6:
+                raise MultiStoreyWorkflowError(
+                    "The shifted upper-floor plate does not contain the ground-floor stair opening; provide a coordinated stair transition."
+                )
         if (sr["x_mm"] + sr["width_mm"] > envelope["width_mm"] + 1e-6 or
                 sr["y_mm"] + sr["depth_mm"] > envelope["depth_mm"] + 1e-6):
             raise MultiStoreyWorkflowError(
@@ -183,6 +214,7 @@ def create_upper_floor_seed(
 
     candidate = {
         "schema_version": base["schema_version"],
+        "floor_plate": floor_plate,
         "units": "mm",
         "building_name": base.get("building_name", "NextAI Building"),
         "building_type": base.get("building_type", "residential"),
@@ -206,7 +238,8 @@ def create_upper_floor_seed(
             "source": "approved_ground_floor",
             "strategy": strategy,
             "room_geometry_copied": strategy != "independent_layout",
-            "upper_floor_envelope_independent": upper_floor_envelope is not None,
+            "upper_floor_envelope_independent": upper_floor_envelope is not None or upper_floor_floor_plate is not None,
+        "upper_floor_plate_offset_independent": upper_floor_floor_plate is not None,
         },
         "approval_required": True,
         "dimension_status": "proposed_until_upper_floor_approval",
@@ -221,6 +254,7 @@ def create_upper_floor_seed(
     validated.update({
         "circulation": candidate["circulation"],
         "derived_from": candidate["derived_from"],
+        "floor_plate": candidate["floor_plate"],
         "approval_required": True,
         "dimension_status": candidate["dimension_status"],
         "storey_name": upper_floor_name,
