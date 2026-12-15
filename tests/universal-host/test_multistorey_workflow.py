@@ -169,5 +169,42 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
             )
 
 
+
+    def test_supports_shifted_setback_upper_floor_and_realigns_stair_in_local_coordinates(self):
+        result = create_upper_floor_seed(
+            self.ground_plan(),
+            ground_floor_approved=True,
+            upper_floor_id="first-shifted",
+            upper_floor_name="First Floor",
+            strategy="independent_layout",
+            add_rooms=[
+                {"id": "upper-lounge", "name": "Upper Lounge",
+                 "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 5000, "depth_mm": 4000}},
+                {"id": "upper-bedroom", "name": "Upper Bedroom",
+                 "rect": {"x_mm": 5000, "y_mm": 5000, "width_mm": 3000, "depth_mm": 4000}},
+            ],
+            upper_floor_floor_plate={
+                "x_mm": 1000, "y_mm": 0, "width_mm": 11000, "depth_mm": 15000,
+            },
+        )
+        self.assertEqual(result["floor_plate"]["x_mm"], 1000)
+        self.assertEqual(result["floor_plate"]["width_mm"], 11000)
+        self.assertEqual(result["circulation"]["footprint"]["x_mm"], 8000)
+        self.assertTrue(result["circulation"]["must_align_with_ground_floor"])
+
+    def test_rejects_shifted_upper_plate_that_cannot_contain_the_stair_opening(self):
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "shifted upper-floor plate"):
+            create_upper_floor_seed(
+                self.ground_plan(),
+                ground_floor_approved=True,
+                upper_floor_id="first-too-far",
+                strategy="independent_layout",
+                add_rooms=[{"id": "upper-room", "name": "Upper Room",
+                            "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}}],
+                upper_floor_floor_plate={
+                    "x_mm": 3000, "y_mm": 0, "width_mm": 8000, "depth_mm": 12000,
+                },
+            )
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
