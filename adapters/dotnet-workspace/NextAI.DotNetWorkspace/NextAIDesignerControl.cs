@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Globalization;
+using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -587,10 +589,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return new AgentTurn(message, null, "");
 
         string normalised = NormalizeGridRoomCoordinates(floorPlan);
-        using JsonDocument normalisedDocument = JsonDocument.Parse(normalised);
+        string solverOutput = RunPlanScriptBridge(normalised);
+        using JsonDocument normalisedDocument = JsonDocument.Parse(solverOutput);
         ValidateFloorPlan(normalisedDocument.RootElement);
         string summary = SummariseFloorPlan(normalisedDocument.RootElement);
-        return new AgentTurn(message, normalised, summary);
+        return new AgentTurn(message, solverOutput, summary);
     }
 
     private bool HasValidGridDefinition()
@@ -744,6 +747,112 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             }
         }
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    private string RunPlanScriptBridge(string floorPlanJson)
+    {
+        string root = LocatePlanScriptRoot();
+        string bridgePath = Path.Combine(root, "adapters", "universal-host", "planscript_bridge.mjs");
+        string nodePath = Environment.GetEnvironmentVariable("NEXTAI_NODE_PATH");
+        if (string.IsNullOrWhiteSpace(nodePath))
+            nodePath = Environment.OSVersion.Platform == PlatformID.Win32NT ? "node.exe" : "node";
+
+        var options = new Dictionary<string, object?>
+        {
+            ["variants"] = 128,
+            ["layout_mode"] = GetText("floor_layout_mode"),
+            ["building_name"] = GetText("building_name"),
+            ["building_type"] = GetText("building_type"),
+            ["storey_name"] = "Ground Floor",
+        };
+        string optionsJson = JsonSerializer.Serialize(options);
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = nodePath,
+            Arguments = QuoteProcessArgument(bridgePath) + " " + QuoteProcessArgument(optionsJson),
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        using var process = new Process { StartInfo = startInfo };
+        try
+        {
+            if (!process.Start())
+                throw new InvalidOperationException("The local PlanScript process did not start.");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
+        {
+            throw new InvalidOperationException(
+                "The local PlanScript solver is required before a floor plan can be approved. " +
+                "Install the bundled Node runtime or set NEXTAI_NODE_PATH, and set NEXTAI_ROOT to the Next3D runtime folder. " +
+                "No native CAD/BIM changes were made. " + ex.Message, ex);
+        }
+
+        Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+        process.StandardInput.Write(floorPlanJson);
+        process.StandardInput.Close();
+        if (!process.WaitForExit(180000))
+        {
+            try { process.Kill(); } catch { /* process may already have exited */ }
+            throw new TimeoutException("The local PlanScript solver exceeded its 180-second design limit. No native changes were made.");
+        }
+        Task.WaitAll(new Task[] { stdoutTask, stderrTask }, 30000);
+        string stdout = stdoutTask.Result;
+        string stderr = stderrTask.Result;
+        if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+        {
+            string detail = string.IsNullOrWhiteSpace(stderr) ? "No solver diagnostic was returned." : stderr.Trim();
+            throw new InvalidOperationException(
+                "PlanScript could not produce a validated, fully reachable room layout. " +
+                "The proposal has not been sent to the CAD/BIM host. " + detail);
+        }
+
+        JsonObject solved = JsonNode.Parse(stdout) as JsonObject
+            ?? throw new InvalidOperationException("PlanScript returned an invalid JSON floor-plan result.");
+        int solverOpeningCandidates = solved["openings"] is JsonArray openingArray ? openingArray.Count : 0;
+        solved.Remove("openings");
+        solved["solver_opening_candidate_count"] = solverOpeningCandidates;
+        solved["native_openings_status"] = "not_created_by_current_shared_host_builder";
+        if (solved["solver_access"] is JsonObject access)
+            access["native_doors_created"] = false;
+        return solved.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    private static string LocatePlanScriptRoot()
+    {
+        var candidates = new List<string>();
+        string? configured = Environment.GetEnvironmentVariable("NEXTAI_ROOT");
+        if (!string.IsNullOrWhiteSpace(configured))
+            candidates.Add(Path.GetFullPath(configured));
+
+        DirectoryInfo? current = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+        for (int depth = 0; current != null && depth < 9; depth++, current = current.Parent)
+            candidates.Add(current.FullName);
+        current = new DirectoryInfo(Directory.GetCurrentDirectory());
+        for (int depth = 0; current != null && depth < 6; depth++, current = current.Parent)
+            candidates.Add(current.FullName);
+
+        foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string bridge = Path.Combine(candidate, "adapters", "universal-host", "planscript_bridge.mjs");
+            string solver = Path.Combine(candidate, "research", "vendor", "planscript", "dist", "index.js");
+            if (File.Exists(bridge) && File.Exists(solver))
+                return candidate;
+        }
+        throw new DirectoryNotFoundException(
+            "The local PlanScript bundle was not found. Set NEXTAI_ROOT to a runtime folder containing " +
+            "adapters/universal-host/planscript_bridge.mjs and research/vendor/planscript/dist/index.js. " +
+            "The floor plan was not submitted to the native host.");
+    }
+
+    private static string QuoteProcessArgument(string value)
+    {
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
     }
 
     private static Dictionary<string, double> ReadGridAxisMap(JsonObject grid, string key, double limit)
