@@ -1,0 +1,9 @@
+[package]
+name = "nextai-building-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+newera-core = { path = "../../research/vendor/3d-new-era-ai/crates/newera-core" }
+serde_json = "1.0"
