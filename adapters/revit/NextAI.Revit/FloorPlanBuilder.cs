@@ -185,8 +185,8 @@ public static class FloorPlanBuilder
             throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be 1,500–100,000 mm.");
         if (spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000 || spec.WallHeightMm < 2_000 || spec.WallHeightMm > 10_000)
             throw new ArgumentOutOfRangeException(nameof(spec), "Wall dimensions are outside the allowed ranges.");
-        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 40)
-            throw new ArgumentException("The plan must contain 1–40 rooms.");
+        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 100)
+            throw new ArgumentException("The plan must contain 1–100 rooms.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < spec.Rooms.Count; i++)
         {
