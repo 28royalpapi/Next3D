@@ -1,24 +1,208 @@
 #!/usr/bin/env node
 /**
- * Apply the small, documented NextAI compatibility patch to the pinned
- * upstream PlanScript source. A foyer is an entry room, not proof that a
- * complete corridor network already exists.
+ * Apply narrow, reproducible NextAI improvements to the pinned MIT PlanScript
+ * solver. The patch keeps strict reachability enabled and makes solver variants
+ * materially different instead of repeating the same greedy placement.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const target = path.join(root, "research/vendor/planscript/src/solver/index.ts");
-const before = "const hasCirculationRooms = normalized.rooms.some(r => \n        r.isCirculation || ['hall', 'corridor', 'foyer'].includes(r.type)\n      );";
-const after = "const hasCirculationRooms = normalized.rooms.some(r => \n        r.isCirculation || ['hall', 'corridor'].includes(r.type)\n      );";
-if (!fs.existsSync(target)) throw new Error("Pinned PlanScript solver source is missing: " + target);
-const source = fs.readFileSync(target, "utf8");
-if (source.includes(after)) {
-  console.log("NEXTAI_PLANSCRIPT_PATCH=ALREADY_APPLIED");
-} else {
+const sourceRoot = path.join(root, "research/vendor/planscript/src/solver");
+
+function replaceOnce(file, before, after, label) {
+  const source = fs.readFileSync(file, "utf8");
+  if (source.includes(after)) {
+    console.log("NEXTAI_PLANSCRIPT_PATCH=" + label + ":ALREADY_APPLIED");
+    return;
+  }
   const count = source.split(before).length - 1;
-  if (count !== 1) throw new Error("Expected exactly one foyer corridor-gate source match; found " + count);
-  fs.writeFileSync(target, source.replace(before, after), "utf8");
-  console.log("NEXTAI_PLANSCRIPT_PATCH=APPLIED");
+  if (count !== 1) {
+    throw new Error(label + ": expected exactly one source match, found " + count);
+  }
+  fs.writeFileSync(file, source.replace(before, after), "utf8");
+  console.log("NEXTAI_PLANSCRIPT_PATCH=" + label + ":APPLIED");
 }
+
+for (const relative of ["index.ts", "layout/placer.ts"]) {
+  const target = path.join(sourceRoot, relative);
+  if (!fs.existsSync(target)) throw new Error("Pinned PlanScript source is missing: " + target);
+}
+
+const placer = path.join(sourceRoot, "layout/placer.ts");
+replaceOnce(
+  placer,
+  `  /** Max candidates to evaluate per room */
+  maxCandidatesPerRoom?: number;
+`,
+  `  /** Max candidates to evaluate per room */
+  maxCandidatesPerRoom?: number;
+  /** Deterministic candidate offset used to create distinct solver variants */
+  candidateOffset?: number;
+`,
+  "CANDIDATE_OFFSET_OPTION"
+);
+replaceOnce(
+  placer,
+  `  const { maxCandidatesPerRoom = 15 } = options;
+`,
+  `  const { maxCandidatesPerRoom = 15, candidateOffset = 0 } = options;
+`,
+  "CANDIDATE_OFFSET_READ"
+);
+replaceOnce(
+  placer,
+  `      // Place best candidate
+      const best = candidates[0];
+      placeRoom(state, room, best, frame);
+`,
+  `      // Select a deterministic alternate candidate for this solver variant.
+      // All candidates still pass the same hard geometric checks and score ordering.
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset)) % candidates.length;
+      const selected = candidates[selectedIndex];
+      placeRoom(state, room, selected, frame);
+`,
+  "DISTINCT_VARIANT_PLACEMENT"
+);
+
+const solver = path.join(sourceRoot, "index.ts");
+replaceOnce(
+  solver,
+  `    let bestState: PlanState | null = null;
+    let bestScore: ScoreBreakdown | null = null;
+
+    for (let v = 0; v < variants; v++) {
+      // Place rooms
+      const state = placeRooms(normalized, frame, options.placer);
+`,
+  `    let bestState: PlanState | null = null;
+    let bestScore: ScoreBreakdown | null = null;
+    let lastReachabilityError: string | null = null;
+    let lastReachabilityState: PlanState | null = null;
+
+    for (let v = 0; v < variants; v++) {
+      // Each variant explores a different deterministic candidate rank.
+      const state = placeRooms(normalized, frame, {
+        ...options.placer,
+        candidateOffset: v,
+      });
+`,
+  "VARIANT_SEARCH"
+);
+
+replaceOnce(
+  solver,
+  `      // Generate corridor if needed and enabled
+      // Skip if intent already has circulation rooms defined
+      const hasCirculationRooms = normalized.rooms.some(r => 
+        r.isCirculation || ['hall', 'corridor', 'foyer'].includes(r.type)
+      );
+      
+      if (enableCorridor && !hasCirculationRooms) {
+        const corridor = generateCorridor(state, normalized, frame);
+        if (corridor && validateCorridor(corridor, state, normalized)) {
+          // Add corridor as a room
+          const corridorRoom: PlacedRoom = {
+            id: 'corridor',
+            rect: corridor.rect ?? {
+              x1: Math.min(...corridor.polygon.map(p => p.x)),
+              y1: Math.min(...corridor.polygon.map(p => p.y)),
+              x2: Math.max(...corridor.polygon.map(p => p.x)),
+              y2: Math.max(...corridor.polygon.map(p => p.y)),
+            },
+            label: 'Hallway',
+            type: 'hall',
+          };
+          state.placed.set('corridor', corridorRoom);
+          state.corridorPolygon = corridor.polygon;
+
+          if (debug) {
+            console.log(`Variant ${v + 1}: Generated corridor with ${corridor.segments.length} segment(s)`);
+          }
+        }
+      } else if (debug && hasCirculationRooms) {
+        console.log(`Variant ${v + 1}: Skipping auto-corridor (intent has circulation rooms)`);
+      }
+
+      // Note: Reachability is validated after door placement
+
+      // Score
+`,
+  `      // Corridor generation itself checks whether geometric room groups are
+      // disconnected. Try it even when a foyer/hall already exists; one
+      // circulation room does not prove that every room group is connected.
+      if (enableCorridor) {
+        const corridor = generateCorridor(state, normalized, frame);
+        if (corridor && validateCorridor(corridor, state, normalized)) {
+          const corridorRoom: PlacedRoom = {
+            id: 'corridor',
+            rect: corridor.rect ?? {
+              x1: Math.min(...corridor.polygon.map(p => p.x)),
+              y1: Math.min(...corridor.polygon.map(p => p.y)),
+              x2: Math.max(...corridor.polygon.map(p => p.x)),
+              y2: Math.max(...corridor.polygon.map(p => p.y)),
+            },
+            label: 'Hallway',
+            type: 'hall',
+          };
+          state.placed.set('corridor', corridorRoom);
+          state.corridorPolygon = corridor.polygon;
+          if (debug) {
+            console.log(`Variant ${v + 1}: Generated corridor with ${corridor.segments.length} segment(s)`);
+          }
+        }
+      }
+
+      // Place openings for this candidate before selecting it. A candidate
+      // with unreachable rooms is not eligible to become the winning layout.
+      resetOpeningCounter();
+      placeOpenings(state, normalized, frame);
+      const reachabilityError = validateReachability(normalized, state);
+      if (reachabilityError && normalized.hard.allRoomsReachable !== false) {
+        lastReachabilityError = reachabilityError;
+        lastReachabilityState = state;
+        if (debug) {
+          console.log(`Variant ${v + 1}: rejected by reachability: ${reachabilityError}`);
+        }
+        continue;
+      }
+
+      // Score
+`,
+  "CONNECTIVITY_GATED_VARIANTS"
+);
+
+replaceOnce(
+  solver,
+  `    if (!bestState) {
+      // Build a helpful error message from failure reasons
+`,
+  `    if (!bestState && lastReachabilityError) {
+      return {
+        success: false,
+        error: 'No candidate layout satisfied the all-rooms-reachable requirement',
+        partialState: lastReachabilityState ?? undefined,
+        violations: [lastReachabilityError],
+        inspectTrace: trace ?? undefined,
+      };
+    }
+
+    if (!bestState) {
+      // Build a helpful error message from failure reasons
+`,
+  "REACHABILITY_FAILURE_RECEIPT"
+);
+
+replaceOnce(
+  solver,
+  `    // Place openings (doors, windows) - respecting access rules
+    resetOpeningCounter();
+    placeOpenings(bestState, normalized, frame);
+
+`,
+  "",
+  "NO_DUPLICATE_OPENING_PASS"
+);
+
+console.log("NEXTAI_PLANSCRIPT_PATCH=COMPLETE");
