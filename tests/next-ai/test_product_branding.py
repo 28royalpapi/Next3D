@@ -25,7 +25,9 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("@enum = new[] { " + '"proposed", "measured"' + " }", control)
         self.assertIn("Never return an empty floor_plan.rooms array", control)
         self.assertIn("wall_thickness_mm", control)
-        self.assertIn('"minItems": 1', smoke)
+        self.assertIn('"minItems": minimum_rooms', smoke)
+        self.assertIn('"maxItems": maximum_rooms', smoke)
+        self.assertIn("expected_room_count=7", smoke)
         self.assertIn("shared_designer_system_prompt", smoke)
         self.assertIn("HostOperationProfile", control)
 
