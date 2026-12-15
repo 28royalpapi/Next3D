@@ -23,8 +23,8 @@ AUTOCAD_RUNTIMES = {
     "2019": {"net47"},
     "2020": {"net47"},
     **{str(year): {"net48"} for year in range(2021, 2025)},
-    "2025": {"net8", "net10"},
-    "2026": {"net8", "net10"},
+    "2025": {"net8"},
+    "2026": {"net8"},
     "2027": {"net10"},
 }
 REVIT_RUNTIMES = {
