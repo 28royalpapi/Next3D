@@ -367,6 +367,37 @@ def derive_massing_elevations(spec: Mapping[str, Any]) -> dict[str, Any]:
                 [0.0, total_height],
                 [0.0, 0.0],
             ]
+        floor_plate_faces = []
+        for level in model["levels"]:
+            plate = level["floor_plate"]
+            start = plate["x_mm"] if name in {"front", "rear"} else plate["y_mm"]
+            face_span = plate["width_mm"] if name in {"front", "rear"} else plate["depth_mm"]
+            floor_plate_faces.append({
+                "level_id": level["id"],
+                "level_name": level["name"],
+                "start_mm": start,
+                "end_mm": start + face_span,
+                "bottom_elevation_mm": level["elevation_mm"],
+                "top_elevation_mm": level["elevation_mm"] + level["height_mm"],
+                "setback_from_reference_edge_mm": start,
+                "floor_plate_rect_mm": dict(plate),
+            })
+        open_to_below = []
+        for level in model["levels"]:
+            plate = level["floor_plate"]
+            for void in level["voids"]:
+                rect = void["rect"]
+                open_to_below.append({
+                    "level_id": level["id"],
+                    "void_id": void["id"],
+                    "name": void["name"],
+                    "rect_global_mm": {
+                        "x_mm": rect["x_mm"] + plate["x_mm"],
+                        "y_mm": rect["y_mm"] + plate["y_mm"],
+                        "width_mm": rect["width_mm"],
+                        "depth_mm": rect["depth_mm"],
+                    },
+                })
         views.append({
             "view": name,
             "width_mm": span,
@@ -375,8 +406,10 @@ def derive_massing_elevations(spec: Mapping[str, Any]) -> dict[str, Any]:
             "roof_type": roof_type,
             "roof_rise_mm": roof_rise,
             "level_datums": datums,
+            "floor_plate_faces": floor_plate_faces,
+            "open_to_below_voids": open_to_below,
             "outline_mm": outline,
-            "scope": "massing envelope only; facade openings/details are not yet included",
+            "scope": "massing envelope with per-storey floor-plate setbacks and explicit open-to-below zones; facade openings/details are separate",
         })
     return {
         "schema_version": SCHEMA_VERSION,
