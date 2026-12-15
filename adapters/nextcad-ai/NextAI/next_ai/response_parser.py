@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 MESSAGE_FIELDS = ("message", "answer", "response", "explanation", "summary", "content")
-PLAN_FIELDS = ("plan", "operations", "steps", "action_plan", "actions", "tool_calls")
+PLAN_FIELDS = ("plan", "operations", "steps", "action_plan", "actions", "tool_calls", "native_operations", "commands")
 
 
 def _json_object(text: str) -> dict[str, Any]:
@@ -62,16 +62,20 @@ def _arguments(value: Any, step_index: int) -> dict[str, Any]:
 def _normalize_step(step: Any, step_index: int) -> dict[str, Any]:
     if not isinstance(step, dict):
         raise ValueError(f"Native plan step {step_index} must be a JSON object.")
-    function = step.get("function")
+    function = step.get("function") or step.get("function_call")
     if isinstance(function, dict):
-        tool = function.get("name") or function.get("tool")
-        args = function.get("arguments", function.get("parameters"))
+        tool = function.get("name") or function.get("tool") or function.get("command")
+        args = function.get("arguments", function.get("parameters", function.get("args", function.get("params"))))
     else:
-        tool = step.get("tool") or step.get("tool_name") or step.get("name") or step.get("command_id")
-        if "args" in step:
-            args = step["args"]
-        else:
-            args = step.get("arguments", step.get("parameters", step.get("input")))
+        tool = (
+            step.get("tool") or step.get("tool_name") or step.get("tool_id")
+            or step.get("capability_id") or step.get("name") or step.get("command_id")
+            or step.get("operation") or step.get("command")
+        )
+        args = step.get(
+            "args",
+            step.get("arguments", step.get("parameters", step.get("params", step.get("input", step.get("payload"))))),
+        )
     if not isinstance(tool, str) or not tool.strip():
         raise ValueError(f"Native plan step {step_index} has no typed tool identifier.")
     if tool.strip().casefold() in {"script", "run_script", "shell", "python", "execute_code"}:

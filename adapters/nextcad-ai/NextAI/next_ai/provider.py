@@ -119,6 +119,29 @@ def runtime_status() -> dict:
     }
 
 
+NEXTAI_RESPONSE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["message", "plan"],
+    "properties": {
+        "message": {"type": "string"},
+        "plan": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["tool", "args"],
+                "properties": {
+                    "tool": {"type": "string", "minLength": 1},
+                    "args": {"type": "object"},
+                },
+            },
+        },
+    },
+}
+
+
 def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
     """Build a bounded text or multimodal request without changing its content."""
     if not isinstance(messages, list) or not messages:
@@ -148,7 +171,7 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": 2048,
-        "response_format": {"type": "json_object"},
+        "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
         "stream": False,
     }
 

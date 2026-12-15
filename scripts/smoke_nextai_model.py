@@ -12,6 +12,7 @@ import base64
 import json
 import os
 import time
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.request import ProxyHandler, Request, build_opener
@@ -21,6 +22,9 @@ NEXTAI_MODULE = ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"
 HOST = "127.0.0.1"
 PORT = 8001
 MODEL = "next3d-nextai"
+sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
+from next_ai.response_parser import parse_response  # noqa: E402
+from next_ai.provider import NEXTAI_RESPONSE_SCHEMA  # noqa: E402
 
 
 def assignment(path: Path, name: str) -> Any:
@@ -62,7 +66,7 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max_tokens,
-        "response_format": {"type": "json_object"},
+        "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
         "stream": False,
     }
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -79,11 +83,11 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("NextAI returned an empty response.")
     try:
-        value = json.loads(content)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"NextAI did not return the required JSON plan: {content[:1200]}") from exc
-    if not isinstance(value, dict) or not isinstance(value.get("message"), str) or not isinstance(value.get("plan"), list):
-        raise RuntimeError(f"NextAI response does not match {{message, plan}}: {content[:1200]}")
+        value = parse_response(content)
+    except Exception as exc:
+        raise RuntimeError(f"NextAI response could not be normalised to a typed native plan: {exc}; raw={content[:5000]}") from exc
+    if not isinstance(value.get("message"), str) or not isinstance(value.get("plan"), list):
+        raise RuntimeError(f"NextAI response does not match the typed plan contract: {content[:5000]}")
     return value
 
 
@@ -173,7 +177,7 @@ def main() -> int:
     by_name = schema_map(registry)
     required_names = (
         "create_draft_line_by_length", "create_draft_wire",
-        "create_draft_text", "create_draft_rectangle",
+        "create_draft_text", "create_draft_rectangle", "create_part_box",
     )
     missing = [name for name in required_names if name not in by_name]
     if missing:
@@ -237,6 +241,23 @@ def main() -> int:
         return {"message": response["message"], "plan": plan}
 
     run_case("line_with_length", test_line_with_length)
+
+    def test_part_box() -> dict[str, Any]:
+        tools = [by_name["create_part_box"]]
+        response = post_chat(build_messages(
+            system_prompt, tools,
+            "Create exactly one native editable Part box. Length 100 mm, width 200 mm, height 300 mm, origin [0, 0, 0], label Acceptance Box. Use only create_part_box."
+        ))
+        plan = validate_plan(response["plan"], schema_map(tools), "part-box")
+        if len(plan) != 1:
+            raise RuntimeError("Expected exactly one Part box operation: " + json.dumps(response, ensure_ascii=False)[:2500])
+        values = plan[0]["args"]
+        for key, expected in (("length", 100), ("width", 200), ("height", 300)):
+            if abs(float(values.get(key, -1)) - expected) > 0.5:
+                raise RuntimeError(f"Part box {key} was not {expected} mm: " + json.dumps(response, ensure_ascii=False)[:2500])
+        return {"message": response["message"], "plan": plan}
+
+    run_case("part_box_100_200_300", test_part_box)
 
     floor_tools = [
         by_name["create_draft_wire"],
