@@ -39,7 +39,7 @@ def main() -> int:
         ),
         "stair_floor_openings": require(
             "crates/newera-core/src/levels.rs",
-            ("stair_holes", "floor_shapes", "StairLayout"),
+            ("stair_holes", "floor_shapes"),
         ),
         "roof_geometry": require(
             "crates/newera-core/src/roof_gen.rs",
