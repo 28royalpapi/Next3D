@@ -179,7 +179,6 @@ replaceOnce(
         failureReasons.push(failure);
         continue;
       }
-      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
       const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % connectedCandidates.length;
       placeRoom(state, room, connectedCandidates[selectedIndex], frame);
 `,
