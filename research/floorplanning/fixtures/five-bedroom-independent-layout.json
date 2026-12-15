@@ -71,7 +71,10 @@
       ],
       "mustTouchEdge": "south",
       "hasExteriorDoor": true,
-      "isCirculation": true
+      "isCirculation": true,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "central_stairwell",
@@ -97,7 +100,10 @@
       "aspect": {
         "min": 0.35,
         "max": 1.2
-      }
+      },
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "hall",
@@ -147,6 +153,9 @@
       ],
       "adjacentTo": [
         "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
       ]
     },
     {
@@ -171,6 +180,9 @@
         "dining",
         "kitchen",
         "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
       ]
     },
     {
@@ -194,6 +206,9 @@
         "living",
         "kitchen",
         "hall"
+      ],
+      "needsAccessFrom": [
+        "living"
       ]
     },
     {
@@ -217,6 +232,9 @@
         "living",
         "dining",
         "hall"
+      ],
+      "needsAccessFrom": [
+        "dining"
       ]
     },
     {
@@ -239,6 +257,9 @@
         "middle"
       ],
       "adjacentTo": [
+        "private_hall"
+      ],
+      "needsAccessFrom": [
         "private_hall"
       ]
     },
@@ -263,6 +284,9 @@
       ],
       "adjacentTo": [
         "private_hall"
+      ],
+      "needsAccessFrom": [
+        "private_hall"
       ]
     },
     {
@@ -285,6 +309,9 @@
         "middle"
       ],
       "adjacentTo": [
+        "private_hall"
+      ],
+      "needsAccessFrom": [
         "private_hall"
       ]
     },
@@ -309,6 +336,9 @@
       ],
       "adjacentTo": [
         "private_hall"
+      ],
+      "needsAccessFrom": [
+        "private_hall"
       ]
     },
     {
@@ -331,6 +361,9 @@
         "middle"
       ],
       "adjacentTo": [
+        "private_hall"
+      ],
+      "needsAccessFrom": [
         "private_hall"
       ]
     },
@@ -355,6 +388,9 @@
       ],
       "adjacentTo": [
         "private_hall"
+      ],
+      "needsAccessFrom": [
+        "private_hall"
       ]
     },
     {
@@ -377,6 +413,9 @@
         "middle"
       ],
       "adjacentTo": [
+        "private_hall"
+      ],
+      "needsAccessFrom": [
         "private_hall"
       ]
     }
