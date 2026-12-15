@@ -49,7 +49,7 @@
     "assistant_surface": {
       "form_factor": "Compact extension-like docked side panel, target width 360 logical pixels and maximum 390; never a full-screen takeover.",
       "brand": "NextAI",
-      "byline": "Designed by Yakub Mohammed Olajuwon",
+      "byline": "Designed by Yakub Muhammed Olajuwon",
       "visible_parts": [
         "NextAI heading and active host/version",
         "conversation transcript",
@@ -103,7 +103,7 @@
       "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
       "assistant_surface": {
         "branding": "NextAI",
-        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
         "behaviour": "Show the native PaletteSet from AutoCAD extension startup even on the start page; refresh the active DWG context when a drawing is opened.",
@@ -172,7 +172,7 @@
       "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
       "assistant_surface": {
         "branding": "NextAI",
-        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
         "behaviour": "Auto-open a persistent native right-side docked panel at Revit startup; keep the model viewport and ribbon available.",
@@ -241,7 +241,7 @@
       "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
       "assistant_surface": {
         "branding": "NextAI",
-        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
         "behaviour": "Auto-open a persistent native Qt dock when the enabled workbench is loaded at FreeCAD GUI startup; retain the model viewport.",
@@ -302,7 +302,7 @@
       "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
       "assistant_surface": {
         "branding": "NextAI",
-        "byline": "Designed by Yakub Mohammed Olajuwon",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
         "behaviour": "Auto-open NextAI as the active tab in the existing Assistant/Project Browser dock stack at BIMCraft startup; preserve the Properties and Project Browser palettes.",
