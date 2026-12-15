@@ -120,12 +120,15 @@ class BuildingModelTests(unittest.TestCase):
         with self.assertRaisesRegex(BuildingModelError, "overlaps room"):
             validate_building_model(model)
 
-    def test_requires_code_jurisdiction_for_structural_or_mep_design(self):
+    def test_structural_is_out_of_scope_and_mep_requires_a_code_jurisdiction(self):
         model = sample_model()
-        model["engineering"]["services_requested"] = ["architectural", "structural", "electrical"]
-        with self.assertRaisesRegex(BuildingModelError, "code jurisdiction"):
+        model["engineering"]["services_requested"] = ["architectural", "structural"]
+        with self.assertRaisesRegex(BuildingModelError, "unsupported discipline"):
             validate_building_model(model)
-        model["engineering"]["jurisdiction"] = {"country": "Nigeria", "code": "Declared project code"}
+        model["engineering"]["services_requested"] = ["architectural", "electrical", "mechanical", "plumbing"]
+        with self.assertRaisesRegex(BuildingModelError, "MEP drawings require"):
+            validate_building_model(model)
+        model["engineering"]["jurisdiction"] = {"country": "Nigeria", "code": "Declared MEP code edition"}
         validate_building_model(model)
 
     def test_rejects_floorplan_envelope_that_differs_from_building_footprint(self):
