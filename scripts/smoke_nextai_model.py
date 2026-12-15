@@ -66,11 +66,14 @@ def post_chat(
     max_tokens: int = 1200,
     timeout_seconds: int = 600,
     min_plan_items: int = 0,
+    max_plan_items: int = 20,
 ) -> dict[str, Any]:
     tools = available_tools_from_messages(messages)
     if not tools:
         raise RuntimeError("The smoke test did not supply any reviewed native tool schemas.")
-    response_schema = response_schema_for_tools(tools, min_plan_items=min_plan_items)
+    response_schema = response_schema_for_tools(
+        tools, min_plan_items=min_plan_items, max_plan_items=max_plan_items
+    )
     payload = {
         "model": MODEL,
         "messages": messages,
@@ -140,11 +143,14 @@ def acceptance_system_prompt() -> str:
         "\\n\\nIndependent acceptance clarification rules:\\n"
         "- create_draft_line_by_length requires only length; start defaults to the origin and "
         "angle_degrees defaults to horizontal +X. If this is the only supplied line tool, never ask "
-        "for an endpoint or direction. Ask for length only when it is missing.\\n"
+        "for an endpoint or direction. If length is missing, ask what length in millimetres the user wants. "
+        "Never refuse a line creation request just because it is a native edit.\\n"
         "- The JSON response grammar restricts tool names and required arguments to the supplied "
         "schemas. Choose a supplied tool whose required values appear in the request.\\n"
-        "- When all required values are supplied, output the native typed operation. An empty "
-        "plan is correct only when a required value is genuinely missing.\\n"
+        "- When all required values are supplied, output the native typed operation. A user request "
+        "to create geometry is valid permission to prepare a proposal; the native host separately asks "
+        "for approval before it commits the change. Do not refuse merely because a request creates geometry. "
+        "An empty plan is correct only when a required value is genuinely missing.\\n"
         "- Do not ask for georeferencing, zoning, property ownership, site interfaces, roof levels "
         "or code compliance for a simple dimensioned schematic modelling task.\\n"
         "- Use exact values from the current request, not values from a different task."
@@ -251,8 +257,9 @@ def main() -> int:
                 "Model emitted geometry without a supplied length; the plan must be empty. "
                 + json.dumps(response, ensure_ascii=False)[:1800]
             )
-        if not any(word in response["message"].casefold() for word in ("length", "long", "millimet", "mm")):
-            raise RuntimeError("Model did not ask for the missing line length: " + response["message"])
+        message = response["message"].casefold()
+        if not any(word in message for word in ("what length", "how long", "length in", "length should")):
+            raise RuntimeError("Model did not ask the user for the missing line length: " + response["message"])
         return {"message": response["message"], "plan_steps": 0, "inference": response.get("_inference_metrics", {})}
 
     run_case("line_missing_length", test_missing_length)
@@ -339,6 +346,7 @@ def main() -> int:
             max_tokens=1800,
             timeout_seconds=900,
             min_plan_items=12,
+            max_plan_items=12,
         )
         plan = validate_plan(response["plan"], schema_map(floor_geometry_tools), "bungalow-geometry")
         if len(plan) != 12:
