@@ -134,6 +134,34 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertIn('"2027"', build)
 
 
+class LegacyNativeConnectorSourceTests(unittest.TestCase):
+    def test_legacy_autocad_has_startup_palette_local_inference_and_approved_transaction(self):
+        source = (ROOT / "adapters/autocad-legacy/LegacyAutoCADExtension.cs").read_text(encoding="utf-8")
+        project = (ROOT / "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj").read_text(encoding="utf-8")
+        self.assertIn("IExtensionApplication", source)
+        self.assertIn("ShowWorkspace();", source)
+        self.assertIn("Palette.Visible = true", source)
+        self.assertIn("LoadOnAutoCADStartup", (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8"))
+        self.assertIn("127.0.0.1:8001/v1/chat/completions", source)
+        self.assertIn("json_schema", source)
+        self.assertIn("Approve & Create", source)
+        self.assertIn("TransactionManager.StartTransaction()", source)
+        self.assertIn("LegacyTargetFramework", project)
+
+    def test_legacy_revit_registers_startup_dock_and_external_event_wall_transaction(self):
+        source = (ROOT / "adapters/revit-legacy/LegacyRevitExtension.cs").read_text(encoding="utf-8")
+        project = (ROOT / "adapters/revit-legacy/NextAI.Revit.Legacy.csproj").read_text(encoding="utf-8")
+        self.assertIn("IExternalApplication", source)
+        self.assertIn("RegisterDockablePane", source)
+        self.assertIn("application.Idling += ShowOnFirstIdle", source)
+        self.assertIn("GetDockablePane(new DockablePaneId(PaneGuid)).Show()", source)
+        self.assertIn("ExternalEvent.Raise()", source)
+        self.assertIn("Wall.Create(doc, axis", source)
+        self.assertIn("tx.Commit()", source)
+        self.assertIn("Approve & Create", source)
+        self.assertIn("127.0.0.1:8001/v1/chat/completions", source)
+        self.assertIn("LegacyTargetFramework", project)
+
 class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
