@@ -168,6 +168,24 @@ class BIMCraftMCPContractTests(unittest.TestCase):
         with self.assertRaises(BIMCraftMCPError):
             build_atomic_command_script([{"command": "save", "params": {}}], {"save"})
 
+
+    def test_standalone_windows_bimcraft_adapter_uses_official_live_mcp_tools(self):
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        for token in ("mcp", "--connect", "tools/list", "list_commands", "inspect_model",
+                      "query_elements", "dry_run = true", "dry_run = false",
+                      "HostHandoffStore.TryClaimNext", "HostHandoffStore.Complete",
+                      "ResolveServerCompatibility"):
+            if token == "ResolveServerCompatibility":
+                self.assertIn("ValidateServerCompatibility", service)
+            else:
+                self.assertIn(token, service)
+
+    def test_standalone_windows_ui_starts_bimcraft_and_consumes_its_queue(self):
+        source = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn("EnsureSelectedHostConnectedAsync", source)
+        self.assertIn("PollApprovedQueueAsync", source)
+        self.assertIn("new BIMCraftMcpService()", source)
+
     def test_direct_mutation_tool_calls_are_blocked(self):
         client = BIMCraftMCPClient(executable="bimcraft-cli")
         client._tools = {"execute": {"name": "execute"}}

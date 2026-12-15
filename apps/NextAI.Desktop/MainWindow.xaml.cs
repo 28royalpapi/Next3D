@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _ready;
     private NextAIDesignerControl? _assistant;
+    private BIMCraftMcpService? _bimCraft;
+    private bool _bimCraftStarting;
 
     public MainWindow()
     {
@@ -29,7 +31,13 @@ public partial class MainWindow : Window
             new("freecad", "FreeCAD"), new("bimcraft", "BIMCraft")
         };
         HostSelector.SelectedIndex = 0;
-        _timer.Tick += (_, _) => RefreshHost();
+        _timer.Tick += async (_, _) =>
+        {
+            RefreshHost();
+            if (SelectedHostId() == "bimcraft" && _bimCraft is { IsConnected: true })
+                await _bimCraft.PollApprovedQueueAsync();
+            RefreshHost();
+        };
         _timer.Start();
     }
 
@@ -47,6 +55,7 @@ public partial class MainWindow : Window
     private void HostSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_ready) BuildAssistant();
+        _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
     }
 
@@ -95,6 +104,8 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _timer.Stop();
+        _bimCraft?.Dispose();
+        _bimCraft = null;
         _runtime.Dispose();
     }
 }

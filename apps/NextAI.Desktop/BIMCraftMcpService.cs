@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using NextAI.DotNetWorkspace;
+
+namespace NextAI.Desktop;
+
+/// <summary>
+/// Connects to the user's existing BIMCraft desktop project through its official local MCP CLI.
+/// Every write is derived from the live command catalogue, dry-run first, then executed as one
+/// user-approved atomic batch. No command ids or parameter names are invented by this adapter.
+/// </summary>
+public sealed class BIMCraftMcpService : IDisposable
+{
+    private const string ProtocolVersion = "2025-06-18";
+    private const string AdapterVersion = "0.1.0";
+    private readonly BlockingCollection<string> _lines = new(new ConcurrentQueue<string>());
+    private readonly object _writeGate = new();
+    private readonly object _requestGate = new();
+    private Process? _process;
+    private Task? _readerTask;
+    private long _requestId;
+    private string _serverVersion = "";
+    private string _protocol = "";
+    private Dictionary<string, JsonElement> _mcpTools = new(StringComparer.Ordinal);
+    private volatile bool _disposed;
+
+    public bool IsConnected { get; private set; }
+    public string Message { get; private set; } = "BIMCraft is not connected.";
+    public IReadOnlyCollection<string> DiscoveredCommands { get; private set; } = Array.Empty<string>();
+    public string ServerVersion => _serverVersion;
+
+    public void Start()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsConnected) return;
+        string executable = Environment.GetEnvironmentVariable("BIMCRAFT_CLI")?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(executable)) executable = "bimcraft-cli";
+
+        var info = new ProcessStartInfo
+        {
+            FileName = executable,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        };
+        info.ArgumentList.Add("mcp");
+        info.ArgumentList.Add("--connect");
+        if (OperatingSystem.IsWindows())
+            info.Environment["NEXTAI_HOST_ID"] = "bimcraft";
+
+        try
+        {
+            _process = new Process { StartInfo = info, EnableRaisingEvents = true };
+            _process.ErrorDataReceived += (_, _) => { /* MCP stderr is diagnostic only; never shown as model instructions. */ };
+            if (!_process.Start()) throw new InvalidOperationException("Windows did not start bimcraft-cli.");
+            _process.BeginErrorReadLine();
+            _readerTask = Task.Run(ReadStdoutLoop);
+
+            JsonElement initialized = Request("initialize", new
+            {
+                protocolVersion = ProtocolVersion,
+                capabilities = new { },
+                clientInfo = new { name = "NextAI", version = AdapterVersion }
+            });
+            Notify("notifications/initialized", new { });
+            _protocol = initialized.TryGetProperty("protocolVersion", out var protocol)
+                ? protocol.GetString() ?? "" : "";
+            if (!initialized.TryGetProperty("serverInfo", out var serverInfo) ||
+                !serverInfo.TryGetProperty("version", out var serverVersion))
+                throw new InvalidDataException("BIMCraft did not publish its native MCP server version.");
+            _serverVersion = serverVersion.GetString() ?? "";
+            ValidateServerCompatibility(_serverVersion, _protocol);
+
+            JsonElement toolsResult = Request("tools/list", new { });
+            if (!toolsResult.TryGetProperty("tools", out var toolArray) || toolArray.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("BIMCraft MCP did not return its live tools catalogue.");
+            _mcpTools = toolArray.EnumerateArray()
+                .Where(x => x.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
+                .ToDictionary(x => x.GetProperty("name").GetString()!, x => x.Clone(), StringComparer.Ordinal);
+
+            foreach (string required in new[] { "inspect_model", "list_commands", "query_elements", "script" })
+                if (!_mcpTools.ContainsKey(required))
+                    throw new InvalidDataException("The installed BIMCraft MCP server does not advertise required tool " + required + ".");
+
+            DiscoveredCommands = DiscoverCommands();
+            if (DiscoveredCommands.Count == 0)
+                throw new InvalidDataException("BIMCraft's live list_commands catalogue returned no typed command ids.");
+
+            IsConnected = true;
+            Message = "Connected to the open BIMCraft project through local MCP " + _protocol +
+                      " (server " + _serverVersion + ").";
+            WriteHeartbeat(true);
+        }
+        catch
+        {
+            CloseProcess();
+            throw;
+        }
+    }
+
+    private static void ValidateServerCompatibility(string serverVersion, string protocol)
+    {
+        if (!Version.TryParse(serverVersion, out Version? actual) || actual < new Version(0, 12, 0))
+            throw new InvalidDataException("BIMCraft server 0.12.0 or later is required; detected " + serverVersion + ".");
+        if (protocol is not ("2025-06-18" or "2025-03-26" or "2024-11-05"))
+            throw new InvalidDataException("Unsupported BIMCraft MCP protocol: " + protocol);
+    }
+
+    private void ReadStdoutLoop()
+    {
+        try
+        {
+            if (_process?.StandardOutput is null) return;
+            string? line;
+            while ((line = _process.StandardOutput.ReadLine()) is not null)
+                _lines.Add(line);
+        }
+        catch (InvalidOperationException) { }
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            try { _lines.Add(""); } catch { }
+        }
+    }
+
+    private JsonElement Request(string method, object parameters)
+    {
+        lock (_requestGate)
+        {
+            if (_process is null || _process.HasExited)
+                throw new IOException("BIMCraft MCP process is not running.");
+            long id = Interlocked.Increment(ref _requestId);
+            Send(new { jsonrpc = "2.0", id, method, @params = parameters });
+            DateTime deadline = DateTime.UtcNow.AddSeconds(25);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (!_lines.TryTake(out string? line, TimeSpan.FromSeconds(1)))
+                    continue;
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    if (_process.HasExited) throw new IOException("BIMCraft MCP process closed its output stream.");
+                    continue;
+                }
+                using JsonDocument message = JsonDocument.Parse(line);
+                JsonElement root = message.RootElement;
+                if (!root.TryGetProperty("id", out JsonElement responseId) ||
+                    responseId.ValueKind != JsonValueKind.Number || responseId.GetInt64() != id)
+                    continue;
+                if (root.TryGetProperty("error", out JsonElement error))
+                    throw new InvalidOperationException("BIMCraft MCP " + method + " failed: " + error.GetRawText());
+                if (!root.TryGetProperty("result", out JsonElement result) || result.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("BIMCraft MCP " + method + " returned no result object.");
+                return result.Clone();
+            }
+            throw new TimeoutException("Timed out waiting for BIMCraft MCP method " + method + ".");
+        }
+    }
+
+    private void Notify(string method, object parameters) =>
+        Send(new { jsonrpc = "2.0", method, @params = parameters });
+
+    private void Send(object message)
+    {
+        if (_process?.StandardInput is null || _process.HasExited)
+            throw new IOException("BIMCraft MCP stdin is not available.");
+        string json = JsonSerializer.Serialize(message);
+        lock (_writeGate)
+        {
+            _process.StandardInput.WriteLine(json);
+            _process.StandardInput.Flush();
+        }
+    }
+
+    private JsonElement CallTool(string name, object arguments)
+    {
+        if (!_mcpTools.ContainsKey(name))
+            throw new InvalidOperationException("BIMCraft did not advertise MCP tool " + name + ".");
+        JsonElement result = Request("tools/call", new { name, arguments });
+        if (result.TryGetProperty("isError", out JsonElement isError) && isError.ValueKind == JsonValueKind.True)
+            throw new InvalidOperationException("BIMCraft MCP tool " + name + " returned isError.");
+        return ExtractStructuredContent(result);
+    }
+
+    private static JsonElement ExtractStructuredContent(JsonElement result)
+    {
+        if (result.TryGetProperty("structuredContent", out JsonElement structured))
+            return structured.Clone();
+        if (result.TryGetProperty("content", out JsonElement content) && content.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in content.EnumerateArray())
+            {
+                if (!item.TryGetProperty("text", out JsonElement text) || text.ValueKind != JsonValueKind.String)
+                    continue;
+                string value = text.GetString() ?? "";
+                try
+                {
+                    using JsonDocument parsed = JsonDocument.Parse(value);
+                    return parsed.RootElement.Clone();
+                }
+                catch (JsonException) { }
+            }
+        }
+        return result.Clone();
+    }
+
+    private IReadOnlyCollection<string> DiscoverCommands()
+    {
+        JsonElement catalogue = CallTool("list_commands", new { });
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        CollectCommandIds(catalogue, result);
+        return result.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    }
+
+    private static void CollectCommandIds(JsonElement value, HashSet<string> found)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (value.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.String)
+            {
+                bool hasParameters = value.TryGetProperty("parameters", out _) ||
+                                     value.TryGetProperty("params", out _) ||
+                                     value.TryGetProperty("params_doc", out _) ||
+                                     value.TryGetProperty("description", out _) ||
+                                     value.TryGetProperty("label", out _);
+                if (hasParameters) found.Add(id.GetString()!);
+            }
+            foreach (JsonProperty property in value.EnumerateObject())
+                CollectCommandIds(property.Value, found);
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in value.EnumerateArray()) CollectCommandIds(child, found);
+        }
+    }
+
+    private Dictionary<string, JsonElement> LoadCommandRecords()
+    {
+        JsonElement catalogue = CallTool("list_commands", new { });
+        var records = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        CollectCommandRecords(catalogue, records);
+        DiscoveredCommands = records.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        return records;
+    }
+
+    private static void CollectCommandRecords(JsonElement value, Dictionary<string, JsonElement> records)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (value.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.String)
+            {
+                string commandId = id.GetString()!;
+                if (value.TryGetProperty("parameters", out _) || value.TryGetProperty("params", out _) ||
+                    value.TryGetProperty("params_doc", out _) || value.TryGetProperty("description", out _))
+                    records[commandId] = value.Clone();
+            }
+            foreach (JsonProperty property in value.EnumerateObject())
+                CollectCommandRecords(property.Value, records);
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement child in value.EnumerateArray()) CollectCommandRecords(child, records);
+    }
+
+    private static string ParameterDescription(JsonElement record)
+    {
+        foreach (string key in new[] { "parameters", "params_doc", "params" })
+        {
+            if (!record.TryGetProperty(key, out JsonElement item)) continue;
+            if (item.ValueKind == JsonValueKind.String) return item.GetString() ?? "";
+            if (item.ValueKind == JsonValueKind.Object) return item.GetRawText();
+        }
+        return "";
+    }
+
+    private static void RequireCommand(Dictionary<string, JsonElement> records, string id, params string[] requiredKeys)
+    {
+        if (!records.TryGetValue(id, out JsonElement record))
+            throw new InvalidOperationException("BIMCraft's live command catalogue does not advertise the required native command '" + id + "'.");
+        string parameters = ParameterDescription(record);
+        foreach (string key in requiredKeys)
+            if (!Regex.IsMatch(parameters, @"\b" + Regex.Escape(key) + @"\b", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException("BIMCraft's live '" + id + "' command does not document parameter '" + key + "'.");
+        if (record.TryGetProperty("undoable", out JsonElement undoable) && undoable.ValueKind == JsonValueKind.False)
+            throw new InvalidOperationException("BIMCraft command '" + id + "' is not undoable and is not accepted for this model change.");
+        if (record.TryGetProperty("registration_kind", out JsonElement kind) && kind.ValueKind == JsonValueKind.String &&
+            kind.GetString() != "edit")
+            throw new InvalidOperationException("BIMCraft command '" + id + "' is not registered as a native edit command.");
+    }
+
+    private static string BuildScript(JsonElement plan, Dictionary<string, JsonElement> records, string requestId)
+    {
+        if (!plan.TryGetProperty("envelope", out JsonElement envelope))
+            throw new InvalidDataException("Approved BIMCraft floor plan has no envelope.");
+        double width = envelope.GetProperty("width_mm").GetDouble();
+        double depth = envelope.GetProperty("depth_mm").GetDouble();
+        double wallHeight = plan.GetProperty("wall_height_mm").GetDouble();
+        double wallThickness = plan.GetProperty("wall_thickness_mm").GetDouble();
+        JsonElement rooms = plan.GetProperty("rooms");
+        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0)
+            throw new InvalidDataException("Approved BIMCraft floor plan has no rooms.");
+        if (width <= 0 || depth <= 0 || wallHeight <= 0 || wallThickness <= 0)
+            throw new InvalidDataException("BIMCraft plan dimensions must be positive millimetres.");
+
+        RequireCommand(records, "level", "elevation", "name");
+        RequireCommand(records, "type", "category", "name", "thickness");
+        RequireCommand(records, "wall", "points", "height", "type", "level");
+        RequireCommand(records, "floor", "boundary", "type", "level");
+        RequireCommand(records, "room", "point", "level", "name");
+
+        string suffix = requestId[..8];
+        string levelName = "NextAI Ground " + suffix;
+        string wallType = "NextAI Wall " + wallThickness.ToString("0.###", CultureInfo.InvariantCulture) + " " + suffix;
+        string floorType = "NextAI Floor " + suffix;
+        var steps = new List<(string Command, object Parameters)>
+        {
+            ("level", new { elevation = 0, name = levelName, extent = new[] { new[] { 0.0, 0.0 }, new[] { width, depth } } }),
+            ("type", new { category = "wall", name = wallType, thickness = wallThickness }),
+            ("type", new { category = "floor", name = floorType, thickness = wallThickness })
+        };
+
+        var edges = new SortedDictionary<string, (double X1, double Y1, double X2, double Y2)>(StringComparer.Ordinal);
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            JsonElement rect = room.GetProperty("rect");
+            double x = rect.GetProperty("x_mm").GetDouble();
+            double y = rect.GetProperty("y_mm").GetDouble();
+            double w = rect.GetProperty("width_mm").GetDouble();
+            double h = rect.GetProperty("depth_mm").GetDouble();
+            if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > width || y + h > depth)
+                throw new InvalidDataException("BIMCraft room rectangle lies outside the plan envelope.");
+            AddEdge(edges, x, y, x + w, y);
+            AddEdge(edges, x + w, y, x + w, y + h);
+            AddEdge(edges, x + w, y + h, x, y + h);
+            AddEdge(edges, x, y + h, x, y);
+        }
+
+        foreach (var edge in edges.Values)
+        {
+            steps.Add(("wall", new
+            {
+                points = new[] { new[] { edge.X1, edge.Y1 }, new[] { edge.X2, edge.Y2 } },
+                height = wallHeight, type = wallType, level = levelName
+            }));
+        }
+
+        steps.Add(("floor", new
+        {
+            boundary = new[] { new[] { 0.0, 0.0 }, new[] { width, 0.0 }, new[] { width, depth }, new[] { 0.0, depth } },
+            type = floorType, level = levelName
+        }));
+
+        int roomIndex = 0;
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            JsonElement rect = room.GetProperty("rect");
+            double x = rect.GetProperty("x_mm").GetDouble();
+            double y = rect.GetProperty("y_mm").GetDouble();
+            double w = rect.GetProperty("width_mm").GetDouble();
+            double h = rect.GetProperty("depth_mm").GetDouble();
+            string name = room.TryGetProperty("name", out JsonElement roomName) ? roomName.GetString() ?? "Room" : "Room";
+            string number = room.TryGetProperty("id", out JsonElement roomId) ? roomId.GetString() ?? (++roomIndex).ToString() : (++roomIndex).ToString();
+            steps.Add(("room", new
+            {
+                point = new[] { x + w / 2.0, y + h / 2.0 },
+                level = levelName, name, number
+            }));
+        }
+
+        // The command IDs and parameter descriptors were just read from this running BIMCraft process.
+        return string.Join("\n", steps.Select(step =>
+            step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
+    }
+
+    private static void AddEdge(
+        SortedDictionary<string, (double X1, double Y1, double X2, double Y2)> edges,
+        double x1, double y1, double x2, double y2)
+    {
+        string p1 = x1.ToString("0.###", CultureInfo.InvariantCulture) + "," + y1.ToString("0.###", CultureInfo.InvariantCulture);
+        string p2 = x2.ToString("0.###", CultureInfo.InvariantCulture) + "," + y2.ToString("0.###", CultureInfo.InvariantCulture);
+        string key = string.CompareOrdinal(p1, p2) <= 0 ? p1 + "|" + p2 : p2 + "|" + p1;
+        if (!edges.ContainsKey(key)) edges[key] = (x1, y1, x2, y2);
+    }
+
+    public async Task PollApprovedQueueAsync()
+    {
+        if (!IsConnected || _disposed) return;
+        await Task.Run(() => PollApprovedQueueSync());
+    }
+
+    private void PollApprovedQueueSync()
+    {
+        var claimed = HostHandoffStore.TryClaimNext("bimcraft");
+        if (claimed is null) return;
+        JsonDocument envelope = claimed.Value.Envelope;
+        string processingPath = claimed.Value.ProcessingPath;
+        string requestId = envelope.RootElement.GetProperty("request_id").GetString() ?? "";
+        try
+        {
+            if (envelope.RootElement.GetProperty("approved_by_user").ValueKind != JsonValueKind.True)
+                throw new InvalidOperationException("BIMCraft plan has not been explicitly approved by the user.");
+            if (!envelope.RootElement.TryGetProperty("floor_plan", out JsonElement plan))
+                throw new InvalidDataException("The approved BIMCraft request has no floor_plan object.");
+
+            Dictionary<string, JsonElement> commands = LoadCommandRecords();
+            string script = BuildScript(plan, commands, requestId);
+
+            JsonElement preview = CallTool("script", new { text = script, atomic = true, dry_run = true });
+            if (IndicatesFailure(preview))
+                throw new InvalidOperationException("BIMCraft native script dry-run failed: " + preview.GetRawText());
+
+            JsonElement execution = CallTool("script", new { text = script, atomic = true, dry_run = false });
+            if (IndicatesFailure(execution))
+                throw new InvalidOperationException("BIMCraft atomic native script failed: " + execution.GetRawText());
+
+            JsonElement inspection = CallTool("inspect_model", new { });
+            HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
+            {
+                status = "succeeded",
+                native_command_count = script.Split('\n').Length,
+                native_command_ids = script.Split('\n').Select(line => line.Split(' ')[0]).ToArray(),
+                dry_run = preview,
+                execution,
+                post_execution_inspection = inspection,
+                geometry_validation = "BIMCraft inspection captured; per-element geometry/room boundary checks still required",
+                save_reopen = "not_performed",
+                instruction = "Review the native BIMCraft project and save it to persist the accepted model changes."
+            }));
+            Message = "Approved floor plan was applied through BIMCraft's live native command catalogue.";
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
+                {
+                    status = "failed",
+                    error = ex.Message,
+                    partial_state_unknown = true,
+                    instruction = "Inspect the active BIMCraft project before retrying; the user must confirm no partial elements remain."
+                }));
+            }
+            catch { }
+            Message = "BIMCraft handoff failed: " + ex.Message;
+        }
+        finally
+        {
+            envelope.Dispose();
+            try { WriteHeartbeat(IsConnected); } catch { }
+        }
+    }
+
+    private static bool IndicatesFailure(JsonElement result)
+    {
+        if (result.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in result.EnumerateObject())
+            {
+                if (property.Name.Equals("isError", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.True) return true;
+                if ((property.Name.Equals("status", StringComparison.OrdinalIgnoreCase) ||
+                     property.Name.Equals("state", StringComparison.OrdinalIgnoreCase)) &&
+                    property.Value.ValueKind == JsonValueKind.String &&
+                    new[] { "failed", "error", "rejected" }.Contains(property.Value.GetString(), StringComparer.OrdinalIgnoreCase))
+                    return true;
+                if (property.Name.Equals("success", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.False) return true;
+            }
+        }
+        return false;
+    }
+
+    private void WriteHeartbeat(bool connected)
+    {
+        HostHandoffStore.WriteConnectorStatus("bimcraft", "BIMCraft", _serverVersion,
+            "bimcraft-local-mcp", AdapterVersion, connected);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        try { if (_process is { HasExited: false }) _process.Kill(entireProcessTree: true); } catch { }
+        try { if (_process is not null) _process.Dispose(); } catch { }
+        _process = null;
+        IsConnected = false;
+        try { WriteHeartbeat(false); } catch { }
+    }
+
+    private void CloseProcess()
+    {
+        try { if (_process is { HasExited: false }) _process.Kill(entireProcessTree: true); } catch { }
+        try { _process?.Dispose(); } catch { }
+        _process = null;
+        IsConnected = false;
+        try { WriteHeartbeat(false); } catch { }
+    }
+}
