@@ -26,6 +26,15 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("new Canvas", control)
         self.assertIn("Visibility.Collapsed", control)
 
+    def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
+        source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn("ResolveBimCraftCli", source)
+        self.assertIn('Process.GetProcessesByName(processName)', source)
+        self.assertIn('Path.Combine(folder, cliName)', source)
+        self.assertIn("SpecialFolder.ProgramFiles", source)
+        self.assertIn("SpecialFolder.LocalApplicationData", source)
+        self.assertIn('Environment.GetEnvironmentVariable("BIMCRAFT_CLI")', source)
+
     def test_revit_dockable_pane_opens_automatically_after_startup(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
         self.assertIn("application.Idling += ShowNextAIOnFirstIdle", source)
