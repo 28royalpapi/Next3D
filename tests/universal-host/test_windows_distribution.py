@@ -228,6 +228,15 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn('Palette::Assistant => msg!("NextAI")', bim_patch)
         self.assertIn("Designed by Yakub Muhammed Olajuwon", bim_patch)
 
+    def test_freecad_connector_installs_without_python_or_manual_workbench_search(self):
+        install = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
+        self.assertIn('Join-Path $env:APPDATA "FreeCAD/user.cfg"', install)
+        self.assertIn('AutoloadModule', install)
+        self.assertIn('"NextAIWorkbench"', install)
+        self.assertIn('adapters/freecad/NextAIWorkbench', install)
+        self.assertNotIn('& python $freecadInstaller', install)
+        self.assertIn("NEXTAI_FREECAD_AUTOSTART=PASS", install)
+
     def test_required_line_length_is_preflighted_and_text_labels_require_position(self):
         sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
         from next_ai import provider as nextai_provider
