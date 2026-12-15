@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         ModelState.ToolTip = _runtime.Message;
         if (_ready) BuildAssistant();
         else AssistantSurface.Content = StatusCard(_runtime.Message);
+        _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
     }
 
@@ -58,6 +59,44 @@ public partial class MainWindow : Window
         _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
     }
+
+    private async Task EnsureSelectedHostConnectedAsync()
+    {
+        if (SelectedHostId() != "bimcraft")
+        {
+            _bimCraft?.Dispose();
+            _bimCraft = null;
+            return;
+        }
+        if (_bimCraft is { IsConnected: true } || _bimCraftStarting) return;
+
+        _bimCraftStarting = true;
+        HostState.Text = "BIMCraft · connecting…";
+        try
+        {
+            var service = new BIMCraftMcpService();
+            await Task.Run(service.Start);
+            _bimCraft = service;
+            HostState.Text = "BIMCraft · connected";
+            HostState.ToolTip = service.Message + Environment.NewLine +
+                "Live native commands: " + string.Join(", ", service.DiscoveredCommands.Take(25));
+        }
+        catch (Exception ex)
+        {
+            _bimCraft?.Dispose();
+            _bimCraft = null;
+            HostState.Text = "BIMCraft · not connected";
+            HostState.ToolTip = ex.Message;
+            ModelState.ToolTip = "Keep the BIMCraft desktop project open and set BIMCRAFT_CLI if bimcraft-cli is not on PATH. " + ex.Message;
+        }
+        finally
+        {
+            _bimCraftStarting = false;
+            RefreshHost();
+        }
+    }
+
+    private string? SelectedHostId() => (HostSelector.SelectedItem as HostOption)?.Id;
 
     private void BuildAssistant()
     {
