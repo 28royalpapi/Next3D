@@ -50,6 +50,10 @@ jobs:
         shell: bash
         run: bash scripts/apply-source-patches.sh --only nextbim
 
+      - name: Compile the patched BIMCraft desktop Assistant UI without launching it
+        working-directory: upstream/BIMCraft
+        shell: bash
+        run: cargo check --release -p bimcraft --no-default-features
       - name: Build only the native BIMCraft project CLI (no desktop application)
         working-directory: upstream/BIMCraft
         shell: bash
