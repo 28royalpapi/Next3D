@@ -33,6 +33,23 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
                       '"dry_run": True', "awaiting_user_approval", "FORBIDDEN_COMMANDS"):
             self.assertIn(token, source)
 
+
+    def test_autocad_and_revit_consume_the_same_approved_windows_handoff(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        for source in (autocad, revit):
+            for token in ("HostHandoffStore.TryClaimNext", "WriteConnectorStatus", "HostHandoffStore.Complete"):
+                self.assertIn(token, source)
+        self.assertIn("NEXTAIPROCESSHANDOFF", autocad)
+        self.assertIn("ExternalEvent", revit)
+        self.assertIn("QueueFloorPlanFromHandoff", revit)
+
+    def test_autodesk_addins_compile_the_shared_handoff_store(self):
+        for path in ("adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
+                     "adapters/revit/NextAI.Revit/NextAI.Revit.csproj"):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn("HostHandoffStore.cs", source)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",

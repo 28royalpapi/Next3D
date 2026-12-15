@@ -39,10 +39,10 @@ public sealed class NextAIApplication : IExternalApplication
         _startupApplication = application;
         _startupPaneAttempts = 0;
         application.Idling += ShowNextAIOnFirstIdle;
-        _handoffTimer = new System.Windows.Threading.DispatcherTimer
+        _handoffTimer = new System.Windows.Threading.DispatcherTimer(
+            System.Windows.Threading.DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromSeconds(2),
-            DispatcherPriority = System.Windows.Threading.DispatcherPriority.Background
+            Interval = TimeSpan.FromSeconds(2)
         };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff(application.ControlledApplication.VersionNumber);
         _handoffTimer.Start();
