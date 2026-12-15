@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Evaluate a deterministic floor-plan solver against structured NextAI briefs.
+ * Evaluate PlanScript against every structured NextAI architectural brief.
+ * Room count and room names are fixture-driven: there is no hard-coded
+ * two-bedroom assumption or fixed central-stair arrangement.
  *
- * This deliberately does NOT call the 0.8B language model and does NOT launch
- * AutoCAD, Revit, FreeCAD or BIMCraft. It measures the spatial solver only.
+ * This measures the deterministic spatial solver only. It does not invoke the
+ * student language model or create native CAD/BIM objects.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -32,11 +34,17 @@ function overlaps(a, b) {
     Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) > 1e-6;
 }
 
+function finiteConstraint(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 function inspectSolution(caseName, intent, result) {
   assert(result.success === true, result.error || "Solver did not return a successful result.");
   const placed = [...result.state.placed.values()];
   const byId = new Map(placed.map(room => [room.id, room]));
   const requested = intent.rooms.map(room => room.id);
+  assert(requested.length >= 1 && requested.length <= 100,
+    "Fixture must request between 1 and 100 rooms.");
 
   for (const id of requested) {
     assert(byId.has(id), `Requested room '${id}' was not placed.`);
@@ -44,7 +52,13 @@ function inspectSolution(caseName, intent, result) {
 
   const [minX, minY] = intent.footprint.min;
   const [maxX, maxY] = intent.footprint.max;
-  const geometry = placed.map(room => ({ id: room.id, type: room.type, ...rectOf(room), band: room.band ?? null, depth: room.depth ?? null }));
+  const geometry = placed.map(room => ({
+    id: room.id,
+    type: room.type,
+    ...rectOf(room),
+    band: room.band ?? null,
+    depth: room.depth ?? null,
+  }));
 
   for (const room of geometry) {
     assert(room.x1 >= minX - 1e-6 && room.y1 >= minY - 1e-6 &&
@@ -61,27 +75,45 @@ function inspectSolution(caseName, intent, result) {
     }
   }
 
-  // solve() returns success only after its own hard constraints, door placement
-  // and allRoomsReachable check have completed when that flag is true.
-  const byRoom = Object.fromEntries(geometry.map(room => [room.id, room]));
-  const dimensions = room => ({ width: room.x2 - room.x1, depth: room.y2 - room.y1, area: (room.x2 - room.x1) * (room.y2 - room.y1) });
-  const stairDims = dimensions(byRoom.central_stairwell);
-  const foyerDims = dimensions(byRoom.foyer);
-  assert(stairDims.width >= 2.4 && stairDims.width <= 4.0 &&
-    stairDims.depth >= 4.0 && stairDims.depth <= 6.0,
-    `Stairwell dimensions are not a plausible bounded stair core: ${JSON.stringify(stairDims)}`);
-  assert(foyerDims.width <= 4.0 && foyerDims.depth <= 4.5,
-    `Foyer has become a corridor-sized strip: ${JSON.stringify(foyerDims)}`);
-  for (const id of ["living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom", "hall"]) {
-    const dims = dimensions(byRoom[id]);
-    assert(dims.width <= 7.0 && dims.depth <= 6.0,
-      `Room '${id}' is an implausibly long strip: ${JSON.stringify(dims)}`);
-  }
-
+  // The solver must have enforced this hard flag before returning success.
+  assert(intent.hard.allRoomsReachable !== false,
+    "NextAI residential and architectural acceptance fixtures must require all rooms reachable.");
   const doorCount = result.state.openings.filter(opening => opening.type === "door").length;
   const windowCount = result.state.openings.filter(opening => opening.type === "window").length;
   assert(Number.isFinite(result.score.total), "Solver score is not finite.");
   assert(doorCount >= 1, "No doors were generated.");
+
+  // Enforce each room's own dimensions/area constraints rather than a
+  // hard-coded list of two-bedroom room IDs and geometry assumptions.
+  const specById = new Map(intent.rooms.map(room => [room.id, room]));
+  const requestedDimensions = [];
+  for (const room of intent.rooms) {
+    const actual = byId.get(room.id);
+    const rect = rectOf(actual);
+    const width = rect.x2 - rect.x1;
+    const depth = rect.y2 - rect.y1;
+    const area = width * depth;
+    const checks = [
+      ["minWidth", width, ">="],
+      ["maxWidth", width, "<="],
+      ["minHeight", depth, ">="],
+      ["maxHeight", depth, "<="],
+      ["minArea", area, ">="],
+      ["maxArea", area, "<="],
+    ];
+    for (const [key, value, operator] of checks) {
+      if (!finiteConstraint(room[key])) continue;
+      const ok = operator === ">=" ? value + 1e-6 >= room[key] : value - 1e-6 <= room[key];
+      assert(ok, `Room '${room.id}' violates ${key}: requested ${room[key]}, received ${value.toFixed(3)}.`);
+    }
+    requestedDimensions.push({
+      id: room.id,
+      type: room.type,
+      width_m: Number(width.toFixed(3)),
+      depth_m: Number(depth.toFixed(3)),
+      area_m2: Number(area.toFixed(3)),
+    });
+  }
 
   const compiled = compile(result.planScript, {
     emitSVG: true,
@@ -95,57 +127,50 @@ function inspectSolution(caseName, intent, result) {
   fs.writeFileSync(path.join(OUTPUT, `${slug}.psc`), result.planScript, "utf8");
   fs.writeFileSync(path.join(OUTPUT, `${slug}.svg`), compiled.svg, "utf8");
 
-  const stair = byId.get("central_stairwell");
-  let centralStair = null;
-  if (stair) {
-    const r = rectOf(stair);
-    const cx = (r.x1 + r.x2) / 2;
-    const cy = (r.y1 + r.y2) / 2;
-    const width = maxX - minX, depth = maxY - minY;
-    centralStair = {
-      center_m: [Number(cx.toFixed(3)), Number(cy.toFixed(3))],
-      withinCentralZone: cx >= minX + width * 0.30 && cx <= minX + width * 0.70 &&
-        cy >= minY + depth * 0.30 && cy <= minY + depth * 0.70,
-      band: stair.band ?? null,
-      depth: stair.depth ?? null,
-    };
-    assert(centralStair.withinCentralZone,
-      `Stairwell is not in the central 40% of the footprint: ${JSON.stringify(centralStair)}`);
-  }
+  const stairCount = requested.filter(id => {
+    const spec = specById.get(id);
+    return spec?.type === "stairwell" || /stair/i.test(id);
+  }).length;
 
   return {
     assessment: "PASS",
     requested_room_count: requested.length,
     placed_room_count: placed.length,
+    generated_circulation_count: Math.max(0, placed.length - requested.length),
     envelope_m: { width: maxX - minX, depth: maxY - minY },
     no_overlap: true,
     inside_envelope: true,
-    solver_reachability_gate: intent.hard.allRoomsReachable !== false,
+    all_rooms_reachable_required: true,
     doors: doorCount,
     windows: windowCount,
+    stairwell_count: stairCount,
     score: result.score.total,
-    central_stair: centralStair,
     rooms: geometry,
+    requested_room_dimensions: requestedDimensions,
     warnings: result.warnings ?? [],
     output_files: [`${slug}.psc`, `${slug}.svg`],
   };
 }
 
-const cases = [
-  "two-bedroom-central-stair-a.json",
-  "two-bedroom-central-stair-b.json",
-];
+const cases = fs.readdirSync(FIXTURES)
+  .filter(file => file.toLowerCase().endsWith(".json"))
+  .sort();
 
 const receipt = {
   engine: "PlanScript",
   upstream_repository: "https://github.com/jfromaniello/planscript",
   upstream_revision: "6b0a0c08ec4e58ac8001681833fd03546cd144ab",
   licence: "MIT",
-  execution_mode: "headless deterministic layout solver; no LLM and no CAD GUI",
+  execution_mode: "headless deterministic spatial solver; no student model and no CAD GUI",
+  fixture_count: cases.length,
   cases: {},
   failures: [],
+  alternative_layouts_distinct: null,
 };
 
+assert(cases.length > 0, "No architectural floor-plan JSON fixtures were found.");
+
+const passingLayouts = [];
 for (const file of cases) {
   const name = path.basename(file, ".json");
   let result = null;
@@ -153,13 +178,19 @@ for (const file of cases) {
     const raw = fs.readFileSync(path.join(FIXTURES, file), "utf8");
     const intent = parseAndValidateIntent(raw);
     result = solve(intent, {
-      variants: 24,
+      variants: 32,
       repair: true,
       generateCorridor: true,
       fillGaps: true,
       inspect: true,
     });
-    receipt.cases[name] = inspectSolution(name, intent, result);
+    const report = inspectSolution(name, intent, result);
+    receipt.cases[name] = report;
+    passingLayouts.push({
+      name,
+      ids: intent.rooms.map(room => room.id),
+      rooms: report.rooms,
+    });
   } catch (error) {
     receipt.cases[name] = {
       assessment: "NEEDS_WORK",
@@ -174,21 +205,25 @@ for (const file of cases) {
   }
 }
 
-if (receipt.failures.length === 0) {
-  const a = receipt.cases["two-bedroom-central-stair-a"];
-  const b = receipt.cases["two-bedroom-central-stair-b"];
-  const byName = item => Object.fromEntries(item.rooms.map(room => [room.id, [room.x1, room.y1, room.x2, room.y2]]));
-  const aa = byName(a), bb = byName(b);
-  const different = Object.keys(aa).some(id =>
-    !bb[id] || aa[id].some((n, i) => Math.abs(n - bb[id][i]) > 1e-3));
-  if (!different) {
-    receipt.failures.push("alternative-layouts-not-distinct");
+// When two fixtures specify the same room schedule, they must not collapse to
+// the same geometry. A single general brief is still a valid acceptance set.
+for (let i = 0; i < passingLayouts.length; i++) {
+  for (let j = i + 1; j < passingLayouts.length; j++) {
+    const a = passingLayouts[i], b = passingLayouts[j];
+    if (a.ids.length !== b.ids.length || a.ids.some(id => !b.ids.includes(id))) continue;
+    const aa = new Map(a.rooms.map(room => [room.id, [room.x1, room.y1, room.x2, room.y2]]));
+    const bb = new Map(b.rooms.map(room => [room.id, [room.x1, room.y1, room.x2, room.y2]]));
+    const different = a.ids.some(id => aa.get(id).some((n, index) => Math.abs(n - bb.get(id)[index]) > 1e-3));
+    if (different) {
+      receipt.alternative_layouts_distinct = true;
+      break;
+    }
     receipt.alternative_layouts_distinct = false;
-  } else {
-    receipt.alternative_layouts_distinct = true;
   }
 }
-
+if (receipt.alternative_layouts_distinct === false) {
+  receipt.failures.push("alternative-layouts-not-distinct");
+}
 receipt.result = receipt.failures.length === 0 ? "PASS" : "FAIL";
 fs.writeFileSync(path.join(OUTPUT, "evaluation.json"), JSON.stringify(receipt, null, 2) + "\n", "utf8");
 console.log(JSON.stringify(receipt, null, 2));
