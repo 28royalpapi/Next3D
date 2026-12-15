@@ -288,7 +288,7 @@ jobs:
       - name: Check out the exact NextAI source revision
         uses: actions/checkout@v4
         with:
-          ref: ${G}{{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Install Python for the acceptance runner
@@ -311,143 +311,11 @@ jobs:
           conda install -n nextai-freecad -y -c conda-forge --strict-channel-priority "freecad=26.3=py312*"
           $prefix = $env:CONDA_PREFIX
           if ([string]::IsNullOrWhiteSpace($prefix)) {
-            $prefix = (conda env list --json | ConvertFrom-Json).envs |
-              Where-Object { $_ -like "*nextai-freecad" } | Select-Object -First 1
+            $base = (conda info --base).Trim()
+            $prefix = Join-Path $base "envs/nextai-freecad"
           }
-          if ([string]::IsNullOrWhiteSpace($prefix)) { throw "The isolated FreeCAD environment path is unavailable." }
-          $cmd = Get-ChildItem -Path $prefix -Recurse -File |
-            Where-Object { $_.Name -match '^(FreeCADCmd|freecadcmd)\.exe
-  # Re-enable only after the model/tool contract is repaired and a separate test is approved.
-  freecad-bedroom:
-    if: false
-    name: DISABLED — native FreeCAD model execution acceptance
-    needs: package-runtime
-    runs-on: windows-2025
-    timeout-minutes: 360
-    env:
-      CMAKE_BUILD_PARALLEL_LEVEL: 4
-      NEXTAI_N_GPU_LAYERS: "0"
-    steps:
-      - name: Check out the exact NextAI source revision
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 1
-
-      - name: Download the packaged local NextAI runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: nextai-runtime-Windows
-          path: runtime/NextAI
-
-      - name: Prepare the pinned FreeCAD/NextCAD source and NextAI Workbench
-        shell: bash
-        run: bash scripts/apply-source-patches.sh --only nextcad
-
-      - name: Install the pinned FreeCAD build environment
-        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94
-        with:
-          pixi-version: v0.82.1
-          working-directory: upstream/FreeCAD
-          locked: true
-          cache: true
-
-      - name: Configure FreeCAD
-        working-directory: upstream/FreeCAD
-        run: pixi run configure
-
-      - name: Build FreeCAD
-        working-directory: upstream/FreeCAD
-        run: pixi run build
-
-      - name: Install FreeCAD
-        working-directory: upstream/FreeCAD
-        run: pixi run install
-
-      - name: Configure the Windows software OpenGL fallback for the CI desktop
-        working-directory: upstream/FreeCAD
-        shell: pwsh
-        run: |
-          pixi add --platform win-64 mesalib
-          $prefix = (Resolve-Path ".pixi/envs/default").Path
-          $libDir = Join-Path $prefix "Library/bin"
-          $software = Join-Path $libDir "opengl32sw.dll"
-          $mesa = Join-Path $libDir "opengl32.dll"
-          if ((Test-Path $mesa) -and !(Test-Path $software)) {
-            Move-Item -LiteralPath $mesa -Destination $software
-          }
-          if (!(Test-Path $software)) {
-            $candidate = Get-ChildItem $prefix -Filter "opengl32sw.dll" -File -Recurse |
-              Select-Object -First 1
-            if ($candidate) { $software = $candidate.FullName }
-          }
-          if (!(Test-Path $software)) {
-            throw "Mesa software OpenGL package did not provide opengl32sw.dll."
-          }
-          $buildBin = (Resolve-Path "build/relWithDebInfo/bin").Path
-          Copy-Item -LiteralPath $software -Destination (Join-Path $buildBin "opengl32.dll") -Force
-
-      - name: Verify the native FreeCAD create-edit-save-reopen baseline
-        id: freecad_baseline
-        working-directory: upstream/FreeCAD
-        run: pixi run python ../../scripts/verify_nextcad_roundtrip.py
-
-      - name: Ask the actual 6,000-step NextAI model to create the 3D bedroom
-        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
-        working-directory: upstream/FreeCAD
-        env:
-          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
-          NEXTAI_N_GPU_LAYERS: "0"
-        run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800 --keep-runtime
-
-      - name: Ask the actual 6,000-step model to perform five independent native FreeCAD operations
-        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
-        working-directory: upstream/FreeCAD
-        env:
-          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
-          NEXTAI_N_GPU_LAYERS: "0"
-        run: pixi run python ../../scripts/run_nextcad_ai_operation_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-native-operation-acceptance.json --timeout-seconds 1800
-
-      - name: Stop the shared local NextAI server after all FreeCAD scenarios
-        if: always()
-        shell: pwsh
-        run: |
-          $pidFile = Join-Path $env:GITHUB_WORKSPACE "runtime/NextAI/state/llama-server.pid"
-          if (Test-Path $pidFile) {
-            $serverPid = 0
-            if ([int]::TryParse((Get-Content -Raw $pidFile).Trim(), [ref]$serverPid)) {
-              Stop-Process -Id $serverPid -Force -ErrorAction SilentlyContinue
-            }
-            Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
-          }
-
-      - name: Upload native FreeCAD operation projects and receipts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-freecad-6000-step-native-operation-acceptance
-          path: |
-            artifacts/nextai-freecad-native-operation-acceptance.json
-            artifacts/nextai-freecad-native-operation-acceptance.launcher.log
-            artifacts/nextai-freecad-native-operation-acceptance_projects/*.FCStd
-            runtime/NextAI/state/llama-server.log
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the real FreeCAD bedroom project, model plan and validation report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-freecad-6000-step-bedroom-acceptance
-          path: |
-            artifacts/nextai-freecad-bedroom-acceptance.json
-            artifacts/nextai-freecad-bedroom-acceptance.FCStd
-            artifacts/nextai-freecad-bedroom-acceptance.launcher.log
-            runtime/NextAI/state/llama-server.log
-          if-no-files-found: warn
-          retention-days: 30
- } |
-            Select-Object -First 1
+          if (!(Test-Path $prefix)) { throw "The isolated FreeCAD environment path is unavailable." }
+          $cmd = Get-ChildItem -Path $prefix -Recurse -File | Where-Object { $_.Name -match '^(FreeCADCmd|freecadcmd)[.]exe$' } | Select-Object -First 1
           if ($null -eq $cmd) { throw "The conda-forge FreeCAD package did not provide FreeCADCmd.exe." }
           "FREECADCMD_EXE=$($cmd.FullName)" >> $env:GITHUB_ENV
           "FREECADCMD_PREFIX=$prefix" >> $env:GITHUB_ENV
@@ -464,18 +332,10 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path $env:FREECADCMD_EXE)) { throw "FreeCADCmd.exe not found." }
-          if (!(Test-Path "runtime/NextAI/nextai-model-manifest.json")) {
-            throw "The exact 6,000-step local NextAI runtime artifact is missing."
-          }
-          python scripts/run_nextcad_ai_operation_acceptance.py `
-            --executable "$env:FREECADCMD_EXE" `
-            --runtime-dir runtime/NextAI `
-            --output artifacts/nextai-freecadcmd-native-operation-acceptance.json `
-            --timeout-seconds 1800 --keep-runtime
+          if (!(Test-Path "runtime/NextAI/nextai-model-manifest.json")) { throw "The exact 6,000-step local NextAI runtime artifact is missing." }
+          python scripts/run_nextcad_ai_operation_acceptance.py --executable "$env:FREECADCMD_EXE" --runtime-dir runtime/NextAI --output artifacts/nextai-freecadcmd-native-operation-acceptance.json --timeout-seconds 1800 --keep-runtime
           if ($LASTEXITCODE -ne 0) { throw "FreeCADCmd native operation acceptance failed." }
-          if (Get-Process -Name FreeCAD -ErrorAction SilentlyContinue) {
-            throw "The desktop FreeCAD GUI was unexpectedly started during headless acceptance."
-          }
+          if (Get-Process -Name FreeCAD -ErrorAction SilentlyContinue) { throw "The desktop FreeCAD GUI was unexpectedly started during headless acceptance." }
 
       - name: Upload native FreeCADCmd operation projects and receipts
         if: always()
@@ -489,7 +349,6 @@ jobs:
             runtime/NextAI/state/llama-server.log
           if-no-files-found: warn
           retention-days: 30
-
   # Live FreeCAD GUI/model execution is deliberately disabled for this delivery cycle.
   # Re-enable only after the model/tool contract is repaired and a separate test is approved.
   freecad-bedroom:
