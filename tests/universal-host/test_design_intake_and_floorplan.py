@@ -49,6 +49,8 @@ class DesignIntakeTests(unittest.TestCase):
         brief["plot_dimensions_mm"] = {"width_mm": 18000, "depth_mm": 30000}
         self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
         brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
+        self.assertEqual(next_required_question(brief)["field"], "floor_layout_mode")
+        brief["floor_layout_mode"] = "room_by_room"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_answers_survive_later_turns(self):
@@ -156,6 +158,7 @@ class DesignIntakeTests(unittest.TestCase):
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
+        brief["floor_layout_mode"] = "room_by_room"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
@@ -218,6 +221,81 @@ class FloorPlanContractTests(unittest.TestCase):
         plan["rooms"][1]["rect"]["x_mm"] = 5000
         with self.assertRaises(FloorPlanError):
             validate_floor_plan(plan)
+
+    def test_grid_line_references_resolve_to_room_rectangles(self):
+        plan = {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "building_name": "Grid Allocated House",
+            "building_type": "residential",
+            "storey_name": "Ground Floor",
+            "envelope": {"width_mm": 8000, "depth_mm": 10000},
+            "wall_height_mm": 3000,
+            "wall_thickness_mm": 200,
+            "grid": {
+                "x_axes": [
+                    {"id": "A", "coordinate_mm": 0},
+                    {"id": "B", "coordinate_mm": 4000},
+                    {"id": "C", "coordinate_mm": 8000},
+                ],
+                "y_axes": [
+                    {"id": "1", "coordinate_mm": 0},
+                    {"id": "2", "coordinate_mm": 5000},
+                    {"id": "3", "coordinate_mm": 10000},
+                ],
+            },
+            "rooms": [
+                {"id": "living", "name": "Living Room",
+                 "grid_ref": {"x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"}},
+                {"id": "bedroom", "name": "Bedroom 1",
+                 "grid_ref": {"x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"}},
+            ],
+        }
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(parsed["rooms"][0]["rect"], {
+            "x_mm": 0.0, "y_mm": 0.0, "width_mm": 4000.0, "depth_mm": 5000.0,
+        })
+        self.assertEqual(parsed["rooms"][1]["rect"], {
+            "x_mm": 4000.0, "y_mm": 5000.0, "width_mm": 4000.0, "depth_mm": 5000.0,
+        })
+        self.assertEqual(parsed["rooms"][0]["grid_ref"]["x_start"], "A")
+
+    def test_rejects_grid_references_with_unknown_or_reversed_axes(self):
+        plan = {
+            "schema_version": "1.0.0", "units": "mm",
+            "envelope": {"width_mm": 8000, "depth_mm": 10000},
+            "wall_height_mm": 3000, "wall_thickness_mm": 200,
+            "grid": {
+                "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 8000}],
+                "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 10000}],
+            },
+            "rooms": [{"id": "r", "name": "Room",
+                       "grid_ref": {"x_start": "B", "x_end": "A", "y_start": "1", "y_end": "2"}}],
+        }
+        with self.assertRaises(FloorPlanError):
+            validate_floor_plan(plan)
+
+    def test_accepts_more_than_forty_requested_rooms(self):
+        rooms = []
+        for row in range(5):
+            for col in range(10):
+                rooms.append({
+                    "id": f"room-{row}-{col}",
+                    "name": f"Room {row}-{col}",
+                    "rect": {
+                        "x_mm": col * 1500,
+                        "y_mm": row * 1200,
+                        "width_mm": 1000,
+                        "depth_mm": 1000,
+                    },
+                })
+        plan = {
+            "schema_version": "1.0.0", "units": "mm",
+            "envelope": {"width_mm": 15000, "depth_mm": 6000},
+            "wall_height_mm": 3000, "wall_thickness_mm": 200,
+            "rooms": rooms,
+        }
+        self.assertEqual(len(validate_floor_plan(plan)["rooms"]), 50)
 
     def test_rejects_rooms_outside_the_building_envelope(self):
         plan = self.sample()
