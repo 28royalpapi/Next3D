@@ -263,8 +263,8 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
                 for index in range(ensuites):
                     schedule.append({"id": f"unit-{unit_number}-ensuite-{index+1}",
                                      "name": f"{label} — En-suite Bathroom {index+1}", "unit": unit_number})
-                for index in range(ensuites, bathrooms):
-                    schedule.append({"id": f"unit-{unit_number}-bathroom-{index+1}",
+                for index in range(bathrooms - ensuites):
+                    schedule.append({"id": f"unit-{unit_number}-shared-bathroom-{index+1}",
                                      "name": f"{label} — Shared Bathroom {index+1}", "unit": unit_number})
                 for index in range(int(item.get("separate_toilets", 0))):
                     schedule.append({"id": f"unit-{unit_number}-wc-{index+1}",
