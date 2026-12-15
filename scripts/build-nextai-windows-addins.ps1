@@ -7,6 +7,7 @@ param(
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2026Runtime,
     [string]$OutputDirectory = "dist/NextAI-Windows",
+    [string]$PythonExe = "python",
     [switch]$Install
 )
 
@@ -132,7 +133,7 @@ function Invoke-NextAIBuild([string]$hostName, [string]$year, [string]$runtime, 
         "--runtime", $runtime, "--assembly", $assembly, "--destination-root", $outputRoot
     )
     if ($Install) { $packageArgs += "--install" }
-    & python @packageArgs
+    & $PythonExe @packageArgs
     if ($LASTEXITCODE -ne 0) { throw "Packaging $hostName $year ($runtime) failed with exit code $LASTEXITCODE." }
     $script:built++
 }
