@@ -147,7 +147,10 @@
           "2026_through_Update_1.1": "net8",
           "2026_Update_1.2_plus": "net10"
         },
-        "acceptance_status": "Legacy source project provides a native startup PaletteSet and typed local line operation; modern source supports the shared WPF workspace. No specific AutoCAD year is released until its matching installed SDK build and native create/undo/save/reopen tests pass."
+        "acceptance_status": "Legacy source project provides a native startup PaletteSet and typed local line operation; modern source supports the shared WPF workspace. No specific AutoCAD year is released until its matching installed SDK build and native create/undo/save/reopen tests pass.",
+        "legacy_adapter_required": [
+          "2014–2020: separate .NET Framework legacy project is present; target each installed year's exact AutoCAD API DLLs; native host acceptance and full feature parity remain required."
+        ]
       }
     },
     {
@@ -192,7 +195,7 @@
       },
       "version_support": {
         "family": "BIM",
-        "requested_range": "Autodesk Revit 2014–2027",
+        "requested_range": "Revit 2014–2027",
         "current_shared_adapter_build_targets": [
           "2021–2024/net48",
           "2025/net8 or net10 by update level",
@@ -213,9 +216,16 @@
           "2025": "net8 before 2025.5; net10 from 2025.5",
           "2026": "net8 before 2026.5; net10 from 2026.5",
           "2027": "net10",
-          "2021-2024": "net48"
+          "2021-2024": "net48",
+          "2025.5_plus": "net10",
+          "2026.5_plus": "net10",
+          "2025_before_5.5": "net8",
+          "2026_before_6.5": "net8"
         },
-        "acceptance_status": "Legacy source project provides an automatically opened WPF DockablePane and approved native wall operation; modern source supports shared walls/rooms workflows. No Revit year is released until its matching installed SDK build and native create/undo/save/reopen tests pass."
+        "acceptance_status": "Legacy source project provides an automatically opened WPF DockablePane and approved native wall operation; modern source supports shared walls/rooms workflows. No Revit year is released until its matching installed SDK build and native create/undo/save/reopen tests pass.",
+        "legacy_adapter_required": [
+          "2014–2020: separate .NET Framework legacy project is present; target each installed year's exact RevitAPI/RevitAPIUI DLLs; native host acceptance and full feature parity remain required."
+        ]
       }
     },
     {
