@@ -1,0 +1,125 @@
+name: NextAI legacy Autodesk API reference compile
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "adapters/autocad-legacy/**"
+      - "adapters/revit-legacy/**"
+      - "adapters/dotnet-workspace/**"
+      - ".github/workflows/nextai-legacy-sdk-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-legacy-connectors:
+    name: ${{ matrix.host }} ${{ matrix.year }} API compile
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: AutoCAD
+            year: "2015"
+            framework: net45
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "20.0.0"
+          - host: AutoCAD
+            year: "2016"
+            framework: net45
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "20.1.0"
+          - host: AutoCAD
+            year: "2017"
+            framework: net46
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "21.0.2"
+          - host: AutoCAD
+            year: "2018"
+            framework: net46
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "22.0.0"
+          - host: AutoCAD
+            year: "2019"
+            framework: net47
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "23.0.0"
+          - host: AutoCAD
+            year: "2020"
+            framework: net47
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "23.1.0"
+          - host: Revit
+            year: "2015"
+            framework: net45
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit.RevitApi.x64
+            package_version: "2015.0.0"
+          - host: Revit
+            year: "2016"
+            framework: net45
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_API_x64
+            package_version: "2016.0.0"
+          - host: Revit
+            year: "2017"
+            framework: net452
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_API_x64
+            package_version: "2017.0.0"
+          - host: Revit
+            year: "2018"
+            framework: net452
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_API_x64
+            package_version: "2018.0.0"
+          - host: Revit
+            year: "2019"
+            framework: net47
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_API_x64
+            package_version: "2019.0.0"
+          - host: Revit
+            year: "2020"
+            framework: net472
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_API_x64
+            package_version: "2020.0.0"
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore and compile legacy connector against the versioned API reference package
+        shell: pwsh
+        run: |
+          $project = "${{ matrix.project }}"
+          $args = @(
+            "build", $project, "--configuration", "Release",
+            "-p:LegacyTargetFramework=${{ matrix.framework }}",
+            "-p:NextAIUseNuGetHostSdk=true"
+          )
+          if ("${{ matrix.host }}" -eq "AutoCAD") {
+            $args += "-p:AutoCADApiPackageVersion=${{ matrix.package_version }}"
+          } else {
+            $args += @(
+              "-p:RevitApiPackageId=${{ matrix.package_id }}",
+              "-p:RevitApiPackageVersion=${{ matrix.package_version }}"
+            )
+          }
+          & dotnet @args
+          if ($LASTEXITCODE -ne 0) {
+            throw "${{ matrix.host }} ${{ matrix.year }} legacy API compile failed."
+          }
+          Write-Host "NEXTAI_LEGACY_API_COMPILE=PASS"
