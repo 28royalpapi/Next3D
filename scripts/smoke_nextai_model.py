@@ -11,6 +11,7 @@ import ast
 import base64
 import json
 import os
+import re
 import time
 import sys
 from pathlib import Path
@@ -77,8 +78,10 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         method="POST",
     )
     opener = build_opener(ProxyHandler({}))
+    started = time.monotonic()
     with opener.open(request, timeout=timeout_seconds) as response:
         result = json.loads(response.read().decode("utf-8"))
+    elapsed = time.monotonic() - started
     content = result["choices"][0]["message"]["content"]
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("NextAI returned an empty response.")
@@ -88,6 +91,13 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         raise RuntimeError(f"NextAI response could not be normalised to a typed native plan: {exc}; raw={content[:5000]}") from exc
     if not isinstance(value.get("message"), str) or not isinstance(value.get("plan"), list):
         raise RuntimeError(f"NextAI response does not match the typed plan contract: {content[:5000]}")
+    usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
+    timings = result.get("timings") if isinstance(result.get("timings"), dict) else {}
+    value["_inference_metrics"] = {
+        "elapsed_seconds": round(elapsed, 2),
+        "usage": usage,
+        "timings": timings,
+    }
     return value
 
 
@@ -95,8 +105,10 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
 def acceptance_system_prompt() -> str:
     """Use the compact live operator prompt with no empty-plan demonstration."""
     prompt = assignment(NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
-    if '"plan":[]' in prompt or "plan: []" in prompt:
-        raise RuntimeError("The live prompt must not prime complete operations with an empty plan.")
+    # The instructions may explain when an empty plan is correct. Only a
+    # literal JSON empty-plan example would prime the model to omit operations.
+    if re.search(r'["\\']plan["\\']\\s*:\\s*\\[\\s*\\]', prompt):
+        raise RuntimeError("The live prompt contains a literal empty-plan JSON example.")
     prompt += (
         "\\n\\nIndependent acceptance clarification rules:\\n"
         "- create_draft_line_by_length requires only length; start defaults to the origin and "
@@ -164,7 +176,7 @@ def validate_plan(plan: list[Any], allowed: dict[str, dict[str, Any]], label: st
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--timeout-seconds", type=int, default=300)
+    parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--output", type=Path, default=ROOT / "artifacts" / "nextai-model-smoke.json")
     args = parser.parse_args()
 
@@ -211,7 +223,7 @@ def main() -> int:
             )
         if not any(word in response["message"].casefold() for word in ("length", "long", "millimet", "mm")):
             raise RuntimeError("Model did not ask for the missing line length: " + response["message"])
-        return {"message": response["message"], "plan_steps": 0}
+        return {"message": response["message"], "plan_steps": 0, "inference": response.get("_inference_metrics", {})}
 
     run_case("line_missing_length", test_missing_length)
 
@@ -234,7 +246,7 @@ def main() -> int:
                 "No valid native 500 mm line operation was produced: "
                 + json.dumps(response, ensure_ascii=False)[:1800]
             )
-        return {"message": response["message"], "plan": plan}
+        return {"message": response["message"], "plan": plan, "inference": response.get("_inference_metrics", {})}
 
     run_case("line_with_length", test_line_with_length)
 
@@ -276,7 +288,7 @@ def main() -> int:
         response = post_chat(
             build_messages(system_prompt, floor_tools, floor_question),
             max_tokens=1800,
-            timeout_seconds=600,
+            timeout_seconds=900,
         )
         plan = validate_plan(response["plan"], schema_map(floor_tools), "bungalow-floor-plan")
         geometry = [
@@ -345,6 +357,7 @@ def main() -> int:
             "geometry_checks": geometry_checks,
             "label_text": label_text,
             "plan": plan,
+            "inference": response.get("_inference_metrics", {}),
         }
 
     run_case("three_bedroom_bungalow_zoning", test_bungalow)

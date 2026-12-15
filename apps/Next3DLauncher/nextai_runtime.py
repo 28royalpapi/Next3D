@@ -20,7 +20,7 @@ PORT = 8001
 MODEL_ALIAS = "next3d-nextai"
 MAX_STATUS_BYTES = 1_000_000
 WAIT_SECONDS = 1.5
-DEFAULT_CONTEXT_SIZE = 16384
+DEFAULT_CONTEXT_SIZE = 4096
 
 
 def _runtime_dir(app_root: Path) -> Path:

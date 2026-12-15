@@ -241,6 +241,8 @@ jobs:
         continue-on-error: true
         env:
           NEXTAI_N_GPU_LAYERS: "0"
+          NEXTAI_REQUEST_TIMEOUT_SECONDS: "900"
+          NEXTAI_MAX_RESPONSE_TOKENS: "2048"
         shell: bash
         run: |
           python scripts/smoke_nextai_model.py \
@@ -336,22 +338,38 @@ jobs:
           Copy-Item -LiteralPath $software -Destination (Join-Path $buildBin "opengl32.dll") -Force
 
       - name: Verify the native FreeCAD create-edit-save-reopen baseline
+        id: freecad_baseline
         working-directory: upstream/FreeCAD
         run: pixi run python ../../scripts/verify_nextcad_roundtrip.py
 
       - name: Ask the actual 6,000-step NextAI model to create the 3D bedroom
+        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
         working-directory: upstream/FreeCAD
         env:
           NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
           NEXTAI_N_GPU_LAYERS: "0"
-        run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800
+        run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800 --keep-runtime
 
       - name: Ask the actual 6,000-step model to perform five independent native FreeCAD operations
+        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
         working-directory: upstream/FreeCAD
         env:
           NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
           NEXTAI_N_GPU_LAYERS: "0"
         run: pixi run python ../../scripts/run_nextcad_ai_operation_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-native-operation-acceptance.json --timeout-seconds 1800
+
+      - name: Stop the shared local NextAI server after all FreeCAD scenarios
+        if: always()
+        shell: pwsh
+        run: |
+          $pidFile = Join-Path $env:GITHUB_WORKSPACE "runtime/NextAI/state/llama-server.pid"
+          if (Test-Path $pidFile) {
+            $serverPid = 0
+            if ([int]::TryParse((Get-Content -Raw $pidFile).Trim(), [ref]$serverPid)) {
+              Stop-Process -Id $serverPid -Force -ErrorAction SilentlyContinue
+            }
+            Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Upload native FreeCAD operation projects and receipts
         if: always()
@@ -362,6 +380,7 @@ jobs:
             artifacts/nextai-freecad-native-operation-acceptance.json
             artifacts/nextai-freecad-native-operation-acceptance.launcher.log
             artifacts/nextai-freecad-native-operation-acceptance_projects/*.FCStd
+            runtime/NextAI/state/llama-server.log
           if-no-files-found: warn
           retention-days: 30
 
@@ -374,5 +393,6 @@ jobs:
             artifacts/nextai-freecad-bedroom-acceptance.json
             artifacts/nextai-freecad-bedroom-acceptance.FCStd
             artifacts/nextai-freecad-bedroom-acceptance.launcher.log
+            runtime/NextAI/state/llama-server.log
           if-no-files-found: warn
           retention-days: 30
