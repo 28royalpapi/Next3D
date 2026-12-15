@@ -1,0 +1,215 @@
+{
+  "units": "m",
+  "footprint": {
+    "kind": "rect",
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      18,
+      14
+    ]
+  },
+  "frontEdge": "south",
+  "gardenEdge": "north",
+  "defaults": {
+    "doorWidth": 0.9,
+    "windowWidth": 1.5,
+    "exteriorDoorWidth": 1.1,
+    "corridorWidth": 1.2
+  },
+  "bands": [
+    {
+      "id": "private",
+      "targetWidth": 5.5
+    },
+    {
+      "id": "center",
+      "targetWidth": 7
+    },
+    {
+      "id": "public",
+      "targetWidth": 5.5
+    }
+  ],
+  "depths": [
+    {
+      "id": "front",
+      "targetDepth": 4.5
+    },
+    {
+      "id": "middle",
+      "targetDepth": 5
+    },
+    {
+      "id": "rear",
+      "targetDepth": 4.5
+    }
+  ],
+  "rooms": [
+    {
+      "id": "foyer",
+      "type": "foyer",
+      "label": "Entrance Foyer",
+      "minArea": 5,
+      "targetArea": 6,
+      "minWidth": 1.8,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "front"
+      ],
+      "mustTouchEdge": "south",
+      "hasExteriorDoor": true,
+      "adjacentTo": [
+        "central_stairwell"
+      ]
+    },
+    {
+      "id": "central_stairwell",
+      "type": "stairwell",
+      "label": "Central Staircase",
+      "minArea": 7,
+      "targetArea": 9,
+      "minWidth": 2,
+      "minHeight": 2,
+      "isCirculation": true,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "foyer"
+      ]
+    },
+    {
+      "id": "living",
+      "type": "living",
+      "label": "Living Room",
+      "minArea": 20,
+      "targetArea": 24,
+      "minWidth": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle"
+      ],
+      "adjacentTo": [
+        "foyer",
+        "dining",
+        "kitchen"
+      ]
+    },
+    {
+      "id": "dining",
+      "type": "dining",
+      "label": "Dining",
+      "minArea": 8,
+      "targetArea": 10,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle"
+      ],
+      "adjacentTo": [
+        "living",
+        "kitchen"
+      ]
+    },
+    {
+      "id": "kitchen",
+      "type": "kitchen",
+      "label": "Kitchen",
+      "minArea": 8,
+      "targetArea": 10,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "middle",
+        "rear"
+      ],
+      "adjacentTo": [
+        "living",
+        "dining"
+      ]
+    },
+    {
+      "id": "master_bedroom",
+      "type": "bedroom",
+      "label": "Master Bedroom",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "rear"
+      ],
+      "adjacentTo": [
+        "central_stairwell"
+      ]
+    },
+    {
+      "id": "bedroom_2",
+      "type": "bedroom",
+      "label": "Bedroom 2",
+      "minArea": 11,
+      "targetArea": 13,
+      "minWidth": 2.8,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "middle",
+        "rear"
+      ],
+      "adjacentTo": [
+        "central_stairwell"
+      ]
+    },
+    {
+      "id": "bathroom",
+      "type": "bath",
+      "label": "Bathroom",
+      "minArea": 5,
+      "targetArea": 6,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle"
+      ],
+      "adjacentTo": [
+        "central_stairwell"
+      ]
+    }
+  ],
+  "hard": {
+    "noOverlap": true,
+    "insideFootprint": true,
+    "allRoomsReachable": true
+  },
+  "accessRulePreset": "traditional",
+  "weights": {
+    "adjacencySatisfaction": 7,
+    "respectPreferredZones": 5,
+    "maximizeExteriorGlazing": 3,
+    "minimizeHallArea": 1
+  }
+}
