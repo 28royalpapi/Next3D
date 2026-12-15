@@ -1,42 +1,33 @@
-# NextAI standalone Windows connector kit
+# NextAI native connector kit — Windows
 
-The NextAI desktop application and the local 6,000-step model are separate from Next3D.
+NextAI is a standalone Windows engineering assistant with its own local 6,000-step model runtime. The model remains on the Windows computer; it is not a phone download and it does not require cloud inference.
 
-## Included native connectors
+## Simple installation
 
-- **AutoCAD:** native .NET AppBundle/PaletteSet adapter and DWG transaction builder.
-- **Revit:** native .NET add-in, DockablePane and ExternalEvent builder for Walls, Rooms and Room Tags.
-- **FreeCAD:** standalone Python/Qt Workbench, native Arch/Draft builder and local approved-operation queue.
-- **BIMCraft:** local MCP connector in NextAI.exe; it discovers the open BIMCraft desktop's live commands, checks parameter schemas, dry-runs approved batches and records receipts.
+1. Unzip the complete NextAI-Standalone-Windows folder.
+2. Open NextAI.exe.
+3. Select Install connectors. NextAI installs the adapters it detects for applications already installed on this computer.
+4. Close and reopen the relevant CAD/BIM application. Its dedicated NextAI workspace is configured to appear automatically at application startup.
 
-## Install connectors
+Customers do not need to install Python or the .NET SDK manually. When AutoCAD or Revit requires a connector build, the installer provisions private build tools under the user's local application-data folder and compiles against that application's own API assemblies. It does not redistribute Autodesk's proprietary DLLs or install system-wide SDKs. If Windows denies access to a protected Autodesk installation folder, the installer reports that permission issue rather than silently skipping the host.
 
-Run PowerShell from this folder:
+## Supported native applications
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\Install-NextAI-Connectors.ps1
-```
+- AutoCAD 2014–2027: native PaletteSet / AppBundle adapter; the palette is configured to load at startup.
+- Revit 2014–2027: native dockable pane / ExternalEvent adapter; the pane is registered at startup and shown when Revit becomes idle.
+- FreeCAD: NextAI Workbench files are installed in the user's normal FreeCAD Mod folder and AutoloadModule is set to NextAIWorkbench; the assistant dock is shown when FreeCAD opens.
+- BIMCraft / Next BIM: its existing native Assistant palette is branded NextAI, restored as the active tab on project startup, and displays Designed by Yakub Muhammed Olajuwon plus the BIMCraft engine version. The standalone NextAI app detects a running BIMCraft desktop process and searches its install folders for the local CLI automatically.
 
-The installer detects AutoCAD and Revit versions from 2014 through 2027 and builds the matching native add-in against that exact installation's API DLLs. AutoCAD/Revit 2014–2020 use separate .NET Framework legacy projects; 2021–2027 use the current projects. Autodesk API DLLs are proprietary, so they are not bundled by NextAI. For 2025/2026, the installer reads the installed application build metadata and selects the matching .NET 8 or .NET 10 add-in target automatically. Explicit runtime parameters remain available for custom/portable installations.
+AutoCAD and Revit API DLLs are read from the host installation itself because those Autodesk assemblies are proprietary. AutoCAD/Revit 2014–2020 use the separate legacy .NET Framework projects; newer hosts use the current projects. For 2025/2026 the installer reads installed build metadata and selects the matching .NET 8 or .NET 10 target automatically. The version-specific compile matrix has been checked against published API reference packages for AutoCAD/Revit 2015–2020; 2014 is compiled against the customer's locally installed API assemblies.
 
-BIMCraft must already be installed and open with its MCP bridge enabled. Its existing Assistant palette is branded Next AI and is patched to open as the active tab beside Project Browser. Put `bimcraft-cli.exe` on PATH or set `BIMCRAFT_CLI` to its full path.
+## Using the standalone assistant
 
-## Model and runtime
+NextAI automatically selects an open native host when a connector heartbeat is present. It also detects the BIMCraft desktop process before starting its local CLI bridge, so the BIMCraft connection does not depend on a pre-existing heartbeat. The model runs at 127.0.0.1:8001 with cloud fallback disabled.
 
-The standalone model weighs 663,231,456 bytes across the Q4_K_M language model and Q8_0 vision projector. The accompanying Windows runtime includes llama-server.exe and supporting files, so it is larger than the model-only download.
+The dedicated host panels identify the active application and show the exact credit Designed by Yakub Muhammed Olajuwon. Native commands remain typed and permission-controlled: NextAI proposes an operation, the user approves it, and the host connector performs the native edit and reports the result. A proposal is not treated as a successful edit until the native application confirms it.
 
-The assistant starts its local model at 127.0.0.1:8001. It does not use cloud inference fallback.
+## Acceptance status
 
-## Automatic in-application appearance
+The compact model's current structured-inference suite covers missing-dimension clarification, a dimensioned line, a Part box, twelve separately planned room rectangles, and twelve exact room labels. BIMCraft has also passed headless native wall/floor command and project save/reopen acceptance.
 
-- AutoCAD AppBundles use `LoadOnAutoCADStartup` so the native PaletteSet appears when AutoCAD launches.
-- Revit `.addin` manifests register the application at startup and show the dockable pane on Revit's first idle event.
-- FreeCAD's installer selects NextAI as the startup workbench; the workbench opens its dock after the GUI starts.
-- BIMCraft uses its own Assistant palette, with Next AI as the active tab on project startup.
-
-The user should not need to search for a command or open a workbench manually after installation. The `NEXTAI` command / Revit ribbon launcher remain fallback access paths.
-
-## Important support status
-
-The connectors and install kit are source/build candidates until each installed host/version passes its own live acceptance tests. A queued plan is not a native-operation success receipt. A connector writes a receipt only after its host reports the result; save/reopen remains a separate acceptance check.
+Legacy connector compilation against versioned API reference packages is not the same as loading every add-in in every licensed Autodesk desktop release. Live AutoCAD/Revit undo and save/reopen tests, actual customer-host installation, and the FreeCADCmd five-operation native save/reopen run remain separate release gates. Do not mark an application/year accepted until its own native receipt is available.
