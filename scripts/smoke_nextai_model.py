@@ -132,8 +132,17 @@ def post_chat(
 
 
 
-def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 3000, timeout_seconds: int = 900) -> dict[str, Any]:
-    """Use the strict, non-empty floor-plan JSON contract enforced by the Windows designer."""
+def post_floor_plan(
+    messages: list[dict[str, Any]],
+    max_tokens: int = 3000,
+    timeout_seconds: int = 900,
+    expected_room_count: int | None = None,
+) -> dict[str, Any]:
+    """Use the strict, brief-sized floor-plan JSON contract enforced by the Windows designer."""
+    if expected_room_count is not None and not 1 <= expected_room_count <= 40:
+        raise ValueError("Expected room count must be between 1 and 40.")
+    minimum_rooms = expected_room_count if expected_room_count is not None else 1
+    maximum_rooms = expected_room_count if expected_room_count is not None else 40
     rect_schema = {
         "type": "object",
         "properties": {
@@ -172,7 +181,12 @@ def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 3000, time
             },
             "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
             "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
-            "rooms": {"type": "array", "minItems": 1, "maxItems": 40, "items": room_schema},
+            "rooms": {
+                "type": "array",
+                "minItems": minimum_rooms,
+                "maxItems": maximum_rooms,
+                "items": room_schema,
+            },
         },
         "required": [
             "schema_version", "units", "envelope", "wall_height_mm",
@@ -714,8 +728,9 @@ def main() -> int:
                     {"role": "system", "content": designer_system},
                     {"role": "user", "content": json.dumps(user_content, ensure_ascii=False)},
                 ],
-                max_tokens=2600,
+                max_tokens=3000,
                 timeout_seconds=900,
+                expected_room_count=7,
             )
             evidence[key] = response
             experiment_evidence["two_bedroom_two_alternatives_central_stair"] = evidence
