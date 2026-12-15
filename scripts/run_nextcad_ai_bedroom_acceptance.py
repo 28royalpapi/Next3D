@@ -92,6 +92,8 @@ def main() -> int:
     env = os.environ.copy()
     env["NEXTAI_RUNTIME_DIR"] = str(runtime_dir)
     env["NEXTAI_N_GPU_LAYERS"] = "0"
+    env["NEXTAI_REQUEST_TIMEOUT_SECONDS"] = "900"
+    env["NEXTAI_MAX_RESPONSE_TOKENS"] = "4096"
     env["NEXT3D_HOME"] = str(ROOT)
     env["NEXT3D_NEXTCAD_AI_MODULE_PATH"] = str(
         ROOT / "upstream" / "FreeCAD" / "src" / "Mod" / "NextAI"

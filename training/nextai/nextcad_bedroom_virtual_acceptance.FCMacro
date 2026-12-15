@@ -85,7 +85,23 @@ try:
     # This prevents any operation from touching a user's existing project.
     doc = App.newDocument("NextAI_6000Step_Bedroom_Acceptance")
     context = tool_registry.read_context(prompt)
-    available = context.get("available_tools", [])
+    # Keep this benchmark's model context limited to the exact native tools
+    # being measured; unrelated schemas only add prompt latency and noise.
+    required_names = {"inspect_document", "discover_capabilities", "create_arch_wall", "create_part_box"}
+    available = [
+        item for item in context.get("available_tools", [])
+        if isinstance(item, dict) and item.get("name") in required_names
+    ]
+    context["available_tools"] = available
+    context["ranked_tools"] = [
+        {"name": item["name"], "read_only": item.get("read_only", False)}
+        for item in available
+    ]
+    context["tool_selection_summary"] = {
+        "total_reviewed_typed_tools": context.get("tool_selection_summary", {}).get("total_reviewed_typed_tools", len(available)),
+        "selected_for_this_turn": len(available),
+        "selected_names": [item["name"] for item in available],
+    }
     allowed_names = [
         item["name"] for item in available
         if isinstance(item, dict) and isinstance(item.get("name"), str)

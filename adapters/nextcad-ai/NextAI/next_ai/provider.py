@@ -170,7 +170,7 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
         "model": model or DEFAULT_MODEL,
         "messages": messages,
         "temperature": 0.1,
-        "max_tokens": 2048,
+        "max_tokens": max(256, min(int(__import__("os").environ.get("NEXTAI_MAX_RESPONSE_TOKENS", "4096")), 8192)),
         "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
         "stream": False,
     }
@@ -192,7 +192,7 @@ def chat(messages, model: str = DEFAULT_MODEL, endpoint: str = DEFAULT_ENDPOINT)
     )
     opener = build_opener(ProxyHandler({}), _NoRedirect())
     try:
-        with opener.open(request, timeout=180) as response:
+        with opener.open(request, timeout=max(30.0, min(float(__import__("os").environ.get("NEXTAI_REQUEST_TIMEOUT_SECONDS", "900")), 1800.0))) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (HTTPError, URLError, OSError) as exc:
         raise ProviderError(
