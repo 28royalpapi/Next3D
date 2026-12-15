@@ -81,7 +81,7 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
         self.assertTrue(result["approval_required"])
 
     def test_independent_upper_floor_requires_its_own_room_schedule(self):
-        with self.assertRaisesRegex(MultiStoreyWorkflowError, "fresh upper-floor room schedule"):
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "new upper-floor room schedule"):
             create_upper_floor_seed(
                 self.ground_plan(),
                 ground_floor_approved=True,
