@@ -22,7 +22,7 @@ ALLOWED_BRIEF_FIELDS = {
     "vertical_circulation", "roof_type", "services_requested",
     "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
     "level_vertical_dimensions", "level_floor_plates",
-    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm",
+    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm",
 }
 
 OPTIONAL_PROMPTS = {
@@ -354,6 +354,14 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "How should the upper floor be designed: duplicate the approved ground floor and edit it; "
                     "create a new room arrangement within its footprint; or design an independent upper-floor "
                     "layout with a different/setback footprint? The rooms can be completely different."
+                )}
+
+    if storeys > 1 and _missing(brief.get("upper_floor_voids")):
+        return {"field": "upper_floor_voids",
+                "question": (
+                    "Will any ground-floor spaces be double-height or open to the first floor? "
+                    "If yes, identify each open-to-below area by its room and grid/dimension rectangle. "
+                    "If no, confirm an empty list. These areas have no first-floor slab and are not ordinary rooms."
                 )}
 
     if _missing(brief.get("roof_type")):
