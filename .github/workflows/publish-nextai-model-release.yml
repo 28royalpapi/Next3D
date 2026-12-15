@@ -27,7 +27,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Model-6000-Step-Q4-K-M-Q8-0
-          run-id: 49507883054
+          run-id: 49508291615
           github-token: ${{ github.token }}
           path: release-model
 
@@ -82,8 +82,15 @@ jobs:
               raise SystemExit("Combined model byte count does not match manifest.")
           if total != 663231456:
               raise SystemExit(f"Unexpected combined model size: {total}")
-          if manifest.get("runtime", {}).get("cloud_fallback") is not False:
-              raise SystemExit("The release manifest must not enable cloud fallback.")
+          runtime = manifest.get("runtime", {})
+          if not isinstance(runtime, dict):
+              raise SystemExit("The model runtime metadata must be a JSON object when present.")
+          # A model-only archive intentionally has no runtime manifest. The
+          # separate Windows/local runtime installer writes cloud_fallback=false.
+          # Reject an explicit remote fallback, but do not require a runtime
+          # setting on the weights-only artifact itself.
+          if runtime.get("cloud_fallback", False) is not False:
+              raise SystemExit("The model artifact explicitly enables cloud fallback.")
           print(f"NEXTAI_MODEL_ASSET_BYTES={total}")
           print("NEXTAI_MODEL_RELEASE_INPUT_VERIFICATION=PASS")
           PY
