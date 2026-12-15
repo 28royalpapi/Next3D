@@ -176,12 +176,12 @@
       ]
     },
     "services_requested": {
+      "description": "Architectural CAD/BIM and optional electrical, mechanical and plumbing drawing packages. Structural design is outside NextAI product scope.",
       "type": "array",
       "uniqueItems": true,
       "items": {
         "enum": [
           "architectural",
-          "structural",
           "electrical",
           "mechanical",
           "plumbing"
