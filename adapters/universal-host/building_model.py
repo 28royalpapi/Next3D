@@ -17,7 +17,7 @@ MAX_LEVELS = 100
 MAX_BUILDING_EDGE_MM = 100_000.0
 STAIR_SHAPES = {"straight", "l", "u", "spiral"}
 ROOF_TYPES = {"flat", "gable", "hip", "shed", "mansard", "other"}
-SERVICE_TYPES = {"architectural", "structural", "electrical", "mechanical", "plumbing"}
+SERVICE_TYPES = {"architectural", "electrical", "mechanical", "plumbing"}
 
 
 class BuildingModelError(ValueError):
@@ -159,7 +159,14 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
         for level in levels:
             if level["id"] in {lower_id, upper_id}:
                 for room in level["floor_plan"]["rooms"]:
-                    if _overlap(footprint_rect, room["rect"]):
+                    if not _overlap(footprint_rect, room["rect"]):
+                        continue
+                    is_stairwell_zone = str(room.get("kind", "")).casefold() == "stairwell"
+                    exact_stairwell_match = all(
+                        abs(footprint_rect[key] - room["rect"][key]) <= 1.0
+                        for key in ("x_mm", "y_mm", "width_mm", "depth_mm")
+                    )
+                    if not (is_stairwell_zone and exact_stairwell_match):
                         raise BuildingModelError(
                             f"Vertical circulation '{route_id}' overlaps room '{room['name']}' on {level['name']}."
                         )
@@ -209,9 +216,9 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
     jurisdiction = engineering.get("jurisdiction")
     if services - {"architectural"}:
         if not isinstance(jurisdiction, Mapping):
-            raise BuildingModelError("Structural/MEP outputs require a declared code jurisdiction.")
+            raise BuildingModelError("MEP drawings require a declared code jurisdiction.")
         if not str(jurisdiction.get("country", "")).strip() or not str(jurisdiction.get("code", "")).strip():
-            raise BuildingModelError("Engineering jurisdiction needs both country and governing code/standard.")
+            raise BuildingModelError("MEP jurisdiction needs both country and governing code/standard.")
 
     return {
         "schema_version": SCHEMA_VERSION,
