@@ -69,20 +69,28 @@
   "compact_model_assets_mib": 632.523,
   "model_only_artifact": {
     "name": "NextAI-Model-6000-Step-Q4-K-M-Q8-0",
-    "github_actions_run_id": 49504486407,
-    "artifact_id": 16859924906,
+    "github_actions_run_id": 49506856913,
+    "artifact_id": 16862777256,
     "zip_size_bytes": 637657393,
     "zip_sha256": "7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83",
-    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16859924906",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862777256",
     "retention_days": 30
   },
   "compact_archive_artifact": {
     "name": "nextai-step6000-evaluated-compact-candidate",
-    "github_actions_run_id": 49504486407,
-    "artifact_id": 16861337978,
+    "github_actions_run_id": 49506856913,
+    "artifact_id": 16862742572,
     "zip_size_bytes": 639802580,
     "zip_sha256": "aa91d43f8dbfd5163f4ece7d1bb9e20a42d3c116f549e1898a5935e4a3097d33",
-    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16861337978",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862742572",
     "retention_days": 30
+  },
+  "windows_assistant_artifact": {
+    "github_actions_run_id": 49507105625,
+    "artifact_id": 16862052951,
+    "zip_size_bytes": 711167056,
+    "zip_sha256": "75dd3fd30da7b685f91cba33ac5da115c148120cae4a9c3ec69465308488ac71",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49507105625/artifacts/16862052951",
+    "files": 539
   }
 }
