@@ -33,7 +33,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Build against the exact installed AutoCAD API DLLs. The current shared adapter targets 2021–2027; update/runtime selection is required for 2025/2026 and pre-2021 releases need separate legacy projects."
+        "host_version_policy": "Windows build matrix scans AutoCAD 2014–2027. Legacy .NET Framework projects serve 2014–2020; current shared WPF project serves 2021–2027. Build against the exact installed year/update API DLLs; no version is marked released before native acceptance."
       },
       "initial_capability_groups": [
         "drawing_inspection",
@@ -64,7 +64,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Build against the exact installed RevitAPI/RevitAPIUI assemblies; dispatch mutations on the Revit API thread through ExternalEvent and native Transactions. Current shared adapter targets 2021–2027."
+        "host_version_policy": "Windows build matrix scans Revit 2014–2027. Legacy .NET Framework project serves 2014–2020; current shared WPF project serves 2021–2027. Build against the exact installed RevitAPI/RevitAPIUI assemblies; use ExternalEvent and native Transactions; no version is marked released before native acceptance."
       },
       "initial_capability_groups": [
         "project_and_levels",
