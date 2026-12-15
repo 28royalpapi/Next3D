@@ -20,6 +20,9 @@ public partial class MainWindow : Window
     private readonly NextAIRuntimeService _runtime = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _ready;
+    private bool _userSelectedHost;
+    private bool _changingHostProgrammatically;
+    private static readonly string[] HostDetectionOrder = { "autocad", "revit", "freecad", "bimcraft" };
     private NextAIDesignerControl? _assistant;
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
@@ -27,12 +30,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _changingHostProgrammatically = true;
         HostSelector.ItemsSource = new List<HostOption>
         {
             new("autocad", "AutoCAD"), new("revit", "Revit"),
             new("freecad", "FreeCAD"), new("bimcraft", "BIMCraft")
         };
         HostSelector.SelectedIndex = 0;
+        _changingHostProgrammatically = false;
         _timer.Tick += async (_, _) =>
         {
             RefreshHost();
@@ -57,6 +62,7 @@ public partial class MainWindow : Window
 
     private void HostSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!_changingHostProgrammatically) _userSelectedHost = true;
         if (_ready) BuildAssistant();
         _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
@@ -134,12 +140,43 @@ public partial class MainWindow : Window
 
     private void RefreshHost()
     {
+        // Native add-ins heartbeat through the per-user handoff directory.
+        // Prefer the currently selected live host; otherwise select an open,
+        // connected host without requiring the user to choose it manually.
+        if (!_userSelectedHost)
+        {
+            string? current = SelectedHostId();
+            bool currentConnected = current is not null && IsHostConnected(current);
+            if (!currentConnected)
+            {
+                string? detected = HostDetectionOrder.FirstOrDefault(IsHostConnected);
+                if (detected is not null && detected != current)
+                {
+                    HostOption? option = HostSelector.Items.OfType<HostOption>()
+                        .FirstOrDefault(item => item.Id == detected);
+                    if (option is not null)
+                    {
+                        _changingHostProgrammatically = true;
+                        try { HostSelector.SelectedItem = option; }
+                        finally { _changingHostProgrammatically = false; }
+                    }
+                }
+            }
+        }
+
         if (HostSelector.SelectedItem is not HostOption host) return;
         using var status = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 20);
-        HostState.Text = status is null ? host.Name + " · not connected" : host.Name + " · connected";
-        HostState.ToolTip = status is null ? "Open the native host with its NextAI connector. Queue status is not native execution." :
-            status.RootElement.GetProperty("product_name").GetString() + " " +
-            status.RootElement.GetProperty("application_version").GetString();
+        HostState.Text = status is null ? host.Name + " · waiting for native app" : host.Name + " · connected";
+        HostState.ToolTip = status is null
+            ? "Open the native application after installing its NextAI connector. The assistant automatically detects a live connector."
+            : status.RootElement.GetProperty("product_name").GetString() + " " +
+              status.RootElement.GetProperty("application_version").GetString();
+    }
+
+    private static bool IsHostConnected(string hostId)
+    {
+        using var status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 20);
+        return status is not null;
     }
 
     private async void InstallConnectors_Click(object sender, RoutedEventArgs e)
