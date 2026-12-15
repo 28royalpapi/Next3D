@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -13,6 +15,10 @@ SPEC = importlib.util.spec_from_file_location(
 assert SPEC is not None and SPEC.loader is not None
 RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
+
+sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
+from next_ai import freecad_tools
+
 
 
 class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
@@ -36,6 +42,36 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         self.assertIn("import FreeCAD as App", macro)
         self.assertNotIn("import FreeCADGui", macro)
         self.assertIn("save_close_reopen", macro)
+
+    def test_capability_discovery_tolerates_freecadcmd_gui_stub(self):
+        class FakeApp:
+            @staticmethod
+            def Version():
+                return ("1", "0", "0")
+
+        class GuiStub:
+            # Some FreeCADCmd builds import FreeCADGui but expose no GUI discovery API.
+            pass
+
+        with mock.patch.object(freecad_tools, "_apps", return_value=(FakeApp(), GuiStub())):
+            result = freecad_tools.discover_capabilities("create a wall")
+        self.assertEqual(result["workbenches"], [])
+        self.assertEqual(result["commands"], [])
+        self.assertEqual(result["command_count"], 0)
+        self.assertFalse(result["gui_workbench_discovery_available"])
+        self.assertFalse(result["gui_command_discovery_available"])
+
+    def test_capability_discovery_tolerates_absent_gui_module(self):
+        class FakeApp:
+            @staticmethod
+            def Version():
+                return ("1", "0", "0")
+
+        with mock.patch.object(freecad_tools, "_apps", return_value=(FakeApp(), None)):
+            result = freecad_tools.discover_capabilities("create a wall")
+        self.assertFalse(result["gui_available"])
+        self.assertEqual(result["workbenches"], [])
+        self.assertEqual(result["commands"], [])
 
     def test_native_tools_support_freecadcmd_document_operations(self):
         tools = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(
