@@ -531,6 +531,14 @@
         }
       },
       "description": "Legacy single upper-floor plate field. Prefer level_floor_plates for all storeys."
+    },
+    "upper_floor_voids_confirmed": {
+      "type": "boolean",
+      "description": "Explicitly confirms whether the upper-floor void schedule has been supplied, including an intentional empty list."
+    },
+    "floor_to_ceiling_openings_confirmed": {
+      "type": "boolean",
+      "description": "Explicitly confirms whether the floor-to-ceiling glazing schedule has been supplied, including an intentional empty list."
     }
   },
   "$defs": {
