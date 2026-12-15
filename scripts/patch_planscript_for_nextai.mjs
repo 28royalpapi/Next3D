@@ -226,16 +226,16 @@ replaceOnce(
 const hard = path.join(sourceRoot, "constraints/hard.ts");
 replaceOnce(
   hard,
-  \`  rectsAdjacent,
+  `  rectsAdjacent,
   footprintToRect,\`,
-  \`  rectsAdjacent,
+  `  rectsAdjacent,
   sharedEdgeLength,
-  footprintToRect,\`,
+  footprintToRect,`,
   "REQUIRED_ACCESS_GEOMETRY_IMPORT"
 );
 replaceOnce(
   hard,
-  \`  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
+  `  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
   // These rooms MUST be next to their owner - no exceptions
   if (room.isEnsuite || room.type === 'ensuite' || room.type === 'closet') {
     if (room.adjacentTo && room.adjacentTo.length > 0) {
@@ -252,7 +252,7 @@ replaceOnce(
   }
 
   return null;\`,
-  \`  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
+  `  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
   // These rooms MUST be next to their owner - no exceptions
   if (room.isEnsuite || room.type === 'ensuite' || room.type === 'closet') {
     if (room.adjacentTo && room.adjacentTo.length > 0) {
@@ -299,14 +299,14 @@ replaceOnce(
     }
   }
 
-  return null;\`,
+  return null;`,
   "REQUIRED_ACCESS_CANDIDATE_HARD_CONSTRAINT"
 );
 replaceOnce(
   hard,
-  \`  // Check overlaps (pairwise)
+  `  // Check overlaps (pairwise)
   if (intent.hard.noOverlap) {\`,
-  \`  // Enforce every explicit needsAccessFrom link in the completed geometry.
+  `  // Enforce every explicit needsAccessFrom link in the completed geometry.
   // This is separate from the final door-graph reachability check.
   const minimumAccessEdge = intent.defaults.doorWidth ?? 0.9;
   for (const room of rooms) {
@@ -327,26 +327,26 @@ replaceOnce(
   }
 
   // Check overlaps (pairwise)
-  if (intent.hard.noOverlap) {\`,
+  if (intent.hard.noOverlap) {`,
   "REQUIRED_ACCESS_FINAL_HARD_CONSTRAINT"
 );
 
 replaceOnce(
   placer,
-  \`  const adjacentRoomIds = new Set(room.adjacentTo ?? []);\`,
-  \`  const adjacentRoomIds = new Set([
+  `  const adjacentRoomIds = new Set(room.adjacentTo ?? []);\`,
+  `  const adjacentRoomIds = new Set([
     ...(room.adjacentTo ?? []),
     ...(room.needsAccessFrom ?? []),
-  ]);\`,
+  ]);`,
   "REQUIRED_ACCESS_ADJACENCY_TARGETS"
 );
 replaceOnce(
   placer,
-  \`      if (!placedSpec?.adjacentTo) continue;
+  `      if (!placedSpec?.adjacentTo) continue;
       
       // Check if they share any adjacentTo targets
       const sharedTargets = room.adjacentTo.filter(t => placedSpec.adjacentTo!.includes(t));\`,
-  \`      if (!placedSpec) continue;
+  `      if (!placedSpec) continue;
 
       // If an already-placed room explicitly needs the current room as its
       // access provider, reserve a connected candidate for that dependent.
@@ -357,7 +357,7 @@ replaceOnce(
       // Check if they share any adjacentTo targets
       const sharedTargets = (room.adjacentTo ?? []).filter(t =>
         (placedSpec.adjacentTo ?? []).includes(t)
-      );\`,
+      );`,
   "REQUIRED_ACCESS_REVERSE_DEPENDENCIES"
 );
 
