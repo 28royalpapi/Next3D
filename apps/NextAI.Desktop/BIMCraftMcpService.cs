@@ -38,12 +38,73 @@ public sealed class BIMCraftMcpService : IDisposable
     public IReadOnlyCollection<string> DiscoveredCommands { get; private set; } = Array.Empty<string>();
     public string ServerVersion => _serverVersion;
 
+    private static string ResolveBimCraftCli()
+    {
+        // An explicit override remains available for portable/custom installs.
+        string configured = Environment.GetEnvironmentVariable("BIMCRAFT_CLI")?.Trim() ?? "";
+        if (!string.IsNullOrWhiteSpace(configured)) return configured;
+
+        // In normal desktop use the BIMCraft project is already open. Its CLI is
+        // installed beside the running executable, so customers do not have to
+        // edit PATH or set an environment variable.
+        foreach (string processName in new[] { "bimcraft", "nextbim" })
+        {
+            foreach (Process host in Process.GetProcessesByName(processName))
+            {
+                using (host)
+                {
+                    try
+                    {
+                        string? hostPath = host.MainModule?.FileName;
+                        string? folder = string.IsNullOrWhiteSpace(hostPath)
+                            ? null : Path.GetDirectoryName(hostPath);
+                        if (string.IsNullOrWhiteSpace(folder)) continue;
+                        foreach (string cliName in new[] { "bimcraft-cli.exe", "nextbim-cli.exe" })
+                        {
+                            string candidate = Path.Combine(folder, cliName);
+                            if (File.Exists(candidate)) return candidate;
+                        }
+                    }
+                    catch
+                    {
+                        // Process metadata can be protected by Windows; continue
+                        // to the next process and then the normal PATH fallback.
+                    }
+                }
+            }
+        }
+
+        // Search common per-user and machine install folders for a standard install.
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string localPrograms = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs");
+        foreach (string folder in new[]
+        {
+            Path.Combine(programFiles, "BIMCraft"),
+            Path.Combine(programFiles, "Next BIM"),
+            Path.Combine(programFiles, "NextBIM"),
+            Path.Combine(localPrograms, "BIMCraft"),
+            Path.Combine(localPrograms, "Next BIM"),
+            Path.Combine(localPrograms, "NextBIM")
+        })
+        {
+            foreach (string cliName in new[] { "bimcraft-cli.exe", "nextbim-cli.exe" })
+            {
+                string candidate = Path.Combine(folder, cliName);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+
+        // Last fallback supports PATH-based portable or package-manager installs.
+        return "bimcraft-cli";
+    }
+
     public void Start()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsConnected) return;
-        string executable = Environment.GetEnvironmentVariable("BIMCRAFT_CLI")?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(executable)) executable = "bimcraft-cli";
+        string executable = ResolveBimCraftCli();
 
         var info = new ProcessStartInfo
         {
