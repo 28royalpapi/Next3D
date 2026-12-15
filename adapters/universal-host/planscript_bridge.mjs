@@ -30,7 +30,7 @@ function run(intentSource, options = {}) {
     variants: Math.max(1, Math.min(100, Number(options.variants || 32))),
     repair: true,
     generateCorridor: true,
-    fillGaps: false,
+    fillGaps: true,
     inspect: true,
   });
   if (result.success !== true) {
