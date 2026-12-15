@@ -67,8 +67,8 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2020"], {"net47"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2021"], {"net48"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2024"], {"net48"})
-        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
-        self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2027"], {"net10"})
         self.assertEqual(set(packager.REVIT_RUNTIMES), {str(year) for year in range(2014, 2028)})
         self.assertEqual(packager.REVIT_RUNTIMES["2014"], {"net40"})
@@ -84,11 +84,16 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertEqual(packager.REVIT_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2027"], {"net10"})
 
-    def test_autocad_2025_packages_both_update_specific_runtimes(self):
-        net8_bundle = packager.build_autocad_bundle(self.dll, self.root / "dist-2025-net8", "2025", "net8")
-        net10_bundle = packager.build_autocad_bundle(self.dll, self.root / "dist-2025-net10", "2025", "net10")
-        self.assertTrue((net8_bundle / "Contents/Windows/2025/net8/NextAI.dll").is_file())
-        self.assertTrue((net10_bundle / "Contents/Windows/2025/net10/NextAI.dll").is_file())
+    def test_autocad_2025_and_2026_package_net8_only(self):
+        for year in ("2025", "2026"):
+            bundle = packager.build_autocad_bundle(
+                self.dll, self.root / f"dist-{year}-net8", year, "net8"
+            )
+            self.assertTrue((bundle / f"Contents/Windows/{year}/net8/NextAI.dll").is_file())
+            with self.assertRaises(ValueError):
+                packager.build_autocad_bundle(
+                    self.dll, self.root / f"dist-{year}-net10", year, "net10"
+                )
 
     def test_legacy_autocad_appbundle_series_metadata(self):
         bundle = packager.build_autocad_bundle(self.dll, self.root / "legacy", "2024", "net48")
