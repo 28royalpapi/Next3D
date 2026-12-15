@@ -141,7 +141,11 @@
           "2025": "net8 before Update 1.4; net10 from Update 1.4",
           "2026": "net8 through Update 1.1; net10 from Update 1.2",
           "2027": "net10",
-          "2021-2024": "net48"
+          "2021-2024": "net48",
+          "2025_before_update_1.4": "net8",
+          "2025_Update_1.4_plus": "net10",
+          "2026_through_Update_1.1": "net8",
+          "2026_Update_1.2_plus": "net10"
         },
         "acceptance_status": "Legacy source project provides a native startup PaletteSet and typed local line operation; modern source supports the shared WPF workspace. No specific AutoCAD year is released until its matching installed SDK build and native create/undo/save/reopen tests pass."
       }
