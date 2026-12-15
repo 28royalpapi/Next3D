@@ -114,9 +114,11 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_nextcad_runtime_smoke_uses_the_same_plan_response_shape(self):
         source = (ROOT / "scripts/smoke_nextai_model.py").read_text(encoding="utf-8")
         self.assertIn('"type": "json_schema"', source)
-        self.assertIn("NEXTAI_RESPONSE_SCHEMA", source)
+        self.assertIn("response_schema_for_tools", source)
+        self.assertIn("available_tools_from_messages", source)
         provider = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/provider.py").read_text(encoding="utf-8")
         self.assertIn('"maxItems": 20', provider)
+        self.assertIn("def response_schema_for_tools", provider)
         self.assertIn("parse_response(content)", source)
 
     def test_revit_registered_pane_has_a_ribbon_button_command(self):
