@@ -545,6 +545,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         return new AgentTurn(message, normalised, summary);
     }
 
+    private static bool IsFiniteNumber(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
     private static double Clamp(double value, double minimum, double maximum)
         => Math.Max(minimum, Math.Min(maximum, value));
 
@@ -615,9 +617,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             (TryGetBriefInt("commercial_office_count", out int circulationOfficeCount) && circulationOfficeCount > 1);
         bool needsVerticalCirculationBrief =
             storeyCount > 1 || multipleUnits ||
-            buildingForm.Contains("apartment", StringComparison.OrdinalIgnoreCase) ||
-            buildingForm.Contains("block", StringComparison.OrdinalIgnoreCase) ||
-            buildingForm.Contains("duplex", StringComparison.OrdinalIgnoreCase);
+            buildingForm.IndexOf("apartment", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingForm.IndexOf("block", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            buildingForm.IndexOf("duplex", StringComparison.OrdinalIgnoreCase) >= 0;
         if (needsVerticalCirculationBrief && !HasVerticalCirculationAnswer())
             return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?";
 
@@ -690,7 +692,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     {
         millimetres = 0;
         if (!double.TryParse(raw.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
-            !double.IsFinite(value) || value <= 0)
+            !IsFiniteNumber(value) || value <= 0)
             return false;
         string normalized = unit.Trim().ToLowerInvariant();
         double factor = normalized switch
@@ -702,7 +704,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         if (factor <= 0) return false;
         millimetres = value * factor;
-        return double.IsFinite(millimetres);
+        return IsFiniteNumber(millimetres);
     }
 
     private bool TryGetBriefInt(string key, out int result)
@@ -776,7 +778,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             sizes.ValueKind != JsonValueKind.Array || sizes.GetArrayLength() != expectedCount)
             return false;
         foreach (JsonElement size in sizes.EnumerateArray())
-            if (!size.TryGetDouble(out double area) || !double.IsFinite(area) || area <= 0)
+            if (!size.TryGetDouble(out double area) || !IsFiniteNumber(area) || area <= 0)
                 return false;
         return true;
     }
@@ -842,7 +844,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 for (int copy = 0; copy < quantity; copy++)
                 {
                     unitNumber++;
-                    string prefix = TryGetStoreyCount(out _) && GetText("building_form").Contains("detached", StringComparison.OrdinalIgnoreCase) &&
+                    string prefix = TryGetStoreyCount(out _) && GetText("building_form").IndexOf("detached", StringComparison.OrdinalIgnoreCase) >= 0 &&
                         unitNumber == 1 && quantity == 1 ? "House" : $"Apartment {unitNumber}";
                     if (item.TryGetProperty("unit_label", out JsonElement label) &&
                         label.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(label.GetString()))
