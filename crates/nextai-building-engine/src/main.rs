@@ -290,13 +290,18 @@ fn build_project(input: Value) -> Result<Value, String> {
             "elevation_mm": level["elevation_mm"],
         })
     }).collect();
-    let expected_stairs = model.get("vertical_circulation").and_then(Value::as_array).map_or(0, |v| v.iter().filter(|x| x.get("kind").and_then(Value::as_str) == Some("staircase")).count());
-    let expected_upper_openings = expected_stairs;
+    let routes = model.get("vertical_circulation").and_then(Value::as_array).cloned().unwrap_or_default();
+    let expected_stairs = routes.iter().filter(|route| route.get("kind").and_then(Value::as_str) == Some("staircase")).count();
     if level_values.len() > 1 {
         for (index, check) in checks.iter().enumerate().skip(1) {
+            let upper_id = level_values[index].get("id").and_then(Value::as_str).unwrap_or("");
+            let expected = routes.iter().filter(|route| {
+                route.get("kind").and_then(Value::as_str) == Some("staircase")
+                    && route.get("upper_level_id").and_then(Value::as_str) == Some(upper_id)
+            }).count();
             let actual = check["derived_stair_openings"].as_u64().unwrap_or(0) as usize;
-            if actual != expected_upper_openings {
-                return Err(format!("Level {} derived {} stair openings; expected {} from the lower-level stair objects", index + 1, actual, expected_upper_openings));
+            if actual != expected {
+                return Err(format!("Level {} derived {} stair openings; expected {} from the lower-level stair objects", index + 1, actual, expected));
             }
         }
     }
