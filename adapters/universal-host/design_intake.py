@@ -20,7 +20,7 @@ ALLOWED_BRIEF_FIELDS = {
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
     "vertical_circulation", "roof_type", "services_requested",
     "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
-    "preferred_layout", "room_program",
+    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm",
 }
 
 OPTIONAL_PROMPTS = {
@@ -190,6 +190,21 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         return {"field": "site_dimensions_mm",
                 "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these dimensions will be labelled proposed, not surveyed."}
 
+    layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
+    if _missing(brief.get("floor_layout_mode")):
+        return {"field": "floor_layout_mode",
+                "question": "How would you like to define the room arrangement: room-by-room dimensions, or by allocating spaces between site grid lines (for example, axes A–B and 1–3)? I can use either method."}
+    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
+        if _missing(brief.get("grid_definition")):
+            return {"field": "grid_definition",
+                    "question": "Give the plot/building grid axes and their measured offsets in millimetres (for example X axes A=0, B=4000, C=8000 and Y axes 1=0, 2=5000, 3=10000). I will use those coordinates as the room allocation reference."}
+        if _missing(brief.get("grid_room_allocations")):
+            return {"field": "grid_room_allocations",
+                    "question": "For each room, tell me the start and end grid axes it occupies (for example Living Room: X A–B, Y 1–2; Bedroom 1: X B–C, Y 2–3)."}
+    elif layout_mode not in {"room_by_room", "dimensions", "freeform"}:
+        return {"field": "floor_layout_mode",
+                "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
+
     try:
         storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
@@ -207,7 +222,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     ) and isinstance(vertical.get("elevator"), bool)
     if needs_vertical and not has_vertical_answer:
         return {"field": "vertical_circulation",
-                "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?"}
+                "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?"}
     if storeys > 1 and not (
         vertical.get("stairs") is True or vertical.get("elevator") is True
     ):
@@ -216,13 +231,13 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
         if _missing(vertical.get("stair_type")):
             return {"field": "vertical_circulation",
-                    "question": "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?"}
+                    "question": "What staircase form do you prefer: straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral?"}
         if _missing(vertical.get("stair_location")):
             return {"field": "vertical_circulation",
                     "question": "Where should the staircase be located: centrally, along one side, near the entrance or somewhere else?"}
         if _missing(vertical.get("stair_preference")):
             return {"field": "vertical_circulation",
-                    "question": "What staircase arrangement do you prefer after reviewing the available plan options: compact straight, quarter-turn (L-shaped), half-turn (U-shaped), or spiral? I can compare space use, landing arrangement and access before you choose."}
+                    "question": "What staircase arrangement do you prefer after reviewing the available plan options: compact straight, quarter-turn (L-shaped), open-well half-turn, or spiral? I can compare space use, landing arrangement and access before you choose."}
         if _missing(vertical.get("stair_width_mm")):
             return {"field": "vertical_circulation",
                     "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
