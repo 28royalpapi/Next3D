@@ -164,7 +164,18 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_stair_preference_interview_includes_nigerian_dog_leg_and_half_turn(self):
         brief = {
+            "building_type": "residential",
+            "building_form": "duplex",
             "storeys": 2,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "floor_layout_mode": "room_by_room",
             "vertical_circulation": {
                 "stairs": True, "elevator": False, "stair_type": "dog_leg",
                 "stair_location": "central",
