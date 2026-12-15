@@ -227,7 +227,7 @@ const hard = path.join(sourceRoot, "constraints/hard.ts");
 replaceOnce(
   hard,
   `  rectsAdjacent,
-  footprintToRect,\`,
+  footprintToRect,`,
   `  rectsAdjacent,
   sharedEdgeLength,
   footprintToRect,`,
@@ -251,7 +251,7 @@ replaceOnce(
     }
   }
 
-  return null;\`,
+  return null;`,
   `  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
   // These rooms MUST be next to their owner - no exceptions
   if (room.isEnsuite || room.type === 'ensuite' || room.type === 'closet') {
@@ -305,7 +305,7 @@ replaceOnce(
 replaceOnce(
   hard,
   `  // Check overlaps (pairwise)
-  if (intent.hard.noOverlap) {\`,
+  if (intent.hard.noOverlap) {`,
   `  // Enforce every explicit needsAccessFrom link in the completed geometry.
   // This is separate from the final door-graph reachability check.
   const minimumAccessEdge = intent.defaults.doorWidth ?? 0.9;
@@ -333,7 +333,7 @@ replaceOnce(
 
 replaceOnce(
   placer,
-  `  const adjacentRoomIds = new Set(room.adjacentTo ?? []);\`,
+  `  const adjacentRoomIds = new Set(room.adjacentTo ?? []);`,
   `  const adjacentRoomIds = new Set([
     ...(room.adjacentTo ?? []),
     ...(room.needsAccessFrom ?? []),
@@ -345,7 +345,7 @@ replaceOnce(
   `      if (!placedSpec?.adjacentTo) continue;
       
       // Check if they share any adjacentTo targets
-      const sharedTargets = room.adjacentTo.filter(t => placedSpec.adjacentTo!.includes(t));\`,
+      const sharedTargets = room.adjacentTo.filter(t => placedSpec.adjacentTo!.includes(t));`,
   `      if (!placedSpec) continue;
 
       // If an already-placed room explicitly needs the current room as its
