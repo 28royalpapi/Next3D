@@ -609,7 +609,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             confirmedRoomProgram.ValueKind == JsonValueKind.Array &&
             rooms.GetArrayLength() != confirmedRoomProgram.GetArrayLength())
             throw new InvalidOperationException(
-                $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {requestedRooms.GetArrayLength()}.");
+                $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {confirmedRoomProgram.GetArrayLength()}.");
 
         var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
