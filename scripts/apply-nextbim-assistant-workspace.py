@@ -248,7 +248,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     if return_pos < 0 or (ctx_pos >= 0 and return_pos > ctx_pos):
         raise SystemExit("NextAI assistant fallback return block could not be located safely.")
     fallback_segment = source[no_network:ctx_pos if ctx_pos >= 0 else return_pos]
-    if "Designed by Yakub Muhammed Olajuwon" not in fallback_segment:
+    if "Inside Next BIM · BIMCraft" not in fallback_segment:
         insert_at = return_pos
         source = source[:insert_at] + credit + "\n" + source[insert_at:]
 
@@ -260,7 +260,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     if function_end < 0:
         raise SystemExit("NextAI assistant palette function end could not be located safely.")
     function_segment = source[no_network:doc_pos]
-    if function_segment.count("Designed by Yakub Muhammed Olajuwon") < 2:
+    if function_segment.count("Inside Next BIM · BIMCraft") < 2:
         palette_credit = (
             "        ui.add_space(4.0)\n"
             '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\n'
