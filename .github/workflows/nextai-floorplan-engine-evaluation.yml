@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextai-floorplan-engine-evaluation
+  cancel-in-progress: true
+
 jobs:
   evaluate-planscript:
     name: Headless PlanScript solver acceptance
