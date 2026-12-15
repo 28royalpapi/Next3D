@@ -242,7 +242,7 @@ TOOLS = [
                 "origin": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3},
                 "label": {"type": "string"},
             },
-            "required": ["length", "width"],
+            "required": ["length", "width", "origin"],
             "additionalProperties": False,
         },
         "read_only": False,
