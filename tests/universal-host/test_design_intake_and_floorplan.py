@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 
-from design_intake import intake_status, merge_confirmed_answers, next_required_question, require_layout_approval
+from design_intake import intake_status, expected_room_schedule, merge_confirmed_answers, next_required_question, require_layout_approval
 from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
 
 
