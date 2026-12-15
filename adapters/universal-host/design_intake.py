@@ -154,16 +154,32 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         storeys = 1
-    if storeys > 1:
-        vertical = brief.get("vertical_circulation")
-        if not isinstance(vertical, Mapping) or not (
-            vertical.get("stairs") is True or vertical.get("elevator") is True
-        ):
+    form = str(brief.get("building_form", "")).casefold()
+    multiple_units = int(brief.get("residential_unit_count", 1) or 1) > 1 or int(
+        brief.get("commercial_office_count", 1) or 1
+    ) > 1
+    needs_vertical = storeys > 1 or multiple_units or any(
+        token in form for token in ("apartment", "block", "duplex")
+    )
+    vertical = brief.get("vertical_circulation")
+    has_vertical_answer = isinstance(vertical, Mapping) and isinstance(
+        vertical.get("stairs"), bool
+    ) and isinstance(vertical.get("elevator"), bool)
+    if needs_vertical and not has_vertical_answer:
+        return {"field": "vertical_circulation",
+                "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?"}
+    if storeys > 1 and not (
+        vertical.get("stairs") is True or vertical.get("elevator") is True
+    ):
+        return {"field": "vertical_circulation",
+                "question": "A multi-storey building needs a vertical route. Please confirm a staircase, a lift or both."}
+    if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
+        if _missing(vertical.get("stair_type")):
             return {"field": "vertical_circulation",
-                    "question": "How should people move between floors: staircase, lift, or both? If there is a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it be placed?"}
-        if vertical.get("stairs") is True and _missing(vertical.get("stair_type")):
+                    "question": "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?"}
+        if _missing(vertical.get("stair_location")):
             return {"field": "vertical_circulation",
-                    "question": "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral? Where should it sit in the plan?"}
+                    "question": "Where should the staircase be located: centrally, along one side, near the entrance or somewhere else?"}
 
     if _missing(brief.get("roof_type")):
         return {"field": "roof_type",
