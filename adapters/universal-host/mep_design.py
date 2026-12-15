@@ -8,6 +8,8 @@ code compliance require discipline inputs and a separate validated calculator.
 from __future__ import annotations
 
 import math
+import hashlib
+import json
 from typing import Any, Mapping, Sequence
 
 from floorplan_contract import FloorPlanError, validate_floor_plan
@@ -272,12 +274,16 @@ def generate_mep_package(
         plan = validate_floor_plan(floor_plan)
     except FloorPlanError as exc:
         raise MEPDesignError(f"MEP source architectural plan is invalid: {exc}") from exc
+    if isinstance(services, str) or not isinstance(services, Sequence):
+        raise MEPDesignError("services must be a list of MEP discipline names.")
     requested = {str(item).casefold() for item in services}
     if not requested or not requested.issubset(MEP_TYPES):
         raise MEPDesignError("Choose one or more MEP disciplines: electrical, mechanical, plumbing.")
     if not isinstance(jurisdiction, Mapping) or not str(jurisdiction.get("country", "")).strip() or not str(jurisdiction.get("code", "")).strip():
         raise MEPDesignError("Declare country and governing code/edition before creating MEP drawing packages.")
 
+    canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    source_hash = hashlib.sha256(canonical).hexdigest()
     sheets = {}
     if "electrical" in requested:
         if not isinstance(electrical, Mapping):
@@ -292,11 +298,17 @@ def generate_mep_package(
             raise MEPDesignError("Plumbing layout requires a confirmed service riser/stack location.")
         sheets["plumbing"] = _plumbing(plan, plumbing)
 
+    for sheet in sheets.values():
+        sheet["source_plan_hash"] = source_hash
+        sheet["floor_id"] = floor_id
+        sheet["revision_status"] = "current_for_source_hash"
+
     return {
         "schema_version": "1.0.0",
         "units": "mm",
         "source": {
             "building_name": plan["building_name"],
+            "source_plan_hash": source_hash,
             "storey": plan["storey_name"],
             "floor_id": floor_id,
             "envelope": plan["envelope"],
