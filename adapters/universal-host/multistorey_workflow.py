@@ -29,6 +29,7 @@ def create_upper_floor_seed(
     room_overrides: Mapping[str, Mapping[str, Any]] | None = None,
     remove_room_ids: list[str] | None = None,
     add_rooms: list[Mapping[str, Any]] | None = None,
+    upper_floor_envelope: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Duplicate an approved plan while reserving the same stairwell opening.
 
@@ -38,8 +39,10 @@ def create_upper_floor_seed(
     """
     if ground_floor_approved is not True:
         raise MultiStoreyWorkflowError("Approve the ground-floor layout before deriving an upper floor.")
-    if strategy not in {"duplicate_ground_floor_then_edit", "new_layout_same_footprint"}:
-        raise MultiStoreyWorkflowError("Choose duplicate_ground_floor_then_edit or new_layout_same_footprint.")
+    if strategy not in {"duplicate_ground_floor_then_edit", "new_layout_same_footprint", "independent_layout"}:
+        raise MultiStoreyWorkflowError(
+            "Choose duplicate_ground_floor_then_edit, new_layout_same_footprint or independent_layout."
+        )
     if not str(upper_floor_id).strip() or not str(upper_floor_name).strip():
         raise MultiStoreyWorkflowError("The upper floor needs a unique ID and name.")
 
@@ -62,16 +65,21 @@ def create_upper_floor_seed(
     remove_ids = set(remove_room_ids or [])
     overrides = dict(room_overrides or {})
     rooms = []
-    for room in base["rooms"]:
-        if room["id"] == stair["id"] or room["id"] in remove_ids:
-            continue
-        copied = deepcopy(room)
-        if copied["id"] in overrides:
-            copied.update(deepcopy(dict(overrides[copied["id"]])))
-            copied["dimension_status"] = "proposed"
-        else:
-            copied["dimension_status"] = "derived_from_approved_ground_floor"
-        rooms.append(copied)
+    if strategy != "independent_layout":
+        for room in base["rooms"]:
+            if room["id"] == stair["id"] or room["id"] in remove_ids:
+                continue
+            copied = deepcopy(room)
+            if copied["id"] in overrides:
+                copied.update(deepcopy(dict(overrides[copied["id"]])))
+                copied["dimension_status"] = "proposed"
+            else:
+                copied["dimension_status"] = "derived_from_approved_ground_floor"
+            rooms.append(copied)
+    elif overrides or remove_ids:
+        raise MultiStoreyWorkflowError(
+            "independent_layout accepts a fresh upper-floor room schedule; use add_rooms instead of ground-floor overrides/removals."
+        )
 
     existing_ids = {room["id"] for room in rooms}
     for room in add_rooms or []:
@@ -83,7 +91,31 @@ def create_upper_floor_seed(
         existing_ids.add(item.get("id"))
 
     if not rooms:
+        if strategy == "independent_layout":
+            raise MultiStoreyWorkflowError(
+                "independent_layout requires a new upper-floor room schedule in add_rooms."
+            )
         raise MultiStoreyWorkflowError("Upper floor must contain at least one room apart from the stairwell.")
+
+    envelope = deepcopy(base["envelope"])
+    if upper_floor_envelope is not None:
+        try:
+            envelope = {
+                "width_mm": float(upper_floor_envelope["width_mm"]),
+                "depth_mm": float(upper_floor_envelope["depth_mm"]),
+            }
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MultiStoreyWorkflowError(
+                "upper_floor_envelope must provide numeric width_mm and depth_mm."
+            ) from exc
+        if envelope["width_mm"] <= 0 or envelope["depth_mm"] <= 0:
+            raise MultiStoreyWorkflowError("Upper-floor envelope dimensions must be positive.")
+        sr = stair_rect
+        if (sr["x_mm"] + sr["width_mm"] > envelope["width_mm"] + 1e-6 or
+                sr["y_mm"] + sr["depth_mm"] > envelope["depth_mm"] + 1e-6):
+            raise MultiStoreyWorkflowError(
+                "The upper-floor envelope must contain the aligned staircase opening; adjust the stair location or upper-floor footprint."
+            )
 
     candidate = {
         "schema_version": base["schema_version"],
@@ -91,7 +123,7 @@ def create_upper_floor_seed(
         "building_name": base.get("building_name", "NextAI Building"),
         "building_type": base.get("building_type", "residential"),
         "storey_name": upper_floor_name,
-        "envelope": deepcopy(base["envelope"]),
+        "envelope": envelope,
         "wall_height_mm": base["wall_height_mm"],
         "wall_thickness_mm": base["wall_thickness_mm"],
         "rooms": rooms,
@@ -103,10 +135,13 @@ def create_upper_floor_seed(
             "must_align_with_ground_floor": True,
             "slab_opening_required": True,
         },
+        "storey_id": str(upper_floor_id),
         "derived_from": {
             "level_id": str(ground_floor.get("storey_id", "ground-floor")),
             "source": "approved_ground_floor",
             "strategy": strategy,
+            "room_geometry_copied": strategy != "independent_layout",
+            "upper_floor_envelope_independent": upper_floor_envelope is not None,
         },
         "approval_required": True,
         "dimension_status": "proposed_until_upper_floor_approval",
