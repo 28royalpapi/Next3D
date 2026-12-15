@@ -99,6 +99,37 @@ jobs:
             throw "6,000-step NextAI model manifest is missing."
           }
           Copy-Item "apps/NextAI.Desktop/README.md" "dist/NextAI-Windows/README-NextAI.txt"
+          $sourceRoot = "dist/NextAI-Windows/connectors/source"
+          $directories = @(
+            "adapters/autocad/NextAI.AutoCAD",
+            "adapters/revit/NextAI.Revit",
+            "adapters/freecad/NextAIWorkbench",
+            "adapters/universal-host",
+            "adapters/dotnet-workspace/NextAI.DotNetWorkspace",
+            "adapters/nextcad-ai/NextAI/next_ai",
+            "adapters/nextcad-ai/NextAI/knowledge_packs",
+            "adapters/host-registry",
+            "docs/next-ai",
+            "scripts"
+          )
+          foreach ($relative in $directories) {
+            $source = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (!(Test-Path $source)) { throw "Connector source is missing: $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+            Copy-Item -Path $source -Destination $destination -Recurse -Force
+          }
+          foreach ($relative in @(
+            "scripts/build-nextai-windows-addins.ps1",
+            "scripts/package_nextai_autodesk_addins.py",
+            "scripts/install-nextai-freecad-workbench.py"
+          )) {
+            if (!(Test-Path (Join-Path $sourceRoot $relative))) { throw "Connector installer is missing: $relative" }
+          }
+          $installScript = Join-Path $env:GITHUB_WORKSPACE "scripts/Install-NextAI-Connectors.ps1"
+          Copy-Item $installScript "dist/NextAI-Windows/Install-NextAI-Connectors.ps1" -Force
+          Copy-Item "apps/NextAI.Desktop/connectors/README.md" "dist/NextAI-Windows/CONNECTORS-README.txt" -Force
+          Write-Host "NEXTAI_FOUR_NATIVE_CONNECTOR_KIT=PASS"
           Write-Host "NEXTAI_STANDALONE_WINDOWS_PACKAGE=PASS"
       - name: Upload standalone NextAI assistant with its local model runtime
         uses: actions/upload-artifact@v4
