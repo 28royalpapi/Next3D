@@ -171,6 +171,11 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max(256, min(int(__import__("os").environ.get("NEXTAI_MAX_RESPONSE_TOKENS", "4096")), 8192)),
+        # Qwen3.5 can spend the completion budget in its reasoning channel when a
+        # strict JSON schema is active, leaving message.content empty. The pinned
+        # llama.cpp runtime supports reasoning_effort="none" for this structured
+        # operator endpoint, so the final typed plan is emitted in message.content.
+        "reasoning_effort": "none",
         "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
         "stream": False,
     }
@@ -202,9 +207,20 @@ def chat(messages, model: str = DEFAULT_MODEL, endpoint: str = DEFAULT_ENDPOINT)
         raise ProviderError("The local model response exceeded the safety limit.")
     try:
         response_data = json.loads(raw.decode("utf-8"))
-        content = response_data["choices"][0]["message"]["content"]
+        choice = response_data["choices"][0]
+        message = choice["message"]
+        content = message.get("content") if isinstance(message, dict) else None
     except (UnicodeDecodeError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise ProviderError("The local model returned an invalid chat response.") from exc
     if not isinstance(content, str) or not content.strip():
-        raise ProviderError("The local model returned an empty chat response.")
+        reasoning = message.get("reasoning_content") if isinstance(message, dict) else None
+        reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
+        finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+        usage = response_data.get("usage", {}) if isinstance(response_data, dict) else {}
+        completion_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
+        raise ProviderError(
+            "The local model produced no final message content "
+            f"(finish_reason={finish_reason!r}, reasoning_content_chars={reasoning_chars}, "
+            f"completion_tokens={completion_tokens!r}). Internal reasoning is not executable output."
+        )
     return content.strip()
