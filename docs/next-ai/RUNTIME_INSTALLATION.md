@@ -9,9 +9,16 @@ The Kaggle training run and the downloadable application runtime are different d
 ## Build and acceptance path
 
 The canonical workflow is `.github/workflows/nextai-posttraining-evaluation.yml`.
-It reuses the completed 6,000-step Kaggle training kernel, performs held-out evaluation and compact export, packages the Windows local runtime, then launches the real FreeCAD desktop acceptance test. The bedroom scenario uses a disposable benchmark document and does not edit an existing user project.
+It reuses the completed 6,000-step candidate, verifies the partial held-out diagnostic, exports a clean model-only package and builds the Windows local inference runtime. The native FreeCAD GUI/model-execution job is intentionally disabled in this delivery cycle; no FreeCAD bedroom or multi-operation runtime test is launched by this workflow.
 
-A passing source-contract test or successful runtime packaging job does not, by itself, mean the model-driven FreeCAD bedroom test has passed. Check the workflow's `freecad-bedroom` job and the artifact named `nextai-freecad-6000-step-bedroom-acceptance`.
+The diagnostic covers 256 records from a 24,625-record held-out set. It is not a full held-out evaluation and does not prove engineering accuracy. The four host connectors remain prototypes until native execution, validation, undo/rollback and save/reopen are independently accepted in each host.
+
+## Current downloadable artifacts
+
+- Model only: [NextAI 6,000-step model ZIP](https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16859924906) — 637,657,393-byte ZIP; two GGUF assets total 663,231,456 bytes.
+- Complete Windows assistant: [NextAI standalone Windows package](https://github.com/28royalpapi/Next3D/actions/runs/49505030373/artifacts/16862190516) — 711,162,570-byte ZIP, including the desktop assistant, a local runtime and the four connector source/installer kit.
+
+GitHub Actions artifacts are temporary and currently have a 30-day retention period; these links are not permanent release URLs. The private Hugging Face model repository has not yet received the binary weights.
 
 ## Place the packaged runtime in the Next3D product
 
