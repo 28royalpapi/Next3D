@@ -11,7 +11,9 @@ on:
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
       - "scripts/run_nextcad_ai_bedroom_acceptance.py"
+      - "scripts/run_nextcad_ai_operation_acceptance.py"
       - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
+      - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
       - "tests/next-ai/test_nextai_6000_handoff.py"
   workflow_dispatch:
 
@@ -20,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: nextai-posttraining-artifact-stage
+  group: nextai-posttraining-artifact-stage-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
