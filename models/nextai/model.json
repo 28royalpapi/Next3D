@@ -1,20 +1,16 @@
 {
   "schema_version": 3,
   "product": "Next3D NextAI",
-  "status": "FINE_TUNED_CANDIDATE_EVALUATED_COMPACT_EXPORT_COMPLETE_RUNTIME_INTEGRATION_PENDING",
+  "status": "COMPACT_6000_STEP_MODEL_EXPORT_VERIFIED_PARTIAL_HELDOUT_DIAGNOSTIC_ONLY",
   "base_model": "Qwen/Qwen3.5-0.8B",
   "base_parameters": 873400000,
   "fine_tuning": {
     "method": "Multimodal LoRA supervised fine-tuning",
-    "optimizer_steps_completed": 3000,
-    "training_loss": 0.08206210505962372,
-    "training_runtime_seconds": 6166.6713,
-    "training_epoch_fraction": 0.06908820837003644,
-    "effective_batch_size": 8,
+    "optimizer_steps_completed": 6000,
     "vision_encoder_lora_adapted": true,
     "language_layers_trainable": true,
     "kaggle_gpu": "Tesla T4",
-    "execution_receipt_status": "TRAINED_3000_STEPS",
+    "execution_receipt_status": "TRAINED_6000_STEPS",
     "heldout_evaluation": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
     "native_engineering_benchmark": "PENDING"
   },
@@ -22,10 +18,8 @@
     "status": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
     "records_evaluated": 256,
     "total_heldout_records": 24625,
-    "sample_sha256": "b125b159b4d99022a762a988a6013a84dd4a60d38f6ba03a79c1eec4af0dcb35",
-    "comparison_file": "base-vs-candidate-comparison.json",
-    "workflow_run_id": 48474751612,
-    "workflow_run_url": "https://github.com/28royalpapi/Next3D/actions/runs/48474751612"
+    "completeness": "PARTIAL_DIAGNOSTIC_ONLY",
+    "note": "Only 256 of 24,625 held-out records were sampled. This is not full held-out evaluation or proof of engineering accuracy."
   },
   "quantization": "Q4_K_M",
   "format": "GGUF",
@@ -34,8 +28,8 @@
     "projector_quantization": "Q8_0",
     "projector_required": true,
     "supports_image_input": true,
-    "image_input_validation": "NATIVE_RUNTIME_ACCEPTANCE_PENDING",
-    "notes": "The required Q8_0 projector was exported and package-verified. Actual image prompting through the installed local runtime still requires native application acceptance."
+    "image_input_validation": "NOT_ACCEPTED_IN_NATIVE_HOST",
+    "notes": "A Q8_0 vision projector is included in the compact multimodal export. Image prompting through all four native hosts remains unaccepted."
   },
   "runtime": {
     "server": "llama.cpp",
@@ -54,31 +48,41 @@
   },
   "release_size_limit_decimal_bytes": 1500000000,
   "compact_model_artifact_bytes": 663231456,
-  "model_files": [
+  "runtime_validation": "WINDOWS_STANDALONE_PACKAGE_BUILT; NATIVE_HOST_INFERENCE_NOT_ACCEPTED",
+  "tool_call_benchmark_validation": "PENDING_NATIVE_HOST_ACCEPTANCE",
+  "engineering_benchmark_validation": "PENDING_FULL_HELDOUT_AND_NATIVE_TASK_ACCEPTANCE",
+  "fine_tuning_validation": "6000_step_candidate_export_verified; partial held-out diagnostic only",
+  "release_size_validation": "PASS_663231456_MODEL_ASSET_BYTES",
+  "notes": "The 6,000-step candidate was exported as exactly two GGUF components: a Q4_K_M language model and Q8_0 vision projector. Their combined uncompressed asset size is 663,231,456 bytes (663.2 MB decimal; approximately 632.5 MiB). The clean model-only GitHub Actions artifact ZIP is 637,657,393 bytes and excludes the training checkpoint, training corpus and inference runtime. The ZIP is retained for 30 days. The held-out diagnostic sampled 256 of 24,625 records only. Native engineering accuracy, image prompting, typed tool-call execution and all four host integrations have not been accepted. The standalone Windows assistant package is a separate 711,162,570-byte artifact.",
+  "model_components": [
     {
-      "file": "merged_16bit.Q4_K_M.gguf",
-      "size_bytes": 547308320,
-      "sha256": "f09e76a4f38c20c92474c01709352cdc96108dbf6d6e44df28a7d518cc16a56d",
-      "kind": "language_model"
+      "kind": "language_model",
+      "quantization": "Q4_K_M"
     },
     {
-      "file": "mmproj-Q8_0.gguf",
-      "size_bytes": 115923136,
-      "sha256": "dce957aef050b308c803df28efef0e9eb1b3d7a768a7f169467daf7786d3cee0",
-      "kind": "vision_projector"
+      "kind": "vision_projector",
+      "quantization": "Q8_0"
     }
   ],
-  "posttraining_artifact": {
-    "name": "nextai-step3000-evaluated-compact-candidate",
-    "artifact_id": 16371541615,
-    "zip_size_bytes": 2812376583,
-    "sha256": "9eaa6e88e1348fa9aaede6c9b0dfbbe6a248ddbd6c249cf6fd327a33091b7a71",
-    "expires_at": "2027-01-09T05:51:39Z"
+  "compact_model_assets_bytes": 663231456,
+  "compact_model_assets_decimal_mb": 663.231456,
+  "compact_model_assets_mib": 632.523,
+  "model_only_artifact": {
+    "name": "NextAI-Model-6000-Step-Q4-K-M-Q8-0",
+    "github_actions_run_id": 49504486407,
+    "artifact_id": 16859924906,
+    "zip_size_bytes": 637657393,
+    "zip_sha256": "7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16859924906",
+    "retention_days": 30
   },
-  "runtime_validation": "PENDING_NATIVE_NEXTCAD_NEXTBIM_TESTS",
-  "tool_call_benchmark_validation": "PENDING",
-  "engineering_benchmark_validation": "PENDING",
-  "fine_tuning_validation": "training_receipt_verified_3000_steps_partial_heldout_diagnostic_complete",
-  "release_size_validation": "PASS_663231456_OF_1500000000",
-  "notes": "The 3,000-step multimodal training receipt, 256-record base-versus-candidate held-out diagnostic, Q4_K_M language GGUF, Q8_0 vision projector, file hashes, and 663,231,456-byte model-package size were verified by GitHub Actions run 48474751612. The 256-record diagnostic is a sample from 24,625 held-out records; it is not a full evaluation of every held-out record. The candidate is trained and exported, but the local runtime has not yet passed native NextCAD/Next BIM inference, tool-call, image-input, and engineering benchmark acceptance. The 1.5 GB limit applies to GGUF model artifacts, not the complete Next3D installer."
+  "compact_archive_artifact": {
+    "name": "nextai-step6000-evaluated-compact-candidate",
+    "github_actions_run_id": 49504486407,
+    "artifact_id": 16861337978,
+    "zip_size_bytes": 639802580,
+    "zip_sha256": "aa91d43f8dbfd5163f4ece7d1bb9e20a42d3c116f549e1898a5935e4a3097d33",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16861337978",
+    "retention_days": 30
+  }
 }
