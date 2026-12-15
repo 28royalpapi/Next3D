@@ -128,8 +128,7 @@
         "central_stairwell",
         "living",
         "dining",
-        "kitchen",
-        "private_hall"
+        "kitchen"
       ],
       "isCirculation": true
     },
