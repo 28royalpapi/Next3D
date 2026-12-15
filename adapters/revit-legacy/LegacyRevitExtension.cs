@@ -34,7 +34,7 @@ namespace NextAI.Revit.Legacy
             Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit");
             _handler = new LegacyRevitEventHandler();
             _externalEvent = ExternalEvent.Create(_handler);
-            _page = new LegacyRevitPage(_handler, _externalEvent);
+            _page = new LegacyRevitPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
             application.RegisterDockablePane(
                 new DockablePaneId(PaneGuid), "NextAI", new LegacyPaneProvider(_page));
             _startup = application;
@@ -98,18 +98,30 @@ namespace NextAI.Revit.Legacy
         private readonly Button _approve;
         private Dictionary<string, object> _pendingArgs;
 
-        public LegacyRevitPage(LegacyRevitEventHandler handler, ExternalEvent externalEvent)
+        public LegacyRevitPage(LegacyRevitEventHandler handler, ExternalEvent externalEvent, string hostVersion)
         {
             _handler = handler;
             _externalEvent = externalEvent;
             var root = new DockPanel { LastChildFill = true, Margin = new Thickness(10) };
-            var header = new TextBlock
+            var header = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 0, 0, 8) };
+            header.Children.Add(new TextBlock
             {
-                Text = "NextAI · local Revit assistant",
+                Text = "NextAI",
                 FontSize = 17,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 8)
-            };
+                FontWeight = FontWeights.Bold
+            });
+            header.Children.Add(new TextBlock
+            {
+                Text = "Designed by Yakub Muhammed Olajuwon",
+                FontSize = 9,
+                Foreground = System.Windows.Media.Brushes.SlateGray
+            });
+            header.Children.Add(new TextBlock
+            {
+                Text = "Inside Revit · " + (hostVersion ?? "version unavailable"),
+                FontSize = 9,
+                Foreground = System.Windows.Media.Brushes.SlateGray
+            });
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);
 
