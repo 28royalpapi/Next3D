@@ -1,0 +1,129 @@
+name: NextAI offline PlanScript runtime bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextai-building-intelligence-hardening
+    paths:
+      - ".github/workflows/nextai-planscript-offline-runtime.yml"
+      - "scripts/patch_planscript_for_nextai.mjs"
+      - "adapters/universal-host/planscript_bridge.mjs"
+      - "research/floorplanning/fixtures/two-bedroom-central-stair-a.json"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle-windows-runtime:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Next3D
+        uses: actions/checkout@v4
+
+      - name: Check out pinned MIT PlanScript
+        uses: actions/checkout@v4
+        with:
+          repository: jfromaniello/planscript
+          ref: 6b0a0c08ec4e58ac8001681833fd03546cd144ab
+          path: research/vendor/planscript
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: research/vendor/planscript/package-lock.json
+
+      - name: Install and test pinned PlanScript
+        shell: pwsh
+        run: |
+          Push-Location research/vendor/planscript
+          npm ci
+          npm test -- --reporter=dot
+          Pop-Location
+
+      - name: Apply and build NextAI solver patches
+        shell: pwsh
+        run: |
+          node scripts/patch_planscript_for_nextai.mjs
+          Push-Location research/vendor/planscript
+          npm run build
+          npm prune --omit=dev
+          Pop-Location
+
+      - name: Assemble offline runtime folder
+        shell: pwsh
+        run: |
+          $Out = Join-Path $PWD "dist/NextAI-PlanScript-Windows"
+          $Solver = Join-Path $Out "solver-root"
+          $Vendor = Join-Path $Solver "research/vendor/planscript"
+          $Adapter = Join-Path $Solver "adapters/universal-host"
+          $Node = Join-Path $Out "runtime/NextAI/bin"
+          New-Item -ItemType Directory -Force -Path $Vendor,$Adapter,$Node | Out-Null
+
+          Copy-Item "research/vendor/planscript/dist" $Vendor -Recurse -Force
+          Copy-Item "research/vendor/planscript/node_modules" $Vendor -Recurse -Force
+          Copy-Item "research/vendor/planscript/package.json" $Vendor -Force
+          Copy-Item "research/vendor/planscript/LICENSE" $Vendor -Force
+          Copy-Item "adapters/universal-host/planscript_bridge.mjs" $Adapter -Force
+
+          $NodeExe = (Get-Command node.exe).Source
+          Copy-Item $NodeExe (Join-Path $Node "node.exe") -Force
+
+          @'
+          NextAI offline PlanScript runtime
+          =================================
+
+          This folder is the local deterministic room-layout runtime used by
+          NextAI. It contains a portable Node executable, the pinned MIT
+          PlanScript build, production dependencies, and the NextAI bridge.
+
+          Extract the contents alongside the NextAI desktop application.
+          The desktop runtime looks for:
+            solver-root/adapters/universal-host/planscript_bridge.mjs
+            solver-root/research/vendor/planscript/dist/index.js
+            solver-root/research/vendor/planscript/package.json
+            runtime/NextAI/bin/node.exe
+
+          The model is not included in this dependency bundle. No cloud API or
+          network access is required to run the solver after extraction.
+
+          PlanScript upstream revision:
+          6b0a0c08ec4e58ac8001681833fd03546cd144ab
+          License: MIT (see solver-root/research/vendor/planscript/LICENSE)
+          '@ | Set-Content (Join-Path $Out "README.txt") -Encoding UTF8
+
+          if (!(Test-Path (Join-Path $Node "node.exe"))) { throw "Bundled Node executable is missing." }
+          if (!(Test-Path (Join-Path $Vendor "dist/index.js"))) { throw "Compiled PlanScript entry point is missing." }
+          if (!(Test-Path (Join-Path $Adapter "planscript_bridge.mjs"))) { throw "NextAI bridge is missing." }
+
+      - name: Smoke test the extracted Windows runtime
+        shell: pwsh
+        run: |
+          $Out = Join-Path $PWD "dist/NextAI-PlanScript-Windows"
+          $NodeExe = Join-Path $Out "runtime/NextAI/bin/node.exe"
+          $Bridge = Join-Path $Out "solver-root/adapters/universal-host/planscript_bridge.mjs"
+          $Fixture = Join-Path $PWD "research/floorplanning/fixtures/two-bedroom-central-stair-a.json"
+          $Result = & $NodeExe $Bridge $Fixture
+          if ($LASTEXITCODE -ne 0) { throw "Bundled solver smoke test failed." }
+          $Parsed = ($Result -join "`n") | ConvertFrom-Json
+          if (!$Parsed.preview_svg -or !$Parsed.rooms) { throw "Bundled runtime did not return geometry and SVG." }
+          if (!$Parsed.solver_access.all_rooms_reachable_required) { throw "Strict room reachability is not enabled." }
+          $Parsed | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $Out "smoke-test-receipt.json") -Encoding UTF8
+
+      - name: Archive offline runtime
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist/NextAI-PlanScript-Windows/*" -DestinationPath "dist/NextAI-PlanScript-Windows.zip" -Force
+
+      - name: Upload offline runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-PlanScript-Windows
+          path: dist/NextAI-PlanScript-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
