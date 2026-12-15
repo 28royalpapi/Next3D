@@ -89,17 +89,23 @@ replaceOnce(
   for (const attached of attachedRoomsMap.values()) {
     for (const room of attached) attachedIds.add(room.id);
   }
+  const entryRoom = baseOrder.find(room =>
+    Boolean(room.hasExteriorDoor) || ['entry', 'foyer', 'entrance'].includes(room.type) ||
+    Boolean(room.mustTouchEdge)
+  );
   const spine = baseOrder.filter(room =>
     room.isCirculation || ['hall', 'corridor', 'foyer', 'stairwell'].includes(room.type) ||
     Boolean(room.hasExteriorDoor) || Boolean(room.mustTouchEdge)
   );
   const spineIds = new Set(spine.map(room => room.id));
   const movable = baseOrder.filter(room => !spineIds.has(room.id) && !attachedIds.has(room.id));
-  const spineGroups = spine.map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
+  const spineGroups = spine.filter(room => room.id !== entryRoom?.id)
+    .map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
   const groups = movable.map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
   const offset = groups.length > 0 ? Math.abs(Math.trunc(roomOrderOffset)) % groups.length : 0;
   const rotated = groups.slice(offset).concat(groups.slice(0, offset));
-  const orderedRooms = [...spineGroups.flat(), ...rotated.flat()];
+  const entryGroup = entryRoom ? [entryRoom, ...(attachedRoomsMap.get(entryRoom.id) ?? [])] : [];
+  const orderedRooms = [...entryGroup, ...spineGroups.flat(), ...rotated.flat()];
 `,
   "ROOM_ORDER_VARIANTS"
 );
@@ -149,26 +155,32 @@ replaceOnce(
       const circulationTargets = placedRooms.filter(placed =>
         ['foyer', 'hall', 'corridor', 'stairwell'].includes(placed.type)
       );
-      const targets = declaredTargets.length > 0 ? declaredTargets :
-        ownerTargets.length > 0 ? ownerTargets :
-        circulationTargets.length > 0 ? circulationTargets : placedRooms;
-      let connectedCandidates = candidates.filter(candidate =>
-        targets.some(target =>
-          rectsAdjacent(candidate.rect, target.rect) &&
-          sharedEdgeLength(candidate.rect, target.rect) >= 1.0
-        )
-      );
-      // Retry all footprint cells if preferred zones contain no connecting placement.
-      if (connectedCandidates.length === 0 && preferredCells.length < validCells.length) {
+      // Try preferred adjacency first, then attached owner, circulation, and
+      // finally any connected room. A preference must not fragment the graph.
+      const targetGroups = [
+        declaredTargets, ownerTargets, circulationTargets, placedRooms
+      ].filter(group => group.length > 0);
+      const findConnected = (pool: Candidate[]) => {
+        for (const targetGroup of targetGroups) {
+          const matches = pool.filter(candidate =>
+            targetGroup.some(target =>
+              rectsAdjacent(candidate.rect, target.rect) &&
+              sharedEdgeLength(candidate.rect, target.rect) >= 1.0
+            )
+          );
+          if (matches.length > 0) return matches;
+        }
+        return [] as Candidate[];
+      };
+      let connectedCandidates = findConnected(candidates);
+      // Retry all footprint cells if preferred zones do not provide an
+      // accessible placement. All geometry and overlap checks remain active.
+      if (connectedCandidates.length === 0) {
         const expanded = generateAndScoreCandidates(
           room, validCells, frame, placedRooms, intent, attachedRooms
         );
-        connectedCandidates = expanded.candidates.filter(candidate =>
-          targets.some(target =>
-            rectsAdjacent(candidate.rect, target.rect) &&
-            sharedEdgeLength(candidate.rect, target.rect) >= 1.0
-          )
-        ).slice(0, maxCandidatesPerRoom);
+        connectedCandidates = findConnected(expanded.candidates)
+          .slice(0, maxCandidatesPerRoom);
       }
       if (connectedCandidates.length === 0) {
         const failure = {
