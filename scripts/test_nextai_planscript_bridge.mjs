@@ -63,6 +63,38 @@ try {
   }
   const totalRequested = outputs.reduce((n, item) => n + item.requestedCount, 0);
   const totalPlaced = outputs.reduce((n, item) => n + item.data.rooms.length, 0);
+  const proposal = {
+    schema_version: "1.0.0",
+    units: "mm",
+    building_name: "Bridge Conversion Test",
+    building_type: "residential",
+    storey_name: "Ground Floor",
+    wall_height_mm: 3000,
+    wall_thickness_mm: 200,
+    envelope: {width_mm: 18000, depth_mm: 14000},
+    rooms: [
+      {id:"foyer",name:"Entrance Foyer",room_type:"foyer",
+       rect:{x_mm:8000,y_mm:0,width_mm:4000,depth_mm:4000}},
+      {id:"hall",name:"Main Hall",room_type:"hall",
+       rect:{x_mm:8000,y_mm:4000,width_mm:2000,depth_mm:6000}},
+      {id:"living",name:"Living Room",room_type:"living",
+       rect:{x_mm:10000,y_mm:4000,width_mm:8000,depth_mm:6000}},
+      {id:"bedroom",name:"Bedroom 1",room_type:"bedroom",
+       rect:{x_mm:0,y_mm:4000,width_mm:8000,depth_mm:6000}},
+    ],
+  };
+  const converted = spawnSync(process.execPath, [bridge], {
+    input: JSON.stringify(proposal),
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  assert(converted.status === 0, converted.stderr || "NextAI floor-plan contract conversion failed.");
+  const convertedResult = JSON.parse(converted.stdout);
+  assert(convertedResult.engine?.name === "PlanScript", "NextAI plan did not pass through PlanScript.");
+  assert(convertedResult.solver_access?.all_rooms_reachable_required === true,
+    "Production bridge did not require room reachability.");
+  assert(convertedResult.rooms.length >= proposal.rooms.length, "Converted solver omitted requested spaces.");
+  assert(convertedResult.solver_access?.door_count >= 1, "Converted solver did not produce door connectivity.");
   console.log("NEXTAI_PLANSCRIPT_BRIDGE=PASS");
   console.log("cases=" + outputs.length + " requested_rooms=" + totalRequested +
     " placed_rooms=" + totalPlaced + " units=mm svg=" + outputs.length);
