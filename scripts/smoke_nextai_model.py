@@ -132,14 +132,60 @@ def post_chat(
 
 
 
-def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 2600, timeout_seconds: int = 900) -> dict[str, Any]:
-    """Use the same JSON envelope as the Windows CAD/BIM designer."""
+def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 3000, timeout_seconds: int = 900) -> dict[str, Any]:
+    """Use the strict, non-empty floor-plan JSON contract enforced by the Windows designer."""
+    rect_schema = {
+        "type": "object",
+        "properties": {
+            "x_mm": {"type": "number", "minimum": 0},
+            "y_mm": {"type": "number", "minimum": 0},
+            "width_mm": {"type": "number", "minimum": 900},
+            "depth_mm": {"type": "number", "minimum": 900},
+        },
+        "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+        "additionalProperties": False,
+    }
+    room_schema = {
+        "type": "object",
+        "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "name": {"type": "string", "minLength": 1},
+            "rect": rect_schema,
+            "dimension_status": {"type": "string", "enum": ["proposed", "measured"]},
+        },
+        "required": ["id", "name", "rect", "dimension_status"],
+        "additionalProperties": False,
+    }
+    floor_plan_schema = {
+        "type": "object",
+        "properties": {
+            "schema_version": {"type": "string", "enum": ["1.0.0"]},
+            "units": {"type": "string", "enum": ["mm"]},
+            "envelope": {
+                "type": "object",
+                "properties": {
+                    "width_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
+                    "depth_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
+                },
+                "required": ["width_mm", "depth_mm"],
+                "additionalProperties": False,
+            },
+            "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
+            "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+            "rooms": {"type": "array", "minItems": 1, "maxItems": 40, "items": room_schema},
+        },
+        "required": [
+            "schema_version", "units", "envelope", "wall_height_mm",
+            "wall_thickness_mm", "rooms",
+        ],
+        "additionalProperties": False,
+    }
     schema = {
         "type": "object",
         "properties": {
-            "message": {"type": "string"},
+            "message": {"type": "string", "minLength": 1},
             "brief_updates": {"type": "object"},
-            "floor_plan": {"anyOf": [{"type": "object"}, {"type": "null"}]},
+            "floor_plan": {"anyOf": [floor_plan_schema, {"type": "null"}]},
         },
         "required": ["message", "brief_updates", "floor_plan"],
         "additionalProperties": False,
