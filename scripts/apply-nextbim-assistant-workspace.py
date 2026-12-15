@@ -229,7 +229,7 @@ fn logo(ui: &Ui, r: Rect) {
     if not all((assets / name).is_file() for name in ("nextbim-256.png", "nextbim.ico", "nextbim.icns", "nextbim.svg")):
         raise SystemExit("One or more Next BIM icon assets were not generated.")
     print("NEXT BIM BRANDING PASS: welcome title, vector logo, window/taskbar/desktop icons and installer identities use Next BIM.")
-    print("NEXT AI WORKSPACE PASS: dedicated palette remains on-demand and includes designer credit.")
+    print("NEXT AI WORKSPACE PASS: native Assistant is automatically opened and activated beside Project Browser, with designer credit.")
     print("UPSTREAM INTEGRITY: original BIMCraft Rust CAD/BIM implementation and project format are preserved.")
 
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
@@ -345,7 +345,7 @@ def main() -> int:
 
     print(
         "NEXT BIM WORKSPACE PASS: native Assistant is labelled Next AI, "
-        "remains on-demand, legacy saved palette names remain readable, and designer credit is visible."
+        "automatically opens and activates beside Project Browser, legacy saved palette names remain readable, and designer credit is visible."
     )
     return 0
 
