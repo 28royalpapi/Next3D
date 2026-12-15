@@ -199,17 +199,30 @@ public sealed class BIMCraftMcpService : IDisposable
             return structured.Clone();
         if (result.TryGetProperty("content", out JsonElement content) && content.ValueKind == JsonValueKind.Array)
         {
+            var textParts = new List<string>();
             foreach (JsonElement item in content.EnumerateArray())
             {
                 if (!item.TryGetProperty("text", out JsonElement text) || text.ValueKind != JsonValueKind.String)
                     continue;
-                string value = text.GetString() ?? "";
+                textParts.Add(text.GetString() ?? "");
+            }
+            if (textParts.Count == 1)
+            {
                 try
                 {
-                    using JsonDocument parsed = JsonDocument.Parse(value);
+                    using JsonDocument parsed = JsonDocument.Parse(textParts[0]);
                     return parsed.RootElement.Clone();
                 }
-                catch (JsonException) { }
+                catch (JsonException)
+                {
+                    using JsonDocument plain = JsonDocument.Parse(JsonSerializer.Serialize(textParts[0]));
+                    return plain.RootElement.Clone();
+                }
+            }
+            if (textParts.Count > 1)
+            {
+                using JsonDocument combined = JsonDocument.Parse(JsonSerializer.Serialize(textParts));
+                return combined.RootElement.Clone();
             }
         }
         return result.Clone();
@@ -400,6 +413,9 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private void PollApprovedQueueSync()
     {
+        // The standalone UI polls every two seconds; refresh the native-host heartbeat
+        // even when no proposal is pending so the assistant shows the live connection.
+        WriteHeartbeat(true);
         var claimed = HostHandoffStore.TryClaimNext("bimcraft");
         if (claimed is null) return;
         JsonDocument envelope = claimed.Value.Envelope;
