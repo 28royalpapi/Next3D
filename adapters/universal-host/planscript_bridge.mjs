@@ -24,10 +24,124 @@ function rectMm(room) {
     depth_mm: toMm(r.y2 - r.y1),
   };
 }
+function inferRoomType(room) {
+  const raw = (String(room.room_type || "") + " " + String(room.name || "")).toLowerCase();
+  if (/foyer|entrance|vestibule/.test(raw)) return "foyer";
+  if (/stair|stairwell/.test(raw)) return "stairwell";
+  if (/hall|corridor|passage|lobby/.test(raw)) return "hall";
+  if (/bath|toilet|wc|shower|ensuite|en-suite/.test(raw)) return "bath";
+  if (/kitchen|pantry/.test(raw)) return "kitchen";
+  if (/dining/.test(raw)) return "dining";
+  if (/living|lounge|family room|sitting/.test(raw)) return "living";
+  if (/bedroom|master|guest room/.test(raw)) return "bedroom";
+  if (/study|office/.test(raw)) return "study";
+  return "room";
+}
+
+function sharesWall(a, b, tolerance = 0.25) {
+  const xOverlap = Math.min(a.x_mm + a.width_mm, b.x_mm + b.width_mm) - Math.max(a.x_mm, b.x_mm);
+  const yOverlap = Math.min(a.y_mm + a.depth_mm, b.y_mm + b.depth_mm) - Math.max(a.y_mm, b.y_mm);
+  const verticalGap = Math.min(
+    Math.abs(a.x_mm + a.width_mm - b.x_mm),
+    Math.abs(b.x_mm + b.width_mm - a.x_mm)
+  );
+  const horizontalGap = Math.min(
+    Math.abs(a.y_mm + a.depth_mm - b.y_mm),
+    Math.abs(b.y_mm + b.depth_mm - a.y_mm)
+  );
+  return (verticalGap <= tolerance && yOverlap >= 0.9) ||
+         (horizontalGap <= tolerance && xOverlap >= 0.9);
+}
+
+function nextAIPlanToIntent(plan) {
+  if (!plan || typeof plan !== "object" || !plan.envelope || !Array.isArray(plan.rooms)) {
+    throw new Error("Input is not a NextAI floor-plan proposal or a PlanScript intent.");
+  }
+  if (plan.units !== "mm") throw new Error("NextAI floor-plan input must use millimetres.");
+  const width = Number(plan.envelope.width_mm) / 1000;
+  const depth = Number(plan.envelope.depth_mm) / 1000;
+  if (!Number.isFinite(width) || !Number.isFinite(depth) || width < 1.5 || depth < 1.5) {
+    throw new Error("NextAI floor-plan envelope is invalid.");
+  }
+  if (plan.rooms.length < 1 || plan.rooms.length > 100) {
+    throw new Error("NextAI floor-plan must contain between 1 and 100 requested rooms.");
+  }
+  const sourceRooms = plan.rooms.map((room, index) => {
+    const r = room.rect;
+    if (!r) throw new Error("Room " + index + " does not contain proposed dimensions.");
+    const roomWidth = Number(r.width_mm) / 1000;
+    const roomDepth = Number(r.depth_mm) / 1000;
+    if (!Number.isFinite(roomWidth) || !Number.isFinite(roomDepth) || roomWidth < 0.9 || roomDepth < 0.9) {
+      throw new Error("Room '" + room.id + "' has invalid proposed dimensions.");
+    }
+    return {room, type: inferRoomType(room), width: roomWidth, depth: roomDepth, area: roomWidth * roomDepth};
+  });
+  const originalRects = new Map(plan.rooms.map(room => [room.id, room.rect]));
+  const rooms = sourceRooms.map(item => {
+    const {room, type, width: roomWidth, depth: roomDepth, area} = item;
+    const adjacentTo = sourceRooms
+      .filter(other => other.room.id !== room.id &&
+        sharesWall(room.rect, other.room.rect))
+      .map(other => other.room.id);
+    const preferredBands = ["bedroom", "bath", "study"].includes(type) ? ["private"] :
+      ["foyer", "hall", "stairwell"].includes(type) ? ["center"] : ["public"];
+    const preferredDepths = type === "foyer" ? ["front"] :
+      ["bedroom", "bath"].includes(type) ? ["middle", "rear"] :
+      type === "kitchen" ? ["rear", "middle"] : ["front", "middle"];
+    const spec = {
+      id: String(room.id),
+      type,
+      label: String(room.name || room.id),
+      minArea: Math.max(2, Number((area * 0.62).toFixed(2))),
+      targetArea: Number(area.toFixed(2)),
+      minWidth: Math.max(0.9, Number((roomWidth * 0.65).toFixed(2))),
+      minHeight: Math.max(0.9, Number((roomDepth * 0.65).toFixed(2))),
+      maxWidth: Math.min(width, Math.max(roomWidth * 1.45, roomWidth + 0.75)),
+      maxHeight: Math.min(depth, Math.max(roomDepth * 1.45, roomDepth + 0.75)),
+      preferredBands,
+      preferredDepths,
+      mustTouchExterior: ["living", "dining", "kitchen", "bedroom", "study"].includes(type),
+      adjacentTo,
+    };
+    if (["hall", "foyer", "stairwell"].includes(type)) spec.isCirculation = true;
+    if (type === "foyer") {
+      spec.hasExteriorDoor = true;
+      spec.mustTouchEdge = "south";
+    }
+    return spec;
+  });
+  const horizontal = width * 0.34;
+  const center = width * 0.32;
+  return {
+    units: "m",
+    footprint: {kind: "rect", min: [0, 0], max: [width, depth]},
+    frontEdge: "south",
+    bands: [
+      {id: "private", targetWidth: horizontal},
+      {id: "center", targetWidth: center},
+      {id: "public", targetWidth: width - horizontal - center},
+    ],
+    depths: [
+      {id: "front", targetDepth: depth / 3},
+      {id: "middle", targetDepth: depth / 3},
+      {id: "rear", targetDepth: depth / 3},
+    ],
+    defaults: {doorWidth: 0.9, windowWidth: 1.5, exteriorDoorWidth: 1.1, corridorWidth: 1.2},
+    rooms,
+    hard: {noOverlap: true, insideFootprint: true, allRoomsReachable: true},
+    accessRulePreset: "traditional",
+    weights: {adjacencySatisfaction: 8, respectPreferredZones: 4, maximizeExteriorGlazing: 2, minimizeHallArea: 2},
+  };
+}
+
 function run(intentSource, options = {}) {
-  const intent = parseAndValidateIntent(intentSource);
+  let parsed = JSON.parse(intentSource);
+  if (parsed && parsed.units === "mm" && parsed.envelope && Array.isArray(parsed.rooms)) {
+    parsed = nextAIPlanToIntent(parsed);
+  }
+  const intent = parseAndValidateIntent(JSON.stringify(parsed));
   const result = solve(intent, {
-    variants: Math.max(1, Math.min(100, Number(options.variants || 32))),
+    variants: Math.max(1, Math.min(128, Number(options.variants || 128))),
     repair: true,
     generateCorridor: true,
     fillGaps: true,
@@ -54,6 +168,8 @@ function run(intentSource, options = {}) {
     kind: String(opening.type || "door").toLowerCase(),
     width_mm: toMm(opening.width),
     room_id: opening.roomId || opening.room_id || null,
+    connects_to: opening.connectsTo || null,
+    position: opening.position ? {x_mm: toMm(opening.position.x), y_mm: toMm(opening.position.y)} : null,
     source: "deterministic_planscript_solver",
   }));
   const compiled = compile(result.planScript, {
@@ -88,6 +204,14 @@ function run(intentSource, options = {}) {
     openings,
     plan_script: result.planScript,
     preview_svg: compiled.svg,
+    solver_access: {
+      all_rooms_reachable_required: true,
+      door_count: openings.filter(item => item.kind === "door").length,
+      doors: openings.filter(item => item.kind === "door").map(item => ({
+        room_id: item.room_id, connects_to: item.connects_to
+      })),
+      status: "solver_verified",
+    },
     approval_required: true,
     approval_message: "Review room arrangement, dimensions, doors and windows before native CAD/BIM authoring.",
   };
