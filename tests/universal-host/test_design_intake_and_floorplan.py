@@ -76,6 +76,8 @@ class DesignIntakeTests(unittest.TestCase):
         }
         self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
         brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
+        self.assertEqual(next_required_question(brief)["field"], "floor_layout_mode")
+        brief["floor_layout_mode"] = "room_by_room"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_room_schedule_names_master_bedrooms_and_ensuites_separately(self):
