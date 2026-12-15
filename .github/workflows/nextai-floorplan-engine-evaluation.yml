@@ -48,6 +48,9 @@ jobs:
         working-directory: research/vendor/planscript
         run: npm test
 
+      - name: Apply the pinned NextAI foyer-circulation compatibility patch
+        run: node scripts/patch_planscript_for_nextai.mjs
+
       - name: Build the upstream solver
         working-directory: research/vendor/planscript
         run: npm run build
