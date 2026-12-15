@@ -7,6 +7,7 @@ on:
       - "adapters/autocad-legacy/**"
       - "adapters/revit-legacy/**"
       - "adapters/dotnet-workspace/**"
+      - "tests/next-ai/test_product_branding.py"
       - ".github/workflows/nextai-legacy-sdk-build.yml"
   workflow_dispatch:
 
