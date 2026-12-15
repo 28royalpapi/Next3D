@@ -12,6 +12,43 @@ NEXTBIM_SCRIPT = ROOT / "scripts" / "apply-nextbim-assistant-workspace.py"
 CREDIT = "Designed by Yakub Muhammed Olajuwon"
 
 
+class NextAIHostSurfaceIdentityTests(unittest.TestCase):
+    def test_shared_windows_cad_bim_surface_has_exact_product_credit_and_host_context(self):
+        control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('Text = "NextAI"', control)
+        self.assertIn(f'Text = "{CREDIT}"', control)
+        for host in ("autocad", "revit", "freecad", "bimcraft"):
+            self.assertIn(f'"{host}"', control)
+        self.assertIn('"Inside " + _hostId', control)
+
+    def test_freecad_panel_is_branded_and_registered_at_startup(self):
+        ui = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        init_gui = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        self.assertIn('QtWidgets.QLabel("NextAI")', ui)
+        self.assertIn(f'QtWidgets.QLabel("{CREDIT}")', ui)
+        self.assertIn('os.environ["NEXTAI_HOST_ID"] = "freecad"', init_gui)
+        self.assertIn("QtCore.QTimer.singleShot(0, _show_nextai_on_startup)", init_gui)
+        self.assertIn('QtWidgets.QDockWidget("NextAI", main_window)', panel)
+
+    def test_legacy_autodesk_surfaces_show_exact_credit_and_autoload(self):
+        autocad = (ROOT / "adapters/autocad-legacy/LegacyAutoCADExtension.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit-legacy/LegacyRevitExtension.cs").read_text(encoding="utf-8")
+        self.assertIn(f'designer.Text = "{CREDIT}"', autocad)
+        self.assertIn(f'Text = "{CREDIT}"', revit)
+        self.assertIn("ShowWorkspace();", autocad)
+        self.assertIn("_startup.GetDockablePane(new DockablePaneId(PaneGuid)).Show();", revit)
+        self.assertIn('Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad")', autocad)
+        self.assertIn('Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit")', revit)
+
+    def test_bimcraft_native_assistant_is_nextai_branded_and_auto_shown(self):
+        patcher = (ROOT / "scripts/apply-nextbim-assistant-workspace.py").read_text(encoding="utf-8")
+        self.assertIn(f'CREDIT = "{CREDIT}"', patcher)
+        self.assertIn('Palette::Assistant => msg!("NextAI")', patcher)
+        self.assertIn("d.show(Palette::Assistant, true)", patcher)
+        self.assertIn("d.activate(Palette::Assistant)", patcher)
+
+
 class NextCADBrandingTests(unittest.TestCase):
     def test_native_next_ai_workspace_shows_designer_credit(self):
         ui = (ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai" / "ui.py").read_text(encoding="utf-8")
