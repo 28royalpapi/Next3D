@@ -557,7 +557,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "commercial_office_sizes_m2", "additional_spaces",
         "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
         "vertical_circulation", "roof_type", "services_requested",
-        "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout"
+        "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
+        "electrical_panel_location_mm", "mechanical_system_type",
+        "mechanical_plant_location_mm", "plumbing_riser_location_mm"
     };
 
     private string? NextRequiredQuestion()
@@ -819,8 +821,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             services.EnumerateArray().Any(item =>
                 item.ValueKind == JsonValueKind.String &&
                 item.GetString() is string value &&
-                value is "structural" or "electrical" or "mechanical" or "plumbing");
+                value is "electrical" or "mechanical" or "plumbing");
     }
+
+    private bool HasService(string name) =>
+        _brief.TryGetValue("services_requested", out JsonElement services) &&
+        services.ValueKind == JsonValueKind.Array &&
+        services.EnumerateArray().Any(item =>
+            item.ValueKind == JsonValueKind.String &&
+            string.Equals(item.GetString(), name, StringComparison.OrdinalIgnoreCase));
 
     private void EnsureRoomProgramFromStructuredBrief()
     {
@@ -873,6 +882,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         if (TryGetBriefInt("commercial_office_count", out int offices))
             for (int i = 1; i <= offices; i++) Add($"Office {i}");
+
+        if (TryGetStoreyCount(out int requestedStoreys) && requestedStoreys > 1)
+            Add("Stairwell / floor opening");
 
         if (_brief.TryGetValue("additional_spaces", out JsonElement extra) &&
             extra.ValueKind == JsonValueKind.Array)
