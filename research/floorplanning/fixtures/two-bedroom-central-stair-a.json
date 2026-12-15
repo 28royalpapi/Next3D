@@ -244,7 +244,7 @@
       "targetArea": 12,
       "minWidth": 1.2,
       "minHeight": 4,
-      "maxWidth": 4,
+      "maxWidth": 4.2,
       "maxHeight": 8,
       "isCirculation": true,
       "preferredBands": [
