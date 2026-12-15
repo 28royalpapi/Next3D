@@ -65,16 +65,19 @@
       "hasExteriorDoor": true,
       "adjacentTo": [
         "central_stairwell"
-      ]
+      ],
+      "maxWidth": 4,
+      "maxHeight": 4,
+      "minHeight": 2
     },
     {
       "id": "central_stairwell",
       "type": "stairwell",
       "label": "Central Staircase",
       "minArea": 7,
-      "targetArea": 9,
-      "minWidth": 2,
-      "minHeight": 2,
+      "targetArea": 11,
+      "minWidth": 2.4,
+      "minHeight": 4,
       "isCirculation": true,
       "preferredBands": [
         "center"
@@ -84,7 +87,13 @@
       ],
       "adjacentTo": [
         "foyer"
-      ]
+      ],
+      "maxWidth": 4,
+      "maxHeight": 6,
+      "aspect": {
+        "min": 0.5,
+        "max": 1
+      }
     },
     {
       "id": "living",
@@ -105,7 +114,10 @@
         "foyer",
         "dining",
         "kitchen"
-      ]
+      ],
+      "minHeight": 4,
+      "maxWidth": 7,
+      "maxHeight": 6
     },
     {
       "id": "dining",
@@ -124,7 +136,11 @@
       "adjacentTo": [
         "living",
         "kitchen"
-      ]
+      ],
+      "minWidth": 2.5,
+      "minHeight": 3,
+      "maxWidth": 4.5,
+      "maxHeight": 4
     },
     {
       "id": "kitchen",
@@ -143,7 +159,11 @@
       "adjacentTo": [
         "living",
         "dining"
-      ]
+      ],
+      "minWidth": 2.5,
+      "minHeight": 3,
+      "maxWidth": 4.5,
+      "maxHeight": 4.5
     },
     {
       "id": "master_bedroom",
@@ -161,7 +181,10 @@
       ],
       "adjacentTo": [
         "central_stairwell"
-      ]
+      ],
+      "minHeight": 3.5,
+      "maxWidth": 5.5,
+      "maxHeight": 6
     },
     {
       "id": "bedroom_2",
@@ -180,7 +203,10 @@
       ],
       "adjacentTo": [
         "central_stairwell"
-      ]
+      ],
+      "minHeight": 3.2,
+      "maxWidth": 5.5,
+      "maxHeight": 5.5
     },
     {
       "id": "bathroom",
@@ -197,7 +223,11 @@
       ],
       "adjacentTo": [
         "central_stairwell"
-      ]
+      ],
+      "minWidth": 1.8,
+      "minHeight": 2,
+      "maxWidth": 3,
+      "maxHeight": 3
     }
   ],
   "hard": {
