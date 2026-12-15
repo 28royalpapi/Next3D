@@ -136,7 +136,7 @@ replaceOnce(
       if (connectedCandidates.length === 0) {
         const failure = {
           roomId: room.id,
-          reason: `No physically connected placement for '${room.id}'`,
+          reason: \`No physically connected placement for '\${room.id}'\`,
           details: 'No candidate shares at least 1.0 m of wall with an already connected room or its required neighbour.',
         };
         failureReasons.push(failure);
