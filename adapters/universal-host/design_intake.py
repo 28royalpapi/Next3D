@@ -7,6 +7,7 @@ a design from being called complete before a usable brief exists.
 from __future__ import annotations
 
 from copy import deepcopy
+import math
 from typing import Any, Mapping
 
 from staircase_design import generate_staircase_options
