@@ -132,6 +132,80 @@ def post_chat(
 
 
 
+def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 2600, timeout_seconds: int = 900) -> dict[str, Any]:
+    """Use the same JSON envelope as the Windows CAD/BIM designer."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "message": {"type": "string"},
+            "brief_updates": {"type": "object"},
+            "floor_plan": {"anyOf": [{"type": "object"}, {"type": "null"}]},
+        },
+        "required": ["message", "brief_updates", "floor_plan"],
+        "additionalProperties": False,
+    }
+    payload = {
+        "model": MODEL,
+        "messages": messages,
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+        "reasoning_effort": "none",
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "nextai_floor_plan", "strict": True, "schema": schema},
+        },
+        "stream": False,
+    }
+    request = Request(
+        f"http://{HOST}:{PORT}/v1/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    started = time.monotonic()
+    with build_opener(ProxyHandler({})).open(request, timeout=timeout_seconds) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    elapsed = time.monotonic() - started
+    choice = result["choices"][0]
+    message = choice.get("message", {}) if isinstance(choice, dict) else {}
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        usage = result.get("usage", {}) if isinstance(result, dict) else {}
+        raise RuntimeError(
+            "The local model returned no final floor-plan JSON "
+            f"(finish_reason={choice.get('finish_reason')!r}, completion_tokens={usage.get('completion_tokens')!r})."
+        )
+    try:
+        value = json.loads(content)
+    except ValueError as exc:
+        raise RuntimeError(f"NextAI returned invalid floor-plan JSON: {content[:5000]}") from exc
+    if not isinstance(value, dict) or not isinstance(value.get("brief_updates"), dict):
+        raise RuntimeError("NextAI did not return the shared designer response object.")
+    if not isinstance(value.get("message"), str):
+        raise RuntimeError("NextAI floor-plan response is missing its message.")
+    value["_raw_model_output"] = content[:12000]
+    value["_inference_metrics"] = {
+        "elapsed_seconds": round(elapsed, 2),
+        "usage": result.get("usage", {}),
+        "timings": result.get("timings", {}),
+    }
+    return value
+
+
+def shared_designer_system_prompt() -> str:
+    """Read the actual prompt used by NextAIDesignerControl, not a test-only imitation."""
+    source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+    match = re.search(r'private const string SystemPrompt = @"(.*?)";', source, re.DOTALL)
+    if not match:
+        raise RuntimeError("The shared Windows designer system prompt could not be read.")
+    prompt = match.group(1).replace('""', '"')
+    prompt += (
+        "\\n\\nACTIVE HOST: FREECAD — PARAMETRIC DOCUMENT-BASED CAD. "
+        "Use millimetres and plan-view XY rectangles. Prepare a proposal only; the host will validate it and request approval."
+    )
+    return prompt
+
+
 def acceptance_system_prompt() -> str:
     """Use the compact live operator prompt with no empty-plan demonstration."""
     prompt = assignment(NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
@@ -550,150 +624,119 @@ def main() -> int:
             }
 
     def experiment_two_bedroom_options() -> dict[str, Any]:
-        tool = by_name["create_draft_rectangle"]
-        room_program = [
-            ("Master Bedroom", 3500, 4500, 3500, 5000),
-            ("Bedroom 2", 3000, 4000, 3000, 4000),
-            ("Living Room", 4500, 6500, 3500, 5500),
-            ("Kitchen/Dining", 3500, 5000, 3000, 4500),
-            ("Shared Bathroom", 1800, 2500, 2200, 3000),
-            ("Guest WC", 1000, 1800, 1500, 2200),
-            ("Central Staircase", 2500, 3500, 3000, 5000),
+        designer_system = shared_designer_system_prompt()
+        variants = {
+            "A": "Keep living/dining toward the front entrance and both bedrooms in a quiet rear zone. Put the central staircase near the centre, linking public and private areas.",
+            "B": "Use a side-entry arrangement with the living area on one side and bedrooms in separate wings. Keep the central staircase near the centre. The arrangement must differ materially from Option A.",
+        }
+        brief = {
+            "building_type": "two-bedroom residential dwelling",
+            "building_form": "single-storey bungalow schematic with a central stair core reserved for future vertical access",
+            "storeys": 1,
+            "room_program": [
+                "Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining",
+                "Shared Bathroom", "Guest WC", "Central Staircase",
+            ],
+            "scale_mode": "scaled",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "jurisdiction": "Nigeria",
+        }
+        expected = [
+            "Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining",
+            "Shared Bathroom", "Guest WC", "Central Staircase",
         ]
-        options: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
-        evidence: list[dict[str, Any]] = []
-        for option_key in ("A", "B"):
-            prior_option = options["A"] if option_key == "B" else []
-            for room_name, min_len, max_len, min_wid, max_wid in room_program:
-                occupied = options[option_key]
-                prompt_data = [
-                    {
-                        "room": item["label"],
-                        "origin_mm": [item["x"], item["y"], 0],
-                        "length_mm": item["length"],
-                        "width_mm": item["width"],
-                    }
-                    for item in occupied
-                ]
-                reference = []
-                if option_key == "B":
-                    reference = [
-                        {
-                            "room": item["label"],
-                            "origin_mm": [item["x"], item["y"], 0],
-                            "length_mm": item["length"],
-                            "width_mm": item["width"],
-                        }
-                        for item in prior_option
-                    ]
-                question = (
-                    f"Create exactly ONE native 2D room rectangle for Option {option_key}: {room_name}. "
-                    "Design a plausible two-bedroom residential arrangement within a 20,000 mm wide by "
-                    "30,000 mm deep rectangular site. You must choose this room's position and actual "
-                    "dimensions; do not reuse a coordinate schedule from another task. "
-                    f"Choose length between {min_len} and {max_len} mm and width between "
-                    f"{min_wid} and {max_wid} mm. Set the origin to the lower-left corner in XY. "
-                    "Keep x >= 0, y >= 0, x + length <= 20000, and y + width <= 30000. "
-                    "The rectangle must not overlap any previously placed room rectangle in this option. "
-                    "Previously placed rooms in this option (millimetres): "
-                    + json.dumps(prompt_data, ensure_ascii=False)
-                    + "."
-                )
-                if option_key == "B":
-                    question += (
-                        " A separate first alternative has already been placed; create a genuinely different "
-                        "arrangement, not a copy or simple translation. First alternative room positions: "
-                        + json.dumps(reference, ensure_ascii=False)
-                        + "."
-                    )
-                question += (
-                    f' Return exactly one create_draft_rectangle operation with label exactly "{room_name}", '
-                    "its positive length and width, and origin [x,y,0]. No other operation, no text label, "
-                    "and no explanation in place of the operation."
-                )
-                response = post_chat(
-                    build_messages(system_prompt, [tool], question),
-                    max_tokens=480,
-                    timeout_seconds=900,
-                    min_plan_items=1,
-                    max_plan_items=1,
-                )
-                evidence.append({
-                    "option": option_key,
-                    "room": room_name,
-                    "response": response,
-                })
-                experiment_evidence["two_bedroom_two_alternatives_central_stair"] = evidence
-                plan = validate_plan(
-                    response["plan"], schema_map([tool]),
-                    f"two-bedroom-option-{option_key}-{room_name.lower().replace(' ', '-')}",
-                )
-                if len(plan) != 1 or plan[0]["tool"] != "create_draft_rectangle":
-                    raise RuntimeError(f"Option {option_key} {room_name} did not return exactly one rectangle.")
-                args = plan[0]["args"]
-                label = str(args.get("label", "")).strip()
-                if label != room_name:
-                    raise RuntimeError(f"Expected room label {room_name!r}, got {label!r}.")
-                length = float(args.get("length", 0))
-                width = float(args.get("width", 0))
-                origin = args.get("origin")
-                if not (min_len <= length <= max_len and min_wid <= width <= max_wid):
-                    raise RuntimeError(
-                        f"Option {option_key} {room_name} dimensions fall outside the requested "
-                        f"ranges: {length:g} x {width:g} mm."
-                    )
-                if not isinstance(origin, list) or len(origin) < 2:
-                    raise RuntimeError(f"Option {option_key} {room_name} has no valid XY origin.")
-                x, y = float(origin[0]), float(origin[1])
-                if x < 0 or y < 0 or x + length > 20000 or y + width > 30000:
-                    raise RuntimeError(f"Option {option_key} {room_name} lies outside the 20m x 30m site.")
-                for prior in occupied:
-                    overlap_x = min(x + length, prior["x"] + prior["length"]) - max(x, prior["x"])
-                    overlap_y = min(y + width, prior["y"] + prior["width"]) - max(y, prior["y"])
-                    if overlap_x > 1 and overlap_y > 1:
-                        raise RuntimeError(
-                            f"Option {option_key} {room_name} overlaps {prior['label']}."
-                        )
-                occupied.append({
-                    "label": room_name, "x": x, "y": y,
-                    "length": length, "width": width,
-                })
-
-        report: dict[str, Any] = {}
-        for key in ("A", "B"):
-            rooms = options[key]
-            labels = [room["label"] for room in rooms]
-            if len(rooms) != 7 or labels != [item[0] for item in room_program]:
-                raise RuntimeError(f"Option {key} does not contain the exact seven requested room types.")
-            stair = next(room for room in rooms if room["label"] == "Central Staircase")
-            min_x = min(room["x"] for room in rooms)
-            max_x = max(room["x"] + room["length"] for room in rooms)
-            min_y = min(room["y"] for room in rooms)
-            max_y = max(room["y"] + room["width"] for room in rooms)
-            stair_x = stair["x"] + stair["length"] / 2
-            stair_y = stair["y"] + stair["width"] / 2
-            if abs(stair_x - (min_x + max_x) / 2) > (max_x - min_x) * 0.3 or abs(stair_y - (min_y + max_y) / 2) > (max_y - min_y) * 0.3:
-                raise RuntimeError(f"Option {key} staircase is not near the centre of its own layout.")
-            report[key] = {
-                "room_count": len(rooms),
-                "rooms": rooms,
-                "bounds_mm": {"min_x": min_x, "max_x": max_x, "min_y": min_y, "max_y": max_y},
+        reports: dict[str, Any] = {}
+        evidence: dict[str, Any] = {}
+        for key, preference in variants.items():
+            user_content = {
+                "host_context": {
+                    "host_id": "freecad",
+                    "application_version": "FreeCADCmd headless acceptance",
+                    "project": "Empty document; no native geometry has been created.",
+                },
+                "confirmed_brief": {**brief, "preferred_layout": preference},
+                "user_message": (
+                    "Generate one complete two-bedroom floor-plan proposal from the confirmed brief. "
+                    "Include exactly one of each requested room type, including a Central Staircase. "
+                    "Use a 12,000 mm wide by 18,000 mm deep building footprint. "
+                    + preference
+                    + " Choose all room sizes and positions yourself. Return the complete floor_plan JSON object."
+                ),
+            }
+            response = post_floor_plan(
+                [
+                    {"role": "system", "content": designer_system},
+                    {"role": "user", "content": json.dumps(user_content, ensure_ascii=False)},
+                ],
+                max_tokens=2600,
+                timeout_seconds=900,
+            )
+            evidence[key] = response
+            experiment_evidence["two_bedroom_two_alternatives_central_stair"] = evidence
+            plan = response.get("floor_plan")
+            if not isinstance(plan, dict):
+                raise RuntimeError(f"Option {key} did not include a floor_plan object: {response.get('message')}")
+            if plan.get("schema_version") != "1.0.0" or plan.get("units") != "mm":
+                raise RuntimeError(f"Option {key} returned the wrong schema version or units.")
+            envelope = plan.get("envelope")
+            if not isinstance(envelope, dict):
+                raise RuntimeError(f"Option {key} did not specify a building envelope.")
+            env_width = float(envelope.get("width_mm", 0))
+            env_depth = float(envelope.get("depth_mm", 0))
+            if not (10000 <= env_width <= 12000 and 15000 <= env_depth <= 18000):
+                raise RuntimeError(f"Option {key} envelope does not fit the confirmed 12m x 18m footprint.")
+            rooms = plan.get("rooms")
+            if not isinstance(rooms, list) or len(rooms) != 7:
+                raise RuntimeError(f"Option {key} must contain exactly seven rooms.")
+            names = [str(room.get("name", "")).strip() for room in rooms if isinstance(room, dict)]
+            if len(names) != 7 or sorted(names) != sorted(expected):
+                raise RuntimeError(f"Option {key} returned missing, repeated or unexpected rooms: {names!r}")
+            rectangles = []
+            for room in rooms:
+                name = str(room["name"])
+                rect = room.get("rect")
+                if not isinstance(rect, dict):
+                    raise RuntimeError(f"Option {key} room {name} has no rectangle.")
+                x = float(rect.get("x_mm", -1))
+                y = float(rect.get("y_mm", -1))
+                width = float(rect.get("width_mm", 0))
+                depth = float(rect.get("depth_mm", 0))
+                if x < 0 or y < 0 or width < 900 or depth < 900 or x + width > env_width or y + depth > env_depth:
+                    raise RuntimeError(f"Option {key} room {name} lies outside the footprint or has invalid dimensions.")
+                for previous in rectangles:
+                    overlap_x = min(x + width, previous["x"] + previous["width"]) - max(x, previous["x"])
+                    overlap_y = min(y + depth, previous["y"] + previous["depth"]) - max(y, previous["y"])
+                    if overlap_x > 1e-6 and overlap_y > 1e-6:
+                        raise RuntimeError(f"Option {key} room {name} overlaps {previous['name']}.")
+                rectangles.append({"name": name, "x": x, "y": y, "width": width, "depth": depth})
+            stair = next(room for room in rectangles if room["name"] == "Central Staircase")
+            min_x = min(room["x"] for room in rectangles)
+            max_x = max(room["x"] + room["width"] for room in rectangles)
+            min_y = min(room["y"] for room in rectangles)
+            max_y = max(room["y"] + room["depth"] for room in rectangles)
+            cx = stair["x"] + stair["width"] / 2
+            cy = stair["y"] + stair["depth"] / 2
+            if abs(cx - (min_x + max_x) / 2) > (max_x - min_x) * 0.3 or abs(cy - (min_y + max_y) / 2) > (max_y - min_y) * 0.3:
+                raise RuntimeError(f"Option {key} staircase is not near the centre of its room arrangement.")
+            reports[key] = {
+                "room_count": 7,
+                "rooms": rectangles,
+                "envelope_mm": {"width": env_width, "depth": env_depth},
                 "central_stair_check": "PASS",
                 "overlap_check": "PASS",
+                "model_message": response.get("message"),
+                "inference": response.get("_inference_metrics", {}),
             }
-        signature = lambda key: sorted((r["x"], r["y"], r["length"], r["width"]) for r in options[key])
+        signature = lambda key: sorted((r["x"], r["y"], r["width"], r["depth"]) for r in reports[key]["rooms"])
         if signature("A") == signature("B"):
-            raise RuntimeError("The two alternatives are geometrically identical.")
+            raise RuntimeError("The two user-level floor-plan proposals are geometrically identical.")
         return {
-            "message": "Model generated two sequential seven-room native layout alternatives.",
-            "alternatives": report,
-            "site_mm": {"width": 20000, "depth": 30000},
-            "generation_strategy": "14 one-room inference turns with dynamic non-overlap context",
+            "message": "The shared Windows CAD/BIM designer returned two separate floor-plan proposals.",
+            "alternatives": reports,
+            "building_footprint_mm": {"width": 12000, "depth": 18000},
+            "generation_strategy": "two proposals through the same strict JSON designer contract as the Windows assistant",
             "distinct_layouts": "PASS",
-            "inference": {
-                "turn_count": len(evidence),
-                "turns": [item["response"].get("_inference_metrics", {}) for item in evidence],
-            },
+            "inference": {"turn_count": 2, "turns": [evidence[k].get("_inference_metrics", {}) for k in ("A", "B")]},
         }
 
     def experiment_water_tower() -> dict[str, Any]:
