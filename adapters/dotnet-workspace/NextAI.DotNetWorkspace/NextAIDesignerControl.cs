@@ -755,7 +755,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string bridgePath = System.IO.Path.Combine(root, "adapters", "universal-host", "planscript_bridge.mjs");
         string nodePath = Environment.GetEnvironmentVariable("NEXTAI_NODE_PATH");
         if (string.IsNullOrWhiteSpace(nodePath))
-            nodePath = Environment.OSVersion.Platform == PlatformID.Win32NT ? "node.exe" : "node";
+        {
+            string packageRoot = Directory.GetParent(root)?.FullName ?? root;
+            string bundledNode = System.IO.Path.Combine(packageRoot, "runtime", "NextAI", "bin", "node.exe");
+            nodePath = File.Exists(bundledNode)
+                ? bundledNode
+                : (Environment.OSVersion.Platform == PlatformID.Win32NT ? "node.exe" : "node");
+        }
 
         var options = new Dictionary<string, object?>
         {
@@ -839,10 +845,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            string bridge = System.IO.Path.Combine(candidate, "adapters", "universal-host", "planscript_bridge.mjs");
-            string solver = System.IO.Path.Combine(candidate, "research", "vendor", "planscript", "dist", "index.js");
-            if (File.Exists(bridge) && File.Exists(solver))
-                return candidate;
+            string[] roots =
+            {
+                candidate,
+                System.IO.Path.Combine(candidate, "solver-root")
+            };
+            foreach (string solverRoot in roots)
+            {
+                string bridge = System.IO.Path.Combine(solverRoot, "adapters", "universal-host", "planscript_bridge.mjs");
+                string solver = System.IO.Path.Combine(solverRoot, "research", "vendor", "planscript", "dist", "index.js");
+                string packageJson = System.IO.Path.Combine(solverRoot, "research", "vendor", "planscript", "package.json");
+                if (File.Exists(bridge) && File.Exists(solver) && File.Exists(packageJson))
+                    return solverRoot;
+            }
         }
         throw new DirectoryNotFoundException(
             "The local PlanScript bundle was not found. Set NEXTAI_ROOT to a runtime folder containing " +
