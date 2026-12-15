@@ -74,6 +74,11 @@ function run(intentSource, options = {}) {
       score: Number(result.score.total),
       warnings: result.warnings || [],
     },
+    building_name: String(options.building_name || "NextAI Architectural Plan"),
+    building_type: String(options.building_type || "residential"),
+    storey_name: String(options.storey_name || "Ground Floor"),
+    wall_height_mm: Number(options.wall_height_mm || 3000),
+    wall_thickness_mm: Number(options.wall_thickness_mm || 200),
     envelope: {
       width_mm: toMm(maxX - minX),
       depth_mm: toMm(maxY - minY),
