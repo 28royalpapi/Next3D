@@ -198,5 +198,66 @@ class BuildingModelTests(unittest.TestCase):
             validate_building_model(model)
 
 
+
+    def test_separates_clear_ceiling_floor_to_floor_slab_and_service_zone(self):
+        model = sample_model()
+        model["levels"][0].update({
+            "floor_to_floor_height_mm": 4800,
+            "clear_ceiling_height_mm": 4300,
+            "ceiling_service_zone_mm": 200,
+            "slab_thickness_mm": 250,
+        })
+        model["levels"][1].update({
+            "elevation_mm": 4800,
+            "floor_to_floor_height_mm": 3300,
+            "clear_ceiling_height_mm": 3000,
+            "ceiling_service_zone_mm": 100,
+            "slab_thickness_mm": 200,
+        })
+        result = validate_building_model(model)
+        ground, first = result["levels"]
+        self.assertEqual(ground["floor_to_floor_height_mm"], 4800)
+        self.assertEqual(ground["clear_ceiling_height_mm"], 4300)
+        self.assertEqual(ground["ceiling_service_zone_mm"], 200)
+        self.assertEqual(ground["slab_thickness_mm"], 250)
+        self.assertEqual(first["elevation_mm"], 4800)
+        self.assertEqual(first["clear_ceiling_height_mm"], 3000)
+        elevations = derive_massing_elevations(model)
+        self.assertEqual(elevations["elevation_views"][0]["floor_plate_faces"][0]["top_elevation_mm"], 4800)
+        self.assertEqual(elevations["elevation_views"][0]["floor_plate_faces"][0]["clear_ceiling_height_mm"], 4300)
+
+    def test_rejects_clear_height_plus_services_and_slab_exceeding_floor_to_floor(self):
+        model = sample_model()
+        model["levels"][0].update({
+            "floor_to_floor_height_mm": 3600,
+            "clear_ceiling_height_mm": 3300,
+            "ceiling_service_zone_mm": 250,
+            "slab_thickness_mm": 200,
+        })
+        with self.assertRaisesRegex(BuildingModelError, "exceeding its floor-to-floor height"):
+            validate_building_model(model)
+
+    def test_allows_upper_floor_setback_when_only_the_stair_landing_opening_intersects_it(self):
+        model = sample_model()
+        upper = floor_plan("First Floor", width=2500, depth=12000)
+        upper["rooms"] = [{
+            "id": "upper-room", "name": "Setback Upper Room",
+            "rect": {"x_mm": 1300, "y_mm": 0, "width_mm": 1100, "depth_mm": 3000},
+        }]
+        model["levels"][1]["floor_plan"] = upper
+        model["levels"][1]["floor_plate"] = {
+            "x_mm": 9500, "y_mm": 3000, "width_mm": 2500, "depth_mm": 12000,
+        }
+        model["vertical_circulation"][0]["footprint"] = {
+            "x_mm": 8500, "y_mm": 6000, "width_mm": 2200, "depth_mm": 4200,
+        }
+        model["vertical_circulation"][0]["opening"] = {
+            "x_mm": 9600, "y_mm": 7000, "width_mm": 1100, "depth_mm": 3000,
+        }
+        result = validate_building_model(model)
+        self.assertEqual(result["levels"][1]["floor_plate"]["x_mm"], 9500)
+        self.assertEqual(result["vertical_circulation"][0]["opening"]["x_mm"], 9600)
+        self.assertEqual(result["vertical_circulation"][0]["footprint"]["x_mm"], 8500)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
