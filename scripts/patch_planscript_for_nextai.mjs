@@ -25,7 +25,7 @@ function replaceOnce(file, before, after, label) {
   console.log("NEXTAI_PLANSCRIPT_PATCH=" + label + ":APPLIED");
 }
 
-for (const relative of ["index.ts", "layout/placer.ts", "constraints/hard.ts"]) {
+for (const relative of ["index.ts", "layout/placer.ts", "layout/candidates.ts", "constraints/hard.ts"]) {
   const target = path.join(sourceRoot, relative);
   if (!fs.existsSync(target)) throw new Error("Pinned PlanScript source is missing: " + target);
 }
@@ -222,6 +222,14 @@ replaceOnce(
   "CONNECTED_ROOM_GRAPH_PLACEMENT"
 );
 
+
+const candidates = path.join(sourceRoot, "layout/candidates.ts");
+replaceOnce(
+  candidates,
+  "const extendedTolerance = isAdjacentPosition ? 1.0 : cellTolerance;",
+  "const extendedTolerance = isAdjacentPosition ? Math.max(width, height) + 0.05 : cellTolerance;",
+  "ROOM_ACCESS_CANDIDATE_CELL_EXPANSION"
+);
 
 const hard = path.join(sourceRoot, "constraints/hard.ts");
 replaceOnce(
