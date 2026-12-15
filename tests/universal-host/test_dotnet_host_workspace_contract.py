@@ -35,6 +35,14 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("SpecialFolder.LocalApplicationData", source)
         self.assertIn('Environment.GetEnvironmentVariable("BIMCRAFT_CLI")', source)
 
+    def test_running_bimcraft_is_auto_selected_before_its_heartbeat_exists(self):
+        source = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn("IsBimCraftProcessRunning", source)
+        self.assertIn('Process.GetProcessesByName("bimcraft")', source)
+        self.assertIn('Process.GetProcessesByName("nextbim")', source)
+        self.assertIn('detected = "bimcraft"', source)
+        self.assertIn("NextAI searches standard install folders and falls back to PATH", source)
+
     def test_revit_dockable_pane_opens_automatically_after_startup(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
         self.assertIn("application.Idling += ShowNextAIOnFirstIdle", source)
