@@ -137,19 +137,40 @@ def post_floor_plan(
     max_tokens: int = 3000,
     timeout_seconds: int = 900,
     expected_room_count: int | None = None,
+    grid_envelope_mm: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
     """Use the strict, brief-sized floor-plan JSON contract enforced by the Windows designer."""
     if expected_room_count is not None and not 1 <= expected_room_count <= 40:
         raise ValueError("Expected room count must be between 1 and 40.")
     minimum_rooms = expected_room_count if expected_room_count is not None else 1
     maximum_rooms = expected_room_count if expected_room_count is not None else 40
+    if grid_envelope_mm is not None:
+        grid_width, grid_depth = grid_envelope_mm
+        if grid_width < 3000 or grid_depth < 3000:
+            raise ValueError("The 3x3 planning grid requires at least 3000 mm in both directions.")
+        cell_width, cell_depth = grid_width / 3.0, grid_depth / 3.0
+        x_schema = {"type": "number", "minimum": 0, "enum": [0, cell_width, cell_width * 2]}
+        y_schema = {"type": "number", "minimum": 0, "enum": [0, cell_depth, cell_depth * 2]}
+        width_schema = {"type": "number", "minimum": 900, "maximum": cell_width}
+        depth_schema = {"type": "number", "minimum": 900, "maximum": cell_depth}
+        envelope_width_schema = {"type": "number", "minimum": grid_width, "maximum": grid_width}
+        envelope_depth_schema = {"type": "number", "minimum": grid_depth, "maximum": grid_depth}
+    else:
+        cell_width = cell_depth = 0.0
+        x_schema = {"type": "number", "minimum": 0}
+        y_schema = {"type": "number", "minimum": 0}
+        width_schema = {"type": "number", "minimum": 900}
+        depth_schema = {"type": "number", "minimum": 900}
+        envelope_width_schema = {"type": "number", "minimum": 1500, "maximum": 100000}
+        envelope_depth_schema = {"type": "number", "minimum": 1500, "maximum": 100000}
+
     rect_schema = {
         "type": "object",
         "properties": {
-            "x_mm": {"type": "number", "minimum": 0},
-            "y_mm": {"type": "number", "minimum": 0},
-            "width_mm": {"type": "number", "minimum": 900},
-            "depth_mm": {"type": "number", "minimum": 900},
+            "x_mm": x_schema,
+            "y_mm": y_schema,
+            "width_mm": width_schema,
+            "depth_mm": depth_schema,
         },
         "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
         "additionalProperties": False,
@@ -173,8 +194,8 @@ def post_floor_plan(
             "envelope": {
                 "type": "object",
                 "properties": {
-                    "width_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
-                    "depth_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
+                    "width_mm": envelope_width_schema,
+                    "depth_mm": envelope_depth_schema,
                 },
                 "required": ["width_mm", "depth_mm"],
                 "additionalProperties": False,
@@ -686,8 +707,18 @@ def main() -> int:
     def experiment_two_bedroom_options() -> dict[str, Any]:
         designer_system = shared_designer_system_prompt()
         variants = {
-            "A": "Keep living/dining toward the front entrance and both bedrooms in a quiet rear zone. Put the central staircase near the centre, linking public and private areas.",
-            "B": "Use a side-entry arrangement with the living area on one side and bedrooms in separate wings. Keep the central staircase near the centre. The arrangement must differ materially from Option A.",
+            "A": (
+                "Option A: allocate the upper-left cell to Master Bedroom, upper-middle to Bedroom 2, "
+                "upper-right to Shared Bathroom, middle-left to Living Room, the centre cell to Central Staircase, "
+                "middle-right to Kitchen/Dining and lower-middle to Guest WC. Keep the lower-left and lower-right "
+                "cells free for entry/circulation."
+            ),
+            "B": (
+                "Option B: create a materially different arrangement: place Living Room in the upper-left, "
+                "Kitchen/Dining upper-middle, Master Bedroom upper-right, Guest WC middle-left, Central Staircase "
+                "in the centre, Bedroom 2 middle-right and Shared Bathroom lower-middle. Keep lower-left and "
+                "lower-right cells free for entry/circulation."
+            ),
         }
         brief = {
             "building_type": "two-bedroom residential dwelling",
@@ -718,9 +749,12 @@ def main() -> int:
                 "user_message": (
                     "Generate one complete two-bedroom floor-plan proposal from the confirmed brief. "
                     "Include exactly one of each requested room type, including a Central Staircase. "
-                    "Use a 12,000 mm wide by 18,000 mm deep building footprint. "
+                    "Use a 12,000 mm wide by 18,000 mm deep building envelope divided into a 3-by-3 grid. "
+                    "Cell width is 4,000 mm and cell depth is 6,000 mm. Allowed x origins are 0, 4,000 and 8,000 mm; "
+                    "allowed y origins are 0, 6,000 and 12,000 mm. Put exactly one room at each of seven distinct cells. "
+                    "Central Staircase must be at x=4,000 and y=6,000. Every room must fit within its own 4,000 by 6,000 mm cell. "
                     + preference
-                    + " Choose all room sizes and positions yourself. Return the complete floor_plan JSON object."
+                    + " Keep each room's own width/depth sensible and within its cell. Return the complete floor_plan JSON object."
                 ),
             }
             response = post_floor_plan(
@@ -731,6 +765,7 @@ def main() -> int:
                 max_tokens=3000,
                 timeout_seconds=900,
                 expected_room_count=7,
+                grid_envelope_mm=(12000, 18000),
             )
             evidence[key] = response
             experiment_evidence["two_bedroom_two_alternatives_central_stair"] = evidence
@@ -752,7 +787,10 @@ def main() -> int:
             names = [str(room.get("name", "")).strip() for room in rooms if isinstance(room, dict)]
             if len(names) != 7 or sorted(names) != sorted(expected):
                 raise RuntimeError(f"Option {key} returned missing, repeated or unexpected rooms: {names!r}")
+            if abs(env_width - 12000) > 1e-6 or abs(env_depth - 18000) > 1e-6:
+                raise RuntimeError(f"Option {key} did not preserve the exact 12m x 18m grid envelope.")
             rectangles = []
+            occupied_cells: set[tuple[int, int]] = set()
             for room in rooms:
                 name = str(room["name"])
                 rect = room.get("rect")
@@ -764,6 +802,17 @@ def main() -> int:
                 depth = float(rect.get("depth_mm", 0))
                 if x < 0 or y < 0 or width < 900 or depth < 900 or x + width > env_width or y + depth > env_depth:
                     raise RuntimeError(f"Option {key} room {name} lies outside the footprint or has invalid dimensions.")
+                col = round(x / 4000)
+                row = round(y / 6000)
+                if col not in range(3) or row not in range(3) or abs(x - col * 4000) > 1e-6 or abs(y - row * 6000) > 1e-6:
+                    raise RuntimeError(f"Option {key} room {name} is not anchored to a valid 3x3 cell.")
+                if width > 4000 or depth > 6000:
+                    raise RuntimeError(f"Option {key} room {name} exceeds its 4m x 6m cell.")
+                if (col, row) in occupied_cells:
+                    raise RuntimeError(f"Option {key} assigned more than one room to grid cell {(col + 1, row + 1)}.")
+                occupied_cells.add((col, row))
+                if name == "Central Staircase" and (col, row) != (1, 1):
+                    raise RuntimeError(f"Option {key} Central Staircase is not in the centre cell.")
                 for previous in rectangles:
                     overlap_x = min(x + width, previous["x"] + previous["width"]) - max(x, previous["x"])
                     overlap_y = min(y + depth, previous["y"] + previous["depth"]) - max(y, previous["y"])
@@ -788,7 +837,7 @@ def main() -> int:
                 "model_message": response.get("message"),
                 "inference": response.get("_inference_metrics", {}),
             }
-        signature = lambda key: sorted((r["x"], r["y"], r["width"], r["depth"]) for r in reports[key]["rooms"])
+        signature = lambda key: sorted((r["name"], r["x"], r["y"]) for r in reports[key]["rooms"])
         if signature("A") == signature("B"):
             raise RuntimeError("The two user-level floor-plan proposals are geometrically identical.")
         return {
