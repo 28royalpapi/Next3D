@@ -1,5 +1,33 @@
 # Build and verification status
 
+## Live checkpoint — 2026-12-15
+
+Evidence is from GitHub Actions on `nextai-deep-training`. Keep prototype status separate from native host acceptance.
+
+### NextAI model and downloadable packages
+
+- The 6,000-step Qwen3.5-0.8B multimodal candidate has a clean model-only export containing a Q4_K_M language model and Q8_0 vision projector.
+- The two model assets total **663,231,456 bytes** (663.2 MB decimal; about 632.5 MiB). The model-only GitHub Actions ZIP is **637,657,393 bytes** (artifact ID 16859924906; run [49504486407](https://github.com/28royalpapi/Next3D/actions/runs/49504486407)).
+- The compact candidate archive ZIP is **639,802,580 bytes** (artifact ID 16861337978; same run). Both model artifacts exclude the training checkpoint and training corpus.
+- The clean model-only artifact ZIP SHA-256 is `7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83`.
+- The separate standalone Windows assistant ZIP is **711,162,570 bytes**, 539 files, artifact ID 16862190516 from run [49505030373](https://github.com/28royalpapi/Next3D/actions/runs/49505030373). Its Windows desktop publish and four-host connector-contract jobs passed.
+- These are GitHub Actions artifacts with 30-day retention, not permanent GitHub Release assets. The connected private Hugging Face model repo still has no model weights uploaded.
+
+### Model quality and native application integration
+
+- The held-out diagnostic checked 256 records out of 24,625; it is partial diagnostic evidence, not full evaluation or proof of engineering accuracy.
+- The four host choices and connector source packages exist for AutoCAD, Revit, FreeCAD and BIMCraft. The shared host contract tests passed.
+- The four-host matrix still marks each connector as a prototype. Queueing an approved proposal is not proof that the host executed it. Autodesk requires locally installed product/API assemblies; BIMCraft requires a running project and live MCP command discovery.
+- Native in-host tool execution, image prompting, rollback/undo, validation and save/reopen acceptance have not been established across all four hosts. Do not market the connectors as fully operational yet.
+- The repeat FreeCAD GUI/model-execution job in `.github/workflows/nextai-posttraining-evaluation.yml` has been disabled for this delivery cycle at the user's request. A previous run passed the FreeCAD baseline save/reopen, but the actual model-driven bedroom operation failed and the five-operation suite was skipped. The existing in-flight run cannot be retroactively changed by a branch edit.
+
+### Release decision
+
+The compact model export and Windows assistant package are real downloadable build artifacts. The model is **not yet a fully accepted engineering operator**, and the four native host integrations are **not yet production-accepted**. GitHub Actions artifacts expire after 30 days; durable release hosting and permanent model publishing remain outstanding.
+
+---
+
+
 ## Live release checkpoint — 2026-12-11
 
 This section supersedes the historical 2026-11-26 checkpoint below. Evidence is from the current `nextai-deep-training` branch and its GitHub Actions runs; a green build step is not treated as a complete application acceptance pass.
