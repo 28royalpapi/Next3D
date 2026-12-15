@@ -437,7 +437,10 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
     vertical = brief.get("vertical_circulation")
     staircase_options = None
     if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
-        floor_height = brief.get("floor_to_floor_height_mm")\n        levels = brief.get("level_vertical_dimensions")\n        if floor_height is None and isinstance(levels, list) and levels:\n            floor_height = levels[0].get("floor_to_floor_height_mm") if isinstance(levels[0], Mapping) else None
+        floor_height = brief.get("floor_to_floor_height_mm")
+        levels = brief.get("level_vertical_dimensions")
+        if floor_height is None and isinstance(levels, list) and levels:
+            floor_height = levels[0].get("floor_to_floor_height_mm") if isinstance(levels[0], Mapping) else None
         stair_width = vertical.get("stair_width_mm")
         if isinstance(floor_height, (int, float)) and isinstance(stair_width, (int, float)):
             staircase_options = generate_staircase_options(
