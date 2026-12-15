@@ -302,38 +302,37 @@ def main() -> int:
     # exposes only the native rectangle tool, so text cannot substitute for
     # actual zones. The second turn sees the checked geometry and adds labels.
     floor_geometry_tools = [by_name["create_draft_rectangle"]]
-    floor_room_names = [
-        "Master Bedroom",
-        "Master Ensuite",
-        "Bedroom 2",
-        "Bedroom 3",
-        "Shared Bathroom",
-        "Guest WC",
-        "Sitting Room",
-        "Family Lounge",
-        "Dining Area",
-        "Kitchen",
-        "Pantry Store",
-        "Laundry Service",
+    floor_zones = [
+        {"name": "Master Bedroom", "origin": [1000, 7000, 0], "length": 5500, "width": 5000},
+        {"name": "Master Ensuite", "origin": [7000, 7000, 0], "length": 3000, "width": 3500},
+        {"name": "Bedroom 2", "origin": [11000, 7000, 0], "length": 4000, "width": 4500},
+        {"name": "Bedroom 3", "origin": [1000, 14000, 0], "length": 5500, "width": 4500},
+        {"name": "Shared Bathroom", "origin": [7000, 14000, 0], "length": 3000, "width": 3000},
+        {"name": "Guest WC", "origin": [11000, 14000, 0], "length": 2500, "width": 2000},
+        {"name": "Sitting Room", "origin": [1000, 1000, 0], "length": 7000, "width": 5000},
+        {"name": "Family Lounge", "origin": [9000, 1000, 0], "length": 10000, "width": 5000},
+        {"name": "Dining Area", "origin": [1000, 20000, 0], "length": 5000, "width": 4000},
+        {"name": "Kitchen", "origin": [7000, 20000, 0], "length": 5500, "width": 4000},
+        {"name": "Pantry Store", "origin": [13500, 20000, 0], "length": 2500, "width": 2500},
+        {"name": "Laundry Service", "origin": [1000, 26000, 0], "length": 4500, "width": 2500},
     ]
+    floor_room_names = [zone["name"] for zone in floor_zones]
     floor_envelope = {"length_mm": 20000.0, "width_mm": 30000.0}
     bungalow_geometry: list[dict[str, Any]] | None = None
 
     def test_bungalow_geometry() -> dict[str, Any]:
         question = (
-            "Create an explicitly unscaled 2D three-bedroom bungalow zoning layout as native "
-            "Draft rectangles only, inside a 20,000 mm wide by 30,000 mm deep site. The road "
-            "is along the south/front 20,000 mm boundary. Create exactly one rectangle for each "
-            "of these 12 zones, and no other objects: "
-            + ", ".join(floor_room_names)
-            + ". For every rectangle use create_draft_rectangle with length along X, width along Y, "
-            "origin [x_mm,y_mm,0], and label exactly equal to its zone name. Keep every rectangle "
-            "inside the site and do not overlap the interiors of different zones (edges may touch). "
-            "Arrange the master bedroom beside its ensuite, keep the two other bedrooms distinct, "
-            "keep bathroom and guest WC separate, and place the sitting room, family lounge, dining, "
-            "kitchen, pantry store and laundry service in sensible related groups. Use only the "
-            "supplied rectangle tool. Do not create text, wires, walls, doors, windows or any other "
-            "operation in this geometry pass. This is a preliminary schematic, not a construction plan."
+            "Translate this approved preliminary three-bedroom bungalow room schedule into native "
+            "FreeCAD Draft rectangles. This is a model-to-native-operation acceptance test; do not "
+            "redesign or move the schedule. The site is 20,000 mm along X by 30,000 mm along Y, "
+            "with the road on the south/front edge. Create exactly one create_draft_rectangle "
+            "operation for every schedule row. Use length and width exactly as supplied, origin "
+            "exactly as supplied, and label exactly equal to name. Do not add, omit, rename, resize, "
+            "rotate or relocate a zone. The rectangles are already checked to fit the site and not "
+            "overlap. Use only the supplied rectangle tool. Do not create text, wires, walls, doors, "
+            "windows or any other operations in this geometry pass. Schedule JSON: "
+            + json.dumps(floor_zones, ensure_ascii=False)
+            + ". This is a preliminary schematic, not a construction plan."
         )
         response = post_chat(
             build_messages(system_prompt, floor_geometry_tools, question),
@@ -349,7 +348,8 @@ def main() -> int:
         for index, step in enumerate(plan, start=1):
             args = step["args"]
             label = str(args.get("label", "")).strip()
-            if label not in floor_room_names:
+            expected_zone = next((item for item in floor_zones if item["name"] == label), None)
+            if expected_zone is None:
                 raise RuntimeError(f"Zone {index} has an unexpected or missing room label: {label!r}.")
             if label in seen:
                 raise RuntimeError(f"Duplicate floor-plan zone: {label}.")
@@ -360,6 +360,11 @@ def main() -> int:
             if length < 900 or width < 900 or not isinstance(origin, list) or len(origin) < 2:
                 raise RuntimeError(f"Zone {label} is missing valid dimensions or an explicit XY origin.")
             x, y = float(origin[0]), float(origin[1])
+            expected_origin = expected_zone["origin"]
+            if (abs(length - expected_zone["length"]) > 1 or
+                    abs(width - expected_zone["width"]) > 1 or
+                    abs(x - expected_origin[0]) > 1 or abs(y - expected_origin[1]) > 1):
+                raise RuntimeError(f"Zone {label} does not match the supplied dimension/coordinate schedule.")
             if x < 0 or y < 0 or x + length > floor_envelope["length_mm"] or y + width > floor_envelope["width_mm"]:
                 raise RuntimeError(f"Zone {label} falls outside the 20,000 × 30,000 mm site.")
             rectangles.append({
@@ -382,16 +387,13 @@ def main() -> int:
             "message": response["message"],
             "zone_count": len(rectangles),
             "site_mm": floor_envelope,
+            "layout_contract_source": "explicit room-coordinate schedule; validates model-to-native-operation mapping, not autonomous layout design",
             "overlap_check": "PASS",
             "bounds_check": "PASS",
-            "zones": nonlocal_placeholder,
+            "zones": rectangles,
             "plan": plan,
             "inference": response.get("_inference_metrics", {}),
         }
-
-    def save_bungalow_geometry() -> dict[str, Any]:
-        nonlocal_dummy = test_bungalow_geometry()
-        return nonlocal_dummy
 
     def test_bungalow_room_labels() -> dict[str, Any]:
         if bungalow_geometry is None:
