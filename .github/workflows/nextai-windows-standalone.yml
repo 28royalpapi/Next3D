@@ -19,6 +19,7 @@ on:
       - "adapters/bimcraft/**"
       - "tests/universal-host/**"
       - "tests/next-ai/test_product_branding.py"
+      - "tests/next-ai/test_windows_setup_installer.py"
       - "scripts/install_nextai_runtime.py"
       - "scripts/apply-nextbim-assistant-workspace.py"
       - "scripts/run_nextcad_ai_operation_acceptance.py"
@@ -52,6 +53,8 @@ jobs:
           python -m unittest discover -s tests/universal-host -v
       - name: Verify NextAI identity and designer credit in all four native host surfaces
         run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
+      - name: Verify the one-click Windows setup wizard
+        run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
       - name: Validate host registry, four-host release matrix and runtime references
         run: |
           python - <<'PY'
