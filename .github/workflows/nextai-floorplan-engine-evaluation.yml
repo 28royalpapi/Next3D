@@ -1,0 +1,58 @@
+name: NextAI open-source floor-plan solver evaluation
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "research/floorplanning/**"
+      - "scripts/evaluate_nextai_floorplan_solver.mjs"
+      - ".github/workflows/nextai-floorplan-engine-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate-planscript:
+    name: Headless PlanScript solver acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the MIT-licensed PlanScript solver at a pinned revision
+        uses: actions/checkout@v4
+        with:
+          repository: jfromaniello/planscript
+          ref: 6b0a0c08ec4e58ac8001681833fd03546cd144ab
+          path: research/vendor/planscript
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: research/vendor/planscript/package-lock.json
+
+      - name: Install the pinned solver dependencies
+        working-directory: research/vendor/planscript
+        run: npm ci
+
+      - name: Run the upstream solver and compiler test suite
+        working-directory: research/vendor/planscript
+        run: npm test
+
+      - name: Build the upstream solver
+        working-directory: research/vendor/planscript
+        run: npm run build
+
+      - name: Evaluate NextAI residential design briefs without a CAD GUI
+        run: node scripts/evaluate_nextai_floorplan_solver.mjs
+
+      - name: Upload floor-plan options, geometry, SVG and diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-planscript-floorplan-evaluation
+          path: artifacts/nextai-floorplanning/
+          if-no-files-found: warn
+          retention-days: 30
