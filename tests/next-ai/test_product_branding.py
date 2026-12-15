@@ -18,7 +18,7 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         smoke = (ROOT / "scripts/smoke_nextai_model.py").read_text(encoding="utf-8")
         self.assertIn("minItems = requestedRoomCount", control)
         self.assertIn("maxItems = requestedRoomCount", control)
-        self.assertIn("up to 40 distinct room zones", control)
+        self.assertIn("up to 100 distinct room zones", control)
         self.assertIn("residential_unit_mix", control)
         self.assertIn("commercial_office_size_mode", control)
         self.assertIn("HasValidResidentialUnitMix", control)
