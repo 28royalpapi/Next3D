@@ -236,8 +236,8 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     """Add the designer credit to both assistant states without brittle full-block matching."""
     source = assistant.read_text(encoding="utf-8")
     credit = (
-        '            ui.add_space(4.0)\\n'
-        '            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\\n'
+        '            ui.add_space(4.0)\n'
+        '            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\n'
         '            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));'
     )
     no_network = source.find('if self.assistant.chat.is_none()')
@@ -250,7 +250,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     fallback_segment = source[no_network:ctx_pos if ctx_pos >= 0 else return_pos]
     if "Designed by Yakub Muhammed Olajuwon" not in fallback_segment:
         insert_at = return_pos
-        source = source[:insert_at] + credit + "\\n" + source[insert_at:]
+        source = source[:insert_at] + credit + "\n" + source[insert_at:]
 
     doc_marker = "    /// File > Settings > Assistant:"
     doc_pos = source.find(doc_marker, no_network)
@@ -262,9 +262,9 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     function_segment = source[no_network:doc_pos]
     if function_segment.count("Designed by Yakub Muhammed Olajuwon") < 2:
         palette_credit = (
-            "        ui.add_space(4.0)\\n"
-            '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\\n'
-            '        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));\\n'
+            "        ui.add_space(4.0)\n"
+            '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\n'
+            '        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));\n'
         )
         source = source[:function_end] + palette_credit + source[function_end:]
     assistant.write_text(source, encoding="utf-8")
