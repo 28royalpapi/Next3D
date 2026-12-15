@@ -85,12 +85,65 @@ foreach ($year in @("2014","2015","2016","2017","2018","2019","2020","2021","202
         $foundAutodeskHost = $true
     }
 }
+function Ensure-NextAIBuildTools {
+    $toolRoot = Join-Path $env:LOCALAPPDATA "NextAI/BuildTools"
+    New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
+
+    # A private .NET 10 SDK is installed under the user profile only when no
+    # compatible SDK is present. No machine-wide installer or administrator rights.
+    $dotnetCommand = Get-Command dotnet.exe -ErrorAction SilentlyContinue
+    $dotnetExe = $null
+    if ($dotnetCommand) {
+        $availableSdks = @(& $dotnetCommand.Source --list-sdks 2>$null)
+        if ($availableSdks | Where-Object { $_ -match '^10\.' }) {
+            $dotnetExe = $dotnetCommand.Source
+        }
+    }
+    if (-not $dotnetExe) {
+        $dotnetRoot = Join-Path $toolRoot "dotnet"
+        New-Item -ItemType Directory -Force -Path $dotnetRoot | Out-Null
+        $bootstrap = Join-Path $toolRoot "dotnet-install.ps1"
+        if (!(Test-Path $bootstrap)) {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $bootstrap
+        }
+        & $bootstrap -Channel "10.0" -InstallDir $dotnetRoot -NoPath
+        $dotnetExe = Join-Path $dotnetRoot "dotnet.exe"
+        if (!(Test-Path $dotnetExe)) { throw "The private .NET 10 SDK could not be installed." }
+    }
+    $env:DOTNET_ROOT = Split-Path -Parent $dotnetExe
+    $env:PATH = "$($env:DOTNET_ROOT);$env:PATH"
+
+    # The AppBundle/.addin packager uses Python's standard library only. If the
+    # customer has no Python, use the official embeddable build privately.
+    $pythonExe = $null
+    $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $pythonOutput = & $pythonCommand.Source --version 2>&1
+        if ($LASTEXITCODE -eq 0 -and "$pythonOutput" -match '^Python 3\.') {
+            $pythonExe = $pythonCommand.Source
+        }
+    }
+    if (-not $pythonExe) {
+        $pythonRoot = Join-Path $toolRoot "python-3.12.16"
+        $pythonExe = Join-Path $pythonRoot "python.exe"
+        if (!(Test-Path $pythonExe)) {
+            $archive = Join-Path $toolRoot "python-3.12.16-embed-amd64.zip"
+            Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/3.12.16/python-3.12.16-embed-amd64.zip" -OutFile $archive
+            New-Item -ItemType Directory -Force -Path $pythonRoot | Out-Null
+            Expand-Archive -Path $archive -DestinationPath $pythonRoot -Force
+        }
+        if (!(Test-Path $pythonExe)) { throw "The private Python packager could not be installed." }
+    }
+    return @{ DotNet = $dotnetExe; Python = $pythonExe }
+}
+
 if ($foundAutodeskHost) {
+    $buildTools = Ensure-NextAIBuildTools
     $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
     $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
     $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
                    "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
-                   "-OutputDirectory",$autodeskOutput,"-Install")
+                   "-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
     if ($Revit2025Runtime) { $buildArgs += @("-Revit2025Runtime",$Revit2025Runtime) }
@@ -107,5 +160,8 @@ Write-Host ""
 Write-Host "NEXTAI_CONNECTOR_INSTALL=PASS"
 Write-Host "FreeCAD: installed into $freecadMod"
 Write-Host "AutoCAD/Revit: built against locally installed proprietary API assemblies where detected"
+if ($foundAutodeskHost) {
+    Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
+}
 Write-Host "BIMCraft: selected inside NextAI; requires its desktop project open and bimcraft-cli available on PATH or BIMCRAFT_CLI."
 Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
