@@ -1,0 +1,46 @@
+name: NextAI building model and intake validation
+
+on:
+  push:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  pull_request:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run host-neutral intake and building-model tests
+        run: python -m unittest discover -s tests/universal-host -v
+      - name: Run NextAI host-surface regression tests
+        run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
+
+  shared-designer-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build all shared designer target frameworks
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
