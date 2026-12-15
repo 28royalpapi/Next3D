@@ -10,20 +10,70 @@ $ErrorActionPreference = "Stop"
 $sourceRoot = Join-Path $PSScriptRoot "connectors/source"
 if (!(Test-Path $sourceRoot)) { throw "The packaged native connector sources are missing: $sourceRoot" }
 $freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"
-$freecadInstaller = Join-Path $sourceRoot "scripts/install-nextai-freecad-workbench.py"
 $autodeskBuilder = Join-Path $sourceRoot "scripts/build-nextai-windows-addins.ps1"
 
 Write-Host "Installing NextAI native connectors for applications already installed on this Windows PC."
 Write-Host "The local model stays in the NextAI folder and is shared by all four host connectors."
 
-# FreeCAD uses its own embedded Python/Qt APIs and the upstream native Workbench mechanism.
-if (Test-Path $freecadInstaller) {
-    New-Item -ItemType Directory -Force -Path $freecadMod | Out-Null
-    & python $freecadInstaller $freecadMod
-    if ($LASTEXITCODE -ne 0) { throw "FreeCAD Workbench installation failed." }
-} else {
-    throw "The standalone package is missing its FreeCAD Workbench installer."
+# Install FreeCAD without requiring Python or the user to locate its embedded interpreter.
+# The package files are copied into the normal per-user Mod folder and the genuine
+# FreeCAD AutoloadModule preference is updated while preserving the rest of user.cfg.
+$freecadSources = @(
+    @{ Source = "adapters/freecad/NextAIWorkbench"; Target = "NextAIWorkbench" },
+    @{ Source = "adapters/nextcad-ai/NextAI/next_ai"; Target = "NextAIWorkbench/next_ai" },
+    @{ Source = "adapters/nextcad-ai/NextAI/knowledge_packs"; Target = "NextAIWorkbench/knowledge_packs" },
+    @{ Source = "adapters/universal-host"; Target = "NextAIWorkbench/universal-host" }
+)
+foreach ($entry in $freecadSources) {
+    $from = Join-Path $sourceRoot $entry.Source
+    if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
+    $to = Join-Path $freecadMod $entry.Target
+    New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+    Copy-Item -Path $from -Destination $to -Recurse -Force
 }
+$userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
+New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
+$xml = New-Object System.Xml.XmlDocument
+if (Test-Path $userCfg) {
+    $xml.PreserveWhitespace = $false
+    $xml.Load($userCfg)
+    $backup = "$userCfg.before-nextai"
+    if (!(Test-Path $backup)) { Copy-Item $userCfg $backup }
+} else {
+    $root = $xml.CreateElement("FCParameters")
+    [void]$xml.AppendChild($root)
+}
+function Get-OrCreateFreeCADGroup([System.Xml.XmlDocument]$document, [System.Xml.XmlNode]$parent, [string]$name) {
+    $node = $parent.SelectSingleNode("FCParamGroup[@Name='$name']")
+    if ($null -eq $node) {
+        $node = $document.CreateElement("FCParamGroup")
+        $node.SetAttribute("Name", $name)
+        [void]$parent.AppendChild($node)
+    }
+    return $node
+}
+$baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
+$preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
+$general = Get-OrCreateFreeCADGroup $xml $preferences "General"
+$setting = $general.SelectSingleNode("FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']")
+if ($null -eq $setting) {
+    $setting = $xml.CreateElement("FCText")
+    $setting.SetAttribute("Name", "AutoloadModule")
+    [void]$general.AppendChild($setting)
+}
+$setting.InnerText = "NextAIWorkbench"
+$xml.Save($userCfg)
+$verified = New-Object System.Xml.XmlDocument
+$verified.Load($userCfg)
+$loadedWorkbench = $verified.SelectSingleNode(
+    "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+)
+if ($null -eq $loadedWorkbench -or $loadedWorkbench.InnerText -ne "NextAIWorkbench") {
+    throw "FreeCAD's startup workbench preference could not be verified."
+}
+Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
+Write-Host "NEXTAI_FREECAD_AUTOSTART=PASS"
+Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
 
 # AutoCAD and Revit use the exact API assemblies from the applications installed by the user.
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
