@@ -103,6 +103,33 @@ function nextAIPlanToIntent(plan) {
       adjacentTo,
     };
     if (["hall", "foyer", "stairwell"].includes(type)) spec.isCirculation = true;
+
+    // Preserve explicit user access instructions. Where the source plan
+    // already shows a door-capable shared wall to a hall/corridor/foyer,
+    // promote that connection from a preference to a required access edge.
+    const explicitAccess = room.needs_access_from ?? room.needsAccessFrom;
+    if (Array.isArray(explicitAccess) && explicitAccess.length > 0) {
+      spec.needsAccessFrom = explicitAccess.map(value => String(value));
+    } else {
+      const isEnsuite = room.is_ensuite === true || type === "ensuite" ||
+        (type === "bath" && adjacentTo.length === 1 &&
+          sourceRooms.find(other => other.room.id === adjacentTo[0])?.type === "bedroom");
+      if (!isEnsuite) {
+        const directCirculationAccess = adjacentTo.filter(id => {
+          const adjacent = sourceRooms.find(other => other.room.id === id);
+          return adjacent && ["hall", "corridor", "foyer"].includes(adjacent.type);
+        });
+        if (directCirculationAccess.length > 0) {
+          spec.needsAccessFrom = directCirculationAccess;
+        } else if (["kitchen", "dining"].includes(type)) {
+          const livingConnection = adjacentTo.find(id =>
+            sourceRooms.find(other => other.room.id === id)?.type === "living"
+          );
+          if (livingConnection) spec.needsAccessFrom = [livingConnection];
+        }
+      }
+    }
+
     if (type === "foyer") {
       spec.hasExteriorDoor = true;
       spec.mustTouchEdge = "south";
@@ -329,6 +356,9 @@ function run(intentSource, options = {}) {
     preview_svg: compiled.svg,
     solver_access: {
       all_rooms_reachable_required: true,
+      required_access_links: intent.rooms
+        .filter(room => Array.isArray(room.needsAccessFrom) && room.needsAccessFrom.length > 0)
+        .map(room => ({ room_id: room.id, needs_access_from: [...room.needsAccessFrom] })),
       door_count: openings.filter(item => item.kind === "door").length,
       doors: openings.filter(item => item.kind === "door").map(item => ({
         room_id: item.room_id, connects_to: item.connects_to
