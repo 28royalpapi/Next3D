@@ -28,32 +28,48 @@ class MEPDesignIntakeTests(unittest.TestCase):
     def test_electrical_interview_uses_actual_room_names(self):
         answers = {
             "architectural_plan_approved": True,
-            "jurisdiction": {"country": "Nigeria", "standard": "Declared project standard"},
+            "jurisdiction": "Nigeria, Lagos",
+            "discipline_standards": {"electrical": "IEC project design basis"},
             "electrical_supply": "utility_confirm",
         }
         q = next_mep_question(self.plan, ["electrical"], answers)
         self.assertEqual(q["field"], "electrical_room_schedule")
         self.assertIn("Kitchen", q["question"])
         self.assertIn("Bathroom", q["question"])
+        answers["electrical_room_schedule"] = {"Living Room": {"lights": 3, "sockets": 4}}
+        q = next_mep_question(self.plan, ["electrical"], answers)
+        self.assertEqual(q["field"], "distribution_board_room_id")
+        answers["distribution_board_room_id"] = "kitchen"
+        self.assertIsNone(next_mep_question(self.plan, ["electrical"], answers))
 
     def test_mechanical_interview_requests_room_by_room_strategy(self):
         answers = {
             "architectural_plan_approved": True,
-            "jurisdiction": "Nigeria / applicable standards",
+            "jurisdiction": "Nigeria, Lagos",
+            "discipline_standards": {"mechanical": "ASHRAE/project design basis"},
             "mechanical_strategy": "natural_plus_extract",
         }
         q = next_mep_question(self.plan, ["mechanical"], answers)
         self.assertEqual(q["field"], "mechanical_room_schedule")
+        answers["mechanical_room_schedule"] = {"Living Room": "natural", "Kitchen": "extract"}
+        self.assertEqual(next_mep_question(self.plan, ["mechanical"], answers)["field"], "mechanical_plant_room_id")
+        answers["mechanical_plant_room_id"] = "kitchen"
+        self.assertIsNone(next_mep_question(self.plan, ["mechanical"], answers))
 
     def test_plumbing_interview_does_not_assume_water_or_drainage(self):
         answers = {
             "architectural_plan_approved": True,
-            "jurisdiction": "Nigeria / applicable standards",
+            "jurisdiction": "Nigeria, Lagos",
+            "discipline_standards": {"plumbing": "Approved project plumbing basis"},
             "water_source": "borehole_and_storage",
         }
         q = next_mep_question(self.plan, ["plumbing"], answers)
         self.assertEqual(q["field"], "plumbing_fixture_schedule")
         answers["plumbing_fixture_schedule"] = {"Bathroom": ["WC", "shower", "basin"], "Kitchen": ["sink"]}
+        self.assertEqual(next_mep_question(self.plan, ["plumbing"], answers)["field"], "plumbing_stack_room_id")
+        answers["plumbing_stack_room_id"] = "Bathroom"
+        self.assertEqual(next_mep_question(self.plan, ["plumbing"], answers)["field"], "water_source_room_id")
+        answers["water_source_room_id"] = "kitchen"
         self.assertEqual(next_mep_question(self.plan, ["plumbing"], answers)["field"], "drainage_strategy")
 
     def test_rejects_unknown_or_structural_discipline(self):
@@ -64,9 +80,10 @@ class MEPDesignIntakeTests(unittest.TestCase):
         answers = {
             "architectural_plan_approved": True,
             "jurisdiction": "Nigeria",
+            "discipline_standards": {"electrical": "IEC project design basis"},
             "electrical_supply": "single_phase",
             "electrical_room_schedule": {"Living Room": "lights and sockets"},
-            "distribution_board_location": "utility store",
+            "distribution_board_room_id": "kitchen",
         }
         status = mep_intake_status(self.plan, ["electrical"], answers)
         self.assertTrue(status["complete"])
