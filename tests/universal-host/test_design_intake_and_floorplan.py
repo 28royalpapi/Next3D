@@ -37,7 +37,9 @@ class DesignIntakeTests(unittest.TestCase):
             "storeys": 1,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
-                "quantity": 1, "bedrooms": 3, "bathrooms": 2, "separate_toilets": 1,
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "scaled",
         }
@@ -53,6 +55,40 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(merged["building_type"], "residential")
         self.assertEqual(merged["storeys"], 1)
         self.assertEqual(len(merged["room_program"]), 1)
+
+
+    def test_schematic_plan_still_requires_a_confirmed_approximate_footprint(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "detached bungalow",
+            "storeys": 1,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+        }
+        self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
+        brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
+        self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+    def test_room_schedule_names_master_bedrooms_and_ensuites_separately(self):
+        brief = {
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "living_areas": 2, "kitchens": 1,
+            }],
+        }
+        names = [item["name"] for item in expected_room_schedule(brief)]
+        self.assertIn("Apartment 1 — Master Bedroom 1", names)
+        self.assertIn("Apartment 1 — Bedroom 2", names)
+        self.assertIn("Apartment 1 — En-suite Bathroom 1", names)
+        self.assertIn("Apartment 1 — Shared Bathroom 1", names)
+        self.assertIn("Apartment 1 — Sitting Room 2", names)
 
     def test_layout_requires_explicit_user_approval(self):
         with self.assertRaises(ValueError):
