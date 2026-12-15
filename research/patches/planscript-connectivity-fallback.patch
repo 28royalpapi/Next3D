@@ -1,6 +1,0 @@
-diff --git a/src/solver/index.ts b/src/solver/index.ts
---- a/src/solver/index.ts
-+++ b/src/solver/index.ts
-@@ -219,1 +219,1 @@
--      if (enableCorridor && !hasCirculationRooms) {
-+      if (enableCorridor) {
