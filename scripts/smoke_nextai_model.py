@@ -96,10 +96,10 @@ def acceptance_system_prompt() -> str:
     """Use a neutral example so a sample dimension cannot leak into a test answer."""
     prompt = assignment(NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
     copied_example = (
-        '{"message":"A concise explanation or clarifying question",'
+        '{"message":"Concise explanation or clarification",'
         '"plan":[{"tool":"create_draft_line_by_length","args":{"length":500}}]}'
     )
-    neutral_example = '{"message":"A concise explanation or clarifying question","plan":[]}'
+    neutral_example = '{"message":"Concise explanation or clarification","plan":[]}'
     if copied_example not in prompt:
         raise RuntimeError("Expected illustrative line-plan example was not found; review the prompt.")
     prompt = prompt.replace(copied_example, neutral_example, 1)
