@@ -38,11 +38,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
 
-      - name: Download the already completed evaluation artifact from GitHub Actions
+      - name: Download the already produced compact candidate artifact (do not re-download the 2.83 GB training archive)
         uses: actions/download-artifact@v4
         with:
           name: nextai-step6000-evaluated-compact-candidate
-          run-id: 49368701198
+          run-id: 49506856913
           github-token: ${{ github.token }}
           path: prior-evaluation-artifact
 
