@@ -315,11 +315,25 @@ def inspect_document():
     return {"open": True, **_doc_summary(doc)}
 
 
+def _gui_collection(Gui, method_name: str, fallback):
+    """Read optional GUI discovery APIs without breaking FreeCADCmd/headless mode."""
+    if Gui is None:
+        return fallback
+    method = getattr(Gui, method_name, None)
+    if not callable(method):
+        return fallback
+    try:
+        value = method()
+    except Exception:
+        return fallback
+    return value if isinstance(value, (dict, list, tuple, set)) else fallback
+
+
 def discover_capabilities(query: str = ""):
-    """Discover live FreeCAD workbenches and rank native commands for this task."""
+    """Discover optional GUI commands when available; native typed tools work headlessly."""
     App, Gui = _apps()
-    workbenches = Gui.listWorkbenches() if Gui is not None else {}
-    commands = Gui.listCommands() if Gui is not None else []
+    workbenches = _gui_collection(Gui, "listWorkbenches", {})
+    commands = _gui_collection(Gui, "listCommands", [])
     if isinstance(workbenches, dict):
         workbench_ids = sorted(str(key) for key in workbenches.keys())
     else:
@@ -340,6 +354,9 @@ def discover_capabilities(query: str = ""):
         "application": "NextCAD (FreeCAD native engine)",
         "version": str(getattr(App, "Version", lambda: "unknown")()),
         "workbenches": workbench_ids,
+        "gui_available": Gui is not None,
+        "gui_workbench_discovery_available": callable(getattr(Gui, "listWorkbenches", None)) if Gui is not None else False,
+        "gui_command_discovery_available": callable(getattr(Gui, "listCommands", None)) if Gui is not None else False,
         "command_count": len(command_ids),
         "commands": selected_commands,
         "commands_truncated": len(command_ids) > len(selected_commands),
