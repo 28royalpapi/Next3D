@@ -51,6 +51,10 @@ class DesignIntakeTests(unittest.TestCase):
         brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
         self.assertEqual(next_required_question(brief)["field"], "floor_layout_mode")
         brief["floor_layout_mode"] = "room_by_room"
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["level_vertical_dimensions"] = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
+        ]
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_answers_survive_later_turns(self):
@@ -78,6 +82,10 @@ class DesignIntakeTests(unittest.TestCase):
         brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
         self.assertEqual(next_required_question(brief)["field"], "floor_layout_mode")
         brief["floor_layout_mode"] = "room_by_room"
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["level_vertical_dimensions"] = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
+        ]
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_room_schedule_names_master_bedrooms_and_ensuites_separately(self):
