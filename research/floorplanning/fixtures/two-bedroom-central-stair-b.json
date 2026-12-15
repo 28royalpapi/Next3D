@@ -50,7 +50,7 @@
   "rooms": [
     {
       "id": "foyer",
-      "type": "other",
+      "type": "foyer",
       "label": "Entrance Foyer",
       "minArea": 5,
       "targetArea": 6,
