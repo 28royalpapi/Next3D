@@ -188,15 +188,20 @@ def available_tools_from_messages(messages) -> list[dict]:
     return []
 
 
-def response_schema_for_tools(tools: list[dict], min_plan_items: int = 0) -> dict:
+def response_schema_for_tools(
+    tools: list[dict],
+    min_plan_items: int = 0,
+    max_plan_items: int = 20,
+) -> dict:
     """Constrain each plan step to one supplied tool and its exact required arguments.
 
     llama.cpp turns this JSON Schema into a grammar. The allowed tool name and the
     matching argument schema therefore travel together; the model cannot invent a
     host operation or omit a required argument from a non-empty step.
     """
-    if not isinstance(min_plan_items, int) or not 0 <= min_plan_items <= 20:
-        raise ValueError("min_plan_items must be an integer from 0 to 20.")
+    if (not isinstance(min_plan_items, int) or not isinstance(max_plan_items, int)
+            or not 0 <= min_plan_items <= max_plan_items <= 20):
+        raise ValueError("Plan item bounds must satisfy 0 <= min_plan_items <= max_plan_items <= 20.")
     branches = []
     seen = set()
     for tool in tools:
@@ -241,7 +246,7 @@ def response_schema_for_tools(tools: list[dict], min_plan_items: int = 0) -> dic
             "plan": {
                 "type": "array",
                 "minItems": min_plan_items,
-                "maxItems": 20,
+                "maxItems": max_plan_items,
                 "items": item_schema,
             },
         },
