@@ -210,6 +210,13 @@ for (const file of cases) {
       partial_state_room_count: result?.partialState?.placed instanceof Map
         ? result.partialState.placed.size
         : 0,
+      partial_state_doors: Array.isArray(result?.partialState?.openings)
+        ? result.partialState.openings.filter(opening => opening.type === "door").map(opening => ({
+            room_id: opening.roomId,
+            connects_to: opening.connectsTo ?? null,
+            id: opening.id ?? null,
+          }))
+        : [],
       failure_classification: result?.partialState?.placed instanceof Map &&
         result.partialState.placed.size < (result?.partialState?.intent?.rooms?.length ?? Infinity)
           ? "placement_incomplete"
