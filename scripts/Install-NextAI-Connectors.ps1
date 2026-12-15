@@ -163,5 +163,5 @@ Write-Host "AutoCAD/Revit: built against locally installed proprietary API assem
 if ($foundAutodeskHost) {
     Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
 }
-Write-Host "BIMCraft: selected inside NextAI; requires its desktop project open and bimcraft-cli available on PATH or BIMCRAFT_CLI."
+Write-Host "BIMCraft: NextAI is the built-in Assistant in the patched host; the standalone app detects the running BIMCraft process and searches standard install folders for its CLI."
 Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
