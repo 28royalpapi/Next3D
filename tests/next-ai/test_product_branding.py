@@ -13,6 +13,18 @@ CREDIT = "Designed by Yakub Muhammed Olajuwon"
 
 
 class NextAIHostSurfaceIdentityTests(unittest.TestCase):
+    def test_shared_floor_plan_contract_rejects_empty_or_incomplete_room_geometry(self):
+        control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        smoke = (ROOT / "scripts/smoke_nextai_model.py").read_text(encoding="utf-8")
+        self.assertIn("minItems = 1", control)
+        self.assertIn("maxItems = 40", control)
+        self.assertIn("@enum = new[] { " + '"proposed", "measured"' + " }", control)
+        self.assertIn("Never return an empty floor_plan.rooms array", control)
+        self.assertIn("wall_thickness_mm", control)
+        self.assertIn('"minItems": 1', smoke)
+        self.assertIn("shared_designer_system_prompt", smoke)
+        self.assertIn("HostOperationProfile", control)
+
     def test_shared_windows_cad_bim_surface_has_exact_product_credit_and_host_context(self):
         control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('Text = "NextAI"', control)
