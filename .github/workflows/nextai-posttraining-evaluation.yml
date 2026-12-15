@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextai-posttraining-evaluation-export
+  group: nextai-posttraining-evaluation-export-compact
   cancel-in-progress: false
 
 jobs:
