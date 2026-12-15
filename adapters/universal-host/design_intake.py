@@ -17,7 +17,7 @@ ALLOWED_BRIEF_FIELDS = {
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
     "vertical_circulation", "roof_type", "services_requested",
-    "jurisdiction", "road_edge", "north_rotation_degrees",
+    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy",
     "preferred_layout", "room_program",
 }
 
@@ -218,6 +218,16 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if _missing(vertical.get("stair_location")):
             return {"field": "vertical_circulation",
                     "question": "Where should the staircase be located: centrally, along one side, near the entrance or somewhere else?"}
+        if _missing(vertical.get("stair_preference")):
+            return {"field": "vertical_circulation",
+                    "question": "What staircase arrangement do you prefer after reviewing the available plan options: compact straight, quarter-turn (L-shaped), half-turn (U-shaped), or spiral? I can compare space use, landing arrangement and access before you choose."}
+        if _missing(vertical.get("stair_width_mm")):
+            return {"field": "vertical_circulation",
+                    "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
+
+    if storeys > 1 and _missing(brief.get("upper_floor_strategy")):
+        return {"field": "upper_floor_strategy",
+                "question": "For the upper floor, should I duplicate the approved ground-floor layout as a starting point, or create a different arrangement while keeping the same building footprint and vertical circulation?"}
 
     if _missing(brief.get("roof_type")):
         return {"field": "roof_type",
@@ -225,15 +235,15 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
 
     if _missing(brief.get("services_requested")):
         return {"field": "services_requested",
-                "question": "Which drawing packages should follow this layout: architectural only, or also structural, electrical, mechanical and plumbing? You can request any combination."}
+                "question": "Would you like architectural drawings only, or should I also prepare electrical, mechanical (HVAC/ventilation) and plumbing layouts from the approved floor plan? You can select any combination."}
 
     services = brief.get("services_requested")
-    engineering_services = {"structural", "electrical", "mechanical", "plumbing"}
-    if isinstance(services, list) and engineering_services.intersection(
+    mep_services = {"electrical", "mechanical", "plumbing"}
+    if isinstance(services, list) and mep_services.intersection(
         str(item).casefold() for item in services
     ) and _missing(brief.get("jurisdiction")):
         return {"field": "jurisdiction",
-                "question": "Which country/state and building-code jurisdiction should govern the engineering and building-services design?"}
+                "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
 
     return None
 
