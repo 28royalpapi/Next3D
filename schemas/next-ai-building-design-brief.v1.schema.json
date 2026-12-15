@@ -439,7 +439,7 @@
           "minLength": 1,
           "maxLength": 20
         },
-        "offset_mm": {
+        "coordinate_mm": {
           "type": "number",
           "minimum": 0,
           "maximum": 100000
