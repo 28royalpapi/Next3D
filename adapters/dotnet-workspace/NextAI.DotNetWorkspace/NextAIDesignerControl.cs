@@ -4,6 +4,8 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,12 +38,12 @@ public sealed class NextAIDesignerControl : UserControl
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
 Your first job is to understand the brief, not to guess room coordinates from a vague sentence. Ask ONE missing requirement question at a time. Preserve every confirmed answer in CONFIRMED_BRIEF and never ask the user to repeat a confirmed value.
 Collect building_type, building_form and storeys first.
-For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. Each mix item describes quantity, bedrooms, bathrooms and separate_toilets per unit type. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
+For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
-Ask whether dimensions are scaled or schematic. For a scaled design, collect the actual plot width and depth AND the intended building footprint width and depth as separate values. Never assume the full plot is buildable or confuse the land boundary with the building footprint.
+Ask whether dimensions are scaled or schematic. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its shape (straight, L, U, spiral or other) and preferred location. Do not claim that a staircase connects floors unless the native building model has created its geometry and opening through the floor above.
 Collect roof_type and services_requested (architectural, structural, electrical, mechanical, plumbing). If structural or building-services design is requested, collect the country/state/code jurisdiction before any code-sensitive calculations. Never claim compliance with a code that is not identified and validated.
-Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
+Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space, up to 40 distinct room zones. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
 Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 This shared floor-plan adapter currently creates only the native architectural room/wall proposal it explicitly supports. It does not yet create complete multi-storey buildings, stairs and floor openings, roof geometry, elevations/sections, or coordinated structural, electrical, mechanical and plumbing models. If the user requests any of those, preserve the requirement in brief_updates and explain the capability boundary. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
@@ -348,6 +350,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private async Task<AgentTurn> AskLocalModelAsync(string question)
     {
         string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
+        Dictionary<string, JsonElement> explicitDimensions = CaptureKnownDimensions(question);
         var userMessage = JsonSerializer.Serialize(new
         {
             host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
@@ -511,6 +514,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     _brief[property.Name] = property.Value.Clone();
         }
 
+        foreach (var item in explicitDimensions)
+            _brief[item.Key] = item.Value;
+
         _history.Add(("user", userMessage));
         _history.Add(("assistant", raw));
         TrimHistory();
@@ -569,6 +575,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 return "How many separate homes or apartments should this floor contain?";
             if (!HasValidResidentialUnitMix(unitCount))
                 return "For each home type, tell me the quantity, bedrooms per unit, bathrooms per unit and separate guest toilets per unit. For example: three 2-bedroom apartments, each with 2 bathrooms and 1 separate WC.";
+            if (!HasValidResidentialRoomBreakdown())
+                return "For each home type, specify how many bedrooms are master bedrooms, how many bathrooms are en-suite, how many sitting/living rooms and how many kitchens each home has. Include zero where none are required.";
         }
 
         if (buildingType is "commercial" or "mixed_use")
@@ -592,9 +600,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (mode is "scaled" or "to_scale" or "site_fitted" or "dimensioned")
         {
             if (!HasPositiveDimensions("plot_dimensions_mm"))
-                return "What is the actual land/plot size in millimetres (width × depth)?";
+                return "What is the actual land/plot size (width × depth)? State metres or millimetres.";
             if (!HasPositiveDimensions("site_dimensions_mm"))
-                return "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable.";
+                return "What building footprint should fit inside that plot (width × depth)? State metres or millimetres; I will keep it separate from the land boundary.";
+        }
+        else if (!HasPositiveDimensions("site_dimensions_mm"))
+        {
+            return "What approximate building footprint width × depth should the schematic use? State metres or millimetres; room dimensions will be labelled proposed, not surveyed.";
         }
 
         string buildingForm = GetText("building_form").ToLowerInvariant();
@@ -632,6 +644,65 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return "Which country/state and building-code jurisdiction should govern the structural and building-services design?";
 
         return null;
+    }
+
+
+    private static readonly Regex DimensionPairPattern = new(
+        @"(?<w>\d+(?:[.,]\d+)?)\s*(?<wu>mm|cm|m(?:etres?|eters?)?)?\s*(?:x|×|by)\s*(?<d>\d+(?:[.,]\d+)?)\s*(?<du>mm|cm|m(?:etres?|eters?)?)?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private Dictionary<string, JsonElement> CaptureKnownDimensions(string message)
+    {
+        var captured = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (Match match in DimensionPairPattern.Matches(message))
+        {
+            string firstUnit = match.Groups["wu"].Value;
+            string secondUnit = match.Groups["du"].Value;
+            string commonUnit = firstUnit.Length > 0 ? firstUnit : secondUnit;
+            if (commonUnit.Length == 0)
+                continue;
+            if (!TryConvertDimension(match.Groups["w"].Value, firstUnit.Length > 0 ? firstUnit : commonUnit, out double widthMm) ||
+                !TryConvertDimension(match.Groups["d"].Value, secondUnit.Length > 0 ? secondUnit : commonUnit, out double depthMm))
+                continue;
+            if (widthMm < 1500 || widthMm > 100000 || depthMm < 1500 || depthMm > 100000)
+                continue;
+
+            int beforeStart = Math.Max(0, match.Index - 55);
+            int afterEnd = Math.Min(message.Length, match.Index + match.Length + 55);
+            string context = message.Substring(beforeStart, match.Index - beforeStart) +
+                " " + message.Substring(match.Index + match.Length, afterEnd - match.Index - match.Length);
+            string key = "";
+            if (Regex.IsMatch(context, @"\b(plot|land|property|site\s+boundary)\b", RegexOptions.IgnoreCase))
+                key = "plot_dimensions_mm";
+            else if (Regex.IsMatch(context, @"\b(footprint|floor\s*plan|building\s+(size|dimensions)|building\s+should\s+be)\b", RegexOptions.IgnoreCase))
+                key = "site_dimensions_mm";
+            if (key.Length == 0)
+                continue;
+
+            captured[key] = JsonSerializer.SerializeToElement(new { width_mm = widthMm, depth_mm = depthMm });
+        }
+        foreach (var item in captured)
+            _brief[item.Key] = item.Value;
+        return captured;
+    }
+
+    private static bool TryConvertDimension(string raw, string unit, out double millimetres)
+    {
+        millimetres = 0;
+        if (!double.TryParse(raw.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
+            !double.IsFinite(value) || value <= 0)
+            return false;
+        string normalized = unit.Trim().ToLowerInvariant();
+        double factor = normalized switch
+        {
+            "mm" => 1.0,
+            "cm" => 10.0,
+            "m" or "metre" or "metres" or "meter" or "meters" => 1000.0,
+            _ => 0.0
+        };
+        if (factor <= 0) return false;
+        millimetres = value * factor;
+        return double.IsFinite(millimetres);
     }
 
     private bool TryGetBriefInt(string key, out int result)
@@ -676,6 +747,27 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             total += quantity;
         }
         return total == expectedCount;
+    }
+
+    private bool HasValidResidentialRoomBreakdown()
+    {
+        if (!_brief.TryGetValue("residential_unit_mix", out JsonElement mix) ||
+            mix.ValueKind != JsonValueKind.Array || mix.GetArrayLength() == 0)
+            return false;
+        foreach (JsonElement item in mix.EnumerateArray())
+        {
+            if (!TryReadInt(item, "bedrooms", out int bedrooms) ||
+                !TryReadInt(item, "bathrooms", out int bathrooms) ||
+                !TryReadInt(item, "master_bedrooms", out int masters) ||
+                !TryReadInt(item, "ensuite_bathrooms", out int ensuites) ||
+                !TryReadInt(item, "living_areas", out int livingAreas) ||
+                !TryReadInt(item, "kitchens", out int kitchens))
+                return false;
+            if (masters < 0 || masters > bedrooms || ensuites < 0 || ensuites > bathrooms ||
+                livingAreas < 1 || kitchens < 1)
+                return false;
+        }
+        return true;
     }
 
     private bool HasValidOfficeSizes(int expectedCount)
@@ -741,7 +833,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             {
                 if (!TryReadInt(item, "quantity", out int quantity) || quantity < 1) continue;
                 int bedrooms = TryReadInt(item, "bedrooms", out int b) ? b : 0;
+                int masters = TryReadInt(item, "master_bedrooms", out int m) ? m : 0;
                 int bathrooms = TryReadInt(item, "bathrooms", out int ba) ? ba : 0;
+                int ensuites = TryReadInt(item, "ensuite_bathrooms", out int en) ? en : 0;
                 int toilets = TryReadInt(item, "separate_toilets", out int wc) ? wc : 0;
                 int livingAreas = TryReadInt(item, "living_areas", out int la) ? la : 1;
                 int kitchens = TryReadInt(item, "kitchens", out int k) ? k : 1;
@@ -753,10 +847,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     if (item.TryGetProperty("unit_label", out JsonElement label) &&
                         label.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(label.GetString()))
                         prefix = $"{label.GetString()} {unitNumber}";
-                    for (int i = 1; i <= bedrooms; i++) Add($"{prefix} — Bedroom {i}");
-                    for (int i = 1; i <= bathrooms; i++) Add($"{prefix} — Bathroom {i}");
+                    for (int i = 1; i <= masters; i++) Add($"{prefix} — Master Bedroom {i}");
+                    for (int i = masters + 1; i <= bedrooms; i++) Add($"{prefix} — Bedroom {i}");
+                    for (int i = 1; i <= ensuites; i++) Add($"{prefix} — En-suite Bathroom {i}");
+                    for (int i = 1; i <= bathrooms - ensuites; i++) Add($"{prefix} — Shared Bathroom {i}");
                     for (int i = 1; i <= toilets; i++) Add($"{prefix} — Guest WC {i}");
-                    for (int i = 1; i <= livingAreas; i++) Add($"{prefix} — Living Area {i}");
+                    for (int i = 1; i <= livingAreas; i++) Add($"{prefix} — Sitting Room {i}");
                     for (int i = 1; i <= kitchens; i++) Add($"{prefix} — Kitchen {i}");
                 }
             }
@@ -804,6 +900,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         JsonElement envelope = plan.GetProperty("envelope");
         double width = ReadNumber(envelope, "width_mm", 1500, 100000);
         double depth = ReadNumber(envelope, "depth_mm", 1500, 100000);
+        if (!HasPositiveDimensions("site_dimensions_mm"))
+            throw new InvalidOperationException("A confirmed building footprint is required before a floor plan can be approved.");
+        JsonElement confirmedFootprint = _brief["site_dimensions_mm"];
+        double confirmedWidth = ReadNumber(confirmedFootprint, "width_mm", 1500, 100000);
+        double confirmedDepth = ReadNumber(confirmedFootprint, "depth_mm", 1500, 100000);
+        if (Math.Abs(width - confirmedWidth) > 1.0 || Math.Abs(depth - confirmedDepth) > 1.0)
+            throw new InvalidOperationException("The model-generated envelope does not match the building footprint you confirmed. No native model changes were made.");
         _ = ReadNumber(plan, "wall_height_mm", 2000, 10000);
         _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
         if (plan.TryGetProperty("openings", out JsonElement openings) &&
@@ -846,8 +949,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     throw new InvalidOperationException($"Rooms '{name}' and '{other.Name}' overlap.");
             }
             string dimensionStatus = room.GetProperty("dimension_status").GetString() ?? "";
-            if (dimensionStatus is not ("proposed" or "measured"))
-                throw new InvalidOperationException($"Room '{name}' has an invalid dimension status.");
+            if (dimensionStatus != "proposed")
+                throw new InvalidOperationException($"Room '{name}' contains dimensions marked measured without a room-specific user measurement. All inferred room dimensions must be proposed.");
             rectangles.Add((name, x, y, w, d));
         }
 
