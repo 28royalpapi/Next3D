@@ -57,6 +57,8 @@ class DesignIntakeTests(unittest.TestCase):
         ]
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
         brief["upper_floor_voids"] = []
+        self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
+        brief["floor_to_ceiling_openings"] = []
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_voids_and_tall_glazing_survive_later_turns(self):
