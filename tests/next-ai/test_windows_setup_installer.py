@@ -11,9 +11,9 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("PrivilegesRequired=lowest", script)
         self.assertIn(r"DefaultDirName={localappdata}\Programs\NextAI", script)
-        self.assertIn('Filename: "{autoprograms}\NextAI"', script)
-        self.assertIn('Filename: "{autodesktop}\NextAI"', script)
-        self.assertIn('Filename: "{app}\NextAI.exe"', script)
+        self.assertIn(r'Filename: "{autoprograms}\NextAI"', script)
+        self.assertIn(r'Filename: "{autodesktop}\NextAI"', script)
+        self.assertIn(r'Filename: "{app}\NextAI.exe"', script)
 
     def test_setup_wizard_runs_native_connector_provisioning_and_reports_failure(self):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
