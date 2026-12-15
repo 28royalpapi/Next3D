@@ -382,7 +382,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             messages,
             temperature = 0.1,
             max_tokens = 2600,
-            response_format = new { type = "json_schema", schema = floorPlanSchema },
+            response_format = new { type = "json_schema", json_schema = new { name = "nextai_floor_plan", strict = true, schema = floorPlanSchema } },
             stream = false
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
