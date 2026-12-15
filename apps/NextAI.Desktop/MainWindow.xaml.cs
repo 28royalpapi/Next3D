@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             _bimCraft = null;
             HostState.Text = "BIMCraft · not connected";
             HostState.ToolTip = ex.Message;
-            ModelState.ToolTip = "Keep the BIMCraft desktop project open and set BIMCRAFT_CLI if bimcraft-cli is not on PATH. " + ex.Message;
+            ModelState.ToolTip = "Keep the BIMCraft desktop project open and enable its local Agent bridge under File > Settings > Agents. NextAI searches standard install folders and falls back to PATH. " + ex.Message;
         }
         finally
         {
@@ -150,6 +150,11 @@ public partial class MainWindow : Window
             if (!currentConnected)
             {
                 string? detected = HostDetectionOrder.FirstOrDefault(IsHostConnected);
+                // BIMCraft's standalone bridge is started by this application,
+                // so it cannot publish its own heartbeat before selection.
+                // Detect the real desktop process first to break that cycle.
+                if (detected is null && IsBimCraftProcessRunning())
+                    detected = "bimcraft";
                 if (detected is not null && detected != current)
                 {
                     HostOption? option = HostSelector.Items.OfType<HostOption>()
@@ -177,6 +182,12 @@ public partial class MainWindow : Window
     {
         using var status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 20);
         return status is not null;
+    }
+
+    private static bool IsBimCraftProcessRunning()
+    {
+        return Process.GetProcessesByName("bimcraft").Length > 0
+            || Process.GetProcessesByName("nextbim").Length > 0;
     }
 
     private async void InstallConnectors_Click(object sender, RoutedEventArgs e)
