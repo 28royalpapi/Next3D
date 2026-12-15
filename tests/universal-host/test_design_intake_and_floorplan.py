@@ -101,7 +101,7 @@ class DesignIntakeTests(unittest.TestCase):
             require_layout_approval({})
         require_layout_approval({"layout_approved_by_user": True})
 
-    def test_intake_status_surfaces_four_calculated_staircase_options(self):
+    def test_intake_status_surfaces_five_calculated_staircase_options(self):
         brief = {
             "storeys": 2,
             "vertical_circulation": {
@@ -118,7 +118,7 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(option_map["half_turn"]["central_gap_type"], "open_well")
         self.assertTrue(options["selection_required"])
 
-    def test_multistorey_interview_asks_staircase_type_and_location(self):
+    def test_multistorey_interview_asks_staircase_type_location_and_dimensions(self):
         brief = {
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
             "residential_unit_count": 1,
@@ -143,6 +143,38 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_floor_height_mm")
         brief["floor_to_floor_height_mm"] = 3000
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
+
+    def test_multistorey_plan_cannot_replace_the_staircase_with_only_a_lift(self):
+        brief = {
+            "building_type": "residential", "building_form": "duplex", "storeys": 2,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "floor_layout_mode": "room_by_room",
+            "vertical_circulation": {"stairs": False, "elevator": True},
+        }
+        question = next_required_question(brief)
+        self.assertEqual(question["field"], "vertical_circulation")
+        self.assertIn("does not replace the staircase", question["question"])
+
+    def test_stair_preference_interview_includes_nigerian_dog_leg_and_half_turn(self):
+        brief = {
+            "storeys": 2,
+            "vertical_circulation": {
+                "stairs": True, "elevator": False, "stair_type": "dog_leg",
+                "stair_location": "central",
+            },
+            "floor_to_floor_height_mm": 3000,
+        }
+        question = next_required_question(brief)
+        self.assertIn("stair_preference", question["field"])
+        self.assertIn("Nigerian dog-leg", question["question"])
+        self.assertIn("open-well half-turn", question["question"])
 
     def test_multistorey_interview_requires_upper_floor_strategy(self):
         brief = {
