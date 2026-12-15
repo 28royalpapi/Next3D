@@ -86,10 +86,10 @@ jobs:
       - name: Assemble the standalone NextAI Windows folder
         shell: pwsh
         run: |
-          $runtime = Get-ChildItem "runtime-artifact" -Directory -Recurse |
-            Where-Object { Test-Path (Join-Path $_.FullName "nextai-model-manifest.json") } |
+          $manifest = Get-ChildItem "runtime-artifact" -Filter "nextai-model-manifest.json" -File -Recurse |
             Select-Object -First 1
-          if (!$runtime) { throw "Verified NextAI runtime artifact is missing its model manifest." }
+          if (!$manifest) { throw "Verified NextAI runtime artifact is missing its model manifest." }
+          $runtime = $manifest.Directory
           New-Item -ItemType Directory -Force -Path "dist/NextAI-Windows/runtime/NextAI" | Out-Null
           Copy-Item -Path (Join-Path $runtime.FullName "*") -Destination "dist/NextAI-Windows/runtime/NextAI" -Recurse -Force
           if (!(Test-Path "dist/NextAI-Windows/runtime/NextAI/bin/llama-server.exe")) {
