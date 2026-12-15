@@ -52,22 +52,17 @@ begin
     PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
     if FileExists(ScriptPath) then
     begin
-      if not Exec(PowerShellPath,
-        '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"',
-        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      if not Exec(PowerShellPath, '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
       begin
-        MsgBox('NextAI was installed, but automatic connector setup could not start. Open NextAI and select Install connectors.',
-          mbInformation, MB_OK);
+        MsgBox('NextAI was installed, but automatic connector setup could not start. Open NextAI and select Install connectors.', mbInformation, MB_OK);
       end
       else if ResultCode <> 0 then
       begin
-        MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry. Exit code: ' + IntToStr(ResultCode) + '.',
-          mbInformation, MB_OK);
+        MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry. Exit code: ' + IntToStr(ResultCode) + '.', mbInformation, MB_OK);
       end
       else
       begin
-        MsgBox('NextAI and the detected connectors have been installed. Restart any CAD/BIM applications that were already open.',
-          mbInformation, MB_OK);
+        MsgBox('NextAI and the detected connectors have been installed. Restart any CAD/BIM applications that were already open.', mbInformation, MB_OK);
       end;
     end;
   end;
