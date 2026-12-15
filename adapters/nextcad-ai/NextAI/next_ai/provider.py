@@ -13,6 +13,42 @@ from urllib.request import (
 from urllib.parse import urlsplit
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:8001/v1/chat/completions"
+
+_LINE_ACTION = re.compile(
+    r"\b(?:draw|create|make|add|generate|sketch)\b.{0,48}\bline\b"
+    r"|\bline\b.{0,48}\b(?:draw|create|make|add|generate|sketch)\b",
+    re.IGNORECASE,
+)
+_LENGTH_WITH_UNIT = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:mm|millimet(?:er|re)s?|cm|centimet(?:er|re)s?|"
+    r"m|met(?:er|re)s?|in(?:ch(?:es)?)?|ft|feet)\b",
+    re.IGNORECASE,
+)
+_LENGTH_PHRASE = re.compile(
+    r"\b(?:length|long|measuring|measure)\b.{0,24}\b\d+(?:[.,]\d+)?\b",
+    re.IGNORECASE,
+)
+
+
+def clarification_for_missing_required_input(user_text: str, tools: list[dict]) -> str | None:
+    """Ask for a missing required line length before calling the local model."""
+    if not isinstance(user_text, str) or not user_text.strip() or not isinstance(tools, list):
+        return None
+    line_tool = next(
+        (item for item in tools if isinstance(item, dict)
+         and item.get("name") == "create_draft_line_by_length"),
+        None,
+    )
+    if not isinstance(line_tool, dict):
+        return None
+    parameters = line_tool.get("parameters", {})
+    required = parameters.get("required", []) if isinstance(parameters, dict) else []
+    if "length" not in required or not _LINE_ACTION.search(user_text):
+        return None
+    if _LENGTH_WITH_UNIT.search(user_text) or _LENGTH_PHRASE.search(user_text):
+        return None
+    return "What length should the line be in millimetres?"
+
 DEFAULT_MODEL = "next3d-nextai"
 MAX_REQUEST_BYTES = 16_000_000
 MAX_RESPONSE_BYTES = 2_000_000
