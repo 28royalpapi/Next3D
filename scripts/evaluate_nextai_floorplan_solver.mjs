@@ -178,7 +178,7 @@ for (const file of cases) {
     const raw = fs.readFileSync(path.join(FIXTURES, file), "utf8");
     const intent = parseAndValidateIntent(raw);
     result = solve(intent, {
-      variants: 32,
+      variants: 128,
       repair: true,
       generateCorridor: true,
       fillGaps: true,
