@@ -113,7 +113,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         });
         headerContent.Children.Add(new TextBlock
         {
-            Text = "Designed by Yakub Mohammed Olajuwon",
+            Text = "Designed by Yakub Muhammed Olajuwon",
             FontSize = 9,
             Foreground = new SolidColorBrush(Color.FromRgb(193, 214, 235))
         });

@@ -137,11 +137,13 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
 
 
 class BIMCraftMCPContractTests(unittest.TestCase):
-    def test_real_model_smoke_requires_per_command_discovery_and_checklist(self):
+    def test_bimcraft_model_writes_are_guarded_by_live_schema_dry_run_and_approval(self):
         source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
         for token in ("list_commands", "_command_ids", "build_atomic_command_script",
-                      "dry_run=True", "approved: bool = False", "FORBIDDEN_COMMANDS"):
+                      '"dry_run": True', "awaiting_user_approval", "approved: bool = False",
+                      "FORBIDDEN_COMMANDS"):
             self.assertIn(token, source)
+        self.assertIn("Direct mutation calls are disabled", source)
 
     def test_extracts_only_live_command_catalogue_entries(self):
         payload = {
