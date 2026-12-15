@@ -22,6 +22,7 @@ on:
       - "scripts/install_nextai_runtime.py"
       - "scripts/apply-nextbim-assistant-workspace.py"
       - "scripts/run_nextcad_ai_operation_acceptance.py"
+      - "packaging/windows/nextai-setup.iss"
       - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
       - ".github/workflows/nextai-windows-standalone.yml"
   workflow_dispatch:
@@ -164,5 +165,35 @@ jobs:
         with:
           name: NextAI-Standalone-Windows
           path: dist/NextAI-Windows/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $compiler = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) { throw "Inno Setup 6 compiler was not installed." }
+          "NEXTAI_INNO_SETUP_COMPILER=$compiler" >> $env:GITHUB_ENV
+      - name: Build the single-file NextAI Windows installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/NextAI-Windows/NextAI.exe")) { throw "Standalone NextAI desktop app is missing." }
+          if (!(Test-Path "dist/NextAI-Windows/Install-NextAI-Connectors.ps1")) { throw "Automatic connector installer is missing." }
+          & $env:NEXTAI_INNO_SETUP_COMPILER "/DSourceDir=dist/NextAI-Windows" "packaging/windows/nextai-setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "NextAI Windows setup compilation failed." }
+          $setup = "dist/NextAI-Setup-Windows.exe"
+          if (!(Test-Path $setup)) { throw "NextAI-Setup-Windows.exe was not created." }
+          $bytes = (Get-Item $setup).Length
+          if ($bytes -lt 100000000) { throw "The single-file installer is unexpectedly small ($bytes bytes); the local model may be missing." }
+          Write-Host "NEXTAI_WINDOWS_SETUP_BUILD=PASS"
+          Write-Host "NEXTAI_WINDOWS_SETUP_BYTES=$bytes"
+      - name: Upload the one-click NextAI Windows setup executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Setup-Windows
+          path: dist/NextAI-Setup-Windows.exe
           if-no-files-found: error
           retention-days: 30
