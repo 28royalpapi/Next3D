@@ -38,7 +38,7 @@ SCENARIOS = [
             "create_draft_line_by_length tool. Return one typed operation with exact args."
         ),
         "expected_args": {"length": 500.0, "start": [0, 0, 0], "angle_degrees": 0.0},
-        "expected_type_fragments": ("Draft", "Line"),
+        "expected_proxy_fragment": "line",
         "expected_dimensions": {"x": 500.0, "y": 0.0, "z": 0.0},
         "expected_label": "Acceptance Line 500",
     },
@@ -51,7 +51,7 @@ SCENARIOS = [
             "Use only create_part_box and return one typed operation."
         ),
         "expected_args": {"length": 100.0, "width": 200.0, "height": 300.0, "origin": [0, 0, 0]},
-        "expected_type_fragments": ("Part", "Box"),
+        "expected_type_fragments": ("Part::Box",),
         "expected_dimensions": {"x": 100.0, "y": 200.0, "z": 300.0},
         "expected_label": "Acceptance Box 100x200x300",
     },
@@ -64,7 +64,7 @@ SCENARIOS = [
             "Use only create_draft_rectangle and return one typed operation."
         ),
         "expected_args": {"length": 1000.0, "width": 800.0, "origin": [100, 200, 0]},
-        "expected_type_fragments": ("Draft", "Rectangle"),
+        "expected_proxy_fragment": "rectangle",
         "expected_dimensions": {"x": 1000.0, "y": 800.0, "z": 0.0},
         "expected_origin": [100.0, 200.0, 0.0],
         "expected_label": "Acceptance Rectangle",
@@ -81,7 +81,7 @@ SCENARIOS = [
             "points": [[0, 0, 0], [1200, 0, 0], [1200, 900, 0], [0, 900, 0]],
             "closed": True,
         },
-        "expected_type_fragments": ("Draft", "Wire"),
+        "expected_proxy_fragment": "wire",
         "expected_dimensions": {"x": 1200.0, "y": 900.0, "z": 0.0},
         "expected_label": "Acceptance Closed Wire",
     },
@@ -94,7 +94,7 @@ SCENARIOS = [
             "'Acceptance Arch Wall'. Use only create_arch_wall and return one typed operation."
         ),
         "expected_args": {"points": [[0, 0, 0], [3000, 0, 0]], "height": 2700.0, "width": 150.0},
-        "expected_type_fragments": ("Arch", "Wall"),
+        "expected_proxy_fragment": "wall",
         "expected_dimensions": {"x": 3000.0, "z": 2700.0},
         "expected_label": "Acceptance Arch Wall",
     },
@@ -183,9 +183,18 @@ def validate_model_args(scenario, plan):
 def validate_native_object(scenario, obj):
     require(valid_shape(obj), "Created native object has null/invalid shape.")
     type_id = str(obj.TypeId)
-    for fragment in scenario["expected_type_fragments"]:
-        require(fragment.casefold() in type_id.casefold(),
-                "Expected a native " + " ".join(scenario["expected_type_fragments"]) + ", got " + type_id)
+    proxy = getattr(obj, "Proxy", None)
+    proxy_name = ""
+    if proxy is not None:
+        proxy_name = str(getattr(proxy, "Type", "") or type(proxy).__name__)
+    if scenario.get("expected_type_fragments"):
+        for fragment in scenario["expected_type_fragments"]:
+            require(fragment.casefold() in type_id.casefold(),
+                    "Expected native type " + fragment + ", got " + type_id)
+    if scenario.get("expected_proxy_fragment"):
+        require(proxy is not None, "Expected a native FreeCAD Python proxy for this Draft/Arch object.")
+        require(scenario["expected_proxy_fragment"] in proxy_name.casefold(),
+                "Expected proxy " + scenario["expected_proxy_fragment"] + ", got " + proxy_name)
     bb = obj.Shape.BoundBox
     dims = scenario["expected_dimensions"]
     for axis, expected in dims.items():
@@ -207,6 +216,7 @@ def validate_native_object(scenario, obj):
         "name": obj.Name,
         "label": obj.Label,
         "type_id": type_id,
+        "proxy_type": proxy_name,
         "shape_valid": valid_shape(obj),
         "bbox_mm": {
             "xmin": float(bb.XMin), "ymin": float(bb.YMin), "zmin": float(bb.ZMin),
