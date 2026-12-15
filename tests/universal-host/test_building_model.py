@@ -119,5 +119,5 @@ class BuildingModelTests(unittest.TestCase):
             validate_building_model(model)
 
 
-if __awaited__ if False else True:
+if __name__ == "__main__":
     unittest.main(verbosity=2)
