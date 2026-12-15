@@ -56,17 +56,32 @@ class AutodeskPackagingTests(unittest.TestCase):
                 "--assembly", str(self.dll), "--destination-root", str(self.root / "out")
             ])
 
-    def test_supported_year_matrix_covers_legacy_and_current_releases(self):
-        self.assertNotIn("2014", packager.AUTOCAD_RUNTIMES)
-        self.assertNotIn("2020", packager.AUTOCAD_RUNTIMES)
+    def test_supported_year_matrix_covers_2014_through_2027(self):
+        self.assertEqual(set(packager.AUTOCAD_RUNTIMES), {str(year) for year in range(2014, 2028)})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2014"], {"net40"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2015"], {"net45"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2016"], {"net45"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2017"], {"net46"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2018"], {"net46"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2019"], {"net47"})
+        self.assertEqual(packager.AUTOCAD_RUNTIMES["2020"], {"net47"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2021"], {"net48"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2024"], {"net48"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.AUTOCAD_RUNTIMES["2027"], {"net10"})
+        self.assertEqual(set(packager.REVIT_RUNTIMES), {str(year) for year in range(2014, 2028)})
+        self.assertEqual(packager.REVIT_RUNTIMES["2014"], {"net40"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2015"], {"net45"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2016"], {"net45"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2017"], {"net452"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2018"], {"net452"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2019"], {"net47"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2020"], {"net472"})
         self.assertEqual(packager.REVIT_RUNTIMES["2021"], {"net48"})
         self.assertEqual(packager.REVIT_RUNTIMES["2024"], {"net48"})
         self.assertEqual(packager.REVIT_RUNTIMES["2025"], {"net8", "net10"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2026"], {"net8", "net10"})
         self.assertEqual(packager.REVIT_RUNTIMES["2027"], {"net10"})
 
     def test_autocad_2025_packages_both_update_specific_runtimes(self):
@@ -85,6 +100,20 @@ class AutodeskPackagingTests(unittest.TestCase):
     def test_legacy_revit_addin_manifest(self):
         addins = packager.build_revit_addin(self.dll, self.root / "legacy", "2024", "net48")
         manifest = ET.parse(addins / "NextAI-net48.addin").getroot()
+        self.assertEqual(manifest.find("./AddIn").attrib["Type"], "Application")
+        self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
+
+    def test_autocad_2014_legacy_appbundle_manifest(self):
+        bundle = packager.build_autocad_bundle(self.dll, self.root / "legacy-2014", "2014", "net40")
+        manifest = ET.parse(bundle / "PackageContents.xml").getroot()
+        component = manifest.find("./Components/ComponentEntry")
+        self.assertEqual(component.attrib["LoadReasons"], "LoadOnAutoCADStartup")
+        self.assertEqual(manifest.find("./Components/RuntimeRequirements").attrib["SeriesMin"], "R19.1")
+        self.assertTrue((bundle / "Contents/Windows/2014/net40/NextAI.dll").is_file())
+
+    def test_revit_2014_legacy_addin_manifest(self):
+        addins = packager.build_revit_addin(self.dll, self.root / "legacy-revit-2014", "2014", "net40")
+        manifest = ET.parse(addins / "NextAI-net40.addin").getroot()
         self.assertEqual(manifest.find("./AddIn").attrib["Type"], "Application")
         self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
 
