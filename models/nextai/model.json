@@ -72,7 +72,7 @@
     "github_actions_run_id": 49506856913,
     "artifact_id": 16862777256,
     "zip_size_bytes": 637657393,
-    "zip_sha256": "7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83",
+    "zip_sha256": "a42af11a48e9350e3f7dab94328da9d0b23fbd0ce8ed2b6a0305f879823c2f75",
     "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862777256",
     "retention_days": 30
   },
@@ -81,7 +81,7 @@
     "github_actions_run_id": 49506856913,
     "artifact_id": 16862742572,
     "zip_size_bytes": 639802580,
-    "zip_sha256": "aa91d43f8dbfd5163f4ece7d1bb9e20a42d3c116f549e1898a5935e4a3097d33",
+    "zip_sha256": "b98a20170bd69895aa1808b23fbfb9b7c09c6dc857a9ffee80bb0a76a297a7eb",
     "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862742572",
     "retention_days": 30
   },
@@ -89,7 +89,7 @@
     "github_actions_run_id": 49507105625,
     "artifact_id": 16862052951,
     "zip_size_bytes": 711167056,
-    "zip_sha256": "75dd3fd30da7b685f91cba33ac5da115c148120cae4a9c3ec69465308488ac71",
+    "zip_sha256": "7c69f6f32e7f6ff2ff4042b371896a5aa89a661ddbf5f7d9fbe3c8dacf619cea",
     "url": "https://github.com/28royalpapi/Next3D/actions/runs/49507105625/artifacts/16862052951",
     "files": 539
   }
