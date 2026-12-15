@@ -142,7 +142,7 @@ jobs:
                   digest.update(block)
           checksum = digest.hexdigest()
           Path(str(archive_path) + ".sha256").write_text(
-              f"{checksum}  {archive_path.name}\\n", encoding="utf-8"
+              f"{checksum}  {archive_path.name}\n", encoding="utf-8"
           )
           print(f"NEXTAI_RELEASE_ARCHIVE={archive_path}")
           print(f"NEXTAI_RELEASE_ARCHIVE_BYTES={archive_path.stat().st_size}")
