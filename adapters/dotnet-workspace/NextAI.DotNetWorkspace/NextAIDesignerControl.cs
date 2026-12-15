@@ -373,17 +373,21 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase));
         }
 
+        double planningWidth = 0;
+        double planningDepth = 0;
+        bool hasPlanningDimensions =
+            _brief.TryGetValue("site_dimensions_mm", out JsonElement siteDimensions) &&
+            siteDimensions.ValueKind == JsonValueKind.Object &&
+            siteDimensions.TryGetProperty("width_mm", out JsonElement siteWidthValue) &&
+            siteWidthValue.TryGetDouble(out planningWidth) && planningWidth >= 3000 &&
+            siteDimensions.TryGetProperty("depth_mm", out JsonElement siteDepthValue) &&
+            siteDepthValue.TryGetDouble(out planningDepth) && planningDepth >= 3000;
         bool useCentralStairGrid =
             hasCentralStaircase &&
             _brief.TryGetValue("scale_mode", out JsonElement scaleMode) &&
             scaleMode.ValueKind == JsonValueKind.String &&
             string.Equals(scaleMode.GetString(), "scaled", StringComparison.OrdinalIgnoreCase) &&
-            _brief.TryGetValue("site_dimensions_mm", out JsonElement siteDimensions) &&
-            siteDimensions.ValueKind == JsonValueKind.Object &&
-            siteDimensions.TryGetProperty("width_mm", out JsonElement siteWidthValue) &&
-            siteWidthValue.TryGetDouble(out double planningWidth) && planningWidth >= 3000 &&
-            siteDimensions.TryGetProperty("depth_mm", out JsonElement siteDepthValue) &&
-            siteDepthValue.TryGetDouble(out double planningDepth) && planningDepth >= 3000;
+            hasPlanningDimensions;
 
         object xCoordinateSchema = useCentralStairGrid
             ? new { type = "number", minimum = 0, @enum = new[] { 0.0, planningWidth / 3.0, planningWidth * 2.0 / 3.0 } }
@@ -649,7 +653,17 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             throw new InvalidOperationException(
                 $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {confirmedRoomProgram.GetArrayLength()}.");
 
+        double validationSiteWidth = 0;
+        double validationSiteDepth = 0;
+        bool hasValidationSite =
+            _brief.TryGetValue("site_dimensions_mm", out JsonElement validationSite) &&
+            validationSite.ValueKind == JsonValueKind.Object &&
+            validationSite.TryGetProperty("width_mm", out JsonElement validationWidthValue) &&
+            validationWidthValue.TryGetDouble(out validationSiteWidth) &&
+            validationSite.TryGetProperty("depth_mm", out JsonElement validationDepthValue) &&
+            validationDepthValue.TryGetDouble(out validationSiteDepth);
         bool validateCentralStairGrid =
+            hasValidationSite && validationSiteWidth >= 3000 && validationSiteDepth >= 3000 &&
             _brief.TryGetValue("room_program", out JsonElement validationProgram) &&
             validationProgram.ValueKind == JsonValueKind.Array &&
             validationProgram.EnumerateArray().Any(item =>
@@ -657,13 +671,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase)) &&
             _brief.TryGetValue("scale_mode", out JsonElement validationScale) &&
             validationScale.ValueKind == JsonValueKind.String &&
-            string.Equals(validationScale.GetString(), "scaled", StringComparison.OrdinalIgnoreCase) &&
-            _brief.TryGetValue("site_dimensions_mm", out JsonElement validationSite) &&
-            validationSite.ValueKind == JsonValueKind.Object &&
-            validationSite.TryGetProperty("width_mm", out JsonElement validationWidthValue) &&
-            validationWidthValue.TryGetDouble(out double validationSiteWidth) &&
-            validationSite.TryGetProperty("depth_mm", out JsonElement validationDepthValue) &&
-            validationDepthValue.TryGetDouble(out double validationSiteDepth);
+            string.Equals(validationScale.GetString(), "scaled", StringComparison.OrdinalIgnoreCase);
 
         double cellWidth = validateCentralStairGrid ? validationSiteWidth / 3.0 : 0;
         double cellDepth = validateCentralStairGrid ? validationSiteDepth / 3.0 : 0;
