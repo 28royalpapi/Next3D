@@ -13,6 +13,20 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def validate_freecadcmd_executable(value: str | Path) -> Path:
+    executable = Path(value)
+    if not executable.is_absolute():
+        executable = (Path.cwd() / executable).resolve()
+    if not executable.is_file():
+        raise FileNotFoundError(f"FreeCAD command-line executable not found: {executable}")
+    if "freecadcmd" not in executable.name.casefold():
+        raise ValueError(
+            "This controlled acceptance only permits FreeCADCmd (headless native document engine). "
+            "The GUI executable is intentionally rejected."
+        )
+    return executable
+
+
 def stop_started_runtime(runtime_dir: Path) -> None:
     pid_path = runtime_dir / "state" / "llama-server.pid"
     if not pid_path.is_file():
@@ -45,16 +59,7 @@ def main() -> int:
     if args.timeout_seconds < 60:
         parser.error("--timeout-seconds must be at least 60")
 
-    executable = Path(args.executable)
-    if not executable.is_absolute():
-        executable = (Path.cwd() / executable).resolve()
-    if not executable.is_file():
-        raise FileNotFoundError(f"FreeCAD command-line executable not found: {executable}")
-    if "freecadcmd" not in executable.name.casefold():
-        raise ValueError(
-            "This controlled acceptance only permits FreeCADCmd (headless native document engine). "
-            "The GUI executable is intentionally rejected to avoid reopening the unstable GUI test path."
-        )
+    executable = validate_freecadcmd_executable(args.executable)
 
     runtime_dir = args.runtime_dir.expanduser().resolve()
     manifest_path = runtime_dir / "nextai-model-manifest.json"
