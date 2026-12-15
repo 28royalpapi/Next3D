@@ -147,6 +147,9 @@ class LegacyNativeConnectorSourceTests(unittest.TestCase):
         self.assertIn("Approve & Create", source)
         self.assertIn("TransactionManager.StartTransaction()", source)
         self.assertIn("LegacyTargetFramework", project)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", source)
+        self.assertIn("Inside AutoCAD", source)
+        self.assertIn('GetSystemVariable("ACADVER")', source)
 
     def test_legacy_revit_registers_startup_dock_and_external_event_wall_transaction(self):
         source = (ROOT / "adapters/revit-legacy/LegacyRevitExtension.cs").read_text(encoding="utf-8")
@@ -161,6 +164,9 @@ class LegacyNativeConnectorSourceTests(unittest.TestCase):
         self.assertIn("Approve & Create", source)
         self.assertIn("127.0.0.1:8001/v1/chat/completions", source)
         self.assertIn("LegacyTargetFramework", project)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", source)
+        self.assertIn("Inside Revit", source)
+        self.assertIn("application.ControlledApplication.VersionNumber", source)
 
 class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
@@ -209,6 +215,32 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_shared_agent_uses_active_host_label(self):
         source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
         self.assertIn("Live NextCAD context and typed native tools", source)
+
+    def test_nextai_panels_show_exact_brand_author_and_host_identity(self):
+        freecad = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        shared = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        bim_patch = (ROOT / "scripts/apply-nextbim-assistant-workspace.py").read_text(encoding="utf-8")
+        self.assertIn('QLabel("NextAI")', freecad)
+        self.assertIn("Inside FreeCAD", freecad)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", freecad)
+        self.assertIn('Text = "Designed by Yakub Muhammed Olajuwon"', shared)
+        self.assertIn('"Inside " + _hostId', shared)
+        self.assertIn('Palette::Assistant => msg!("NextAI")', bim_patch)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", bim_patch)
+
+    def test_required_line_length_is_preflighted_and_text_labels_require_position(self):
+        sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
+        import provider, tool_registry
+        line = next(item for item in tool_registry.TOOLS if item["name"] == "create_draft_line_by_length")
+        self.assertEqual(
+            provider.clarification_for_missing_required_input("Draw a horizontal line.", [line]),
+            "What length should the line be in millimetres?",
+        )
+        self.assertIsNone(provider.clarification_for_missing_required_input(
+            "Create a horizontal line 500 mm long.", [line]
+        ))
+        annotation = next(item for item in tool_registry.TOOLS if item["name"] == "create_draft_text")
+        self.assertIn("position", annotation["parameters"]["required"])
 
 
 class BIMCraftMCPContractTests(unittest.TestCase):
