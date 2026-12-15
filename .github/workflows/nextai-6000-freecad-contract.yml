@@ -12,6 +12,7 @@ on:
       - "scripts/run_nextcad_ai_bedroom_acceptance.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "tests/next-ai/test_nextai_provider.py"
       - "tests/next-ai/test_nextai_response_parser.py"
       - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
       - "tests/next-ai/test_nextai_6000_handoff.py"
@@ -102,6 +103,8 @@ jobs:
         run: python -m unittest discover -s tests/next-ai -p "test_nextai_6000_handoff.py" -v
       - name: Test structured model response normalization
         run: python -m unittest discover -s tests/next-ai -p "test_nextai_response_parser.py" -v
+      - name: Test local Qwen structured-output provider settings and empty-content diagnostics
+        run: python -m unittest discover -s tests/next-ai -p "test_nextai_provider.py" -v
       - name: Test local runtime manifest and model package installer
         run: |
           python -m unittest discover -s tests/next-ai -p "test_nextai_runtime.py" -v
