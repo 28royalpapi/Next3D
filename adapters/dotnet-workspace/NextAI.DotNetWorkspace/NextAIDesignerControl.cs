@@ -752,7 +752,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private string RunPlanScriptBridge(string floorPlanJson)
     {
         string root = LocatePlanScriptRoot();
-        string bridgePath = Path.Combine(root, "adapters", "universal-host", "planscript_bridge.mjs");
+        string bridgePath = System.IO.Path.Combine(root, "adapters", "universal-host", "planscript_bridge.mjs");
         string nodePath = Environment.GetEnvironmentVariable("NEXTAI_NODE_PATH");
         if (string.IsNullOrWhiteSpace(nodePath))
             nodePath = Environment.OSVersion.Platform == PlatformID.Win32NT ? "node.exe" : "node";
@@ -828,7 +828,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         var candidates = new List<string>();
         string? configured = Environment.GetEnvironmentVariable("NEXTAI_ROOT");
         if (!string.IsNullOrWhiteSpace(configured))
-            candidates.Add(Path.GetFullPath(configured));
+            candidates.Add(System.IO.Path.GetFullPath(configured));
 
         DirectoryInfo? current = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
         for (int depth = 0; current != null && depth < 9; depth++, current = current.Parent)
@@ -839,8 +839,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            string bridge = Path.Combine(candidate, "adapters", "universal-host", "planscript_bridge.mjs");
-            string solver = Path.Combine(candidate, "research", "vendor", "planscript", "dist", "index.js");
+            string bridge = System.IO.Path.Combine(candidate, "adapters", "universal-host", "planscript_bridge.mjs");
+            string solver = System.IO.Path.Combine(candidate, "research", "vendor", "planscript", "dist", "index.js");
             if (File.Exists(bridge) && File.Exists(solver))
                 return candidate;
         }
