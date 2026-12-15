@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/28royalpapi/Next3D/blob/nextai-deep-training/schemas/next-ai-building-design-brief.v1.schema.json",
+  "title": "NextAI Building Design Brief",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "building_type",
+    "building_form",
+    "storeys",
+    "scale_mode"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "building_type": {
+      "enum": [
+        "residential",
+        "commercial",
+        "industrial",
+        "mixed_use",
+        "other"
+      ]
+    },
+    "building_form": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "storeys": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "residential_unit_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "residential_unit_mix": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quantity",
+          "bedrooms",
+          "bathrooms",
+          "separate_toilets"
+        ],
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "bedrooms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "bathrooms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "separate_toilets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "living_areas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 1
+          },
+          "kitchens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 1
+          },
+          "unit_label": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "commercial_office_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+    },
+    "commercial_office_size_mode": {
+      "enum": [
+        "equal",
+        "individual"
+      ]
+    },
+    "commercial_office_sizes_m2": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 10000
+      }
+    },
+    "additional_spaces": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    },
+    "scale_mode": {
+      "enum": [
+        "scaled",
+        "schematic"
+      ]
+    },
+    "plot_dimensions_mm": {
+      "$ref": "#/$defs/dimensions"
+    },
+    "site_dimensions_mm": {
+      "$ref": "#/$defs/dimensions"
+    },
+    "vertical_circulation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stairs",
+        "elevator"
+      ],
+      "properties": {
+        "stairs": {
+          "type": "boolean"
+        },
+        "elevator": {
+          "type": "boolean"
+        },
+        "stair_type": {
+          "enum": [
+            "straight",
+            "L",
+            "U",
+            "spiral",
+            "other"
+          ]
+        },
+        "stair_location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "elevator_location": {
+          "type": "string",
+          "maxLength": 120
+        }
+      }
+    },
+    "roof_type": {
+      "enum": [
+        "flat",
+        "gable",
+        "hip",
+        "shed",
+        "mansard",
+        "other"
+      ]
+    },
+    "services_requested": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "architectural",
+          "structural",
+          "electrical",
+          "mechanical",
+          "plumbing"
+        ]
+      }
+    },
+    "jurisdiction": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "road_edge": {
+      "enum": [
+        "north",
+        "south",
+        "east",
+        "west",
+        "unknown"
+      ]
+    },
+    "north_rotation_degrees": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
+    "preferred_layout": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "room_program": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    }
+  },
+  "$defs": {
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width_mm",
+        "depth_mm"
+      ],
+      "properties": {
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        }
+      }
+    }
+  }
+}
