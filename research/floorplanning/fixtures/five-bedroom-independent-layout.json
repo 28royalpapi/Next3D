@@ -104,10 +104,10 @@
       "type": "hall",
       "label": "Main Circulation Hall",
       "minArea": 12,
-      "targetArea": 18,
+      "targetArea": 20,
       "minWidth": 1.5,
       "minHeight": 4,
-      "maxWidth": 8,
+      "maxWidth": 6,
       "maxHeight": 18,
       "mustTouchExterior": false,
       "preferredBands": [
@@ -123,15 +123,33 @@
         "living",
         "dining",
         "kitchen",
-        "master_bedroom",
-        "bedroom_2",
-        "bedroom_3",
-        "bedroom_4",
-        "bedroom_5",
-        "bathroom_1",
-        "bathroom_2"
+        "private_hall"
       ],
       "isCirculation": true
+    },
+    {
+      "id": "private_hall",
+      "type": "hall",
+      "label": "Private Bedroom Wing Hall",
+      "minArea": 30,
+      "targetArea": 42,
+      "minWidth": 1.8,
+      "minHeight": 20,
+      "maxWidth": 2.5,
+      "maxHeight": 24,
+      "isCirculation": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle",
+        "rear"
+      ],
+      "adjacentTo": [
+        "hall",
+        "central_stairwell"
+      ]
     },
     {
       "id": "living",
@@ -223,8 +241,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall",
-        "central_stairwell"
+        "private_hall"
       ]
     },
     {
@@ -247,7 +264,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
+        "private_hall"
       ]
     },
     {
@@ -270,7 +287,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
+        "private_hall"
       ]
     },
     {
@@ -293,7 +310,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
+        "private_hall"
       ]
     },
     {
@@ -316,7 +333,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
+        "private_hall"
       ]
     },
     {
@@ -339,8 +356,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall",
-        "central_stairwell"
+        "private_hall"
       ]
     },
     {
@@ -363,8 +379,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall",
-        "central_stairwell"
+        "private_hall"
       ]
     }
   ],
