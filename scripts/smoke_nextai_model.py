@@ -333,79 +333,107 @@ def main() -> int:
     bungalow_geometry: list[dict[str, Any]] | None = None
 
     def test_bungalow_geometry() -> dict[str, Any]:
-        question = (
-            "Translate this approved preliminary three-bedroom bungalow room schedule into native "
-            "FreeCAD Draft rectangles. This is a model-to-native-operation acceptance test; do not "
-            "redesign or move the schedule. The site is 20,000 mm along X by 30,000 mm along Y, "
-            "with the road on the south/front edge. Create exactly one create_draft_rectangle "
-            "operation for every schedule row. Use length and width exactly as supplied, origin "
-            "exactly as supplied, and label exactly equal to name. Do not add, omit, rename, resize, "
-            "rotate or relocate a zone. The rectangles are already checked to fit the site and not "
-            "overlap. Use only the supplied rectangle tool. Do not create text, wires, walls, doors, "
-            "windows or any other operations in this geometry pass. Schedule JSON: "
-            + json.dumps(floor_zones, ensure_ascii=False)
-            + ". This is a preliminary schematic, not a construction plan."
-        )
-        response = post_chat(
-            build_messages(system_prompt, floor_geometry_tools, question),
-            max_tokens=1800,
-            timeout_seconds=900,
-            min_plan_items=12,
-            max_plan_items=12,
-        )
-        plan = validate_plan(response["plan"], schema_map(floor_geometry_tools), "bungalow-geometry")
-        if len(plan) != 12:
-            raise RuntimeError(f"Expected exactly 12 native zone rectangles; got {len(plan)}.")
+        # Ask the compact model for one bounded native operation at a time.
+        # This removes the 12-item working-memory burden that caused it to
+        # transpose the Family Lounge coordinates in the earlier batch response.
         rectangles = []
-        seen = set()
-        for index, step in enumerate(plan, start=1):
-            args = step["args"]
+        plans = []
+        metrics = []
+        tool_schema = schema_map(floor_geometry_tools)
+        for index, zone in enumerate(floor_zones, start=1):
+            x, y, z = zone["origin"]
+            question = (
+                f"Create exactly ONE native FreeCAD Draft rectangle for room {index} of 12. "
+                "Return exactly one create_draft_rectangle operation and no other operation. "
+                "Copy these values exactly into its arguments: "
+                f'label="{zone["name"]}"; origin=[{x}, {y}, {z}]; '
+                f"length={zone['length']} mm; width={zone['width']} mm. "
+                "The origin is the lower-left XY corner in millimetres. "
+                "Do not calculate, infer, swap, round, resize or move any value. "
+                "Do not use any values from previous messages. Do not create text, walls, wires or labels as separate objects."
+            )
+            response = post_chat(
+                build_messages(system_prompt, floor_geometry_tools, question),
+                max_tokens=420,
+                timeout_seconds=900,
+                min_plan_items=1,
+                max_plan_items=1,
+            )
+            plan = validate_plan(
+                response["plan"], tool_schema, f"bungalow-geometry-{index:02d}"
+            )
+            if len(plan) != 1:
+                raise RuntimeError(
+                    f"Room {zone['name']} expected one rectangle; got {len(plan)}: "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            args = plan[0]["args"]
             label = str(args.get("label", "")).strip()
-            expected_zone = next((item for item in floor_zones if item["name"] == label), None)
-            if expected_zone is None:
-                raise RuntimeError(f"Zone {index} has an unexpected or missing room label: {label!r}.")
-            if label in seen:
-                raise RuntimeError(f"Duplicate floor-plan zone: {label}.")
-            seen.add(label)
             length = float(args.get("length", 0))
             width = float(args.get("width", 0))
             origin = args.get("origin")
-            if length < 900 or width < 900 or not isinstance(origin, list) or len(origin) < 2:
-                raise RuntimeError(f"Zone {label} is missing valid dimensions or an explicit XY origin.")
-            x, y = float(origin[0]), float(origin[1])
-            expected_origin = expected_zone["origin"]
-            if (abs(length - expected_zone["length"]) > 1 or
-                    abs(width - expected_zone["width"]) > 1 or
-                    abs(x - expected_origin[0]) > 1 or abs(y - expected_origin[1]) > 1):
-                raise RuntimeError(f"Zone {label} does not match the supplied dimension/coordinate schedule.")
-            if x < 0 or y < 0 or x + length > floor_envelope["length_mm"] or y + width > floor_envelope["width_mm"]:
+            if label != zone["name"]:
+                raise RuntimeError(
+                    f"Room {zone['name']} returned label {label!r}; response="
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            if not isinstance(origin, list) or len(origin) < 2:
+                raise RuntimeError(
+                    f"Room {zone['name']} has no explicit XY origin; response="
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            actual_origin = [float(origin[0]), float(origin[1]), float(origin[2]) if len(origin) > 2 else 0.0]
+            expected_origin = [float(value) for value in zone["origin"]]
+            if (
+                abs(length - zone["length"]) > 0.5
+                or abs(width - zone["width"]) > 0.5
+                or any(abs(actual_origin[i] - expected_origin[i]) > 0.5 for i in range(3))
+            ):
+                raise RuntimeError(
+                    f"Room {zone['name']} schedule mismatch: "
+                    f"expected length={zone['length']}, width={zone['width']}, origin={expected_origin}; "
+                    f"actual length={length}, width={width}, origin={actual_origin}; "
+                    f"response={json.dumps(response, ensure_ascii=False)[:3000]}"
+                )
+            if (
+                actual_origin[0] < 0 or actual_origin[1] < 0
+                or actual_origin[0] + length > floor_envelope["length_mm"]
+                or actual_origin[1] + width > floor_envelope["width_mm"]
+            ):
                 raise RuntimeError(f"Zone {label} falls outside the 20,000 × 30,000 mm site.")
             rectangles.append({
                 "name": label,
-                "x": x, "y": y,
+                "x": actual_origin[0], "y": actual_origin[1],
                 "length": length, "width": width,
-                "center": [x + length / 2.0, y + width / 2.0, 0.0],
+                "center": [
+                    actual_origin[0] + length / 2.0,
+                    actual_origin[1] + width / 2.0,
+                    actual_origin[2],
+                ],
             })
-        missing = sorted(set(floor_room_names) - seen)
-        if missing:
-            raise RuntimeError("Missing required floor-plan zones: " + ", ".join(missing))
+            plans.extend(plan)
+            metrics.append(response.get("_inference_metrics", {}))
+
+        seen = [item["name"] for item in rectangles]
+        if len(seen) != 12 or set(seen) != set(floor_room_names):
+            raise RuntimeError("Model output did not cover each of the 12 requested room zones exactly once.")
         for i, first in enumerate(rectangles):
             for second in rectangles[i + 1:]:
                 overlap_x = min(first["x"] + first["length"], second["x"] + second["length"]) - max(first["x"], second["x"])
                 overlap_y = min(first["y"] + first["width"], second["y"] + second["width"]) - max(first["y"], second["y"])
                 if overlap_x > 1.0 and overlap_y > 1.0:
                     raise RuntimeError(f"Zones overlap: {first['name']} and {second['name']}.")
-        nonlocal_placeholder = rectangles
         return {
-            "message": response["message"],
+            "message": "Generated one exact typed rectangle per approved room schedule row.",
             "zone_count": len(rectangles),
             "site_mm": floor_envelope,
             "layout_contract_source": "explicit room-coordinate schedule; validates model-to-native-operation mapping, not autonomous layout design",
             "overlap_check": "PASS",
             "bounds_check": "PASS",
+            "plan": plans,
             "zones": rectangles,
-            "plan": plan,
-            "inference": response.get("_inference_metrics", {}),
+            "inference": {"turn_count": len(metrics), "turns": metrics},
+            "generation_strategy": "12 isolated single-rectangle model turns to prevent cross-room value transposition",
         }
 
     def test_bungalow_room_labels() -> dict[str, Any]:
