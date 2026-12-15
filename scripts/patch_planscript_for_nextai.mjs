@@ -33,6 +33,19 @@ for (const relative of ["index.ts", "layout/placer.ts"]) {
 const placer = path.join(sourceRoot, "layout/placer.ts");
 replaceOnce(
   placer,
+  `  touchesExterior,
+} from '../types.js';
+`,
+  `  touchesExterior,
+  rectsAdjacent,
+  sharedEdgeLength,
+} from '../types.js';
+`,
+  "CONNECTED_GRAPH_GEOMETRY_IMPORT"
+);
+
+replaceOnce(
+  placer,
   `  /** Max candidates to evaluate per room */
   maxCandidatesPerRoom?: number;
 `,
@@ -89,6 +102,51 @@ replaceOnce(
   const orderedRooms = [...spineGroups.flat(), ...rotated.flat()];
 `,
   "ROOM_ORDER_VARIANTS"
+);
+
+replaceOnce(
+  placer,
+  `      // Place best candidate
+      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
+      const selected = candidates[selectedIndex];
+      placeRoom(state, room, selected, frame);
+`,
+  `      // Each placed room must join the already-connected physical room graph.
+      // Explicit adjacency targets take priority, then circulation rooms.
+      const declared = new Set(room.adjacentTo ?? []);
+      const declaredTargets = placedRooms.filter(placed => declared.has(placed.id));
+      const attachedOwner = Array.from(attachedRoomsMap.entries())
+        .find(([, attached]) => attached.some(item => item.id === room.id));
+      const ownerTargets = attachedOwner
+        ? placedRooms.filter(placed => placed.id === attachedOwner[0])
+        : [];
+      const circulationTargets = placedRooms.filter(placed =>
+        ['foyer', 'hall', 'corridor', 'stairwell'].includes(placed.type)
+      );
+      const targets = declaredTargets.length > 0 ? declaredTargets :
+        ownerTargets.length > 0 ? ownerTargets :
+        circulationTargets.length > 0 ? circulationTargets : placedRooms;
+      const connectedCandidates = candidates.filter(candidate =>
+        targets.some(target =>
+          rectsAdjacent(candidate.rect, target.rect) &&
+          sharedEdgeLength(candidate.rect, target.rect) >= 1.0
+        )
+      );
+      if (connectedCandidates.length === 0) {
+        const failure = {
+          roomId: room.id,
+          reason: `No physically connected placement for '${room.id}'`,
+          details: 'No candidate shares at least 1.0 m of wall with an already connected room or its required neighbour.',
+        };
+        failureReasons.push(failure);
+        continue;
+      }
+      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % connectedCandidates.length;
+      placeRoom(state, room, connectedCandidates[selectedIndex], frame);
+`,
+  "CONNECTED_ROOM_GRAPH_PLACEMENT"
 );
 
 replaceOnce(
