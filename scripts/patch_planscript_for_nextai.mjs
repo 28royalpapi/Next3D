@@ -81,7 +81,7 @@ replaceOnce(
   `  const { maxCandidatesPerRoom = 15, candidateOffset = 0 } = options;
 `,
   `  const { maxCandidatesPerRoom = 15, candidateOffset = 0, roomOrderOffset = 0 } = options;
-  const roomSpecs = new Map(intent.rooms.map(spec => [spec.id, spec]));
+  const roomSpecs = new Map<string, RoomSpec>(intent.rooms.map(spec => [spec.id, spec] as const));
 `,
   "ROOM_ORDER_OFFSET_READ"
 );
