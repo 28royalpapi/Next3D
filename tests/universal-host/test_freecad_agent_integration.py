@@ -36,6 +36,8 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn("show_panel", init_gui)
         self.assertIn("universal_host_source = repo / \"adapters\" / \"universal-host\"", installer)
         self.assertIn('workbench_dest / "universal-host"', installer)
+        self.assertIn('shared_ai_source / "response_parser.py"', installer)
+        self.assertNotIn('shared_ai_source / "floorplan.py"', installer)
 
     def test_freecad_and_internal_nextcad_have_distinct_host_identity(self):
         init_gui = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
@@ -44,6 +46,12 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn('os.environ.get("NEXTAI_HOST_ID", "freecad")', adapter)
         self.assertIn('product = "NextCAD" if host_id == "nextcad" else "FreeCAD"', adapter)
         self.assertIn("resolve_freecad(version, embedded_python)", adapter)
+
+    def test_freecad_consumes_standalone_approved_handoff_and_writes_native_receipt(self):
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        for token in ("write_connector_status", "claim_next_floor_plan", "build_floor_plan",
+                      "complete_floor_plan", "geometry_validation", "native_objects"):
+            self.assertIn(token, panel)
 
     def test_freecad_local_provider_uses_shared_model_endpoint(self):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
