@@ -20,7 +20,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          for run_id in 49501793042 49504486407 49506856913 49507900719; do
+          for run_id in 49501793042 49504486407 49506856913 49507883054 49507900719; do
             echo "Requesting cancellation of obsolete NextAI run $run_id"
             gh api --method POST "/repos/${{ github.repository }}/actions/runs/$run_id/cancel"
             result=$?
