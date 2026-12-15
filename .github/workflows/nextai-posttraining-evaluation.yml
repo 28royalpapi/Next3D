@@ -205,7 +205,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p posttraining-output
-          kaggle kernels output habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000 -p posttraining-output --file-pattern '^nextai-step6000-q4-k-m-q8-projector\\.tar\\.gz          python - <<'PY'
+          kaggle kernels output habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000 -p posttraining-output --file-pattern '^nextai-step6000-q4-k-m-q8-projector\.tar\.gz$'
+          python - <<'PY'
           import json, tarfile
           from pathlib import Path
           root = Path("posttraining-output")
