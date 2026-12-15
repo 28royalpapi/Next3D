@@ -1,0 +1,82 @@
+name: NextAI local model inference diagnostic (no CAD GUI)
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "adapters/nextcad-ai/NextAI/next_ai/provider.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "scripts/smoke_nextai_model.py"
+      - "tests/next-ai/test_provider_schema_contract.py"
+      - ".github/workflows/nextai-model-inference-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-model-inference-diagnostic
+  cancel-in-progress: true
+
+jobs:
+  inference:
+    name: Run structured inference against the existing 6,000-step Windows runtime
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      NEXTAI_N_GPU_LAYERS: "0"
+      NEXTAI_REQUEST_TIMEOUT_SECONDS: "900"
+      NEXTAI_MAX_RESPONSE_TOKENS: "2048"
+      NEXTAI_RUNTIME_DIR: ${{ github.workspace }}\\runtime\\NextAI
+    steps:
+      - name: Check out the current NextAI source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download the already-built local Windows model runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          run-id: 49508291615
+          github-token: ${{ github.token }}
+          path: runtime/NextAI
+
+      - name: Verify the local runtime files without starting a CAD application
+        shell: pwsh
+        run: |
+          $required = @(
+            "runtime/NextAI/nextai-model-manifest.json",
+            "runtime/NextAI/runtime-package-receipt.json",
+            "runtime/NextAI/bin/llama-server.exe"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) { throw "Required local runtime file is missing: $path" }
+          }
+          Write-Host "NEXTAI_EXISTING_WINDOWS_RUNTIME=PASS"
+
+      - name: Test the per-turn native tool response schema
+        run: python -m unittest discover -s tests/next-ai -p "test_provider_schema_contract.py" -v
+
+      - name: Run model-generated line, Part box and floor-plan inference checks
+        run: |
+          python scripts/smoke_nextai_model.py --timeout-seconds 900 --output artifacts/nextai-model-smoke.json
+
+      - name: Upload the complete inference receipt and local server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-model-inference-diagnostic-Windows
+          path: |
+            artifacts/nextai-model-smoke.json
+            runtime/NextAI/state/llama-server.log
+            runtime/NextAI/state/llama-server-error.log
+          if-no-files-found: warn
+          retention-days: 30
