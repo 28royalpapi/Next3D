@@ -229,14 +229,15 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn("Designed by Yakub Muhammed Olajuwon", bim_patch)
 
     def test_required_line_length_is_preflighted_and_text_labels_require_position(self):
-        sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
-        import provider, tool_registry
+        sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
+        from next_ai import provider as nextai_provider
+        from next_ai import tool_registry
         line = next(item for item in tool_registry.TOOLS if item["name"] == "create_draft_line_by_length")
         self.assertEqual(
-            provider.clarification_for_missing_required_input("Draw a horizontal line.", [line]),
+            nextai_provider.clarification_for_missing_required_input("Draw a horizontal line.", [line]),
             "What length should the line be in millimetres?",
         )
-        self.assertIsNone(provider.clarification_for_missing_required_input(
+        self.assertIsNone(nextai_provider.clarification_for_missing_required_input(
             "Create a horizontal line 500 mm long.", [line]
         ))
         annotation = next(item for item in tool_registry.TOOLS if item["name"] == "create_draft_text")
