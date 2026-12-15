@@ -19,6 +19,7 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("Install-NextAI-Connectors.ps1", script)
         self.assertIn("OutputDir={#OutputDir}", script)
+        self.assertIn("Compression=lzma2/fast", script)
         self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
         self.assertIn("ewWaitUntilTerminated", script)
         self.assertIn("select Install connectors", script)
