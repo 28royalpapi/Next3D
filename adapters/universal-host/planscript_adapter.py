@@ -44,7 +44,7 @@ def solve_architectural_plan(
     solver_entry = ROOT / "research" / "vendor" / "planscript" / "dist" / "index.js"
     if not solver_entry.is_file():
         raise PlanScriptIntegrationError(
-            "The pinned PlanScript dependency has not been built. Run npm ci and npm run build inside research/vendor/planscript."
+            "The pinned PlanScript dependency has not been built. Run python scripts/build_nextai_planscript.py to apply the audited corridor fallback and build it."
         )
 
     try:
