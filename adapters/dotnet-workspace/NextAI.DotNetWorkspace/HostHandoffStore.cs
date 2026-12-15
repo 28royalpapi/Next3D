@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+
+namespace NextAI.DotNetWorkspace;
+
+/// <summary>
+/// Per-user local handoff shared by the standalone assistant and four native host adapters.
+/// Queuing a proposal is not a receipt that native geometry has been created.
+/// </summary>
+public static class HostHandoffStore
+{
+    public const string SchemaVersion = "1.0.0";
+    private static readonly string[] Hosts = { "autocad", "revit", "freecad", "bimcraft" };
+
+    public static string RootDirectory
+    {
+        get
+        {
+            string basePath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(basePath))
+                basePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local");
+            return Path.Combine(basePath, "NextAI", "handoff");
+        }
+    }
+
+    public static string ValidateHost(string hostId)
+    {
+        string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
+        if (!Hosts.Contains(host, StringComparer.Ordinal))
+            throw new ArgumentException("Unsupported NextAI host: " + hostId, nameof(hostId));
+        return host;
+    }
+
+    private static void AtomicWrite(string path, string json)
+    {
+        string directory = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(directory);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temp, json, new UTF8Encoding(false));
+        if (File.Exists(path)) File.Replace(temp, path, null, true);
+        else File.Move(temp, path);
+    }
+
+    public static void WriteConnectorStatus(string hostId, string productName, string applicationVersion,
+        string adapterId, string adapterVersion, bool connected = true)
+    {
+        string host = ValidateHost(hostId);
+        var value = new
+        {
+            schema_version = SchemaVersion, host_id = host, product_name = productName,
+            application_version = applicationVersion, adapter_id = adapterId,
+            adapter_version = adapterVersion, operating_system = "windows",
+            status = connected ? "connected" : "disconnected",
+            last_seen_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+        };
+        string path = Path.Combine(RootDirectory, "connectors", host + ".json");
+        AtomicWrite(path, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    public static JsonDocument? ReadConnectorStatus(string hostId, int maxAgeSeconds = 20)
+    {
+        string host = ValidateHost(hostId);
+        string path = Path.Combine(RootDirectory, "connectors", host + ".json");
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            JsonElement root = doc.RootElement;
+            if (root.GetProperty("schema_version").GetString() != SchemaVersion ||
+                root.GetProperty("host_id").GetString() != host ||
+                root.GetProperty("status").GetString() != "connected") return null;
+            DateTimeOffset seen = DateTimeOffset.Parse(root.GetProperty("last_seen_utc").GetString()!, CultureInfo.InvariantCulture);
+            double age = (DateTimeOffset.UtcNow - seen).TotalSeconds;
+            if (age < 0 || age > maxAgeSeconds) return null;
+            return JsonDocument.Parse(root.GetRawText());
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+            ex is JsonException || ex is KeyNotFoundException || ex is FormatException || ex is ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    public static string PublishApprovedFloorPlan(string hostId, string floorPlanJson)
+    {
+        string host = ValidateHost(hostId);
+        using JsonDocument plan = JsonDocument.Parse(floorPlanJson);
+        JsonElement root = plan.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("schema_version", out JsonElement schema) || schema.GetString() != "1.0.0" ||
+            !root.TryGetProperty("rooms", out JsonElement rooms) ||
+            rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0)
+            throw new InvalidDataException("The approved NextAI floor plan is not a valid v1.0.0 plan.");
+        string requestId = Guid.NewGuid().ToString("N");
+        var envelope = new
+        {
+            schema_version = SchemaVersion, request_id = requestId, host_id = host,
+            created_at_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            approved_by_user = true, operation = "create_floor_plan", floor_plan = root, state = "queued"
+        };
+        string path = Path.Combine(RootDirectory, "pending", host, requestId + ".json");
+        AtomicWrite(path, JsonSerializer.Serialize(envelope, new JsonSerializerOptions { WriteIndented = true }));
+        return requestId;
+    }
+
+    public static (JsonDocument Envelope, string ProcessingPath)? TryClaimNext(string hostId)
+    {
+        string host = ValidateHost(hostId);
+        string pending = Path.Combine(RootDirectory, "pending", host);
+        string processing = Path.Combine(RootDirectory, "processing", host);
+        if (!Directory.Exists(pending)) return null;
+        Directory.CreateDirectory(processing);
+        foreach (string path in Directory.GetFiles(pending, "*.json").OrderBy(x => x, StringComparer.Ordinal))
+        {
+            string target = Path.Combine(processing, Path.GetFileName(path));
+            try { File.Move(path, target); } catch (IOException) { continue; }
+            try
+            {
+                JsonDocument envelope = JsonDocument.Parse(File.ReadAllText(target, Encoding.UTF8));
+                JsonElement root = envelope.RootElement;
+                bool valid = root.GetProperty("schema_version").GetString() == SchemaVersion &&
+                    root.GetProperty("host_id").GetString() == host &&
+                    root.GetProperty("approved_by_user").GetBoolean() &&
+                    root.GetProperty("operation").GetString() == "create_floor_plan";
+                if (!valid) throw new InvalidDataException("Pending plan failed the native approval contract.");
+                return (envelope, target);
+            }
+            catch
+            {
+                try { File.Delete(target); } catch { }
+                throw;
+            }
+        }
+        return null;
+    }
+
+    public static void Complete(string requestId, string hostId, string processingPath, string resultJson)
+    {
+        string host = ValidateHost(hostId);
+        if (requestId.Length != 32 || requestId.Any(c => !Uri.IsHexDigit(c)))
+            throw new ArgumentException("Invalid native handoff request id.", nameof(requestId));
+        using JsonDocument result = JsonDocument.Parse(resultJson);
+        var receipt = new
+        {
+            schema_version = SchemaVersion, request_id = requestId, host_id = host,
+            completed_at_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            result = result.RootElement
+        };
+        string destination = Path.Combine(RootDirectory, "results", requestId + ".json");
+        AtomicWrite(destination, JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }));
+        File.Delete(processingPath);
+    }
+}

@@ -1,0 +1,112 @@
+"""Per-user handoff between standalone NextAI and native CAD/BIM add-ins."""
+from __future__ import annotations
+from datetime import datetime, timezone
+import json, os, uuid
+from pathlib import Path
+from typing import Any, Mapping
+
+SUPPORTED_HOSTS = {"autocad", "revit", "freecad", "bimcraft"}
+HANDOFF_SCHEMA = "1.0.0"
+
+class HandoffError(ValueError):
+    pass
+
+def root_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / "NextAI" / "handoff"
+
+def _host(host_id: str) -> str:
+    value = str(host_id or "").strip().casefold()
+    if value not in SUPPORTED_HOSTS:
+        raise HandoffError(f"Unsupported NextAI host: {host_id!r}")
+    return value
+
+def _write_json(path: Path, value: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
+    temp.write_text(json.dumps(dict(value), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+def write_connector_status(host_id: str, product_name: str, application_version: str,
+                           adapter_id: str, adapter_version: str, connected: bool = True) -> dict:
+    host = _host(host_id)
+    status = {
+        "schema_version": HANDOFF_SCHEMA, "host_id": host,
+        "product_name": str(product_name)[:120], "application_version": str(application_version)[:80],
+        "adapter_id": str(adapter_id)[:120], "adapter_version": str(adapter_version)[:80],
+        "operating_system": "windows", "status": "connected" if connected else "disconnected",
+        "last_seen_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    _write_json(root_dir() / "connectors" / f"{host}.json", status)
+    return status
+
+def connector_status(host_id: str, max_age_seconds: int = 20) -> dict | None:
+    host = _host(host_id)
+    path = root_dir() / "connectors" / f"{host}.json"
+    try:
+        status = json.loads(path.read_text(encoding="utf-8"))
+        seen = datetime.fromisoformat(str(status["last_seen_utc"]).replace("Z", "+00:00"))
+        age = (datetime.now(timezone.utc) - seen).total_seconds()
+        if status.get("schema_version") != HANDOFF_SCHEMA or status.get("host_id") != host:
+            return None
+        if status.get("status") != "connected" or age < 0 or age > max_age_seconds:
+            return None
+        return status
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+def publish_approved_floor_plan(host_id: str, floor_plan: Mapping[str, Any]) -> dict:
+    host = _host(host_id)
+    if not isinstance(floor_plan, Mapping) or floor_plan.get("schema_version") != "1.0.0":
+        raise HandoffError("The approved floor plan must use schema_version 1.0.0.")
+    core = Path(__file__).resolve().parent
+    if str(core) not in os.sys.path:
+        os.sys.path.insert(0, str(core))
+    from floorplan_contract import validate_floor_plan
+    cleaned = validate_floor_plan(floor_plan)
+    request_id = uuid.uuid4().hex
+    envelope = {
+        "schema_version": HANDOFF_SCHEMA, "request_id": request_id, "host_id": host,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(), "approved_by_user": True,
+        "operation": "create_floor_plan", "floor_plan": cleaned, "state": "queued",
+    }
+    path = root_dir() / "pending" / host / f"{request_id}.json"
+    _write_json(path, envelope)
+    return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
+
+def claim_next_floor_plan(host_id: str) -> tuple[dict, Path] | None:
+    host = _host(host_id)
+    pending, processing = root_dir() / "pending" / host, root_dir() / "processing" / host
+    if not pending.is_dir():
+        return None
+    processing.mkdir(parents=True, exist_ok=True)
+    for path in sorted(pending.glob("*.json")):
+        target = processing / path.name
+        try:
+            os.replace(path, target)
+        except OSError:
+            continue
+        try:
+            value = json.loads(target.read_text(encoding="utf-8"))
+            if (value.get("schema_version") != HANDOFF_SCHEMA or value.get("host_id") != host
+                    or value.get("approved_by_user") is not True
+                    or value.get("operation") != "create_floor_plan"):
+                raise HandoffError("Pending plan failed the native approval contract.")
+            return value, target
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+    return None
+
+def complete_floor_plan(envelope: Mapping[str, Any], processing_path: Path, result: Mapping[str, Any]) -> dict:
+    request_id = str(envelope.get("request_id", ""))
+    if len(request_id) != 32 or any(c not in "0123456789abcdef" for c in request_id):
+        raise HandoffError("Invalid native handoff request id.")
+    payload = {
+        "schema_version": HANDOFF_SCHEMA, "request_id": request_id,
+        "host_id": str(envelope.get("host_id", "")),
+        "completed_at_utc": datetime.now(timezone.utc).isoformat(), "result": dict(result),
+    }
+    _write_json(root_dir() / "results" / f"{request_id}.json", payload)
+    processing_path.unlink(missing_ok=True)
+    return payload
