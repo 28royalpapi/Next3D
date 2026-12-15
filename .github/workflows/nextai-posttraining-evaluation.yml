@@ -245,8 +245,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextai-step6000-evaluated-compact-candidate
-          path: posttraining-output/
-          if-no-files-found: warn
+          path: posttraining-output/nextai-step6000-q4-k-m-q8-projector.tar.gz
+          if-no-files-found: error
           retention-days: 30
 
   package-runtime:
@@ -258,7 +258,7 @@ jobs:
       - name: Check out the exact NextAI source revision
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Check out the pinned llama.cpp runtime source
@@ -361,7 +361,7 @@ jobs:
       - name: Check out the exact NextAI source revision
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Download the packaged local NextAI runtime
@@ -424,7 +424,7 @@ jobs:
       - name: Ask the actual 6,000-step NextAI model to create the 3D bedroom
         working-directory: upstream/FreeCAD
         env:
-          NEXTAI_RUNTIME_DIR: \${{ github.workspace }}/runtime/NextAI
+          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
           NEXTAI_N_GPU_LAYERS: "0"
         run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800
 
