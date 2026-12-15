@@ -29,7 +29,7 @@ if (Test-Path $freecadInstaller) {
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
 $autodeskRoot = Join-Path $env:ProgramFiles "Autodesk"
 $foundAutodeskHost = $false
-foreach ($year in @("2021","2022","2023","2024","2025","2026","2027")) {
+foreach ($year in @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")) {
     if ((Test-Path (Join-Path $autodeskRoot "AutoCAD $year")) -or
         (Test-Path (Join-Path $autodeskRoot "Revit $year"))) {
         $foundAutodeskHost = $true
@@ -38,8 +38,8 @@ foreach ($year in @("2021","2022","2023","2024","2025","2026","2027")) {
 if ($foundAutodeskHost) {
     $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
     $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
-    $buildArgs = @("-AutoCADYears","2021","2022","2023","2024","2025","2026","2027",
-                   "-RevitYears","2021","2022","2023","2024","2025","2026","2027",
+    $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
+                   "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
                    "-OutputDirectory",$autodeskOutput,"-Install")
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
@@ -58,4 +58,4 @@ Write-Host "NEXTAI_CONNECTOR_INSTALL=PASS"
 Write-Host "FreeCAD: installed into $freecadMod"
 Write-Host "AutoCAD/Revit: built against locally installed proprietary API assemblies where detected"
 Write-Host "BIMCraft: selected inside NextAI; requires its desktop project open and bimcraft-cli available on PATH or BIMCRAFT_CLI."
-Write-Host "Restart any open CAD/BIM application to load its native NextAI extension."
+Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
