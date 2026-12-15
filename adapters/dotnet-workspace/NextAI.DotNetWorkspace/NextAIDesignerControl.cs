@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -40,6 +41,7 @@ Your first job is to understand the brief, not to guess room coordinates from a 
 Collect building_type, building_form and storeys first.
 For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
+After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
 Ask whether dimensions are scaled or schematic. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Do not claim the stair connects floors until the native building model has created the stair geometry and aligned slab opening.
 Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
@@ -424,6 +426,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 },
                 wall_height_mm = new { type = "number", minimum = 2000, maximum = 10000 },
                 wall_thickness_mm = new { type = "number", minimum = 50, maximum = 1000 },
+                grid = new { anyOf = new object[] { gridSchema, new { type = "null" } } },
                 rooms = new
                 {
                     type = "array",
@@ -435,7 +438,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[]
             {
                 "schema_version", "units", "envelope", "wall_height_mm",
-                "wall_thickness_mm", "rooms"
+                "wall_thickness_mm", "grid", "rooms"
             },
             additionalProperties = false
         };
@@ -539,10 +542,144 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (!root.TryGetProperty("floor_plan", out JsonElement floorPlan) || floorPlan.ValueKind != JsonValueKind.Object)
             return new AgentTurn(message, null, "");
 
-        ValidateFloorPlan(floorPlan);
-        string normalised = floorPlan.GetRawText();
-        string summary = SummariseFloorPlan(floorPlan);
+        string normalised = NormalizeGridRoomCoordinates(floorPlan);
+        using JsonDocument normalisedDocument = JsonDocument.Parse(normalised);
+        ValidateFloorPlan(normalisedDocument.RootElement);
+        string summary = SummariseFloorPlan(normalisedDocument.RootElement);
         return new AgentTurn(message, normalised, summary);
+    }
+
+    private bool HasValidGridDefinition()
+    {
+        if (!_brief.TryGetValue("grid_definition", out JsonElement grid) || grid.ValueKind != JsonValueKind.Object)
+            return false;
+        return HasGridAxisList(grid, "x_axes") && HasGridAxisList(grid, "y_axes");
+    }
+
+    private static bool HasGridAxisList(JsonElement grid, string key)
+    {
+        if (!grid.TryGetProperty(key, out JsonElement axes) || axes.ValueKind != JsonValueKind.Array || axes.GetArrayLength() < 2)
+            return false;
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        double previous = double.NegativeInfinity;
+        foreach (JsonElement axis in axes.EnumerateArray())
+        {
+            if (!axis.TryGetProperty("id", out JsonElement idNode) ||
+                idNode.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(idNode.GetString()) ||
+                !ids.Add(idNode.GetString()!) ||
+                !axis.TryGetProperty("coordinate_mm", out JsonElement coordinateNode) ||
+                !coordinateNode.TryGetDouble(out double coordinate) ||
+                !IsFiniteNumber(coordinate) || coordinate < 0 || coordinate <= previous)
+                return false;
+            previous = coordinate;
+        }
+        return true;
+    }
+
+    private bool HasValidGridRoomAllocations()
+    {
+        if (!_brief.TryGetValue("grid_room_allocations", out JsonElement allocations) ||
+            allocations.ValueKind != JsonValueKind.Array || allocations.GetArrayLength() == 0)
+            return false;
+        return allocations.EnumerateArray().All(item =>
+            item.ValueKind == JsonValueKind.Object &&
+            item.TryGetProperty("room_name", out JsonElement name) &&
+            name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) &&
+            item.TryGetProperty("x_start", out JsonElement xs) && xs.ValueKind == JsonValueKind.String &&
+            item.TryGetProperty("x_end", out JsonElement xe) && xe.ValueKind == JsonValueKind.String &&
+            item.TryGetProperty("y_start", out JsonElement ys) && ys.ValueKind == JsonValueKind.String &&
+            item.TryGetProperty("y_end", out JsonElement ye) && ye.ValueKind == JsonValueKind.String);
+    }
+
+    private static string NormalizeGridRoomCoordinates(JsonElement plan)
+    {
+        JsonObject root = JsonNode.Parse(plan.GetRawText())?.AsObject()
+            ?? throw new InvalidOperationException("The model returned an invalid floor-plan object.");
+        JsonObject envelope = root["envelope"]?.AsObject()
+            ?? throw new InvalidOperationException("The floor-plan envelope is missing.");
+        double width = envelope["width_mm"]?.GetValue<double>()
+            ?? throw new InvalidOperationException("The floor-plan width is missing.");
+        double depth = envelope["depth_mm"]?.GetValue<double>()
+            ?? throw new InvalidOperationException("The floor-plan depth is missing.");
+        JsonObject? grid = root["grid"] as JsonObject;
+        Dictionary<string, double>? xAxes = null;
+        Dictionary<string, double>? yAxes = null;
+        if (grid != null)
+        {
+            xAxes = ReadGridAxisMap(grid, "x_axes", width);
+            yAxes = ReadGridAxisMap(grid, "y_axes", depth);
+        }
+
+        JsonArray rooms = root["rooms"]?.AsArray()
+            ?? throw new InvalidOperationException("The floor-plan room list is missing.");
+        foreach (JsonNode? node in rooms)
+        {
+            JsonObject room = node?.AsObject()
+                ?? throw new InvalidOperationException("A floor-plan room is not an object.");
+            JsonObject? gridRef = room["grid_ref"] as JsonObject;
+            JsonObject? rect = room["rect"] as JsonObject;
+            if (gridRef == null)
+            {
+                if (rect == null)
+                    throw new InvalidOperationException("Every room must supply rect geometry or grid_ref axes.");
+                continue;
+            }
+            if (xAxes == null || yAxes == null)
+                throw new InvalidOperationException("A room uses grid_ref but the floor plan has no grid definition.");
+            string xs = gridRef["x_start"]?.GetValue<string>() ?? "";
+            string xe = gridRef["x_end"]?.GetValue<string>() ?? "";
+            string ys = gridRef["y_start"]?.GetValue<string>() ?? "";
+            string ye = gridRef["y_end"]?.GetValue<string>() ?? "";
+            if (!xAxes.TryGetValue(xs, out double x1) || !xAxes.TryGetValue(xe, out double x2) ||
+                !yAxes.TryGetValue(ys, out double y1) || !yAxes.TryGetValue(ye, out double y2) ||
+                x2 <= x1 || y2 <= y1)
+                throw new InvalidOperationException("A room grid_ref uses unknown or reversed grid axes.");
+            double resolvedWidth = x2 - x1;
+            double resolvedDepth = y2 - y1;
+            if (rect != null)
+            {
+                if (Math.Abs((rect["x_mm"]?.GetValue<double>() ?? double.NaN) - x1) > 1.0 ||
+                    Math.Abs((rect["y_mm"]?.GetValue<double>() ?? double.NaN) - y1) > 1.0 ||
+                    Math.Abs((rect["width_mm"]?.GetValue<double>() ?? double.NaN) - resolvedWidth) > 1.0 ||
+                    Math.Abs((rect["depth_mm"]?.GetValue<double>() ?? double.NaN) - resolvedDepth) > 1.0)
+                    throw new InvalidOperationException("A room rectangle conflicts with its stated grid-line allocation.");
+            }
+            else
+            {
+                room["rect"] = new JsonObject
+                {
+                    ["x_mm"] = x1,
+                    ["y_mm"] = y1,
+                    ["width_mm"] = resolvedWidth,
+                    ["depth_mm"] = resolvedDepth
+                };
+            }
+        }
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    private static Dictionary<string, double> ReadGridAxisMap(JsonObject grid, string key, double limit)
+    {
+        JsonArray axes = grid[key]?.AsArray()
+            ?? throw new InvalidOperationException("Grid definition is missing " + key + ".");
+        if (axes.Count < 2)
+            throw new InvalidOperationException("Each grid direction needs at least two axes.");
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        double previous = double.NegativeInfinity;
+        foreach (JsonNode? node in axes)
+        {
+            JsonObject axis = node?.AsObject()
+                ?? throw new InvalidOperationException("A grid axis must be an object.");
+            string id = axis["id"]?.GetValue<string>()?.Trim() ?? "";
+            double coordinate = axis["coordinate_mm"]?.GetValue<double>()
+                ?? throw new InvalidOperationException("Grid axis coordinate_mm is required.");
+            if (id.Length == 0 || !result.TryAdd(id, coordinate) ||
+                !IsFiniteNumber(coordinate) || coordinate < 0 || coordinate > limit ||
+                coordinate <= previous)
+                throw new InvalidOperationException("Grid labels must be unique and coordinates strictly increasing within the building envelope.");
+            previous = coordinate;
+        }
+        return result;
     }
 
     private static bool IsFiniteNumber(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
@@ -558,7 +695,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "commercial_office_sizes_m2", "additional_spaces",
         "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
         "vertical_circulation", "roof_type", "services_requested",
-        "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout"
+        "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
+        "floor_layout_mode", "grid_definition", "grid_room_allocations",
+        "upper_floor_strategy", "upper_floor_envelope_mm"
     };
 
     private string? NextRequiredQuestion()
@@ -610,6 +749,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             return "What approximate building footprint width × depth should the schematic use? State metres or millimetres; room dimensions will be labelled proposed, not surveyed.";
         }
+
+        string layoutMode = GetText("floor_layout_mode").Trim().ToLowerInvariant();
+        if (layoutMode.Length == 0)
+            return "How would you like to define room positions: room-by-room dimensions, or by allocating rooms between site/building grid lines (for example X axes A–B and Y axes 1–3)?";
+        if (layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation")
+        {
+            if (!HasValidGridDefinition())
+                return "Give the labelled X and Y grid axes with their measured coordinate offsets in millimetres. Example: X: A=0, B=4000, C=8000; Y: 1=0, 2=5000, 3=10000.";
+            if (!HasValidGridRoomAllocations())
+                return "For each requested room, specify the start and end grid axes. Example: Living Room: X A–B, Y 1–2; Bedroom 1: X B–C, Y 2–3. Include every room in the confirmed room schedule.";
+        }
+        else if (layoutMode is not ("room_by_room" or "dimensions" or "freeform"))
+            return "Choose room_by_room dimensions or grid_based room allocation.";
 
         string buildingForm = GetText("building_form").ToLowerInvariant();
         bool multipleUnits =
