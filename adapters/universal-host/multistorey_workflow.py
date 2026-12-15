@@ -122,7 +122,7 @@ def create_upper_floor_seed(
         envelope = {"width_mm": floor_plate["width_mm"], "depth_mm": floor_plate["depth_mm"]}
     if upper_floor_envelope is not None:
         try:
-            envelope = {
+            legacy_envelope = {
                 "width_mm": float(upper_floor_envelope["width_mm"]),
                 "depth_mm": float(upper_floor_envelope["depth_mm"]),
             }
@@ -130,24 +130,32 @@ def create_upper_floor_seed(
             raise MultiStoreyWorkflowError(
                 "upper_floor_envelope must provide numeric width_mm and depth_mm."
             ) from exc
-        if envelope["width_mm"] <= 0 or envelope["depth_mm"] <= 0:
+        if legacy_envelope["width_mm"] <= 0 or legacy_envelope["depth_mm"] <= 0:
             raise MultiStoreyWorkflowError("Upper-floor envelope dimensions must be positive.")
-        sr = stair_rect
-        if upper_floor_floor_plate is not None:
-            # Keep the stair opening aligned in world coordinates while the
-            # upper floor uses its own local origin and may be shifted/set back.
-            sr = deepcopy(stair_rect)
-            sr["x_mm"] -= floor_plate["x_mm"]
-            sr["y_mm"] -= floor_plate["y_mm"]
-            if sr["x_mm"] < -1e-6 or sr["y_mm"] < -1e-6:
-                raise MultiStoreyWorkflowError(
-                    "The shifted upper-floor plate does not contain the ground-floor stair opening; provide a coordinated stair transition."
-                )
-        if (sr["x_mm"] + sr["width_mm"] > envelope["width_mm"] + 1e-6 or
-                sr["y_mm"] + sr["depth_mm"] > envelope["depth_mm"] + 1e-6):
+        if upper_floor_floor_plate is not None and (
+            abs(legacy_envelope["width_mm"] - envelope["width_mm"]) > 1e-6 or
+            abs(legacy_envelope["depth_mm"] - envelope["depth_mm"]) > 1e-6
+        ):
+            raise MultiStoreyWorkflowError("upper_floor_envelope and upper_floor_floor_plate dimensions must agree.")
+        envelope = legacy_envelope
+        floor_plate["width_mm"] = envelope["width_mm"]
+        floor_plate["depth_mm"] = envelope["depth_mm"]
+
+    stair_rect_upper = deepcopy(stair_rect)
+    if upper_floor_floor_plate is not None:
+        # Keep the stair opening aligned in world coordinates while the
+        # upper floor uses its own local origin and may be shifted/set back.
+        stair_rect_upper["x_mm"] -= floor_plate["x_mm"]
+        stair_rect_upper["y_mm"] -= floor_plate["y_mm"]
+        if stair_rect_upper["x_mm"] < -1e-6 or stair_rect_upper["y_mm"] < -1e-6:
             raise MultiStoreyWorkflowError(
-                "The upper-floor envelope must contain the aligned staircase opening; adjust the stair location or upper-floor footprint."
+                "The shifted upper-floor plate does not contain the ground-floor stair opening; provide a coordinated stair transition."
             )
+    if (stair_rect_upper["x_mm"] + stair_rect_upper["width_mm"] > envelope["width_mm"] + 1e-6 or
+            stair_rect_upper["y_mm"] + stair_rect_upper["depth_mm"] > envelope["depth_mm"] + 1e-6):
+        raise MultiStoreyWorkflowError(
+            "The upper-floor envelope must contain the aligned staircase opening; adjust the stair location or upper-floor footprint."
+        )
 
     # Upper-floor voids represent areas without a first-floor slab, for
     # example a double-height living room or gallery overlooking the ground
@@ -189,7 +197,7 @@ def create_upper_floor_seed(
                 float(other["y_mm"]) + float(other["depth_mm"]),
             ) - max(void_rect["y_mm"], float(other["y_mm"]))
             return overlap_x > 1e-6 and overlap_y > 1e-6
-        if overlaps_rect(stair_rect):
+        if overlaps_rect(stair_rect_upper):
             raise MultiStoreyWorkflowError(
                 f"Upper-floor void '{void_id}' overlaps the staircase opening; model it as the stair circulation opening, not a second void."
             )
@@ -228,7 +236,7 @@ def create_upper_floor_seed(
         "circulation": {
             "type": "staircase",
             "source_room_id": stair["id"],
-            "footprint": stair_rect,
+            "footprint": stair_rect_upper,
             "must_align_with_ground_floor": True,
             "slab_opening_required": True,
         },
