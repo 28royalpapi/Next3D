@@ -128,6 +128,7 @@ replaceOnce(
         ...options.placer,
         candidateOffset: v,
         roomOrderOffset: v,
+        maxCandidatesPerRoom: Math.max(options.placer?.maxCandidatesPerRoom ?? 15, 40),
       });
 `,
   "VARIANT_SEARCH"
