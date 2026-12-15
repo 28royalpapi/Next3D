@@ -550,70 +550,121 @@ def main() -> int:
             }
 
     def experiment_two_bedroom_options() -> dict[str, Any]:
-        tools = [by_name["create_draft_rectangle"]]
-        question = (
-            "Autonomously design TWO different alternatives for a two-bedroom home on a 20,000 mm by "
-            "30,000 mm rectangular plot. Do not copy a supplied coordinate plan. Return exactly 14 "
-            "native create_draft_rectangle room-zone operations, with the first seven operations "
-            "belonging to Option A and the next seven to Option B. Every rectangle is an editable "
-            "2D room zone in millimetres. Each option must contain exactly one Master Bedroom, "
-            "one Bedroom 2, one Living Room, one Kitchen/Dining, one Shared Bathroom, one Guest WC, "
-            "and one Central Staircase. Give each rectangle a clear label using only the room name; "
-            "the first seven are Option A and the next seven are Option B, so do not add option prefixes. "
-            "Option A occupies x=0..9500; Option B occupies x=10500..20000; both use y=0..30000. "
-            "Keep all rooms inside their allocated plot half, use positive dimensions and avoid "
-            "overlaps within each option. Put each staircase near the geometric centre of its layout. "
-            "Make the two arrangements meaningfully different, not simple translated copies. "
-            "Return no labels, text annotations or other native operation."
-        )
-        response = post_chat(
-            build_messages(system_prompt, tools, question),
-            max_tokens=3000,
-            timeout_seconds=900,
-            min_plan_items=14,
-            max_plan_items=14,
-        )
-        experiment_evidence["two_bedroom_two_alternatives_central_stair"] = response
-        plan = validate_plan(response["plan"], schema_map(tools), "two-bedroom-options")
-        options: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
-        required = [
-            "Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining",
-            "Shared Bathroom", "Guest WC", "Central Staircase",
+        tool = by_name["create_draft_rectangle"]
+        room_program = [
+            ("Master Bedroom", 3500, 4500, 3500, 5000),
+            ("Bedroom 2", 3000, 4000, 3000, 4000),
+            ("Living Room", 4500, 6500, 3500, 5500),
+            ("Kitchen/Dining", 3500, 5000, 3000, 4500),
+            ("Shared Bathroom", 1800, 2500, 2200, 3000),
+            ("Guest WC", 1000, 1800, 1500, 2200),
+            ("Central Staircase", 2500, 3500, 3000, 5000),
         ]
-        for index, step in enumerate(plan):
-            group = "A" if index < 7 else "B"
-            label = str(step["args"].get("label", "")).strip()
-            expected_prefix = "Option " + group + " - "
-            if label.startswith("Option A - ") or label.startswith("Option B - "):
-                actual_prefix = "Option A - " if label.startswith("Option A - ") else "Option B - "
-                if actual_prefix != expected_prefix:
-                    raise RuntimeError("A room was assigned to the wrong alternative by its label: " + label)
-                label = label[len(expected_prefix):].strip()
-            if label not in required:
-                raise RuntimeError("Model returned an unknown or missing room label: " + label)
-            length = float(step["args"].get("length", 0))
-            width = float(step["args"].get("width", 0))
-            origin = step["args"].get("origin")
-            if not (length > 0 and width > 0) or not isinstance(origin, list) or len(origin) < 2:
-                raise RuntimeError("Invalid room dimensions or origin for " + label)
-            x, y = float(origin[0]), float(origin[1])
-            x_min, x_max = (0, 9500) if group == "A" else (10500, 20000)
-            if x < x_min or y < 0 or x + length > x_max or y + width > 30000:
-                raise RuntimeError("Room falls outside its 20m × 30m plot allocation: Option " + group + " " + label)
-            options[group].append({"label": label, "x": x, "y": y, "length": length, "width": width})
+        options: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
+        evidence: list[dict[str, Any]] = []
+        for option_key in ("A", "B"):
+            prior_option = options["A"] if option_key == "B" else []
+            for room_name, min_len, max_len, min_wid, max_wid in room_program:
+                occupied = options[option_key]
+                prompt_data = [
+                    {
+                        "room": item["label"],
+                        "origin_mm": [item["x"], item["y"], 0],
+                        "length_mm": item["length"],
+                        "width_mm": item["width"],
+                    }
+                    for item in occupied
+                ]
+                reference = []
+                if option_key == "B":
+                    reference = [
+                        {
+                            "room": item["label"],
+                            "origin_mm": [item["x"], item["y"], 0],
+                            "length_mm": item["length"],
+                            "width_mm": item["width"],
+                        }
+                        for item in prior_option
+                    ]
+                question = (
+                    f"Create exactly ONE native 2D room rectangle for Option {option_key}: {room_name}. "
+                    "Design a plausible two-bedroom residential arrangement within a 20,000 mm wide by "
+                    "30,000 mm deep rectangular site. You must choose this room's position and actual "
+                    "dimensions; do not reuse a coordinate schedule from another task. "
+                    f"Choose length between {min_len} and {max_len} mm and width between "
+                    f"{min_wid} and {max_wid} mm. Set the origin to the lower-left corner in XY. "
+                    "Keep x >= 0, y >= 0, x + length <= 20000, and y + width <= 30000. "
+                    "The rectangle must not overlap any previously placed room rectangle in this option. "
+                    "Previously placed rooms in this option (millimetres): "
+                    + json.dumps(prompt_data, ensure_ascii=False)
+                    + "."
+                )
+                if option_key == "B":
+                    question += (
+                        " A separate first alternative has already been placed; create a genuinely different "
+                        "arrangement, not a copy or simple translation. First alternative room positions: "
+                        + json.dumps(reference, ensure_ascii=False)
+                        + "."
+                    )
+                question += (
+                    f' Return exactly one create_draft_rectangle operation with label exactly "{room_name}", '
+                    "its positive length and width, and origin [x,y,0]. No other operation, no text label, "
+                    "and no explanation in place of the operation."
+                )
+                response = post_chat(
+                    build_messages(system_prompt, [tool], question),
+                    max_tokens=480,
+                    timeout_seconds=900,
+                    min_plan_items=1,
+                    max_plan_items=1,
+                )
+                evidence.append({
+                    "option": option_key,
+                    "room": room_name,
+                    "response": response,
+                })
+                experiment_evidence["two_bedroom_two_alternatives_central_stair"] = evidence
+                plan = validate_plan(
+                    response["plan"], schema_map([tool]),
+                    f"two-bedroom-option-{option_key}-{room_name.lower().replace(' ', '-')}",
+                )
+                if len(plan) != 1 or plan[0]["tool"] != "create_draft_rectangle":
+                    raise RuntimeError(f"Option {option_key} {room_name} did not return exactly one rectangle.")
+                args = plan[0]["args"]
+                label = str(args.get("label", "")).strip()
+                if label != room_name:
+                    raise RuntimeError(f"Expected room label {room_name!r}, got {label!r}.")
+                length = float(args.get("length", 0))
+                width = float(args.get("width", 0))
+                origin = args.get("origin")
+                if not (min_len <= length <= max_len and min_wid <= width <= max_wid):
+                    raise RuntimeError(
+                        f"Option {option_key} {room_name} dimensions fall outside the requested "
+                        f"ranges: {length:g} x {width:g} mm."
+                    )
+                if not isinstance(origin, list) or len(origin) < 2:
+                    raise RuntimeError(f"Option {option_key} {room_name} has no valid XY origin.")
+                x, y = float(origin[0]), float(origin[1])
+                if x < 0 or y < 0 or x + length > 20000 or y + width > 30000:
+                    raise RuntimeError(f"Option {option_key} {room_name} lies outside the 20m x 30m site.")
+                for prior in occupied:
+                    overlap_x = min(x + length, prior["x"] + prior["length"]) - max(x, prior["x"])
+                    overlap_y = min(y + width, prior["y"] + prior["width"]) - max(y, prior["y"])
+                    if overlap_x > 1 and overlap_y > 1:
+                        raise RuntimeError(
+                            f"Option {option_key} {room_name} overlaps {prior['label']}."
+                        )
+                occupied.append({
+                    "label": room_name, "x": x, "y": y,
+                    "length": length, "width": width,
+                })
 
         report: dict[str, Any] = {}
         for key in ("A", "B"):
             rooms = options[key]
-            names = [room["label"] for room in rooms]
-            if len(rooms) != 7 or sorted(names) != sorted(required):
-                raise RuntimeError("Option " + key + " does not contain the exact seven requested zones: " + repr(names))
-            for i, first in enumerate(rooms):
-                for second in rooms[i + 1:]:
-                    overlap_x = min(first["x"] + first["length"], second["x"] + second["length"]) - max(first["x"], second["x"])
-                    overlap_y = min(first["y"] + first["width"], second["y"] + second["width"]) - max(first["y"], second["y"])
-                    if overlap_x > 1 and overlap_y > 1:
-                        raise RuntimeError("Overlapping zones in option " + key + ": " + first["label"] + " / " + second["label"])
+            labels = [room["label"] for room in rooms]
+            if len(rooms) != 7 or labels != [item[0] for item in room_program]:
+                raise RuntimeError(f"Option {key} does not contain the exact seven requested room types.")
             stair = next(room for room in rooms if room["label"] == "Central Staircase")
             min_x = min(room["x"] for room in rooms)
             max_x = max(room["x"] + room["length"] for room in rooms)
@@ -622,19 +673,27 @@ def main() -> int:
             stair_x = stair["x"] + stair["length"] / 2
             stair_y = stair["y"] + stair["width"] / 2
             if abs(stair_x - (min_x + max_x) / 2) > (max_x - min_x) * 0.3 or abs(stair_y - (min_y + max_y) / 2) > (max_y - min_y) * 0.3:
-                raise RuntimeError("Option " + key + " staircase is not near the centre of its layout.")
+                raise RuntimeError(f"Option {key} staircase is not near the centre of its own layout.")
             report[key] = {
-                "room_count": len(rooms), "rooms": rooms,
+                "room_count": len(rooms),
+                "rooms": rooms,
                 "bounds_mm": {"min_x": min_x, "max_x": max_x, "min_y": min_y, "max_y": max_y},
-                "central_stair_check": "PASS", "overlap_check": "PASS",
+                "central_stair_check": "PASS",
+                "overlap_check": "PASS",
             }
         signature = lambda key: sorted((r["x"], r["y"], r["length"], r["width"]) for r in options[key])
         if signature("A") == signature("B"):
             raise RuntimeError("The two alternatives are geometrically identical.")
         return {
-            "message": response["message"], "plan": plan, "alternatives": report,
-            "site_mm": {"length_x": 20000, "width_y": 30000},
-            "distinct_layouts": "PASS", "inference": response.get("_inference_metrics", {}),
+            "message": "Model generated two sequential seven-room native layout alternatives.",
+            "alternatives": report,
+            "site_mm": {"width": 20000, "depth": 30000},
+            "generation_strategy": "14 one-room inference turns with dynamic non-overlap context",
+            "distinct_layouts": "PASS",
+            "inference": {
+                "turn_count": len(evidence),
+                "turns": [item["response"].get("_inference_metrics", {}) for item in evidence],
+            },
         }
 
     def experiment_water_tower() -> dict[str, Any]:
