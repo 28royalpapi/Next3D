@@ -9,6 +9,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Mapping
 
+from staircase_design import generate_staircase_options
+
 
 ALLOWED_BRIEF_FIELDS = {
     "building_type", "building_form", "storeys",
@@ -17,7 +19,7 @@ ALLOWED_BRIEF_FIELDS = {
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
     "vertical_circulation", "roof_type", "services_requested",
-    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy",
+    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
     "preferred_layout", "room_program",
 }
 
@@ -224,6 +226,9 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if _missing(vertical.get("stair_width_mm")):
             return {"field": "vertical_circulation",
                     "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
+        if _missing(brief.get("floor_to_floor_height_mm")):
+            return {"field": "floor_to_floor_height_mm",
+                    "question": "What is the floor-to-floor height? I need it to compare the number of risers and the space required by each staircase option."}
 
     if storeys > 1 and _missing(brief.get("upper_floor_strategy")):
         return {"field": "upper_floor_strategy",
@@ -307,6 +312,15 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
     question = next_required_question(brief)
+    vertical = brief.get("vertical_circulation")
+    staircase_options = None
+    if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
+        floor_height = brief.get("floor_to_floor_height_mm")
+        stair_width = vertical.get("stair_width_mm")
+        if isinstance(floor_height, (int, float)) and isinstance(stair_width, (int, float)):
+            staircase_options = generate_staircase_options(
+                floor_height, clear_width_mm=stair_width
+            )
     return {
         "complete": question is None,
         "next_question": question,
@@ -314,6 +328,7 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
         "optional_fields": sorted(OPTIONAL_PROMPTS),
         "expected_space_count": len(expected_room_schedule(brief)),
         "allow_proposed_dimensions": bool(brief.get("allow_proposed_dimensions", False)),
+        "staircase_options": staircase_options,
     }
 
 
