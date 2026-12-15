@@ -253,6 +253,8 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
         brief["floor_layout_mode"] = "room_by_room"
+        self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
+        brief["upper_floor_voids"] = []
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
