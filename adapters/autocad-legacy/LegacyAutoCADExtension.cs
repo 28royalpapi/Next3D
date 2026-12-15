@@ -10,7 +10,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.Windows;
-using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 
 [assembly: ExtensionApplication(typeof(NextAI.AutoCAD.Legacy.NextAILegacyExtension))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.Legacy.NextAILegacyCommands))]
