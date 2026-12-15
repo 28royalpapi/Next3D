@@ -194,7 +194,7 @@ class MEPDrawingTests(unittest.TestCase):
             self.assertGreater(len(sheet.get("devices", sheet.get("fixtures", []))), 0)
 
     def test_mep_requires_a_declared_jurisdiction_and_selected_equipment_locations(self):
-        with self.assertRaisesRegex(MEPDesignError, "jurisdiction"):
+        with self.assertRaisesRegex(MEPDesignError, "Declare country"):
             generate_mep_package(
                 floor_plan(), services=["electrical"], jurisdiction={},
                 electrical={"panel_location": {"x_mm": 1000, "y_mm": 1000}},
