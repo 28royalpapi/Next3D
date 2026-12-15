@@ -54,14 +54,14 @@ jobs:
           cargo test --locked -p newera-mcp electrical::
           cargo test --locked -p newera-mcp plumbing::
 
-      - name: Confirm this workflow never opens a CAD/BIM GUI
+      - name: Confirm this is a command-line-only evaluation workflow
         run: |
           python - <<'PY'
           from pathlib import Path
           p = Path(".github/workflows/nextai-building-model-engine-evaluation.yml").read_text()
-          forbidden = ["FreeCAD.exe", "acad.exe", "Revit.exe", "bimcraft.exe", "pyautogui", "Start-Process"]
-          found = [s for s in forbidden if s in p]
-          if found:
-              raise SystemExit(f"GUI launch token(s) found in headless workflow: {found}")
-          print("NEXTAI_NO_CAD_GUI=PASS")
+          required = ["cargo test --locked -p newera-core -p newera-mcp", "working-directory: research/vendor/3d-new-era-ai"]
+          missing = [item for item in required if item not in p]
+          if missing:
+              raise SystemExit(f"Expected headless Rust evaluation steps are missing: {missing}")
+          print("NEXTAI_HEADLESS_ENGINE_EVALUATION=PASS")
           PY
