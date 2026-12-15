@@ -338,12 +338,18 @@ def create_plan_intent(
             kind = "other"
 
         minimum, target = defaults[kind]
+        required_area = float(item.get("min_area_m2", minimum))
+        target_area = float(item.get("target_area_m2", max(target, required_area * 1.14)))
+        if required_area <= 0:
+            raise BuildingModelError(f"room_program[{index}].min_area_m2 must be positive.")
+        if target_area < required_area:
+            target_area = required_area * 1.14
         room = {
             "id": str(item.get("id", f"room-{index + 1}")),
             "label": name,
             "type": kind,
-            "minArea": float(item.get("min_area_m2", minimum)),
-            "targetArea": float(item.get("target_area_m2", target)),
+            "minArea": required_area,
+            "targetArea": target_area,
         }
         room.update(dimensions.get(kind, {}))
         if kind in {"bedroom", "living", "dining", "kitchen"}:
@@ -378,6 +384,8 @@ def create_plan_intent(
         kind = room["type"]
         if kind == "stairwell" and foyer_ids:
             room["adjacentTo"] = [foyer_ids[0]]
+        elif kind == "foyer" and stair_ids:
+            room["adjacentTo"] = [stair_ids[0]]
         elif kind == "living":
             room["adjacentTo"] = [value for value in (foyer_ids[:1] + dining_ids[:1] + kitchen_ids[:1]) if value != room["id"]]
         elif kind == "dining":
@@ -392,6 +400,26 @@ def create_plan_intent(
 
     # Match the room-proportion patterns from the pinned two-bedroom
     # central-stair reference plans, scaling the centre band to the footprint.
+    stair_zone = str(stair_preferred_zone).casefold().replace("-", "_").replace(" ", "_")
+    stair_zone_preferences = {
+        "center": ("center", "middle"),
+        "central": ("center", "middle"),
+        "front": ("center", "front"),
+        "rear": ("center", "rear"),
+        "left": ("private", "middle"),
+        "right": ("public", "middle"),
+        "front_left": ("private", "front"),
+        "front_right": ("public", "front"),
+        "rear_left": ("private", "rear"),
+        "rear_right": ("public", "rear"),
+    }
+    if stair_zone not in stair_zone_preferences:
+        raise BuildingModelError(f"Unsupported staircase preferred zone: {stair_preferred_zone}.")
+    stair_band, stair_depth = stair_zone_preferences[stair_zone]
+    for room in room_items:
+        if room["type"] == "stairwell":
+            room["preferredBands"] = [stair_band]
+            room["preferredDepths"] = [stair_depth]
     center_width = min(7.0, max(3.0, width_m * 0.39))
     side_width = (width_m - center_width) / 2.0
     middle_depth = min(5.0, max(2.5, depth_m * 0.357))
