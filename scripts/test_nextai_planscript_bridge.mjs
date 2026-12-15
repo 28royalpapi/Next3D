@@ -22,7 +22,7 @@ function run(name) {
   assert(data.preview_svg.includes("<svg"), "Missing compiled SVG preview.");
   assert(data.rooms.length >= 7, "Expected all required rooms plus generated circulation.");
   const ids = new Set(data.rooms.map(room => room.id));
-  for (const id of ["foyer", "central_stairwell", "living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom"]) {
+  for (const id of ["foyer", "central_stairwell", "living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom", "hall"]) {
     assert(ids.has(id), "Required room missing: " + id);
   }
   for (let i = 0; i < data.rooms.length; i++) {
