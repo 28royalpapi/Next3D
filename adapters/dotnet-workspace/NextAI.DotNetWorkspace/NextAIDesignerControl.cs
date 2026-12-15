@@ -382,6 +382,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             messages,
             temperature = 0.1,
             max_tokens = 2600,
+            // Keep Qwen3.5's internal reasoning channel from consuming the
+            // structured-response budget and leaving message.content empty.
+            reasoning_effort = "none",
             response_format = new { type = "json_schema", json_schema = new { name = "nextai_floor_plan", strict = true, schema = floorPlanSchema } },
             stream = false
         });
@@ -392,9 +395,30 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         response.EnsureSuccessStatusCode();
 
         using JsonDocument responseDocument = JsonDocument.Parse(body);
-        string raw = responseDocument.RootElement.GetProperty("choices")[0]
-            .GetProperty("message").GetProperty("content").GetString()
-            ?? throw new InvalidOperationException("The local model returned an empty response.");
+        JsonElement choice = responseDocument.RootElement.GetProperty("choices")[0];
+        JsonElement modelMessage = choice.GetProperty("message");
+        string? rawContent = modelMessage.TryGetProperty("content", out JsonElement contentElement)
+            && contentElement.ValueKind == JsonValueKind.String
+                ? contentElement.GetString()
+                : null;
+        if (string.IsNullOrWhiteSpace(rawContent))
+        {
+            int reasoningChars = modelMessage.TryGetProperty("reasoning_content", out JsonElement reasoningElement)
+                && reasoningElement.ValueKind == JsonValueKind.String
+                    ? reasoningElement.GetString()?.Length ?? 0
+                    : 0;
+            string finishReason = choice.TryGetProperty("finish_reason", out JsonElement finishElement)
+                ? finishElement.ToString()
+                : "unknown";
+            int completionTokens = responseDocument.RootElement.TryGetProperty("usage", out JsonElement usage)
+                && usage.TryGetProperty("completion_tokens", out JsonElement tokenElement)
+                    ? tokenElement.GetInt32()
+                    : 0;
+            throw new InvalidOperationException(
+                $"The local model produced no final message content (finish_reason={finishReason}, " +
+                $"reasoning_content_chars={reasoningChars}, completion_tokens={completionTokens}).");
+        }
+        string raw = rawContent;
         using JsonDocument answer = JsonDocument.Parse(raw);
         JsonElement root = answer.RootElement;
         string message = root.TryGetProperty("message", out JsonElement messageElement)
