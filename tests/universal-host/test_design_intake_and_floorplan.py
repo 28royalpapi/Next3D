@@ -112,7 +112,10 @@ class DesignIntakeTests(unittest.TestCase):
             "floor_to_floor_height_mm": 3000,
         }
         options = intake_status(brief)["staircase_options"]
-        self.assertEqual([item["id"] for item in options["options"]], ["straight", "l", "u", "spiral"])
+        self.assertEqual([item["id"] for item in options["options"]], ["straight", "l", "dog_leg", "half_turn", "spiral"])
+        option_map = {item["id"]: item for item in options["options"]}
+        self.assertEqual(option_map["dog_leg"]["central_gap_type"], "narrow_newel_or_well_gap")
+        self.assertEqual(option_map["half_turn"]["central_gap_type"], "open_well")
         self.assertTrue(options["selection_required"])
 
     def test_multistorey_interview_asks_staircase_type_and_location(self):
@@ -126,6 +129,7 @@ class DesignIntakeTests(unittest.TestCase):
             }],
             "scale_mode": "schematic",
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "floor_layout_mode": "room_by_room",
             "vertical_circulation": {"stairs": True, "elevator": False},
         }
         self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
@@ -157,6 +161,7 @@ class DesignIntakeTests(unittest.TestCase):
                 "stair_width_mm": 1000,
             },
             "floor_to_floor_height_mm": 3000,
+            "floor_layout_mode": "room_by_room",
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
@@ -175,6 +180,7 @@ class DesignIntakeTests(unittest.TestCase):
             "scale_mode": "schematic",
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "roof_type": "gable",
+            "floor_layout_mode": "room_by_room",
         }
         q = next_required_question(brief)
         self.assertEqual(q["field"], "services_requested")
