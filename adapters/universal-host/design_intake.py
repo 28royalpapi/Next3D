@@ -20,7 +20,8 @@ ALLOWED_BRIEF_FIELDS = {
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
     "vertical_circulation", "roof_type", "services_requested",
-    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",\n    "level_vertical_dimensions", "level_floor_plates",
+    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
+    "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm",
 }
 
