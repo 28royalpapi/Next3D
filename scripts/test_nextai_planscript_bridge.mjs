@@ -7,23 +7,27 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bridge = path.join(root, "adapters/universal-host/planscript_bridge.mjs");
 const fixtures = path.join(root, "research/floorplanning/fixtures");
-const outputs = [];
 
 function assert(ok, message) {
   if (!ok) throw new Error(message);
 }
 function run(name) {
   const input = path.join(fixtures, name);
-  const child = spawnSync(process.execPath, [bridge, input], { encoding: "utf8" });
+  const child = spawnSync(process.execPath, [bridge, input], {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
   assert(child.status === 0, child.stderr || ("Bridge failed for " + name));
   const data = JSON.parse(child.stdout);
   assert(data.schema_version === "1.0.0" && data.units === "mm", "Missing stable millimetre contract.");
   assert(data.approval_required === true, "Unapproved layouts must remain proposals.");
   assert(data.preview_svg.includes("<svg"), "Missing compiled SVG preview.");
-  assert(data.rooms.length >= 7, "Expected all required rooms plus generated circulation.");
+
+  const expected = JSON.parse(fs.readFileSync(input, "utf8"));
   const ids = new Set(data.rooms.map(room => room.id));
-  for (const id of ["foyer", "central_stairwell", "living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom", "hall"]) {
-    assert(ids.has(id), "Required room missing: " + id);
+  assert(data.rooms.length >= expected.rooms.length, "Solver lost requested rooms.");
+  for (const requested of expected.rooms) {
+    assert(ids.has(requested.id), "Required room missing: " + requested.id);
   }
   for (let i = 0; i < data.rooms.length; i++) {
     const a = data.rooms[i].rect;
@@ -37,16 +41,31 @@ function run(name) {
       assert(!(ox > 0.01 && oy > 0.01), "Overlapping rooms: " + data.rooms[i].id + " / " + data.rooms[j].id);
     }
   }
-  return data;
+  return {name, data, requestedCount:expected.rooms.length};
 }
 try {
-  outputs.push(run("two-bedroom-central-stair-a.json"));
-  outputs.push(run("two-bedroom-central-stair-b.json"));
-  const a = outputs[0].rooms.map(r => [r.id, r.rect.x_mm, r.rect.y_mm, r.rect.width_mm, r.rect.depth_mm]).join("|");
-  const b = outputs[1].rooms.map(r => [r.id, r.rect.x_mm, r.rect.y_mm, r.rect.width_mm, r.rect.depth_mm]).join("|");
-  assert(a !== b, "Alternative design briefs produced identical layouts.");
+  const cases = fs.readdirSync(fixtures).filter(file => file.endsWith(".json")).sort();
+  assert(cases.length > 0, "No floor-plan fixtures exist.");
+  const outputs = cases.map(run);
+  const duplicateSchedules = new Map();
+  for (const item of outputs) {
+    const key = JSON.stringify(item.data.rooms.map(room => room.id).sort());
+    if (!duplicateSchedules.has(key)) duplicateSchedules.set(key, []);
+    duplicateSchedules.get(key).push(item);
+  }
+  for (const group of duplicateSchedules.values()) {
+    if (group.length < 2) continue;
+    const signature = item => item.data.rooms
+      .map(room => [room.id, room.rect.x_mm, room.rect.y_mm, room.rect.width_mm, room.rect.depth_mm])
+      .sort((a,b)=>a[0].localeCompare(b[0]));
+    assert(JSON.stringify(signature(group[0])) !== JSON.stringify(signature(group[1])),
+      "Alternative design briefs produced identical layouts.");
+  }
+  const totalRequested = outputs.reduce((n, item) => n + item.requestedCount, 0);
+  const totalPlaced = outputs.reduce((n, item) => n + item.data.rooms.length, 0);
   console.log("NEXTAI_PLANSCRIPT_BRIDGE=PASS");
-  console.log("cases=2 rooms=" + outputs.reduce((n, x) => n + x.rooms.length, 0) + " units=mm svg=2");
+  console.log("cases=" + outputs.length + " requested_rooms=" + totalRequested +
+    " placed_rooms=" + totalPlaced + " units=mm svg=" + outputs.length);
 } catch (error) {
   process.stderr.write((error instanceof Error ? error.stack : String(error)) + "\n");
   process.exitCode = 1;
