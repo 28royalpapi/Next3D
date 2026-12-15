@@ -1,0 +1,109 @@
+name: NextAI standalone Windows assistant and host contracts
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "apps/NextAI.Desktop/**"
+      - "adapters/dotnet-workspace/**"
+      - "adapters/universal-host/**"
+      - "adapters/autocad/**"
+      - "adapters/revit/**"
+      - "adapters/freecad/**"
+      - "adapters/bimcraft/**"
+      - "tests/universal-host/**"
+      - "scripts/install_nextai_runtime.py"
+      - ".github/workflows/nextai-windows-standalone.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-standalone-windows
+  cancel-in-progress: true
+
+jobs:
+  host-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile every imported native Python connector
+        run: |
+          python -m py_compile adapters/universal-host/*.py adapters/freecad/NextAIWorkbench/*.py adapters/bimcraft/*.py
+      - name: Run four-host contracts and the approved local handoff tests
+        run: |
+          python -m unittest discover -s tests/universal-host -v
+      - name: Validate host registry, four-host release matrix and runtime references
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          matrix = json.loads(Path("adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json").read_text())
+          expected = {"autocad", "revit", "freecad", "bimcraft"}
+          actual = {item["host_id"] for item in matrix["hosts"]}
+          assert actual == expected, (actual, expected)
+          assert matrix["release_scope"]["release_status"] == "prototype"
+          handoff = Path("adapters/universal-host/host_handoff.py").read_text()
+          assert all(host in handoff for host in expected)
+          print("NEXTAI_FOUR_HOST_MATRIX=PASS")
+          print("NEXTAI_LOCAL_APPROVAL_HANDOFF=PASS")
+          PY
+
+  windows-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build the standalone NextAI Windows assistant
+        run: dotnet publish apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/NextAI-Windows
+      - name: Verify desktop executable and four native-host UI choices
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Resolve-Path "dist/NextAI-Windows") "NextAI.exe"
+          if (!(Test-Path $exe)) { throw "Standalone NextAI.exe was not published." }
+          $xaml = Get-Content "apps/NextAI.Desktop/MainWindow.xaml" -Raw
+          foreach ($host in @("AutoCAD", "Revit", "FreeCAD", "BIMCraft")) {
+            if ($xaml -notmatch [regex]::Escape($host)) { throw "Missing host choice: $host" }
+          }
+          Write-Host "NEXTAI_WINDOWS_DESKTOP_BUILD=PASS"
+      - name: Download the already-built 6,000-step Windows model runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          run-id: 49476397219
+          github-token: ${{ github.token }}
+          path: runtime-artifact
+      - name: Assemble the standalone NextAI Windows folder
+        shell: pwsh
+        run: |
+          $runtime = Get-ChildItem "runtime-artifact" -Directory -Recurse |
+            Where-Object { Test-Path (Join-Path $_.FullName "nextai-model-manifest.json") } |
+            Select-Object -First 1
+          if (!$runtime) { throw "Verified NextAI runtime artifact is missing its model manifest." }
+          New-Item -ItemType Directory -Force -Path "dist/NextAI-Windows/runtime/NextAI" | Out-Null
+          Copy-Item -Path (Join-Path $runtime.FullName "*") -Destination "dist/NextAI-Windows/runtime/NextAI" -Recurse -Force
+          if (!(Test-Path "dist/NextAI-Windows/runtime/NextAI/bin/llama-server.exe")) {
+            throw "Windows local inference executable is missing."
+          }
+          if (!(Test-Path "dist/NextAI-Windows/runtime/NextAI/nextai-model-manifest.json")) {
+            throw "6,000-step NextAI model manifest is missing."
+          }
+          Copy-Item "apps/NextAI.Desktop/README.md" "dist/NextAI-Windows/README-NextAI.txt"
+          Write-Host "NEXTAI_STANDALONE_WINDOWS_PACKAGE=PASS"
+      - name: Upload standalone NextAI assistant with its local model runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Standalone-Windows
+          path: dist/NextAI-Windows/
+          if-no-files-found: error
+          retention-days: 30
