@@ -29,7 +29,11 @@ SAFE_VIEW_COMMANDS = frozenset({
 
 def _apps():
     import FreeCAD as App
-    import FreeCADGui as Gui
+    try:
+        import FreeCADGui as Gui
+    except ImportError:
+        # FreeCADCmd exposes native document APIs without the GUI module.
+        Gui = None
     return App, Gui
 
 
@@ -314,8 +318,8 @@ def inspect_document():
 def discover_capabilities(query: str = ""):
     """Discover live FreeCAD workbenches and rank native commands for this task."""
     App, Gui = _apps()
-    workbenches = Gui.listWorkbenches()
-    commands = Gui.listCommands()
+    workbenches = Gui.listWorkbenches() if Gui is not None else {}
+    commands = Gui.listCommands() if Gui is not None else []
     if isinstance(workbenches, dict):
         workbench_ids = sorted(str(key) for key in workbenches.keys())
     else:
@@ -957,6 +961,8 @@ def _create_step(doc, tool, args):
         return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId}
 
     if tool == "activate_workbench":
+        if Gui is None:
+            raise RuntimeError("This GUI-only operation is unavailable in FreeCADCmd.")
         workbench_id = args.get("workbench_id")
         available = discover_capabilities()["workbenches"]
         if not isinstance(workbench_id, str) or workbench_id not in available:
@@ -965,6 +971,8 @@ def _create_step(doc, tool, args):
         return {"activated_workbench": workbench_id}
 
     if tool == "run_native_command":
+        if Gui is None:
+            raise RuntimeError("This GUI-only command is unavailable in FreeCADCmd.")
         command_id = args.get("command_id")
         if not isinstance(command_id, str) or command_id not in SAFE_VIEW_COMMANDS:
             raise ValueError(
