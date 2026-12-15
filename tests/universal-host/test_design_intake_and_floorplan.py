@@ -26,7 +26,9 @@ class DesignIntakeTests(unittest.TestCase):
         brief = merge_confirmed_answers(brief, {"residential_unit_count": 1})
         self.assertEqual(next_required_question(brief)["field"], "residential_unit_mix")
         brief = merge_confirmed_answers(brief, {"residential_unit_mix": [{
-            "quantity": 1, "bedrooms": 3, "bathrooms": 2, "separate_toilets": 1,
+            "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+            "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+            "living_areas": 1, "kitchens": 1,
         }]})
         self.assertEqual(next_required_question(brief)["field"], "scale_mode")
 
