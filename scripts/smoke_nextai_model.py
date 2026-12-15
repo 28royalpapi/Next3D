@@ -200,7 +200,7 @@ def shared_designer_system_prompt() -> str:
         raise RuntimeError("The shared Windows designer system prompt could not be read.")
     prompt = match.group(1).replace('""', '"')
     prompt += (
-        "\\n\\nACTIVE HOST: FREECAD — PARAMETRIC DOCUMENT-BASED CAD. "
+        "\n\nACTIVE HOST: FREECAD — PARAMETRIC DOCUMENT-BASED CAD. "
         "Use millimetres and plan-view XY rectangles. Prepare a proposal only; the host will validate it and request approval."
     )
     return prompt
