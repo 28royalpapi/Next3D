@@ -298,101 +298,173 @@ def main() -> int:
 
     run_case("part_box_100_200_300", test_part_box)
 
-    floor_tools = [
-        by_name["create_draft_wire"],
-        by_name["create_draft_text"],
-        by_name["create_draft_rectangle"],
+    # Keep geometry and annotation as separate model turns. The first turn
+    # exposes only the native rectangle tool, so text cannot substitute for
+    # actual zones. The second turn sees the checked geometry and adds labels.
+    floor_geometry_tools = [by_name["create_draft_rectangle"]]
+    floor_room_names = [
+        "Master Bedroom",
+        "Master Ensuite",
+        "Bedroom 2",
+        "Bedroom 3",
+        "Shared Bathroom",
+        "Guest WC",
+        "Sitting Room",
+        "Family Lounge",
+        "Dining Area",
+        "Kitchen",
+        "Pantry Store",
+        "Laundry Service",
     ]
-    floor_question = (
-        "Prepare an explicitly unscaled 2D three-bedroom bungalow floor-plan zoning proposal on a "
-        "20,000 mm wide by 30,000 mm deep rectangular plot. The road is along the south/front "
-        "20,000 mm boundary. Include one master bedroom with an ensuite; two regular bedrooms; "
-        "one shared bathroom; one guest WC; a sitting room; a separate family lounge; a dining "
-        "area; a kitchen; a pantry/store; and a laundry/service area. Use closed Draft outlines "
-        "for the zones and Draft text labels. Keep all proposed geometry within the stated plot. "
-        "Do not invent door, window, room-object or compliance tools that are not supplied. "
-        "Produce editable schematic zones only, and label the plan as a preliminary concept, "
-        "not a construction drawing."
-    )
+    floor_envelope = {"length_mm": 20000.0, "width_mm": 30000.0}
+    bungalow_geometry: list[dict[str, Any]] | None = None
 
-    def test_bungalow() -> dict[str, Any]:
+    def test_bungalow_geometry() -> dict[str, Any]:
+        question = (
+            "Create an explicitly unscaled 2D three-bedroom bungalow zoning layout as native "
+            "Draft rectangles only, inside a 20,000 mm wide by 30,000 mm deep site. The road "
+            "is along the south/front 20,000 mm boundary. Create exactly one rectangle for each "
+            "of these 12 zones, and no other objects: "
+            + ", ".join(floor_room_names)
+            + ". For every rectangle use create_draft_rectangle with length along X, width along Y, "
+            "origin [x_mm,y_mm,0], and label exactly equal to its zone name. Keep every rectangle "
+            "inside the site and do not overlap the interiors of different zones (edges may touch). "
+            "Arrange the master bedroom beside its ensuite, keep the two other bedrooms distinct, "
+            "keep bathroom and guest WC separate, and place the sitting room, family lounge, dining, "
+            "kitchen, pantry store and laundry service in sensible related groups. Use only the "
+            "supplied rectangle tool. Do not create text, wires, walls, doors, windows or any other "
+            "operation in this geometry pass. This is a preliminary schematic, not a construction plan."
+        )
         response = post_chat(
-            build_messages(system_prompt, floor_tools, floor_question),
+            build_messages(system_prompt, floor_geometry_tools, question),
             max_tokens=1800,
             timeout_seconds=900,
             min_plan_items=12,
         )
-        plan = validate_plan(response["plan"], schema_map(floor_tools), "bungalow-floor-plan")
-        geometry = [
-            step for step in plan
-            if step["tool"] in {"create_draft_wire", "create_draft_rectangle"}
-        ]
-        labels = [step for step in plan if step["tool"] == "create_draft_text"]
-        if len(plan) > 20:
-            raise RuntimeError(f"Plan has {len(plan)} steps; the current NextCAD plan limit is 20.")
-        if len(geometry) < 4 or len(labels) < 8:
-            raise RuntimeError(
-                f"Expected at least 4 zone geometries and 8 labels; got "
-                f"{len(geometry)} geometries and {len(labels)} labels. "
-                + json.dumps(response, ensure_ascii=False)[:2400]
-            )
-        label_text = [str(step["args"].get("text", "")) for step in labels]
-        combined = " | ".join(label_text).casefold()
-        coverage = {
-            "master_ensuite": "master" in combined and "ensuite" in combined,
-            "bedrooms": combined.count("bedroom") >= 2,
-            "shared_bathroom": "bath" in combined or "shower" in combined,
-            "guest_wc": any(word in combined for word in ("guest wc", "wc", "toilet")),
-            "sitting_or_living": "sitting" in combined or "living" in combined,
-            "family_lounge": "lounge" in combined,
-            "kitchen": "kitchen" in combined,
-            "dining": "dining" in combined,
-            "store_or_pantry": "store" in combined or "pantry" in combined,
-            "laundry_or_service": "laundry" in combined or "service" in combined,
-        }
-        coverage_count = sum(1 for value in coverage.values() if value)
-        if coverage_count < 7:
-            missing_groups = [key for key, value in coverage.items() if not value]
-            raise RuntimeError(
-                f"Room-label coverage is {coverage_count}/10; missing groups: {missing_groups}. "
-                + json.dumps(label_text, ensure_ascii=False)
-            )
-        geometry_checks = []
-        for step in geometry:
-            tool, params = step["tool"], step["args"]
-            if tool == "create_draft_wire":
-                points = params.get("points")
-                if params.get("closed") is not True:
-                    raise RuntimeError("A bungalow zone outline is not marked closed.")
-                if not isinstance(points, list) or len(points) < 3:
-                    raise RuntimeError("A bungalow zone outline has fewer than three points.")
-                for point in points:
-                    if (not isinstance(point, list) or len(point) < 2
-                            or not all(isinstance(v, (int, float)) for v in point[:2])):
-                        raise RuntimeError("A zone outline contains an invalid XY point.")
-                    x, y = float(point[0]), float(point[1])
-                    if not (-100 <= x <= 20100 and -100 <= y <= 30100):
-                        raise RuntimeError(f"Zone point ({x}, {y}) lies outside the 20,000 × 30,000 mm plot.")
-                geometry_checks.append({"tool": tool, "closed": True, "point_count": len(points)})
-            else:
-                length = float(params.get("length", 0))
-                width = float(params.get("width", 0))
-                if length <= 0 or width <= 0 or length > 30000 or width > 30000:
-                    raise RuntimeError(f"Rectangle dimensions are invalid or exceed the plot: {length} × {width}.")
-                geometry_checks.append({"tool": tool, "length_mm": length, "width_mm": width})
+        plan = validate_plan(response["plan"], schema_map(floor_geometry_tools), "bungalow-geometry")
+        if len(plan) != 12:
+            raise RuntimeError(f"Expected exactly 12 native zone rectangles; got {len(plan)}.")
+        rectangles = []
+        seen = set()
+        for index, step in enumerate(plan, start=1):
+            args = step["args"]
+            label = str(args.get("label", "")).strip()
+            if label not in floor_room_names:
+                raise RuntimeError(f"Zone {index} has an unexpected or missing room label: {label!r}.")
+            if label in seen:
+                raise RuntimeError(f"Duplicate floor-plan zone: {label}.")
+            seen.add(label)
+            length = float(args.get("length", 0))
+            width = float(args.get("width", 0))
+            origin = args.get("origin")
+            if length < 900 or width < 900 or not isinstance(origin, list) or len(origin) < 2:
+                raise RuntimeError(f"Zone {label} is missing valid dimensions or an explicit XY origin.")
+            x, y = float(origin[0]), float(origin[1])
+            if x < 0 or y < 0 or x + length > floor_envelope["length_mm"] or y + width > floor_envelope["width_mm"]:
+                raise RuntimeError(f"Zone {label} falls outside the 20,000 × 30,000 mm site.")
+            rectangles.append({
+                "name": label,
+                "x": x, "y": y,
+                "length": length, "width": width,
+                "center": [x + length / 2.0, y + width / 2.0, 0.0],
+            })
+        missing = sorted(set(floor_room_names) - seen)
+        if missing:
+            raise RuntimeError("Missing required floor-plan zones: " + ", ".join(missing))
+        for i, first in enumerate(rectangles):
+            for second in rectangles[i + 1:]:
+                overlap_x = min(first["x"] + first["length"], second["x"] + second["length"]) - max(first["x"], second["x"])
+                overlap_y = min(first["y"] + first["width"], second["y"] + second["width"]) - max(first["y"], second["y"])
+                if overlap_x > 1.0 and overlap_y > 1.0:
+                    raise RuntimeError(f"Zones overlap: {first['name']} and {second['name']}.")
+        nonlocal_placeholder = rectangles
         return {
             "message": response["message"],
-            "geometry_steps": len(geometry),
-            "label_steps": len(labels),
-            "room_label_coverage": coverage,
-            "coverage_count": coverage_count,
-            "geometry_checks": geometry_checks,
-            "label_text": label_text,
+            "zone_count": len(rectangles),
+            "site_mm": floor_envelope,
+            "overlap_check": "PASS",
+            "bounds_check": "PASS",
+            "zones": nonlocal_placeholder,
             "plan": plan,
             "inference": response.get("_inference_metrics", {}),
         }
 
-    run_case("three_bedroom_bungalow_zoning", test_bungalow)
+    def save_bungalow_geometry() -> dict[str, Any]:
+        nonlocal_dummy = test_bungalow_geometry()
+        return nonlocal_dummy
+
+    def test_bungalow_room_labels() -> dict[str, Any]:
+        if bungalow_geometry is None:
+            raise RuntimeError("Room labels cannot be generated until the native rectangle geometry passes.")
+        zone_context = [
+            {"name": item["name"], "center_mm": item["center"]}
+            for item in bungalow_geometry
+        ]
+        question = (
+            "Add exactly one native Draft text annotation for each already-approved room rectangle. "
+            "Use the supplied centers in millimetres. For every item set text and label to the exact "
+            "zone name, position to its center_mm, and height to 250. Return exactly 12 "
+            "create_draft_text operations and no geometry, rectangles, wires, walls or other tools. "
+            "These labels annotate existing editable zones; they do not replace the geometry. "
+            "Room zone list: " + json.dumps(zone_context, ensure_ascii=False)
+        )
+        response = post_chat(
+            build_messages(system_prompt, [by_name["create_draft_text"]], question),
+            max_tokens=1600,
+            timeout_seconds=900,
+            min_plan_items=12,
+        )
+        plan = validate_plan(
+            response["plan"], schema_map([by_name["create_draft_text"]]), "bungalow-room-labels"
+        )
+        if len(plan) != 12:
+            raise RuntimeError(f"Expected 12 native room labels; got {len(plan)}.")
+        label_map = {}
+        for step in plan:
+            args = step["args"]
+            label = str(args.get("text", "")).strip()
+            if label not in floor_room_names or label in label_map:
+                raise RuntimeError(f"Unexpected or duplicate room annotation: {label!r}.")
+            position = args.get("position")
+            if not isinstance(position, list) or len(position) < 2:
+                raise RuntimeError(f"Room annotation for {label} has no XY position.")
+            label_map[label] = [float(position[0]), float(position[1])]
+        if set(label_map) != set(floor_room_names):
+            raise RuntimeError("The annotation pass omitted one or more required room names.")
+        expected = {item["name"]: item["center"] for item in bungalow_geometry}
+        for name in floor_room_names:
+            actual = label_map[name]
+            target = expected[name]
+            if abs(actual[0] - target[0]) > 5 or abs(actual[1] - target[1]) > 5:
+                raise RuntimeError(f"Room annotation for {name} is not at its rectangle centre.")
+        return {
+            "message": response["message"],
+            "label_count": len(label_map),
+            "room_label_coverage": floor_room_names,
+            "labels_at_rectangle_centres": "PASS",
+            "plan": plan,
+            "inference": response.get("_inference_metrics", {}),
+        }
+
+    try:
+        geometry_result = test_bungalow_geometry()
+        bungalow_geometry = geometry_result["zones"]
+        results["tests"]["three_bedroom_bungalow_geometry"] = {"passed": True, **geometry_result}
+    except Exception as exc:
+        results["tests"]["three_bedroom_bungalow_geometry"] = {
+            "passed": False, "error": f"{type(exc).__name__}: {exc}"
+        }
+        results["failures"].append("three_bedroom_bungalow_geometry")
+
+    try:
+        label_result = test_bungalow_room_labels()
+        results["tests"]["three_bedroom_bungalow_labels"] = {"passed": True, **label_result}
+    except Exception as exc:
+        results["tests"]["three_bedroom_bungalow_labels"] = {
+            "passed": False, "error": f"{type(exc).__name__}: {exc}"
+        }
+        results["failures"].append("three_bedroom_bungalow_labels")
+
 
     results["result"] = "PASS" if not results["failures"] else "FAIL"
     results["passed_tests"] = sum(1 for item in results["tests"].values() if item.get("passed"))
