@@ -9,13 +9,10 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
-
-[assembly: ExtensionApplication(typeof(NextAI.Revit.Legacy.NextAILegacyApplication))]
 
 namespace NextAI.Revit.Legacy
 {
@@ -91,8 +88,8 @@ namespace NextAI.Revit.Legacy
     {
         private readonly LegacyRevitEventHandler _handler;
         private readonly ExternalEvent _externalEvent;
-        private readonly TextBox _prompt;
-        private readonly TextBox _transcript;
+        private readonly System.Windows.Controls.TextBox _prompt;
+        private readonly System.Windows.Controls.TextBox _transcript;
         private readonly TextBlock _status;
         private readonly Button _send;
         private readonly Button _approve;
@@ -134,7 +131,7 @@ namespace NextAI.Revit.Legacy
             footer.Children.Add(_approve);
             root.Children.Add(footer);
 
-            _transcript = new TextBox
+            _transcript = new System.Windows.Controls.TextBox
             {
                 IsReadOnly = true,
                 TextWrapping = TextWrapping.Wrap,
@@ -146,7 +143,7 @@ namespace NextAI.Revit.Legacy
             root.Children.Add(_transcript);
 
             var composer = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 8, 0, 8) };
-            _prompt = new TextBox
+            _prompt = new System.Windows.Controls.TextBox
             {
                 Text = "Create a straight Revit wall 5000 mm long and 3000 mm high, 200 mm thick.",
                 TextWrapping = TextWrapping.Wrap,
