@@ -60,6 +60,12 @@ jobs:
             package_id: AutoCAD.NET
             package_version: "23.1.0"
           - host: Revit
+            year: "2014"
+            framework: net40
+            project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
+            package_id: Revit_All_Main_Versions_API_x64
+            package_version: "2014.0.0"
+          - host: Revit
             year: "2015"
             framework: net45
             project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
