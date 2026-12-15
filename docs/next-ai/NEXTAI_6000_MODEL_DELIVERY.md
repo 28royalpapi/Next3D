@@ -54,3 +54,15 @@ Both download links are GitHub Actions artifacts with 30-day retention. They are
 ## FreeCAD test policy
 
 The repeated live FreeCAD GUI/model-execution job has been disabled in `.github/workflows/nextai-posttraining-evaluation.yml` for this delivery cycle. The earlier real model-driven bedroom attempt failed after the baseline FreeCAD save/reopen check passed; the subsequent five-operation test did not run. Do not treat source contracts or the native baseline as proof that NextAI's model-driven CAD operations work.
+
+## Stability and test-isolation update — 2026-12-15
+
+- Native FreeCAD model-execution acceptance remains disabled in `.github/workflows/nextai-posttraining-evaluation.yml`. The source-contract workflow asserts that the job remains disabled. No CAD application was launched in this delivery cycle.
+- The actual earlier model-driven FreeCAD attempt failed before native CAD operations because the local inference server returned an empty final chat response. The native FreeCAD baseline save/reopen passed; the five-operation model test did not execute.
+- The FreeCAD-side Python provider, the shared Windows assistant client and the independent model-only smoke script now request `reasoning_effort: none` from the pinned llama.cpp server for strict JSON-schema output. They report finish reason and token counts on an empty final response, without converting internal reasoning into CAD commands. Mocked provider/source-contract tests pass. The actual model-only inference smoke is still pending.
+- The standalone Windows assistant build passed after the shared-client change: run [49507105625](https://github.com/28royalpapi/Next3D/actions/runs/49507105625), artifact 16862052951.
+- The three-platform selector GUI smoke test is now manual-only. It will not launch Linux/Windows/macOS GUI automation on normal pushes.
+- The native application build workflow now skips pull-request events. Full native CAD builds can only be started through manual workflow dispatch or an explicit `[run-native-build]` push on `nextai-deep-training`. Previously queued pull-request native builds were cancelled.
+- The packaging workflow now downloads the already-produced 639.8 MB compact model candidate (run 49506856913, artifact 16862742572), rather than the older 2.83 GB training-containing archive. The new stage run is [49508291615](https://github.com/28royalpapi/Next3D/actions/runs/49508291615); its model-only upload was still running at the end of this checkpoint.
+
+These changes reduce unnecessary full CAD builds and GUI automation during NextAI-only development. They do not certify all four native applications or prove that the empty-response inference issue is fixed.
