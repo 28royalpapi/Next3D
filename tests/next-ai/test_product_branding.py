@@ -43,7 +43,7 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("dimensionStatus != \"proposed\"", control)
         self.assertIn("@enum = new[] { " + '"proposed", "measured"' + " }", control)
         self.assertIn("rooms.GetArrayLength() is < 1 or > 100", control)
-        self.assertIn("The proposed plan must contain between 1 and 40 rooms", control)
+        self.assertIn("The proposed plan must contain between 1 and 100 rooms", control)
         self.assertIn("roomNames.SetEquals(requiredNames)", control)
         self.assertIn("shared_designer_system_prompt", smoke)
         self.assertIn("HostOperationProfile", control)
