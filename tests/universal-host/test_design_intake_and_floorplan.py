@@ -228,10 +228,6 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
         brief["floor_layout_mode"] = "room_by_room"
-        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
-        brief["level_vertical_dimensions"] = [
-            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
-        ]
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
@@ -247,6 +243,9 @@ class DesignIntakeTests(unittest.TestCase):
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "roof_type": "gable",
             "floor_layout_mode": "room_by_room",
+            "level_vertical_dimensions": [
+                {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
+            ],
         }
         q = next_required_question(brief)
         self.assertEqual(q["field"], "services_requested")
@@ -416,6 +415,10 @@ class FloorPlanContractTests(unittest.TestCase):
         brief["grid_room_allocations"] = [
             {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
             {"room_id": "bedroom-1", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+        ]
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["level_vertical_dimensions"] = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
         ]
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
