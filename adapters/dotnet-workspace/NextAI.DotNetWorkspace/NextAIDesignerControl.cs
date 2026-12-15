@@ -599,8 +599,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         string buildingForm = GetText("building_form").ToLowerInvariant();
         bool multipleUnits =
-            (TryGetBriefInt("residential_unit_count", out int unitCount) && unitCount > 1) ||
-            (TryGetBriefInt("commercial_office_count", out int officeCount) && officeCount > 1);
+            (TryGetBriefInt("residential_unit_count", out int circulationUnitCount) && circulationUnitCount > 1) ||
+            (TryGetBriefInt("commercial_office_count", out int circulationOfficeCount) && circulationOfficeCount > 1);
         bool needsVerticalCirculationBrief =
             storeyCount > 1 || multipleUnits ||
             buildingForm.Contains("apartment", StringComparison.OrdinalIgnoreCase) ||
