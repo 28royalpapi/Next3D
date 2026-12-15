@@ -101,7 +101,7 @@ def main() -> int:
     env["QT_QPA_PLATFORM"] = "offscreen"
     env["NEXT3D_HOME"] = str(ROOT)
     env["NEXT3D_NEXTCAD_AI_MODULE_PATH"] = str(
-        ROOT / "upstream" / "FreeCAD" / "src" / "Mod" / "NextAI"
+        ROOT / "adapters" / "nextcad-ai" / "NextAI"
     )
     env["NEXT3D_NEXTCAD_AI_OPERATIONS_REPORT"] = str(output)
 
