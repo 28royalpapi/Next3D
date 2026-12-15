@@ -30,6 +30,7 @@ def create_upper_floor_seed(
     remove_room_ids: list[str] | None = None,
     add_rooms: list[Mapping[str, Any]] | None = None,
     upper_floor_envelope: Mapping[str, Any] | None = None,
+    upper_floor_voids: list[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Duplicate an approved plan while reserving the same stairwell opening.
 
@@ -117,6 +118,69 @@ def create_upper_floor_seed(
                 "The upper-floor envelope must contain the aligned staircase opening; adjust the stair location or upper-floor footprint."
             )
 
+    # Upper-floor voids represent areas without a first-floor slab, for
+    # example a double-height living room or gallery overlooking the ground
+    # floor. They are not rooms and must not overlap upper-floor rooms or the
+    # continuing stair opening.
+    voids: list[dict[str, Any]] = []
+    for index, source in enumerate(upper_floor_voids or []):
+        item = deepcopy(dict(source))
+        void_id = str(item.get("id", "")).strip()
+        void_name = str(item.get("name", "Open to below")).strip()
+        rect = item.get("rect")
+        if not void_id or any(existing["id"] == void_id for existing in voids):
+            raise MultiStoreyWorkflowError(f"Upper-floor void {index + 1} needs a unique non-empty ID.")
+        if not isinstance(rect, Mapping):
+            raise MultiStoreyWorkflowError(f"Upper-floor void '{void_id}' requires a millimetre rectangle.")
+        try:
+            void_rect = {
+                "x_mm": float(rect["x_mm"]),
+                "y_mm": float(rect["y_mm"]),
+                "width_mm": float(rect["width_mm"]),
+                "depth_mm": float(rect["depth_mm"]),
+            }
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MultiStoreyWorkflowError(f"Upper-floor void '{void_id}' has invalid rectangle dimensions.") from exc
+        if any(value != value or value in (float("inf"), float("-inf")) for value in void_rect.values()):
+            raise MultiStoreyWorkflowError(f"Upper-floor void '{void_id}' dimensions must be finite.")
+        if void_rect["x_mm"] < 0 or void_rect["y_mm"] < 0 or void_rect["width_mm"] <= 0 or void_rect["depth_mm"] <= 0:
+            raise MultiStoreyWorkflowError(f"Upper-floor void '{void_id}' must have positive dimensions inside the envelope.")
+        if (void_rect["x_mm"] + void_rect["width_mm"] > envelope["width_mm"] + 1e-6 or
+                void_rect["y_mm"] + void_rect["depth_mm"] > envelope["depth_mm"] + 1e-6):
+            raise MultiStoreyWorkflowError(f"Upper-floor void '{void_id}' falls outside the upper-floor envelope.")
+        def overlaps_rect(other: Mapping[str, Any]) -> bool:
+            overlap_x = min(
+                void_rect["x_mm"] + void_rect["width_mm"],
+                float(other["x_mm"]) + float(other["width_mm"]),
+            ) - max(void_rect["x_mm"], float(other["x_mm"]))
+            overlap_y = min(
+                void_rect["y_mm"] + void_rect["depth_mm"],
+                float(other["y_mm"]) + float(other["depth_mm"]),
+            ) - max(void_rect["y_mm"], float(other["y_mm"]))
+            return overlap_x > 1e-6 and overlap_y > 1e-6
+        if overlaps_rect(stair_rect):
+            raise MultiStoreyWorkflowError(
+                f"Upper-floor void '{void_id}' overlaps the staircase opening; model it as the stair circulation opening, not a second void."
+            )
+        for room in rooms:
+            if overlaps_rect(room["rect"]):
+                raise MultiStoreyWorkflowError(
+                    f"Upper-floor void '{void_id}' overlaps room '{room['name']}'."
+                )
+        for previous in voids:
+            if overlaps_rect(previous["rect"]):
+                raise MultiStoreyWorkflowError(
+                    f"Upper-floor void '{void_id}' overlaps another open-to-below area '{previous['name']}'."
+                )
+        voids.append({
+            "id": void_id,
+            "name": void_name or "Open to below",
+            "rect": void_rect,
+            "kind": "open_to_below",
+            "dimension_status": "proposed",
+            "source": "upper_floor_void_schedule",
+        })
+
     candidate = {
         "schema_version": base["schema_version"],
         "units": "mm",
@@ -128,6 +192,7 @@ def create_upper_floor_seed(
         "wall_thickness_mm": base["wall_thickness_mm"],
         "rooms": rooms,
         "openings": deepcopy(base.get("openings", [])),
+        "voids": voids,
         "circulation": {
             "type": "staircase",
             "source_room_id": stair["id"],
@@ -160,5 +225,6 @@ def create_upper_floor_seed(
         "dimension_status": candidate["dimension_status"],
         "storey_name": upper_floor_name,
         "storey_id": str(upper_floor_id),
+        "voids": voids,
     })
     return validated
