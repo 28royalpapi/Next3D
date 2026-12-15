@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
-    [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021"),
+    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
+    [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
     [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime,
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
@@ -16,16 +16,25 @@ if ($env:OS -ne "Windows_NT") { throw "NextAI Autodesk add-ins must be built on 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $packager = Join-Path $repoRoot "scripts/package_nextai_autodesk_addins.py"
 $autoProject = Join-Path $repoRoot "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj"
+$autoLegacyProject = Join-Path $repoRoot "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj"
 $revitProject = Join-Path $repoRoot "adapters/revit/NextAI.Revit/NextAI.Revit.csproj"
+$revitLegacyProject = Join-Path $repoRoot "adapters/revit-legacy/NextAI.Revit.Legacy.csproj"
 $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirectory))
 $script:built = 0
 
 function Get-AutoCADRuntime([string]$year) {
-    if ([int]$year -le 2024 -and [int]$year -ge 2021) { return "net48" }
-    if ([int]$year -lt 2021) {
-        throw "AutoCAD $year uses an older .NET Framework generation and needs a separate legacy adapter; the current shared WPF adapter starts at AutoCAD 2021."
-    }
     switch ($year) {
+        "2014" { return "net40" }
+        "2015" { return "net45" }
+        "2016" { return "net45" }
+        "2017" { return "net46" }
+        "2018" { return "net46" }
+        "2019" { return "net47" }
+        "2020" { return "net47" }
+        "2021" { return "net48" }
+        "2022" { return "net48" }
+        "2023" { return "net48" }
+        "2024" { return "net48" }
         "2025" {
             if (-not $AutoCAD2025Runtime) {
                 throw "AutoCAD 2025 needs its update level: set -AutoCAD2025Runtime net8 (before Update 1.4) or net10 (Update 1.4+)."
@@ -43,8 +52,18 @@ function Get-AutoCADRuntime([string]$year) {
     }
 }
 function Get-RevitRuntime([string]$year) {
-    if ([int]$year -ge 2021 -and [int]$year -le 2024) { return "net48" }
     switch ($year) {
+        "2014" { return "net40" }
+        "2015" { return "net45" }
+        "2016" { return "net45" }
+        "2017" { return "net452" }
+        "2018" { return "net452" }
+        "2019" { return "net47" }
+        "2020" { return "net472" }
+        "2021" { return "net48" }
+        "2022" { return "net48" }
+        "2023" { return "net48" }
+        "2024" { return "net48" }
         "2025" {
             if (-not $Revit2025Runtime) {
                 throw "Revit 2025 needs its update level: set -Revit2025Runtime net8 (before 2025.5) or net10 (2025.5+)."
@@ -77,20 +96,35 @@ function Invoke-NextAIBuild([string]$hostName, [string]$year, [string]$runtime, 
         }
     }
 
+    $legacy = [int]$year -lt 2021
+    if ($legacy) {
+        $project = if ($hostName -eq "AutoCAD") { $autoLegacyProject } else { $revitLegacyProject }
+        if (-not (Test-Path $project)) { throw "Legacy $hostName $year project is missing: $project" }
+    } else {
+        $project = if ($hostName -eq "AutoCAD") { $autoProject } else { $revitProject }
+    }
+
     $buildOut = Join-Path $repoRoot "build/nextai-autodesk/$hostName/$year/$runtime"
     New-Item -ItemType Directory -Force -Path $buildOut | Out-Null
     $propertyName = if ($hostName -eq "AutoCAD") { "AutoCAD" } else { "Revit" }
     $args = @(
         "build", $project, "--configuration", "Release", "--output", $buildOut,
-        "-p:$($propertyName)Year=$year",
-        "-p:$($propertyName)Runtime=$runtime",
-        "-p:$($propertyName)InstallDir=$installDir"
+        "-p:InstallDir=$installDir"
     )
-    Write-Host "Building $hostName $year ($runtime) against $installDir"
+    if ($legacy) {
+        $args += "-p:LegacyTargetFramework=$runtime"
+    } else {
+        $args += @("-p:$($propertyName)Year=$year", "-p:$($propertyName)Runtime=$runtime")
+    }
+    Write-Host "Building $hostName $year ($runtime) using $(if ($legacy) { 'legacy connector' } else { 'current connector' }) against $installDir"
     & dotnet @args
     if ($LASTEXITCODE -ne 0) { throw "$hostName $year ($runtime) add-in build failed with exit code $LASTEXITCODE." }
 
-    $assemblyName = if ($hostName -eq "AutoCAD") { "NextAI.AutoCAD.dll" } else { "NextAI.Revit.dll" }
+    if ($hostName -eq "AutoCAD") {
+        $assemblyName = if ($legacy) { "NextAI.AutoCAD.Legacy.dll" } else { "NextAI.AutoCAD.dll" }
+    } else {
+        $assemblyName = if ($legacy) { "NextAI.Revit.Legacy.dll" } else { "NextAI.Revit.dll" }
+    }
     $assembly = Join-Path $buildOut $assemblyName
     if (-not (Test-Path $assembly)) { throw "Build output is missing $assembly" }
     $packageArgs = @(
