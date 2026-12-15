@@ -55,7 +55,7 @@ function Get-RevitRuntime([string]$year) {
     switch ($year) {
         "2014" { return "net40" }
         "2015" { return "net45" }
-        "2016" { return "net45" }
+        "2016" { return "net452" }
         "2017" { return "net452" }
         "2018" { return "net452" }
         "2019" { return "net47" }
