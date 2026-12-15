@@ -24,6 +24,11 @@ sys.path.insert(0, str(module_root))
 
 from next_ai import freecad_tools, provider, tool_registry
 from next_ai.ui import SYSTEM_PROMPT, _parse_response
+system_prompt = SYSTEM_PROMPT.replace(
+    '{"message":"Concise explanation or clarification","plan":[{"tool":"create_draft_line_by_length","args":{"length":500}}]}',
+    '{"message":"Concise explanation or clarification","plan":[]}',
+    1,
+)
 
 MODEL_ALIAS = "next3d-nextai"
 TOLERANCE_MM = 1.0
@@ -152,7 +157,7 @@ def model_plan(scenario):
         + "\n\nUser request:\n" + query
     )
     raw = provider.chat([
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_text},
     ])
     return _parse_response(raw), matching
