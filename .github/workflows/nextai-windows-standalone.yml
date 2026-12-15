@@ -20,6 +20,7 @@ on:
       - "tests/universal-host/**"
       - "tests/next-ai/test_product_branding.py"
       - "scripts/install_nextai_runtime.py"
+      - "scripts/apply-nextbim-assistant-workspace.py"
       - "scripts/run_nextcad_ai_operation_acceptance.py"
       - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
       - ".github/workflows/nextai-windows-standalone.yml"
