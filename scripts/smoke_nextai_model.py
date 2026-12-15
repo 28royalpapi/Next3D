@@ -107,7 +107,7 @@ def acceptance_system_prompt() -> str:
     prompt = assignment(NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
     # The instructions may explain when an empty plan is correct. Only a
     # literal JSON empty-plan example would prime the model to omit operations.
-    if re.search(r'["\\']plan["\\']\\s*:\\s*\\[\\s*\\]', prompt):
+    if re.search(r"""["']plan["']\s*:\s*\[\s*\]""", prompt):
         raise RuntimeError("The live prompt contains a literal empty-plan JSON example.")
     prompt += (
         "\\n\\nIndependent acceptance clarification rules:\\n"

@@ -60,7 +60,7 @@ class NextAI6000StepHandoffTests(unittest.TestCase):
     def test_live_operator_prompt_is_not_mistaken_for_an_empty_plan_example(self):
         prompt = acceptance_system_prompt()
         self.assertIn("plan: []", prompt)
-        self.assertIsNone(re.search(r'["\\']plan["\\']\\s*:\\s*\\[\\s*\\]', prompt))
+        self.assertIsNone(re.search(r"""["']plan["']\s*:\s*\[\s*\]""", prompt))
 
     def test_bedroom_benchmark_uses_only_the_two_native_tools_it_measures(self):
         macro = (ROOT / "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro").read_text(encoding="utf-8")
