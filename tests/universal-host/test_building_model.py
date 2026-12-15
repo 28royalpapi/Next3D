@@ -74,6 +74,22 @@ class BuildingModelTests(unittest.TestCase):
         self.assertEqual(elevations["elevation_views"][0]["width_mm"], 12000)
         self.assertEqual(elevations["elevation_views"][2]["width_mm"], 18000)
         self.assertEqual(elevations["elevation_views"][0]["level_datums"][1]["elevation_mm"], 3200)
+        self.assertEqual(
+            elevations["elevation_views"][0]["outline_mm"],
+            [[0.0, 0.0], [12000.0, 0.0], [12000.0, 6200.0],
+             [6000.0, 8600.0], [0.0, 6200.0], [0.0, 0.0]],
+        )
+        self.assertEqual(
+            elevations["elevation_views"][2]["outline_mm"],
+            [[0.0, 0.0], [18000.0, 0.0], [18000.0, 8600.0],
+             [0.0, 8600.0], [0.0, 0.0]],
+        )
+
+    def test_rejects_unsupported_roof_profile_in_elevation_generation(self):
+        model = sample_model()
+        model["roof"] = {"type": "hip", "height_mm": 1800}
+        with self.assertRaisesRegex(BuildingModelError, "geometry.*not implemented"):
+            derive_massing_elevations(model)
 
     def test_rejects_a_missing_stair_or_lift_between_levels(self):
         model = sample_model()
