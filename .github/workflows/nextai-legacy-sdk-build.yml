@@ -24,6 +24,12 @@ jobs:
       matrix:
         include:
           - host: AutoCAD
+            year: "2014"
+            framework: net40
+            project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
+            package_id: AutoCAD.NET
+            package_version: "20.0.0"
+          - host: AutoCAD
             year: "2015"
             framework: net45
             project: adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj
