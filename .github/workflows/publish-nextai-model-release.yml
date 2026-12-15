@@ -30,7 +30,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Model-6000-Step-Q4-K-M-Q8-0
-          run-id: 49508291615
+          run-id: 49547389110
           github-token: ${{ github.token }}
           path: release-model
 
@@ -38,9 +38,17 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Standalone-Windows
-          run-id: 49515256920
+          run-id: 49549338395
           github-token: ${{ github.token }}
           path: release-windows
+
+      - name: Download the one-click NextAI Windows setup executable
+        uses: actions/download-artifact@v4
+        with:
+          name: NextAI-Setup-Windows
+          run-id: 49549338395
+          github-token: ${{ github.token }}
+          path: release-setup
 
       - name: Verify model files, hashes, sizes and training-data exclusion
         run: |
@@ -185,6 +193,33 @@ jobs:
           print(f"NEXTAI_WINDOWS_ARCHIVE_SHA256={checksum}")
           PY
 
+      - name: Verify and checksum the one-click Windows setup executable
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import shutil
+
+          candidates = list(Path("release-setup").rglob("NextAI-Setup-Windows.exe"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one NextAI-Setup-Windows.exe, found {len(candidates)}")
+          source = candidates[0]
+          if source.stat().st_size < 100_000_000:
+              raise SystemExit("The one-click Windows setup executable is unexpectedly small; the local model may be missing.")
+          target = Path("NextAI-Setup-Windows.exe")
+          shutil.copy2(source, target)
+          digest = hashlib.sha256()
+          with target.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          checksum = digest.hexdigest()
+          Path(str(target) + ".sha256").write_text(
+              f"{checksum}  {target.name}\\n", encoding="utf-8"
+          )
+          print(f"NEXTAI_WINDOWS_SETUP_BYTES={target.stat().st_size}")
+          print(f"NEXTAI_WINDOWS_SETUP_SHA256={checksum}")
+          PY
+
       - name: Publish durable pre-release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -212,7 +247,7 @@ jobs:
           TAG="$RELEASE_TAG"
           ASSET="NextAI-Model-6000-Step-Q4_K_M-Q8_0.zip"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" "NextAI-Setup-Windows.exe" "NextAI-Setup-Windows.exe.sha256" --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" \
               --repo "$GITHUB_REPOSITORY" \
