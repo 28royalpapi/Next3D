@@ -868,16 +868,29 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             circulation.ValueKind == JsonValueKind.Object &&
             circulation.TryGetProperty("stairs", out JsonElement hasStairs) &&
             hasStairs.ValueKind == JsonValueKind.True;
-        if (storeyCount > 1 && !HasValidVerticalCirculation())
-            return "A building with more than one storey needs a real vertical route. Please confirm a staircase, a lift or both.";
+        if (storeyCount > 1 && !stairsRequested)
+            return "A multi-storey architectural building must include a staircase connecting its levels. A lift can be added as well, but it does not replace the staircase.";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
              stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
-            return "What staircase form do you prefer: straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral?";
+            return "Choose a staircase form: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral.";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_location", out JsonElement stairLocation) ||
              stairLocation.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairLocation.GetString())))
             return "Where should the staircase be located in the floor plan? For example, centrally, along one side or near the entrance.";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("stair_preference", out JsonElement stairPreference) ||
+             stairPreference.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairPreference.GetString())))
+            return "After comparing the proposed footprints and landings, choose straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral. Dog-leg and open-well half-turn are separate alternatives.";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("stair_width_mm", out JsonElement stairWidth) ||
+             !stairWidth.TryGetDouble(out double clearStairWidth) || clearStairWidth < 800 || clearStairWidth > 3000))
+            return "What clear staircase width do you require in millimetres? Give a value from 800 to 3,000 mm, or ask me to propose a value for your jurisdiction.";
+        if (stairsRequested &&
+            (!HasValue("floor_to_floor_height_mm") ||
+             !_brief["floor_to_floor_height_mm"].TryGetDouble(out double storeyHeight) ||
+             storeyHeight < 2000 || storeyHeight > 8000))
+            return "What is the floor-to-floor height in millimetres? I need it to compare riser count, landing layout and staircase footprint.";
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
