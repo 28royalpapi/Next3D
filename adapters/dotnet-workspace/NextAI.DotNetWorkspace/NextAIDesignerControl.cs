@@ -41,12 +41,12 @@ Collect building_type, building_form and storeys first.
 For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
 Ask whether dimensions are scaled or schematic. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
-For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its shape (straight, L, U, spiral or other) and preferred location. Do not claim that a staircase connects floors unless the native building model has created its geometry and opening through the floor above.
-Collect roof_type and services_requested (architectural, structural, electrical, mechanical, plumbing). If structural or building-services design is requested, collect the country/state/code jurisdiction before any code-sensitive calculations. Never claim compliance with a code that is not identified and validated.
-Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space, up to 40 distinct room zones. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
+For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Do not claim the stair connects floors until the native building model has created the stair geometry and aligned slab opening.
+Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
+Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space, up to 100 distinct room zones. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
 Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
-This shared floor-plan adapter currently creates only the native architectural room/wall proposal it explicitly supports. It does not yet create complete multi-storey buildings, stairs and floor openings, roof geometry, elevations/sections, or coordinated structural, electrical, mechanical and plumbing models. If the user requests any of those, preserve the requirement in brief_updates and explain the capability boundary. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
+The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
 Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
 Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
@@ -369,7 +369,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         int requestedRoomCount = 1;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
             currentRoomProgram.ValueKind == JsonValueKind.Array &&
-            currentRoomProgram.GetArrayLength() is >= 1 and <= 40)
+            currentRoomProgram.GetArrayLength() is >= 1 and <= 100)
             requestedRoomCount = currentRoomProgram.GetArrayLength();
 
         object xCoordinateSchema = new { type = "number", minimum = 0 };
@@ -621,7 +621,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             buildingForm.IndexOf("block", StringComparison.OrdinalIgnoreCase) >= 0 ||
             buildingForm.IndexOf("duplex", StringComparison.OrdinalIgnoreCase) >= 0;
         if (needsVerticalCirculationBrief && !HasVerticalCirculationAnswer())
-            return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?";
+            return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?";
 
         bool stairsRequested = _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
             circulation.ValueKind == JsonValueKind.Object &&
@@ -632,7 +632,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
              stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
-            return "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?";
+            return "What staircase form do you prefer: straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral?";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_location", out JsonElement stairLocation) ||
              stairLocation.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairLocation.GetString())))
@@ -641,9 +641,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
         if (!HasNonEmptyArray("services_requested"))
-            return "Which drawing packages should follow the layout: architectural only, or also structural, electrical, mechanical and plumbing? You can request any combination.";
+            return "Which drawing packages should follow the layout: architectural only, or also electrical, mechanical and plumbing? You can request any combination.";
         if (RequestsEngineeringServices() && !HasText("jurisdiction"))
-            return "Which country/state and building-code jurisdiction should govern the structural and building-services design?";
+            return "Which country/state and building-code jurisdiction should govern the electrical, mechanical and plumbing design?";
 
         return null;
     }
@@ -917,8 +917,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "This first shared AutoCAD/Revit floor-plan slice does not yet place native hosted doors/windows. " +
                 "No changes were made; ask NextAI for a walls-and-rooms proposal or wait for the openings capability.");
         JsonElement rooms = plan.GetProperty("rooms");
-        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 40)
-            throw new InvalidOperationException("The proposed plan must contain between 1 and 40 rooms.");
+        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 100)
+            throw new InvalidOperationException("The proposed plan must contain between 1 and 100 rooms.");
         if (_brief.TryGetValue("room_program", out JsonElement confirmedRoomProgram) &&
             confirmedRoomProgram.ValueKind == JsonValueKind.Array &&
             rooms.GetArrayLength() != confirmedRoomProgram.GetArrayLength())
