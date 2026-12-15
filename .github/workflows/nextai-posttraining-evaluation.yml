@@ -269,6 +269,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Enforce actual model inference acceptance
+        if: always() && steps.model_diagnostic.outcome != 'success'
+        shell: pwsh
+        run: |
+          Write-Error "NextAI runtime packaged, but the local-model inference diagnostic failed. Review nextai-model-smoke.json in the uploaded report artifact."
+
   # Live FreeCAD GUI/model execution is deliberately disabled for this delivery cycle.
   # Re-enable only after the model/tool contract is repaired and a separate test is approved.
   freecad-bedroom:
