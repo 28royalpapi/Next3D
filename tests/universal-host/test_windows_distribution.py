@@ -155,7 +155,7 @@ class LegacyNativeConnectorSourceTests(unittest.TestCase):
         self.assertIn("RegisterDockablePane", source)
         self.assertIn("application.Idling += ShowOnFirstIdle", source)
         self.assertIn("GetDockablePane(new DockablePaneId(PaneGuid)).Show()", source)
-        self.assertIn("ExternalEvent.Raise()", source)
+        self.assertIn("_externalEvent.Raise()", source)
         self.assertIn("Wall.Create(doc, axis", source)
         self.assertIn("tx.Commit()", source)
         self.assertIn("Approve & Create", source)
