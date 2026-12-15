@@ -106,7 +106,7 @@
       "minArea": 22,
       "targetArea": 42,
       "minWidth": 4,
-      "minHeight": 8,
+      "minHeight": 7.5,
       "maxWidth": 7,
       "maxHeight": 12,
       "mustTouchExterior": false,
