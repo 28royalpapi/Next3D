@@ -27,16 +27,15 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
         self.assertIn('#[serde(rename = "BIMCraftPublisher")]', source)
         self.assertIn('#[serde(rename = "Next BIMPublisher")]', source)
 
-    def test_next_ai_branding_does_not_force_the_assistant_open(self):
+    def test_next_ai_uses_the_native_assistant_and_opens_it_on_startup(self):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
 
         self.assertIn('Palette::Assistant => msg!("Next AI")', source)
         self.assertIn('if name == "Assistant"', source)
-        self.assertNotIn("right: vec!", source)
-        self.assertNotIn("Target::Side", source)
+        self.assertIn("d.show(Palette::Assistant, true);", source)
+        self.assertIn("d.activate(Palette::Assistant);", source)
 
-        # The original on-demand Assistant palette is the Next AI workspace.
-        # Do not add a second always-open egui side panel that changes model layout.
+        # The native Assistant is re-used; no duplicate placeholder panel.
         native_patch = (ROOT / "patches" / "nextbim.patch").read_text(encoding="utf-8")
         self.assertNotIn("Panel::right", native_patch)
         self.assertNotIn("egui::Panel::right", native_patch)
