@@ -18,7 +18,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\Install-NextAI-Connectors.ps1
 ```
 
-The installer detects AutoCAD and Revit versions from 2014 through 2027 and builds the matching native add-in against that exact installation's API DLLs. AutoCAD/Revit 2014–2020 use separate .NET Framework legacy projects; 2021–2027 use the current projects. Autodesk API DLLs are proprietary, so they are not bundled by NextAI. For 2025/2026, supply the correct runtime for the installed update level, e.g. `-AutoCAD2025Runtime net8` or `-Revit2026Runtime net10`.
+The installer detects AutoCAD and Revit versions from 2014 through 2027 and builds the matching native add-in against that exact installation's API DLLs. AutoCAD/Revit 2014–2020 use separate .NET Framework legacy projects; 2021–2027 use the current projects. Autodesk API DLLs are proprietary, so they are not bundled by NextAI. For 2025/2026, the installer reads the installed application build metadata and selects the matching .NET 8 or .NET 10 add-in target automatically. Explicit runtime parameters remain available for custom/portable installations.
 
 BIMCraft must already be installed and open with its MCP bridge enabled. Its existing Assistant palette is branded Next AI and is patched to open as the active tab beside Project Browser. Put `bimcraft-cli.exe` on PATH or set `BIMCRAFT_CLI` to its full path.
 
