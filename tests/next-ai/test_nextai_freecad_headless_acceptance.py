@@ -49,6 +49,7 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         )
         self.assertIn("QT_QPA_PLATFORM", runner)
         self.assertIn("validate_freecadcmd_executable", runner)
+        self.assertIn('ROOT / "adapters" / "nextcad-ai" / "NextAI"', runner)
 
 
 if __name__ == "__main__":
