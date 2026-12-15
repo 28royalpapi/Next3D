@@ -2,11 +2,11 @@
 
 BIMCraft is the application previously branded NextBIM. It is a Rust application with its own BIM document model, command engine and GUI. It is one of the four initial NextAI Windows hosts alongside AutoCAD, Revit and standalone FreeCAD.
 
-**Do not build a second BIMCraft assistant panel.** Reuse BIMCraft's existing native Assistant palette, brand it as Next AI, and connect it to the same local NextAI model used by the other hosts.
+**Do not build a second BIMCraft assistant panel.** Reuse BIMCraft's existing native Assistant palette, brand it as NextAI, and connect it to the same local NextAI model used by the other hosts.
 
 ## Native application integration
 
-Next AI must use BIMCraft's existing command loop:
+NextAI must use BIMCraft's existing command loop:
 
 - inspect the open model with inspect_model;
 - discover available operations and their current argument descriptions with list_commands;
@@ -29,7 +29,7 @@ The existing scripts/apply-source-patches.sh runs this migration after applying 
 
 ## Residential floor-plan behaviour
 
-The built-in Next AI Assistant should interview the user before calling any write command. Carry confirmed answers forward and ask only one missing question at a time. Establish building type/form, storeys, bedrooms/master-bedroom count, bathroom and ensuite split, living spaces, special rooms, footprint/site dimensions, road access and whether the output is scaled or schematic.
+The built-in NextAI Assistant should interview the user before calling any write command. Carry confirmed answers forward and ask only one missing question at a time. Establish building type/form, storeys, bedrooms/master-bedroom count, bathroom and ensuite split, living spaces, special rooms, footprint/site dimensions, road access and whether the output is scaled or schematic.
 
 Once the layout is approved:
 
@@ -47,7 +47,7 @@ BIMCraft may already expose native Doors, Windows, Rooms and Floors through its 
 The NextAI first-release host matrix is Windows only. Build and acceptance-test the pinned BIMCraft version on Windows, including:
 
 - local model ready/unavailable and no remote fallback;
-- native Assistant panel is accessible and branded Next AI;
+- native Assistant panel is accessible and branded NextAI;
 - project inspection and exact command discovery;
 - approved wall/room/door/window/floor operations where advertised by the live command registry;
 - cancellation, failed-command rollback and single-turn undo;
