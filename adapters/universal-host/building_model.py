@@ -243,22 +243,52 @@ def derive_massing_elevations(spec: Mapping[str, Any]) -> dict[str, Any]:
         for level in model["levels"]
     ]
     views = []
+    roof_type = model["roof"]["type"]
+    roof_rise = model["roof"]["height_mm"]
+    if roof_type not in {"flat", "gable"}:
+        raise BuildingModelError(
+            f"Elevation geometry for roof type '{roof_type}' is not implemented. "
+            "Use a flat or gable roof, or add explicit roof geometry before deriving elevations."
+        )
+
     for name, span in (("front", width), ("rear", width), ("left", depth), ("right", depth)):
-        views.append({
-            "view": name,
-            "width_mm": span,
-            "height_mm": total_height,
-            "wall_top_elevation_mm": top_of_walls,
-            "roof_type": model["roof"]["type"],
-            "roof_rise_mm": model["roof"]["height_mm"],
-            "level_datums": datums,
-            "outline_mm": [
+        if roof_type == "gable" and name in {"front", "rear"}:
+            outline = [
+                [0.0, 0.0],
+                [span, 0.0],
+                [span, top_of_walls],
+                [span / 2.0, total_height],
+                [0.0, top_of_walls],
+                [0.0, 0.0],
+            ]
+        elif roof_type == "gable":
+            # The gable ridge runs along the building depth, so it is level
+            # across the left/right side elevations.
+            outline = [
                 [0.0, 0.0],
                 [span, 0.0],
                 [span, total_height],
                 [0.0, total_height],
                 [0.0, 0.0],
-            ],
+            ]
+        else:
+            # A flat roof may have a parapet/upstand when roof_height_mm > 0.
+            outline = [
+                [0.0, 0.0],
+                [span, 0.0],
+                [span, total_height],
+                [0.0, total_height],
+                [0.0, 0.0],
+            ]
+        views.append({
+            "view": name,
+            "width_mm": span,
+            "height_mm": total_height,
+            "wall_top_elevation_mm": top_of_walls,
+            "roof_type": roof_type,
+            "roof_rise_mm": roof_rise,
+            "level_datums": datums,
+            "outline_mm": outline,
             "scope": "massing envelope only; facade openings/details are not yet included",
         })
     return {
