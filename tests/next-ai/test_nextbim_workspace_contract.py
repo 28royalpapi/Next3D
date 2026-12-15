@@ -30,7 +30,7 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
     def test_next_ai_uses_the_native_assistant_and_opens_it_on_startup(self):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
 
-        self.assertIn('Palette::Assistant => msg!("Next AI")', source)
+        self.assertIn('Palette::Assistant => msg!("NextAI")', source)
         self.assertIn('if name == "Assistant"', source)
         self.assertIn("d.show(Palette::Assistant, true);", source)
         self.assertIn("d.activate(Palette::Assistant);", source)
