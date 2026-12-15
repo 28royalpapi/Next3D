@@ -46,6 +46,16 @@ replaceOnce(
 
 replaceOnce(
   placer,
+  `import type { LayoutIntent, RoomSpec } from '../intent/types.js';
+`,
+  `import { checkArchitecturalRules } from '../access/rules.js';
+import type { LayoutIntent, RoomSpec } from '../intent/types.js';
+`,
+  "ARCHITECTURAL_DOOR_RULE_IMPORT"
+);
+
+replaceOnce(
+  placer,
   `  /** Max candidates to evaluate per room */
   maxCandidatesPerRoom?: number;
 `,
@@ -71,6 +81,7 @@ replaceOnce(
   `  const { maxCandidatesPerRoom = 15, candidateOffset = 0 } = options;
 `,
   `  const { maxCandidatesPerRoom = 15, candidateOffset = 0, roomOrderOffset = 0 } = options;
+  const roomSpecs = new Map(intent.rooms.map(spec => [spec.id, spec]));
 `,
   "ROOM_ORDER_OFFSET_READ"
 );
@@ -158,16 +169,34 @@ replaceOnce(
       // Try preferred adjacency first, then attached owner, circulation, and
       // finally any connected room. A preference must not fragment the graph.
       const targetGroups = [
-        declaredTargets, ownerTargets, circulationTargets
+        declaredTargets, ownerTargets, circulationTargets, placedRooms
       ].filter(group => group.length > 0);
       const findConnected = (pool: Candidate[]) => {
         for (const targetGroup of targetGroups) {
-          const matches = pool.filter(candidate =>
-            targetGroup.some(target =>
-              rectsAdjacent(candidate.rect, target.rect) &&
-              sharedEdgeLength(candidate.rect, target.rect) >= 1.0
-            )
-          );
+          const matches = pool.filter(candidate => {
+            const proposedRoom: PlacedRoom = {
+              id: room.id,
+              rect: candidate.rect,
+              label: room.label || room.id,
+              type: room.type,
+            };
+            return targetGroup.some(target => {
+              if (!rectsAdjacent(candidate.rect, target.rect) ||
+                  sharedEdgeLength(candidate.rect, target.rect) < Number(intent.defaults.doorWidth ?? 0.9)) {
+                return false;
+              }
+              const targetSpec = roomSpecs.get(target.id);
+              if (room.type === 'bedroom') {
+                const targetIsCirculation = Boolean(targetSpec?.isCirculation) ||
+                  ['hall', 'corridor', 'foyer', 'stairwell'].includes(targetSpec?.type ?? target.type);
+                const targetIsOwnedEnsuiteOrCloset = Boolean(targetSpec &&
+                  ['bath', 'ensuite', 'closet'].includes(targetSpec.type) &&
+                  (targetSpec.adjacentTo ?? []).includes(room.id));
+                if (!targetIsCirculation && !targetIsOwnedEnsuiteOrCloset) return false;
+              }
+              return checkArchitecturalRules(proposedRoom, target, intent, roomSpecs) === null;
+            });
+          });
           if (matches.length > 0) return matches;
         }
         return [] as Candidate[];
@@ -186,7 +215,7 @@ replaceOnce(
         const failure = {
           roomId: room.id,
           reason: \`No physically connected placement for '\${room.id}'\`,
-          details: 'No candidate shares at least 1.0 m of wall with an already connected room or its required neighbour.',
+          details: 'no candidate has a door-width shared boundary with an already connected, architecturally permitted neighbour.',
         };
         failureReasons.push(failure);
         continue;
