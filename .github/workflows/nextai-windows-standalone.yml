@@ -10,9 +10,12 @@ on:
       - "adapters/autocad/**"
       - "adapters/revit/**"
       - "adapters/freecad/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
       - "adapters/bimcraft/**"
       - "tests/universal-host/**"
       - "scripts/install_nextai_runtime.py"
+      - "scripts/run_nextcad_ai_operation_acceptance.py"
+      - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
       - ".github/workflows/nextai-windows-standalone.yml"
   workflow_dispatch:
 
@@ -80,7 +83,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nextai-runtime-Windows
-          run-id: 49476397219
+          run-id: 49487668466
           github-token: ${{ github.token }}
           path: runtime-artifact
       - name: Assemble the standalone NextAI Windows folder
