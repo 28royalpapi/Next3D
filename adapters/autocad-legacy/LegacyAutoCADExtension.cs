@@ -205,7 +205,7 @@ namespace NextAI.AutoCAD.Legacy
                         ready = true;
                     }
                 }
-                catch (Exception ex) { error = ex.Message; }
+                catch (System.Exception ex) { error = ex.Message; }
 
                 BeginInvoke((MethodInvoker)delegate
                 {
@@ -340,7 +340,7 @@ namespace NextAI.AutoCAD.Legacy
                 _transcript.Text += Environment.NewLine + "Native operation committed. " + _label + ". Length: " +
                     _length.ToString("0.###", CultureInfo.InvariantCulture) + " mm.";
             }
-            catch (Exception ex)
+            catch (System.Exception ex)
             {
                 _status.Text = "Native operation failed · transaction rolled back";
                 _transcript.Text += Environment.NewLine + ex.Message;
