@@ -122,7 +122,8 @@ replaceOnce(
 
 replaceOnce(
   placer,
-  `      // Place best candidate
+  `      // Select a deterministic alternate candidate for this solver variant.
+      // All candidates still pass the same hard geometric checks and score ordering.
       const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
       const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
       const selected = candidates[selectedIndex];
