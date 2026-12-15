@@ -185,7 +185,9 @@ jobs:
         run: |
           if (!(Test-Path "dist/NextAI-Windows/NextAI.exe")) { throw "Standalone NextAI desktop app is missing." }
           if (!(Test-Path "dist/NextAI-Windows/Install-NextAI-Connectors.ps1")) { throw "Automatic connector installer is missing." }
-          & $env:NEXTAI_INNO_SETUP_COMPILER "/DSourceDir=dist/NextAI-Windows" "packaging/windows/nextai-setup.iss"
+          $sourceDir = (Resolve-Path "dist/NextAI-Windows").Path
+          $outputDir = (Resolve-Path "dist").Path
+          & $env:NEXTAI_INNO_SETUP_COMPILER "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "packaging/windows/nextai-setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "NextAI Windows setup compilation failed." }
           $setup = "dist/NextAI-Setup-Windows.exe"
           if (!(Test-Path $setup)) { throw "NextAI-Setup-Windows.exe was not created." }
