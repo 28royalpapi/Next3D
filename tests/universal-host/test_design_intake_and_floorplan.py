@@ -490,6 +490,10 @@ class FloorPlanContractTests(unittest.TestCase):
         brief["upper_floor_strategy"] = "independent_layout"
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
         brief["upper_floor_voids"] = []
+        brief["upper_floor_voids_confirmed"] = True
+        self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
+        brief["floor_to_ceiling_openings"] = []
+        brief["floor_to_ceiling_openings_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
 
