@@ -74,6 +74,18 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Build the standalone NextAI Windows assistant
         run: dotnet publish apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/NextAI-Windows
+      - name: Parse the customer-facing PowerShell installer and Autodesk builder
+        shell: pwsh
+        run: |
+          foreach ($path in @("scripts/Install-NextAI-Connectors.ps1", "scripts/build-nextai-windows-addins.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $path), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+            Write-Host "POWERSHELL_PARSE_PASS $path"
+          }
       - name: Verify desktop executable and four native-host UI choices
         shell: pwsh
         run: |
