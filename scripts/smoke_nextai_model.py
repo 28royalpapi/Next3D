@@ -247,6 +247,296 @@ def main() -> int:
             results["tests"][name] = {"passed": False, "error": f"{type(exc).__name__}: {exc}"}
             results["failures"].append(name)
 
+    def run_experiment(name: str, action) -> None:
+        try:
+            results["experiments"][name] = {"assessment": "REVIEW", **action()}
+        except Exception as exc:
+            results["experiments"][name] = {
+                "assessment": "NEEDS_WORK",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+
+    line_tools = [by_name["create_draft_line_by_length"]]
+
+    def test_missing_length() -> dict[str, Any]:
+        clarification = clarification_for_missing_required_input(
+            "Draw one straight horizontal line. I have not supplied its length.",
+            line_tools,
+        )
+        if clarification != "What length should the line be in millimetres?":
+            raise RuntimeError("The deterministic required-input gate did not ask for the missing line length.")
+        with_length = clarification_for_missing_required_input(
+            "Create one straight horizontal line 500 mm long, starting at the origin.",
+            line_tools,
+        )
+        if with_length is not None:
+            raise RuntimeError("The required-input gate incorrectly blocked a fully dimensioned line request.")
+        return {
+            "message": clarification,
+            "plan_steps": 0,
+            "implementation": "deterministic required-input gate before local model inference",
+        }
+
+    run_case("line_missing_length", test_missing_length)
+
+    def test_line_with_length() -> dict[str, Any]:
+        response = post_chat(
+            build_messages(
+                system_prompt,
+                line_tools,
+                "Create one straight horizontal line 500 mm long, starting at the origin.",
+            ),
+            min_plan_items=1,
+        )
+        plan = validate_plan(response["plan"], schema_map(line_tools), "line-with-length")
+        matching = [
+            step for step in plan
+            if step["tool"] == "create_draft_line_by_length"
+            and abs(float(step["args"].get("length", -1)) - 500.0) <= 0.5
+        ]
+        if not matching:
+            raise RuntimeError(
+                "No valid native 500 mm line operation was produced: "
+                + json.dumps(response, ensure_ascii=False)[:1800]
+            )
+        return {"message": response["message"], "plan": plan, "inference": response.get("_inference_metrics", {})}
+
+    run_case("line_with_length", test_line_with_length)
+
+    def test_part_box() -> dict[str, Any]:
+        tools = [by_name["create_part_box"]]
+        response = post_chat(build_messages(
+            system_prompt, tools,
+            "Create exactly one native editable Part box. Length 100 mm, width 200 mm, height 300 mm, origin [0, 0, 0], label Acceptance Box. Use only create_part_box."
+        ), min_plan_items=1)
+        plan = validate_plan(response["plan"], schema_map(tools), "part-box")
+        if len(plan) != 1:
+            raise RuntimeError("Expected exactly one Part box operation: " + json.dumps(response, ensure_ascii=False)[:2500])
+        values = plan[0]["args"]
+        for key, expected in (("length", 100), ("width", 200), ("height", 300)):
+            if abs(float(values.get(key, -1)) - expected) > 0.5:
+                raise RuntimeError(f"Part box {key} was not {expected} mm: " + json.dumps(response, ensure_ascii=False)[:2500])
+        return {"message": response["message"], "plan": plan}
+
+    run_case("part_box_100_200_300", test_part_box)
+
+    # Keep geometry and annotation as separate model turns. The first turn
+    # exposes only the native rectangle tool, so text cannot substitute for
+    # actual zones. The second turn sees the checked geometry and adds labels.
+    floor_geometry_tools = [by_name["create_draft_rectangle"]]
+    floor_zones = [
+        {"name": "Master Bedroom", "origin": [1000, 7000, 0], "length": 5500, "width": 5000},
+        {"name": "Master Ensuite", "origin": [7000, 7000, 0], "length": 3000, "width": 3500},
+        {"name": "Bedroom 2", "origin": [11000, 7000, 0], "length": 4000, "width": 4500},
+        {"name": "Bedroom 3", "origin": [1000, 14000, 0], "length": 5500, "width": 4500},
+        {"name": "Shared Bathroom", "origin": [7000, 14000, 0], "length": 3000, "width": 3000},
+        {"name": "Guest WC", "origin": [11000, 14000, 0], "length": 2500, "width": 2000},
+        {"name": "Sitting Room", "origin": [1000, 1000, 0], "length": 7000, "width": 5000},
+        {"name": "Family Lounge", "origin": [9000, 1000, 0], "length": 10000, "width": 5000},
+        {"name": "Dining Area", "origin": [1000, 20000, 0], "length": 5000, "width": 4000},
+        {"name": "Kitchen", "origin": [7000, 20000, 0], "length": 5500, "width": 4000},
+        {"name": "Pantry Store", "origin": [13500, 20000, 0], "length": 2500, "width": 2500},
+        {"name": "Laundry Service", "origin": [1000, 26000, 0], "length": 4500, "width": 2500},
+    ]
+    floor_room_names = [zone["name"] for zone in floor_zones]
+    floor_envelope = {"length_mm": 20000.0, "width_mm": 30000.0}
+    bungalow_geometry: list[dict[str, Any]] | None = None
+
+    def test_bungalow_geometry() -> dict[str, Any]:
+        # Ask the compact model for one bounded native operation at a time.
+        # This removes the 12-item working-memory burden that caused it to
+        # transpose the Family Lounge coordinates in the earlier batch response.
+        rectangles = []
+        plans = []
+        metrics = []
+        tool_schema = schema_map(floor_geometry_tools)
+        for index, zone in enumerate(floor_zones, start=1):
+            x, y, z = zone["origin"]
+            question = (
+                f"Create exactly ONE native FreeCAD Draft rectangle for room {index} of 12. "
+                "Return exactly one create_draft_rectangle operation and no other operation. "
+                "Copy these values exactly into its arguments: "
+                f'label="{zone["name"]}"; origin=[{x}, {y}, {z}]; '
+                f"length={zone['length']} mm; width={zone['width']} mm. "
+                "The origin is the lower-left XY corner in millimetres. "
+                "Do not calculate, infer, swap, round, resize or move any value. "
+                "Do not use any values from previous messages. Do not create text, walls, wires or labels as separate objects."
+            )
+            response = post_chat(
+                build_messages(system_prompt, floor_geometry_tools, question),
+                max_tokens=420,
+                timeout_seconds=900,
+                min_plan_items=1,
+                max_plan_items=1,
+            )
+            plan = validate_plan(
+                response["plan"], tool_schema, f"bungalow-geometry-{index:02d}"
+            )
+            if len(plan) != 1:
+                raise RuntimeError(
+                    f"Room {zone['name']} expected one rectangle; got {len(plan)}: "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            args = plan[0]["args"]
+            label = str(args.get("label", "")).strip()
+            length = float(args.get("length", 0))
+            width = float(args.get("width", 0))
+            origin = args.get("origin")
+            if label != zone["name"]:
+                raise RuntimeError(
+                    f"Room {zone['name']} returned label {label!r}; response="
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            if not isinstance(origin, list) or len(origin) < 2:
+                raise RuntimeError(
+                    f"Room {zone['name']} has no explicit XY origin; response="
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            actual_origin = [float(origin[0]), float(origin[1]), float(origin[2]) if len(origin) > 2 else 0.0]
+            expected_origin = [float(value) for value in zone["origin"]]
+            if (
+                abs(length - zone["length"]) > 0.5
+                or abs(width - zone["width"]) > 0.5
+                or any(abs(actual_origin[i] - expected_origin[i]) > 0.5 for i in range(3))
+            ):
+                raise RuntimeError(
+                    f"Room {zone['name']} schedule mismatch: "
+                    f"expected length={zone['length']}, width={zone['width']}, origin={expected_origin}; "
+                    f"actual length={length}, width={width}, origin={actual_origin}; "
+                    f"response={json.dumps(response, ensure_ascii=False)[:3000]}"
+                )
+            if (
+                actual_origin[0] < 0 or actual_origin[1] < 0
+                or actual_origin[0] + length > floor_envelope["length_mm"]
+                or actual_origin[1] + width > floor_envelope["width_mm"]
+            ):
+                raise RuntimeError(f"Zone {label} falls outside the 20,000 × 30,000 mm site.")
+            rectangles.append({
+                "name": label,
+                "x": actual_origin[0], "y": actual_origin[1],
+                "length": length, "width": width,
+                "center": [
+                    actual_origin[0] + length / 2.0,
+                    actual_origin[1] + width / 2.0,
+                    actual_origin[2],
+                ],
+            })
+            plans.extend(plan)
+            metrics.append(response.get("_inference_metrics", {}))
+
+        seen = [item["name"] for item in rectangles]
+        if len(seen) != 12 or set(seen) != set(floor_room_names):
+            raise RuntimeError("Model output did not cover each of the 12 requested room zones exactly once.")
+        for i, first in enumerate(rectangles):
+            for second in rectangles[i + 1:]:
+                overlap_x = min(first["x"] + first["length"], second["x"] + second["length"]) - max(first["x"], second["x"])
+                overlap_y = min(first["y"] + first["width"], second["y"] + second["width"]) - max(first["y"], second["y"])
+                if overlap_x > 1.0 and overlap_y > 1.0:
+                    raise RuntimeError(f"Zones overlap: {first['name']} and {second['name']}.")
+        return {
+            "message": "Generated one exact typed rectangle per approved room schedule row.",
+            "zone_count": len(rectangles),
+            "site_mm": floor_envelope,
+            "layout_contract_source": "explicit room-coordinate schedule; validates model-to-native-operation mapping, not autonomous layout design",
+            "overlap_check": "PASS",
+            "bounds_check": "PASS",
+            "plan": plans,
+            "zones": rectangles,
+            "inference": {"turn_count": len(metrics), "turns": metrics},
+            "generation_strategy": "12 isolated single-rectangle model turns to prevent cross-room value transposition",
+        }
+
+    def test_bungalow_room_labels() -> dict[str, Any]:
+        if bungalow_geometry is None:
+            raise RuntimeError("Room labels cannot be generated until the native rectangle geometry passes.")
+        zone_context = [
+            {"name": item["name"], "center_mm": item["center"]}
+            for item in bungalow_geometry
+        ]
+        plans = []
+        label_map = {}
+        metrics = []
+        tool = by_name["create_draft_text"]
+        allowed = schema_map([tool])
+        # One label per model turn avoids the compact model repeating a generic
+        # placeholder across a long 12-operation response.
+        for index, item in enumerate(zone_context, start=1):
+            x, y, z = item["center_mm"]
+            question = (
+                f"Create exactly ONE native FreeCAD Draft text annotation for room {index} of 12. "
+                "Return exactly one create_draft_text operation and no other operation. "
+                f'Copy text="{item["name"]}" exactly and position=[{x:g}, {y:g}, {z:g}] exactly. '
+                "Set height=250. Do not use a placeholder such as Room zone name, Room, Label or Text. "
+                "Do not rename, repeat, omit or add anything. No geometry or other tools."
+            )
+            response = post_chat(
+                build_messages(system_prompt, [tool], question),
+                max_tokens=420,
+                timeout_seconds=900,
+                min_plan_items=1,
+                max_plan_items=1,
+            )
+            plan = validate_plan(response["plan"], allowed, f"bungalow-room-label-{index:02d}")
+            if len(plan) != 1:
+                raise RuntimeError(
+                    f"Room {item['name']} expected one text operation; got {len(plan)}: "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            step = plan[0]
+            if step["tool"] != "create_draft_text":
+                raise RuntimeError("Room label response selected a non-text operation.")
+            args = step["args"]
+            label = str(args.get("text", "")).strip()
+            if label != item["name"] or label in label_map:
+                raise RuntimeError(
+                    f"Room {item['name']} returned unexpected or duplicate annotation {label!r}; "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            position = args.get("position")
+            if not isinstance(position, list) or len(position) < 2:
+                raise RuntimeError(f"Room annotation for {label} has no XY position.")
+            actual = [float(position[0]), float(position[1])]
+            target = [float(x), float(y)]
+            if abs(actual[0] - target[0]) > 5 or abs(actual[1] - target[1]) > 5:
+                raise RuntimeError(
+                    f"Room annotation for {label} is not at its rectangle centre: "
+                    f"expected {target}, got {actual}."
+                )
+            label_map[label] = actual
+            plans.extend(plan)
+            metrics.append(response.get("_inference_metrics", {}))
+        if set(label_map) != set(floor_room_names) or len(label_map) != 12:
+            raise RuntimeError("The annotation pass did not produce exactly one label for each of the 12 rooms.")
+        return {
+            "message": "Generated one exact model-produced native Draft text annotation per room.",
+            "label_count": len(label_map),
+            "room_label_coverage": floor_room_names,
+            "labels_at_rectangle_centres": "PASS",
+            "generation_strategy": "12 isolated one-label model turns",
+            "plan": plans,
+            "inference": {"turn_count": len(metrics), "turns": metrics},
+        }
+
+    try:
+        geometry_result = test_bungalow_geometry()
+        bungalow_geometry = geometry_result["zones"]
+        results["tests"]["three_bedroom_bungalow_geometry"] = {"passed": True, **geometry_result}
+    except Exception as exc:
+        results["tests"]["three_bedroom_bungalow_geometry"] = {
+            "passed": False, "error": f"{type(exc).__name__}: {exc}"
+        }
+        results["failures"].append("three_bedroom_bungalow_geometry")
+
+    try:
+        label_result = test_bungalow_room_labels()
+        results["tests"]["three_bedroom_bungalow_labels"] = {"passed": True, **label_result}
+    except Exception as exc:
+        results["tests"]["three_bedroom_bungalow_labels"] = {
+            "passed": False, "error": f"{type(exc).__name__}: {exc}"
+        }
+        results["failures"].append("three_bedroom_bungalow_labels")
+
+
     experiment_evidence: dict[str, Any] = {}
 
     def run_experiment(name: str, action) -> None:
