@@ -156,7 +156,7 @@ for (const file of cases) {
       variants: 24,
       repair: true,
       generateCorridor: true,
-      fillGaps: false,
+      fillGaps: true,
       inspect: true,
     });
     receipt.cases[name] = inspectSolution(name, intent, result);
