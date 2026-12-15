@@ -78,7 +78,7 @@ concurrency:
 
 jobs:
   source-preparation:
-    if: github.ref != 'refs/heads/nextai-deep-training' || github.event_name != 'push' || contains(github.event.head_commit.message, '[run-native-build]')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref != 'refs/heads/nextai-deep-training' || contains(github.event.head_commit.message, '[run-native-build]')))
     name: Verify pinned sources and Next AI patches
     runs-on: ubuntu-24.04
     steps:
@@ -113,7 +113,7 @@ jobs:
           python -m py_compile training/nextai/*.py apps/Next3DLauncher/main.py apps/Next3DLauncher/nextai_runtime.py scripts/windows_desktop_demo.py scripts/install_nextai_runtime.py scripts/fix-nextbim-local-provider-type.py
 
   nextcad:
-    if: github.ref != 'refs/heads/nextai-deep-training' || github.event_name != 'push' || contains(github.event.head_commit.message, '[run-native-build]')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref != 'refs/heads/nextai-deep-training' || contains(github.event.head_commit.message, '[run-native-build]')))
     name: NextCAD / ${{ matrix.os }}
     needs: source-preparation
     runs-on: ${{ matrix.runner }}
@@ -388,7 +388,7 @@ jobs:
           fi
 
   next-bim:
-    if: github.ref != 'refs/heads/nextai-deep-training' || github.event_name != 'push' || contains(github.event.head_commit.message, '[run-native-build]')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref != 'refs/heads/nextai-deep-training' || contains(github.event.head_commit.message, '[run-native-build]')))
     name: Next BIM / ${{ matrix.os }}
     needs: source-preparation
     runs-on: ${{ matrix.runner }}
