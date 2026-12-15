@@ -128,7 +128,6 @@ public sealed class BIMCraftMcpService : IDisposable
                 _lines.Add(line);
         }
         catch (InvalidOperationException) { }
-        catch (ObjectDisposedException) { }
         finally
         {
             try { _lines.Add(""); } catch { }
