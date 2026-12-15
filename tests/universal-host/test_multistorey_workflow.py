@@ -53,6 +53,56 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
         self.assertEqual(result["rooms"][0]["dimension_status"], "proposed")
         self.assertTrue(result["approval_required"])
 
+    def test_independent_upper_floor_uses_new_rooms_and_can_have_a_setback(self):
+        result = create_upper_floor_seed(
+            self.ground_plan(),
+            ground_floor_approved=True,
+            upper_floor_id="first-independent",
+            upper_floor_name="First Floor",
+            strategy="independent_layout",
+            upper_floor_envelope={"width_mm": 12000, "depth_mm": 14000},
+            add_rooms=[
+                {
+                    "id": "upper_lounge", "name": "Upper Family Lounge",
+                    "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 5000, "depth_mm": 4000},
+                },
+                {
+                    "id": "upper_master", "name": "Upper Master Bedroom",
+                    "rect": {"x_mm": 5000, "y_mm": 5000, "width_mm": 4000, "depth_mm": 4000},
+                },
+            ],
+        )
+        self.assertEqual(result["envelope"], {"width_mm": 12000.0, "depth_mm": 14000.0})
+        self.assertEqual([room["id"] for room in result["rooms"]], ["upper_lounge", "upper_master"])
+        self.assertEqual(result["circulation"]["source_room_id"], "staircase")
+        self.assertEqual(result["derived_from"]["strategy"], "independent_layout")
+        self.assertFalse(result["derived_from"]["room_geometry_copied"])
+        self.assertEqual(result["storey_id"], "first-independent")
+        self.assertTrue(result["approval_required"])
+
+    def test_independent_upper_floor_requires_its_own_room_schedule(self):
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "fresh upper-floor room schedule"):
+            create_upper_floor_seed(
+                self.ground_plan(),
+                ground_floor_approved=True,
+                upper_floor_id="first",
+                strategy="independent_layout",
+            )
+
+    def test_upper_floor_setback_cannot_cut_through_the_stair_opening(self):
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "contain the aligned staircase"):
+            create_upper_floor_seed(
+                self.ground_plan(),
+                ground_floor_approved=True,
+                upper_floor_id="first",
+                strategy="independent_layout",
+                upper_floor_envelope={"width_mm": 10000, "depth_mm": 18000},
+                add_rooms=[{
+                    "id": "upper_room", "name": "Upper Room",
+                    "rect": {"x_mm": 0, "y_mm": 6000, "width_mm": 4000, "depth_mm": 4000},
+                }],
+            )
+
     def test_refuses_to_duplicate_unapproved_ground_floor(self):
         with self.assertRaisesRegex(MultiStoreyWorkflowError, "Approve the ground-floor"):
             create_upper_floor_seed(
