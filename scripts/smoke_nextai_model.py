@@ -934,6 +934,87 @@ def main() -> int:
             "inference": {"turn_count": len(evidence), "turns": [item.get("_inference_metrics", {}) for item in evidence]},
         }
 
+    def experiment_structured_brief_interview() -> dict[str, Any]:
+        """Check whether the local model extracts a real multi-unit brief from ordinary language."""
+        designer_system = shared_designer_system_prompt()
+        question = (
+            "I need a one-storey apartment building floor plan, 18 metres by 30 metres. "
+            "It must contain three separate two-bedroom apartments. Each apartment needs "
+            "two bathrooms and one separate guest toilet. Put a U-shaped staircase in the "
+            "middle of the building for future access to another floor. This is a schematic "
+            "architectural proposal for Nigeria. Do not draw anything yet; record the brief."
+        )
+        user_content = {
+            "host_context": {
+                "host_id": "freecad",
+                "application_version": "FreeCADCmd headless acceptance",
+                "project": "Empty document. No geometry has been created.",
+            },
+            "confirmed_brief": {},
+            "user_message": question,
+        }
+        response = post_floor_plan(
+            [
+                {"role": "system", "content": designer_system},
+                {"role": "user", "content": json.dumps(user_content, ensure_ascii=False)},
+            ],
+            max_tokens=1400,
+            timeout_seconds=900,
+            expected_room_count=None,
+        )
+        updates = response.get("brief_updates")
+        if not isinstance(updates, dict):
+            raise RuntimeError("The model did not return a structured brief_updates object.")
+        if response.get("floor_plan") is not None:
+            raise RuntimeError("The model generated geometry before the interview/brief was complete.")
+        normal = lambda value: str(value).strip().casefold().replace("-", "_").replace(" ", "_")
+        if normal(updates.get("building_type", "")) not in {"residential", "mixed_use"}:
+            raise RuntimeError(f"Building type was not extracted as residential: {updates!r}")
+        if "apartment" not in normal(updates.get("building_form", "")):
+            raise RuntimeError(f"Apartment-block building form was not extracted: {updates!r}")
+        if int(updates.get("storeys", 0)) != 1:
+            raise RuntimeError(f"One storey was not extracted: {updates!r}")
+        if int(updates.get("residential_unit_count", 0)) != 3:
+            raise RuntimeError(f"Three separate apartments were not extracted: {updates!r}")
+        mix = updates.get("residential_unit_mix")
+        if not isinstance(mix, list) or len(mix) != 1 or not isinstance(mix[0], dict):
+            raise RuntimeError(f"Residential apartment mix was not structured: {updates!r}")
+        item = mix[0]
+        expected = {
+            "quantity": 3,
+            "bedrooms": 2,
+            "bathrooms": 2,
+            "separate_toilets": 1,
+        }
+        for key, value in expected.items():
+            if int(item.get(key, -1)) != value:
+                raise RuntimeError(f"Apartment mix field {key} should be {value}: {updates!r}")
+        vertical = updates.get("vertical_circulation")
+        if not isinstance(vertical, dict):
+            raise RuntimeError(f"Central staircase requirement was not captured: {updates!r}")
+        if vertical.get("stairs") is not True or vertical.get("elevator") is not False:
+            raise RuntimeError(f"Stair/lift choice is incorrect: {updates!r}")
+        if normal(vertical.get("stair_type", "")) not in {"u", "u_shaped"}:
+            raise RuntimeError(f"U-shaped staircase was not captured: {updates!r}")
+        if "central" not in normal(vertical.get("stair_location", "")) and "middle" not in normal(vertical.get("stair_location", "")):
+            raise RuntimeError(f"Central staircase location was not captured: {updates!r}")
+        dimensions = updates.get("site_dimensions_mm") or updates.get("plot_dimensions_mm")
+        if not isinstance(dimensions, dict) or not (
+            abs(float(dimensions.get("width_mm", 0)) - 18000) < 1
+            and abs(float(dimensions.get("depth_mm", 0)) - 30000) < 1
+        ):
+            raise RuntimeError(f"The 18 m × 30 m dimensions were not captured in millimetres: {updates!r}")
+        return {
+            "message": response.get("message"),
+            "brief_updates": updates,
+            "floor_plan_generated_before_approval": False,
+            "unit_mix_check": "PASS",
+            "vertical_circulation_check": "PASS",
+            "dimension_conversion_check": "PASS",
+            "inference": response.get("_inference_metrics", {}),
+        }
+
+    run_experiment("structured_residential_apartment_brief_interview", experiment_structured_brief_interview)
     run_experiment("two_bedroom_two_alternatives_central_stair", experiment_two_bedroom_options)
     run_experiment("elevated_water_tower", experiment_water_tower)
 
