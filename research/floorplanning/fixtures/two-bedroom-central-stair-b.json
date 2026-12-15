@@ -227,6 +227,34 @@
       "minHeight": 2,
       "maxWidth": 3,
       "maxHeight": 3
+    },
+    {
+      "id": "hall",
+      "type": "hall",
+      "label": "Main Circulation Hall",
+      "minArea": 8,
+      "targetArea": 12,
+      "minWidth": 1.2,
+      "minHeight": 4,
+      "maxWidth": 4,
+      "maxHeight": 8,
+      "isCirculation": true,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "foyer",
+        "central_stairwell",
+        "living",
+        "dining",
+        "kitchen",
+        "master_bedroom",
+        "bedroom_2",
+        "bathroom"
+      ]
     }
   ],
   "hard": {
