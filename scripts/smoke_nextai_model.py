@@ -249,7 +249,7 @@ def shared_designer_system_prompt() -> str:
     if not host_match:
         raise RuntimeError("The shared FreeCAD host operation profile could not be read.")
     host_profile = host_match.group(1).replace('""', '"')
-    return prompt + "\\n\\n" + host_profile
+    return prompt + "\n\n" + host_profile
 
 
 def acceptance_system_prompt() -> str:
