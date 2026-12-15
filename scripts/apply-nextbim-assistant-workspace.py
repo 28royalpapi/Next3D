@@ -315,6 +315,7 @@ def main() -> int:
     early_return_credit = '''            });
             ui.add_space(4.0);
             ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
             return;
         }
         let ctx = ui.ctx().clone();'''
@@ -330,6 +331,7 @@ def main() -> int:
         });
         ui.add_space(4.0);
         ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
     }
 
     /// File > Settings > Assistant:'''
@@ -342,6 +344,8 @@ def main() -> int:
     assistant_text = assistant.read_text(encoding="utf-8")
     if CREDIT not in assistant_text:
         raise SystemExit("Next AI designer credit was not installed.")
+    if "Inside Next BIM · BIMCraft" not in assistant_text:
+        raise SystemExit("Next AI host identity/version line was not installed.")
 
     print(
         "NEXT BIM WORKSPACE PASS: native Assistant is labelled NextAI, "
