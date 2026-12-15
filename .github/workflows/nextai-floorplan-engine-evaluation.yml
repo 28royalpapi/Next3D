@@ -2,7 +2,7 @@ name: NextAI open-source floor-plan solver evaluation
 
 on:
   push:
-    branches: [nextai-deep-training]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
     paths:
       - "research/floorplanning/**"
       - "scripts/evaluate_nextai_floorplan_solver.mjs"
@@ -51,6 +51,8 @@ jobs:
 
       - name: Evaluate NextAI residential design briefs without a CAD GUI
         run: node scripts/evaluate_nextai_floorplan_solver.mjs
+      - name: Verify the production-facing NextAI PlanScript bridge
+        run: node scripts/test_nextai_planscript_bridge.mjs
 
       - name: Upload floor-plan options, geometry, SVG and diagnostic receipt
         if: always()
