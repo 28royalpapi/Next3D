@@ -169,26 +169,17 @@ class LegacyNativeConnectorSourceTests(unittest.TestCase):
         self.assertIn("application.ControlledApplication.VersionNumber", source)
 
 class NativeWorkspaceLaunchTests(unittest.TestCase):
-    def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
+    def test_autodesk_panel_uses_flexible_schema_constrained_floor_plan_response(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        self.assertIn('type = "json_schema"', source)
-        self.assertIn('message = new { type = "string", minLength = 1 }', source)
-        self.assertIn('brief_updates = new { type = "object" }', source)
-        self.assertIn('floor_plan = new', source)
-        self.assertIn('var rectSchema = new', source)
-        self.assertIn('var roomSchema = new', source)
-        self.assertIn('minItems = requestedRoomCount', source)
-        self.assertIn('maxItems = requestedRoomCount', source)
-        self.assertIn('useCentralStairGrid', source)
-        self.assertIn('planningWidth / 3.0', source)
-        self.assertIn('planningDepth / 3.0', source)
-        self.assertIn('occupiedCells.Add((column, row))', source)
-        self.assertIn('The Central Staircase must occupy the centre cell', source)
-        self.assertIn('up to 40 distinct room zones', source)
-        self.assertIn('wall_height_mm', source)
-        self.assertIn('wall_thickness_mm', source)
-        self.assertIn('Never return an empty floor_plan.rooms array', source)
-        self.assertIn('additionalProperties = false', source)
+        self.assertIn("minItems = requestedRoomCount", source)
+        self.assertIn("maxItems = requestedRoomCount", source)
+        self.assertIn("residential_unit_mix", source)
+        self.assertIn("commercial_office_sizes_m2", source)
+        self.assertIn("plot_dimensions_mm", source)
+        self.assertIn("vertical_circulation", source)
+        self.assertIn("Do NOT use a fixed 3-by-3 grid", source)
+        self.assertNotIn("useCentralStairGrid", source)
+        self.assertNotIn("occupiedCells.Add((column, row))", source)
 
     def test_freecad_model_provider_uses_bounded_typed_plan_schema(self):
         sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
