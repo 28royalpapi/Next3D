@@ -63,10 +63,11 @@ jobs:
             framework: net45
             project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
             package_id: Revit.RevitApi.x64
+            package_ui_id: Revit.RevitApiUI.x64
             package_version: "2015.0.0"
           - host: Revit
             year: "2016"
-            framework: net45
+            framework: net452
             project: adapters/revit-legacy/NextAI.Revit.Legacy.csproj
             package_id: Revit_API_x64
             package_version: "2016.0.0"
@@ -115,6 +116,7 @@ jobs:
           } else {
             $args += @(
               "-p:RevitApiPackageId=${{ matrix.package_id }}",
+              "-p:RevitApiUiPackageId=${{ matrix.package_ui_id }}",
               "-p:RevitApiPackageVersion=${{ matrix.package_version }}"
             )
           }
