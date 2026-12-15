@@ -443,62 +443,68 @@ def main() -> int:
             {"name": item["name"], "center_mm": item["center"]}
             for item in bungalow_geometry
         ]
-        label_lines = []
+        plans = []
+        label_map = {}
+        metrics = []
+        tool = by_name["create_draft_text"]
+        allowed = schema_map([tool])
+        # One label per model turn avoids the compact model repeating a generic
+        # placeholder across a long 12-operation response.
         for index, item in enumerate(zone_context, start=1):
             x, y, z = item["center_mm"]
-            label_lines.append(
-                f'{index}. text="{item["name"]}"; position=[{x:g}, {y:g}, {z:g}]; height=250'
+            question = (
+                f"Create exactly ONE native FreeCAD Draft text annotation for room {index} of 12. "
+                "Return exactly one create_draft_text operation and no other operation. "
+                f'Copy text="{item["name"]}" exactly and position=[{x:g}, {y:g}, {z:g}] exactly. '
+                "Set height=250. Do not use a placeholder such as Room zone name, Room, Label or Text. "
+                "Do not rename, repeat, omit or add anything. No geometry or other tools."
             )
-        question = (
-            "Create one native Draft text object for every numbered room below. "
-            "Copy each text value and position array exactly as written. "
-            "Do not use generic or placeholder labels such as Room zone name, Room, Label or Text. "
-            "Do not repeat, omit, rename, combine or add labels. The output must contain exactly "
-            "12 create_draft_text operations, in the same order as the numbered source list. "
-            "Every operation must include text, position and height. Use height 250. "
-            "No geometry or other tools. These annotations belong to the already approved room rectangles.\n"
-            + "\n".join(label_lines)
-        )
-        response = post_chat(
-            build_messages(system_prompt, [by_name["create_draft_text"]], question),
-            max_tokens=2400,
-            timeout_seconds=900,
-            min_plan_items=12,
-            max_plan_items=12,
-        )
-        plan = validate_plan(
-            response["plan"], schema_map([by_name["create_draft_text"]]), "bungalow-room-labels"
-        )
-        if len(plan) != 12:
-            raise RuntimeError(f"Expected 12 native room labels; got {len(plan)}.")
-        label_map = {}
-        for step in plan:
+            response = post_chat(
+                build_messages(system_prompt, [tool], question),
+                max_tokens=420,
+                timeout_seconds=900,
+                min_plan_items=1,
+                max_plan_items=1,
+            )
+            plan = validate_plan(response["plan"], allowed, f"bungalow-room-label-{index:02d}")
+            if len(plan) != 1:
+                raise RuntimeError(
+                    f"Room {item['name']} expected one text operation; got {len(plan)}: "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
+                )
+            step = plan[0]
+            if step["tool"] != "create_draft_text":
+                raise RuntimeError("Room label response selected a non-text operation.")
             args = step["args"]
             label = str(args.get("text", "")).strip()
-            if label not in floor_room_names or label in label_map:
+            if label != item["name"] or label in label_map:
                 raise RuntimeError(
-                    f"Unexpected or duplicate room annotation: {label!r}; response="
-                    + json.dumps(response, ensure_ascii=False)[:5000]
+                    f"Room {item['name']} returned unexpected or duplicate annotation {label!r}; "
+                    + json.dumps(response, ensure_ascii=False)[:3000]
                 )
             position = args.get("position")
             if not isinstance(position, list) or len(position) < 2:
                 raise RuntimeError(f"Room annotation for {label} has no XY position.")
-            label_map[label] = [float(position[0]), float(position[1])]
-        if set(label_map) != set(floor_room_names):
-            raise RuntimeError("The annotation pass omitted one or more required room names.")
-        expected = {item["name"]: item["center"] for item in bungalow_geometry}
-        for name in floor_room_names:
-            actual = label_map[name]
-            target = expected[name]
+            actual = [float(position[0]), float(position[1])]
+            target = [float(x), float(y)]
             if abs(actual[0] - target[0]) > 5 or abs(actual[1] - target[1]) > 5:
-                raise RuntimeError(f"Room annotation for {name} is not at its rectangle centre.")
+                raise RuntimeError(
+                    f"Room annotation for {label} is not at its rectangle centre: "
+                    f"expected {target}, got {actual}."
+                )
+            label_map[label] = actual
+            plans.extend(plan)
+            metrics.append(response.get("_inference_metrics", {}))
+        if set(label_map) != set(floor_room_names) or len(label_map) != 12:
+            raise RuntimeError("The annotation pass did not produce exactly one label for each of the 12 rooms.")
         return {
-            "message": response["message"],
+            "message": "Generated one exact model-produced native Draft text annotation per room.",
             "label_count": len(label_map),
             "room_label_coverage": floor_room_names,
             "labels_at_rectangle_centres": "PASS",
-            "plan": plan,
-            "inference": response.get("_inference_metrics", {}),
+            "generation_strategy": "12 isolated one-label model turns",
+            "plan": plans,
+            "inference": {"turn_count": len(metrics), "turns": metrics},
         }
 
     try:
