@@ -99,6 +99,63 @@ jobs:
           print('NEXTAI_COMPACT_MULTIMODAL_EXPORT_VERIFICATION=PASS')
           PY
 
+      - name: Build a clean model-only download with no checkpoint or runtime binary
+        run: |
+          python - <<'PY'
+          import json, shutil, tarfile
+          from pathlib import Path
+          bundle = Path("posttraining-output/nextai-step6000-q4-k-m-q8-projector.tar.gz")
+          target = Path("standalone-model")
+          if target.exists():
+              shutil.rmtree(target)
+          target.mkdir(parents=True)
+          with tarfile.open(bundle, "r:gz") as archive:
+              manifest_member = archive.getmember("nextai-model/nextai-model-manifest.json")
+              stream = archive.extractfile(manifest_member)
+              if stream is None:
+                  raise SystemExit("The compact model manifest cannot be read.")
+              manifest = json.load(stream)
+              if manifest.get("optimizer_steps") != 6000:
+                  raise SystemExit("The model-only download must be the 6,000-step candidate.")
+              if manifest.get("training_checkpoint_is_not_shipped") is not True:
+                  raise SystemExit("Training checkpoint exclusion is not proven.")
+              if manifest.get("training_corpus_is_not_shipped") is not True:
+                  raise SystemExit("Training corpus exclusion is not proven.")
+              expected = {item["file"]: item for item in manifest["files"]}
+              if len(expected) != 2 or {item.get("kind") for item in manifest["files"]} != {"language_model", "vision_projector"}:
+                  raise SystemExit("Expected exactly the language model and vision projector.")
+              for name, item in expected.items():
+                  member = archive.getmember("nextai-model/" + name)
+                  if member.size != int(item["size_bytes"]):
+                      raise SystemExit("GGUF size mismatch for " + name)
+                  stream = archive.extractfile(member)
+                  if stream is None:
+                      raise SystemExit("Cannot extract " + name)
+                  destination = target / Path(name).name
+                  with destination.open("wb") as out:
+                      shutil.copyfileobj(stream, out, length=1024 * 1024)
+              shutil.copyfileobj(archive.extractfile(manifest_member), (target / "nextai-model-manifest.json").open("wb"))
+          (target / "README.txt").write_text(
+              "NextAI 6,000-step model only.\n"
+              "Language model: Q4_K_M. Vision projector: Q8_0.\n"
+              "Combined model file bytes: " + str(manifest["total_gguf_bytes"]) + ".\n"
+              "This package does not include llama-server.exe, the training checkpoint, the corpus, or Next3D.\n"
+              "A matching inference runtime is required to run the model.\n",
+              encoding="utf-8"
+          )
+          print("NEXTAI_MODEL_ONLY_BYTES=" + str(sum(p.stat().st_size for p in target.glob("*.gguf"))))
+          print("NEXTAI_MODEL_ONLY_FILE_COUNT=" + str(len(list(target.glob("*.gguf")))))
+          print("NEXTAI_MODEL_ONLY_PACKAGE=PASS")
+          PY
+
+      - name: Upload the downloadable standalone model files
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Model-6000-Step-Q4-K-M-Q8-0
+          path: standalone-model/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Preserve the single compact model archive
         uses: actions/upload-artifact@v4
         with:

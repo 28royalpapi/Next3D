@@ -71,9 +71,9 @@ jobs:
         run: |
           $exe = Join-Path (Resolve-Path "dist/NextAI-Windows") "NextAI.exe"
           if (!(Test-Path $exe)) { throw "Standalone NextAI.exe was not published." }
-          $xaml = Get-Content "apps/NextAI.Desktop/MainWindow.xaml" -Raw
-          foreach ($host in @("AutoCAD", "Revit", "FreeCAD", "BIMCraft")) {
-            if ($xaml -notmatch [regex]::Escape($host)) { throw "Missing host choice: $host" }
+          $desktop = Get-Content "apps/NextAI.Desktop/MainWindow.xaml.cs" -Raw
+          foreach ($hostName in @("AutoCAD", "Revit", "FreeCAD", "BIMCraft")) {
+            if ($desktop -notmatch [regex]::Escape($hostName)) { throw "Missing host choice: $hostName" }
           }
           Write-Host "NEXTAI_WINDOWS_DESKTOP_BUILD=PASS"
       - name: Download the already-built 6,000-step Windows model runtime
