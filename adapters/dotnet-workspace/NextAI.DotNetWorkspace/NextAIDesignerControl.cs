@@ -577,7 +577,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0;
     private string GetText(string key) => HasText(key) ? _brief[key].GetString()! : "";
 
-    private static void ValidateFloorPlan(JsonElement plan)
+    private void ValidateFloorPlan(JsonElement plan)
     {
         if (!plan.TryGetProperty("schema_version", out JsonElement version) || version.GetString() != "1.0.0")
             throw new InvalidOperationException("The proposed floor plan has an unsupported schema version.");
@@ -596,10 +596,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 40)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 40 rooms.");
+        if (_brief.TryGetValue("room_program", out JsonElement requestedRooms) &&
+            requestedRooms.ValueKind == JsonValueKind.Array &&
+            rooms.GetArrayLength() != requestedRooms.GetArrayLength())
+            throw new InvalidOperationException(
+                $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {requestedRooms.GetArrayLength()}.");
+
+        var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var roomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rectangles = new List<(string Name, double X, double Y, double W, double D)>();
         foreach (JsonElement room in rooms.EnumerateArray())
         {
+            string id = room.GetProperty("id").GetString() ?? "";
             string name = room.GetProperty("name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(id) || !roomIds.Add(id))
+                throw new InvalidOperationException($"The proposed plan has an empty or duplicate room ID: '{id}'.");
+            if (string.IsNullOrWhiteSpace(name) || !roomNames.Add(name))
+                throw new InvalidOperationException($"The proposed plan has an empty or duplicate room name: '{name}'.");
             JsonElement rect = room.GetProperty("rect");
             double x = ReadNumber(rect, "x_mm", 0, width);
             double y = ReadNumber(rect, "y_mm", 0, depth);
@@ -614,6 +627,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 if (overlapX > 1e-6 && overlapY > 1e-6)
                     throw new InvalidOperationException($"Rooms '{name}' and '{other.Name}' overlap.");
             }
+            string dimensionStatus = room.GetProperty("dimension_status").GetString() ?? "";
+            if (dimensionStatus is not ("proposed" or "measured"))
+                throw new InvalidOperationException($"Room '{name}' has an invalid dimension status.");
             rectangles.Add((name, x, y, w, d));
         }
     }
