@@ -10,22 +10,15 @@ WORKSPACE_PATCHER = ROOT / "scripts" / "apply-nextbim-assistant-workspace.py"
 
 
 class NextBIMWorkspaceContractTests(unittest.TestCase):
-    def test_source_verifier_preserves_the_upstream_default_workspace(self):
+    def test_source_verifier_requires_the_native_assistant_to_open_on_startup(self):
         source = VERIFIER.read_text(encoding="utf-8")
 
         self.assertIn(
             "right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)]",
             source,
         )
-        self.assertIn("!closed.contains(&p) && p != Palette::Assistant", source)
-        self.assertNotIn(
-            'Stack { tabs: vec![Palette::Browser, Palette::Assistant], active: 1 }',
-            source,
-        )
-        self.assertNotIn(
-            "Next AI workspace is not visible beside the project browser by default",
-            source,
-        )
+        self.assertIn("d.show(Palette::Assistant, true);", source)
+        self.assertIn("d.activate(Palette::Assistant);", source)
 
     def test_nextbim_branding_preserves_the_publisher_xml_root(self):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
