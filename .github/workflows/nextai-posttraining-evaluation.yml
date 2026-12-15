@@ -8,6 +8,7 @@ on:
       - "ops/kaggle/nextai-posttraining/**"
       - "scripts/package_nextai_runtime.py"
       - "scripts/install_nextai_runtime.py"
+      - "scripts/smoke_nextai_model.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
       - "scripts/run_nextcad_ai_bedroom_acceptance.py"
