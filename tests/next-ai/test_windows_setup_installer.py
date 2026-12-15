@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class NextAIWindowsSetupTests(unittest.TestCase):
+    def test_setup_wizard_installs_per_user_and_creates_shortcuts(self):
+        script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
+        self.assertIn("PrivilegesRequired=lowest", script)
+        self.assertIn(r"DefaultDirName={localappdata}\Programs\NextAI", script)
+        self.assertIn('Filename: "{autoprograms}\NextAI"', script)
+        self.assertIn('Filename: "{autodesktop}\NextAI"', script)
+        self.assertIn('Filename: "{app}\NextAI.exe"', script)
+
+    def test_setup_wizard_runs_native_connector_provisioning_and_reports_failure(self):
+        script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
+        self.assertIn("Install-NextAI-Connectors.ps1", script)
+        self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
+        self.assertIn("ewWaitUntilTerminated", script)
+        self.assertIn("select Install connectors", script)
+
+    def test_windows_workflow_builds_and_uploads_one_click_installer(self):
+        workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
+        self.assertIn("packaging/windows/nextai-setup.iss", workflow)
+        self.assertIn("choco install innosetup", workflow)
+        self.assertIn("NEXTAI_INNO_SETUP_COMPILER", workflow)
+        self.assertIn("NextAI-Setup-Windows.exe", workflow)
+        self.assertIn("name: NextAI-Setup-Windows", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
