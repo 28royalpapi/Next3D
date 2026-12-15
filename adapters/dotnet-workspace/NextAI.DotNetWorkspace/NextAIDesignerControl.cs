@@ -635,7 +635,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             item.TryGetProperty("y_end", out JsonElement ye) && ye.ValueKind == JsonValueKind.String);
     }
 
-    private static string NormalizeGridRoomCoordinates(JsonElement plan)
+    private string NormalizeGridRoomCoordinates(JsonElement plan)
     {
         JsonObject root = JsonNode.Parse(plan.GetRawText()) as JsonObject
             ?? throw new InvalidOperationException("The model returned an invalid floor-plan object.");
@@ -645,6 +645,53 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ?? throw new InvalidOperationException("The floor-plan width is missing.");
         double depth = envelope["depth_mm"]?.GetValue<double>()
             ?? throw new InvalidOperationException("The floor-plan depth is missing.");
+        JsonArray rooms = root["rooms"]?.AsArray()
+            ?? throw new InvalidOperationException("The floor-plan room list is missing.");
+        bool gridMode = GetText("floor_layout_mode").Trim().ToLowerInvariant() is
+            "grid" or "grid_based" or "site_grid" or "grid_allocation";
+        if (gridMode)
+        {
+            if (!_brief.TryGetValue("grid_definition", out JsonElement confirmedGrid) ||
+                confirmedGrid.ValueKind != JsonValueKind.Object ||
+                !_brief.TryGetValue("grid_room_allocations", out JsonElement confirmedAllocations) ||
+                confirmedAllocations.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("The confirmed grid axes and room allocations are required before creating a grid-based floor plan.");
+            JsonObject confirmedGridNode = JsonNode.Parse(confirmedGrid.GetRawText()) as JsonObject
+                ?? throw new InvalidOperationException("The confirmed grid definition is invalid.");
+            root["grid"] = confirmedGridNode.DeepClone();
+            var allocationByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonElement allocation in confirmedAllocations.EnumerateArray())
+            {
+                string roomName = allocation.TryGetProperty("room_name", out JsonElement nameNode) &&
+                    nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+                if (roomName.Length == 0 || allocationByRoom.ContainsKey(roomName))
+                    throw new InvalidOperationException("Grid room allocation names must be non-empty and unique.");
+                allocationByRoom.Add(roomName, allocation);
+            }
+            if (allocationByRoom.Count != rooms.Count)
+                throw new InvalidOperationException("Provide one confirmed grid allocation for every requested room, with no omitted or extra rooms.");
+            foreach (JsonNode? node in rooms)
+            {
+                JsonObject room = node?.AsObject()
+                    ?? throw new InvalidOperationException("A floor-plan room is not an object.");
+                string roomName = room["name"]?.GetValue<string>()?.Trim() ?? "";
+                if (!allocationByRoom.TryGetValue(roomName, out JsonElement allocation))
+                    throw new InvalidOperationException("No confirmed grid allocation was supplied for room '" + roomName + "'.");
+                room["rect"] = null;
+                room["grid_ref"] = new JsonObject
+                {
+                    ["x_start"] = allocation.GetProperty("x_start").GetString(),
+                    ["x_end"] = allocation.GetProperty("x_end").GetString(),
+                    ["y_start"] = allocation.GetProperty("y_start").GetString(),
+                    ["y_end"] = allocation.GetProperty("y_end").GetString()
+                };
+            }
+            root["grid"] = confirmedGridNode.DeepClone();
+        }
+        else
+        {
+            root["grid"] = null;
+        }
         JsonObject? grid = root["grid"] as JsonObject;
         Dictionary<string, double>? xAxes = null;
         Dictionary<string, double>? yAxes = null;
@@ -653,9 +700,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             xAxes = ReadGridAxisMap(grid, "x_axes", width);
             yAxes = ReadGridAxisMap(grid, "y_axes", depth);
         }
-
-        JsonArray rooms = root["rooms"]?.AsArray()
-            ?? throw new InvalidOperationException("The floor-plan room list is missing.");
         foreach (JsonNode? node in rooms)
         {
             JsonObject room = node?.AsObject()
