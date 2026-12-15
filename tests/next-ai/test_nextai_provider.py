@@ -49,7 +49,7 @@ class NextAIProviderTests(unittest.TestCase):
             "choices": [{
                 "message": {
                     "role": "assistant",
-                    "content": "{\\"message\\":\\"Ready.\\",\\"plan\\":[]}",
+                    "content": json.dumps({"message": "Ready.", "plan": []}),
                 },
                 "finish_reason": "stop",
             }]
@@ -90,3 +90,4 @@ class NextAIProviderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
