@@ -68,6 +68,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "id": room_id,
             "name": name,
             "rect": {"x_mm": x, "y_mm": y, "width_mm": room_width, "depth_mm": room_depth},
+            "kind": str(room.get("kind", room.get("type", "room"))).casefold(),
             "dimension_status": str(room.get("dimension_status", "proposed")),
         })
 
