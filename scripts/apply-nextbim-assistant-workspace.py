@@ -281,6 +281,32 @@ def main() -> int:
         '        Palette::ALL.into_iter().find(|p| p.name() == name)',
         "Legacy palette-name compatibility",
     )
+    replace_once(
+        dock,
+        '''        for p in Palette::ALL {
+            // The Assistant opens when the user asks: a file from before it was added leaves it closed.
+            if !d.shown(p) && !closed.contains(&p) && p != Palette::Assistant {
+                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.
+                d.put(p, Target::Side(Side::Left));
+                d.left.rotate_right(1);
+            }
+        }
+        d''',
+        '''        for p in Palette::ALL {
+            if !d.shown(p) && !closed.contains(&p) {
+                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.
+                d.put(p, Target::Side(Side::Left));
+                d.left.rotate_right(1);
+            }
+        }
+        // Next AI is the persistent native assistant surface. Reopen it even
+        // when an older saved layout marked Assistant closed, dock it beside
+        // the native Project Browser, and make it the active tab on startup.
+        d.show(Palette::Assistant, true);
+        d.activate(Palette::Assistant);
+        d''',
+        "Always-open Next AI Assistant at project startup",
+    )
 
     early_return = '''            });
             return;
