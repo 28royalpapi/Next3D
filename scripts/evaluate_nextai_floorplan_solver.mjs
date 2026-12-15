@@ -63,6 +63,21 @@ function inspectSolution(caseName, intent, result) {
 
   // solve() returns success only after its own hard constraints, door placement
   // and allRoomsReachable check have completed when that flag is true.
+  const byRoom = Object.fromEntries(geometry.map(room => [room.id, room]));
+  const dimensions = room => ({ width: room.x2 - room.x1, depth: room.y2 - room.y1, area: (room.x2 - room.x1) * (room.y2 - room.y1) });
+  const stairDims = dimensions(byRoom.central_stairwell);
+  const foyerDims = dimensions(byRoom.foyer);
+  assert(stairDims.width >= 2.4 && stairDims.width <= 4.0 &&
+    stairDims.depth >= 4.0 && stairDims.depth <= 6.0,
+    `Stairwell dimensions are not a plausible bounded stair core: ${JSON.stringify(stairDims)}`);
+  assert(foyerDims.width <= 4.0 && foyerDims.depth <= 4.0,
+    `Foyer has become a corridor-sized strip: ${JSON.stringify(foyerDims)}`);
+  for (const id of ["living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom"]) {
+    const dims = dimensions(byRoom[id]);
+    assert(dims.width <= 7.0 && dims.depth <= 6.0,
+      `Room '${id}' is an implausibly long strip: ${JSON.stringify(dims)}`);
+  }
+
   const doorCount = result.state.openings.filter(opening => opening.type === "door").length;
   const windowCount = result.state.openings.filter(opening => opening.type === "window").length;
   assert(Number.isFinite(result.score.total), "Solver score is not finite.");
@@ -140,7 +155,7 @@ for (const file of cases) {
       variants: 24,
       repair: true,
       generateCorridor: true,
-      fillGaps: true,
+      fillGaps: false,
       inspect: true,
     });
     receipt.cases[name] = inspectSolution(name, intent, result);
