@@ -160,7 +160,7 @@ class NextBIMBrandingTests(unittest.TestCase):
                 '                d.left.rotate_right(1);\\\\n'
                 '            }\\\\n'
                 '        }\\\\n'
-                '        d\\\\n',
+                '        d',
             )
             assistant = put(
                 "crates/ui-egui/src/assistant.rs",
