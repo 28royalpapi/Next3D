@@ -25,7 +25,7 @@ function replaceOnce(file, before, after, label) {
   console.log("NEXTAI_PLANSCRIPT_PATCH=" + label + ":APPLIED");
 }
 
-for (const relative of ["index.ts", "layout/placer.ts"]) {
+for (const relative of ["index.ts", "layout/placer.ts", "constraints/hard.ts"]) {
   const target = path.join(sourceRoot, relative);
   if (!fs.existsSync(target)) throw new Error("Pinned PlanScript source is missing: " + target);
 }
@@ -220,6 +220,145 @@ replaceOnce(
       placeRoom(state, room, placementCandidates[selectedIndex], frame);
 `,
   "CONNECTED_ROOM_GRAPH_PLACEMENT"
+);
+
+
+const hard = path.join(sourceRoot, "constraints/hard.ts");
+replaceOnce(
+  hard,
+  \`  rectsAdjacent,
+  footprintToRect,\`,
+  \`  rectsAdjacent,
+  sharedEdgeLength,
+  footprintToRect,\`,
+  "REQUIRED_ACCESS_GEOMETRY_IMPORT"
+);
+replaceOnce(
+  hard,
+  \`  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
+  // These rooms MUST be next to their owner - no exceptions
+  if (room.isEnsuite || room.type === 'ensuite' || room.type === 'closet') {
+    if (room.adjacentTo && room.adjacentTo.length > 0) {
+      const ownerRoom = placedRooms.find(p => room.adjacentTo!.includes(p.id));
+      if (ownerRoom && !rectsAdjacent(candidateRect, ownerRoom.rect)) {
+        return {
+          type: 'disconnected',
+          roomId: room.id,
+          otherRoomId: ownerRoom.id,
+          message: \`Room \${room.id} must be adjacent to \${ownerRoom.id}\`,
+        };
+      }
+    }
+  }
+
+  return null;\`,
+  \`  // Check strict adjacency for ensuite/closet rooms (must be physically adjacent)
+  // These rooms MUST be next to their owner - no exceptions
+  if (room.isEnsuite || room.type === 'ensuite' || room.type === 'closet') {
+    if (room.adjacentTo && room.adjacentTo.length > 0) {
+      const ownerRoom = placedRooms.find(p => room.adjacentTo!.includes(p.id));
+      if (ownerRoom && !rectsAdjacent(candidateRect, ownerRoom.rect)) {
+        return {
+          type: 'disconnected',
+          roomId: room.id,
+          otherRoomId: ownerRoom.id,
+          message: \`Room \${room.id} must be adjacent to \${ownerRoom.id}\`,
+        };
+      }
+    }
+  }
+
+  // NextAI required access links are physical architectural constraints, not
+  // just preferences. Every declared target must have a usable shared edge.
+  const minimumAccessEdge = intent.defaults.doorWidth ?? 0.9;
+  for (const targetId of room.needsAccessFrom ?? []) {
+    const target = placedRooms.find(placed => placed.id === targetId);
+    if (target && (!rectsAdjacent(candidateRect, target.rect) ||
+        sharedEdgeLength(candidateRect, target.rect) < minimumAccessEdge)) {
+      return {
+        type: 'disconnected',
+        roomId: room.id,
+        otherRoomId: targetId,
+        message: \`Room \${room.id} must have a door-capable access edge to \${targetId}\`,
+      };
+    }
+  }
+
+  // A room can be the access provider for an earlier-placed dependent room.
+  for (const dependent of placedRooms) {
+    const dependentSpec = intent.rooms.find(spec => spec.id === dependent.id);
+    if (dependentSpec?.needsAccessFrom?.includes(room.id) &&
+        (!rectsAdjacent(candidateRect, dependent.rect) ||
+         sharedEdgeLength(candidateRect, dependent.rect) < minimumAccessEdge)) {
+      return {
+        type: 'disconnected',
+        roomId: room.id,
+        otherRoomId: dependent.id,
+        message: \`Room \${room.id} must provide a door-capable access edge to \${dependent.id}\`,
+      };
+    }
+  }
+
+  return null;\`,
+  "REQUIRED_ACCESS_CANDIDATE_HARD_CONSTRAINT"
+);
+replaceOnce(
+  hard,
+  \`  // Check overlaps (pairwise)
+  if (intent.hard.noOverlap) {\`,
+  \`  // Enforce every explicit needsAccessFrom link in the completed geometry.
+  // This is separate from the final door-graph reachability check.
+  const minimumAccessEdge = intent.defaults.doorWidth ?? 0.9;
+  for (const room of rooms) {
+    const spec = roomSpecMap.get(room.id);
+    if (!spec) continue;
+    for (const targetId of spec.needsAccessFrom ?? []) {
+      const target = rooms.find(candidate => candidate.id === targetId);
+      if (!target || !rectsAdjacent(room.rect, target.rect) ||
+          sharedEdgeLength(room.rect, target.rect) < minimumAccessEdge) {
+        violations.push({
+          type: 'disconnected',
+          roomId: room.id,
+          otherRoomId: targetId,
+          message: \`Room \${room.id} requires a door-capable access connection to \${targetId}\`,
+        });
+      }
+    }
+  }
+
+  // Check overlaps (pairwise)
+  if (intent.hard.noOverlap) {\`,
+  "REQUIRED_ACCESS_FINAL_HARD_CONSTRAINT"
+);
+
+replaceOnce(
+  placer,
+  \`  const adjacentRoomIds = new Set(room.adjacentTo ?? []);\`,
+  \`  const adjacentRoomIds = new Set([
+    ...(room.adjacentTo ?? []),
+    ...(room.needsAccessFrom ?? []),
+  ]);\`,
+  "REQUIRED_ACCESS_ADJACENCY_TARGETS"
+);
+replaceOnce(
+  placer,
+  \`      if (!placedSpec?.adjacentTo) continue;
+      
+      // Check if they share any adjacentTo targets
+      const sharedTargets = room.adjacentTo.filter(t => placedSpec.adjacentTo!.includes(t));\`,
+  \`      if (!placedSpec) continue;
+
+      // If an already-placed room explicitly needs the current room as its
+      // access provider, reserve a connected candidate for that dependent.
+      if (placedSpec.needsAccessFrom?.includes(room.id)) {
+        adjacentRoomIds.add(placedRoom.id);
+      }
+
+      // Check if they share any adjacentTo targets
+      const sharedTargets = (room.adjacentTo ?? []).filter(t =>
+        (placedSpec.adjacentTo ?? []).includes(t)
+      );\`,
+  "REQUIRED_ACCESS_REVERSE_DEPENDENCIES"
 );
 
 const solver = path.join(sourceRoot, "index.ts");
