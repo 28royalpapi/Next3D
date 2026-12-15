@@ -614,35 +614,47 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         bool multipleUnits =
             (TryGetBriefInt("residential_unit_count", out int circulationUnitCount) && circulationUnitCount > 1) ||
             (TryGetBriefInt("commercial_office_count", out int circulationOfficeCount) && circulationOfficeCount > 1);
-        bool needsVerticalCirculationBrief =
-            storeyCount > 1 || multipleUnits ||
-            buildingForm.IndexOf("apartment", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingForm.IndexOf("block", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            buildingForm.IndexOf("duplex", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool needsVerticalCirculationBrief = storeyCount > 1;
         if (needsVerticalCirculationBrief && !HasVerticalCirculationAnswer())
-            return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?";
+            return "A multi-storey building needs a staircase for the approved-ground-floor copy workflow. Should it also have a lift?";
 
         bool stairsRequested = _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
             circulation.ValueKind == JsonValueKind.Object &&
             circulation.TryGetProperty("stairs", out JsonElement hasStairs) &&
             hasStairs.ValueKind == JsonValueKind.True;
-        if (storeyCount > 1 && !HasValidVerticalCirculation())
-            return "A building with more than one storey needs a real vertical route. Please confirm a staircase, a lift or both.";
+        if (storeyCount > 1 && !stairsRequested)
+            return "Please confirm a staircase. NextAI will reserve its stairwell in the ground-floor plan and align the opening on the duplicated upper floors.";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
              stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
-            return "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?";
+            return "Which staircase type do you prefer: straight, L-shaped, U-shaped or spiral?";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_location", out JsonElement stairLocation) ||
              stairLocation.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairLocation.GetString())))
-            return "Where should the staircase be located in the floor plan? For example, centrally, along one side or near the entrance.";
-
+            return "Where should the staircase be located: centrally, near the entrance, along the left/right side, or toward the rear?";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("clear_width_mm", out JsonElement stairWidth) ||
+             !stairWidth.TryGetDouble(out double clearStairWidth) || clearStairWidth < 800 || clearStairWidth > 3000))
+            return "What clear width should the staircase have, in millimetres?";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("orientation", out JsonElement stairOrientation) ||
+             stairOrientation.ValueKind != JsonValueKind.String ||
+             (stairOrientation.GetString() != "left" && stairOrientation.GetString() != "right")))
+            return "When going up, should the staircase turn left or right?";
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
         if (!HasNonEmptyArray("services_requested"))
             return "Which drawing packages should follow the architectural layout: architectural only, or also electrical, mechanical and plumbing? Structural drawings and structural calculations are outside NextAI's scope.";
         if (RequestsEngineeringServices() && !HasText("jurisdiction"))
-            return "Which country/state and building-code jurisdiction should govern the structural and building-services design?";
+            return "Which country/state and code edition should govern the electrical, mechanical and plumbing drawings?";
+        if (HasService("electrical") && !HasValue("electrical_panel_location_mm"))
+            return "Where should the electrical distribution board/panel be located on this floor? Give the room or coordinates.";
+        if (HasService("mechanical") && !HasText("mechanical_system_type"))
+            return "Which mechanical system should I lay out: split air-conditioning, central ducted HVAC, exhaust/ventilation, or a hybrid system?";
+        if (HasService("mechanical") && !HasValue("mechanical_plant_location_mm"))
+            return "Where should the mechanical plant/outdoor equipment or main ventilation equipment be located? Give the room or coordinates.";
+        if (HasService("plumbing") && !HasValue("plumbing_riser_location_mm"))
+            return "Where should the plumbing service riser/stack be located? Give the room or coordinates.";
 
         return null;
     }
