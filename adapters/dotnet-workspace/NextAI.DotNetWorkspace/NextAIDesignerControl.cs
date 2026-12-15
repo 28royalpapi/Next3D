@@ -556,8 +556,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ? messageElement.GetString() ?? "NextAI is ready for your next design requirement."
             : "NextAI is ready for your next design requirement.";
 
+        string requiredClarification = "";
         if (root.TryGetProperty("brief_updates", out JsonElement updates) && updates.ValueKind == JsonValueKind.Object)
         {
+            if (updates.TryGetProperty("required_clarification", out JsonElement clarification))
+            {
+                requiredClarification = clarification.ValueKind switch
+                {
+                    JsonValueKind.String => clarification.GetString() ?? "",
+                    JsonValueKind.Array => string.Join("; ", clarification.EnumerateArray()
+                        .Where(item => item.ValueKind == JsonValueKind.String)
+                        .Select(item => item.GetString())),
+                    _ => ""
+                };
+            }
             foreach (JsonProperty property in updates.EnumerateObject())
                 if (AllowedBriefFields.Contains(property.Name))
                     _brief[property.Name] = property.Value.Clone();
@@ -569,6 +581,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("user", userMessage));
         _history.Add(("assistant", raw));
         TrimHistory();
+
+        if (!string.IsNullOrWhiteSpace(requiredClarification))
+        {
+            return new AgentTurn(
+                message + Environment.NewLine + Environment.NewLine +
+                "Before I prepare the drawing, I need this clarification: " + requiredClarification,
+                null,
+                "");
+        }
 
         EnsureRoomProgramFromStructuredBrief();
         string? missingQuestion = NextRequiredQuestion();
@@ -707,6 +728,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             JsonObject room = node?.AsObject()
                 ?? throw new InvalidOperationException("A floor-plan room is not an object.");
+
+            // Model-generated room rectangles are a design proposal, never
+            // measured survey data. Only the user can promote them after review.
+            room["dimension_status"] = "proposed";
+
             JsonObject? gridRef = room["grid_ref"] as JsonObject;
             JsonObject? rect = room["rect"] as JsonObject;
             if (gridRef == null)
