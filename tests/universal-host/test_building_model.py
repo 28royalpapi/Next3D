@@ -64,6 +64,7 @@ class BuildingModelTests(unittest.TestCase):
         result = validate_building_model(sample_model())
         self.assertEqual(len(result["levels"]), 2)
         self.assertEqual(result["vertical_circulation"][0]["kind"], "staircase")
+        self.assertEqual(result["vertical_circulation"][0]["shape"], "half_turn")
         self.assertEqual(result["levels"][1]["elevation_mm"], 3200)
 
     def test_derives_four_elevations_from_the_same_model(self):
@@ -94,7 +95,7 @@ class BuildingModelTests(unittest.TestCase):
     def test_rejects_a_missing_stair_or_lift_between_levels(self):
         model = sample_model()
         model["vertical_circulation"] = []
-        with self.assertRaisesRegex(BuildingModelError, "No stair or lift connects"):
+        with self.assertRaisesRegex(BuildingModelError, "No staircase connects"):
             validate_building_model(model)
 
     def test_rejects_discontinuous_storey_datums(self):
@@ -131,10 +132,69 @@ class BuildingModelTests(unittest.TestCase):
         with self.assertRaisesRegex(BuildingModelError, "unsupported discipline"):
             validate_building_model(model)
 
-    def test_rejects_floorplan_envelope_that_differs_from_building_footprint(self):
+    def test_accepts_setback_upper_floor_and_derives_front_and_side_elevation_faces(self):
         model = sample_model()
-        model["levels"][1]["floor_plan"] = floor_plan("First Floor", width=11000)
-        with self.assertRaisesRegex(BuildingModelError, "confirmed building footprint"):
+        upper = floor_plan("First Floor", width=10000, depth=12000)
+        upper["rooms"] = [
+            {"id": "upper-lounge", "name": "Upper Lounge",
+             "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 6000, "depth_mm": 5000}},
+            {"id": "upper-bedroom", "name": "Upper Bedroom",
+             "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 6000, "depth_mm": 5000}},
+        ]
+        model["levels"][1]["floor_plan"] = upper
+        model["levels"][1]["floor_plate"] = {
+            "x_mm": 1000, "y_mm": 3000, "width_mm": 10000, "depth_mm": 12000,
+        }
+        model["levels"][1]["voids"] = [{
+            "id": "living-open-to-below",
+            "name": "Double-height living room",
+            "rect": {"x_mm": 6500, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000},
+        }]
+        model["vertical_circulation"][0]["footprint"] = {
+            "x_mm": 8500, "y_mm": 6000, "width_mm": 2200, "depth_mm": 4200,
+        }
+        model["vertical_circulation"][0]["opening"] = {
+            "x_mm": 9000, "y_mm": 6500, "width_mm": 1200, "depth_mm": 3000,
+        }
+        result = validate_building_model(model)
+        self.assertEqual(result["levels"][1]["floor_plate"]["x_mm"], 1000)
+        self.assertEqual(result["levels"][1]["floor_plate"]["y_mm"], 3000)
+        self.assertEqual(len(result["levels"][1]["voids"]), 1)
+
+        elevations = derive_massing_elevations(model)
+        front_upper = elevations["elevation_views"][0]["floor_plate_faces"][1]
+        side_upper = elevations["elevation_views"][2]["floor_plate_faces"][1]
+        self.assertEqual(front_upper["start_mm"], 1000)
+        self.assertEqual(front_upper["end_mm"], 11000)
+        self.assertEqual(side_upper["start_mm"], 3000)
+        self.assertEqual(side_upper["end_mm"], 15000)
+        self.assertEqual(
+            elevations["elevation_views"][0]["open_to_below_voids"][0]["name"],
+            "Double-height living room",
+        )
+
+    def test_dog_leg_and_open_well_half_turn_are_distinct_valid_stair_shapes(self):
+        model = sample_model()
+        model["vertical_circulation"][0]["shape"] = "dog_leg"
+        self.assertEqual(validate_building_model(model)["vertical_circulation"][0]["shape"], "dog_leg")
+        model["vertical_circulation"][0]["shape"] = "half_turn"
+        self.assertEqual(validate_building_model(model)["vertical_circulation"][0]["shape"], "half_turn")
+
+    def test_elevator_alone_does_not_replace_a_staircase_between_storeys(self):
+        model = sample_model()
+        route = model["vertical_circulation"][0]
+        route["kind"] = "elevator"
+        route.pop("shape", None)
+        route["clear_width_mm"] = 1500
+        with self.assertRaisesRegex(BuildingModelError, "No staircase connects"):
+            validate_building_model(model)
+
+    def test_rejects_upper_floor_plate_that_does_not_match_its_own_plan_envelope(self):
+        model = sample_model()
+        model["levels"][1]["floor_plate"] = {
+            "x_mm": 0, "y_mm": 0, "width_mm": 11000, "depth_mm": 18000,
+        }
+        with self.assertRaisesRegex(BuildingModelError, "must match its floor_plate dimensions"):
             validate_building_model(model)
 
 
