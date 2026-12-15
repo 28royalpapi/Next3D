@@ -27,18 +27,15 @@ class AutoCADVersionTests(unittest.TestCase):
                 self.assertFalse(result.compatible)
                 self.assertEqual(result.support_tier, "legacy_adapter_required")
 
-    def test_2025_update_boundary_and_2027_runtime(self):
-        self.assertTrue(resolve_autocad("2025").requires_runtime_selection)
-        self.assertEqual(resolve_autocad("2025", "1.3").runtime, "net8")
-        self.assertEqual(resolve_autocad("2025", "1.4").runtime, "net10")
-        self.assertEqual(resolve_autocad("2025.1.3").runtime, "net8")
-        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net10")
+    def test_2025_and_2026_use_net8_and_2027_uses_net10(self):
+        for year in (2025, 2026):
+            with self.subTest(year=year):
+                result = resolve_autocad(str(year))
+                self.assertEqual(result.runtime, "net8")
+                self.assertFalse(result.requires_runtime_selection)
+        self.assertEqual(resolve_autocad("2025.1.4").runtime, "net8")
+        self.assertEqual(resolve_autocad("2026.1.2").runtime, "net8")
         self.assertEqual(resolve_autocad("2027").runtime, "net10")
-
-    def test_2026_update_runtime_boundary(self):
-        self.assertTrue(resolve_autocad("2026").requires_runtime_selection)
-        self.assertEqual(resolve_autocad("2026", "1.1").runtime, "net8")
-        self.assertEqual(resolve_autocad("2026", "1.2").runtime, "net10")
 
     def test_pre_2014_requires_legacy_bridge(self):
         with self.assertRaises(HostVersionError):
@@ -46,19 +43,20 @@ class AutoCADVersionTests(unittest.TestCase):
 
 
 class AutoCADProjectRuntimeTests(unittest.TestCase):
-    def test_autoCAD_2025_requires_explicit_net8_or_net10_selection(self):
+    def test_autoCAD_2025_and_2026_project_matrix_uses_net8_only(self):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
         build = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
         packager = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
-        self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
+        self.assertIn("AutoCADYear)' == '2025' or '$(AutoCADYear)' == '2026'", project)
+        self.assertIn("AutoCADRuntime)' == 'net8'", project)
         self.assertIn("AutoCAD2025Runtime", build)
-        self.assertIn("Get-InstalledProductVersion", build)
-        self.assertIn("$build -ge 189", build)
-        self.assertIn("$build -ge 179", build)
-        self.assertIn('"net10" } else { "net8" }', build)
-        self.assertIn("Get-AutoCADRuntime $year $installDir", build)
-        autocad_matrix = packager.split("REVIT_RUNTIMES", 1)[0]
-        self.assertIn('"2025": {"net8", "net10"}', autocad_matrix)
+        self.assertIn('"2025": {"net8"}', packager)
+        self.assertIn('"2026": {"net8"}', packager)
+        self.assertIn('"2027": {"net10"}', packager)
+        self.assertNotIn("$build -ge 189", build)
+        self.assertNotIn("$build -ge 179", build)
+        self.assertIn('"2025" { return "net8" }', build)
+        self.assertIn('"2026" { return "net8" }', build)
 
 
 class RevitVersionTests(unittest.TestCase):
