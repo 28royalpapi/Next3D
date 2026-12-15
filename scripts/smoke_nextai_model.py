@@ -554,113 +554,131 @@ def main() -> int:
             "Return exactly 14 create_draft_rectangle operations: seven for A and seven for B. "
             "All rectangles must have positive dimensions, stay inside their assigned half of the plot, "
             "and must not overlap within the same option. Do not return text annotations or any other tool."
-        );
-        const response = await post_chat(
+        )
+        response = post_chat(
             build_messages(system_prompt, tools, question),
-            max_tokens: 3000,
-            timeout_seconds: 900,
-            min_plan_items: 14,
-            max_plan_items: 14,
-        );
-        const plan = validate_plan(response["plan"], schema_map(tools), "two-bedroom-options");
-        const options: Record<string, any[]> = {"A": [], "B": []};
-        for (const step of plan) {
-            const label = String(step.args?.label || "").trim();
-            const group = label.startsWith("Option A - ") ? "A" : label.startsWith("Option B - ") ? "B" : "";
-            if (!group) throw new Error("A room label did not identify Option A or B: " + label);
-            const length = Number(step.args.length), width = Number(step.args.width);
-            const origin = step.args.origin;
-            if (!(length > 0 && width > 0) || !Array.isArray(origin) || origin.length < 2) {
-                throw new Error("Invalid room dimensions or origin for " + label);
-            }
-            const x = Number(origin[0]), y = Number(origin[1]);
-            const xMin = group === "A" ? 0 : 10500;
-            const xMax = group === "A" ? 9500 : 20000;
-            if (x < xMin || y < 0 || x + length > xMax || y + width > 30000) {
-                throw new Error("Room falls outside its 20m × 30m plot allocation: " + label);
-            }
-            options[group].push({label, x, y, length, width});
-        }
-        const required = ["Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining", "Shared Bathroom", "Guest WC", "Central Staircase"];
-        const report: Record<string, any> = {};
-        for (const key of ["A", "B"]) {
-            const rooms = options[key];
-            if (rooms.length !== 7) throw new Error("Option " + key + " does not contain exactly seven rooms.");
-            for (const roomName of required) {
-                if (rooms.filter(r => r.label.toLowerCase().includes(roomName.toLowerCase())).length !== 1) {
-                    throw new Error("Option " + key + " lacks one unique " + roomName + " zone.");
-                }
-            }
-            for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
-                const a = rooms[i], b = rooms[j];
-                const ox = Math.min(a.x+a.length,b.x+b.length)-Math.max(a.x,b.x);
-                const oy = Math.min(a.y+a.width,b.y+b.width)-Math.max(a.y,b.y);
-                if (ox > 1 && oy > 1) throw new Error("Overlapping zones in option " + key + ": " + a.label + " / " + b.label);
-            }
-            const stair = rooms.find(r => r.label.toLowerCase().includes("central staircase"));
-            const minX = Math.min(...rooms.map(r=>r.x)), maxX = Math.max(...rooms.map(r=>r.x+r.length));
-            const minY = Math.min(...rooms.map(r=>r.y)), maxY = Math.max(...rooms.map(r=>r.y+r.width));
-            const cx = stair.x + stair.length/2, cy = stair.y + stair.width/2;
-            const dx = Math.abs(cx-(minX+maxX)/2), dy = Math.abs(cy-(minY+maxY)/2);
-            if (dx > (maxX-minX)*0.3 || dy > (maxY-minY)*0.3) {
-                throw new Error("Option " + key + " staircase is not near the centre of its layout.");
-            }
-            report[key] = {room_count: rooms.length, rooms, bounds_mm: {min_x:minX,max_x:maxX,min_y:minY,max_y:maxY}, central_stair_check:"PASS", overlap_check:"PASS"};
-        }
-        const signature = key => options[key].map(r=>[r.x,r.y,r.length,r.width]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).flat().join(",");
-        if (signature("A") === signature("B")) throw new Error("The two alternatives are geometrically identical.");
-        return {message:response.message, plan, alternatives:report, site_mm:{length_x:20000,width_y:30000}, distinct_layouts:"PASS", inference:response._inference_metrics || {}};
-    }
+            max_tokens=3000,
+            timeout_seconds=900,
+            min_plan_items=14,
+            max_plan_items=14,
+        )
+        plan = validate_plan(response["plan"], schema_map(tools), "two-bedroom-options")
+        options: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
+        for step in plan:
+            label = str(step["args"].get("label", "")).strip()
+            if label.startswith("Option A - "):
+                group = "A"
+            elif label.startswith("Option B - "):
+                group = "B"
+            else:
+                raise RuntimeError("A room label did not identify Option A or B: " + label)
+            length = float(step["args"].get("length", 0))
+            width = float(step["args"].get("width", 0))
+            origin = step["args"].get("origin")
+            if not (length > 0 and width > 0) or not isinstance(origin, list) or len(origin) < 2:
+                raise RuntimeError("Invalid room dimensions or origin for " + label)
+            x, y = float(origin[0]), float(origin[1])
+            x_min, x_max = (0, 9500) if group == "A" else (10500, 20000)
+            if x < x_min or y < 0 or x + length > x_max or y + width > 30000:
+                raise RuntimeError("Room falls outside its 20m × 30m plot allocation: " + label)
+            options[group].append({"label": label, "x": x, "y": y, "length": length, "width": width})
 
-    function experiment_water_tower(): dict[str, Any] {
-        const tools = [by_name["create_part_box"], by_name["create_part_cylinder"]];
-        const question = (
+        required = [
+            "Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining",
+            "Shared Bathroom", "Guest WC", "Central Staircase",
+        ]
+        report: dict[str, Any] = {}
+        for key in ("A", "B"):
+            rooms = options[key]
+            if len(rooms) != 7:
+                raise RuntimeError("Option " + key + " does not contain exactly seven rooms.")
+            for room_name in required:
+                matches = [room for room in rooms if room_name.casefold() in room["label"].casefold()]
+                if len(matches) != 1:
+                    raise RuntimeError("Option " + key + " lacks one unique " + room_name + " zone.")
+            for i, first in enumerate(rooms):
+                for second in rooms[i + 1:]:
+                    overlap_x = min(first["x"] + first["length"], second["x"] + second["length"]) - max(first["x"], second["x"])
+                    overlap_y = min(first["y"] + first["width"], second["y"] + second["width"]) - max(first["y"], second["y"])
+                    if overlap_x > 1 and overlap_y > 1:
+                        raise RuntimeError("Overlapping zones in option " + key + ": " + first["label"] + " / " + second["label"])
+            stair = next(room for room in rooms if "central staircase" in room["label"].casefold())
+            min_x = min(room["x"] for room in rooms)
+            max_x = max(room["x"] + room["length"] for room in rooms)
+            min_y = min(room["y"] for room in rooms)
+            max_y = max(room["y"] + room["width"] for room in rooms)
+            stair_x = stair["x"] + stair["length"] / 2
+            stair_y = stair["y"] + stair["width"] / 2
+            if abs(stair_x - (min_x + max_x) / 2) > (max_x - min_x) * 0.3 or abs(stair_y - (min_y + max_y) / 2) > (max_y - min_y) * 0.3:
+                raise RuntimeError("Option " + key + " staircase is not near the centre of its layout.")
+            report[key] = {
+                "room_count": len(rooms), "rooms": rooms,
+                "bounds_mm": {"min_x": min_x, "max_x": max_x, "min_y": min_y, "max_y": max_y},
+                "central_stair_check": "PASS", "overlap_check": "PASS",
+            }
+        signature = lambda key: sorted((r["x"], r["y"], r["length"], r["width"]) for r in options[key])
+        if signature("A") == signature("B"):
+            raise RuntimeError("The two alternatives are geometrically identical.")
+        return {
+            "message": response["message"], "plan": plan, "alternatives": report,
+            "site_mm": {"length_x": 20000, "width_y": 30000},
+            "distinct_layouts": "PASS", "inference": response.get("_inference_metrics", {}),
+        }
+
+    def experiment_water_tower() -> dict[str, Any]:
+        tools = [by_name["create_part_box"], by_name["create_part_cylinder"]]
+        question = (
             "Create a conceptual elevated WATER STORAGE TOWER as exactly seven editable native Part solids. "
             "Use only create_part_box and create_part_cylinder. Use millimetres and these exact components: "
-            "1) square base slab box 6000×6000×300 at origin [0,0,0]; "
-            "2-5) four support column boxes each 300×300×5000 at origins [0,0,300], [5700,0,300], "
+            "1) square base slab box 6000x6000x300 at origin [0,0,0]; "
+            "2-5) four support column boxes each 300x300x5000 at origins [0,0,300], [5700,0,300], "
             "[0,5700,300], [5700,5700,300]; "
-            "6) top platform box 6000×6000×300 at [0,0,5300]; "
+            "6) top platform box 6000x6000x300 at [0,0,5300]; "
             "7) vertical cylindrical storage tank radius 2500, height 3000, origin [500,500,5600], "
             "axis [0,0,1]. Label each part clearly. Return exactly seven operations and no others."
-        );
-        const response = await post_chat(
+        )
+        response = post_chat(
             build_messages(system_prompt, tools, question),
-            max_tokens: 1800,
-            timeout_seconds: 900,
-            min_plan_items: 7,
-            max_plan_items: 7,
-        );
-        const plan = validate_plan(response.plan, schema_map(tools), "water-tower");
-        const boxes = plan.filter(step=>step.tool==="create_part_box");
-        const cylinders = plan.filter(step=>step.tool==="create_part_cylinder");
-        if (boxes.length !== 6 || cylinders.length !== 1) {
-            throw new Error("Expected six native Part boxes and one Part cylinder; got " + boxes.length + " boxes and " + cylinders.length + " cylinders.");
+            max_tokens=1800,
+            timeout_seconds=900,
+            min_plan_items=7,
+            max_plan_items=7,
+        )
+        plan = validate_plan(response["plan"], schema_map(tools), "water-tower")
+        boxes = [step for step in plan if step["tool"] == "create_part_box"]
+        cylinders = [step for step in plan if step["tool"] == "create_part_cylinder"]
+        if len(boxes) != 6 or len(cylinders) != 1:
+            raise RuntimeError(
+                "Expected six native Part boxes and one Part cylinder; got "
+                + str(len(boxes)) + " boxes and " + str(len(cylinders)) + " cylinders."
+            )
+        expected_boxes = [
+            {"length": 6000, "width": 6000, "height": 300, "origin": [0, 0, 0]},
+            {"length": 300, "width": 300, "height": 5000, "origin": [0, 0, 300]},
+            {"length": 300, "width": 300, "height": 5000, "origin": [5700, 0, 300]},
+            {"length": 300, "width": 300, "height": 5000, "origin": [0, 5700, 300]},
+            {"length": 300, "width": 300, "height": 5000, "origin": [5700, 5700, 300]},
+            {"length": 6000, "width": 6000, "height": 300, "origin": [0, 0, 5300]},
+        ]
+        for expected in expected_boxes:
+            matched = any(
+                all(abs(float(step["args"].get(key, -1)) - expected[key]) <= 0.5 for key in ("length", "width", "height"))
+                and step["args"].get("origin") == expected["origin"]
+                for step in boxes
+            )
+            if not matched:
+                raise RuntimeError("A required water-tower base/support/platform box is missing or dimensionally incorrect.")
+        tank = cylinders[0]["args"]
+        if abs(float(tank.get("radius", -1)) - 2500) > 0.5 or abs(float(tank.get("height", -1)) - 3000) > 0.5 or tank.get("origin") != [500, 500, 5600]:
+            raise RuntimeError("The water-storage tank radius, height or placement is incorrect.")
+        return {
+            "message": response["message"], "plan": plan, "component_count": len(plan),
+            "base_support_platform_check": "PASS", "elevated_tank_check": "PASS",
+            "inference": response.get("_inference_metrics", {}),
         }
-        const expectedBoxes = [
-            {length:6000,width:6000,height:300,origin:[0,0,0]},
-            {length:300,width:300,height:5000,origin:[0,0,300]},
-            {length:300,width:300,height:5000,origin:[5700,0,300]},
-            {length:300,width:300,height:5000,origin:[0,5700,300]},
-            {length:300,width:300,height:5000,origin:[5700,5700,300]},
-            {length:6000,width:6000,height:300,origin:[0,0,5300]}
-        ];
-        for (const expected of expectedBoxes) {
-            if (!boxes.some(step => ["length","width","height"].every(k=>Math.abs(Number(step.args[k])-expected[k])<=0.5)
-                && JSON.stringify(step.args.origin)===JSON.stringify(expected.origin))) {
-                throw new Error("A required water-tower base/support/platform box was missing or had incorrect dimensions.");
-            }
-        }
-        const tank = cylinders[0].args;
-        if (Math.abs(Number(tank.radius)-2500)>0.5 || Math.abs(Number(tank.height)-3000)>0.5
-            || JSON.stringify(tank.origin)!==JSON.stringify([500,500,5600])) {
-            throw new Error("The water-storage tank radius, height or placement is incorrect.");
-        }
-        return {message:response.message, plan, component_count:plan.length, base_support_platform_check:"PASS", elevated_tank_check:"PASS", inference:response._inference_metrics || {}};
-    }
 
-    run_experiment("two_bedroom_two_alternatives_central_stair", experiment_two_bedroom_options);
-    run_experiment("elevated_water_tower", experiment_water_tower);
+    run_experiment("two_bedroom_two_alternatives_central_stair", experiment_two_bedroom_options)
+    run_experiment("elevated_water_tower", experiment_water_tower)
 
     results["result"] = "PASS" if not results["failures"] else "FAIL"
     results["passed_tests"] = sum(1 for item in results["tests"].values() if item.get("passed"))
