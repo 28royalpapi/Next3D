@@ -170,8 +170,9 @@ class ArchitecturalReplicationTests(unittest.TestCase):
         self.assertIn("stairwell", [room["type"] for room in intent["rooms"]])
         by_id = {room["id"]: room for room in intent["rooms"]}
         self.assertGreaterEqual(by_id["master"]["targetArea"], by_id["master"]["minArea"])
-        self.assertIn("nextai-circulation-hall", by_id)
-        self.assertIn("nextai-circulation-hall", by_id["master"]["adjacentTo"])
+        self.assertTrue(intent["hard"]["allRoomsReachable"])
+        self.assertIn("stairwell", by_id)
+        self.assertNotIn("nextai-circulation-hall", by_id)
 
 
 class MEPDrawingTests(unittest.TestCase):
