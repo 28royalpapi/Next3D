@@ -77,7 +77,7 @@ def build_autocad_bundle(assembly: Path, destination: Path, year: str, runtime: 
         "AppName": "NextAI",
         "AppDescription": f"Local NextAI engineering workspace for AutoCAD {year}.",
         "ModuleName": module_name,
-        "LoadReasons": "LoadOnCommandInvocation",
+        "LoadReasons": "LoadOnAutoCADStartup",
     })
     commands = ET.SubElement(entry, "Commands", {"GroupName": "NEXTAI"})
     ET.SubElement(commands, "Command", {"Global": "NEXTAI", "Local": "NEXTAI"})
