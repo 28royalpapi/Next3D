@@ -171,20 +171,27 @@ class NextBIMBrandingTests(unittest.TestCase):
             )
             assistant = put(
                 "crates/ui-egui/src/assistant.rs",
-                '        if self.assistant.chat.is_none() {\\n'
-                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\\n'
-                '                ui.label(RichText::new(t("No network")).color(pal().muted));\\n'
-                '            });\\n'
-                '            return;\\n'
-                '        }\\n'
-                '        let ctx = ui.ctx().clone();\\n'
-                '        ScrollArea::vertical().show(ui, |ui| {\\n'
-                '            Frame::new().inner_margin(8.0).show(ui, |ui| {\\n'
-                '                self.assistant_input(ui);\\n'
-                '            });\\n'
-                '        });\\n'
-                '    }\\n\\n'
-                '    /// File > Settings > Assistant:\\n',
+                """        if self.assistant.chat.is_none() {
+            Frame::new().inner_margin(8.0).show(ui, |ui| {
+                ui.label(RichText::new(t("No network")).color(pal().muted));
+            });
+            ui.add_space(4.0);
+            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        ScrollArea::vertical().show(ui, |ui| {
+            Frame::new().inner_margin(8.0).show(ui, |ui| {
+                self.assistant_input(ui);
+            });
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
+        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
+    }
+
+    /// File > Settings > Assistant:""",
             )
             start_page = put(
                 "crates/ui-egui/src/start.rs",
