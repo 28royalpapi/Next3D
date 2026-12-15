@@ -1,0 +1,67 @@
+name: NextAI open-source building-model engine evaluation
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "research/building-model-engine/**"
+      - "scripts/evaluate_3d_new_era_engine.py"
+      - ".github/workflows/nextai-building-model-engine-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-building-model-engine-evaluation
+  cancel-in-progress: true
+
+jobs:
+  evaluate-headless-engine:
+    name: Headless architecture, storey, roof and MEP engine evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the permissively licensed building-model candidate at a pinned revision
+        uses: actions/checkout@v4
+        with:
+          repository: 3dneweraai/3d-new-era-ai
+          ref: 3b9bf5909f8050e6b27e9fcf20a055e72b00fecb
+          path: research/vendor/3d-new-era-ai
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Record exact upstream revision and inspect architecture scope
+        run: python scripts/evaluate_3d_new_era_engine.py
+
+      - name: Compile and run the headless domain model and MCP test suites
+        working-directory: research/vendor/3d-new-era-ai
+        run: cargo test --locked -p newera-core -p newera-mcp
+
+      - name: Re-run the critical level, stair, roof and MEP test groups explicitly
+        working-directory: research/vendor/3d-new-era-ai
+        run: |
+          cargo test --locked -p newera-core roof_gen::
+          cargo test --locked -p newera-core stairs::
+          cargo test --locked -p newera-core levels::
+          cargo test --locked -p newera-mcp levels::
+          cargo test --locked -p newera-mcp roof::
+          cargo test --locked -p newera-mcp electrical::
+          cargo test --locked -p newera-mcp plumbing::
+
+      - name: Confirm this workflow never opens a CAD/BIM GUI
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path(".github/workflows/nextai-building-model-engine-evaluation.yml").read_text()
+          forbidden = ["FreeCAD.exe", "acad.exe", "Revit.exe", "bimcraft.exe", "pyautogui", "Start-Process"]
+          found = [s for s in forbidden if s in p]
+          if found:
+              raise SystemExit(f"GUI launch token(s) found in headless workflow: {found}")
+          print("NEXTAI_NO_CAD_GUI=PASS")
+          PY
