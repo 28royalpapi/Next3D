@@ -106,36 +106,44 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Show the native PaletteSet from AutoCAD extension startup even on the start page; refresh the active DWG context when a drawing is opened.",
+        "behaviour": "Load on AutoCAD startup and automatically show the native NextAI PaletteSet; NEXTAI command remains a fallback.",
         "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; create/show on extension startup, refresh on DocumentActivated, and run DWG transactions in AutoCAD command context."
       },
       "version_support": {
         "family": "CAD",
         "requested_range": "AutoCAD 2014–2027",
-        "runtime_mapping": {
-          "2014": ".NET Framework 4.0",
-          "2025": "Before Update 1.4: .NET 8; Update 1.4+: .NET 10",
-          "2027": ".NET 10",
-          "2015–2016": ".NET Framework 4.5",
-          "2017–2018": ".NET Framework 4.6",
-          "2019–2020": ".NET Framework 4.7",
-          "2021–2024": ".NET Framework 4.8",
-          "2026_through_Update_1.1": ".NET 8",
-          "2026_Update_1.2_plus": ".NET 10"
+        "current_shared_adapter_build_targets": [
+          "2021–2024/net48",
+          "2025/net8 or net10 by update level",
+          "2026/net8 or net10 by update level",
+          "2027/net10"
+        ],
+        "legacy_adapter_source": "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj",
+        "legacy_runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net45",
+          "2017": "net46",
+          "2018": "net46",
+          "2019": "net47",
+          "2020": "net47"
         },
         "native_api": "AutoCAD Managed .NET API (AcCoreMgd, AcDbMgd, AcMgd), exact SDK assemblies from the installed AutoCAD year.",
-        "package_format": "Version-specific Autodesk ApplicationPlugins .bundle with PackageContents.xml and release-series metadata.",
-        "current_shared_adapter_build_targets": [
-          "2021–2024 / net48",
-          "2026 / net8 or net10 selected by update level",
-          "2027 / net10",
-          "2025 before Update 1.4 / net8",
-          "2025 Update 1.4+ / net10"
-        ],
-        "legacy_adapter_required": [
-          "2014–2020: separate framework-specific project, API references and build for each release family"
-        ],
-        "acceptance_status": "Runtime mapping documented; current shared add-in still requires per-year SDK build and native Windows acceptance. 2014–2020 are not loadable by the current shared WPF project."
+        "packaging": "Year-specific NextAI.bundle with LoadOnAutoCADStartup; the native PaletteSet appears as the application loads.",
+        "runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net45",
+          "2017": "net46",
+          "2018": "net46",
+          "2019": "net47",
+          "2020": "net47",
+          "2025": "net8 before Update 1.4; net10 from Update 1.4",
+          "2026": "net8 through Update 1.1; net10 from Update 1.2",
+          "2027": "net10",
+          "2021-2024": "net48"
+        },
+        "acceptance_status": "Legacy source project provides a native startup PaletteSet and typed local line operation; modern source supports the shared WPF workspace. No specific AutoCAD year is released until its matching installed SDK build and native create/undo/save/reopen tests pass."
       }
     },
     {
@@ -175,37 +183,35 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Auto-open a persistent native right-side docked panel at Revit startup; keep the model viewport and ribbon available.",
+        "behaviour": "Register the NextAI DockablePane at Revit startup and show it on the first Idling event; keep the ribbon command as a fallback.",
         "native_container": "Revit registered WPF DockablePane on the right; auto-show once Revit is idle after startup, retain the ribbon launcher as fallback, and dispatch model writes through ExternalEvent."
       },
       "version_support": {
         "family": "BIM",
-        "requested_range": "Revit 2017–2027",
-        "runtime_mapping": {
-          "2027": ".NET 10",
-          "2017–2018": ".NET Framework 4.5.2",
-          "2019–2020": ".NET Framework 4.7",
-          "2021–2024": ".NET Framework 4.8",
-          "2025_before_5.5": ".NET 8",
-          "2025.5_plus": ".NET 10",
-          "2026_before_6.5": ".NET 8",
-          "2026.5_plus": ".NET 10"
-        },
-        "native_api": "Revit .NET API (RevitAPI.dll and RevitAPIUI.dll); a separate SDK reference set and .addin registration per year.",
-        "package_format": "Year-specific Revit .addin application manifest and matching assembly target.",
+        "requested_range": "Autodesk Revit 2014–2027",
         "current_shared_adapter_build_targets": [
-          "2021–2024 / net48",
-          "2025 before 2025.5 / net8",
-          "2025.5+ / net10",
-          "2026 before 2026.5 / net8",
-          "2026.5+ / net10",
-          "2027 / net10"
+          "2021–2024/net48",
+          "2025/net8 or net10 by update level",
+          "2026/net8 or net10 by update level",
+          "2027/net10"
         ],
-        "legacy_adapter_required": [
-          "2017–2018 / net452",
-          "2019–2020 / net47; require legacy API/unit shim and older .NET-compatible workspace"
-        ],
-        "acceptance_status": "Runtime mapping documented; current shared add-in starts at 2021. 2017–2020 require separate legacy adapters. All years require matching SDK and in-host acceptance."
+        "legacy_adapter_source": "adapters/revit-legacy/NextAI.Revit.Legacy.csproj",
+        "native_api": "RevitAPI.dll and RevitAPIUI.dll from the installed Revit version; legacy writes use native Wall.Create in a Revit Transaction and are dispatched through ExternalEvent.",
+        "packaging": "Version-specific .addin manifest, automatically loaded by Revit; registered dockable pane opens on the first Idling event.",
+        "runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net45",
+          "2017": "net452",
+          "2018": "net452",
+          "2019": "net47",
+          "2020": "net472",
+          "2025": "net8 before 2025.5; net10 from 2025.5",
+          "2026": "net8 before 2026.5; net10 from 2026.5",
+          "2027": "net10",
+          "2021-2024": "net48"
+        },
+        "acceptance_status": "Legacy source project provides an automatically opened WPF DockablePane and approved native wall operation; modern source supports shared walls/rooms workflows. No Revit year is released until its matching installed SDK build and native create/undo/save/reopen tests pass."
       }
     },
     {
@@ -244,7 +250,7 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Auto-open a persistent native Qt dock when the enabled workbench is loaded at FreeCAD GUI startup; retain the model viewport.",
+        "behaviour": "Installer sets NextAIWorkbench as FreeCAD's AutoloadModule preference; InitGui.py opens the dock after the native GUI starts.",
         "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; startup QTimer opens it after GUI initialization, without creating a separate window."
       },
       "version_support": {
@@ -305,7 +311,7 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Auto-open NextAI as the active tab in the existing Assistant/Project Browser dock stack at BIMCraft startup; preserve the Properties and Project Browser palettes.",
+        "behaviour": "Patch the existing Assistant dock so Next AI is the active tab beside Project Browser on project startup; no duplicate panel.",
         "native_container": "Reuse BIMCraft's Rust Assistant palette, make NextAI the active tab in the right-side Browser stack on startup, label it NextAI and constrain content to approximately 360 px; do not add a second panel."
       },
       "version_support": {
