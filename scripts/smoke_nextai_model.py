@@ -93,23 +93,19 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
 
 
 def acceptance_system_prompt() -> str:
-    """Use a neutral example so a sample dimension cannot leak into a test answer."""
+    """Use the compact live operator prompt with no empty-plan demonstration."""
     prompt = assignment(NEXTAI_MODULE / "ui.py", "SYSTEM_PROMPT")
-    copied_example = (
-        '{"message":"Concise explanation or clarification",'
-        '"plan":[{"tool":"create_draft_line_by_length","args":{"length":500}}]}'
-    )
-    neutral_example = '{"message":"Concise explanation or clarification","plan":[]}'
-    if copied_example not in prompt:
-        raise RuntimeError("Expected illustrative line-plan example was not found; review the prompt.")
-    prompt = prompt.replace(copied_example, neutral_example, 1)
+    if '"plan":[]' in prompt or "plan: []" in prompt:
+        raise RuntimeError("The live prompt must not prime complete operations with an empty plan.")
     prompt += (
-        "\n\nIndependent acceptance clarification rules:\n"
+        "\\n\\nIndependent acceptance clarification rules:\\n"
         "- create_draft_line_by_length requires only length; start defaults to the origin and "
-        "angle_degrees defaults to horizontal +X.\n"
-        "- If a user asks for a line but supplies no length, ask for the length and return plan: [].\n"
-        "- Never copy a numeric value from an example into a user's request.\n"
-        "- Do not emit a model-changing tool call while a required dimension is unknown."
+        "angle_degrees defaults to horizontal +X.\\n"
+        "- When all required values are supplied, output the native typed operation. An empty "
+        "plan is correct only when a required value is genuinely missing.\\n"
+        "- Do not ask for georeferencing, zoning, property ownership, site interfaces, roof levels "
+        "or code compliance for a simple dimensioned schematic modelling task.\\n"
+        "- Use exact values from the current request, not values from a different task."
     )
     return prompt
 
