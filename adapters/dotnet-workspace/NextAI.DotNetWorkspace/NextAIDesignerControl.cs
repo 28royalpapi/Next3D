@@ -357,18 +357,79 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             messages.Add(new { role = item.Role, content = item.Content });
         messages.Add(new { role = "user", content = userMessage });
 
+        var rectSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                x_mm = new { type = "number", minimum = 0 },
+                y_mm = new { type = "number", minimum = 0 },
+                width_mm = new { type = "number", minimum = 900 },
+                depth_mm = new { type = "number", minimum = 900 }
+            },
+            required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
+            additionalProperties = false
+        };
+        var roomSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                id = new { type = "string", minLength = 1 },
+                name = new { type = "string", minLength = 1 },
+                rect = rectSchema,
+                dimension_status = new { type = "string", @enum = new[] { "proposed", "measured" } }
+            },
+            required = new[] { "id", "name", "rect", "dimension_status" },
+            additionalProperties = false
+        };
+        var floorPlanObjectSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                schema_version = new { type = "string", @enum = new[] { "1.0.0" } },
+                units = new { type = "string", @enum = new[] { "mm" } },
+                envelope = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        width_mm = new { type = "number", minimum = 1500, maximum = 100000 },
+                        depth_mm = new { type = "number", minimum = 1500, maximum = 100000 }
+                    },
+                    required = new[] { "width_mm", "depth_mm" },
+                    additionalProperties = false
+                },
+                wall_height_mm = new { type = "number", minimum = 2000, maximum = 10000 },
+                wall_thickness_mm = new { type = "number", minimum = 50, maximum = 1000 },
+                rooms = new
+                {
+                    type = "array",
+                    minItems = 1,
+                    maxItems = 40,
+                    items = roomSchema
+                }
+            },
+            required = new[]
+            {
+                "schema_version", "units", "envelope", "wall_height_mm",
+                "wall_thickness_mm", "rooms"
+            },
+            additionalProperties = false
+        };
         var floorPlanSchema = new
         {
             type = "object",
             properties = new
             {
-                message = new { type = "string" },
+                message = new { type = "string", minLength = 1 },
                 brief_updates = new { type = "object" },
                 floor_plan = new
                 {
                     anyOf = new object[]
                     {
-                        new { type = "object" },
+                        floorPlanObjectSchema,
                         new { type = "null" }
                     }
                 }
