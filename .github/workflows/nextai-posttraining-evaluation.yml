@@ -343,6 +343,25 @@ jobs:
           NEXTAI_N_GPU_LAYERS: "0"
         run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800
 
+      - name: Ask the actual 6,000-step model to perform five independent native FreeCAD operations
+        working-directory: upstream/FreeCAD
+        env:
+          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
+          NEXTAI_N_GPU_LAYERS: "0"
+        run: pixi run python ../../scripts/run_nextcad_ai_operation_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-native-operation-acceptance.json --timeout-seconds 1800
+
+      - name: Upload native FreeCAD operation projects and receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-freecad-6000-step-native-operation-acceptance
+          path: |
+            artifacts/nextai-freecad-native-operation-acceptance.json
+            artifacts/nextai-freecad-native-operation-acceptance.launcher.log
+            artifacts/nextai-freecad-native-operation-acceptance_projects/*.FCStd
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload the real FreeCAD bedroom project, model plan and validation report
         if: always()
         uses: actions/upload-artifact@v4
