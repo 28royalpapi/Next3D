@@ -150,17 +150,24 @@ class NextBIMBrandingTests(unittest.TestCase):
 
             dock = put(
                 "crates/ui-egui/src/dock.rs",
-                '            Palette::Assistant => msg!("Assistant"),\\\\n'
-                '        Palette::ALL.into_iter().find(|p| p.name() == name)\\\\n'
-                '        for p in Palette::ALL {\\\\n'
-                '            // The Assistant opens when the user asks: a file from before it was added leaves it closed.\\\\n'
-                '            if !d.shown(p) && !closed.contains(&p) && p != Palette::Assistant {\\\\n'
-                '                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.\\\\n'
-                '                d.put(p, Target::Side(Side::Left));\\\\n'
-                '                d.left.rotate_right(1);\\\\n'
-                '            }\\\\n'
-                '        }\\\\n'
-                '        d',
+                """            Palette::Assistant => msg!("NextAI"),
+        if name == "Assistant" {
+            return Some(Palette::Assistant);
+        }
+        Palette::ALL.into_iter().find(|p| p.name() == name)
+        for p in Palette::ALL {
+            if !d.shown(p) && !closed.contains(&p) {
+                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.
+                d.put(p, Target::Side(Side::Left));
+                d.left.rotate_right(1);
+            }
+        }
+        // Next AI is the persistent native assistant surface. Reopen it even
+        // when an older saved layout marked Assistant closed, dock it beside
+        // the native Project Browser, and make it the active tab on startup.
+        d.show(Palette::Assistant, true);
+        d.activate(Palette::Assistant);
+        d""",
             )
             assistant = put(
                 "crates/ui-egui/src/assistant.rs",
@@ -277,7 +284,7 @@ class NextBIMBrandingTests(unittest.TestCase):
             brand_script = NEXTBIM_SCRIPT.read_text(encoding="utf-8")
             self.assertIn('end = text.find("#[cfg(test)]", begin)', brand_script)
             self.assertIn('fn_start = text.find("fn logo(", begin)', brand_script)
-            self.assertIn('Palette::Assistant => msg!("Next AI")', dock.read_text(encoding="utf-8"))
+            self.assertIn('Palette::Assistant => msg!("NextAI")', dock.read_text(encoding="utf-8"))
 
 
 class Next3DWindowsAcceptanceTests(unittest.TestCase):
