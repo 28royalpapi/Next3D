@@ -23,7 +23,26 @@ $revitLegacyProject = Join-Path $repoRoot "adapters/revit-legacy/NextAI.Revit.Le
 $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirectory))
 $script:built = 0
 
-function Get-AutoCADRuntime([string]$year) {
+function Get-InstalledProductVersion([string]$installDir, [string]$hostName) {
+    $exeName = if ($hostName -eq "AutoCAD") { "acad.exe" } else { "Revit.exe" }
+    $candidates = @(
+        (Join-Path $installDir $exeName),
+        (Join-Path $installDir $(if ($hostName -eq "AutoCAD") { "AcCoreMgd.dll" } else { "RevitAPI.dll" }))
+    )
+    foreach ($candidate in $candidates) {
+        if (-not (Test-Path $candidate)) { continue }
+        $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($candidate)
+        foreach ($value in @($info.ProductVersion, $info.FileVersion)) {
+            if (-not [string]::IsNullOrWhiteSpace($value) -and $value -match '\\d+\\.\\d+') {
+                return $value.Trim()
+            }
+        }
+    }
+    throw "Could not read the installed $hostName $($hostName) build from $exeName or its API assembly in $installDir. Update detection stopped safely; no runtime will be guessed."
+}
+
+function Get-AutoCADRuntime([string]$year, [string]$installDir) {
+
     switch ($year) {
         "2014" { return "net40" }
         "2015" { return "net45" }
@@ -37,22 +56,30 @@ function Get-AutoCADRuntime([string]$year) {
         "2023" { return "net48" }
         "2024" { return "net48" }
         "2025" {
-            if (-not $AutoCAD2025Runtime) {
-                throw "AutoCAD 2025 needs its update level: set -AutoCAD2025Runtime net8 (before Update 1.4) or net10 (Update 1.4+)."
-            }
-            return $AutoCAD2025Runtime
+            if ($AutoCAD2025Runtime) { return $AutoCAD2025Runtime }
+            $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
+            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $build = if ($versionText -match '^\\s*[A-Za-z]\\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
+            if ($build -lt 0) { throw "Could not determine the AutoCAD 2025 update from installed build '$versionText'." }
+            $runtime = if ($build -ge 189) { "net10" } else { "net8" }
+            Write-Host "Detected AutoCAD 2025 build $versionText -> $runtime"
+            return $runtime
         }
         "2026" {
-            if (-not $AutoCAD2026Runtime) {
-                throw "AutoCAD 2026 needs its update level: set -AutoCAD2026Runtime net8 (through Update 1.1) or net10 (Update 1.2+)."
-            }
-            return $AutoCAD2026Runtime
+            if ($AutoCAD2026Runtime) { return $AutoCAD2026Runtime }
+            $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
+            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $build = if ($versionText -match '^\\s*[A-Za-z]\\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
+            if ($build -lt 0) { throw "Could not determine the AutoCAD 2026 update from installed build '$versionText'." }
+            $runtime = if ($build -ge 179) { "net10" } else { "net8" }
+            Write-Host "Detected AutoCAD 2026 build $versionText -> $runtime"
+            return $runtime
         }
         "2027" { return "net10" }
         default { throw "Unsupported AutoCAD year: $year" }
     }
 }
-function Get-RevitRuntime([string]$year) {
+function Get-RevitRuntime([string]$year, [string]$installDir) {
     switch ($year) {
         "2014" { return "net40" }
         "2015" { return "net45" }
@@ -66,16 +93,24 @@ function Get-RevitRuntime([string]$year) {
         "2023" { return "net48" }
         "2024" { return "net48" }
         "2025" {
-            if (-not $Revit2025Runtime) {
-                throw "Revit 2025 needs its update level: set -Revit2025Runtime net8 (before 2025.5) or net10 (2025.5+)."
-            }
-            return $Revit2025Runtime
+            if ($Revit2025Runtime) { return $Revit2025Runtime }
+            $versionText = Get-InstalledProductVersion $installDir "Revit"
+            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $index = if ($numbers.Count -ge 2 -and $numbers[0] -eq 2025) { 1 } elseif ($numbers.Count -ge 2 -and $numbers[0] -eq 25) { 1 } else { -1 }
+            if ($index -lt 0) { throw "Could not determine the Revit 2025 update from installed build '$versionText'." }
+            $runtime = if ($numbers[$index] -ge 5) { "net10" } else { "net8" }
+            Write-Host "Detected Revit 2025 build $versionText -> $runtime"
+            return $runtime
         }
         "2026" {
-            if (-not $Revit2026Runtime) {
-                throw "Revit 2026 needs its update level: set -Revit2026Runtime net8 (before 2026.5) or net10 (2026.5+)."
-            }
-            return $Revit2026Runtime
+            if ($Revit2026Runtime) { return $Revit2026Runtime }
+            $versionText = Get-InstalledProductVersion $installDir "Revit"
+            $numbers = @([regex]::Matches($versionText, '\\d+') | ForEach-Object { [int]$_.Value })
+            $index = if ($numbers.Count -ge 2 -and $numbers[0] -eq 2026) { 1 } elseif ($numbers.Count -ge 2 -and $numbers[0] -eq 26) { 1 } else { -1 }
+            if ($index -lt 0) { throw "Could not determine the Revit 2026 update from installed build '$versionText'." }
+            $runtime = if ($numbers[$index] -ge 5) { "net10" } else { "net8" }
+            Write-Host "Detected Revit 2026 build $versionText -> $runtime"
+            return $runtime
         }
         "2027" { return "net10" }
         default { throw "Unsupported Revit year: $year" }
@@ -144,7 +179,7 @@ foreach ($year in $AutoCADYears) {
         Write-Host "Skipping AutoCAD $year; not installed."
         continue
     }
-    $runtime = Get-AutoCADRuntime $year
+    $runtime = Get-AutoCADRuntime $year $installDir
     Invoke-NextAIBuild "AutoCAD" $year $runtime $autoProject $installDir
 }
 foreach ($year in $RevitYears) {
@@ -153,7 +188,7 @@ foreach ($year in $RevitYears) {
         Write-Host "Skipping Revit $year; not installed."
         continue
     }
-    $runtime = Get-RevitRuntime $year
+    $runtime = Get-RevitRuntime $year $installDir
     Invoke-NextAIBuild "Revit" $year $runtime $revitProject $installDir
 }
 
