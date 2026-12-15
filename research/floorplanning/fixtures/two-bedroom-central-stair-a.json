@@ -50,7 +50,7 @@
   "rooms": [
     {
       "id": "foyer",
-      "type": "foyer",
+      "type": "other",
       "label": "Entrance Foyer",
       "minArea": 5,
       "targetArea": 6,
@@ -78,7 +78,6 @@
       "targetArea": 11,
       "minWidth": 2.4,
       "minHeight": 4,
-      "isCirculation": true,
       "preferredBands": [
         "center"
       ],
