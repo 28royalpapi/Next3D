@@ -48,12 +48,15 @@ def set_startup_workbench(user_cfg: Path, workbench: str = "NextAIWorkbench") ->
         pass
     tree.write(user_cfg, encoding="utf-8", xml_declaration=True)
     verified = ET.parse(user_cfg).getroot()
-    current = (
-        verified.find("./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
-                      "FCParamGroup[@Name='General']/FCText[@Name='AutoloadModule']")
-        or verified.find("./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
-                         "FCParamGroup[@Name='General']/FCString[@Name='AutoloadModule']")
+    current = verified.find(
+        "./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
+        "FCParamGroup[@Name='General']/FCText[@Name='AutoloadModule']"
     )
+    if current is None:
+        current = verified.find(
+            "./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
+            "FCParamGroup[@Name='General']/FCString[@Name='AutoloadModule']"
+        )
     if current is None or current.text != workbench:
         raise RuntimeError("FreeCAD's startup workbench preference could not be verified.")
     return user_cfg
