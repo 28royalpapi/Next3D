@@ -45,6 +45,19 @@ jobs:
       - name: Run NextAI host-surface regression tests
         run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
 
+  native-building-engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test the pinned NextAI native building engine
+        run: cargo test --manifest-path crates/nextai-building-engine/Cargo.toml
+      - name: Build the standalone native building-engine executable
+        run: cargo build --release --manifest-path crates/nextai-building-engine/Cargo.toml
+      - name: Verify the building-engine executable exists
+        run: test -x crates/nextai-building-engine/target/release/nextai-building-engine
   shared-designer-build:
     runs-on: windows-latest
     steps:
