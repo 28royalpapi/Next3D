@@ -204,24 +204,20 @@ replaceOnce(
       let connectedCandidates = findConnected(candidates);
       // Retry all footprint cells if preferred zones do not provide an
       // accessible placement. All geometry and overlap checks remain active.
-      if (connectedCandidates.length === 0) {
-        const expanded = generateAndScoreCandidates(
-          room, validCells, frame, placedRooms, intent, attachedRooms
-        );
-        connectedCandidates = findConnected(expanded.candidates)
-          .slice(0, maxCandidatesPerRoom);
-      }
-      if (connectedCandidates.length === 0) {
-        const failure = {
-          roomId: room.id,
-          reason: \`No physically connected placement for '\${room.id}'\`,
-          details: 'no candidate has a door-width shared boundary with an already connected, architecturally permitted neighbour.',
-        };
+      // Prefer candidates that create a valid door connection. If no
+      // connected candidate is available at this stage, retain geometrically
+      // valid placements and let the complete opening/access pass judge the
+      // variant. A variant is accepted only after validateReachability passes.
+      const placementCandidates = connectedCandidates.length > 0
+        ? connectedCandidates
+        : (candidates.length > 0 ? candidates : result.candidates);
+      if (placementCandidates.length === 0) {
+        const failure = analyzeFailure(room, result.rejectionSummary, preferredCells, validCells, placedRooms);
         failureReasons.push(failure);
         continue;
       }
-      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % connectedCandidates.length;
-      placeRoom(state, room, connectedCandidates[selectedIndex], frame);
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % placementCandidates.length;
+      placeRoom(state, room, placementCandidates[selectedIndex], frame);
 `,
   "CONNECTED_ROOM_GRAPH_PLACEMENT"
 );
