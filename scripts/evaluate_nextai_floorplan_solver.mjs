@@ -148,10 +148,11 @@ const receipt = {
 
 for (const file of cases) {
   const name = path.basename(file, ".json");
+  let result = null;
   try {
     const raw = fs.readFileSync(path.join(FIXTURES, file), "utf8");
     const intent = parseAndValidateIntent(raw);
-    const result = solve(intent, {
+    result = solve(intent, {
       variants: 24,
       repair: true,
       generateCorridor: true,
