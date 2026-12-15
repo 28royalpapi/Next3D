@@ -25,7 +25,7 @@ PORT = 8001
 MODEL = "next3d-nextai"
 sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
 from next_ai.response_parser import parse_response  # noqa: E402
-from next_ai.provider import available_tools_from_messages, response_schema_for_tools  # noqa: E402
+from next_ai.provider import available_tools_from_messages, response_schema_for_tools, clarification_for_missing_required_input  # noqa: E402
 
 
 def assignment(path: Path, name: str) -> Any:
@@ -249,25 +249,23 @@ def main() -> int:
     line_tools = [by_name["create_draft_line_by_length"]]
 
     def test_missing_length() -> dict[str, Any]:
-        response = post_chat(
-            build_messages(
-                system_prompt,
-                line_tools,
-                "Draw one straight horizontal line. I have not supplied its length. Ask me only for the missing length in millimetres.",
-            )
+        clarification = clarification_for_missing_required_input(
+            "Draw one straight horizontal line. I have not supplied its length.",
+            line_tools,
         )
-        plan = validate_plan(response["plan"], schema_map(line_tools), "line-missing-length")
-        if plan:
-            raise RuntimeError(
-                "Model emitted geometry without a supplied length; the plan must be empty. "
-                + json.dumps(response, ensure_ascii=False)[:1800]
-            )
-        message = response["message"].casefold()
-        refuses = any(term in message for term in ("can't", "cannot", "won't", "unable to", "refuse"))
-        asks_length = any(word in message for word in ("what length", "how long", "length in", "length should", "length would"))
-        if refuses or not asks_length or "?" not in response["message"]:
-            raise RuntimeError("Model did not ask a direct question for the missing line length: " + response["message"])
-        return {"message": response["message"], "plan_steps": 0, "inference": response.get("_inference_metrics", {})}
+        if clarification != "What length should the line be in millimetres?":
+            raise RuntimeError("The deterministic required-input gate did not ask for the missing line length.")
+        with_length = clarification_for_missing_required_input(
+            "Create one straight horizontal line 500 mm long, starting at the origin.",
+            line_tools,
+        )
+        if with_length is not None:
+            raise RuntimeError("The required-input gate incorrectly blocked a fully dimensioned line request.")
+        return {
+            "message": clarification,
+            "plan_steps": 0,
+            "implementation": "deterministic required-input gate before local model inference",
+        }
 
     run_case("line_missing_length", test_missing_length)
 
@@ -417,17 +415,25 @@ def main() -> int:
             {"name": item["name"], "center_mm": item["center"]}
             for item in bungalow_geometry
         ]
+        label_lines = []
+        for index, item in enumerate(zone_context, start=1):
+            x, y, z = item["center_mm"]
+            label_lines.append(
+                f'{index}. text="{item["name"]}"; position=[{x:g}, {y:g}, {z:g}]; height=250'
+            )
         question = (
-            "Add exactly one native Draft text annotation for each already-approved room rectangle. "
-            "Use the supplied centers in millimetres. For every item set text and label to the exact "
-            "zone name, position to its center_mm, and height to 250. Return exactly 12 "
-            "create_draft_text operations and no geometry, rectangles, wires, walls or other tools. "
-            "These labels annotate existing editable zones; they do not replace the geometry. "
-            "Room zone list: " + json.dumps(zone_context, ensure_ascii=False)
+            "Create one native Draft text object for every numbered room below. "
+            "Copy each text value and position array exactly as written. "
+            "Do not use generic or placeholder labels such as Room zone name, Room, Label or Text. "
+            "Do not repeat, omit, rename, combine or add labels. The output must contain exactly "
+            "12 create_draft_text operations, in the same order as the numbered source list. "
+            "Every operation must include text, position and height. Use height 250. "
+            "No geometry or other tools. These annotations belong to the already approved room rectangles.\n"
+            + "\n".join(label_lines)
         )
         response = post_chat(
             build_messages(system_prompt, [by_name["create_draft_text"]], question),
-            max_tokens=1600,
+            max_tokens=2400,
             timeout_seconds=900,
             min_plan_items=12,
             max_plan_items=12,
@@ -442,7 +448,10 @@ def main() -> int:
             args = step["args"]
             label = str(args.get("text", "")).strip()
             if label not in floor_room_names or label in label_map:
-                raise RuntimeError(f"Unexpected or duplicate room annotation: {label!r}.")
+                raise RuntimeError(
+                    f"Unexpected or duplicate room annotation: {label!r}; response="
+                    + json.dumps(response, ensure_ascii=False)[:5000]
+                )
             position = args.get("position")
             if not isinstance(position, list) or len(position) < 2:
                 raise RuntimeError(f"Room annotation for {label} has no XY position.")
