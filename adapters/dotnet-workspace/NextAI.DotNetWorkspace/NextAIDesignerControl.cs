@@ -360,6 +360,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             messages.Add(new { role = item.Role, content = item.Content });
         messages.Add(new { role = "user", content = userMessage });
 
+        int requestedRoomCount = 1;
+        if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
+            currentRoomProgram.ValueKind == JsonValueKind.Array &&
+            currentRoomProgram.GetArrayLength() is >= 1 and <= 40)
+            requestedRoomCount = currentRoomProgram.GetArrayLength();
+
         var rectSchema = new
         {
             type = "object",
@@ -409,8 +415,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 rooms = new
                 {
                     type = "array",
-                    minItems = 1,
-                    maxItems = 40,
+                    minItems = requestedRoomCount,
+                    maxItems = requestedRoomCount,
                     items = roomSchema
                 }
             },
@@ -542,6 +548,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return "How many storeys should it have? Please give a whole number.";
         if (!HasNonEmptyArray("room_program"))
             return "How many bedrooms, bathrooms/toilets and other rooms should it contain? Please name any special rooms.";
+        if (_brief.TryGetValue("room_program", out JsonElement requestedRooms) &&
+            requestedRooms.ValueKind == JsonValueKind.Array && requestedRooms.GetArrayLength() > 40)
+            return "The current floor-plan builder supports up to 40 distinct room zones. Please split this request into smaller floor-plan phases.";
         if (!HasText("scale_mode"))
             return "Should the plan be fitted to actual dimensions, or be a clearly marked schematic?";
         string mode = GetText("scale_mode").ToLowerInvariant();
@@ -596,9 +605,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 40)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 40 rooms.");
-        if (_brief.TryGetValue("room_program", out JsonElement requestedRooms) &&
-            requestedRooms.ValueKind == JsonValueKind.Array &&
-            rooms.GetArrayLength() != requestedRooms.GetArrayLength())
+        if (_brief.TryGetValue("room_program", out JsonElement confirmedRoomProgram) &&
+            confirmedRoomProgram.ValueKind == JsonValueKind.Array &&
+            rooms.GetArrayLength() != confirmedRoomProgram.GetArrayLength())
             throw new InvalidOperationException(
                 $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {requestedRooms.GetArrayLength()}.");
 
