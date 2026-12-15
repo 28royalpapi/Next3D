@@ -3,8 +3,67 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import shutil
 import sys
+import xml.etree.ElementTree as ET
+
+
+def _group(parent: ET.Element, name: str) -> ET.Element:
+    for child in parent.findall("FCParamGroup"):
+        if child.get("Name") == name:
+            return child
+    return ET.SubElement(parent, "FCParamGroup", {"Name": name})
+
+
+def set_startup_workbench(user_cfg: Path, workbench: str = "NextAIWorkbench") -> Path:
+    """Set FreeCAD's real startup-workbench preference without replacing other settings."""
+    user_cfg = user_cfg.expanduser().resolve()
+    user_cfg.parent.mkdir(parents=True, exist_ok=True)
+    if user_cfg.is_file():
+        tree = ET.parse(user_cfg)
+        root = tree.getroot()
+    else:
+        root = ET.Element("FCParameters")
+        tree = ET.ElementTree(root)
+
+    base_app = _group(root, "BaseApp")
+    preferences = _group(base_app, "Preferences")
+    general = _group(preferences, "General")
+    setting = next(
+        (item for item in list(general)
+         if item.get("Name") == "AutoloadModule" and item.tag in {"FCText", "FCString"}),
+        None,
+    )
+    if setting is None:
+        setting = ET.SubElement(general, "FCText", {"Name": "AutoloadModule"})
+    setting.text = workbench
+
+    backup = user_cfg.with_name(user_cfg.name + ".before-nextai")
+    if user_cfg.exists() and not backup.exists():
+        shutil.copy2(user_cfg, backup)
+    try:
+        ET.indent(tree, space="  ")
+    except AttributeError:
+        pass
+    tree.write(user_cfg, encoding="utf-8", xml_declaration=True)
+    verified = ET.parse(user_cfg).getroot()
+    current = (
+        verified.find("./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
+                      "FCParamGroup[@Name='General']/FCText[@Name='AutoloadModule']")
+        or verified.find("./FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/"
+                         "FCParamGroup[@Name='General']/FCString[@Name='AutoloadModule']")
+    )
+    if current is None or current.text != workbench:
+        raise RuntimeError("FreeCAD's startup workbench preference could not be verified.")
+    return user_cfg
+
+
+def default_user_config() -> Path:
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        return Path(appdata) / "FreeCAD" / "user.cfg"
+    return Path.home() / "AppData" / "Roaming" / "FreeCAD" / "user.cfg"
 
 
 def main() -> int:
@@ -45,14 +104,18 @@ def main() -> int:
     shutil.copytree(knowledge_source, workbench_dest / "knowledge_packs", dirs_exist_ok=True)
     shutil.copytree(universal_host_source, workbench_dest / "universal-host", dirs_exist_ok=True)
 
+    config_path = set_startup_workbench(default_user_config())
     print("NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS")
     print(f"WORKBENCH_PATH={workbench_dest}")
+    print(f"FREECAD_USER_CONFIG={config_path}")
+    print("NEXTAI_FREECAD_AUTOSTART=PASS")
     print("HOST=FreeCAD")
     print("HOST_CORE_INSTALL=PASS")
     print("VERSION_GATE=FREECAD_PYTHON_3_10_PLUS")
     print("OPERATING_SYSTEM=Windows")
     print("MODEL_ENDPOINT=http://127.0.0.1:8001/v1/chat/completions")
-    print("Restart FreeCAD and select the NextAI workbench. The local NextAI model runtime must be installed separately.")
+    print("NextAI is now the startup workbench and its native dock opens automatically on the next FreeCAD launch.")
+    print("The local NextAI model runtime must be installed separately.")
     return 0
 
 
