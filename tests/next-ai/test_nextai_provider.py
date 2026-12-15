@@ -38,6 +38,24 @@ class FakeOpener:
 
 
 class NextAIProviderTests(unittest.TestCase):
+    def test_required_line_length_is_asked_before_model_inference(self):
+        tools = [{
+            "name": "create_draft_line_by_length",
+            "parameters": {"required": ["length"]},
+        }]
+        self.assertEqual(
+            provider.clarification_for_missing_required_input(
+                "Draw a straight horizontal line.", tools
+            ),
+            "What length should the line be in millimetres?",
+        )
+        self.assertIsNone(provider.clarification_for_missing_required_input(
+            "Create a horizontal line 500 mm long.", tools
+        ))
+        self.assertIsNone(provider.clarification_for_missing_required_input(
+            "Create one editable Part box.", tools
+        ))
+
     def test_structured_requests_disable_qwen_reasoning_channel(self):
         payload = provider.build_payload([{"role": "user", "content": "Create a 3D box."}])
         self.assertEqual(payload["reasoning_effort"], "none")
