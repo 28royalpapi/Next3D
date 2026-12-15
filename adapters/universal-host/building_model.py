@@ -15,7 +15,9 @@ from floorplan_contract import FloorPlanError, validate_floor_plan
 SCHEMA_VERSION = "1.0.0"
 MAX_LEVELS = 100
 MAX_BUILDING_EDGE_MM = 100_000.0
-STAIR_SHAPES = {"straight", "l", "u", "spiral"}
+STAIR_SHAPES = {"straight", "l", "dog_leg", "half_turn", "spiral"}
+STAIR_SHAPE_ALIASES = {"u": "half_turn", "u_shaped": "half_turn", "u-shaped": "half_turn",
+                       "dogleg": "dog_leg", "dog-legged": "dog_leg"}
 ROOF_TYPES = {"flat", "gable", "hip", "shed", "mansard", "other"}
 SERVICE_TYPES = {"architectural", "electrical", "mechanical", "plumbing"}
 
@@ -108,13 +110,63 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
             plan = validate_floor_plan(raw_plan)
         except FloorPlanError as exc:
             raise BuildingModelError(f"Level '{level_name}' floor plan is invalid: {exc}") from exc
-        if abs(plan["envelope"]["width_mm"] - width) > 1.0 or abs(plan["envelope"]["depth_mm"] - depth) > 1.0:
-            raise BuildingModelError(f"Level '{level_name}' does not use the confirmed building footprint.")
+
+        # A level can have a smaller or offset slab plate than the overall
+        # building envelope. Room geometry remains local to that level plate.
+        plate_source = raw.get("floor_plate")
+        if plate_source is None:
+            plate_source = {
+                "x_mm": 0, "y_mm": 0,
+                "width_mm": plan["envelope"]["width_mm"],
+                "depth_mm": plan["envelope"]["depth_mm"],
+            }
+        floor_plate = _rect(plate_source, f"levels[{index}].floor_plate", width, depth)
+        if (abs(plan["envelope"]["width_mm"] - floor_plate["width_mm"]) > 1.0 or
+                abs(plan["envelope"]["depth_mm"] - floor_plate["depth_mm"]) > 1.0):
+            raise BuildingModelError(
+                f"Level '{level_name}' floor_plan envelope must match its floor_plate dimensions."
+            )
+
+        # Preserve and validate explicit open-to-below areas separately from
+        # rooms. They represent missing slab, not an occupied room.
+        raw_voids = raw.get("voids", raw_plan.get("voids", []))
+        if not isinstance(raw_voids, list):
+            raise BuildingModelError(f"Level '{level_name}' voids must be a list.")
+        voids = []
+        void_ids: set[str] = set()
+        for void_index, raw_void in enumerate(raw_voids):
+            if not isinstance(raw_void, Mapping):
+                raise BuildingModelError(f"Level '{level_name}' voids[{void_index}] must be an object.")
+            void_id = str(raw_void.get("id", "")).strip()
+            if not void_id or void_id in void_ids:
+                raise BuildingModelError(f"Level '{level_name}' void IDs must be non-empty and unique.")
+            void_ids.add(void_id)
+            void_rect = _rect(
+                raw_void.get("rect"), f"levels[{index}].voids[{void_index}].rect",
+                floor_plate["width_mm"], floor_plate["depth_mm"], 100,
+            )
+            for room in plan["rooms"]:
+                if _overlap(void_rect, room["rect"]):
+                    raise BuildingModelError(
+                        f"Open-to-below void '{void_id}' overlaps room '{room['name']}' on {level_name}."
+                    )
+            for previous in voids:
+                if _overlap(void_rect, previous["rect"]):
+                    raise BuildingModelError(f"Open-to-below void '{void_id}' overlaps another void.")
+            voids.append({
+                "id": void_id,
+                "name": str(raw_void.get("name", "Open to below"))[:100],
+                "kind": "open_to_below",
+                "rect": void_rect,
+            })
+
         levels.append({
             "id": level_id,
             "name": level_name,
             "elevation_mm": elevation,
             "height_mm": height,
+            "floor_plate": floor_plate,
+            "voids": voids,
             "floor_plan": plan,
         })
 
@@ -154,15 +206,45 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise BuildingModelError(f"Vertical opening for '{route_id}' must fit inside its circulation footprint.")
         clear_width = _finite_number(raw.get("clear_width_mm"), f"vertical_circulation[{index}].clear_width_mm", 900 if kind == "staircase" else 1200, 5000)
         shape = str(raw.get("shape", "")).casefold()
+        shape = STAIR_SHAPE_ALIASES.get(shape, shape)
         if kind == "staircase" and shape not in STAIR_SHAPES:
-            raise BuildingModelError(f"Staircase '{route_id}' needs a supported shape: straight, L, U or spiral.")
+            raise BuildingModelError(
+                f"Staircase '{route_id}' needs a supported shape: straight, L, dog_leg, half_turn or spiral."
+            )
         for level in levels:
             if level["id"] in {lower_id, upper_id}:
-                for room in level["floor_plan"]["rooms"]:
-                    if _overlap(footprint_rect, room["rect"]):
+                plate = level["floor_plate"]
+                if (footprint_rect["x_mm"] < plate["x_mm"] - 1e-6 or
+                        footprint_rect["y_mm"] < plate["y_mm"] - 1e-6 or
+                        footprint_rect["x_mm"] + footprint_rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+                        footprint_rect["y_mm"] + footprint_rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+                    raise BuildingModelError(
+                        f"Vertical circulation '{route_id}' is not contained by the floor plate on {level['name']}."
+                    )
+                local_rooms = level["floor_plan"]["rooms"]
+                for room in local_rooms:
+                    global_room = {
+                        "x_mm": room["rect"]["x_mm"] + plate["x_mm"],
+                        "y_mm": room["rect"]["y_mm"] + plate["y_mm"],
+                        "width_mm": room["rect"]["width_mm"],
+                        "depth_mm": room["rect"]["depth_mm"],
+                    }
+                    if _overlap(footprint_rect, global_room):
                         raise BuildingModelError(
                             f"Vertical circulation '{route_id}' overlaps room '{room['name']}' on {level['name']}."
                         )
+                local_opening = {
+                    "x_mm": opening_rect["x_mm"] - plate["x_mm"],
+                    "y_mm": opening_rect["y_mm"] - plate["y_mm"],
+                    "width_mm": opening_rect["width_mm"],
+                    "depth_mm": opening_rect["depth_mm"],
+                }
+                if (local_opening["x_mm"] < -1e-6 or local_opening["y_mm"] < -1e-6 or
+                        local_opening["x_mm"] + local_opening["width_mm"] > plate["width_mm"] + 1e-6 or
+                        local_opening["y_mm"] + local_opening["depth_mm"] > plate["depth_mm"] + 1e-6):
+                    raise BuildingModelError(
+                        f"Vertical opening for '{route_id}' must fall within the slab plate on {level['name']}."
+                    )
         pair = (lower_id, upper_id)
         if pair in connected_pairs:
             # Multiple stairs/lifts can serve one pair, but the route identity remains explicit.
@@ -181,10 +263,14 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
 
     if len(levels) > 1:
         for index in range(len(levels) - 1):
-            pair = (levels[index]["id"], levels[index + 1]["id"])
-            if pair not in connected_pairs:
+            lower_id = levels[index]["id"]
+            upper_id = levels[index + 1]["id"]
+            pair_routes = [route for route in routes
+                           if route["lower_level_id"] == lower_id and route["upper_level_id"] == upper_id]
+            if not any(route["kind"] == "staircase" for route in pair_routes):
                 raise BuildingModelError(
-                    f"No stair or lift connects {levels[index]['name']} to {levels[index + 1]['name']}."
+                    f"No staircase connects {levels[index]['name']} to {levels[index + 1]['name']}; "
+                    "a lift alone does not satisfy the required stair connection."
                 )
 
     roof = spec.get("roof")
