@@ -20,7 +20,7 @@ PORT = 8001
 MODEL_ALIAS = "next3d-nextai"
 MAX_STATUS_BYTES = 1_000_000
 WAIT_SECONDS = 1.5
-DEFAULT_CONTEXT_SIZE = 16384
+DEFAULT_CONTEXT_SIZE = 8192
 
 
 def _runtime_dir(app_root: Path) -> Path:
@@ -200,6 +200,9 @@ def ensure_nextai_runtime(app_root: str | Path, wait_seconds: float = WAIT_SECON
         "--port", str(PORT),
         "--jinja",
         "--ctx-size", str(DEFAULT_CONTEXT_SIZE),
+        "--threads", str(max(1, min(os.cpu_count() or 4, 8))),
+        "--threads-batch", str(max(1, min(os.cpu_count() or 4, 8))),
+        "--timeout", "1800",
         "--n-gpu-layers", str(gpu_layers),
     ]
     log_handle = log_path.open("ab")

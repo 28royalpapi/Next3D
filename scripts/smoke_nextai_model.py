@@ -89,6 +89,7 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         value = parse_response(content)
     except Exception as exc:
         raise RuntimeError(f"NextAI response could not be normalised to a typed native plan: {exc}; raw={content[:5000]}") from exc
+    value["_raw_model_output"] = content[:5000]
     if not isinstance(value.get("message"), str) or not isinstance(value.get("plan"), list):
         raise RuntimeError(f"NextAI response does not match the typed plan contract: {content[:5000]}")
     usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
@@ -153,7 +154,7 @@ def validate_plan(plan: list[Any], allowed: dict[str, dict[str, Any]], label: st
     checked: list[dict[str, Any]] = []
     for index, step in enumerate(plan):
         if not isinstance(step, dict) or set(step) - {"tool", "args"}:
-            raise RuntimeError(f"{label}: step {index} is not a typed {{tool,args}} operation.")
+            raise RuntimeError(f"{label}: step {index} is not a typed {{tool,args}} operation: {step!r}")
         name = step.get("tool")
         args = step.get("args")
         if name not in allowed:
