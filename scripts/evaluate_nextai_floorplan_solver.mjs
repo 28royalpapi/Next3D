@@ -200,6 +200,20 @@ for (const file of cases) {
       door_decisions: result?.inspectTrace?.doorDecisions ?? [],
       final_layout: result?.inspectTrace?.finalLayout ?? [],
       warnings: result?.inspectTrace?.warnings ?? [],
+      partial_state_rooms: result?.partialState?.placed instanceof Map
+        ? [...result.partialState.placed.values()].map(room => ({
+            id: room.id,
+            type: room.type,
+            rect: room.rect ?? null,
+          }))
+        : [],
+      partial_state_room_count: result?.partialState?.placed instanceof Map
+        ? result.partialState.placed.size
+        : 0,
+      failure_classification: result?.partialState?.placed instanceof Map &&
+        result.partialState.placed.size < (result?.partialState?.intent?.rooms?.length ?? Infinity)
+          ? "placement_incomplete"
+          : "connectivity_or_validation",
     };
     receipt.failures.push(name);
   }
