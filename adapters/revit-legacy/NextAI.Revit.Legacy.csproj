@@ -11,7 +11,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' != 'true'">
     <Reference Include="RevitAPI">
       <HintPath>$(InstallDir)\RevitAPI.dll</HintPath>
       <Private>false</Private>
@@ -20,6 +20,11 @@
       <HintPath>$(InstallDir)\RevitAPIUI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' == 'true'">
+    <PackageReference Include="Revit_API_x64" Version="$(RevitApiPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
   </ItemGroup>
