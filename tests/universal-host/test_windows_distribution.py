@@ -117,6 +117,22 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertEqual(manifest.find("./AddIn").attrib["Type"], "Application")
         self.assertTrue(Path(manifest.findtext("./AddIn/Assembly")).is_file())
 
+    def test_revit_2014_uses_the_legacy_startup_entry_point(self):
+        addins = packager.build_revit_addin(self.dll, self.root / "legacy-revit-entry", "2014", "net40")
+        manifest = ET.parse(addins / "NextAI-net40.addin").getroot()
+        self.assertEqual(
+            manifest.findtext("./AddIn/FullClassName"),
+            "NextAI.Revit.Legacy.NextAILegacyApplication",
+        )
+
+    def test_builder_selects_separate_framework_legacy_projects(self):
+        build = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
+        self.assertIn("adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj", build)
+        self.assertIn("adapters/revit-legacy/NextAI.Revit.Legacy.csproj", build)
+        self.assertIn("LegacyTargetFramework=$runtime", build)
+        self.assertIn('"2014"', build)
+        self.assertIn('"2027"', build)
+
 
 class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
