@@ -83,6 +83,54 @@ try {
        rect:{x_mm:0,y_mm:4000,width_mm:8000,depth_mm:6000}},
     ],
   };
+  const gridProposal = {
+    schema_version: "1.0.0",
+    units: "mm",
+    building_name: "Grid Allocation Test",
+    building_type: "residential",
+    storey_name: "Ground Floor",
+    wall_height_mm: 3000,
+    wall_thickness_mm: 200,
+    envelope: {width_mm: 18000, depth_mm: 14000},
+    grid: {
+      x_axes: [
+        {id:"A",coordinate_mm:0},{id:"B",coordinate_mm:8000},
+        {id:"C",coordinate_mm:10000},{id:"D",coordinate_mm:18000}
+      ],
+      y_axes: [
+        {id:"1",coordinate_mm:0},{id:"2",coordinate_mm:4000},
+        {id:"3",coordinate_mm:10000}
+      ]
+    },
+    rooms: [
+      {id:"foyer",name:"Entrance Foyer",room_type:"foyer",
+       rect:{x_mm:8000,y_mm:0,width_mm:2000,depth_mm:4000},
+       grid_ref:{x_start:"B",x_end:"C",y_start:"1",y_end:"2"}},
+      {id:"hall",name:"Main Hall",room_type:"hall",
+       rect:{x_mm:8000,y_mm:4000,width_mm:2000,depth_mm:6000},
+       grid_ref:{x_start:"B",x_end:"C",y_start:"2",y_end:"3"}},
+      {id:"living",name:"Living Room",room_type:"living",
+       rect:{x_mm:10000,y_mm:4000,width_mm:8000,depth_mm:6000},
+       grid_ref:{x_start:"C",x_end:"D",y_start:"2",y_end:"3"}},
+      {id:"bedroom",name:"Bedroom 1",room_type:"bedroom",
+       rect:{x_mm:0,y_mm:4000,width_mm:8000,depth_mm:6000},
+       grid_ref:{x_start:"A",x_end:"B",y_start:"2",y_end:"3"}}
+    ]
+  };
+  const gridRun = spawnSync(process.execPath, [bridge, JSON.stringify({layout_mode:"grid_based"})], {
+    input: JSON.stringify(gridProposal), encoding:"utf8", maxBuffer:32*1024*1024
+  });
+  assert(gridRun.status === 0, gridRun.stderr || "Grid layout validation failed.");
+  const gridResult = JSON.parse(gridRun.stdout);
+  assert(gridResult.engine?.name === "NextAI Grid Allocation Validator",
+    "Grid-defined layout was sent through a free-placement solver.");
+  assert(gridResult.rooms[0].rect.x_mm === 8000 && gridResult.rooms[0].rect.width_mm === 2000,
+    "Grid-defined room geometry was not preserved.");
+  assert(gridResult.solver_access?.connected_room_count === 4,
+    "Grid adjacency graph did not connect all allocated rooms.");
+  assert(gridResult.solver_access?.native_doors_created === false,
+    "Grid validator must not claim native door creation.");
+
   const converted = spawnSync(process.execPath, [bridge], {
     input: JSON.stringify(proposal),
     encoding: "utf8",
