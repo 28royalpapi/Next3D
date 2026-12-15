@@ -11,29 +11,29 @@ The model-only export pipeline passed its archive and manifest checks. It verifi
 - 663,231,456 combined uncompressed model-asset bytes (663.2 MB decimal; about 632.5 MiB);
 - no training checkpoint or training corpus in the model-only package.
 
-Download: [NextAI-Model-6000-Step-Q4-K-M-Q8-0](https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16859924906)
+Download: [NextAI-Model-6000-Step-Q4-K-M-Q8-0](https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862777256)
 
 | Field | Value |
 |---|---:|
-| GitHub Actions run | 49504486407 |
-| Artifact ID | 16859924906 |
+| GitHub Actions run | 49506856913 |
+| Artifact ID | 16862777256 |
 | ZIP bytes | 637,657,393 |
 | Model GGUF asset bytes | 663,231,456 |
 | ZIP SHA-256 | `7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83` |
 
-The separately retained compact archive is [nextai-step6000-evaluated-compact-candidate](https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16861337978), artifact ID 16861337978, ZIP size 639,802,580 bytes.
+The separately retained compact archive is [nextai-step6000-evaluated-compact-candidate](https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862742572), artifact ID 16862742572, ZIP size 639,802,580 bytes.
 
 ## Standalone Windows assistant
 
 The Windows standalone workflow passed the .NET 10 self-contained desktop publish, executable/host-choice check, connector-source packaging, and host-contract tests.
 
-Download: [NextAI-Standalone-Windows](https://github.com/28royalpapi/Next3D/actions/runs/49505030373/artifacts/16862190516)
+Download: [NextAI-Standalone-Windows](https://github.com/28royalpapi/Next3D/actions/runs/49507105625/artifacts/16862052951)
 
 | Field | Value |
 |---|---:|
-| GitHub Actions run | 49505030373 |
-| Artifact ID | 16862190516 |
-| ZIP bytes | 711,162,570 |
+| GitHub Actions run | 49507105625 |
+| Artifact ID | 16862052951 |
+| ZIP bytes | 711,167,056 |
 | Files | 539 |
 | ZIP SHA-256 | `75dd3fd30da7b685f91cba33ac5da115c148120cae4a9c3ec69465308488ac71` |
 
