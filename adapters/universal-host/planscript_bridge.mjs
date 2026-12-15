@@ -34,11 +34,11 @@ function inferRoomType(room) {
   if (/dining/.test(raw)) return "dining";
   if (/living|lounge|family room|sitting/.test(raw)) return "living";
   if (/bedroom|master|guest room/.test(raw)) return "bedroom";
-  if (/study|office/.test(raw)) return "study";
-  return "room";
+  if (/study|office/.test(raw)) return "office";
+  return "other";
 }
 
-function sharesWall(a, b, tolerance = 0.25) {
+function sharesWall(a, b, tolerance = 250) {
   const xOverlap = Math.min(a.x_mm + a.width_mm, b.x_mm + b.width_mm) - Math.max(a.x_mm, b.x_mm);
   const yOverlap = Math.min(a.y_mm + a.depth_mm, b.y_mm + b.depth_mm) - Math.max(a.y_mm, b.y_mm);
   const verticalGap = Math.min(
@@ -82,7 +82,7 @@ function nextAIPlanToIntent(plan) {
       .filter(other => other.room.id !== room.id &&
         sharesWall(room.rect, other.room.rect))
       .map(other => other.room.id);
-    const preferredBands = ["bedroom", "bath", "study"].includes(type) ? ["private"] :
+    const preferredBands = ["bedroom", "bath"].includes(type) ? ["private"] :
       ["foyer", "hall", "stairwell"].includes(type) ? ["center"] : ["public"];
     const preferredDepths = type === "foyer" ? ["front"] :
       ["bedroom", "bath"].includes(type) ? ["middle", "rear"] :
@@ -99,7 +99,7 @@ function nextAIPlanToIntent(plan) {
       maxHeight: Math.min(depth, Math.max(roomDepth * 1.45, roomDepth + 0.75)),
       preferredBands,
       preferredDepths,
-      mustTouchExterior: ["living", "dining", "kitchen", "bedroom", "study"].includes(type),
+      mustTouchExterior: ["living", "dining", "kitchen", "bedroom", "office"].includes(type),
       adjacentTo,
     };
     if (["hall", "foyer", "stairwell"].includes(type)) spec.isCirculation = true;
