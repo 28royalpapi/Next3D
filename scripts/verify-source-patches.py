@@ -127,6 +127,9 @@ def main() -> int:
     need('Palette::Assistant => msg!("NextAI")' in bim_dock, "Native Assistant palette is not branded Next AI")
     need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
          "Next BIM NextAI designer credit is missing")
+    need("Inside Next BIM · BIMCraft" in read(bimcraft / "crates/ui-egui/src/assistant.rs")
+         and 'env!("CARGO_PKG_VERSION")' in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
+         "Next BIM NextAI host identity/version footer is missing")
     # Keep the native Properties and Project Browser, but always restore Next AI
     # as the active Assistant tab beside the Browser when a project opens.
     need('right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],' in bim_dock,
