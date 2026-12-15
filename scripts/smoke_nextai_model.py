@@ -25,7 +25,7 @@ PORT = 8001
 MODEL = "next3d-nextai"
 sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
 from next_ai.response_parser import parse_response  # noqa: E402
-from next_ai.provider import NEXTAI_RESPONSE_SCHEMA  # noqa: E402
+from next_ai.provider import available_tools_from_messages, response_schema_for_tools  # noqa: E402
 
 
 def assignment(path: Path, name: str) -> Any:
@@ -61,7 +61,16 @@ def wait_for_model(timeout: int) -> dict[str, Any]:
     raise TimeoutError("NextAI did not become ready before the inference smoke-test timeout.")
 
 
-def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_seconds: int = 600) -> dict[str, Any]:
+def post_chat(
+    messages: list[dict[str, Any]],
+    max_tokens: int = 1200,
+    timeout_seconds: int = 600,
+    min_plan_items: int = 0,
+) -> dict[str, Any]:
+    tools = available_tools_from_messages(messages)
+    if not tools:
+        raise RuntimeError("The smoke test did not supply any reviewed native tool schemas.")
+    response_schema = response_schema_for_tools(tools, min_plan_items=min_plan_items)
     payload = {
         "model": MODEL,
         "messages": messages,
@@ -70,7 +79,10 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         # Match the native provider: the Qwen3.5 reasoning channel must not
         # consume the structured-plan completion budget.
         "reasoning_effort": "none",
-        "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": response_schema},
+        },
         "stream": False,
     }
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -127,7 +139,10 @@ def acceptance_system_prompt() -> str:
     prompt += (
         "\\n\\nIndependent acceptance clarification rules:\\n"
         "- create_draft_line_by_length requires only length; start defaults to the origin and "
-        "angle_degrees defaults to horizontal +X.\\n"
+        "angle_degrees defaults to horizontal +X. If this is the only supplied line tool, never ask "
+        "for an endpoint or direction. Ask for length only when it is missing.\\n"
+        "- The JSON response grammar restricts tool names and required arguments to the supplied "
+        "schemas. Choose a supplied tool whose required values appear in the request.\\n"
         "- When all required values are supplied, output the native typed operation. An empty "
         "plan is correct only when a required value is genuinely missing.\\n"
         "- Do not ask for georeferencing, zoning, property ownership, site interfaces, roof levels "
@@ -248,7 +263,8 @@ def main() -> int:
                 system_prompt,
                 line_tools,
                 "Create one straight horizontal line 500 mm long, starting at the origin.",
-            )
+            ),
+            min_plan_items=1,
         )
         plan = validate_plan(response["plan"], schema_map(line_tools), "line-with-length")
         matching = [
@@ -270,7 +286,7 @@ def main() -> int:
         response = post_chat(build_messages(
             system_prompt, tools,
             "Create exactly one native editable Part box. Length 100 mm, width 200 mm, height 300 mm, origin [0, 0, 0], label Acceptance Box. Use only create_part_box."
-        ))
+        ), min_plan_items=1)
         plan = validate_plan(response["plan"], schema_map(tools), "part-box")
         if len(plan) != 1:
             raise RuntimeError("Expected exactly one Part box operation: " + json.dumps(response, ensure_ascii=False)[:2500])
@@ -304,6 +320,7 @@ def main() -> int:
             build_messages(system_prompt, floor_tools, floor_question),
             max_tokens=1800,
             timeout_seconds=900,
+            min_plan_items=12,
         )
         plan = validate_plan(response["plan"], schema_map(floor_tools), "bungalow-floor-plan")
         geometry = [
