@@ -107,6 +107,22 @@ replaceOnce(
 replaceOnce(
   placer,
   `      // Place best candidate
+      const best = candidates[0];
+      placeRoom(state, room, best, frame);
+`,
+  `      // Select a deterministic alternate candidate for this solver variant.
+      // All candidates still pass the same hard geometric checks and score ordering.
+      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
+      const selected = candidates[selectedIndex];
+      placeRoom(state, room, selected, frame);
+`,
+  "DISTINCT_VARIANT_PLACEMENT"
+);
+
+replaceOnce(
+  placer,
+  `      // Place best candidate
       const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
       const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
       const selected = candidates[selectedIndex];
@@ -127,12 +143,24 @@ replaceOnce(
       const targets = declaredTargets.length > 0 ? declaredTargets :
         ownerTargets.length > 0 ? ownerTargets :
         circulationTargets.length > 0 ? circulationTargets : placedRooms;
-      const connectedCandidates = candidates.filter(candidate =>
+      let connectedCandidates = candidates.filter(candidate =>
         targets.some(target =>
           rectsAdjacent(candidate.rect, target.rect) &&
           sharedEdgeLength(candidate.rect, target.rect) >= 1.0
         )
       );
+      // Retry all footprint cells if preferred zones contain no connecting placement.
+      if (connectedCandidates.length === 0 && preferredCells.length < validCells.length) {
+        const expanded = generateAndScoreCandidates(
+          room, validCells, frame, placedRooms, intent, attachedRooms
+        );
+        connectedCandidates = expanded.candidates.filter(candidate =>
+          targets.some(target =>
+            rectsAdjacent(candidate.rect, target.rect) &&
+            sharedEdgeLength(candidate.rect, target.rect) >= 1.0
+          )
+        ).slice(0, maxCandidatesPerRoom);
+      }
       if (connectedCandidates.length === 0) {
         const failure = {
           roomId: room.id,
@@ -147,22 +175,6 @@ replaceOnce(
       placeRoom(state, room, connectedCandidates[selectedIndex], frame);
 `,
   "CONNECTED_ROOM_GRAPH_PLACEMENT"
-);
-
-replaceOnce(
-  placer,
-  `      // Place best candidate
-      const best = candidates[0];
-      placeRoom(state, room, best, frame);
-`,
-  `      // Select a deterministic alternate candidate for this solver variant.
-      // All candidates still pass the same hard geometric checks and score ordering.
-      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
-      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
-      const selected = candidates[selectedIndex];
-      placeRoom(state, room, selected, frame);
-`,
-  "DISTINCT_VARIANT_PLACEMENT"
 );
 
 const solver = path.join(sourceRoot, "index.ts");
