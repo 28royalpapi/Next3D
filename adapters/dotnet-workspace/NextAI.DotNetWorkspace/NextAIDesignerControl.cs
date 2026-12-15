@@ -960,7 +960,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             services.EnumerateArray().Any(item =>
                 item.ValueKind == JsonValueKind.String &&
                 item.GetString() is string value &&
-                value is "structural" or "electrical" or "mechanical" or "plumbing");
+                value is "electrical" or "mechanical" or "plumbing");
     }
 
     private void EnsureRoomProgramFromStructuredBrief()
