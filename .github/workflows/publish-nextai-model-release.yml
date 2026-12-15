@@ -31,6 +31,14 @@ jobs:
           github-token: ${{ github.token }}
           path: release-model
 
+      - name: Download the verified standalone Windows assistant package
+        uses: actions/download-artifact@v4
+        with:
+          name: NextAI-Standalone-Windows
+          run-id: 49509247630
+          github-token: ${{ github.token }}
+          path: release-windows
+
       - name: Verify model files, hashes, sizes and training-data exclusion
         run: |
           python - <<'PY'
@@ -130,6 +138,44 @@ jobs:
           print(f"NEXTAI_RELEASE_ARCHIVE_SHA256={checksum}")
           PY
 
+      - name: Build a checksummed standalone Windows assistant archive
+        run: |
+          python - <<'PY'
+          import hashlib
+          import zipfile
+          from pathlib import Path
+
+          root = Path("release-windows")
+          files = sorted(path for path in root.rglob("*") if path.is_file())
+          if not files:
+              raise SystemExit("The standalone Windows assistant package is empty.")
+          required = [
+              "NextAI.exe",
+              "runtime/NextAI/nextai-model-manifest.json",
+              "runtime/NextAI/bin/llama-server.exe",
+              "Install-NextAI-Connectors.ps1",
+              "CONNECTORS-README.txt",
+          ]
+          missing = [name for name in required if not (root / name).is_file()]
+          if missing:
+              raise SystemExit("The Windows package is incomplete: " + ", ".join(missing))
+          archive_path = Path("NextAI-Standalone-Windows.zip")
+          with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as archive:
+              for path in files:
+                  archive.write(path, arcname=path.relative_to(root).as_posix())
+          digest = hashlib.sha256()
+          with archive_path.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          checksum = digest.hexdigest()
+          Path(str(archive_path) + ".sha256").write_text(
+              f"{checksum}  {archive_path.name}\\n", encoding="utf-8"
+          )
+          print(f"NEXTAI_WINDOWS_ARCHIVE={archive_path}")
+          print(f"NEXTAI_WINDOWS_ARCHIVE_BYTES={archive_path.stat().st_size}")
+          print(f"NEXTAI_WINDOWS_ARCHIVE_SHA256={checksum}")
+          PY
+
       - name: Publish durable pre-release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -157,9 +203,9 @@ jobs:
           TAG="$RELEASE_TAG"
           ASSET="NextAI-Model-6000-Step-Q4_K_M-Q8_0.zip"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$ASSET" "$ASSET.sha256" \
+            gh release create "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$RELEASE_TITLE" \
               --notes-file release-notes.md \
