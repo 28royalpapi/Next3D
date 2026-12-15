@@ -7,7 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$sourceRoot = $PSScriptRoot
+$sourceRoot = Join-Path $PSScriptRoot "connectors/source"
+if (!(Test-Path $sourceRoot)) { throw "The packaged native connector sources are missing: $sourceRoot" }
 $freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"
 $freecadInstaller = Join-Path $sourceRoot "scripts/install-nextai-freecad-workbench.py"
 $autodeskBuilder = Join-Path $sourceRoot "scripts/build-nextai-windows-addins.ps1"
@@ -35,9 +36,11 @@ foreach ($year in @("2021","2022","2023","2024","2025","2026","2027")) {
     }
 }
 if ($foundAutodeskHost) {
+    $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
+    $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
     $buildArgs = @("-AutoCADYears","2021","2022","2023","2024","2025","2026","2027",
                    "-RevitYears","2021","2022","2023","2024","2025","2026","2027",
-                   "-OutputDirectory","dist/NextAI-Windows/connectors/Autodesk","-Install")
+                   "-OutputDirectory",$autodeskOutput,"-Install")
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
     if ($Revit2025Runtime) { $buildArgs += @("-Revit2025Runtime",$Revit2025Runtime) }

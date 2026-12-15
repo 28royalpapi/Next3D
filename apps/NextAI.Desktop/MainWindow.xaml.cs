@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -138,6 +140,67 @@ public partial class MainWindow : Window
         HostState.ToolTip = status is null ? "Open the native host with its NextAI connector. Queue status is not native execution." :
             status.RootElement.GetProperty("product_name").GetString() + " " +
             status.RootElement.GetProperty("application_version").GetString();
+    }
+
+    private async void InstallConnectors_Click(object sender, RoutedEventArgs e)
+    {
+        string script = Path.Combine(AppContext.BaseDirectory, "Install-NextAI-Connectors.ps1");
+        if (!File.Exists(script))
+        {
+            MessageBox.Show(this,
+                "The native connector installer is not included in this NextAI package. Download the complete NextAI-Standalone-Windows folder.",
+                "NextAI connector installer missing", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        InstallConnectorsButton.IsEnabled = false;
+        InstallConnectorsButton.Content = "Installing…";
+        try
+        {
+            var start = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (string argument in new[]
+            {
+                "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script
+            }) start.ArgumentList.Add(argument);
+
+            using var process = new Process { StartInfo = start };
+            if (!process.Start()) throw new InvalidOperationException("Windows could not start the connector installer.");
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            string output = await stdout;
+            string error = await stderr;
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException(
+                    "The native connector installer exited with code " + process.ExitCode + "." +
+                    Environment.NewLine + error + Environment.NewLine + output);
+
+            MessageBox.Show(this,
+                "Connector installation finished. Restart any CAD/BIM application that was open during installation." +
+                Environment.NewLine + Environment.NewLine + output,
+                "NextAI connectors", MessageBoxButton.OK, MessageBoxImage.Information);
+            RefreshHost();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this,
+                ex.Message + Environment.NewLine + Environment.NewLine +
+                "For AutoCAD/Revit AppBundle installation, close those applications and rerun NextAI as administrator if Windows denies installation access.",
+                "NextAI connector installation failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            InstallConnectorsButton.IsEnabled = true;
+            InstallConnectorsButton.Content = "Install connectors";
+        }
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)

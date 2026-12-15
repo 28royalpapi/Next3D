@@ -30,6 +30,8 @@
     <StackPanel Grid.Column="1" VerticalAlignment="Bottom" MinWidth="92">
      <TextBlock x:Name="ModelState" Text="Checking local model…" FontSize="10" Foreground="#63798B" TextAlignment="Right" TextWrapping="Wrap"/>
      <TextBlock x:Name="HostState" Text="Checking host…" FontSize="10" Foreground="#63798B" TextAlignment="Right" TextWrapping="Wrap" Margin="0,4,0,0"/>
+     <Button x:Name="InstallConnectorsButton" Content="Install connectors" Height="27" Margin="0,7,0,0"
+             Padding="8,2" Click="InstallConnectors_Click" ToolTip="Install native FreeCAD, AutoCAD and Revit adapters detected on this computer."/>
     </StackPanel>
    </Grid>
   </Border>
