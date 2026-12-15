@@ -142,6 +142,16 @@ class DesignIntakeTests(unittest.TestCase):
         brief["vertical_circulation"]["stair_width_mm"] = 1000
         self.assertEqual(next_required_question(brief)["field"], "floor_to_floor_height_mm")
         brief["floor_to_floor_height_mm"] = 3000
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["level_vertical_dimensions"] = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+            {"level_id": "first", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+        ]
+        self.assertEqual(next_required_question(brief)["field"], "level_floor_plates")
+        brief["level_floor_plates"] = [
+            {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 18000},
+            {"level_id": "first", "x_mm": 1000, "y_mm": 1500, "width_mm": 10000, "depth_mm": 15000},
+        ]
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
 
     def test_multistorey_plan_cannot_replace_the_staircase_with_only_a_lift(self):
@@ -205,11 +215,23 @@ class DesignIntakeTests(unittest.TestCase):
                 "stair_width_mm": 1000,
             },
             "floor_to_floor_height_mm": 3000,
+            "level_vertical_dimensions": [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+            {"level_id": "first", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+        ],
+            "level_floor_plates": [
+            {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 18000},
+            {"level_id": "first", "x_mm": 1000, "y_mm": 1500, "width_mm": 10000, "depth_mm": 15000},
+        ],
             "floor_layout_mode": "room_by_room",
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
         brief["floor_layout_mode"] = "room_by_room"
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["level_vertical_dimensions"] = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
+        ]
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
@@ -415,6 +437,14 @@ class FloorPlanContractTests(unittest.TestCase):
                 "stair_width_mm": 1000,
             },
             "floor_to_floor_height_mm": 3000,
+            "level_vertical_dimensions": [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+            {"level_id": "first", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200},
+        ],
+            "level_floor_plates": [
+                {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 18000},
+                {"level_id": "first", "x_mm": 500, "y_mm": 2500, "width_mm": 11000, "depth_mm": 13000}
+            ],
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "independent_layout"
