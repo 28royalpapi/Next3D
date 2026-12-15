@@ -45,7 +45,7 @@ For residential or mixed-use projects, collect residential_unit_count and reside
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
 Ask whether dimensions are scaled or schematic. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
-For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Do not claim the stair connects floors until the native building model has created the stair geometry and aligned slab opening.
+For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and the ground-to-first finished floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Then collect level_vertical_dimensions for EVERY storey: unique level_id, floor_to_floor_height_mm, clear_ceiling_height_mm, slab_thickness_mm and ceiling_service_zone_mm. These are separate measurements: floor-to-floor is not clear floor-to-ceiling height. Validate clear height + service zone + slab does not exceed the level's floor-to-floor interval. Collect level_floor_plates for EVERY storey with x_mm/y_mm offsets, width_mm and depth_mm relative to the site/building bounding envelope. Never assume upper-floor footprint equals the ground floor. Ask the user whether the upper-floor layout should be derived-and-edited or independently designed. Each floor requires its own room schedule and grid allocations; double-height spaces must be represented as explicit upper-floor open-to-below voids, not normal rooms. Do not claim the stair connects floors until a native stair, landing and slab opening have been created and verified in the host.
 Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
 Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space, up to 100 distinct room zones. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
 Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
@@ -910,7 +910,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "vertical_circulation", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
         "floor_layout_mode", "grid_definition", "grid_room_allocations",
-        "upper_floor_strategy", "upper_floor_envelope_mm"
+        "upper_floor_strategy", "upper_floor_envelope_mm",\n        "level_vertical_dimensions", "level_floor_plates"
     };
 
     private string? NextRequiredQuestion()
@@ -1014,7 +1014,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             (!HasValue("floor_to_floor_height_mm") ||
              !_brief["floor_to_floor_height_mm"].TryGetDouble(out double storeyHeight) ||
              storeyHeight < 2000 || storeyHeight > 8000))
-            return "What is the floor-to-floor height in millimetres? I need it to compare riser count, landing layout and staircase footprint.";
+            return "What is the ground-floor-to-first-floor finished-level height in millimetres? This is the floor-to-floor distance for stair riser calculations, not the clear floor-to-ceiling height.";
+
+        if (!HasValidLevelVerticalDimensions(storeyCount))
+            return "For every storey, give floor-to-floor height, clear floor-to-ceiling height, slab thickness and any ceiling/services zone separately. For example, ground floor 4,800 mm floor-to-floor with 4,300 mm clear ceiling; first floor 3,300 mm floor-to-floor with 3,000 mm clear ceiling. Include each level by name and do not use one height for every floor.";
+
+        if (storeyCount > 1 && !HasValidLevelFloorPlates(storeyCount))
+            return "Define each floor plate separately relative to the building footprint: level name, x/y offset, width and depth. The first floor may be smaller, shifted or set back. Keep the upper stair landing opening inside the upper floor plate.";
+
+        if (storeyCount > 1 && !HasText("upper_floor_strategy"))
+            return "Should the upper floor be derived from the approved ground floor and edited, use a new arrangement in the same footprint, or be designed independently with its own room schedule and possibly a different/set-back footprint?";
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
@@ -1158,6 +1167,79 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         foreach (JsonElement size in sizes.EnumerateArray())
             if (!size.TryGetDouble(out double area) || !IsFiniteNumber(area) || area <= 0)
                 return false;
+        return true;
+    }
+
+
+    private bool HasValidLevelVerticalDimensions(int expectedLevels)
+    {
+        if (!_brief.TryGetValue("level_vertical_dimensions", out JsonElement levels) ||
+            levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() != expectedLevels)
+            return false;
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int index = 0;
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            index++;
+            if (level.ValueKind != JsonValueKind.Object ||
+                !level.TryGetProperty("level_id", out JsonElement idNode) ||
+                idNode.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(idNode.GetString()) || !ids.Add(idNode.GetString()!))
+                return false;
+            if (!TryLevelValue(level, "floor_to_floor_height_mm", out double floorToFloor) ||
+                !TryLevelValue(level, "clear_ceiling_height_mm", out double clearCeiling) ||
+                !TryLevelValue(level, "slab_thickness_mm", out double slab))
+                return false;
+            double serviceZone = 0;
+            if (level.TryGetProperty("ceiling_service_zone_mm", out JsonElement zoneNode) &&
+                (!zoneNode.TryGetDouble(out serviceZone) || !IsFiniteNumber(serviceZone)))
+                return false;
+            if (floorToFloor < 2000 || floorToFloor > 20000 ||
+                clearCeiling < 1800 || clearCeiling > 15000 ||
+                slab < 0 || slab > 1500 || serviceZone < 0 || serviceZone > 3000 ||
+                clearCeiling + slab + serviceZone > floorToFloor + 1e-6)
+                return false;
+            if (index == 1 && _brief.TryGetValue("floor_to_floor_height_mm", out JsonElement stairHeight) &&
+                stairHeight.TryGetDouble(out double firstStoreyHeight) &&
+                Math.Abs(firstStoreyHeight - floorToFloor) > 1.0)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool TryLevelValue(JsonElement level, string key, out double value)
+    {
+        value = 0;
+        return level.TryGetProperty(key, out JsonElement node) &&
+            node.ValueKind == JsonValueKind.Number && node.TryGetDouble(out value) &&
+            IsFiniteNumber(value);
+    }
+
+    private bool HasValidLevelFloorPlates(int expectedLevels)
+    {
+        if (!_brief.TryGetValue("level_floor_plates", out JsonElement plates) ||
+            plates.ValueKind != JsonValueKind.Array || plates.GetArrayLength() != expectedLevels ||
+            !HasPositiveDimensions("site_dimensions_mm"))
+            return false;
+        double siteWidth = _brief["site_dimensions_mm"].GetProperty("width_mm").GetDouble();
+        double siteDepth = _brief["site_dimensions_mm"].GetProperty("depth_mm").GetDouble();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement plate in plates.EnumerateArray())
+        {
+            if (plate.ValueKind != JsonValueKind.Object ||
+                !plate.TryGetProperty("level_id", out JsonElement idNode) ||
+                idNode.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(idNode.GetString()) || !ids.Add(idNode.GetString()!))
+                return false;
+            if (!TryLevelValue(plate, "x_mm", out double x) ||
+                !TryLevelValue(plate, "y_mm", out double y) ||
+                !TryLevelValue(plate, "width_mm", out double width) ||
+                !TryLevelValue(plate, "depth_mm", out double depth))
+                return false;
+            if (x < 0 || y < 0 || width <= 0 || depth <= 0 ||
+                x + width > siteWidth + 1e-6 || y + depth > siteDepth + 1e-6)
+                return false;
+        }
         return true;
     }
 
