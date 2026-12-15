@@ -98,6 +98,7 @@ jobs:
           assert "freecad-bedroom" in jobs
           assert "evaluate-and-export" in jobs["package-runtime"]["needs"]
           assert "package-runtime" in jobs["freecad-bedroom"]["needs"]
+          assert jobs["freecad-bedroom"].get("if") is False, "Live FreeCAD model execution must remain disabled."
           print("NEXTAI_6000_EXPORT_PACKAGE_FREECAD_GRAPH=PASS")
           PY
       - name: Test the 6,000-step handoff and model-driven FreeCAD scenario
