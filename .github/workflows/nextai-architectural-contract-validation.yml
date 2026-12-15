@@ -1,0 +1,33 @@
+name: NextAI architectural contracts and multi-storey validation
+
+on:
+  push:
+    branches: [nextai-building-intelligence-hardening]
+    paths:
+      - "adapters/universal-host/**"
+      - "schemas/next-ai-building-design-brief.v1.schema.json"
+      - "tests/universal-host/**"
+      - ".github/workflows/nextai-architectural-contract-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-contract-validation
+  cancel-in-progress: true
+
+jobs:
+  python-contracts:
+    name: Architectural intake, levels, stairs, MEP and geometry contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate NextAI building brief JSON
+        run: python -m json.tool schemas/next-ai-building-design-brief.v1.schema.json > /dev/null
+      - name: Run all host-neutral architectural tests
+        run: python -m unittest discover -s tests/universal-host -p 'test_*.py' -v
