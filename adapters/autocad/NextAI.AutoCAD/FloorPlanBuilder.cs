@@ -178,8 +178,8 @@ public static class FloorPlanBuilder
             throw new ArgumentOutOfRangeException(nameof(spec), "Wall thickness must be 50–1,000 mm.");
         if (spec.TextHeightMm < 50 || spec.TextHeightMm > 2_000)
             throw new ArgumentOutOfRangeException(nameof(spec), "Text height must be 50–2,000 mm.");
-        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 40)
-            throw new ArgumentException("The plan must contain 1–40 rooms.");
+        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 100)
+            throw new ArgumentException("The plan must contain 1–100 rooms.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < spec.Rooms.Count; i++)
         {
