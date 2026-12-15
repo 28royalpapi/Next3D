@@ -60,6 +60,14 @@ class NextAIProviderTests(unittest.TestCase):
         sent = json.loads(opener.request.data.decode("utf-8"))
         self.assertEqual(sent["reasoning_effort"], "none")
 
+    def test_model_only_smoke_uses_same_reasoning_mode_and_safe_diagnostics(self):
+        source = (ROOT / "scripts" / "smoke_nextai_model.py").read_text(encoding="utf-8")
+        self.assertIn('"reasoning_effort": "none"', source)
+        self.assertIn("finish_reason", source)
+        self.assertIn("reasoning_content_chars", source)
+        self.assertIn("completion_tokens", source)
+        self.assertIn("reasoning text is not an executable plan", source)
+
     def test_windows_shared_designer_client_disables_reasoning_and_diagnoses_empty_content(self):
         source = (
             ROOT / "adapters" / "dotnet-workspace" / "NextAI.DotNetWorkspace"
