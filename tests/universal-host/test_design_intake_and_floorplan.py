@@ -97,6 +97,67 @@ class DesignIntakeTests(unittest.TestCase):
             require_layout_approval({})
         require_layout_approval({"layout_approved_by_user": True})
 
+    def test_multistorey_interview_asks_staircase_type_and_location(self):
+        brief = {
+            "building_type": "residential", "building_form": "duplex", "storeys": 2,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "vertical_circulation": {"stairs": True, "elevator": False},
+        }
+        self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
+        brief["vertical_circulation"]["stair_type"] = "u"
+        self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
+        brief["vertical_circulation"]["stair_location"] = "central"
+        self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
+        brief["vertical_circulation"]["stair_preference"] = "half_turn"
+        self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
+        brief["vertical_circulation"]["stair_width_mm"] = 1000
+        self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
+
+    def test_multistorey_interview_requires_upper_floor_strategy(self):
+        brief = {
+            "building_type": "residential", "building_form": "duplex", "storeys": 2,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "vertical_circulation": {
+                "stairs": True, "elevator": False, "stair_type": "u",
+                "stair_location": "central", "stair_preference": "half_turn",
+                "stair_width_mm": 1000,
+            },
+        }
+        self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
+        brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
+        self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+    def test_mep_interview_does_not_offer_structural_design(self):
+        brief = {
+            "building_type": "residential", "building_form": "bungalow", "storeys": 1,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
+                "bathrooms": 1, "ensuite_bathrooms": 0, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "roof_type": "gable",
+        }
+        q = next_required_question(brief)
+        self.assertEqual(q["field"], "services_requested")
+        self.assertNotIn("structural", q["question"].lower())
+
 
 class FloorPlanContractTests(unittest.TestCase):
     def sample(self):
