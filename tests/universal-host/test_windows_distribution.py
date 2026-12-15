@@ -73,7 +73,7 @@ class AutodeskPackagingTests(unittest.TestCase):
         self.assertEqual(set(packager.REVIT_RUNTIMES), {str(year) for year in range(2014, 2028)})
         self.assertEqual(packager.REVIT_RUNTIMES["2014"], {"net40"})
         self.assertEqual(packager.REVIT_RUNTIMES["2015"], {"net45"})
-        self.assertEqual(packager.REVIT_RUNTIMES["2016"], {"net45"})
+        self.assertEqual(packager.REVIT_RUNTIMES["2016"], {"net452"})
         self.assertEqual(packager.REVIT_RUNTIMES["2017"], {"net452"})
         self.assertEqual(packager.REVIT_RUNTIMES["2018"], {"net452"})
         self.assertEqual(packager.REVIT_RUNTIMES["2019"], {"net47"})
