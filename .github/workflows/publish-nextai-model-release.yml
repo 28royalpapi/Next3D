@@ -249,7 +249,7 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" "NextAI-Setup-Windows.exe" "NextAI-Setup-Windows.exe.sha256" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" \
+            gh release create "$TAG" "$ASSET" "$ASSET.sha256" "NextAI-Standalone-Windows.zip" "NextAI-Standalone-Windows.zip.sha256" "NextAI-Setup-Windows.exe" "NextAI-Setup-Windows.exe.sha256" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$RELEASE_TITLE" \
               --notes-file release-notes.md \
