@@ -19,6 +19,8 @@ class NextBIMWorkspaceContractTests(unittest.TestCase):
         )
         self.assertIn("d.show(Palette::Assistant, true);", source)
         self.assertIn("d.activate(Palette::Assistant);", source)
+        self.assertIn("Inside Next BIM · BIMCraft", source)
+        self.assertIn('env!("CARGO_PKG_VERSION")', source)
 
     def test_nextbim_branding_preserves_the_publisher_xml_root(self):
         source = WORKSPACE_PATCHER.read_text(encoding="utf-8")
