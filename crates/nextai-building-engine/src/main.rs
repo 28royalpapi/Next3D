@@ -291,7 +291,6 @@ fn build_project(input: Value) -> Result<Value, String> {
         })
     }).collect();
     let routes = model.get("vertical_circulation").and_then(Value::as_array).cloned().unwrap_or_default();
-    let expected_stairs = routes.iter().filter(|route| route.get("kind").and_then(Value::as_str) == Some("staircase")).count();
     if level_values.len() > 1 {
         for (index, check) in checks.iter().enumerate().skip(1) {
             let upper_id = level_values[index].get("id").and_then(Value::as_str).unwrap_or("");
@@ -358,6 +357,7 @@ mod tests {
                         "id": "level-0", "name": "Ground Floor",
                         "elevation_mm": 0, "height_mm": 3000,
                         "floor_plan": {
+                            "envelope": {"width_mm": 12000, "depth_mm": 18000},
                             "wall_height_mm": 3000, "wall_thickness_mm": 200,
                             "rooms": [
                                 {"id":"living","name":"Living Room","kind":"living","rect":{"x_mm":0,"y_mm":0,"width_mm":5000,"depth_mm":5000}},
@@ -369,6 +369,7 @@ mod tests {
                         "id": "level-1", "name": "First Floor",
                         "elevation_mm": 3000, "height_mm": 3000,
                         "floor_plan": {
+                            "envelope": {"width_mm": 12000, "depth_mm": 18000},
                             "wall_height_mm": 3000, "wall_thickness_mm": 200,
                             "rooms": [
                                 {"id":"living-1","name":"Living Room","kind":"living","rect":{"x_mm":0,"y_mm":0,"width_mm":5000,"depth_mm":5000}},
