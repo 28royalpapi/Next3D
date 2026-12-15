@@ -76,7 +76,6 @@ function nextAIPlanToIntent(plan) {
     }
     return {room, type: inferRoomType(room), width: roomWidth, depth: roomDepth, area: roomWidth * roomDepth};
   });
-  const originalRects = new Map(plan.rooms.map(room => [room.id, room.rect]));
   const rooms = sourceRooms.map(item => {
     const {room, type, width: roomWidth, depth: roomDepth, area} = item;
     const adjacentTo = sourceRooms
@@ -134,9 +133,132 @@ function nextAIPlanToIntent(plan) {
   };
 }
 
+function escapeXml(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
+function sharedDoorBoundary(a, b, toleranceMm) {
+  const verticalOverlap = Math.min(a.y_mm + a.depth_mm, b.y_mm + b.depth_mm) -
+    Math.max(a.y_mm, b.y_mm);
+  const horizontalOverlap = Math.min(a.x_mm + a.width_mm, b.x_mm + b.width_mm) -
+    Math.max(a.x_mm, b.x_mm);
+  if (verticalOverlap >= 900 &&
+      Math.abs(a.x_mm + a.width_mm - b.x_mm) <= toleranceMm) {
+    return {orientation:"vertical", length_mm:verticalOverlap,
+      x_mm:(a.x_mm + a.width_mm + b.x_mm) / 2,
+      y_mm:Math.max(a.y_mm,b.y_mm) + verticalOverlap / 2};
+  }
+  if (verticalOverlap >= 900 &&
+      Math.abs(b.x_mm + b.width_mm - a.x_mm) <= toleranceMm) {
+    return {orientation:"vertical", length_mm:verticalOverlap,
+      x_mm:(b.x_mm + b.width_mm + a.x_mm) / 2,
+      y_mm:Math.max(a.y_mm,b.y_mm) + verticalOverlap / 2};
+  }
+  if (horizontalOverlap >= 900 &&
+      Math.abs(a.y_mm + a.depth_mm - b.y_mm) <= toleranceMm) {
+    return {orientation:"horizontal", length_mm:horizontalOverlap,
+      x_mm:Math.max(a.x_mm,b.x_mm) + horizontalOverlap / 2,
+      y_mm:(a.y_mm + a.depth_mm + b.y_mm) / 2};
+  }
+  if (horizontalOverlap >= 900 &&
+      Math.abs(b.y_mm + b.depth_mm - a.y_mm) <= toleranceMm) {
+    return {orientation:"horizontal", length_mm:horizontalOverlap,
+      x_mm:Math.max(a.x_mm,b.x_mm) + horizontalOverlap / 2,
+      y_mm:(b.y_mm + b.depth_mm + a.y_mm) / 2};
+  }
+  return null;
+}
+
+function gridPlanResult(plan, options) {
+  const width = Number(plan.envelope.width_mm);
+  const depth = Number(plan.envelope.depth_mm);
+  const tolerance = Math.max(1, Number(plan.wall_thickness_mm || 200) + 50);
+  if (!Array.isArray(plan.rooms) || plan.rooms.length < 1 || plan.rooms.length > 100) {
+    throw new Error("Grid allocation must contain between 1 and 100 rooms.");
+  }
+  const rooms = plan.rooms.map(room => ({
+    id:String(room.id), name:String(room.name || room.id),
+    room_type:inferRoomType(room), rect:room.rect,
+    dimension_status:"proposed", grid_ref:room.grid_ref || null,
+  }));
+  const graph = new Map(rooms.map(room => [room.id, []]));
+  const doorCandidates = [];
+  for (let i=0;i<rooms.length;i++) {
+    const a=rooms[i].rect;
+    if (a.x_mm < 0 || a.y_mm < 0 ||
+        a.x_mm+a.width_mm > width+1 || a.y_mm+a.depth_mm > depth+1) {
+      throw new Error("Grid room '" + rooms[i].name + "' is outside the confirmed envelope.");
+    }
+    for (let j=i+1;j<rooms.length;j++) {
+      const b=rooms[j].rect;
+      const ox=Math.min(a.x_mm+a.width_mm,b.x_mm+b.width_mm)-Math.max(a.x_mm,b.x_mm);
+      const oy=Math.min(a.y_mm+a.depth_mm,b.y_mm+b.depth_mm)-Math.max(a.y_mm,b.y_mm);
+      if(ox>1 && oy>1) throw new Error("Grid rooms overlap: '"+rooms[i].name+"' and '"+rooms[j].name+"'.");
+      const boundary=sharedDoorBoundary(a,b,tolerance);
+      if(boundary) {
+        graph.get(rooms[i].id).push(rooms[j].id);
+        graph.get(rooms[j].id).push(rooms[i].id);
+        doorCandidates.push({from:rooms[i].id,to:rooms[j].id,...boundary});
+      }
+    }
+  }
+  const entry=rooms.find(room=>room.room_type==="foyer" || /foyer|entrance|vestibule/i.test(room.name)) ||
+    rooms.filter(room=>Math.abs(room.rect.y_mm)<=tolerance)
+      .sort((a,b)=>a.rect.x_mm-b.rect.x_mm)[0];
+  if(!entry) throw new Error("Grid allocation has no foyer or room adjoining the confirmed entrance edge.");
+  const reached=new Set([entry.id]), queue=[entry.id];
+  while(queue.length) {
+    const id=queue.shift();
+    for(const next of graph.get(id)||[]) if(!reached.has(next)){reached.add(next);queue.push(next);}
+  }
+  const unreachable=rooms.filter(room=>!reached.has(room.id)).map(room=>room.id);
+  if(unreachable.length) {
+    throw new Error("Grid allocation has disconnected rooms; no door path from entry '"+entry.id+"' to: "+unreachable.join(", "));
+  }
+  const scale=Math.min(1100/width,760/depth),pad=50;
+  const canvasWidth=width*scale+pad*2,canvasHeight=depth*scale+pad*2;
+  const x=x=>pad+x*scale,y=y=>pad+(depth-y)*scale;
+  const svg=[
+    '<svg xmlns="http://www.w3.org/2000/svg" width="'+canvasWidth+'" height="'+canvasHeight+'" viewBox="0 0 '+canvasWidth+' '+canvasHeight+'">',
+    '<rect width="100%" height="100%" fill="white"/>',
+    '<rect x="'+pad+'" y="'+pad+'" width="'+width*scale+'" height="'+depth*scale+'" fill="none" stroke="#333" stroke-width="2"/>'
+  ];
+  for(const room of rooms) {
+    const r=room.rect,rx=x(r.x_mm),ry=y(r.y_mm+r.depth_mm);
+    svg.push('<rect x="'+rx+'" y="'+ry+'" width="'+r.width_mm*scale+'" height="'+r.depth_mm*scale+'" fill="none" stroke="#666"/>');
+    svg.push('<text x="'+(rx+4)+'" y="'+(ry+13)+'" font-size="10" fill="#333">'+escapeXml(room.name)+'</text>');
+  }
+  svg.push('</svg>');
+  return {
+    schema_version:"1.0.0",units:"mm",
+    engine:{name:"NextAI Grid Allocation Validator",mode:"confirmed_grid_geometry"},
+    building_name:String(plan.building_name||"NextAI Architectural Plan"),
+    building_type:String(plan.building_type||"residential"),
+    storey_name:String(plan.storey_name||"Ground Floor"),
+    wall_height_mm:Number(plan.wall_height_mm||3000),
+    wall_thickness_mm:Number(plan.wall_thickness_mm||200),
+    envelope:{width_mm:width,depth_mm:depth,dimension_status:"confirmed"},
+    grid:plan.grid||null,rooms,
+    openings:[],
+    solver_access:{
+      status:"grid_adjacency_verified_not_native_openings",
+      all_rooms_reachable_required:true,entry_room_id:entry.id,
+      connected_room_count:reached.size,room_count:rooms.length,
+      door_connection_candidates:doorCandidates,
+      native_doors_created:false,
+    },
+    preview_svg:svg.join(""),
+    approval_required:true,
+    approval_message:"Grid-line room positions were preserved exactly. Review room adjacencies; candidate door locations are not native door objects.",
+  };
+}
+
 function run(intentSource, options = {}) {
   let parsed = JSON.parse(intentSource);
   if (parsed && parsed.units === "mm" && parsed.envelope && Array.isArray(parsed.rooms)) {
+    const gridMode = ["grid","grid_based","site_grid","grid_allocation"].includes(String(options.layout_mode||"").toLowerCase());
+    if (gridMode) return gridPlanResult(parsed, options);
     parsed = nextAIPlanToIntent(parsed);
   }
   const intent = parseAndValidateIntent(JSON.stringify(parsed));
@@ -201,6 +323,7 @@ function run(intentSource, options = {}) {
       dimension_status: "proposed",
     },
     rooms,
+    grid: options.grid ?? null,
     openings,
     plan_script: result.planScript,
     preview_svg: compiled.svg,
