@@ -159,5 +159,6 @@ def create_upper_floor_seed(
         "approval_required": True,
         "dimension_status": candidate["dimension_status"],
         "storey_name": upper_floor_name,
+        "storey_id": str(upper_floor_id),
     })
     return validated
