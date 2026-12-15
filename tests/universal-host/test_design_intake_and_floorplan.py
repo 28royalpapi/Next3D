@@ -57,8 +57,10 @@ class DesignIntakeTests(unittest.TestCase):
         ]
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
         brief["upper_floor_voids"] = []
+        brief["upper_floor_voids_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
+        brief["floor_to_ceiling_openings_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_voids_and_tall_glazing_survive_later_turns(self):
@@ -68,6 +70,8 @@ class DesignIntakeTests(unittest.TestCase):
                 "x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 6000}}],
             "floor_to_ceiling_openings": [{"id": "glazing-1", "storey_id": "ground",
                 "wall_id": "living-east", "sill_height_mm": 0, "height_mm": 4200}],
+            "upper_floor_voids_confirmed": True,
+            "floor_to_ceiling_openings_confirmed": True,
             "upper_floor_floor_plate_mm": {"x_mm": 1000, "y_mm": 1000,
                 "width_mm": 9000, "depth_mm": 12000},
         }
@@ -257,6 +261,10 @@ class DesignIntakeTests(unittest.TestCase):
         brief["floor_layout_mode"] = "room_by_room"
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
         brief["upper_floor_voids"] = []
+        brief["upper_floor_voids_confirmed"] = True
+        self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
+        brief["floor_to_ceiling_openings"] = []
+        brief["floor_to_ceiling_openings_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
