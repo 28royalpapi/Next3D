@@ -15,6 +15,47 @@ $autodeskBuilder = Join-Path $sourceRoot "scripts/build-nextai-windows-addins.ps
 Write-Host "Installing NextAI native connectors for applications already installed on this Windows PC."
 Write-Host "The local model stays in the NextAI folder and is shared by all four host connectors."
 
+# Expose the packaged model at one stable per-user location so every in-host
+# connector can start the same local llama.cpp service without opening NextAI.exe.
+$packagedRuntime = Join-Path $PSScriptRoot "runtime/NextAI"
+$runtimeParent = Join-Path $env:LOCALAPPDATA "NextAI/runtime"
+$sharedRuntime = Join-Path $runtimeParent "NextAI"
+if (Test-Path (Join-Path $packagedRuntime "nextai-model-manifest.json")) {
+    New-Item -ItemType Directory -Force -Path $runtimeParent | Out-Null
+    if (!(Test-Path $sharedRuntime)) {
+        $null = & cmd.exe /c mklink /J "$sharedRuntime" "$packagedRuntime"
+        if ($LASTEXITCODE -ne 0) {
+            # A junction normally avoids a second 640 MB model copy. If Windows
+            # or the filesystem refuses it, fall back to a real per-user copy.
+            New-Item -ItemType Directory -Force -Path $sharedRuntime | Out-Null
+            Copy-Item -Path (Join-Path $packagedRuntime "*") -Destination $sharedRuntime -Recurse -Force
+            Write-Host "NEXTAI_RUNTIME_INSTALL=COPIED"
+        } else {
+            Write-Host "NEXTAI_RUNTIME_INSTALL=JUNCTION"
+        }
+    } else {
+        $existingManifest = Join-Path $sharedRuntime "nextai-model-manifest.json"
+        if (!(Test-Path $existingManifest)) {
+            throw "An existing NextAI runtime folder is incomplete: $sharedRuntime. Preserve it and repair it before installing a different runtime."
+        }
+        $sourceHash = (Get-FileHash (Join-Path $packagedRuntime "nextai-model-manifest.json") -Algorithm SHA256).Hash
+        $targetHash = (Get-FileHash $existingManifest -Algorithm SHA256).Hash
+        if ($sourceHash -ne $targetHash) {
+            $item = Get-Item $sharedRuntime -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "A different NextAI runtime junction already exists. Close NextAI and reinstall the complete standalone package."
+            }
+            throw "A different local NextAI model is already installed. Close all CAD/BIM hosts and replace the shared runtime using the official installer."
+        }
+        Write-Host "NEXTAI_RUNTIME_INSTALL=ALREADY_PRESENT"
+    }
+    if (!(Test-Path (Join-Path $sharedRuntime "runtime-package-receipt.json"))) {
+        throw "The shared NextAI runtime receipt is missing: $sharedRuntime"
+    }
+} else {
+    throw "The complete standalone NextAI package is required; runtime/NextAI is missing."
+}
+
 # Install FreeCAD without requiring Python or the user to locate its embedded interpreter.
 # The package files are copied into the normal per-user Mod folder and the genuine
 # FreeCAD AutoloadModule preference is updated while preserving the rest of user.cfg.
