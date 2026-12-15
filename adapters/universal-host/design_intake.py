@@ -44,6 +44,7 @@ def _valid_dimensions(value: Any) -> bool:
 
 
 def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
+    """Validate the core room counts for every dwelling type."""
     mix = brief.get("residential_unit_mix")
     count = brief.get("residential_unit_count")
     if not isinstance(mix, list) or not mix or not isinstance(count, int):
@@ -63,6 +64,30 @@ def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
             return False
         total += quantity
     return total == count
+
+
+def _unit_room_breakdown_valid(brief: Mapping[str, Any]) -> bool:
+    """Require the user to specify masters, ensuites, living areas and kitchens."""
+    mix = brief.get("residential_unit_mix")
+    if not isinstance(mix, list) or not mix:
+        return False
+    for item in mix:
+        if not isinstance(item, Mapping):
+            return False
+        try:
+            bedrooms = int(item["bedrooms"])
+            bathrooms = int(item["bathrooms"])
+            masters = int(item["master_bedrooms"])
+            ensuites = int(item["ensuite_bathrooms"])
+            living_areas = int(item["living_areas"])
+            kitchens = int(item["kitchens"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not (0 <= masters <= bedrooms and 0 <= ensuites <= bathrooms):
+            return False
+        if living_areas < 1 or kitchens < 1:
+            return False
+    return True
 
 
 def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
@@ -129,6 +154,16 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         question = _residential_questions(brief)
         if question:
             return question
+        if not _unit_room_breakdown_valid(brief):
+            return {
+                "field": "residential_unit_mix",
+                "question": (
+                    "For each home type, specify master bedrooms, en-suite bathrooms, "
+                    "living/sitting rooms and kitchens per home. Include zero where none "
+                    "are required. Master bedrooms cannot exceed total bedrooms, and "
+                    "en-suites cannot exceed total bathrooms."
+                ),
+            }
     if building_type in {"commercial", "mixed_use"}:
         question = _commercial_questions(brief)
         if question:
@@ -145,10 +180,13 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
         if not _valid_dimensions(brief.get("plot_dimensions_mm")):
             return {"field": "plot_dimensions_mm",
-                    "question": "What is the land/plot size in millimetres (width × depth)? Please give the actual site dimensions."}
+                    "question": "What is the actual land/plot size (width × depth)? Give the units; I will normalise the values to millimetres."}
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
             return {"field": "site_dimensions_mm",
-                    "question": "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable."}
+                    "question": "What building footprint should fit inside that plot (width × depth)? Give the units; I will normalise the values to millimetres and keep it separate from the land boundary."}
+    elif not _valid_dimensions(brief.get("site_dimensions_mm")):
+        return {"field": "site_dimensions_mm",
+                "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these dimensions will be labelled proposed, not surveyed."}
 
     try:
         storeys = int(brief.get("storeys", 1))
@@ -212,18 +250,28 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
             for _ in range(int(item.get("quantity", 0))):
                 unit_number += 1
                 label = str(item.get("unit_label") or f"Apartment {unit_number}")
-                for index in range(int(item.get("bedrooms", 0))):
+                bedrooms = int(item.get("bedrooms", 0))
+                masters = int(item.get("master_bedrooms", 0))
+                for index in range(masters):
+                    schedule.append({"id": f"unit-{unit_number}-master-bedroom-{index+1}",
+                                     "name": f"{label} — Master Bedroom {index+1}", "unit": unit_number})
+                for index in range(masters, bedrooms):
                     schedule.append({"id": f"unit-{unit_number}-bedroom-{index+1}",
                                      "name": f"{label} — Bedroom {index+1}", "unit": unit_number})
-                for index in range(int(item.get("bathrooms", 0))):
+                bathrooms = int(item.get("bathrooms", 0))
+                ensuites = int(item.get("ensuite_bathrooms", 0))
+                for index in range(ensuites):
+                    schedule.append({"id": f"unit-{unit_number}-ensuite-{index+1}",
+                                     "name": f"{label} — En-suite Bathroom {index+1}", "unit": unit_number})
+                for index in range(ensuites, bathrooms):
                     schedule.append({"id": f"unit-{unit_number}-bathroom-{index+1}",
-                                     "name": f"{label} — Bathroom {index+1}", "unit": unit_number})
+                                     "name": f"{label} — Shared Bathroom {index+1}", "unit": unit_number})
                 for index in range(int(item.get("separate_toilets", 0))):
                     schedule.append({"id": f"unit-{unit_number}-wc-{index+1}",
                                      "name": f"{label} — Guest WC {index+1}", "unit": unit_number})
                 for index in range(int(item.get("living_areas", 1))):
                     schedule.append({"id": f"unit-{unit_number}-living-{index+1}",
-                                     "name": f"{label} — Living Area {index+1}", "unit": unit_number})
+                                     "name": f"{label} — Sitting Room {index+1}", "unit": unit_number})
                 for index in range(int(item.get("kitchens", 1))):
                     schedule.append({"id": f"unit-{unit_number}-kitchen-{index+1}",
                                      "name": f"{label} — Kitchen {index+1}", "unit": unit_number})
