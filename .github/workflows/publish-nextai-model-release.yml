@@ -38,7 +38,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Standalone-Windows
-          run-id: 49549338395
+          run-id: 49550520046
           github-token: ${{ github.token }}
           path: release-windows
 
@@ -46,7 +46,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: NextAI-Setup-Windows
-          run-id: 49549338395
+          run-id: 49550520046
           github-token: ${{ github.token }}
           path: release-setup
 
