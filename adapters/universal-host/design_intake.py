@@ -223,21 +223,25 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if needs_vertical and not has_vertical_answer:
         return {"field": "vertical_circulation",
                 "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?"}
-    if storeys > 1 and not (
-        vertical.get("stairs") is True or vertical.get("elevator") is True
-    ):
+    if storeys > 1 and vertical.get("stairs") is not True:
         return {"field": "vertical_circulation",
-                "question": "A multi-storey building needs a vertical route. Please confirm a staircase, a lift or both."}
+                "question": "A multi-storey architectural building needs a staircase connecting its levels. A lift may be added as well, but it does not replace the staircase. Please confirm that stairs are required."}
     if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
-        if _missing(vertical.get("stair_type")):
+        if _missing(vertical.get("stair_type")) or str(vertical.get("stair_type")).casefold() not in {
+            "straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg",
+            "half_turn", "half-turn", "u", "u-shaped", "spiral"
+        }:
             return {"field": "vertical_circulation",
-                    "question": "What staircase form do you prefer: straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral?"}
+                    "question": "Choose a staircase form: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral."}
         if _missing(vertical.get("stair_location")):
             return {"field": "vertical_circulation",
                     "question": "Where should the staircase be located: centrally, along one side, near the entrance or somewhere else?"}
-        if _missing(vertical.get("stair_preference")):
+        if _missing(vertical.get("stair_preference")) or str(vertical.get("stair_preference")).casefold() not in {
+            "straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg",
+            "half_turn", "half-turn", "u", "u-shaped", "spiral"
+        }:
             return {"field": "vertical_circulation",
-                    "question": "What staircase arrangement do you prefer after reviewing the available plan options: compact straight, quarter-turn (L-shaped), open-well half-turn, or spiral? I can compare space use, landing arrangement and access before you choose."}
+                    "question": "After comparing the proposed footprints and landings, choose straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral. Dog-leg and open-well half-turn are separate alternatives."}
         if _missing(vertical.get("stair_width_mm")):
             return {"field": "vertical_circulation",
                     "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
