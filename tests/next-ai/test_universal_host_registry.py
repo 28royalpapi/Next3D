@@ -60,7 +60,9 @@ class UniversalHostRegistryTests(unittest.TestCase):
         languages = schema["properties"]["adapter"]["properties"]["language"]["enum"]
         for language in ("python", "csharp", "cpp", "rust"):
             self.assertIn(language, languages)
-        self.assertFalse(schema["properties"]["safety"]["properties"]["unrestricted_code_execution"].get("default", True))
+        unrestricted = schema["properties"]["safety"]["properties"]["unrestricted_code_execution"]
+        self.assertIs(unrestricted.get("const"), False)
+        self.assertIn(unrestricted.get("default", False), (False, None))
 
     def test_action_plan_v2_uses_host_id_not_two_application_enum(self):
         schema = self.action_schema
