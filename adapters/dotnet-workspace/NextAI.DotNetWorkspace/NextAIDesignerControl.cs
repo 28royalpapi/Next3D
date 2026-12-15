@@ -597,18 +597,32 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 return "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable.";
         }
 
-        if (storeyCount > 1)
-        {
-            if (!HasValidVerticalCirculation())
-                return "How should people move between floors: staircase, lift or both? If there is a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it be placed?";
-            if (_brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
-                circulation.ValueKind == JsonValueKind.Object &&
-                circulation.TryGetProperty("stairs", out JsonElement hasStairs) &&
-                hasStairs.ValueKind == JsonValueKind.True &&
-                (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
-                 stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
-                return "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral, and where should it sit in the plan?";
-        }
+        string buildingForm = GetText("building_form").ToLowerInvariant();
+        bool multipleUnits =
+            (TryGetBriefInt("residential_unit_count", out int unitCount) && unitCount > 1) ||
+            (TryGetBriefInt("commercial_office_count", out int officeCount) && officeCount > 1);
+        bool needsVerticalCirculationBrief =
+            storeyCount > 1 || multipleUnits ||
+            buildingForm.Contains("apartment", StringComparison.OrdinalIgnoreCase) ||
+            buildingForm.Contains("block", StringComparison.OrdinalIgnoreCase) ||
+            buildingForm.Contains("duplex", StringComparison.OrdinalIgnoreCase);
+        if (needsVerticalCirculationBrief && !HasVerticalCirculationAnswer())
+            return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?";
+
+        bool stairsRequested = _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
+            circulation.ValueKind == JsonValueKind.Object &&
+            circulation.TryGetProperty("stairs", out JsonElement hasStairs) &&
+            hasStairs.ValueKind == JsonValueKind.True;
+        if (storeyCount > 1 && !HasValidVerticalCirculation())
+            return "A building with more than one storey needs a real vertical route. Please confirm a staircase, a lift or both.";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
+             stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
+            return "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?";
+        if (stairsRequested &&
+            (!circulation.TryGetProperty("stair_location", out JsonElement stairLocation) ||
+             stairLocation.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairLocation.GetString())))
+            return "Where should the staircase be located in the floor plan? For example, centrally, along one side or near the entrance.";
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
@@ -675,6 +689,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         return true;
     }
 
+    private bool HasVerticalCirculationAnswer()
+    {
+        return _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
+            circulation.ValueKind == JsonValueKind.Object &&
+            circulation.TryGetProperty("stairs", out JsonElement stairs) &&
+            stairs.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+            circulation.TryGetProperty("elevator", out JsonElement elevator) &&
+            elevator.ValueKind is JsonValueKind.True or JsonValueKind.False;
+    }
+
     private bool HasValidVerticalCirculation()
     {
         return _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
@@ -695,7 +719,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void EnsureRoomProgramFromStructuredBrief()
     {
-        if (HasNonEmptyArray("room_program")) return;
+        bool hasStructuredProgram =
+            _brief.TryGetValue("residential_unit_mix", out JsonElement structuredMix) &&
+            structuredMix.ValueKind == JsonValueKind.Array ||
+            _brief.TryGetValue("commercial_office_count", out JsonElement structuredOffices) &&
+            structuredOffices.ValueKind == JsonValueKind.Number;
+        if (!hasStructuredProgram && HasNonEmptyArray("room_program")) return;
         var names = new List<string>();
         void Add(string name)
         {
