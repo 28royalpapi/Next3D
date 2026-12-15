@@ -52,7 +52,7 @@ class HostIdentityTests(unittest.TestCase):
 
     def test_shared_wpf_workspace_uses_host_specific_engineering_prompt_and_visible_busy_state(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        self.assertIn("Designed by Yakub Mohammed Olajuwon", source)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", source)
         self.assertIn("HostOperationProfile(_hostId)", source)
         self.assertIn("ACTIVE HOST: AUTOCAD", source)
         self.assertIn("ACTIVE HOST: FREECAD", source)
@@ -65,11 +65,11 @@ class HostIdentityTests(unittest.TestCase):
     def test_canonical_designer_credit_is_used_by_freecad_and_nextcad_patches(self):
         standalone = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
         patch = (ROOT / "patches/nextcad.patch").read_text(encoding="utf-8")
-        expected = "Designed by Yakub Mohammed Olajuwon"
+        expected = "Designed by Yakub Muhammed Olajuwon"
         self.assertIn(expected, standalone)
         self.assertIn(expected, patch)
-        self.assertNotIn("Designed by Yakub Muhammed Olajuwon", standalone)
-        self.assertNotIn("Designed by Yakub Muhammed Olajuwon", patch)
+        self.assertNotIn("Designed by Yakub Mohammed Olajuwon", standalone)
+        self.assertNotIn("Designed by Yakub Mohammed Olajuwon", patch)
 
     def test_autocad_palette_is_visible_on_extension_startup_without_waiting_for_a_drawing(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")

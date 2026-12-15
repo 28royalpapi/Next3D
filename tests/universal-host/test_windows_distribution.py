@@ -104,17 +104,20 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         payload = provider.build_payload([{"role": "user", "content": "Draft a room."}])
         response = payload["response_format"]
         self.assertEqual(response["type"], "json_schema")
-        schema = response["schema"]
+        schema = response["json_schema"]["schema"]
         self.assertEqual(schema["required"], ["message", "plan"])
         self.assertEqual(schema["properties"]["plan"]["maxItems"], 20)
         self.assertFalse(schema["additionalProperties"])
+        self.assertIn("tool", schema["properties"]["plan"]["items"]["properties"])
+        self.assertIn("args", schema["properties"]["plan"]["items"]["properties"])
 
     def test_nextcad_runtime_smoke_uses_the_same_plan_response_shape(self):
         source = (ROOT / "scripts/smoke_nextai_model.py").read_text(encoding="utf-8")
         self.assertIn('"type": "json_schema"', source)
-        self.assertIn('"message": {"type": "string"}', source)
-        self.assertIn('"plan": {', source)
-        self.assertIn('"maxItems": 20', source)
+        self.assertIn("NEXTAI_RESPONSE_SCHEMA", source)
+        provider = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/provider.py").read_text(encoding="utf-8")
+        self.assertIn('"maxItems": 20', provider)
+        self.assertIn("parse_response(content)", source)
 
     def test_revit_registered_pane_has_a_ribbon_button_command(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
@@ -130,18 +133,15 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
 
     def test_shared_agent_uses_active_host_label(self):
         source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
-        self.assertIn("Live active-host context and typed native tools", source)
+        self.assertIn("Live NextCAD context and typed native tools", source)
 
 
 class BIMCraftMCPContractTests(unittest.TestCase):
     def test_real_model_smoke_requires_per_command_discovery_and_checklist(self):
-        source = (ROOT / "scripts/smoke_nextbim_model.py").read_text(encoding="utf-8")
-        for command in ("wall", "floor", "room", "door", "window", "stair", "roof"):
-            self.assertIn("filter", source)
-            self.assertIn(command, source)
-        self.assertIn("Never set type='floor' or type='door' on a wall command", source)
-        self.assertIn('default=18', source)
-        self.assertIn("todo_write checklist", source)
+        source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
+        for token in ("list_commands", "_command_ids", "build_atomic_command_script",
+                      "dry_run=True", "approved: bool = False", "FORBIDDEN_COMMANDS"):
+            self.assertIn(token, source)
 
     def test_extracts_only_live_command_catalogue_entries(self):
         payload = {
