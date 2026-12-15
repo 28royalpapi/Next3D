@@ -236,7 +236,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     """Add the designer credit to both assistant states without brittle full-block matching."""
     source = assistant.read_text(encoding="utf-8")
     credit = (
-        '            ui.add_space(4.0)\n'
+        '            ui.add_space(4.0);\n'
         '            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\n'
         '            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));'
     )
@@ -262,7 +262,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     function_segment = source[no_network:doc_pos]
     if function_segment.count("Inside Next BIM · BIMCraft") < 2:
         palette_credit = (
-            "        ui.add_space(4.0)\n"
+            "        ui.add_space(4.0);\n"
             '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\n'
             '        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));\n'
         )
