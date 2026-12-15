@@ -215,19 +215,19 @@ class MEPDrawingTests(unittest.TestCase):
 
 class PlanScriptProductionBridgeTests(unittest.TestCase):
     def test_confirmed_room_program_produces_validated_plan_options(self):
-        try:
-            result = solve_architectural_plan(
-                building_name="Two-bedroom house",
-                footprint_width_mm=18000,
-                footprint_depth_mm=14000,
-                room_program=room_program(),
-                include_stairwell=True,
-                stair_preferred_zone="center",
-                profiles=("traditional", "mirrored", "open"),
-                timeout_seconds=120,
-            )
-        except PlanScriptIntegrationError as exc:
-            self.skipTest(f"Pinned PlanScript build is not available in this test environment: {exc}")
+        solver_entry = ROOT / "research" / "vendor" / "planscript" / "dist" / "index.js"
+        if not solver_entry.is_file():
+            self.skipTest("Pinned PlanScript submodule has not been built in this environment.")
+        result = solve_architectural_plan(
+            building_name="Two-bedroom house",
+            footprint_width_mm=18000,
+            footprint_depth_mm=14000,
+            room_program=room_program(),
+            include_stairwell=True,
+            stair_preferred_zone="center",
+            profiles=("traditional", "mirrored", "open"),
+            timeout_seconds=120,
+        )
         self.assertEqual(result["engine_revision"], "6b0a0c08ec4e58ac8001681833fd03546cd144ab")
         self.assertGreaterEqual(len(result["alternatives"]), 1)
         for option in result["alternatives"]:
