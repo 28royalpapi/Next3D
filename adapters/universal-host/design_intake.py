@@ -22,7 +22,7 @@ ALLOWED_BRIEF_FIELDS = {
     "vertical_circulation", "roof_type", "services_requested",
     "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
     "level_vertical_dimensions", "level_floor_plates",
-    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm",
+    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
 }
 
 OPTIONAL_PROMPTS = {
@@ -356,7 +356,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "layout with a different/setback footprint? The rooms can be completely different."
                 )}
 
-    if storeys > 1 and _missing(brief.get("upper_floor_voids")):
+    if storeys > 1 and brief.get("upper_floor_voids_confirmed") is not True:
         return {"field": "upper_floor_voids",
                 "question": (
                     "Will any ground-floor spaces be double-height or open to the first floor? "
@@ -364,7 +364,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "If no, confirm an empty list. These areas have no first-floor slab and are not ordinary rooms."
                 )}
 
-    if storeys > 1 and _missing(brief.get("floor_to_ceiling_openings")):
+    if storeys > 1 and brief.get("floor_to_ceiling_openings_confirmed") is not True:
         return {"field": "floor_to_ceiling_openings",
                 "question": (
                     "Do you want any floor-to-ceiling windows, glazed doors or curtain-wall sections? "
