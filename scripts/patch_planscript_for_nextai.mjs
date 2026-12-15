@@ -128,7 +128,15 @@ replaceOnce(
       const selected = candidates[selectedIndex];
       placeRoom(state, room, selected, frame);
 `,
-  `      // Each placed room must join the already-connected physical room graph.
+  `      // The entry foyer seeds the physical room graph.
+      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
+      if (placedRooms.length === 0) {
+        const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
+        placeRoom(state, room, candidates[selectedIndex], frame);
+        continue;
+      }
+
+      // Every subsequent room must join the connected room graph.
       // Explicit adjacency targets take priority, then circulation rooms.
       const declared = new Set(room.adjacentTo ?? []);
       const declaredTargets = placedRooms.filter(placed => declared.has(placed.id));
