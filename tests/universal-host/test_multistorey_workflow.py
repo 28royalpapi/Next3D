@@ -80,6 +80,57 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
         self.assertEqual(result["storey_id"], "first-independent")
         self.assertTrue(result["approval_required"])
 
+    def test_upper_floor_supports_double_height_open_to_below_voids(self):
+        result = create_upper_floor_seed(
+            self.ground_plan(),
+            ground_floor_approved=True,
+            upper_floor_id="first-open-void",
+            strategy="independent_layout",
+            upper_floor_envelope={"width_mm": 12000, "depth_mm": 14000},
+            add_rooms=[{
+                "id": "upper_master", "name": "Upper Master Bedroom",
+                "rect": {"x_mm": 5000, "y_mm": 6000, "width_mm": 4000, "depth_mm": 4000},
+            }],
+            upper_floor_voids=[{
+                "id": "living-void",
+                "name": "Double-height Living Room Open to Below",
+                "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 5000},
+            }],
+        )
+        self.assertEqual(len(result["voids"]), 1)
+        self.assertEqual(result["voids"][0]["kind"], "open_to_below")
+        self.assertEqual(result["voids"][0]["dimension_status"], "proposed")
+        self.assertEqual(result["voids"][0]["rect"]["width_mm"], 5000)
+        self.assertTrue(result["circulation"]["slab_opening_required"])
+
+    def test_upper_floor_void_cannot_overlap_room_or_stair_opening(self):
+        args = {
+            "ground_floor": self.ground_plan(),
+            "ground_floor_approved": True,
+            "upper_floor_id": "first-void",
+            "strategy": "independent_layout",
+            "add_rooms": [{
+                "id": "upper_room", "name": "Upper Room",
+                "rect": {"x_mm": 0, "y_mm": 6000, "width_mm": 4000, "depth_mm": 4000},
+            }],
+        }
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "overlaps room"):
+            create_upper_floor_seed(
+                **args,
+                upper_floor_voids=[{
+                    "id": "bad-room-void",
+                    "rect": {"x_mm": 0, "y_mm": 6000, "width_mm": 5000, "depth_mm": 4000},
+                }],
+            )
+        with self.assertRaisesRegex(MultiStoreyWorkflowError, "overlaps the staircase opening"):
+            create_upper_floor_seed(
+                **{**args, "upper_floor_id": "first-stair-void"},
+                upper_floor_voids=[{
+                    "id": "bad-stair-void",
+                    "rect": {"x_mm": 9000, "y_mm": 0, "width_mm": 3000, "depth_mm": 5000},
+                }],
+            )
+
     def test_independent_upper_floor_requires_its_own_room_schedule(self):
         with self.assertRaisesRegex(MultiStoreyWorkflowError, "new upper-floor room schedule"):
             create_upper_floor_seed(
