@@ -214,7 +214,7 @@ jobs:
                   digest.update(block)
           checksum = digest.hexdigest()
           Path(str(target) + ".sha256").write_text(
-              f"{checksum}  {target.name}\\n", encoding="utf-8"
+              f"{checksum}  {target.name}" + chr(10), encoding="utf-8"
           )
           print(f"NEXTAI_WINDOWS_SETUP_BYTES={target.stat().st_size}")
           print(f"NEXTAI_WINDOWS_SETUP_SHA256={checksum}")
