@@ -1,4 +1,4 @@
-name: Stop obsolete NextAI live FreeCAD acceptance runs
+name: Stop obsolete NextAI CAD and duplicate build runs
 
 on:
   push:
@@ -12,15 +12,15 @@ permissions:
 
 jobs:
   cancel-pre-change-runs:
-    name: Cancel FreeCAD jobs started before the test was disabled
+    name: Cancel obsolete FreeCAD, stale runtime and native build jobs
     runs-on: ubuntu-24.04
     steps:
-      - name: Cancel obsolete full runs
+      - name: Cancel obsolete FreeCAD and duplicate build runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          for run_id in 49501793042 49504486407; do
+          for run_id in 49501793042 49504486407 49506856913 49507900719; do
             echo "Requesting cancellation of obsolete NextAI run $run_id"
             gh api --method POST "/repos/${{ github.repository }}/actions/runs/$run_id/cancel"
             result=$?
