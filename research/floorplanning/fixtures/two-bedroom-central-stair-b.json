@@ -69,7 +69,10 @@
       ],
       "maxWidth": 4,
       "maxHeight": 4.5,
-      "minHeight": 4.5
+      "minHeight": 4.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "central_stairwell",
@@ -94,7 +97,10 @@
       "aspect": {
         "min": 0.5,
         "max": 1
-      }
+      },
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "living",
@@ -119,7 +125,10 @@
       ],
       "minHeight": 4,
       "maxWidth": 7,
-      "maxHeight": 6
+      "maxHeight": 6,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "dining",
@@ -143,7 +152,10 @@
       "minWidth": 2.5,
       "minHeight": 3,
       "maxWidth": 4.5,
-      "maxHeight": 4
+      "maxHeight": 4,
+      "needsAccessFrom": [
+        "living"
+      ]
     },
     {
       "id": "kitchen",
@@ -167,7 +179,10 @@
       "minWidth": 2.5,
       "minHeight": 3,
       "maxWidth": 4.5,
-      "maxHeight": 4.5
+      "maxHeight": 4.5,
+      "needsAccessFrom": [
+        "living"
+      ]
     },
     {
       "id": "master_bedroom",
@@ -189,7 +204,10 @@
       ],
       "minHeight": 3.5,
       "maxWidth": 5.5,
-      "maxHeight": 6
+      "maxHeight": 6,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bedroom_2",
@@ -212,7 +230,10 @@
       ],
       "minHeight": 3.2,
       "maxWidth": 5.5,
-      "maxHeight": 5.5
+      "maxHeight": 5.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bathroom",
@@ -234,7 +255,10 @@
       "minWidth": 1.8,
       "minHeight": 2,
       "maxWidth": 3,
-      "maxHeight": 3
+      "maxHeight": 3,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "hall",
