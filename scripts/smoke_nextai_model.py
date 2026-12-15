@@ -67,6 +67,9 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max_tokens,
+        # Match the native provider: the Qwen3.5 reasoning channel must not
+        # consume the structured-plan completion budget.
+        "reasoning_effort": "none",
         "response_format": {"type": "json_schema", "json_schema": {"name": "nextai_native_plan", "strict": True, "schema": NEXTAI_RESPONSE_SCHEMA}},
         "stream": False,
     }
@@ -82,9 +85,20 @@ def post_chat(messages: list[dict[str, Any]], max_tokens: int = 1200, timeout_se
     with opener.open(request, timeout=timeout_seconds) as response:
         result = json.loads(response.read().decode("utf-8"))
     elapsed = time.monotonic() - started
-    content = result["choices"][0]["message"]["content"]
+    choice = result["choices"][0]
+    message = choice.get("message", {}) if isinstance(choice, dict) else {}
+    content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("NextAI returned an empty response.")
+        reasoning = message.get("reasoning_content") if isinstance(message, dict) else None
+        usage = result.get("usage", {}) if isinstance(result, dict) else {}
+        completion_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
+        finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+        reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
+        raise RuntimeError(
+            "NextAI returned no final message content "
+            f"(finish_reason={finish_reason!r}, reasoning_content_chars={reasoning_chars}, "
+            f"completion_tokens={completion_tokens!r}); reasoning text is not an executable plan."
+        )
     try:
         value = parse_response(content)
     except Exception as exc:
