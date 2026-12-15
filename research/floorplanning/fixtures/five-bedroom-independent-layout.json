@@ -261,7 +261,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -287,7 +288,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -313,7 +315,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -339,7 +342,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -365,7 +369,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -391,7 +396,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     },
     {
@@ -417,7 +423,8 @@
         "private_hall"
       ],
       "needsAccessFrom": [
-        "private_hall"
+        "private_hall",
+        "hall"
       ]
     }
   ],
