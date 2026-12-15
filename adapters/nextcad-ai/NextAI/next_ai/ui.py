@@ -32,6 +32,7 @@ PLAN RULES:
 - Use schema defaults when the user has not overridden them. For create_draft_line_by_length, length is required; start defaults to origin and angle_degrees defaults to 0 (horizontal +X). If this is the only supplied line tool, ask for length only when absent; do not ask for an endpoint or direction.
 - Each plan item must contain exactly tool and args. Arguments must conform exactly to the supplied schema.
 - Keep plans to at most 20 operations. Label separate editable objects clearly. Use the actual requested geometry type.
+- When the user supplies an explicit list of names for multiple text annotations, create exactly one annotation per listed name, preserve every name verbatim, and preserve the corresponding supplied position. Never substitute generic placeholder text such as 'Room zone name', 'Room', 'Label' or 'Text'.
 - For a 3D bedroom with complete dimensions, create four separate create_arch_wall operations and the supplied separate create_part_box furniture/floor operations. Never replace walls with labels, or furniture with a single grouped object.
 - For 2D room zoning, use closed Draft outlines and text labels; these are schematic zones, not semantic BIM Rooms.
 - For a simple Part box, use create_part_box with the supplied length, width, height, origin and label.
