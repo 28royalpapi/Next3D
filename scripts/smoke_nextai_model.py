@@ -239,17 +239,17 @@ def post_floor_plan(messages: list[dict[str, Any]], max_tokens: int = 3000, time
 
 
 def shared_designer_system_prompt() -> str:
-    """Read the actual prompt used by NextAIDesignerControl, not a test-only imitation."""
+    """Read the exact shared designer prompt and FreeCAD host profile from C# source."""
     source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
     match = re.search(r'private const string SystemPrompt = @"(.*?)";', source, re.DOTALL)
     if not match:
         raise RuntimeError("The shared Windows designer system prompt could not be read.")
     prompt = match.group(1).replace('""', '"')
-    prompt += (
-        "\n\nACTIVE HOST: FREECAD — PARAMETRIC DOCUMENT-BASED CAD. "
-        "Use millimetres and plan-view XY rectangles. Prepare a proposal only; the host will validate it and request approval."
-    )
-    return prompt
+    host_match = re.search(r'"freecad" or "nextcad" => @"(.*?)",', source, re.DOTALL)
+    if not host_match:
+        raise RuntimeError("The shared FreeCAD host operation profile could not be read.")
+    host_profile = host_match.group(1).replace('""', '"')
+    return prompt + "\\n\\n" + host_profile
 
 
 def acceptance_system_prompt() -> str:
