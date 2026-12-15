@@ -19,7 +19,7 @@ ALLOWED_BRIEF_FIELDS = {
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
     "vertical_circulation", "roof_type", "services_requested",
-    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
+    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",\n    "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm",
 }
 
@@ -127,6 +127,85 @@ def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": "commercial_office_sizes_m2",
                     "question": "Each office size must be a positive area in square metres. Please list the sizes again."}
     return None
+
+
+
+def _valid_level_vertical_dimensions(brief: Mapping[str, Any]) -> bool:
+    """Require separate floor-to-floor, clear-height, slab and service-zone values."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        return False
+    levels = brief.get("level_vertical_dimensions")
+    if not isinstance(levels, list) or len(levels) != storeys:
+        return False
+    seen: set[str] = set()
+    for index, level in enumerate(levels):
+        if not isinstance(level, Mapping):
+            return False
+        level_id = str(level.get("level_id", f"level-{index + 1}")).strip()
+        if not level_id or level_id in seen:
+            return False
+        seen.add(level_id)
+        try:
+            floor_to_floor = float(level["floor_to_floor_height_mm"])
+            clear_height = float(level["clear_ceiling_height_mm"])
+            slab = float(level["slab_thickness_mm"])
+            service_zone = float(level.get("ceiling_service_zone_mm", 0))
+        except (KeyError, TypeError, ValueError):
+            return False
+        values = (floor_to_floor, clear_height, slab, service_zone)
+        if any(not math.isfinite(value) for value in values):
+            return False
+        if floor_to_floor < 2000 or clear_height < 1800 or slab < 0 or service_zone < 0:
+            return False
+        if clear_height + slab + service_zone > floor_to_floor + 1e-6:
+            return False
+    first_floor_to_floor = float(levels[0]["floor_to_floor_height_mm"])
+    existing = brief.get("floor_to_floor_height_mm")
+    if existing is not None:
+        try:
+            if abs(float(existing) - first_floor_to_floor) > 1.0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
+def _valid_level_floor_plates(brief: Mapping[str, Any]) -> bool:
+    """Validate one independently positioned floor plate per storey."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+        site = brief.get("site_dimensions_mm")
+        site_width = float(site["width_mm"])
+        site_depth = float(site["depth_mm"])
+    except (TypeError, ValueError, KeyError):
+        return False
+    plates = brief.get("level_floor_plates")
+    if not isinstance(plates, list) or len(plates) != storeys:
+        return False
+    seen: set[str] = set()
+    for index, plate in enumerate(plates):
+        if not isinstance(plate, Mapping):
+            return False
+        level_id = str(plate.get("level_id", f"level-{index + 1}")).strip()
+        if not level_id or level_id in seen:
+            return False
+        seen.add(level_id)
+        try:
+            x = float(plate.get("x_mm", 0))
+            y = float(plate.get("y_mm", 0))
+            width = float(plate["width_mm"])
+            depth = float(plate["depth_mm"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if any(not math.isfinite(value) for value in (x, y, width, depth)):
+            return False
+        if x < 0 or y < 0 or width <= 0 or depth <= 0:
+            return False
+        if x + width > site_width + 1e-6 or y + depth > site_depth + 1e-6:
+            return False
+    return True
 
 
 def merge_confirmed_answers(
@@ -247,11 +326,33 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
         if _missing(brief.get("floor_to_floor_height_mm")):
             return {"field": "floor_to_floor_height_mm",
-                    "question": "What is the floor-to-floor height? I need it to compare the number of risers and the space required by each staircase option."}
+                    "question": "What is the ground-floor-to-first-floor finished-level height? This is the floor-to-floor distance used to calculate staircase risers; it is not the clear floor-to-ceiling height."}
+
+    if _missing(brief.get("level_vertical_dimensions")) or not _valid_level_vertical_dimensions(brief):
+        return {"field": "level_vertical_dimensions",
+                "question": (
+                    "Give the vertical dimensions for each storey separately: floor-to-floor height, "
+                    "clear floor-to-ceiling height, slab thickness and any ceiling/services zone. "
+                    "For example, the ground floor may have a 4,800 mm floor-to-floor height and "
+                    "4,300 mm clear ceiling, while the first floor may have a 3,300 mm floor-to-floor "
+                    "height and 3,000 mm clear ceiling. These are different measurements."
+                )}
+
+    if storeys > 1 and (_missing(brief.get("level_floor_plates")) or not _valid_level_floor_plates(brief)):
+        return {"field": "level_floor_plates",
+                "question": (
+                    "Define the footprint of each floor plate separately relative to the building plot: "
+                    "x/y offset, width and depth. The upper floor may be smaller, shifted or stepped back; "
+                    "do not assume it matches the ground floor. Keep the stair arrival/opening coordinated."
+                )}
 
     if storeys > 1 and _missing(brief.get("upper_floor_strategy")):
         return {"field": "upper_floor_strategy",
-                "question": "For the upper floor, should I duplicate the approved ground-floor layout as a starting point, or create a different arrangement while keeping the same building footprint and vertical circulation?"}
+                "question": (
+                    "How should the upper floor be designed: duplicate the approved ground floor and edit it; "
+                    "create a new room arrangement within its footprint; or design an independent upper-floor "
+                    "layout with a different/setback footprint? The rooms can be completely different."
+                )}
 
     if _missing(brief.get("roof_type")):
         return {"field": "roof_type",
@@ -334,7 +435,7 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
     vertical = brief.get("vertical_circulation")
     staircase_options = None
     if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
-        floor_height = brief.get("floor_to_floor_height_mm")
+        floor_height = brief.get("floor_to_floor_height_mm")\n        levels = brief.get("level_vertical_dimensions")\n        if floor_height is None and isinstance(levels, list) and levels:\n            floor_height = levels[0].get("floor_to_floor_height_mm") if isinstance(levels[0], Mapping) else None
         stair_width = vertical.get("stair_width_mm")
         if isinstance(floor_height, (int, float)) and isinstance(stair_width, (int, float)):
             staircase_options = generate_staircase_options(
