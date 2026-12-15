@@ -25,10 +25,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run host-neutral intake and building-model tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: research/vendor/planscript/package-lock.json
+      - name: Build pinned PlanScript dependency
+        working-directory: research/vendor/planscript
+        run: |
+          npm ci
+          npm run build
+      - name: Run host-neutral architecture, building-model and MEP tests
         run: python -m unittest discover -s tests/universal-host -v
       - name: Run NextAI host-surface regression tests
         run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
@@ -37,6 +49,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
