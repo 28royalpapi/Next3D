@@ -118,11 +118,11 @@ replaceOnce(
           state.corridorPolygon = corridor.polygon;
 
           if (debug) {
-            console.log(`Variant ${v + 1}: Generated corridor with ${corridor.segments.length} segment(s)`);
+            console.log(\`Variant \${v + 1}: Generated corridor with \${corridor.segments.length} segment(s)\`);
           }
         }
       } else if (debug && hasCirculationRooms) {
-        console.log(`Variant ${v + 1}: Skipping auto-corridor (intent has circulation rooms)`);
+        console.log(\`Variant \${v + 1}: Skipping auto-corridor (intent has circulation rooms)\`);
       }
 
       // Note: Reachability is validated after door placement
@@ -149,7 +149,7 @@ replaceOnce(
           state.placed.set('corridor', corridorRoom);
           state.corridorPolygon = corridor.polygon;
           if (debug) {
-            console.log(`Variant ${v + 1}: Generated corridor with ${corridor.segments.length} segment(s)`);
+            console.log(\`Variant \${v + 1}: Generated corridor with \${corridor.segments.length} segment(s)\`);
           }
         }
       }
@@ -163,7 +163,7 @@ replaceOnce(
         lastReachabilityError = reachabilityError;
         lastReachabilityState = state;
         if (debug) {
-          console.log(`Variant ${v + 1}: rejected by reachability: ${reachabilityError}`);
+          console.log(\`Variant \${v + 1}: rejected by reachability: \${reachabilityError}\`);
         }
         continue;
       }
