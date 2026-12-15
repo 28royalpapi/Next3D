@@ -370,5 +370,56 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(parsed["openings"][0]["kind"], "door")
 
 
+
+    def test_grid_based_interview_collects_axes_then_room_allocations(self):
+        brief = {
+            "building_type": "residential", "building_form": "detached house", "storeys": 1,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "scaled",
+            "plot_dimensions_mm": {"width_mm": 20000, "depth_mm": 30000},
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "floor_layout_mode": "grid_based",
+        }
+        self.assertEqual(next_required_question(brief)["field"], "grid_definition")
+        brief["grid_definition"] = {
+            "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 6000}, {"id": "C", "coordinate_mm": 12000}],
+            "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 9000}, {"id": "3", "coordinate_mm": 18000}],
+        }
+        self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
+        brief["grid_room_allocations"] = [
+            {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+            {"room_id": "bedroom-1", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+        ]
+        self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+    def test_multistorey_interview_can_select_a_fully_independent_upper_floor(self):
+        brief = {
+            "building_type": "residential", "building_form": "duplex", "storeys": 2,
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
+                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "living_areas": 1, "kitchens": 1,
+            }],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "floor_layout_mode": "room_by_room",
+            "vertical_circulation": {
+                "stairs": True, "elevator": False, "stair_type": "dog_leg",
+                "stair_location": "central", "stair_preference": "dog_leg",
+                "stair_width_mm": 1000,
+            },
+            "floor_to_floor_height_mm": 3000,
+        }
+        self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
+        brief["upper_floor_strategy"] = "independent_layout"
+        self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
