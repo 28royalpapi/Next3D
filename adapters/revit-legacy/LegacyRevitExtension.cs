@@ -349,12 +349,22 @@ namespace NextAI.Revit.Legacy
                 using (Transaction tx = new Transaction(doc, "NextAI: create native wall"))
                 {
                     tx.Start();
-                    Wall wall = Wall.Create(doc, axis, wallType.Id, level.Id, heightMm * toFeet, 0, false, false);
-                    Parameter width = wall.get_Parameter(BuiltInParameter.WALL_ATTR_WIDTH_PARAM);
-                    if (width != null && !width.IsReadOnly) width.Set(thicknessMm * toFeet);
+                    WallType nextAiWallType = wallType.Duplicate(
+                        "NextAI " + thicknessMm.ToString("0.###", CultureInfo.InvariantCulture) +
+                        " mm " + Guid.NewGuid().ToString("N").Substring(0, 6)
+                    ) as WallType;
+                    if (nextAiWallType == null)
+                        throw new InvalidOperationException("Revit could not duplicate the selected Basic Wall Type.");
+                    Parameter width = nextAiWallType.get_Parameter(BuiltInParameter.WALL_ATTR_WIDTH_PARAM);
+                    if (width == null || width.IsReadOnly)
+                        throw new InvalidOperationException("The duplicated Revit Wall Type does not expose an editable width parameter.");
+                    width.Set(thicknessMm * toFeet);
+                    Wall wall = Wall.Create(doc, axis, nextAiWallType.Id, level.Id, heightMm * toFeet, 0, false, false);
                     tx.Commit();
                     // The registered page reports through the static application instance.
-                    NextAILegacyApplication.Report("Native Revit wall created. Element ID: " + wall.Id.IntegerValue + ". Save the project to persist it.");
+                    NextAILegacyApplication.Report("Native Revit wall created. Element ID: " + wall.Id.IntegerValue +
+                        "; thickness: " + thicknessMm.ToString("0.###", CultureInfo.InvariantCulture) +
+                        " mm. Save the project to persist it.");
                 }
             }
             catch (Exception ex)
