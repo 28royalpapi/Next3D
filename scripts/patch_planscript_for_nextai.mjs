@@ -53,6 +53,43 @@ replaceOnce(
 );
 replaceOnce(
   placer,
+  `  const { maxCandidatesPerRoom = 15, candidateOffset = 0 } = options;
+`,
+  `  const { maxCandidatesPerRoom = 15, candidateOffset = 0, roomOrderOffset = 0 } = options;
+`,
+  "ROOM_ORDER_OFFSET_READ"
+);
+
+replaceOnce(
+  placer,
+  `  // Order rooms by placement priority and identify attached rooms
+  const { orderedRooms, attachedRoomsMap } = orderRoomsWithAttached(intent.rooms);
+`,
+  `  // Keep the entrance/circulation spine fixed while rotating the remaining
+  // owner-plus-attached-room groups to explore different spatial topologies.
+  const ordering = orderRoomsWithAttached(intent.rooms);
+  const { attachedRoomsMap } = ordering;
+  const baseOrder = ordering.orderedRooms;
+  const attachedIds = new Set<string>();
+  for (const attached of attachedRoomsMap.values()) {
+    for (const room of attached) attachedIds.add(room.id);
+  }
+  const spine = baseOrder.filter(room =>
+    room.isCirculation || ['hall', 'corridor', 'foyer', 'stairwell'].includes(room.type) ||
+    Boolean(room.hasExteriorDoor) || Boolean(room.mustTouchEdge)
+  );
+  const spineIds = new Set(spine.map(room => room.id));
+  const movable = baseOrder.filter(room => !spineIds.has(room.id) && !attachedIds.has(room.id));
+  const groups = movable.map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
+  const offset = groups.length > 0 ? Math.abs(Math.trunc(roomOrderOffset)) % groups.length : 0;
+  const rotated = groups.slice(offset).concat(groups.slice(0, offset));
+  const orderedRooms = [...spine, ...rotated.flat()];
+`,
+  "ROOM_ORDER_VARIANTS"
+);
+
+replaceOnce(
+  placer,
   `      // Place best candidate
       const best = candidates[0];
       placeRoom(state, room, best, frame);
@@ -86,6 +123,7 @@ replaceOnce(
       const state = placeRooms(normalized, frame, {
         ...options.placer,
         candidateOffset: v,
+        roomOrderOffset: v,
       });
 `,
   "VARIANT_SEARCH"
