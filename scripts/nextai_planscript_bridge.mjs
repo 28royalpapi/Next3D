@@ -173,6 +173,13 @@ try {
         solver_success: solved.success,
         unplaced: solved.state?.unplaced ?? [],
         placement_failures: solved.state?.failureReasons ?? [],
+        reachability_violations: solved.violations ?? [],
+        partial_rooms: [...(solved.partialState?.placed?.values?.() ?? [])].map(room => ({
+          id: room.id,
+          type: room.type,
+          rect: room.rect,
+        })),
+        partial_openings: solved.partialState?.openings ?? [],
         warnings: solved.warnings ?? [],
       });
     }
