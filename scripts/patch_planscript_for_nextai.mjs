@@ -40,6 +40,8 @@ replaceOnce(
   maxCandidatesPerRoom?: number;
   /** Deterministic candidate offset used to create distinct solver variants */
   candidateOffset?: number;
+  /** Rotate non-circulation room groups during solver variant search */
+  roomOrderOffset?: number;
 `,
   "CANDIDATE_OFFSET_OPTION"
 );
