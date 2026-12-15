@@ -12,6 +12,7 @@ on:
       - "scripts/run_nextcad_ai_bedroom_acceptance.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
       - "tests/next-ai/test_nextai_provider.py"
       - "tests/next-ai/test_nextai_response_parser.py"
       - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
