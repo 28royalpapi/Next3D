@@ -97,6 +97,20 @@ class DesignIntakeTests(unittest.TestCase):
             require_layout_approval({})
         require_layout_approval({"layout_approved_by_user": True})
 
+    def test_intake_status_surfaces_four_calculated_staircase_options(self):
+        brief = {
+            "storeys": 2,
+            "vertical_circulation": {
+                "stairs": True, "elevator": False, "stair_type": "u",
+                "stair_location": "central", "stair_preference": "half_turn",
+                "stair_width_mm": 1000,
+            },
+            "floor_to_floor_height_mm": 3000,
+        }
+        options = intake_status(brief)["staircase_options"]
+        self.assertEqual([item["id"] for item in options["options"]], ["straight", "l", "u", "spiral"])
+        self.assertTrue(options["selection_required"])
+
     def test_multistorey_interview_asks_staircase_type_and_location(self):
         brief = {
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
@@ -118,6 +132,8 @@ class DesignIntakeTests(unittest.TestCase):
         brief["vertical_circulation"]["stair_preference"] = "half_turn"
         self.assertEqual(next_required_question(brief)["field"], "vertical_circulation")
         brief["vertical_circulation"]["stair_width_mm"] = 1000
+        self.assertEqual(next_required_question(brief)["field"], "floor_to_floor_height_mm")
+        brief["floor_to_floor_height_mm"] = 3000
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
 
     def test_multistorey_interview_requires_upper_floor_strategy(self):
@@ -136,6 +152,7 @@ class DesignIntakeTests(unittest.TestCase):
                 "stair_location": "central", "stair_preference": "half_turn",
                 "stair_width_mm": 1000,
             },
+            "floor_to_floor_height_mm": 3000,
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
