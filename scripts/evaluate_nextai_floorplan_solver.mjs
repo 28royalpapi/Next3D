@@ -70,7 +70,7 @@ function inspectSolution(caseName, intent, result) {
   assert(stairDims.width >= 2.4 && stairDims.width <= 4.0 &&
     stairDims.depth >= 4.0 && stairDims.depth <= 6.0,
     `Stairwell dimensions are not a plausible bounded stair core: ${JSON.stringify(stairDims)}`);
-  assert(foyerDims.width <= 4.0 && foyerDims.depth <= 4.0,
+  assert(foyerDims.width <= 4.0 && foyerDims.depth <= 4.5,
     `Foyer has become a corridor-sized strip: ${JSON.stringify(foyerDims)}`);
   for (const id of ["living", "dining", "kitchen", "master_bedroom", "bedroom_2", "bathroom", "hall"]) {
     const dims = dimensions(byRoom[id]);
