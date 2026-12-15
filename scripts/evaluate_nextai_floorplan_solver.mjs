@@ -163,6 +163,11 @@ for (const file of cases) {
     receipt.cases[name] = {
       assessment: "NEEDS_WORK",
       error: error instanceof Error ? error.message : String(error),
+      violations: result?.violations ?? [],
+      reachability: result?.inspectTrace?.reachability ?? null,
+      door_decisions: result?.inspectTrace?.doorDecisions ?? [],
+      final_layout: result?.inspectTrace?.finalLayout ?? [],
+      warnings: result?.inspectTrace?.warnings ?? [],
     };
     receipt.failures.push(name);
   }
