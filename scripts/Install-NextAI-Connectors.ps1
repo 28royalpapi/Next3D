@@ -29,7 +29,7 @@ foreach ($entry in $freecadSources) {
     if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
     $to = Join-Path $freecadMod $entry.Target
     New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
-    Copy-Item -Path $from -Destination $to -Recurse -Force
+    Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
 }
 $userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
 New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
