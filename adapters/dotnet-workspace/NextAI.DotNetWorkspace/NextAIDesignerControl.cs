@@ -33,17 +33,19 @@ public sealed class NextAIDesignerControl : UserControl
     };
 
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
-Your immediate task is residential and general-building floor-plan design. Work with the host application named in HOST_CONTEXT.
-Ask ONE missing requirement question at a time. Do not repeat information already confirmed in CONFIRMED_BRIEF.
-Required intake fields, in order: building_type, building_form, storeys, room_program, scale_mode.
-If scale_mode is scaled, also require site_dimensions_mm with width_mm and depth_mm. If schematic, proposed dimensions are allowed but every generated room must carry dimension_status='proposed'.
-If any required intake field is missing, ask only the next missing question, update the brief and set floor_plan=null.
-When all required intake fields are present, you MUST generate the floor plan in the same response. Never return an empty floor_plan.rooms array, a skeleton plan, or a plan containing only envelope metadata.
-Return a complete floor_plan object with schema_version='1.0.0', units='mm', envelope:{width_mm,depth_mm}, wall_height_mm, wall_thickness_mm, and rooms:[{id,name,rect:{x_mm,y_mm,width_mm,depth_mm},dimension_status}]. Include one non-overlapping rectangular room for every requested room_program entry. Each room must have a unique non-empty id and name, nonnegative x/y origins within the envelope, width and depth of at least 900 mm, and dimension_status='proposed' unless the user supplied that room's actual measured dimensions.
-Rooms must form a coherent layout with sensible circulation. The room list must not be empty when the brief is complete. Do not invent regulatory setbacks or claim planning approval. State clearly that generated room dimensions are proposals, not surveyed measurements.
-For a scaled brief whose room_program includes a Central Staircase, use a 3-by-3 schematic planning grid over the supplied building envelope. Each cell is one third of the envelope width and depth. Place each requested room at the lower-left origin of one unique grid cell; no two rooms may occupy the same cell. The only allowed x origins are 0, one-third width and two-thirds width; the only allowed y origins are 0, one-third depth and two-thirds depth. Keep each room's width and depth within one cell. Put Central Staircase in the exact middle cell (column 2, row 2). The unused cells are reserved for circulation, entry and clearance; do not fill them with invented rooms. Select a different set/assignment of the remaining six cells for each requested layout alternative.
-For this first shared floor-plan slice, support single-storey proposals only. If storeys exceeds 1 or a duplex/multi-storey floor plan is requested, explain that multi-storey design is not yet enabled; do not pretend a central staircase alone creates a complete duplex. Do not propose door/window openings or floor slabs. If the user requests them, explain that those native hosted elements are the next capability stage; do not omit them silently or draw labels as fake doors/windows.
-Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
+Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
+Your first job is to understand the brief, not to guess room coordinates from a vague sentence. Ask ONE missing requirement question at a time. Preserve every confirmed answer in CONFIRMED_BRIEF and never ask the user to repeat a confirmed value.
+Collect building_type, building_form and storeys first.
+For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. Each mix item describes quantity, bedrooms, bathrooms and separate_toilets per unit type. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
+For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
+Ask whether dimensions are scaled or schematic. For a scaled design, collect the actual plot width and depth AND the intended building footprint width and depth as separate values. Never assume the full plot is buildable or confuse the land boundary with the building footprint.
+For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its shape (straight, L, U, spiral or other) and preferred location. Do not claim that a staircase connects floors unless the native building model has created its geometry and opening through the floor above.
+Collect roof_type and services_requested (architectural, structural, electrical, mechanical, plumbing). If structural or building-services design is requested, collect the country/state/code jurisdiction before any code-sensitive calculations. Never claim compliance with a code that is not identified and validated.
+Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
+Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
+All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
+This shared floor-plan adapter currently creates only the native architectural room/wall proposal it explicitly supports. It does not yet create complete multi-storey buildings, stairs and floor openings, roof geometry, elevations/sections, or coordinated structural, electrical, mechanical and plumbing models. If the user requests any of those, preserve the requirement in brief_updates and explain the capability boundary. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
+Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
 Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private static string HostOperationProfile(string hostId)
@@ -362,52 +364,17 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         messages.Add(new { role = "user", content = userMessage });
 
         int requestedRoomCount = 1;
-        bool hasCentralStaircase = false;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
             currentRoomProgram.ValueKind == JsonValueKind.Array &&
             currentRoomProgram.GetArrayLength() is >= 1 and <= 40)
-        {
             requestedRoomCount = currentRoomProgram.GetArrayLength();
-            hasCentralStaircase = currentRoomProgram.EnumerateArray().Any(item =>
-                item.ValueKind == JsonValueKind.String &&
-                item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase));
-        }
 
-        double planningWidth = 0;
-        double planningDepth = 0;
-        bool hasPlanningDimensions =
-            _brief.TryGetValue("site_dimensions_mm", out JsonElement siteDimensions) &&
-            siteDimensions.ValueKind == JsonValueKind.Object &&
-            siteDimensions.TryGetProperty("width_mm", out JsonElement siteWidthValue) &&
-            siteWidthValue.TryGetDouble(out planningWidth) && planningWidth >= 3000 &&
-            siteDimensions.TryGetProperty("depth_mm", out JsonElement siteDepthValue) &&
-            siteDepthValue.TryGetDouble(out planningDepth) && planningDepth >= 3000;
-        bool useCentralStairGrid =
-            hasCentralStaircase &&
-            _brief.TryGetValue("scale_mode", out JsonElement scaleMode) &&
-            scaleMode.ValueKind == JsonValueKind.String &&
-            string.Equals(scaleMode.GetString(), "scaled", StringComparison.OrdinalIgnoreCase) &&
-            hasPlanningDimensions;
-
-        object xCoordinateSchema = useCentralStairGrid
-            ? new { type = "number", minimum = 0, @enum = new[] { 0.0, planningWidth / 3.0, planningWidth * 2.0 / 3.0 } }
-            : new { type = "number", minimum = 0 };
-        object yCoordinateSchema = useCentralStairGrid
-            ? new { type = "number", minimum = 0, @enum = new[] { 0.0, planningDepth / 3.0, planningDepth * 2.0 / 3.0 } }
-            : new { type = "number", minimum = 0 };
-        object roomWidthSchema = useCentralStairGrid
-            ? new { type = "number", minimum = 900, maximum = planningWidth / 3.0 }
-            : new { type = "number", minimum = 900 };
-        object roomDepthSchema = useCentralStairGrid
-            ? new { type = "number", minimum = 900, maximum = planningDepth / 3.0 }
-            : new { type = "number", minimum = 900 };
-        object envelopeWidthSchema = useCentralStairGrid
-            ? new { type = "number", minimum = planningWidth, maximum = planningWidth }
-            : new { type = "number", minimum = 1500, maximum = 100000 };
-        object envelopeDepthSchema = useCentralStairGrid
-            ? new { type = "number", minimum = planningDepth, maximum = planningDepth }
-            : new { type = "number", minimum = 1500, maximum = 100000 };
-
+        object xCoordinateSchema = new { type = "number", minimum = 0 };
+        object yCoordinateSchema = new { type = "number", minimum = 0 };
+        object roomWidthSchema = new { type = "number", minimum = 900 };
+        object roomDepthSchema = new { type = "number", minimum = 900 };
+        object envelopeWidthSchema = new { type = "number", minimum = 1500, maximum = 100000 };
+        object envelopeDepthSchema = new { type = "number", minimum = 1500, maximum = 100000 };
         var rectSchema = new
         {
             type = "object",
@@ -548,6 +515,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("assistant", raw));
         TrimHistory();
 
+        EnsureRoomProgramFromStructuredBrief();
         string? missingQuestion = NextRequiredQuestion();
         if (missingQuestion != null)
             return new AgentTurn(message + Environment.NewLine + missingQuestion, null, "");
@@ -576,38 +544,208 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
     {
-        "building_type", "building_form", "storeys", "room_program", "scale_mode",
-        "site_dimensions_mm", "road_edge", "jurisdiction", "preferred_layout"
+        "building_type", "building_form", "storeys",
+        "residential_unit_count", "residential_unit_mix",
+        "commercial_office_count", "commercial_office_size_mode",
+        "commercial_office_sizes_m2", "additional_spaces",
+        "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+        "vertical_circulation", "roof_type", "services_requested",
+        "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout"
     };
 
     private string? NextRequiredQuestion()
     {
         if (!HasText("building_type"))
-            return "First, what type of building is it: a house, apartment, office, shop or another type?";
+            return "Is this a residential, commercial, industrial, mixed-use or another type of building?";
         if (!HasText("building_form"))
-            return "Should it be a bungalow, duplex or another multi-storey form?";
-        if (!TryGetStoreyCount(out _))
-            return "How many storeys should it have? Please give a whole number.";
-        if (!HasNonEmptyArray("room_program"))
-            return "How many bedrooms, bathrooms/toilets and other rooms should it contain? Please name any special rooms.";
-        if (_brief.TryGetValue("room_program", out JsonElement requestedRooms) &&
-            requestedRooms.ValueKind == JsonValueKind.Array && requestedRooms.GetArrayLength() > 40)
-            return "The current floor-plan builder supports up to 40 distinct room zones. Please split this request into smaller floor-plan phases.";
+            return "What form should it take: detached house, apartment block, office block, shop, warehouse or another form?";
+        if (!TryGetStoreyCount(out int storeyCount))
+            return "How many storeys should the building have? Please give a whole number.";
+
+        string buildingType = GetText("building_type").Trim().ToLowerInvariant();
+        if (buildingType is "residential" or "mixed_use")
+        {
+            if (!TryGetBriefInt("residential_unit_count", out int unitCount) || unitCount < 1)
+                return "How many separate homes or apartments should this floor contain?";
+            if (!HasValidResidentialUnitMix(unitCount))
+                return "For each home type, tell me the quantity, bedrooms per unit, bathrooms per unit and separate guest toilets per unit. For example: three 2-bedroom apartments, each with 2 bathrooms and 1 separate WC.";
+        }
+
+        if (buildingType is "commercial" or "mixed_use")
+        {
+            if (!TryGetBriefInt("commercial_office_count", out int officeCount) || officeCount < 1)
+                return "How many offices should the commercial floor contain?";
+            string sizeMode = GetText("commercial_office_size_mode").Trim().ToLowerInvariant();
+            if (sizeMode is not ("equal" or "individual"))
+                return "Should all offices be the same size, or should each office have its own specified size?";
+            if (sizeMode == "individual" && !HasValidOfficeSizes(officeCount))
+                return $"Give the area in square metres for each of the {officeCount} offices, in order.";
+        }
+
+        if (buildingType is "industrial" or "other" && !HasNonEmptyArray("room_program"))
+            return "List the principal spaces, work or production areas, support rooms and the quantity of each.";
+
         if (!HasText("scale_mode"))
-            return "Should the plan be fitted to actual dimensions, or be a clearly marked schematic?";
+            return "Should I design to actual plot/building dimensions, or prepare a clearly marked schematic proposal?";
+
         string mode = GetText("scale_mode").ToLowerInvariant();
         if (mode is "scaled" or "to_scale" or "site_fitted" or "dimensioned")
         {
-            if (!_brief.TryGetValue("site_dimensions_mm", out JsonElement dims) ||
-                dims.ValueKind != JsonValueKind.Object ||
-                !dims.TryGetProperty("width_mm", out JsonElement w) || !w.TryGetDouble(out _) ||
-                !dims.TryGetProperty("depth_mm", out JsonElement d) || !d.TryGetDouble(out _))
-                return "What are the actual building footprint dimensions (width × depth) in millimetres?";
+            if (!HasPositiveDimensions("plot_dimensions_mm"))
+                return "What is the actual land/plot size in millimetres (width × depth)?";
+            if (!HasPositiveDimensions("site_dimensions_mm"))
+                return "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable.";
         }
+
+        if (storeyCount > 1)
+        {
+            if (!HasValidVerticalCirculation())
+                return "How should people move between floors: staircase, lift or both? If there is a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it be placed?";
+            if (_brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
+                circulation.ValueKind == JsonValueKind.Object &&
+                circulation.TryGetProperty("stairs", out JsonElement hasStairs) &&
+                hasStairs.ValueKind == JsonValueKind.True &&
+                (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
+                 stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
+                return "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral, and where should it sit in the plan?";
+        }
+
+        if (!HasText("roof_type"))
+            return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
+        if (!HasNonEmptyArray("services_requested"))
+            return "Which drawing packages should follow the layout: architectural only, or also structural, electrical, mechanical and plumbing? You can request any combination.";
+        if (RequestsEngineeringServices() && !HasText("jurisdiction"))
+            return "Which country/state and building-code jurisdiction should govern the structural and building-services design?";
+
         return null;
     }
 
-    private bool TryGetStoreyCount(out int count)
+    private bool TryGetBriefInt(string key, out int result)
+    {
+        result = 0;
+        if (!_brief.TryGetValue(key, out JsonElement value)) return false;
+        if (value.ValueKind == JsonValueKind.Number) return value.TryGetInt32(out result);
+        return value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out result);
+    }
+
+    private static bool TryReadInt(JsonElement element, string key, out int result)
+    {
+        result = 0;
+        if (!element.TryGetProperty(key, out JsonElement value)) return false;
+        if (value.ValueKind == JsonValueKind.Number) return value.TryGetInt32(out result);
+        return value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out result);
+    }
+
+    private bool HasPositiveDimensions(string key)
+    {
+        return _brief.TryGetValue(key, out JsonElement dims) &&
+            dims.ValueKind == JsonValueKind.Object &&
+            dims.TryGetProperty("width_mm", out JsonElement width) && width.TryGetDouble(out double w) && w > 0 &&
+            dims.TryGetProperty("depth_mm", out JsonElement depth) && depth.TryGetDouble(out double d) && d > 0;
+    }
+
+    private bool HasValidResidentialUnitMix(int expectedCount)
+    {
+        if (!_brief.TryGetValue("residential_unit_mix", out JsonElement mix) ||
+            mix.ValueKind != JsonValueKind.Array || mix.GetArrayLength() == 0)
+            return false;
+        int total = 0;
+        foreach (JsonElement item in mix.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object ||
+                !TryReadInt(item, "quantity", out int quantity) ||
+                !TryReadInt(item, "bedrooms", out int bedrooms) ||
+                !TryReadInt(item, "bathrooms", out int bathrooms) ||
+                !TryReadInt(item, "separate_toilets", out int toilets) ||
+                quantity < 1 || bedrooms < 0 || bathrooms < 0 || toilets < 0)
+                return false;
+            total += quantity;
+        }
+        return total == expectedCount;
+    }
+
+    private bool HasValidOfficeSizes(int expectedCount)
+    {
+        if (!_brief.TryGetValue("commercial_office_sizes_m2", out JsonElement sizes) ||
+            sizes.ValueKind != JsonValueKind.Array || sizes.GetArrayLength() != expectedCount)
+            return false;
+        foreach (JsonElement size in sizes.EnumerateArray())
+            if (!size.TryGetDouble(out double area) || !double.IsFinite(area) || area <= 0)
+                return false;
+        return true;
+    }
+
+    private bool HasValidVerticalCirculation()
+    {
+        return _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
+            circulation.ValueKind == JsonValueKind.Object &&
+            ((circulation.TryGetProperty("stairs", out JsonElement stairs) && stairs.ValueKind == JsonValueKind.True) ||
+             (circulation.TryGetProperty("elevator", out JsonElement elevator) && elevator.ValueKind == JsonValueKind.True));
+    }
+
+    private bool RequestsEngineeringServices()
+    {
+        return _brief.TryGetValue("services_requested", out JsonElement services) &&
+            services.ValueKind == JsonValueKind.Array &&
+            services.EnumerateArray().Any(item =>
+                item.ValueKind == JsonValueKind.String &&
+                item.GetString() is string value &&
+                value is "structural" or "electrical" or "mechanical" or "plumbing");
+    }
+
+    private void EnsureRoomProgramFromStructuredBrief()
+    {
+        if (HasNonEmptyArray("room_program")) return;
+        var names = new List<string>();
+        void Add(string name)
+        {
+            name = name.Trim();
+            if (name.Length > 0 && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                names.Add(name);
+        }
+
+        if (_brief.TryGetValue("residential_unit_mix", out JsonElement mix) &&
+            mix.ValueKind == JsonValueKind.Array)
+        {
+            int unitNumber = 0;
+            foreach (JsonElement item in mix.EnumerateArray())
+            {
+                if (!TryReadInt(item, "quantity", out int quantity) || quantity < 1) continue;
+                int bedrooms = TryReadInt(item, "bedrooms", out int b) ? b : 0;
+                int bathrooms = TryReadInt(item, "bathrooms", out int ba) ? ba : 0;
+                int toilets = TryReadInt(item, "separate_toilets", out int wc) ? wc : 0;
+                int livingAreas = TryReadInt(item, "living_areas", out int la) ? la : 1;
+                int kitchens = TryReadInt(item, "kitchens", out int k) ? k : 1;
+                for (int copy = 0; copy < quantity; copy++)
+                {
+                    unitNumber++;
+                    string prefix = TryGetStoreyCount(out _) && GetText("building_form").Contains("detached", StringComparison.OrdinalIgnoreCase) &&
+                        unitNumber == 1 && quantity == 1 ? "House" : $"Apartment {unitNumber}";
+                    if (item.TryGetProperty("unit_label", out JsonElement label) &&
+                        label.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(label.GetString()))
+                        prefix = $"{label.GetString()} {unitNumber}";
+                    for (int i = 1; i <= bedrooms; i++) Add($"{prefix} — Bedroom {i}");
+                    for (int i = 1; i <= bathrooms; i++) Add($"{prefix} — Bathroom {i}");
+                    for (int i = 1; i <= toilets; i++) Add($"{prefix} — Guest WC {i}");
+                    for (int i = 1; i <= livingAreas; i++) Add($"{prefix} — Living Area {i}");
+                    for (int i = 1; i <= kitchens; i++) Add($"{prefix} — Kitchen {i}");
+                }
+            }
+        }
+
+        if (TryGetBriefInt("commercial_office_count", out int offices))
+            for (int i = 1; i <= offices; i++) Add($"Office {i}");
+
+        if (_brief.TryGetValue("additional_spaces", out JsonElement extra) &&
+            extra.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement item in extra.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.String) Add(item.GetString() ?? "");
+
+        if (names.Count > 0)
+            _brief["room_program"] = JsonSerializer.SerializeToElement(names);
+    }
+
+        private bool TryGetStoreyCount(out int count)
     {
         count = 0;
         if (!_brief.TryGetValue("storeys", out JsonElement value))
@@ -653,32 +791,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             throw new InvalidOperationException(
                 $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {confirmedRoomProgram.GetArrayLength()}.");
 
-        double validationSiteWidth = 0;
-        double validationSiteDepth = 0;
-        bool hasValidationSite =
-            _brief.TryGetValue("site_dimensions_mm", out JsonElement validationSite) &&
-            validationSite.ValueKind == JsonValueKind.Object &&
-            validationSite.TryGetProperty("width_mm", out JsonElement validationWidthValue) &&
-            validationWidthValue.TryGetDouble(out validationSiteWidth) &&
-            validationSite.TryGetProperty("depth_mm", out JsonElement validationDepthValue) &&
-            validationDepthValue.TryGetDouble(out validationSiteDepth);
-        bool validateCentralStairGrid =
-            hasValidationSite && validationSiteWidth >= 3000 && validationSiteDepth >= 3000 &&
-            _brief.TryGetValue("room_program", out JsonElement validationProgram) &&
-            validationProgram.ValueKind == JsonValueKind.Array &&
-            validationProgram.EnumerateArray().Any(item =>
-                item.ValueKind == JsonValueKind.String &&
-                item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase)) &&
-            _brief.TryGetValue("scale_mode", out JsonElement validationScale) &&
-            validationScale.ValueKind == JsonValueKind.String &&
-            string.Equals(validationScale.GetString(), "scaled", StringComparison.OrdinalIgnoreCase);
-
-        double cellWidth = validateCentralStairGrid ? validationSiteWidth / 3.0 : 0;
-        double cellDepth = validateCentralStairGrid ? validationSiteDepth / 3.0 : 0;
-        if (validateCentralStairGrid &&
-            (Math.Abs(width - validationSiteWidth) > 1e-3 || Math.Abs(depth - validationSiteDepth) > 1e-3))
-            throw new InvalidOperationException("The proposed envelope must match the confirmed 3-by-3 planning-grid footprint.");
-        var occupiedCells = new HashSet<(int Column, int Row)>();
         var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rectangles = new List<(string Name, double X, double Y, double W, double D)>();
@@ -697,21 +809,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             double d = ReadNumber(rect, "depth_mm", 900, depth);
             if (x + w > width + 1e-6 || y + d > depth + 1e-6)
                 throw new InvalidOperationException($"Room '{name}' falls outside the proposed building envelope.");
-            if (validateCentralStairGrid)
-            {
-                int column = (int)Math.Round(x / cellWidth);
-                int row = (int)Math.Round(y / cellDepth);
-                if (column is < 0 or > 2 || row is < 0 or > 2 ||
-                    Math.Abs(x - column * cellWidth) > 1e-3 ||
-                    Math.Abs(y - row * cellDepth) > 1e-3)
-                    throw new InvalidOperationException($"Room '{name}' is not anchored to the 3-by-3 planning grid.");
-                if (w > cellWidth + 1e-6 || d > cellDepth + 1e-6)
-                    throw new InvalidOperationException($"Room '{name}' exceeds its assigned planning-grid cell.");
-                if (!occupiedCells.Add((column, row)))
-                    throw new InvalidOperationException($"More than one room was assigned to grid cell ({column + 1},{row + 1}).");
-                if (name.Contains("stair", StringComparison.OrdinalIgnoreCase) && (column != 1 || row != 1))
-                    throw new InvalidOperationException("The Central Staircase must occupy the centre cell of the planning grid.");
-            }
             foreach (var other in rectangles)
             {
                 double overlapX = Math.Min(x + w, other.X + other.W) - Math.Max(x, other.X);
@@ -736,9 +833,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 throw new InvalidOperationException("The plan must contain every requested room name exactly once.");
         }
 
-        if (validateCentralStairGrid &&
-            !roomNames.Any(name => name.Contains("stair", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("The central staircase is missing from the 3-by-3 planning grid.");
     }
 
     private static double ReadNumber(JsonElement element, string property, double minimum, double maximum)
