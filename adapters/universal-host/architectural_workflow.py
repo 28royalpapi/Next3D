@@ -320,6 +320,16 @@ def create_plan_intent(
         }
         if kind in {"bedroom", "living", "dining", "kitchen"}:
             room["mustTouchExterior"] = True
+        if kind in {"bedroom", "bath"}:
+            room["preferredBands"] = ["private"]
+            room["preferredDepths"] = ["rear", "middle"]
+        elif kind in {"living", "dining", "kitchen"}:
+            room["preferredBands"] = ["public"]
+            room["preferredDepths"] = ["front", "middle"]
+        elif kind == "stairwell":
+            room["preferredBands"] = ["center"]
+            room["preferredDepths"] = ["front", "middle"]
+            room["isCirculation"] = True
         room_items.append(room)
 
     if include_stairwell and not any(room["type"] == "stairwell" for room in room_items):
@@ -328,11 +338,23 @@ def create_plan_intent(
         preset = "open_plan"
     else:
         preset = "traditional"
+    band_width = width_m / 3.0
+    depth_height = depth_m / 3.0
     return {
         "units": "m",
         "footprint": {"kind": "rect", "min": [0, 0], "max": [width_m, depth_m]},
         "frontEdge": front_edge,
         "defaults": {"doorWidth": 0.9, "windowWidth": 1.5, "exteriorDoorWidth": 1.1},
+        "bands": [
+            {"id": "private", "targetWidth": band_width},
+            {"id": "center", "targetWidth": band_width},
+            {"id": "public", "targetWidth": band_width},
+        ],
+        "depths": [
+            {"id": "front", "targetDepth": depth_height},
+            {"id": "middle", "targetDepth": depth_height},
+            {"id": "rear", "targetDepth": depth_height},
+        ],
         "rooms": room_items,
         "hard": {"noOverlap": True, "insideFootprint": True, "allRoomsReachable": True},
         "accessRulePreset": preset,
@@ -342,5 +364,4 @@ def create_plan_intent(
             "maximizeExteriorGlazing": 2,
             "minimizeHallArea": 2,
         },
-        "solver_metadata": {"stair_preferred_zone": stair_preferred_zone},
     }
