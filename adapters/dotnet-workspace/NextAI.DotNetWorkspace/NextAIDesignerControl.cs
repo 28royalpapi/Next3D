@@ -910,7 +910,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "vertical_circulation", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
         "floor_layout_mode", "grid_definition", "grid_room_allocations",
-        "upper_floor_strategy", "upper_floor_envelope_mm",\n        "level_vertical_dimensions", "level_floor_plates"
+        "upper_floor_strategy", "upper_floor_envelope_mm",
+        "level_vertical_dimensions", "level_floor_plates"
     };
 
     private string? NextRequiredQuestion()
