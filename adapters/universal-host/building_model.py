@@ -106,7 +106,7 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
             f"levels[{index}].floor_to_floor_height_mm", 2000, 20_000,
         )
         slab_thickness = _finite_number(
-            raw.get("slab_thickness_mm", 0 if not explicit_vertical_dimensions else None),
+            raw.get("slab_thickness_mm", 200 if explicit_vertical_dimensions else 0),
             f"levels[{index}].slab_thickness_mm", 0, 1500,
         )
         service_zone = _finite_number(
