@@ -23,6 +23,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' == 'true'">
     <PackageReference Include="$(RevitApiPackageId)" Version="$(RevitApiPackageVersion)" />
+    <PackageReference Include="$(RevitApiUiPackageId)" Version="$(RevitApiPackageVersion)"
+                      Condition="'$(RevitApiUiPackageId)' != ''" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Web.Extensions" />
