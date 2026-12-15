@@ -80,10 +80,11 @@ replaceOnce(
   );
   const spineIds = new Set(spine.map(room => room.id));
   const movable = baseOrder.filter(room => !spineIds.has(room.id) && !attachedIds.has(room.id));
+  const spineGroups = spine.map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
   const groups = movable.map(room => [room, ...(attachedRoomsMap.get(room.id) ?? [])]);
   const offset = groups.length > 0 ? Math.abs(Math.trunc(roomOrderOffset)) % groups.length : 0;
   const rotated = groups.slice(offset).concat(groups.slice(0, offset));
-  const orderedRooms = [...spine, ...rotated.flat()];
+  const orderedRooms = [...spineGroups.flat(), ...rotated.flat()];
 `,
   "ROOM_ORDER_VARIANTS"
 );
@@ -96,7 +97,8 @@ replaceOnce(
 `,
   `      // Select a deterministic alternate candidate for this solver variant.
       // All candidates still pass the same hard geometric checks and score ordering.
-      const selectedIndex = Math.abs(Math.trunc(candidateOffset)) % candidates.length;
+      const roomIndex = orderedRooms.findIndex(item => item.id === room.id);
+      const selectedIndex = Math.abs(Math.trunc(candidateOffset) + roomIndex) % candidates.length;
       const selected = candidates[selectedIndex];
       placeRoom(state, room, selected, frame);
 `,
