@@ -7,6 +7,7 @@ on:
       - "research/floorplanning/**"
       - "scripts/evaluate_nextai_floorplan_solver.mjs"
       - "scripts/test_nextai_planscript_bridge.mjs"
+      - "scripts/patch_planscript_for_nextai.mjs"
       - "adapters/universal-host/**"
       - "tests/universal-host/**"
       - ".github/workflows/nextai-floorplan-engine-evaluation.yml"
