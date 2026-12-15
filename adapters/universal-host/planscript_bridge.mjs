@@ -357,9 +357,16 @@ function run(intentSource, options = {}) {
   return output;
 }
 try {
-  const inputPath = process.argv[2];
+  const firstArgument = process.argv[2];
+  let inputPath = null;
+  let options = {};
+  if (firstArgument && firstArgument.trim().startsWith("{")) {
+    options = JSON.parse(firstArgument);
+  } else if (firstArgument) {
+    inputPath = firstArgument;
+  }
+  if (process.argv[3]) options = JSON.parse(process.argv[3]);
   const source = inputPath ? fs.readFileSync(inputPath, "utf8") : fs.readFileSync(0, "utf8");
-  const options = process.argv[3] ? JSON.parse(process.argv[3]) : {};
   process.stdout.write(JSON.stringify(run(source, options)) + "\n");
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
