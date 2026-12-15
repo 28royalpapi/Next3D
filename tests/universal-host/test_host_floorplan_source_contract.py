@@ -30,7 +30,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
     def test_bimcraft_writes_are_based_on_live_command_discovery_and_dry_run(self):
         source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
         for token in ("list_commands", "_command_ids", "build_atomic_command_script",
-                      "dry_run": True, "awaiting_user_approval", "FORBIDDEN_COMMANDS"):
+                      '"dry_run": True', "awaiting_user_approval", "FORBIDDEN_COMMANDS"):
             self.assertIn(token, source)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):

@@ -18,7 +18,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("127.0.0.1:8001/v1/chat/completions", control)
         self.assertIn("next3d-nextai", control)
         self.assertIn('Content = "Approve & Create"', control)
-        self.assertIn("Designed by Yakub Mohammed Olajuwon", control)
+        self.assertIn("Designed by Yakub Muhammed Olajuwon", control)
         self.assertIn("WHAT NEXTAI IS DOING", control)
         self.assertIn("public void ReportProgress(string message)", control)
         self.assertIn("RenderFloorPlanPreview", control)
