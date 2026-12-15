@@ -41,6 +41,7 @@ If any required intake field is missing, ask only the next missing question, upd
 When all required intake fields are present, you MUST generate the floor plan in the same response. Never return an empty floor_plan.rooms array, a skeleton plan, or a plan containing only envelope metadata.
 Return a complete floor_plan object with schema_version='1.0.0', units='mm', envelope:{width_mm,depth_mm}, wall_height_mm, wall_thickness_mm, and rooms:[{id,name,rect:{x_mm,y_mm,width_mm,depth_mm},dimension_status}]. Include one non-overlapping rectangular room for every requested room_program entry. Each room must have a unique non-empty id and name, positive x/y coordinates within the envelope, width and depth of at least 900 mm, and dimension_status='proposed' unless the user supplied that room's actual measured dimensions.
 Rooms must form a coherent layout with sensible circulation. The room list must not be empty when the brief is complete. Do not invent regulatory setbacks or claim planning approval. State clearly that generated room dimensions are proposals, not surveyed measurements.
+For a scaled brief whose room_program includes a Central Staircase, use a 3-by-3 schematic planning grid over the supplied building envelope. Each cell is one third of the envelope width and depth. Place each requested room at the lower-left origin of one unique grid cell; no two rooms may occupy the same cell. Put Central Staircase in the exact middle cell (column 2, row 2). Keep each room's width and depth within one cell. The unused cells are reserved for circulation, entry and clearance; do not fill them with invented rooms.
 For this first shared floor-plan slice, support single-storey proposals only. If storeys exceeds 1 or a duplex/multi-storey floor plan is requested, explain that multi-storey design is not yet enabled; do not pretend a central staircase alone creates a complete duplex. Do not propose door/window openings or floor slabs. If the user requests them, explain that those native hosted elements are the next capability stage; do not omit them silently or draw labels as fake doors/windows.
 Do not create model objects yourself. Your only job is to interview the user and prepare the proposed floor_plan JSON. The native host connector creates the actual objects only after the user presses Approve.
 Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
@@ -361,20 +362,57 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         messages.Add(new { role = "user", content = userMessage });
 
         int requestedRoomCount = 1;
+        bool hasCentralStaircase = false;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
             currentRoomProgram.ValueKind == JsonValueKind.Array &&
             currentRoomProgram.GetArrayLength() is >= 1 and <= 40)
+        {
             requestedRoomCount = currentRoomProgram.GetArrayLength();
+            hasCentralStaircase = currentRoomProgram.EnumerateArray().Any(item =>
+                item.ValueKind == JsonValueKind.String &&
+                item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase));
+        }
+
+        bool useCentralStairGrid =
+            hasCentralStaircase &&
+            _brief.TryGetValue("scale_mode", out JsonElement scaleMode) &&
+            scaleMode.ValueKind == JsonValueKind.String &&
+            string.Equals(scaleMode.GetString(), "scaled", StringComparison.OrdinalIgnoreCase) &&
+            _brief.TryGetValue("site_dimensions_mm", out JsonElement siteDimensions) &&
+            siteDimensions.ValueKind == JsonValueKind.Object &&
+            siteDimensions.TryGetProperty("width_mm", out JsonElement siteWidthValue) &&
+            siteWidthValue.TryGetDouble(out double planningWidth) && planningWidth >= 3000 &&
+            siteDimensions.TryGetProperty("depth_mm", out JsonElement siteDepthValue) &&
+            siteDepthValue.TryGetDouble(out double planningDepth) && planningDepth >= 3000;
+
+        object xCoordinateSchema = useCentralStairGrid
+            ? new { type = "number", minimum = 0, @enum = new[] { 0.0, planningWidth / 3.0, planningWidth * 2.0 / 3.0 } }
+            : new { type = "number", minimum = 0 };
+        object yCoordinateSchema = useCentralStairGrid
+            ? new { type = "number", minimum = 0, @enum = new[] { 0.0, planningDepth / 3.0, planningDepth * 2.0 / 3.0 } }
+            : new { type = "number", minimum = 0 };
+        object roomWidthSchema = useCentralStairGrid
+            ? new { type = "number", minimum = 900, maximum = planningWidth / 3.0 }
+            : new { type = "number", minimum = 900 };
+        object roomDepthSchema = useCentralStairGrid
+            ? new { type = "number", minimum = 900, maximum = planningDepth / 3.0 }
+            : new { type = "number", minimum = 900 };
+        object envelopeWidthSchema = useCentralStairGrid
+            ? new { type = "number", minimum = planningWidth, maximum = planningWidth }
+            : new { type = "number", minimum = 1500, maximum = 100000 };
+        object envelopeDepthSchema = useCentralStairGrid
+            ? new { type = "number", minimum = planningDepth, maximum = planningDepth }
+            : new { type = "number", minimum = 1500, maximum = 100000 };
 
         var rectSchema = new
         {
             type = "object",
             properties = new
             {
-                x_mm = new { type = "number", minimum = 0 },
-                y_mm = new { type = "number", minimum = 0 },
-                width_mm = new { type = "number", minimum = 900 },
-                depth_mm = new { type = "number", minimum = 900 }
+                x_mm = xCoordinateSchema,
+                y_mm = yCoordinateSchema,
+                width_mm = roomWidthSchema,
+                depth_mm = roomDepthSchema
             },
             required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
             additionalProperties = false
@@ -404,8 +442,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     type = "object",
                     properties = new
                     {
-                        width_mm = new { type = "number", minimum = 1500, maximum = 100000 },
-                        depth_mm = new { type = "number", minimum = 1500, maximum = 100000 }
+                        width_mm = envelopeWidthSchema,
+                        depth_mm = envelopeDepthSchema
                     },
                     required = new[] { "width_mm", "depth_mm" },
                     additionalProperties = false
@@ -611,6 +649,25 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             throw new InvalidOperationException(
                 $"The proposed plan contains {rooms.GetArrayLength()} rooms, but the confirmed brief requires {confirmedRoomProgram.GetArrayLength()}.");
 
+        bool validateCentralStairGrid =
+            _brief.TryGetValue("room_program", out JsonElement validationProgram) &&
+            validationProgram.ValueKind == JsonValueKind.Array &&
+            validationProgram.EnumerateArray().Any(item =>
+                item.ValueKind == JsonValueKind.String &&
+                item.GetString()!.Contains("stair", StringComparison.OrdinalIgnoreCase)) &&
+            _brief.TryGetValue("scale_mode", out JsonElement validationScale) &&
+            validationScale.ValueKind == JsonValueKind.String &&
+            string.Equals(validationScale.GetString(), "scaled", StringComparison.OrdinalIgnoreCase) &&
+            _brief.TryGetValue("site_dimensions_mm", out JsonElement validationSite) &&
+            validationSite.ValueKind == JsonValueKind.Object &&
+            validationSite.TryGetProperty("width_mm", out JsonElement validationWidthValue) &&
+            validationWidthValue.TryGetDouble(out double validationSiteWidth) &&
+            validationSite.TryGetProperty("depth_mm", out JsonElement validationDepthValue) &&
+            validationDepthValue.TryGetDouble(out double validationSiteDepth);
+
+        double cellWidth = validateCentralStairGrid ? validationSiteWidth / 3.0 : 0;
+        double cellDepth = validateCentralStairGrid ? validationSiteDepth / 3.0 : 0;
+        var occupiedCells = new HashSet<(int Column, int Row)>();
         var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var roomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rectangles = new List<(string Name, double X, double Y, double W, double D)>();
@@ -629,6 +686,21 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             double d = ReadNumber(rect, "depth_mm", 900, depth);
             if (x + w > width + 1e-6 || y + d > depth + 1e-6)
                 throw new InvalidOperationException($"Room '{name}' falls outside the proposed building envelope.");
+            if (validateCentralStairGrid)
+            {
+                int column = (int)Math.Round(x / cellWidth);
+                int row = (int)Math.Round(y / cellDepth);
+                if (column is < 0 or > 2 || row is < 0 or > 2 ||
+                    Math.Abs(x - column * cellWidth) > 1e-3 ||
+                    Math.Abs(y - row * cellDepth) > 1e-3)
+                    throw new InvalidOperationException($"Room '{name}' is not anchored to the 3-by-3 planning grid.");
+                if (w > cellWidth + 1e-6 || d > cellDepth + 1e-6)
+                    throw new InvalidOperationException($"Room '{name}' exceeds its assigned planning-grid cell.");
+                if (!occupiedCells.Add((column, row)))
+                    throw new InvalidOperationException($"More than one room was assigned to grid cell ({column + 1},{row + 1}).");
+                if (name.Contains("stair", StringComparison.OrdinalIgnoreCase) && (column != 1 || row != 1))
+                    throw new InvalidOperationException("The Central Staircase must occupy the centre cell of the planning grid.");
+            }
             foreach (var other in rectangles)
             {
                 double overlapX = Math.Min(x + w, other.X + other.W) - Math.Max(x, other.X);
