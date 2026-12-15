@@ -82,36 +82,15 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
                    "Build against the exact installed AutoCAD API DLLs.",
                    "Each year still needs native in-app acceptance."),
         )
-    if year == 2025:
-        if update is None and len(version_parts(raw)) > 1:
-            update = ".".join(str(part) for part in version_parts(raw)[1:])
-        if not update:
-            return _result(
-                "autocad", raw, None, "AutoCAD 2025 SDK", "runtime_selection_required",
-                selection=True, options=("net8", "net10"),
-                notes=("Before Update 1.4 uses .NET 8.",
-                       "Update 1.4 and later uses .NET 10.",
-                       "Read or select the installed update before building."),
-            )
-        runtime = "net10" if version_parts(update) >= (1, 4) else "net8"
+    if year in (2025, 2026):
         return _result(
-            "autocad", raw, runtime, "AutoCAD 2025 SDK", "current_managed_runtime",
-            notes=(f"Runtime selected from update level {update}.",),
+            "autocad", raw, "net8", f"AutoCAD {year} SDK", "current_managed_runtime",
+            notes=(
+                f"AutoCAD {year} uses .NET 8; do not select .NET 10 for this release.",
+                "Build against the exact installed AutoCAD year API assemblies.",
+                "Native load, create, undo, save and reopen acceptance is still required.",
+            ),
         )
-    if year == 2026:
-        if update is None and len(version_parts(raw)) > 1:
-            update = ".".join(str(part) for part in version_parts(raw)[1:])
-        if not update:
-            return _result(
-                "autocad", raw, None, "AutoCAD 2026 SDK", "runtime_selection_required",
-                selection=True, options=("net8", "net10"),
-                notes=("Through Update 1.1 uses .NET 8.",
-                       "Update 1.2 and later uses .NET 10.",
-                       "Read the installed update level or choose the matching runtime."),
-            )
-        runtime = "net10" if version_parts(update) >= (1, 2) else "net8"
-        return _result("autocad", raw, runtime, "AutoCAD 2026 SDK", "current_managed_runtime",
-                       notes=(f"Runtime selected from update level {update}.",))
     if year == 2027:
         return _result("autocad", raw, "net10", "AutoCAD 2027 SDK", "current_managed_runtime")
     raise HostVersionError(f"AutoCAD {year} is newer than the current SDK/runtime matrix.")
