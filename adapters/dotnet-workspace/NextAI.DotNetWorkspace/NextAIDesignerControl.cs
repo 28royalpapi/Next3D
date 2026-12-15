@@ -1024,7 +1024,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return "Define each floor plate separately relative to the building footprint: level name, x/y offset, width and depth. The first floor may be smaller, shifted or set back. Keep the upper stair landing opening inside the upper floor plate.";
 
         if (storeyCount > 1 && !HasText("upper_floor_strategy"))
-            return "Should the upper floor be derived from the approved ground floor and edited, use a new arrangement in the same footprint, or be designed independently with its own room schedule and possibly a different/set-back footprint?";
+            return "Should the upper floor be derived from the approved ground floor and edited, use a new arrangement in the same footprint, or create an independently designed upper floor with its own room schedule and possibly a different/set-back footprint?";
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
