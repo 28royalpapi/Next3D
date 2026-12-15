@@ -124,7 +124,7 @@ def main() -> int:
     need('"com.next3d.nextbim"' in bim_main, "Next BIM desktop app identity is missing")
     need('.with_title("Next BIM")' in bim_main and 'run_native("Next BIM"' in bim_main,
          "Next BIM window title/branding is missing")
-    need('Palette::Assistant => msg!("Next AI")' in bim_dock, "Native Assistant palette is not branded Next AI")
+    need('Palette::Assistant => msg!("NextAI")' in bim_dock, "Native Assistant palette is not branded Next AI")
     need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
          "Next BIM NextAI designer credit is missing")
     # Keep the native Properties and Project Browser, but always restore Next AI
