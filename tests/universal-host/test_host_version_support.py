@@ -77,7 +77,7 @@ class RevitVersionTests(unittest.TestCase):
         expected = {
             2014: "net40",
             2015: "net45",
-            2016: "net45",
+            2016: "net452",
             2017: "net452",
             2018: "net452",
             2019: "net47",
