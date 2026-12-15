@@ -1,0 +1,21 @@
+diff --git a/src/solver/index.ts b/src/solver/index.ts
+index 0000000..0000000 100644
+--- a/src/solver/index.ts
++++ b/src/solver/index.ts
+@@ -211,15 +211,11 @@
+-      // Generate corridor if needed and enabled
+-      // Skip if intent already has circulation rooms
+-      const hasCirculationRooms = normalized.rooms.some(r => 
+-        r.isCirculation || ['hall', 'corridor', 'foyer'].includes(r.type)
+-      );
+-      
+-      if (enableCorridor && !hasCirculationRooms) {
++      // Generate a corridor whenever the layout still needs one. The generator
++      // analyses connected room groups and returns null when existing
++      // circulation already connects the plan. A foyer or stairwell is not
++      // proof that the bedrooms, bathrooms and public rooms are reachable.
++      if (enableCorridor) {
+@@ -241,9 +237,6 @@
+-      } else if (debug && hasCirculationRooms) {
+-        console.log(`Variant ${v + 1}: Skipping auto-corridor (intent has circulation rooms)`);
+       }
