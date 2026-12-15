@@ -56,7 +56,7 @@ class NextAIProviderTests(unittest.TestCase):
         })
         with patch.object(provider, "build_opener", return_value=opener):
             result = provider.chat([{"role": "user", "content": "Check runtime."}])
-        self.assertIn('"message":"Ready."', result)
+        self.assertEqual(json.loads(result), {"message": "Ready.", "plan": []})
         sent = json.loads(opener.request.data.decode("utf-8"))
         self.assertEqual(sent["reasoning_effort"], "none")
 
