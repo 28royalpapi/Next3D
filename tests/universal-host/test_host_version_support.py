@@ -52,7 +52,11 @@ class AutoCADProjectRuntimeTests(unittest.TestCase):
         packager = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
         self.assertIn("AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'", project)
         self.assertIn("AutoCAD2025Runtime", build)
-        self.assertIn("Update 1.4", build)
+        self.assertIn("Get-InstalledProductVersion", build)
+        self.assertIn("$build -ge 189", build)
+        self.assertIn("$build -ge 179", build)
+        self.assertIn('"net10" } else { "net8" }', build)
+        self.assertIn("Get-AutoCADRuntime $year $installDir", build)
         autocad_matrix = packager.split("REVIT_RUNTIMES", 1)[0]
         self.assertIn('"2025": {"net8", "net10"}', autocad_matrix)
 
