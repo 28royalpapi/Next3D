@@ -393,6 +393,49 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
             additionalProperties = false
         };
+        object gridRefSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                x_start = new { type = "string", minLength = 1 },
+                x_end = new { type = "string", minLength = 1 },
+                y_start = new { type = "string", minLength = 1 },
+                y_end = new { type = "string", minLength = 1 }
+            },
+            required = new[] { "x_start", "x_end", "y_start", "y_end" },
+            additionalProperties = false
+        };
+        object nullableRectSchema = new
+        {
+            anyOf = new object[] { rectSchema, new { type = "null" } }
+        };
+        object nullableGridRefSchema = new
+        {
+            anyOf = new object[] { gridRefSchema, new { type = "null" } }
+        };
+        object gridAxisSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                id = new { type = "string", minLength = 1 },
+                coordinate_mm = new { type = "number", minimum = 0, maximum = 100000 }
+            },
+            required = new[] { "id", "coordinate_mm" },
+            additionalProperties = false
+        };
+        object gridSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                x_axes = new { type = "array", minItems = 2, items = gridAxisSchema },
+                y_axes = new { type = "array", minItems = 2, items = gridAxisSchema }
+            },
+            required = new[] { "x_axes", "y_axes" },
+            additionalProperties = false
+        };
         var roomSchema = new
         {
             type = "object",
@@ -400,10 +443,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             {
                 id = new { type = "string", minLength = 1 },
                 name = new { type = "string", minLength = 1 },
-                rect = rectSchema,
+                rect = nullableRectSchema,
+                grid_ref = nullableGridRefSchema,
                 dimension_status = new { type = "string", @enum = new[] { "proposed", "measured" } }
             },
-            required = new[] { "id", "name", "rect", "dimension_status" },
+            required = new[] { "id", "name", "rect", "grid_ref", "dimension_status" },
             additionalProperties = false
         };
         var floorPlanObjectSchema = new
@@ -593,7 +637,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private static string NormalizeGridRoomCoordinates(JsonElement plan)
     {
-        JsonObject root = JsonNode.Parse(plan.GetRawText())?.AsObject()
+        JsonObject root = JsonNode.Parse(plan.GetRawText()) as JsonObject
             ?? throw new InvalidOperationException("The model returned an invalid floor-plan object.");
         JsonObject envelope = root["envelope"]?.AsObject()
             ?? throw new InvalidOperationException("The floor-plan envelope is missing.");
@@ -673,10 +717,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             string id = axis["id"]?.GetValue<string>()?.Trim() ?? "";
             double coordinate = axis["coordinate_mm"]?.GetValue<double>()
                 ?? throw new InvalidOperationException("Grid axis coordinate_mm is required.");
-            if (id.Length == 0 || !result.TryAdd(id, coordinate) ||
+            if (id.Length == 0 || result.ContainsKey(id) ||
                 !IsFiniteNumber(coordinate) || coordinate < 0 || coordinate > limit ||
                 coordinate <= previous)
                 throw new InvalidOperationException("Grid labels must be unique and coordinates strictly increasing within the building envelope.");
+            result.Add(id, coordinate);
             previous = coordinate;
         }
         return result;
