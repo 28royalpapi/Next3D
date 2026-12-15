@@ -54,7 +54,10 @@ public sealed class NextAIRuntimeService : IDisposable
             };
             foreach (string arg in new[] { "--model", package.Model, "--mmproj", package.Projector,
                 "--alias", Alias, "--host", Host, "--port", Port.ToString(),
-                "--jinja", "--ctx-size", "4096", "--n-gpu-layers", gpuLayers.ToString() })
+                "--jinja", "--ctx-size", "8192",
+                "--threads", Math.Max(1, Math.Min(Environment.ProcessorCount, 8)).ToString(),
+                "--threads-batch", Math.Max(1, Math.Min(Environment.ProcessorCount, 8)).ToString(),
+                "--timeout", "1800", "--n-gpu-layers", gpuLayers.ToString() })
                 info.ArgumentList.Add(arg);
 
             _process = new Process { StartInfo = info, EnableRaisingEvents = true };
