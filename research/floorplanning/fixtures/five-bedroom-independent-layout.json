@@ -7,8 +7,8 @@
       0
     ],
     "max": [
-      30,
-      24
+      36,
+      30
     ]
   },
   "frontEdge": "south",
@@ -22,7 +22,7 @@
   "bands": [
     {
       "id": "private",
-      "targetWidth": 9
+      "targetWidth": 12
     },
     {
       "id": "center",
@@ -30,21 +30,21 @@
     },
     {
       "id": "public",
-      "targetWidth": 9
+      "targetWidth": 12
     }
   ],
   "depths": [
     {
       "id": "front",
-      "targetDepth": 7
+      "targetDepth": 8
     },
     {
       "id": "middle",
-      "targetDepth": 10
+      "targetDepth": 14
     },
     {
       "id": "rear",
-      "targetDepth": 7
+      "targetDepth": 8
     }
   ],
   "rooms": [
@@ -255,7 +255,8 @@
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "private_hall"
@@ -282,7 +283,8 @@
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "private_hall"
@@ -309,7 +311,8 @@
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "private_hall"
@@ -336,7 +339,8 @@
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "private_hall"
@@ -363,7 +367,8 @@
       ],
       "preferredDepths": [
         "front",
-        "middle"
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "private_hall"
