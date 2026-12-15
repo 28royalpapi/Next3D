@@ -130,11 +130,19 @@ class NextAIWidget(QtWidgets.QWidget):
         self._activity_observer = activity_observer.NextCADActivityObserver()
 
         layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel("Next AI")
+        heading = QtWidgets.QLabel("NextAI")
         font = heading.font()
         font.setBold(True)
         heading.setFont(font)
         layout.addWidget(heading)
+        try:
+            import FreeCAD as App
+            host_version = ".".join(str(part) for part in App.Version()[:3])
+        except Exception:
+            host_version = "version unavailable"
+        host_identity = QtWidgets.QLabel("Inside FreeCAD · " + host_version)
+        host_identity.setStyleSheet("color: #63798b; font-size: 9px;")
+        layout.addWidget(host_identity)
 
         status_row = QtWidgets.QHBoxLayout()
         self.status = QtWidgets.QLabel("NextAI model: not checked")
@@ -306,6 +314,17 @@ class NextAIWidget(QtWidgets.QWidget):
             ]
         except Exception as exc:
             self.status.setText("Could not read this NextCAD session: " + str(exc))
+            return
+
+        clarification = provider.clarification_for_missing_required_input(
+            question, context.get("available_tools", [])
+        )
+        if clarification:
+            self._append("You", question)
+            self._append("NextAI", clarification)
+            self.status.setText("Waiting for the required dimension · no model changes were made.")
+            self.prompt.clear()
+            self.prompt.setFocus()
             return
 
         image_names = [item["name"] for item in self._pending_images]
