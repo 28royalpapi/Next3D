@@ -105,7 +105,9 @@ jobs:
           $sourceRoot = "dist/NextAI-Windows/connectors/source"
           $directories = @(
             "adapters/autocad/NextAI.AutoCAD",
+            "adapters/autocad-legacy",
             "adapters/revit/NextAI.Revit",
+            "adapters/revit-legacy",
             "adapters/freecad/NextAIWorkbench",
             "adapters/universal-host",
             "adapters/dotnet-workspace/NextAI.DotNetWorkspace",
