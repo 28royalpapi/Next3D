@@ -19,7 +19,7 @@ Download: [NextAI-Model-6000-Step-Q4-K-M-Q8-0](https://github.com/28royalpapi/Ne
 | Artifact ID | 16862777256 |
 | ZIP bytes | 637,657,393 |
 | Model GGUF asset bytes | 663,231,456 |
-| ZIP SHA-256 | `7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83` |
+| ZIP SHA-256 | `a42af11a48e9350e3f7dab94328da9d0b23fbd0ce8ed2b6a0305f879823c2f75` |
 
 The separately retained compact archive is [nextai-step6000-evaluated-compact-candidate](https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862742572), artifact ID 16862742572, ZIP size 639,802,580 bytes.
 
@@ -35,7 +35,7 @@ Download: [NextAI-Standalone-Windows](https://github.com/28royalpapi/Next3D/acti
 | Artifact ID | 16862052951 |
 | ZIP bytes | 711,167,056 |
 | Files | 539 |
-| ZIP SHA-256 | `75dd3fd30da7b685f91cba33ac5da115c148120cae4a9c3ec69465308488ac71` |
+| ZIP SHA-256 | `7c69f6f32e7f6ff2ff4042b371896a5aa89a661ddbf5f7d9fbe3c8dacf619cea` |
 
 The complete package is larger than the model because it includes the Windows assistant, local inference runtime and four-host connector/installer sources.
 
