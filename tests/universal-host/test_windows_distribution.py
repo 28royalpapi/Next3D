@@ -236,6 +236,14 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn('adapters/freecad/NextAIWorkbench', install)
         self.assertNotIn('& python $freecadInstaller', install)
         self.assertIn("NEXTAI_FREECAD_AUTOSTART=PASS", install)
+        self.assertIn("Ensure-NextAIBuildTools", install)
+        self.assertIn("dotnet-install.ps1", install)
+        self.assertIn(' -Channel "10.0" ', install)
+        self.assertIn("python-3.12.16", install)
+        self.assertIn("-PythonExe", install)
+        builder = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
+        self.assertIn('[string]$PythonExe = "python"', builder)
+        self.assertIn("& $PythonExe @packageArgs", builder)
 
     def test_required_line_length_is_preflighted_and_text_labels_require_position(self):
         sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI"))
