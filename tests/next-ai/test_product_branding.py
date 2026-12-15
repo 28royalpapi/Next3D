@@ -150,8 +150,17 @@ class NextBIMBrandingTests(unittest.TestCase):
 
             dock = put(
                 "crates/ui-egui/src/dock.rs",
-                '            Palette::Assistant => msg!("Assistant"),\\n'
-                '        Palette::ALL.into_iter().find(|p| p.name() == name)\\n',
+                '            Palette::Assistant => msg!("Assistant"),\\n' ,
+                '        Palette::ALL.into_iter().find(|p| p.name() == name)\\n' ,
+                '        for p in Palette::ALL {\\n' ,
+                '            // The Assistant opens when the user asks: a file from before it was added leaves it closed.\\n' ,
+                '            if !d.shown(p) && !closed.contains(&p) && p != Palette::Assistant {\\n' ,
+                '                // First on the left: the Tools palette, which a file from before it holds nothing of, stands where it would have.\\n' ,
+                '                d.put(p, Target::Side(Side::Left));\\n' ,
+                '                d.left.rotate_right(1);\\n' ,
+                '            }\\n' ,
+                '        }\\n' ,
+                '        d\\n' ,
             )
             assistant = put(
                 "crates/ui-egui/src/assistant.rs",
