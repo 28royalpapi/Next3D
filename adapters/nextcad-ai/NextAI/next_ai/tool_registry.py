@@ -387,7 +387,7 @@ TOOLS = [
                 "height": {"type": "number", "default": 250},
                 "label": {"type": "string"},
             },
-            "required": ["text"],
+            "required": ["text", "position"],
             "additionalProperties": False,
         },
         "read_only": False,
