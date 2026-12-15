@@ -53,7 +53,7 @@
       "type": "foyer",
       "label": "Entrance Foyer",
       "minArea": 5,
-      "targetArea": 6,
+      "targetArea": 18,
       "minWidth": 1.8,
       "preferredBands": [
         "center"
@@ -68,8 +68,8 @@
         "hall"
       ],
       "maxWidth": 4,
-      "maxHeight": 4,
-      "minHeight": 2
+      "maxHeight": 4.5,
+      "minHeight": 4.5
     },
     {
       "id": "central_stairwell",
