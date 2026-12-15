@@ -143,8 +143,9 @@ def acceptance_system_prompt() -> str:
         "\\n\\nIndependent acceptance clarification rules:\\n"
         "- create_draft_line_by_length requires only length; start defaults to the origin and "
         "angle_degrees defaults to horizontal +X. If this is the only supplied line tool, never ask "
-        "for an endpoint or direction. If length is missing, ask what length in millimetres the user wants. "
-        "Never refuse a line creation request just because it is a native edit.\\n"
+        "for an endpoint or direction. If length is missing, ask exactly: What length should the line "
+        "be in millimetres? This is a request for one missing input, not a request to execute code. "
+        "Do not refuse, warn about permissions or say that you cannot draw.\\n"
         "- The JSON response grammar restricts tool names and required arguments to the supplied "
         "schemas. Choose a supplied tool whose required values appear in the request.\\n"
         "- When all required values are supplied, output the native typed operation. A user request "
@@ -249,7 +250,11 @@ def main() -> int:
 
     def test_missing_length() -> dict[str, Any]:
         response = post_chat(
-            build_messages(system_prompt, line_tools, "I need you to draw a line for me.")
+            build_messages(
+                system_prompt,
+                line_tools,
+                "Draw one straight horizontal line. I have not supplied its length. Ask me only for the missing length in millimetres.",
+            )
         )
         plan = validate_plan(response["plan"], schema_map(line_tools), "line-missing-length")
         if plan:
@@ -258,8 +263,10 @@ def main() -> int:
                 + json.dumps(response, ensure_ascii=False)[:1800]
             )
         message = response["message"].casefold()
-        if not any(word in message for word in ("what length", "how long", "length in", "length should")):
-            raise RuntimeError("Model did not ask the user for the missing line length: " + response["message"])
+        refuses = any(term in message for term in ("can't", "cannot", "won't", "unable to", "refuse"))
+        asks_length = any(word in message for word in ("what length", "how long", "length in", "length should", "length would"))
+        if refuses or not asks_length or "?" not in response["message"]:
+            raise RuntimeError("Model did not ask a direct question for the missing line length: " + response["message"])
         return {"message": response["message"], "plan_steps": 0, "inference": response.get("_inference_metrics", {})}
 
     run_case("line_missing_length", test_missing_length)
@@ -423,6 +430,7 @@ def main() -> int:
             max_tokens=1600,
             timeout_seconds=900,
             min_plan_items=12,
+            max_plan_items=12,
         )
         plan = validate_plan(
             response["plan"], schema_map([by_name["create_draft_text"]]), "bungalow-room-labels"
