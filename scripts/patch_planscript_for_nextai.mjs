@@ -279,30 +279,41 @@ replaceOnce(
   // NextAI required access links are physical architectural constraints, not
   // just preferences. Every declared target must have a usable shared edge.
   const minimumAccessEdge = intent.defaults.doorWidth ?? 0.9;
-  for (const targetId of room.needsAccessFrom ?? []) {
-    const target = placedRooms.find(placed => placed.id === targetId);
-    if (target && (!rectsAdjacent(candidateRect, target.rect) ||
-        sharedEdgeLength(candidateRect, target.rect) < minimumAccessEdge)) {
-      return {
-        type: 'disconnected',
-        roomId: room.id,
-        otherRoomId: targetId,
-        message: \`Room \${room.id} must have a door-capable access edge to \${targetId}\`,
-      };
-    }
+  const accessTargets = room.needsAccessFrom ?? [];
+  const placedAccessTargets = placedRooms.filter(target => accessTargets.includes(target.id));
+  // The listed rooms are acceptable access providers. At least one must
+  // connect; requiring every alternative creates avoidable over-constraint.
+  if (accessTargets.length > 0 && placedAccessTargets.length > 0 &&
+      !placedAccessTargets.some(target => rectsAdjacent(candidateRect, target.rect) &&
+        sharedEdgeLength(candidateRect, target.rect) >= minimumAccessEdge)) {
+    return {
+      type: 'disconnected',
+      roomId: room.id,
+      otherRoomId: accessTargets.join(', '),
+      message: 'Room ' + room.id + ' needs a door-capable connection to at least one of: ' + accessTargets.join(', '),
+    };
   }
 
-  // A room can be the access provider for an earlier-placed dependent room.
+  // A newly placed room may provide access to an earlier-placed dependent.
+  // Only require this edge when no other acceptable provider already connects.
   for (const dependent of placedRooms) {
     const dependentSpec = intent.rooms.find(spec => spec.id === dependent.id);
-    if (dependentSpec?.needsAccessFrom?.includes(room.id) &&
+    const targets = dependentSpec?.needsAccessFrom ?? [];
+    if (!targets.includes(room.id)) continue;
+    const otherProviderAlreadyConnects = targets.some(targetId => {
+      if (targetId === room.id) return false;
+      const provider = placedRooms.find(placed => placed.id === targetId);
+      return provider && rectsAdjacent(dependent.rect, provider.rect) &&
+        sharedEdgeLength(dependent.rect, provider.rect) >= minimumAccessEdge;
+    });
+    if (!otherProviderAlreadyConnects &&
         (!rectsAdjacent(candidateRect, dependent.rect) ||
          sharedEdgeLength(candidateRect, dependent.rect) < minimumAccessEdge)) {
       return {
         type: 'disconnected',
         roomId: room.id,
         otherRoomId: dependent.id,
-        message: \`Room \${room.id} must provide a door-capable access edge to \${dependent.id}\`,
+        message: 'Room ' + room.id + ' must provide a door-capable access edge to ' + dependent.id,
       };
     }
   }
@@ -320,15 +331,19 @@ replaceOnce(
   for (const room of rooms) {
     const spec = roomSpecMap.get(room.id);
     if (!spec) continue;
-    for (const targetId of spec.needsAccessFrom ?? []) {
-      const target = rooms.find(candidate => candidate.id === targetId);
-      if (!target || !rectsAdjacent(room.rect, target.rect) ||
-          sharedEdgeLength(room.rect, target.rect) < minimumAccessEdge) {
+    const accessTargets = spec.needsAccessFrom ?? [];
+    if (accessTargets.length > 0) {
+      const hasDoorAccess = accessTargets.some(targetId => {
+        const target = rooms.find(candidate => candidate.id === targetId);
+        return target && rectsAdjacent(room.rect, target.rect) &&
+          sharedEdgeLength(room.rect, target.rect) >= minimumAccessEdge;
+      });
+      if (!hasDoorAccess) {
         violations.push({
           type: 'disconnected',
           roomId: room.id,
-          otherRoomId: targetId,
-          message: \`Room \${room.id} requires a door-capable access connection to \${targetId}\`,
+          otherRoomId: accessTargets.join(', '),
+          message: 'Room ' + room.id + ' requires a door-capable connection to at least one of: ' + accessTargets.join(', '),
         });
       }
     }
