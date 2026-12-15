@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Brand BIMCraft's native Assistant as Next AI and add the Next3D designer credit."""
+"""Brand BIMCraft's native Assistant as NextAI and add the Next3D designer credit."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -269,7 +269,7 @@ def main() -> int:
     replace_once(
         dock,
         '            Palette::Assistant => msg!("Assistant"),',
-        '            Palette::Assistant => msg!("Next AI"),',
+        '            Palette::Assistant => msg!("NextAI"),',
         "Next AI palette label",
     )
     replace_once(
@@ -337,14 +337,14 @@ def main() -> int:
                  "NextBIM Next AI workspace designer credit")
 
     dock_text = dock.read_text(encoding="utf-8")
-    if 'Palette::Assistant => msg!("Next AI")' not in dock_text:
+    if 'Palette::Assistant => msg!("NextAI")' not in dock_text:
         raise SystemExit("Dedicated Next AI palette label was not installed.")
     assistant_text = assistant.read_text(encoding="utf-8")
     if CREDIT not in assistant_text:
         raise SystemExit("Next AI designer credit was not installed.")
 
     print(
-        "NEXT BIM WORKSPACE PASS: native Assistant is labelled Next AI, "
+        "NEXT BIM WORKSPACE PASS: native Assistant is labelled NextAI, "
         "automatically opens and activates beside Project Browser, legacy saved palette names remain readable, and designer credit is visible."
     )
     return 0
