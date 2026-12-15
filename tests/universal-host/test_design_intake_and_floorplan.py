@@ -55,7 +55,24 @@ class DesignIntakeTests(unittest.TestCase):
         brief["level_vertical_dimensions"] = [
             {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
         ]
+        self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
+        brief["upper_floor_voids"] = []
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+    def test_confirmed_voids_and_tall_glazing_survive_later_turns(self):
+        original = {"building_type": "residential", "storeys": 2}
+        updates = {
+            "upper_floor_voids": [{"id": "living-void", "rect": {
+                "x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 6000}}],
+            "floor_to_ceiling_openings": [{"id": "glazing-1", "storey_id": "ground",
+                "wall_id": "living-east", "sill_height_mm": 0, "height_mm": 4200}],
+            "upper_floor_floor_plate_mm": {"x_mm": 1000, "y_mm": 1000,
+                "width_mm": 9000, "depth_mm": 12000},
+        }
+        merged = merge_confirmed_answers(original, updates)
+        self.assertEqual(merged["upper_floor_voids"], updates["upper_floor_voids"])
+        self.assertEqual(merged["floor_to_ceiling_openings"], updates["floor_to_ceiling_openings"])
+        self.assertEqual(merged["upper_floor_floor_plate_mm"], updates["upper_floor_floor_plate_mm"])
 
     def test_confirmed_answers_survive_later_turns(self):
         original = {"building_type": "residential", "storeys": 1}
