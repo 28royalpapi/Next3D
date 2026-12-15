@@ -72,21 +72,21 @@ The version policy is implemented in adapters/universal-host/host_version_suppor
 
 | Application | Version/update targets | Runtime / compatibility rule |
 |---|---|---|
-| AutoCAD | 2021–2024 | .NET Framework 4.8; build against that exact year's API DLLs |
+| AutoCAD | 2014 | .NET Framework 4.0; separate legacy connector |\n| AutoCAD | 2015–2016 | .NET Framework 4.5; separate legacy connector |\n| AutoCAD | 2017–2018 | .NET Framework 4.6; separate legacy connector |\n| AutoCAD | 2019–2020 | .NET Framework 4.7; separate legacy connector |\n| AutoCAD | 2021–2024 | .NET Framework 4.8; build against that exact year's API DLLs |
 | AutoCAD | 2014–2020 | Separate legacy adapter needed: .NET Framework 4.0 (2014), 4.5 (2015–2016), 4.6 (2017–2019), 4.7 (2020) |
 | AutoCAD | 2025 | Before Update 1.4: .NET 8. Update 1.4+: .NET 10 |
 | AutoCAD | 2026 | Through Update 1.1: .NET 8. Update 1.2+: .NET 10. The update level must be known |
 | AutoCAD | 2027 | .NET 10 |
-| Revit | 2021–2024 | .NET Framework 4.8; compile against matching RevitAPI and RevitAPIUI assemblies |
+| Revit | 2014 | .NET Framework 4.0; separate legacy connector |\n| Revit | 2015–2016 | .NET Framework 4.5; separate legacy connector |\n| Revit | 2017–2018 | .NET Framework 4.5.2; separate legacy connector |\n| Revit | 2019 | .NET Framework 4.7; separate legacy connector |\n| Revit | 2020 | .NET Framework 4.7.2; separate legacy connector |\n| Revit | 2021–2024 | .NET Framework 4.8; compile against matching RevitAPI and RevitAPIUI assemblies |
 | Revit | 2025 | Before 2025.5: .NET 8. 2025.5+: .NET 10 |
 | Revit | 2026 | Before 2026.5: .NET 8. 2026.5+: .NET 10 |
 | Revit | 2027 | .NET 10 |
 | FreeCAD | 0.21.x, 1.0.x, 1.1.x, 26.3+ | Embedded Python 3.10+; probe Qt/PySide, Arch and Draft APIs |
 | BIMCraft | Pinned release tag v1.0.0-pre.1 (MCP serverInfo.version 0.12.0) | Require supported MCP protocol and live tool catalogue; version alone does not guarantee command availability |
 
-AutoCAD 2014–2020 need separate year-specific legacy adapters for the older .NET Framework generations shown above; the current shared WPF add-in does not target them. AutoCAD before 2014 and Revit before 2021 also need separate legacy API adapters. AutoCAD 2021–2024 and Revit 2021–2024 target .NET Framework 4.8, but they remain version-specific candidates until they build against their own installed SDK and pass in-app acceptance.
+AutoCAD and Revit 2014–2020 now have separate legacy connector source projects using the framework generations shown above; the modern shared WPF projects remain limited to 2021–2027. These legacy projects are built against the installed native API DLLs and are still subject to per-version SDK compilation and in-app acceptance. AutoCAD before 2014 and Revit before 2014 require separate older API adapters.
 
-The current shared Windows builder targets AutoCAD 2021–2027 and Revit 2021–2027, skipping years that are not installed. It checks the installed native API assemblies before compiling. AutoCAD 2014–2020 and Revit 2017–2020 are documented compatibility targets but are not included in this shared WPF build; each requires a separate legacy framework/API project and compatible panel. For update levels whose .NET generation differs within one product year, choose the matching runtime explicitly:
+The Windows builder scans AutoCAD and Revit 2014–2027 and skips years that are not installed. It checks the installed native API assemblies before compiling. AutoCAD and Revit 2014–2020 use separate .NET Framework legacy projects and small native panels; 2021–2027 use the shared modern workspace. The legacy panels currently implement only their first native operation slice and do not yet have feature parity with the modern workspaces. All versions remain prototypes until the matching installed host/SDK builds and in-app acceptance pass. For update levels whose .NET generation differs within one product year, choose the matching runtime explicitly:
 
     .\scripts\build-nextai-windows-addins.ps1 -AutoCAD2025Runtime net10 -AutoCAD2026Runtime net10 -Revit2025Runtime net10 -Revit2026Runtime net10
 
@@ -101,13 +101,13 @@ After installing FreeCAD, run from a checked-out Next3D working directory:
 python scripts/install-nextai-freecad-workbench.py "$env:APPDATA\FreeCAD\Mod"
 ```
 
-FreeCAD's user Mod path varies by installed release/profile; use the actual user Mod folder if it differs. Restart FreeCAD and select the **NextAI** workbench. The local NextAI model runtime is installed separately; the workbench installer copies the connector, shared agent and knowledge, not a model binary.
+FreeCAD's user Mod path varies by installed release/profile; use the actual user Mod folder if it differs. The installer sets **NextAI** as the startup workbench and writes a backup of the previous `user.cfg`; the native NextAI dock opens automatically on the next FreeCAD launch. The local NextAI model runtime is installed separately; the workbench installer copies the connector, shared agent and knowledge, not a model binary.
 
 The current standalone workbench compatibility gate targets FreeCAD 0.21.x, 1.0.x, 1.1.x and 26.3+ when the embedded Python runtime is **3.10 or later**. FreeCAD 0.21 builds that still embed Python 3.8 are intentionally refused by this shared agent; they need a separate legacy Python agent port. The workbench detects PySide/PySide2/PySide6 at runtime and advertises BIM/annotation actions only where the installed Arch and Draft APIs are present. Each supported release still needs its own live model, undo, save and reopen test.
 
 ### BIMCraft
 
-Use the pinned BIMCraft source preparation in scripts/apply-source-patches.sh. The native Assistant remains the panel and the Rust command registry remains the only write path. The provider migration script must finish with the local endpoint 127.0.0.1:8001, alias next3d-nextai, and no remote fallback.
+Use the pinned BIMCraft source preparation in scripts/apply-source-patches.sh. The native Assistant remains the panel and the Rust command registry remains the only write path. The source patch opens Next AI as the active Assistant tab beside Project Browser on project startup. The provider migration script must finish with the local endpoint 127.0.0.1:8001, alias next3d-nextai, and no remote fallback.
 
 The public MCP adapter is version-gated to BIMCraft 1.0.0-pre.1 or later. On connection it verifies serverInfo.version, the negotiated MCP protocol and required tools (desktop_context, inspect_model, list_commands, query_elements and script). It then discovers exact BIM operations from the live command list. An older BIMCraft release with no compatible public MCP surface is not silently assumed compatible; it needs a version-specific connector.
 
