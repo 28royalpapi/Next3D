@@ -232,6 +232,44 @@ fn logo(ui: &Ui, r: Rect) {
     print("NEXT AI WORKSPACE PASS: native Assistant is automatically opened and activated beside Project Browser, with designer credit.")
     print("UPSTREAM INTEGRITY: original BIMCraft Rust CAD/BIM implementation and project format are preserved.")
 
+def ensure_nextai_assistant_credit(assistant: Path) -> None:
+    """Add the designer credit to both assistant states without brittle full-block matching."""
+    source = assistant.read_text(encoding="utf-8")
+    credit = (
+        '            ui.add_space(4.0)\\n'
+        '            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\\n'
+        '            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));'
+    )
+    no_network = source.find('if self.assistant.chat.is_none()')
+    if no_network < 0:
+        raise SystemExit("NextAI assistant has no identifiable local-transport fallback state.")
+    return_pos = source.find("            return;", no_network)
+    ctx_pos = source.find("        let ctx = ui.ctx().clone();", no_network)
+    if return_pos < 0 or (ctx_pos >= 0 and return_pos > ctx_pos):
+        raise SystemExit("NextAI assistant fallback return block could not be located safely.")
+    fallback_segment = source[no_network:ctx_pos if ctx_pos >= 0 else return_pos]
+    if "Designed by Yakub Muhammed Olajuwon" not in fallback_segment:
+        insert_at = return_pos
+        source = source[:insert_at] + credit + "\\n" + source[insert_at:]
+
+    doc_marker = "    /// File > Settings > Assistant:"
+    doc_pos = source.find(doc_marker, no_network)
+    if doc_pos < 0:
+        raise SystemExit("NextAI assistant settings boundary could not be located safely.")
+    function_end = source.rfind("    }", no_network, doc_pos)
+    if function_end < 0:
+        raise SystemExit("NextAI assistant palette function end could not be located safely.")
+    function_segment = source[no_network:doc_pos]
+    if "Designed by Yakub Muhammed Olajuwon" not in function_segment.split("    }", 1)[-1]:
+        palette_credit = (
+            "        ui.add_space(4.0)\\n"
+            '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\\n'
+            '        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));\\n'
+        )
+        source = source[:function_end] + palette_credit + source[function_end:]
+    assistant.write_text(source, encoding="utf-8")
+
+
 def replace_once(path: Path, old: str, new: str, description: str) -> None:
     source = path.read_text(encoding="utf-8")
     old_count = source.count(old)
@@ -308,35 +346,7 @@ def main() -> int:
         "Always-open Next AI Assistant at project startup",
     )
 
-    early_return = '''            });
-            return;
-        }
-        let ctx = ui.ctx().clone();'''
-    early_return_credit = '''            });
-            ui.add_space(4.0);
-            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
-            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
-            return;
-        }
-        let ctx = ui.ctx().clone();'''
-    replace_once(assistant, early_return, early_return_credit,
-                 "NextBIM credit when local assistant transport is unavailable")
-
-    palette_end = '''            });
-        });
-    }
-
-    /// File > Settings > Assistant:'''
-    palette_end_credit = '''            });
-        });
-        ui.add_space(4.0);
-        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
-        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
-    }
-
-    /// File > Settings > Assistant:'''
-    replace_once(assistant, palette_end, palette_end_credit,
-                 "NextBIM Next AI workspace designer credit")
+    ensure_nextai_assistant_credit(assistant)
 
     dock_text = dock.read_text(encoding="utf-8")
     if 'Palette::Assistant => msg!("NextAI")' not in dock_text:
