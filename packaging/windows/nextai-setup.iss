@@ -1,5 +1,5 @@
 #define AppName "NextAI"
-#define AppVersion "1.0.0"
+#define AppVersion "0.1.0"
 #ifndef SourceDir
   #define SourceDir "dist/NextAI-Windows"
 #endif
@@ -62,7 +62,7 @@ begin
       else if ResultCode <> 0 then
       begin
         MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry.' +
-          #13#10 + 'Installer exit code: ' + IntToStr(ResultCode),
+          Chr(13) + Chr(10) + 'Installer exit code: ' + IntToStr(ResultCode),
           mbInformation, MB_OK);
       end
       else
