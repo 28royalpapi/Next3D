@@ -43,11 +43,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: research/vendor/planscript/package-lock.json
-      - name: Build pinned PlanScript dependency
-        working-directory: research/vendor/planscript
-        run: |
-          npm ci
-          npm run build
+      - name: Apply NextAI connectivity patch and build pinned PlanScript engine
+        run: python scripts/build_nextai_planscript.py
       - name: Run host-neutral architecture, building-model and MEP tests
         run: python -m unittest discover -s tests/universal-host -v
       - name: Run NextAI host-surface regression tests
