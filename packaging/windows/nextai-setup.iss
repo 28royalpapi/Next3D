@@ -1,7 +1,10 @@
 #define AppName "NextAI"
 #define AppVersion "0.1.0"
 #ifndef SourceDir
-  #define SourceDir "dist/NextAI-Windows"
+  #define SourceDir "..\\..\\dist\\NextAI-Windows"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\\..\\dist"
 #endif
 
 [Setup]
@@ -12,7 +15,7 @@ AppPublisher=Next3D
 DefaultDirName={localappdata}\Programs\NextAI
 DefaultGroupName=NextAI
 UninstallDisplayIcon={app}\NextAI.exe
-OutputDir=dist
+OutputDir={#OutputDir}
 OutputBaseFilename=NextAI-Setup-Windows
 Compression=lzma2/ultra64
 SolidCompression=yes
