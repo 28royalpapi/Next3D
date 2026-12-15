@@ -15,8 +15,8 @@ The diagnostic covers 256 records from a 24,625-record held-out set. It is not a
 
 ## Current downloadable artifacts
 
-- Model only: [NextAI 6,000-step model ZIP](https://github.com/28royalpapi/Next3D/actions/runs/49504486407/artifacts/16859924906) — 637,657,393-byte ZIP; two GGUF assets total 663,231,456 bytes.
-- Complete Windows assistant: [NextAI standalone Windows package](https://github.com/28royalpapi/Next3D/actions/runs/49505030373/artifacts/16862190516) — 711,162,570-byte ZIP, including the desktop assistant, a local runtime and the four connector source/installer kit.
+- Model only: [NextAI 6,000-step model ZIP](https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862777256) — 637,657,393-byte ZIP; two GGUF assets total 663,231,456 bytes.
+- Complete Windows assistant: [NextAI standalone Windows package](https://github.com/28royalpapi/Next3D/actions/runs/49507105625/artifacts/16862052951) — 711,167,056-byte ZIP, including the desktop assistant, a local runtime and the four connector source/installer kit.
 
 GitHub Actions artifacts are temporary and currently have a 30-day retention period; these links are not permanent release URLs. The private Hugging Face model repository has not yet received the binary weights.
 
