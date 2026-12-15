@@ -182,7 +182,8 @@
         "hall"
       ],
       "needsAccessFrom": [
-        "foyer"
+        "foyer",
+        "hall"
       ]
     },
     {
