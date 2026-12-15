@@ -403,6 +403,131 @@
           }
         }
       }
+    },
+    "level_vertical_dimensions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "description": "Per-storey finished-floor datums and clear vertical dimensions. Floor-to-floor height is distinct from clear ceiling height; the slab and services zone are modelled separately.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "level_id",
+          "floor_to_floor_height_mm",
+          "clear_ceiling_height_mm",
+          "slab_thickness_mm"
+        ],
+        "properties": {
+          "level_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "level_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "floor_to_floor_height_mm": {
+            "type": "number",
+            "minimum": 2000,
+            "maximum": 20000
+          },
+          "clear_ceiling_height_mm": {
+            "type": "number",
+            "minimum": 1800,
+            "maximum": 15000
+          },
+          "ceiling_service_zone_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3000,
+            "default": 0
+          },
+          "slab_thickness_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1500
+          }
+        }
+      }
+    },
+    "level_floor_plates": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 100,
+      "description": "Independently positioned floor plate rectangle for each level, expressed in millimetres from the building plot origin.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "level_id",
+          "x_mm",
+          "y_mm",
+          "width_mm",
+          "depth_mm"
+        ],
+        "properties": {
+          "level_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "x_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "y_mm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "width_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          },
+          "depth_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          }
+        }
+      }
+    },
+    "upper_floor_floor_plate_mm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x_mm",
+        "y_mm",
+        "width_mm",
+        "depth_mm"
+      ],
+      "properties": {
+        "x_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "y_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        }
+      }
     }
   },
   "$defs": {
