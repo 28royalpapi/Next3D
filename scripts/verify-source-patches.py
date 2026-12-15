@@ -127,11 +127,15 @@ def main() -> int:
     need('Palette::Assistant => msg!("Next AI")' in bim_dock, "Native Assistant palette is not branded Next AI")
     need("Designed by Yakub Muhammed Olajuwon" in read(bimcraft / "crates/ui-egui/src/assistant.rs"),
          "Next BIM NextAI designer credit is missing")
-    # Preserve BIMCraft's tested default: Next AI is available on demand, not forced open.
+    # Keep the native Properties and Project Browser, but always restore Next AI
+    # as the active Assistant tab beside the Browser when a project opens.
     need('right: vec![Stack::of(Palette::Properties), Stack::of(Palette::Browser)],' in bim_dock,
          "Next BIM default Properties/Project Browser workspace was unexpectedly changed")
-    need('!closed.contains(&p) && p != Palette::Assistant' in bim_dock,
-         "Next AI must remain on-demand when restoring legacy/default project layouts")
+    need('d.show(Palette::Assistant, true);' in bim_dock and
+         'd.activate(Palette::Assistant);' in bim_dock,
+         "Next AI Assistant is not automatically opened and activated at project startup")
+    need('!closed.contains(&p)' in bim_dock,
+         "Next BIM saved palette layout restore no longer respects ordinary closed palettes")
     need('if name == "Assistant"' in bim_dock and 'return Some(Palette::Assistant);' in bim_dock,
          "Legacy saved Assistant palette names must still resolve to Next AI")
     need('Panel::right("next-ai-workspace")' not in bim_ui,
