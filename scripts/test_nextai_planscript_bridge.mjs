@@ -141,6 +141,14 @@ try {
   assert(convertedResult.engine?.name === "PlanScript", "NextAI plan did not pass through PlanScript.");
   assert(convertedResult.solver_access?.all_rooms_reachable_required === true,
     "Production bridge did not require room reachability.");
+  const requiredLinks = new Map(
+    (convertedResult.solver_access?.required_access_links || [])
+      .map(link => [link.room_id, link.needs_access_from])
+  );
+  assert(requiredLinks.get("foyer")?.includes("hall"),
+    "Bridge failed to retain the foyer-to-hall access requirement.");
+  assert(requiredLinks.get("bedroom")?.includes("hall"),
+    "Bridge failed to retain the bedroom-to-hall access requirement.");
   assert(convertedResult.rooms.length >= proposal.rooms.length, "Converted solver omitted requested spaces.");
   assert(convertedResult.solver_access?.door_count >= 1, "Converted solver did not produce door connectivity.");
   console.log("NEXTAI_PLANSCRIPT_BRIDGE=PASS");
