@@ -791,8 +791,15 @@ def main() -> int:
                 raise RuntimeError(f"Option {key} did not preserve the exact 12m x 18m grid envelope.")
             rectangles = []
             occupied_cells: set[tuple[int, int]] = set()
+            room_ids: set[str] = set()
             for room in rooms:
                 name = str(room["name"])
+                room_id = str(room.get("id", "")).strip()
+                if not room_id or room_id in room_ids:
+                    raise RuntimeError(f"Option {key} has an empty or duplicate room id: {room_id!r}.")
+                room_ids.add(room_id)
+                if room.get("dimension_status") != "proposed":
+                    raise RuntimeError(f"Option {key} room {name} must be marked proposed, not measured.")
                 rect = room.get("rect")
                 if not isinstance(rect, dict):
                     raise RuntimeError(f"Option {key} room {name} has no rectangle.")
@@ -831,9 +838,15 @@ def main() -> int:
             reports[key] = {
                 "room_count": 7,
                 "rooms": rectangles,
+                "grid_cells": [
+                    {"room": room["name"], "column": round(room["x"] / 4000) + 1, "row": round(room["y"] / 6000) + 1}
+                    for room in rectangles
+                ],
                 "envelope_mm": {"width": env_width, "depth": env_depth},
                 "central_stair_check": "PASS",
                 "overlap_check": "PASS",
+                "unique_cell_check": "PASS",
+                "room_id_check": "PASS",
                 "model_message": response.get("message"),
                 "inference": response.get("_inference_metrics", {}),
             }
