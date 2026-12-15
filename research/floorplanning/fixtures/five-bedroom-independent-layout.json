@@ -103,19 +103,19 @@
       "id": "hall",
       "type": "hall",
       "label": "Main Circulation Hall",
-      "minArea": 12,
-      "targetArea": 20,
-      "minWidth": 1.5,
-      "minHeight": 4,
-      "maxWidth": 6,
-      "maxHeight": 18,
+      "minArea": 22,
+      "targetArea": 42,
+      "minWidth": 4,
+      "minHeight": 8,
+      "maxWidth": 7,
+      "maxHeight": 12,
       "mustTouchExterior": false,
       "preferredBands": [
         "center"
       ],
       "preferredDepths": [
-        "middle",
-        "rear"
+        "front",
+        "middle"
       ],
       "adjacentTo": [
         "foyer",
@@ -133,22 +133,20 @@
       "label": "Private Bedroom Wing Hall",
       "minArea": 30,
       "targetArea": 42,
-      "minWidth": 1.8,
-      "minHeight": 20,
-      "maxWidth": 2.5,
-      "maxHeight": 24,
+      "minWidth": 18,
+      "minHeight": 1.8,
+      "maxWidth": 22,
+      "maxHeight": 2.5,
       "isCirculation": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
-        "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
-        "hall",
-        "central_stairwell"
+        "hall"
       ]
     },
     {
@@ -233,12 +231,12 @@
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -256,12 +254,12 @@
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -279,12 +277,12 @@
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -302,12 +300,12 @@
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -325,12 +323,12 @@
       "maxHeight": 8,
       "mustTouchExterior": true,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -348,12 +346,12 @@
       "maxHeight": 4,
       "mustTouchExterior": false,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
@@ -371,12 +369,12 @@
       "maxHeight": 4,
       "mustTouchExterior": false,
       "preferredBands": [
-        "private"
+        "private",
+        "center"
       ],
       "preferredDepths": [
         "front",
-        "middle",
-        "rear"
+        "middle"
       ],
       "adjacentTo": [
         "private_hall"
