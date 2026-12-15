@@ -260,7 +260,7 @@ def ensure_nextai_assistant_credit(assistant: Path) -> None:
     if function_end < 0:
         raise SystemExit("NextAI assistant palette function end could not be located safely.")
     function_segment = source[no_network:doc_pos]
-    if "Designed by Yakub Muhammed Olajuwon" not in function_segment.split("    }", 1)[-1]:
+    if function_segment.count("Designed by Yakub Muhammed Olajuwon") < 2:
         palette_credit = (
             "        ui.add_space(4.0)\\n"
             '        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));\\n'
