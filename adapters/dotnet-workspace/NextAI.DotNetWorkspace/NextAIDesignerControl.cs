@@ -29,7 +29,7 @@ public sealed class NextAIDesignerControl : UserControl
     private const string Model = "next3d-nextai";
     private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
     {
-        Timeout = TimeSpan.FromSeconds(180)
+        Timeout = TimeSpan.FromSeconds(900)
     };
 
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
