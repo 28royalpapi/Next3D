@@ -202,7 +202,7 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
                 add_rooms=[{"id": "upper-room", "name": "Upper Room",
                             "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}}],
                 upper_floor_floor_plate={
-                    "x_mm": 3000, "y_mm": 0, "width_mm": 8000, "depth_mm": 12000,
+                    "x_mm": 10000, "y_mm": 0, "width_mm": 8000, "depth_mm": 12000,
                 },
             )
 
