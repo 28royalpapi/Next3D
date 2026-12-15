@@ -29,12 +29,12 @@ class AutodeskPackagingTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_autocad_appbundle_manifest_points_to_load_on_command_invocation(self):
-        bundle = packager.build_autocad_bundle(self.dll, self.root / "dist", "2026", "net10")
+    def test_autocad_appbundle_loads_the_native_panel_at_application_startup(self):
+        bundle = packager.build_autocad_bundle(self.dll, self.root / "dist", "2026", "net8")
         manifest = ET.parse(bundle / "PackageContents.xml").getroot()
         component = manifest.find("./Components/ComponentEntry")
         self.assertIsNotNone(component)
-        self.assertEqual(component.attrib["LoadReasons"], "LoadOnCommandInvocation")
+        self.assertEqual(component.attrib["LoadReasons"], "LoadOnAutoCADStartup")
         self.assertEqual(component.find("./Commands/Command").attrib["Global"], "NEXTAI")
         module = component.attrib["ModuleName"].removeprefix("./")
         self.assertTrue((bundle / module).is_file())
