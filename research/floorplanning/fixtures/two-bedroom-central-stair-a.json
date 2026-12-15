@@ -64,7 +64,8 @@
       "mustTouchEdge": "south",
       "hasExteriorDoor": true,
       "adjacentTo": [
-        "central_stairwell"
+        "central_stairwell",
+        "hall"
       ],
       "maxWidth": 4,
       "maxHeight": 4,
@@ -85,7 +86,8 @@
         "middle"
       ],
       "adjacentTo": [
-        "foyer"
+        "foyer",
+        "hall"
       ],
       "maxWidth": 4,
       "maxHeight": 6,
@@ -112,7 +114,8 @@
       "adjacentTo": [
         "foyer",
         "dining",
-        "kitchen"
+        "kitchen",
+        "hall"
       ],
       "minHeight": 4,
       "maxWidth": 7,
@@ -134,7 +137,8 @@
       ],
       "adjacentTo": [
         "living",
-        "kitchen"
+        "kitchen",
+        "hall"
       ],
       "minWidth": 2.5,
       "minHeight": 3,
@@ -157,7 +161,8 @@
       ],
       "adjacentTo": [
         "living",
-        "dining"
+        "dining",
+        "hall"
       ],
       "minWidth": 2.5,
       "minHeight": 3,
@@ -179,7 +184,8 @@
         "rear"
       ],
       "adjacentTo": [
-        "central_stairwell"
+        "central_stairwell",
+        "hall"
       ],
       "minHeight": 3.5,
       "maxWidth": 5.5,
@@ -201,7 +207,8 @@
         "rear"
       ],
       "adjacentTo": [
-        "central_stairwell"
+        "central_stairwell",
+        "hall"
       ],
       "minHeight": 3.2,
       "maxWidth": 5.5,
@@ -221,7 +228,8 @@
         "middle"
       ],
       "adjacentTo": [
-        "central_stairwell"
+        "central_stairwell",
+        "hall"
       ],
       "minWidth": 1.8,
       "minHeight": 2,
