@@ -364,9 +364,12 @@ def create_plan_intent(
         elif kind == "stairwell":
             room["preferredBands"] = ["center"]
             room["preferredDepths"] = ["middle"]
-        elif kind in {"bedroom", "bath"}:
+        elif kind == "bedroom":
             room["preferredBands"] = ["private"]
             room["preferredDepths"] = ["rear", "middle"]
+        elif kind == "bath":
+            room["preferredBands"] = ["private"]
+            room["preferredDepths"] = ["front", "middle"]
         elif kind in {"living", "dining", "kitchen"}:
             room["preferredBands"] = ["public"]
             room["preferredDepths"] = ["front", "middle"]
@@ -374,36 +377,6 @@ def create_plan_intent(
 
     stair_ids = [room["id"] for room in room_items if room["type"] == "stairwell"]
     foyer_ids = [room["id"] for room in room_items if room["type"] == "foyer"]
-    has_private_rooms = any(room["type"] in {"bedroom", "bath"} for room in room_items)
-    has_circulation_hall = any(room["type"] in {"hall", "corridor"} for room in room_items)
-    if has_private_rooms and not has_circulation_hall:
-        hall_id = "nextai-circulation-hall"
-        room_items.append({
-            "id": hall_id,
-            "label": "NextAI Circulation Hall",
-            "type": "hall",
-            "minArea": 5.0,
-            "targetArea": 6.0,
-            "minWidth": 1.2,
-            "minHeight": 2.0,
-            "maxWidth": 4.0,
-            "maxHeight": 3.0,
-            "isCirculation": True,
-            "preferredBands": ["center"],
-            "preferredDepths": ["middle"],
-        })
-        for room in room_items:
-            if room["id"] != hall_id:
-                existing = list(room.get("adjacentTo", []))
-                if hall_id not in existing:
-                    existing.append(hall_id)
-                room["adjacentTo"] = existing
-        room_items[-1]["adjacentTo"] = [
-            room["id"] for room in room_items
-            if room["id"] != hall_id and room["type"] in {
-                "foyer", "stairwell", "bedroom", "bath", "living", "dining", "kitchen"
-            }
-        ]
     living_ids = [room["id"] for room in room_items if room["type"] == "living"]
     dining_ids = [room["id"] for room in room_items if room["type"] == "dining"]
     kitchen_ids = [room["id"] for room in room_items if room["type"] == "kitchen"]
