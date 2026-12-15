@@ -125,7 +125,10 @@ def build_revit_addin(assembly: Path, destination: Path, year: str, runtime: str
         ("Name", "NextAI"),
         ("Assembly", str(dll)),
         ("AddInId", REVIT_ADDIN_ID),
-        ("FullClassName", "NextAI.Revit.NextAIApplication"),
+        ("FullClassName", (
+            "NextAI.Revit.Legacy.NextAILegacyApplication"
+            if int(year) <= 2020 else "NextAI.Revit.NextAIApplication"
+        )),
         ("VendorId", "N3DX"),
         ("VendorDescription", "Next3D local engineering AI workspace"),
     ):
@@ -182,7 +185,14 @@ def install_revit_addin(addins_root: Path, year: str, runtime: str) -> Path:
     installed_manifest = target / source_manifest.name
     shutil.copy2(source_manifest, installed_manifest)
     root = ET.parse(installed_manifest).getroot()
-    root.find("./AddIn/Assembly").text = str((target / source_dir.name / "NextAI.Revit.dll").resolve())
+    assembly_candidates = (
+        target / source_dir.name / "NextAI.Revit.Legacy.dll",
+        target / source_dir.name / "NextAI.Revit.dll",
+    )
+    installed_assembly = next((item for item in assembly_candidates if item.is_file()), None)
+    if installed_assembly is None:
+        raise FileNotFoundError("The installed Revit add-in assembly is missing.")
+    root.find("./AddIn/Assembly").text = str(installed_assembly.resolve())
     ET.indent(root, space="  ")
     ET.ElementTree(root).write(installed_manifest, encoding="utf-8", xml_declaration=True)
     return target
