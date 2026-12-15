@@ -422,7 +422,12 @@ def main() -> int:
     run_experiment("two_bedroom_two_alternatives_central_stair", experiment_two_bedroom_options)
     run_experiment("elevated_water_tower", experiment_water_tower)
 
-    results["result"] = "PASS" if not results["failures"] else "FAIL"
+    failed_experiments = [
+        name for name, item in results.get("experiments", {}).items()
+        if item.get("assessment") == "NEEDS_WORK"
+    ]
+    results["experiment_failures"] = failed_experiments
+    results["result"] = "PASS" if not results["failures"] and not failed_experiments else "FAIL"
     results["passed_tests"] = sum(1 for item in results["tests"].values() if item.get("passed"))
     results["total_tests"] = len(results["tests"])
     args.output.parent.mkdir(parents=True, exist_ok=True)
