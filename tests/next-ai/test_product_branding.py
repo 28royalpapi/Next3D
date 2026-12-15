@@ -175,9 +175,6 @@ class NextBIMBrandingTests(unittest.TestCase):
             Frame::new().inner_margin(8.0).show(ui, |ui| {
                 ui.label(RichText::new(t("No network")).color(pal().muted));
             });
-            ui.add_space(4.0);
-            ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
-            ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
             return;
         }
         let ctx = ui.ctx().clone();
@@ -186,9 +183,6 @@ class NextBIMBrandingTests(unittest.TestCase):
                 self.assistant_input(ui);
             });
         });
-        ui.add_space(4.0);
-        ui.label(RichText::new("Designed by Yakub Muhammed Olajuwon").small().color(pal().muted));
-        ui.label(RichText::new(format!("Inside Next BIM · BIMCraft {}", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
     }
 
     /// File > Settings > Assistant:""",
