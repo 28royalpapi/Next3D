@@ -2,8 +2,8 @@
 param(
     [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
     [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
-    [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime,
-    [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
+    [ValidateSet("net8")][string]$AutoCAD2025Runtime,
+    [ValidateSet("net8")][string]$AutoCAD2026Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2026Runtime,
     [string]$OutputDirectory = "dist/NextAI-Windows",
@@ -55,26 +55,8 @@ function Get-AutoCADRuntime([string]$year, [string]$installDir) {
         "2022" { return "net48" }
         "2023" { return "net48" }
         "2024" { return "net48" }
-        "2025" {
-            if ($AutoCAD2025Runtime) { return $AutoCAD2025Runtime }
-            $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
-            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
-            $build = if ($versionText -match '^\s*[A-Za-z]\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
-            if ($build -lt 0) { throw "Could not determine the AutoCAD 2025 update from installed build '$versionText'." }
-            $runtime = if ($build -ge 189) { "net10" } else { "net8" }
-            Write-Host "Detected AutoCAD 2025 build $versionText -> $runtime"
-            return $runtime
-        }
-        "2026" {
-            if ($AutoCAD2026Runtime) { return $AutoCAD2026Runtime }
-            $versionText = Get-InstalledProductVersion $installDir "AutoCAD"
-            $numbers = @([regex]::Matches($versionText, '\d+') | ForEach-Object { [int]$_.Value })
-            $build = if ($versionText -match '^\s*[A-Za-z]\.') { $numbers[0] } elseif ($numbers.Count -ge 3) { $numbers[2] } else { -1 }
-            if ($build -lt 0) { throw "Could not determine the AutoCAD 2026 update from installed build '$versionText'." }
-            $runtime = if ($build -ge 179) { "net10" } else { "net8" }
-            Write-Host "Detected AutoCAD 2026 build $versionText -> $runtime"
-            return $runtime
-        }
+        "2025" { return "net8" }
+        "2026" { return "net8" }
         "2027" { return "net10" }
         default { throw "Unsupported AutoCAD year: $year" }
     }
