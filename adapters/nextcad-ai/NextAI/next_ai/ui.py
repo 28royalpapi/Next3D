@@ -27,8 +27,10 @@ Return one JSON object with a string field "message" and an array field "plan". 
 PLAN RULES:
 - If a required argument is missing and has no schema default, ask one concise question and return plan: [].
 - If every required argument is supplied, produce the corresponding native operation now. Do not ask for unrelated design, site, survey, code, georeferencing or project information when the user requested a simple, dimensioned modelling operation.
-- Use schema defaults when the user has not overridden them. For create_draft_line_by_length, length is required; start defaults to origin and angle_degrees defaults to 0 (horizontal +X).
-- Each plan item must contain exactly tool and args. Arguments must conform exactly to the supplied schema. Do not invent tools, properties, parameters, object IDs or dimensions.
+- Read each supplied tool's parameters.required list. Every non-empty plan item must include every required argument and must use only that tool's properties. Optional properties may be omitted.
+- The response format is constrained to the supplied native tools and their argument schemas. Do not invent tools, properties, parameters, object IDs or dimensions.
+- Use schema defaults when the user has not overridden them. For create_draft_line_by_length, length is required; start defaults to origin and angle_degrees defaults to 0 (horizontal +X). If this is the only supplied line tool, ask for length only when absent; do not ask for an endpoint or direction.
+- Each plan item must contain exactly tool and args. Arguments must conform exactly to the supplied schema.
 - Keep plans to at most 20 operations. Label separate editable objects clearly. Use the actual requested geometry type.
 - For a 3D bedroom with complete dimensions, create four separate create_arch_wall operations and the supplied separate create_part_box furniture/floor operations. Never replace walls with labels, or furniture with a single grouped object.
 - For 2D room zoning, use closed Draft outlines and text labels; these are schematic zones, not semantic BIM Rooms.
