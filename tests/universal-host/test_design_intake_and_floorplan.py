@@ -21,7 +21,13 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(q["field"], "building_form")
         brief = merge_confirmed_answers(brief, {"building_form": "bungalow"})
         self.assertEqual(next_required_question(brief)["field"], "storeys")
-        brief = merge_confirmed_answers(brief, {"storeys": 1, "room_program": [{"name": "bedroom", "count": 3}]})
+        brief = merge_confirmed_answers(brief, {"storeys": 1})
+        self.assertEqual(next_required_question(brief)["field"], "residential_unit_count")
+        brief = merge_confirmed_answers(brief, {"residential_unit_count": 1})
+        self.assertEqual(next_required_question(brief)["field"], "residential_unit_mix")
+        brief = merge_confirmed_answers(brief, {"residential_unit_mix": [{
+            "quantity": 1, "bedrooms": 3, "bathrooms": 2, "separate_toilets": 1,
+        }]})
         self.assertEqual(next_required_question(brief)["field"], "scale_mode")
 
     def test_scaled_plan_needs_actual_site_dimensions(self):
@@ -29,12 +35,17 @@ class DesignIntakeTests(unittest.TestCase):
             "building_type": "residential",
             "building_form": "bungalow",
             "storeys": 1,
-            "room_program": [{"name": "bedroom", "count": 3}],
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 3, "bathrooms": 2, "separate_toilets": 1,
+            }],
             "scale_mode": "scaled",
         }
+        self.assertEqual(next_required_question(brief)["field"], "plot_dimensions_mm")
+        brief["plot_dimensions_mm"] = {"width_mm": 18000, "depth_mm": 30000}
         self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
-        brief["site_dimensions_mm"] = {"width_mm": 18000, "depth_mm": 30000}
-        self.assertIsNone(next_required_question(brief))
+        brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
+        self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_answers_survive_later_turns(self):
         original = {"building_type": "residential", "storeys": 1}
