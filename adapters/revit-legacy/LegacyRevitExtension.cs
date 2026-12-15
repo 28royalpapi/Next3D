@@ -68,6 +68,11 @@ namespace NextAI.Revit.Legacy
             _page = null;
             return Result.Succeeded;
         }
+
+        internal static void Report(string message)
+        {
+            if (_page != null) _page.Report(message);
+        }
     }
 
     internal sealed class LegacyPaneProvider : IDockablePaneProvider
@@ -348,7 +353,6 @@ namespace NextAI.Revit.Legacy
                     Parameter width = wall.get_Parameter(BuiltInParameter.WALL_ATTR_WIDTH_PARAM);
                     if (width != null && !width.IsReadOnly) width.Set(thicknessMm * toFeet);
                     tx.Commit();
-                    LegacyRevitPage page = null;
                     // The registered page reports through the static application instance.
                     NextAILegacyApplication.Report("Native Revit wall created. Element ID: " + wall.Id.IntegerValue + ". Save the project to persist it.");
                 }
