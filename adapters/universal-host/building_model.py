@@ -17,7 +17,7 @@ MAX_LEVELS = 100
 MAX_BUILDING_EDGE_MM = 100_000.0
 STAIR_SHAPES = {"straight", "l", "u", "spiral"}
 ROOF_TYPES = {"flat", "gable", "hip", "shed", "mansard", "other"}
-SERVICE_TYPES = {"architectural", "structural", "electrical", "mechanical", "plumbing"}
+SERVICE_TYPES = {"architectural", "electrical", "mechanical", "plumbing"}
 
 
 class BuildingModelError(ValueError):
@@ -209,7 +209,7 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
     jurisdiction = engineering.get("jurisdiction")
     if services - {"architectural"}:
         if not isinstance(jurisdiction, Mapping):
-            raise BuildingModelError("Structural/MEP outputs require a declared code jurisdiction.")
+            raise BuildingModelError("MEP outputs require a declared code jurisdiction.")
         if not str(jurisdiction.get("country", "")).strip() or not str(jurisdiction.get("code", "")).strip():
             raise BuildingModelError("Engineering jurisdiction needs both country and governing code/standard.")
 
@@ -221,6 +221,7 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
         "vertical_circulation": routes,
         "roof": {"type": roof_type, "height_mm": roof_height},
         "engineering": {
+            "scope": "architectural_cad_bim_and_mep_only",
             "services_requested": sorted(services),
             "jurisdiction": dict(jurisdiction) if isinstance(jurisdiction, Mapping) else None,
         },
