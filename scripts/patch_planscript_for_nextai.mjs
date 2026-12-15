@@ -158,7 +158,7 @@ replaceOnce(
       // Try preferred adjacency first, then attached owner, circulation, and
       // finally any connected room. A preference must not fragment the graph.
       const targetGroups = [
-        declaredTargets, ownerTargets, circulationTargets, placedRooms
+        declaredTargets, ownerTargets, circulationTargets
       ].filter(group => group.length > 0);
       const findConnected = (pool: Candidate[]) => {
         for (const targetGroup of targetGroups) {
