@@ -14,19 +14,36 @@ AUTOCAD_SERIES = {
     "2022": "R24.1", "2023": "R24.2", "2024": "R24.3", "2025": "R25.0",
     "2026": "R25.1", "2027": "R26.0",
 }
-AUTOCAD_RUNTIMES = {str(year): {"net48"} for year in range(2021, 2025)}
-AUTOCAD_RUNTIMES.update({
+AUTOCAD_RUNTIMES = {
+    "2014": {"net40"},
+    "2015": {"net45"},
+    "2016": {"net45"},
+    "2017": {"net46"},
+    "2018": {"net46"},
+    "2019": {"net47"},
+    "2020": {"net47"},
+    **{str(year): {"net48"} for year in range(2021, 2025)},
     "2025": {"net8", "net10"},
     "2026": {"net8", "net10"},
     "2027": {"net10"},
-})
-REVIT_RUNTIMES = {str(year): {"net48"} for year in range(2021, 2025)}
-REVIT_RUNTIMES.update({
+}
+REVIT_RUNTIMES = {
+    "2014": {"net40"},
+    "2015": {"net45"},
+    "2016": {"net45"},
+    "2017": {"net452"},
+    "2018": {"net452"},
+    "2019": {"net47"},
+    "2020": {"net472"},
+    **{str(year): {"net48"} for year in range(2021, 2025)},
     "2025": {"net8", "net10"},
     "2026": {"net8", "net10"},
     "2027": {"net10"},
-})
-ALL_RUNTIMES = {"net48", "net8", "net10"}
+}
+ALL_RUNTIMES = {
+    "net40", "net45", "net46", "net47", "net452", "net472",
+    "net48", "net8", "net10",
+}
 APP_BUNDLE_PRODUCT = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A101}"
 APP_BUNDLE_UPGRADE = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A102}"
 REVIT_ADDIN_ID = "84E64F74-0D20-4F48-9316-9A6DB6B9C2D1"
