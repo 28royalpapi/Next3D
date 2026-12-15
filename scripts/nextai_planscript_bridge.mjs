@@ -25,16 +25,15 @@ function overlaps(a, b) {
 function applyProfile(source, profile) {
   const intent = structuredClone(source);
   const bands = ["private", "center", "public"];
-  const bandWidth = (intent.footprint.max[0] - intent.footprint.min[0]) / 3;
-  intent.bands = bands.map(id => ({ id, targetWidth: bandWidth }));
+  if (!Array.isArray(intent.bands) || intent.bands.length !== 3)
+    throw new Error("The architectural intent must supply private, centre and public layout bands.");
+  const baseBandWidths = Object.fromEntries(intent.bands.map(band => [band.id, Number(band.targetWidth)]));
+  intent.bands = bands.map(id => ({ id, targetWidth: baseBandWidths[id] }));
   const bandMap = profile === "mirrored"
     ? { private: "public", public: "private", center: "center" }
     : { private: "private", public: "public", center: "center" };
-  intent.depths = [
-    { id: "front", targetDepth: (intent.footprint.max[1] - intent.footprint.min[1]) / 3 },
-    { id: "middle", targetDepth: (intent.footprint.max[1] - intent.footprint.min[1]) / 3 },
-    { id: "rear", targetDepth: (intent.footprint.max[1] - intent.footprint.min[1]) / 3 },
-  ];
+  if (!Array.isArray(intent.depths) || intent.depths.length !== 3)
+    throw new Error("The architectural intent must supply front, middle and rear depth zones.");
   for (const room of intent.rooms) {
     if (room.type === "bedroom" || room.type === "bath" || room.type === "ensuite" || room.type === "closet") {
       room.preferredBands = [bandMap.private];
@@ -168,7 +167,14 @@ try {
         alternatives.push(item);
       }
     } catch (error) {
-      failures.push({ profile, error: error instanceof Error ? error.message : String(error) });
+      failures.push({
+        profile,
+        error: error instanceof Error ? error.message : String(error),
+        solver_success: solved.success,
+        unplaced: solved.state?.unplaced ?? [],
+        placement_failures: solved.state?.failureReasons ?? [],
+        warnings: solved.warnings ?? [],
+      });
     }
   }
   if (alternatives.length === 0)
