@@ -17,6 +17,9 @@ concurrency:
 
 jobs:
   publish-model:
+    # Push-triggered promotion is held until the freshly built Windows package and native gates are verified.
+    # Manual dispatch remains available once artifact run IDs are updated to the accepted build.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
