@@ -1,0 +1,71 @@
+name: NextAI BIMCraft headless native command acceptance
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/nextai-bimcraft-cli-acceptance.yml"
+      - "scripts/run_nextbim_ai_acceptance.py"
+      - "scripts/apply-nextbim-assistant-workspace.py"
+      - "scripts/fix-nextbim-local-provider-type.py"
+      - "scripts/install-nextbim-ai-knowledge.py"
+      - "patches/nextbim.patch"
+      - "patches/nextbim-branding.patch"
+      - "patches/nextbim-local-provider.patch.gz"
+      - "training/nextai/schema_validation.py"
+      - "adapters/bimcraft/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-bimcraft-headless-acceptance
+  cancel-in-progress: true
+
+jobs:
+  bimcraft-cli-native-acceptance:
+    name: BIMCraft native command + save/reopen (headless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Next3D source
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install Python for patching and acceptance receipts
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install stable Rust toolchain
+        shell: bash
+        run: |
+          rustup update stable
+          rustup default stable
+
+      - name: Prepare the pinned BIMCraft native source and NextAI Assistant integration
+        shell: bash
+        run: bash scripts/apply-source-patches.sh --only nextbim
+
+      - name: Build only the native BIMCraft project CLI (no desktop application)
+        working-directory: upstream/BIMCraft
+        shell: bash
+        run: cargo build --release -p bimcraft-cli
+
+      - name: Execute native wall/floor commands and verify saved project state after reopen
+        working-directory: upstream/BIMCraft
+        shell: bash
+        run: |
+          python ../../scripts/run_nextbim_ai_acceptance.py             --cli target/release/bimcraft-cli             --output-dir ../../artifacts/nextai-bimcraft-native-acceptance             --split test             --scenario-id nextai-four-host-release
+
+      - name: Upload BIMCraft native acceptance receipt and saved projects
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-BIMCraft-Native-CLI-Acceptance
+          path: artifacts/nextai-bimcraft-native-acceptance/
+          if-no-files-found: error
+          retention-days: 30
