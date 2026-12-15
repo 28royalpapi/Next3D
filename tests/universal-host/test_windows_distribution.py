@@ -172,9 +172,16 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_autodesk_panel_uses_schema_constrained_floor_plan_response(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('type = "json_schema"', source)
-        self.assertIn('message = new { type = "string" }', source)
+        self.assertIn('message = new { type = "string", minLength = 1 }', source)
         self.assertIn('brief_updates = new { type = "object" }', source)
         self.assertIn('floor_plan = new', source)
+        self.assertIn('var rectSchema = new', source)
+        self.assertIn('var roomSchema = new', source)
+        self.assertIn('minItems = 1', source)
+        self.assertIn('maxItems = 40', source)
+        self.assertIn('wall_height_mm', source)
+        self.assertIn('wall_thickness_mm', source)
+        self.assertIn('Never return an empty floor_plan.rooms array', source)
         self.assertIn('additionalProperties = false', source)
 
     def test_freecad_model_provider_uses_bounded_typed_plan_schema(self):
