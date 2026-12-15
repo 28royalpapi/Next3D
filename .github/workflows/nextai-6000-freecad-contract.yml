@@ -49,6 +49,7 @@ jobs:
               "scripts/package_nextai_runtime.py",
               "scripts/install_nextai_runtime.py",
               "scripts/run_nextcad_ai_bedroom_acceptance.py",
+              "scripts/run_nextcad_ai_operation_acceptance.py",
               "apps/Next3DLauncher/nextai_runtime.py",
               "adapters/nextcad-ai/NextAI/next_ai/provider.py",
               "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py",
@@ -56,6 +57,7 @@ jobs:
               "adapters/nextcad-ai/NextAI/next_ai/ui.py",
               "adapters/nextcad-ai/NextAI/next_ai/response_parser.py",
               "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro",
+              "training/nextai/nextcad_native_operation_acceptance.FCMacro",
           ]
           for item in paths:
               source = Path(item).read_text(encoding="utf-8")
