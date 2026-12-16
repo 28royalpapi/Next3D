@@ -388,7 +388,7 @@ public static class MEPDrawingBuilder
             "plumbing" => kind is "soil_stack" or "wc" ? "P-SOIL" :
                 kind is "waste_stack" or "floor_drain" ? "P-WASTE" :
                 kind == "vent_stack" ? "P-VENT" :
-                kind == "hot_water_point" or "water_heater" ? "P-HOT-WATER" :
+                kind is "hot_water_point" or "water_heater" ? "P-HOT-WATER" :
                 kind is "cold_water_point" or "water_tank" or "pump" ? "P-COLD-WATER" : "P-FIXTURES",
             _ => throw new ArgumentException("Unsupported MEP discipline.")
         };
