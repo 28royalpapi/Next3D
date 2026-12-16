@@ -775,6 +775,31 @@ def _create_step(doc, tool, args):
             ),
         }
 
+    if tool == "queue_multistorey_mep_sheets":
+        from host_handoff import publish_approved_multistorey_mep
+        result = publish_approved_multistorey_mep(
+            "freecad",
+            args.get("building_spec"),
+            args.get("requested_services"),
+            args.get("briefs_by_level"),
+            args.get("architectural_approvals_by_level"),
+        )
+        return {
+            "queued": True,
+            "operation": "create_multistorey_mep_sheets",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "level_count": result["level_count"],
+            "sheet_count": result["sheet_count"],
+            "message": (
+                "The separately approved MEP package was generated from the approved per-storey architectural plans "
+                "and queued for the active FreeCAD workbench. The workbench must verify that native architecture "
+                "for every requested storey exists, then create separate Electrical, Mechanical and Plumbing sheets. "
+                "Wait for its native execution receipt before claiming these sheets were created."
+            ),
+        }
+
     if tool == "create_model_schedule":
         return _create_model_schedule(doc, args)
 
