@@ -84,6 +84,43 @@ jobs:
       - name: Build AutoCAD 2027 .NET 10 API
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
 
+  autocad-2014-api-build:
+    name: AutoCAD 2014 ObjectARX SDK API compile
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Download and extract the official Autodesk ObjectARX 2014 SDK
+        id: sdk
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archive = Join-Path $env:RUNNER_TEMP "Autodesk_ObjectARX_2014.sfx.exe"
+          $destination = Join-Path $env:RUNNER_TEMP "ObjectARX2014"
+          $uri = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"
+          Invoke-WebRequest -Uri $uri -OutFile $archive
+          if ((Get-Item $archive).Length -lt 50000000) { throw "The Autodesk ObjectARX 2014 SDK download is unexpectedly small." }
+          choco install 7zip -y --no-progress
+          $sevenZip = Join-Path $env:ProgramFiles "7-Zip/7z.exe"
+          if (-not (Test-Path $sevenZip)) { throw "7-Zip extraction utility was not installed." }
+          & $sevenZip x $archive "-o$destination" -y
+          if ($LASTEXITCODE -ne 0) { throw "ObjectARX 2014 SDK extraction failed." }
+          $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse | Where-Object { $_.FullName -match "inc-x64" } | Select-Object -First 1
+          if ($null -eq $core) { $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse | Select-Object -First 1 }
+          if ($null -eq $core) { throw "AcCoreMgd.dll was not found in the extracted ObjectARX 2014 SDK." }
+          $sdk = $core.Directory.FullName
+          foreach ($dll in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) { if (-not (Test-Path (Join-Path $sdk $dll))) { throw "Missing ObjectARX 2014 reference: $dll" } }
+          "SDK_DIR=$sdk" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "AUTOCAD_2014_OBJECTARX_SDK=VERIFIED"
+      - name: Compile NextAI against the AutoCAD 2014 .NET API
+        shell: pwsh
+        run: |
+          dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net40 -p:InstallDir="${{ steps.sdk.outputs.SDK_DIR }}" -p:NextAIUseNuGetHostSdk=false
+          if ($LASTEXITCODE -ne 0) { throw "AutoCAD 2014 .NET API compile failed." }
+          Write-Host "NEXTAI_AUTOCAD_2014_API_COMPILE=PASS"
+
   revit-api-build:
     name: Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile
     runs-on: windows-latest
