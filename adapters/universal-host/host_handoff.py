@@ -143,6 +143,38 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
                         x + width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
                         y + depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
                     raise HandoffError("The stairwell opening must fit within both connected floor plates.")
+            from staircase_design import generate_staircase_options, StaircaseDesignError
+            floor_height = (
+                stack["levels"][index + 1]["finished_floor_elevation_mm"]
+                - stack["levels"][index]["finished_floor_elevation_mm"]
+            )
+            try:
+                stair_options = generate_staircase_options(
+                    floor_height,
+                    clear_width_mm=float(stair["clear_width_mm"]),
+                    tread_depth_mm=float(stair["tread_depth_mm"]),
+                    landing_depth_mm=float(stair["landing_depth_mm"]),
+                    dog_leg_newel_gap_mm=float(stair.get("dog_leg_newel_gap_mm", 150)),
+                    half_turn_open_well_mm=float(stair.get("half_turn_open_well_mm", 600)),
+                    include_types=[str(stair["type"]).casefold()],
+                )["options"]
+            except (StaircaseDesignError, TypeError, ValueError) as exc:
+                raise HandoffError("Staircase geometry preflight failed: " + str(exc)) from exc
+            if not stair_options:
+                raise HandoffError("No viable native staircase geometry was returned.")
+            footprint = stair_options[0]["footprint_mm"]
+            if width + 1e-6 < footprint["width_mm"] or depth + 1e-6 < footprint["depth_mm"]:
+                raise HandoffError(
+                    "The confirmed stairwell rectangle is smaller than the calculated native staircase footprint."
+                )
+            for void in stack["voids"]:
+                if void["upper_level_id"] == upper_id:
+                    vr = void["rect"]
+                    ox = min(x + width, vr["x_mm"] + vr["width_mm"]) - max(x, vr["x_mm"])
+                    oy = min(y + depth, vr["y_mm"] + vr["depth_mm"]) - max(y, vr["y_mm"])
+                    if ox > 1e-6 and oy > 1e-6:
+                        raise HandoffError("A staircase opening overlaps an open-to-below void.")
+
     except (BuildingLevelError, FloorPlanError, KeyError, TypeError, ValueError) as exc:
         raise HandoffError("Multi-storey building validation failed: " + str(exc)) from exc
 
