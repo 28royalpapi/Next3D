@@ -1,0 +1,92 @@
+name: NextAI FreeCAD 26.3 native multi-storey acceptance
+
+on:
+  push:
+    branches: [nextai-building-intelligence-hardening]
+    paths:
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/universal-host/building_level_stack.py"
+      - "adapters/universal-host/staircase_design.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - ".github/workflows/nextai-freecad-multistorey-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-freecad-multistorey-acceptance
+  cancel-in-progress: true
+
+jobs:
+  freecad-multistorey:
+    name: FreeCAD 26.3 two-storey native build + FCStd save/reopen
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download official FreeCAD 26.3 Windows portable release
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          $url = "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-x86_64.7z"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "097f7bb05e43770583599ed9f079ae3a70649be23a776fa7c426cb33c3413a5a"
+          if ($actual -ne $expected) { throw "FreeCAD archive SHA-256 mismatch: $actual" }
+          Write-Host "FREECAD_26_3_PORTABLE_SHA256=PASS"
+
+      - name: Extract verified FreeCAD portable distribution
+        shell: pwsh
+        run: |
+          $sevenZip = @(
+            "${env:ProgramFiles}\7-Zip\7z.exe",
+            "${env:ProgramFiles(x86)}\7-Zip\7z.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$sevenZip) {
+            choco install 7zip --yes --no-progress
+            $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+          }
+          if (!(Test-Path $sevenZip)) { throw "7-Zip is not available." }
+          $target = Join-Path $env:RUNNER_TEMP "FreeCAD-26.3"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          & $sevenZip x (Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z") "-o$target" -y
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD extraction failed." }
+          $cmd = Get-ChildItem -Path $target -Filter "FreeCADCmd.exe" -File -Recurse |
+            Select-Object -First 1
+          if (!$cmd) { throw "FreeCADCmd.exe is missing." }
+          "NEXTAI_FREECAD_CMD=$($cmd.FullName)" >> $env:GITHUB_ENV
+          "NEXTAI_FREECAD_BIN=$(Split-Path -Parent $cmd.FullName)" >> $env:GITHUB_ENV
+
+      - name: Build two independent native storeys, setbacks, slab voids and dog-leg stairs
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-multistorey"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MULTI_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MULTI_PROJECT = Join-Path $reportDir "nextai-multistorey-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_multistorey.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCADCmd failed with exit code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_REPORT)) {
+            throw "The native multi-storey acceptance receipt was not written."
+          }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") {
+            throw "Native multi-storey acceptance failed: $($receipt.errors -join '; ')"
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_PROJECT)) {
+            throw "The native multi-storey FCStd project was not saved."
+          }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_ACCEPTANCE=PASS"
+
+      - name: Upload native multi-storey FCStd project and receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-freecad-26.3-native-multistorey-acceptance
+          path: artifacts/nextai-freecad-multistorey/
+          if-no-files-found: warn
+          retention-days: 30
