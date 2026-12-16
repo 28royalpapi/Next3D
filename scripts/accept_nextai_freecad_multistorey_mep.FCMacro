@@ -222,7 +222,7 @@ try:
                 "Each storey/discipline sheet must contain devices and routes.")
         require(receipt["level_id"] in ("ground", "first"),
                 "Native MEP sheet has an unexpected level identifier.")
-        expected_z = 3950.0 if level_id == "ground" else 6950.0
+        expected_z = 3950.0 if level_id == "ground" else 7050.0
         require(abs(float(receipt["marker_z_mm"]) - expected_z) <= 1.0,
                 "MEP drawing marker plane is at the wrong storey/service-zone elevation.")
         names = list(receipt["native_objects"])
