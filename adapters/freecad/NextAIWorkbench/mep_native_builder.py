@@ -252,3 +252,106 @@ def build_native_mep_schematic(
         "construction_approved": False,
         "save_reopen": "not_performed",
     }
+
+
+
+def build_native_multistorey_mep_sheets(
+    mep_package: Mapping[str, Any],
+    *,
+    user_approved: bool,
+    label_height_mm: float = 140.0,
+) -> dict[str, Any]:
+    """Create native FreeCAD MEP sheets for every (storey, discipline) pair.
+
+    Each sheet is grouped independently and placed at its coordinated storey
+    elevation and floor-plate offset. If a later sheet fails, earlier sheets
+    are removed as a compensating rollback.
+    """
+    if user_approved is not True:
+        raise PermissionError("The complete multi-storey MEP package must be approved before native FreeCAD writes.")
+    if mep_package.get("drawing_type") != "multi_storey_mep_sheet_package":
+        raise NativeMEPError("The input is not a NextAI multi-storey MEP sheet package.")
+    if mep_package.get("approval_required_before_native_host_write") is not True:
+        raise NativeMEPError("The multi-storey MEP package must preserve its native-write approval gate.")
+    if mep_package.get("construction_approved") is not False or mep_package.get("engineering_compliance_certified") is not False:
+        raise NativeMEPError("A proposed MEP schematic must not claim construction or code approval.")
+    sheets = mep_package.get("sheets")
+    if not isinstance(sheets, list) or not sheets:
+        raise NativeMEPError("The multi-storey MEP package contains no discipline sheets.")
+    App, _Draft, _Part = _freecad_modules()
+    doc = App.ActiveDocument or App.newDocument("NextAI_MultiStorey_MEP")
+    created_names: list[str] = []
+    receipts: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    try:
+        for sheet in sheets:
+            if not isinstance(sheet, Mapping):
+                raise NativeMEPError("Each multi-storey MEP sheet must be an object.")
+            sheet_id = str(sheet.get("sheet_id", "")).strip()
+            level_id = str(sheet.get("level_id", "")).strip()
+            level_name = str(sheet.get("level_name", "")).strip()
+            service = str(sheet.get("discipline", "")).casefold()
+            if not sheet_id or sheet_id in seen:
+                raise NativeMEPError("Multi-storey MEP sheet IDs must be unique and non-empty.")
+            seen.add(sheet_id)
+            if not level_id or not level_name or service not in {"electrical", "mechanical", "plumbing"}:
+                raise NativeMEPError("Each native MEP sheet requires a level and supported discipline.")
+            plan = sheet.get("architectural_plan")
+            drawing = sheet.get("drawing")
+            plate = sheet.get("floor_plate")
+            if not isinstance(plan, Mapping) or not isinstance(drawing, Mapping) or not isinstance(plate, Mapping):
+                raise NativeMEPError("Each MEP sheet requires its own architectural plan, drawing and floor plate.")
+            if drawing.get("services") != [service]:
+                raise NativeMEPError("Each multi-storey MEP sheet must contain exactly its labelled discipline.")
+            clear_height = float(sheet.get("clear_ceiling_height_mm", plan.get("wall_height_mm", 0)))
+            service_zone = float(sheet.get("ceiling_service_zone_mm", 0))
+            slab = float(sheet.get("slab_thickness_mm", 0))
+            floor_to_floor = float(sheet.get("floor_to_floor_height_mm", 0))
+            elevation = float(sheet.get("finished_floor_elevation_mm", 0))
+            if not all(math.isfinite(value) and value >= 0 for value in (clear_height, service_zone, slab, floor_to_floor, elevation)):
+                raise NativeMEPError("MEP floor heights, service zones and elevations must be finite non-negative millimetres.")
+            marker_z = elevation + clear_height + (service_zone / 2.0 if service_zone > 0 else -50.0)
+            if floor_to_floor > 0 and marker_z + slab > elevation + floor_to_floor + 1e-6:
+                raise NativeMEPError("The proposed MEP marker plane exceeds the available floor-to-floor height.")
+            before = {obj.Name for obj in doc.Objects}
+            receipt = build_native_mep_schematic(
+                plan, drawing, user_approved=True, label_height_mm=label_height_mm,
+                level_id=level_id, level_name=level_name,
+                finished_floor_elevation_mm=elevation,
+                world_offset_x_mm=float(plate.get("x_mm", 0)),
+                world_offset_y_mm=float(plate.get("y_mm", 0)),
+                marker_z_mm=marker_z,
+            )
+            new_names = [obj.Name for obj in doc.Objects if obj.Name not in before]
+            created_names.extend(new_names)
+            receipt["sheet_id"] = sheet_id
+            receipt["discipline"] = service
+            receipts.append(receipt)
+        doc.recompute()
+    except Exception:
+        if created_names:
+            doc.openTransaction("NextAI: rollback incomplete multi-storey MEP package")
+            try:
+                for name in reversed(created_names):
+                    if doc.getObject(name) is not None:
+                        doc.removeObject(name)
+                doc.recompute()
+                doc.commitTransaction()
+            except Exception:
+                doc.abortTransaction()
+                raise
+        raise
+    level_ids = {str(sheet.get("level_id", "")) for sheet in sheets}
+    return {
+        "status": "succeeded",
+        "host": "freecad",
+        "document": doc.Name,
+        "drawing_type": "native_editable_multi_storey_mep",
+        "level_count": len(level_ids),
+        "sheet_count": len(receipts),
+        "native_object_count": len(created_names),
+        "sheets": receipts,
+        "engineering_validation": "not_performed",
+        "construction_approved": False,
+        "save_reopen": "not_performed",
+    }
