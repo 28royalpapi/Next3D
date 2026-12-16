@@ -205,15 +205,26 @@ replaceOnce(
         return [] as Candidate[];
       };
       let connectedCandidates = findConnected(candidates);
-      // Retry all footprint cells if preferred zones do not provide an
-      // accessible placement. All geometry and overlap checks remain active.
-      // Prefer candidates that create a valid door connection. If no
-      // connected candidate is available at this stage, retain geometrically
-      // valid placements and let the complete opening/access pass judge the
-      // variant. A variant is accepted only after validateReachability passes.
+      let placementPool = candidates;
+
+      // Preferred zones can contain geometrically valid but unreachable
+      // positions. Actually regenerate the room candidates across the entire
+      // footprint before falling back to any disconnected placement.
+      if (connectedCandidates.length === 0 && preferredCells.length < validCells.length) {
+        const expanded = generateAndScoreCandidates(
+          room, validCells, frame, placedRooms, intent, attachedRooms
+        );
+        placementPool = expanded.candidates.slice(0, maxCandidatesPerRoom);
+        connectedCandidates = findConnected(placementPool);
+      }
+
+      // Every connected candidate still passes the same room geometry,
+      // exterior, adjacency and door-width checks. If none exists anywhere,
+      // retain a geometrically valid candidate so the final graph validator
+      // can reject this variant and let the next deterministic variant try.
       const placementCandidates = connectedCandidates.length > 0
         ? connectedCandidates
-        : (candidates.length > 0 ? candidates : result.candidates);
+        : (placementPool.length > 0 ? placementPool : result.candidates);
       if (placementCandidates.length === 0) {
         const failure = analyzeFailure(room, result.rejectionSummary, preferredCells, validCells, placedRooms);
         failureReasons.push(failure);
