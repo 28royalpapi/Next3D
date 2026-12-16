@@ -1,4 +1,4 @@
-name: NextAI Kaggle resume from preserved step 2300
+name: NextAI Kaggle resume from preserved step 6000
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Recover and verify the saved step-2300 checkpoint
+      - name: Recover and verify the saved step-6000 checkpoint
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
@@ -44,9 +44,9 @@ jobs:
           from pathlib import Path
 
           root = Path("kaggle-priority-output")
-          checkpoints = list(root.rglob("checkpoint-2300"))
+          checkpoints = list(root.rglob("checkpoint-6000"))
           if len(checkpoints) != 1:
-              raise SystemExit(f"EXPECTED_ONE_CHECKPOINT_2300: found={checkpoints}")
+              raise SystemExit(f"EXPECTED_ONE_CHECKPOINT_6000: found={checkpoints}")
           checkpoint = checkpoints[0]
           output_root = checkpoint.parent.parent
           config = output_root / "training_config.json"
@@ -54,7 +54,7 @@ jobs:
           if not config.is_file() or not state_path.is_file():
               raise SystemExit("RESUME_METADATA_MISSING: training_config.json or trainer_state.json")
           state = json.loads(state_path.read_text(encoding="utf-8"))
-          if int(state.get("global_step", 0)) != 2300:
+          if int(state.get("global_step", 0)) != 6000:
               raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
           for filename in ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth"):
               if not (checkpoint / filename).is_file():
@@ -62,19 +62,19 @@ jobs:
           config_data = json.loads(config.read_text(encoding="utf-8"))
           target = Path("kaggle-resume-dataset")
           shutil.copy2(config, target / "training_config.json")
-          archive_path = target / "nextai-resume-checkpoint-2300.tar.gz"
+          archive_path = target / "nextai-resume-checkpoint-6000.tar.gz"
           with tarfile.open(archive_path, "w:gz", compresslevel=3) as archive:
-              archive.add(checkpoint, arcname="checkpoint-2300")
+              archive.add(checkpoint, arcname="checkpoint-6000")
           metadata = {
-              "title": "NextAI Qwen Priority Resume 2300",
-              "id": "habeeblateef/nextai-qwen-priority-resume-2300-20261214",
-              "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 2300. Not intended for public redistribution.",
+              "title": "NextAI Qwen Priority Resume 6000",
+              "id": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 6000. Not intended for public redistribution.",
               "licenses": [{"name": "other"}]
           }
           (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
           print("NEXTAI_RESUME_CHECKPOINT_VERIFIED=PASS")
-          print("NEXTAI_RESUME_GLOBAL_STEP=2300")
+          print("NEXTAI_RESUME_GLOBAL_STEP=6000")
           print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
           print("NEXTAI_RESUME_ARCHIVE_BYTES=" + str(archive_path.stat().st_size))
           print("NEXTAI_RESUME_ARCHIVE_SHA256=" + digest)
@@ -84,10 +84,10 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
           if kaggle datasets status "$DATASET" >/dev/null 2>&1; then
             echo "RESUME_DATASET_ALREADY_EXISTS=$DATASET"
-            kaggle datasets version -p kaggle-resume-dataset -m "Refresh NextAI step-2300 resumable checkpoint" --dir-mode skip
+            kaggle datasets version -p kaggle-resume-dataset -m "Refresh NextAI step-6000 resumable checkpoint" --dir-mode skip
           else
             kaggle datasets create -p kaggle-resume-dataset --dir-mode skip
           fi
@@ -112,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
           python - <<'PY'
           import json
           from pathlib import Path
@@ -129,7 +129,7 @@ jobs:
               "machine_shape": "NvidiaTeslaT4",
               "dataset_sources": [
                   "habeeblateef/nextai-audited-training-corpus",
-                  "habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+                  "habeeblateef/nextai-qwen-priority-resume-6000-20261216"
               ],
               "competition_sources": [],
               "kernel_sources": [],
@@ -141,9 +141,9 @@ jobs:
           cell = "".join(cell) if isinstance(cell, list) else cell
           compile(cell, "nextai-kaggle-cell-4", "exec")
           assert "--resume-from-checkpoint" in cell
-          assert "MAX_STEPS = 6000" in cell
+          assert "MAX_STEPS = 12000" in cell
           print("NEXTAI_RESUME_NOTEBOOK_SYNTAX=PASS")
-          print("NEXTAI_RESUME_STEP_TARGET=6000")
+          print("NEXTAI_RESUME_STEP_TARGET=12000")
           PY
           echo "===== GPU QUOTA BEFORE RESUME ====="
           kaggle quota
