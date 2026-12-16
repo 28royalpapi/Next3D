@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101411">
+<meta name="description" content="NextAI is an engineering intelligence workspace for architecture, structures, building services and BIM workflows.">
+<title>NextAI — Design with intelligence. Build with clarity.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#101411;--paper:#f4f3ed;--muted:#a4aaa2;--line:rgba(244,243,237,.14);--lime:#d7ff5e;--blue:#7da9ff;--orange:#ff8759;--white:#fff;--serif:"Instrument Serif",Georgia,serif;--sans:"Syne",sans-serif;--mono:"DM Mono",monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--sans);overflow-x:hidden}a{color:inherit;text-decoration:none}button{font:inherit}.wrap{width:min(1240px,calc(100% - 48px));margin:auto}.eyebrow{font:11px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--lime)}.serif{font-family:var(--serif);font-weight:400;letter-spacing:-.035em}.nav{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative;z-index:20}.brand{display:flex;gap:11px;align-items:center;font-size:20px;font-weight:800;letter-spacing:-.07em}.brand-mark{width:29px;height:29px;border:1px solid var(--lime);border-radius:9px;display:grid;place-items:center;color:var(--lime);font-size:17px;transform:rotate(-8deg)}.navlinks{display:flex;gap:32px;color:#c3c8bf;font-size:12px}.navlinks a:hover{color:var(--lime)}.navright{display:flex;align-items:center;gap:12px}.nav-cta,.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:14px 18px;border-radius:5px;background:var(--lime);color:#141811;font-size:12px;font-weight:800;transition:.25s transform,.25s background}.nav-cta:hover,.btn:hover{transform:translateY(-3px);background:#e6ff9d}.btn-ghost{background:transparent;border:1px solid rgba(244,243,237,.3);color:var(--paper)}.btn-ghost:hover{background:rgba(255,255,255,.08)}.menu{display:none;background:none;color:white;border:0;font-size:24px}
+.hero{min-height:740px;display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:34px;padding:74px 0 80px;position:relative}.hero:before{content:"";position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(125,169,255,.13),transparent 68%);right:10%;top:0;pointer-events:none}.hero-copy{position:relative;z-index:2}.hero h1{font-size:clamp(58px,7.2vw,104px);line-height:.91;margin:23px 0 26px;letter-spacing:-.075em;font-weight:600;max-width:650px}.hero h1 em{font-weight:400;color:var(--lime)}.hero-desc{font-size:15px;line-height:1.85;color:#aeb5ab;max-width:480px}.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin:32px 0 42px}.hero-meta{display:flex;gap:24px;flex-wrap:wrap;color:#8e978d;font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase}.hero-meta span:before{content:"";display:inline-block;width:6px;height:6px;background:var(--lime);border-radius:50%;margin:0 9px 1px 0}.hero-visual{position:relative;height:590px;min-width:0;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#26352d 0,#18211c 40%,#111713 78%)}#hero3d{position:absolute;inset:0;width:100%;height:100%;display:block}.visual-top{position:absolute;top:20px;left:22px;right:22px;display:flex;justify-content:space-between;align-items:center;font:10px var(--mono);color:#b6c0b4;letter-spacing:.1em}.live-dot{display:inline-block;width:6px;height:6px;background:var(--lime);border-radius:50%;margin-right:7px;box-shadow:0 0 14px var(--lime)}.visual-bottom{position:absolute;bottom:18px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:end}.visual-bottom strong{font:25px var(--serif);font-weight:400}.visual-bottom small{font:9px var(--mono);color:#9ba79a;letter-spacing:.12em}.float-tag{position:absolute;padding:9px 12px;border:1px solid rgba(255,255,255,.2);border-radius:4px;background:rgba(17,24,19,.72);backdrop-filter:blur(10px);font:9px var(--mono);letter-spacing:.08em;color:#dce5d8}.tag-a{top:24%;left:8%}.tag-b{top:53%;right:7%}.tag-c{bottom:20%;left:12%}
+.ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0;overflow:hidden}.ticker-track{display:flex;gap:48px;white-space:nowrap;animation:marquee 34s linear infinite;width:max-content;color:#929b90;font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase}.ticker-track b{color:var(--lime);font-weight:400}@keyframes marquee{to{transform:translateX(-50%)}}
+.section{padding:128px 0}.section-head{display:flex;justify-content:space-between;align-items:end;gap:40px;margin-bottom:50px}.section-head h2{font-size:clamp(42px,5.4vw,72px);line-height:.98;margin:16px 0 0;max-width:720px;letter-spacing:-.06em}.section-head p{color:#9ea79c;font-size:13px;line-height:1.8;max-width:310px;margin:0 0 5px}.intro-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:80px;align-items:center}.intro-big{font-size:clamp(43px,5.6vw,76px);line-height:.98;max-width:650px}.intro-big em{color:var(--lime)}.intro-copy{color:#a9b0a6;line-height:1.9;font-size:14px;max-width:440px}.intro-copy p{margin:0 0 18px}.rule{height:1px;background:var(--line);margin:36px 0}.mini-stats{display:flex;gap:34px}.mini-stats strong{display:block;font:34px var(--serif);color:var(--paper);font-weight:400}.mini-stats span{font:9px var(--mono);color:#899487;letter-spacing:.1em;text-transform:uppercase}
+.capabilities{background:#e9e9e0;color:var(--ink);padding:120px 0}.capabilities .eyebrow{color:#4f6c17}.capabilities .section-head p{color:#626b5e}.cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.cap-card{background:#f8f8f2;border-radius:7px;overflow:hidden;min-height:420px;display:flex;flex-direction:column;transition:transform .3s}.cap-card:hover{transform:translateY(-7px)}.cap-image{height:220px;overflow:hidden;position:relative;background:#cbd0c4}.cap-image img{width:100%;height:100%;object-fit:cover;transition:transform .7s}.cap-card:hover .cap-image img{transform:scale(1.05)}.cap-num{position:absolute;top:14px;left:14px;background:rgba(16,20,17,.85);color:var(--lime);padding:7px 9px;font:9px var(--mono)}.cap-content{padding:24px 25px 26px;display:flex;flex-direction:column;flex:1}.cap-content h3{font:30px var(--serif);margin:0 0 10px;font-weight:400}.cap-content p{font-size:12px;line-height:1.75;color:#697064;margin:0 0 20px}.cap-link{margin-top:auto;font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#4c651e}
+.model-section{padding:120px 0;background:#121a15}.model-layout{display:grid;grid-template-columns:.75fr 1.25fr;gap:50px;align-items:center}.model-copy h2{font-size:clamp(46px,5.6vw,76px);line-height:.95;margin:17px 0 24px;letter-spacing:-.06em}.model-copy p{color:#a6b0a5;font-size:13px;line-height:1.9;max-width:420px}.layers{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}.layer-btn{border:1px solid rgba(255,255,255,.18);background:transparent;color:#b5beb2;padding:10px 13px;border-radius:3px;font:10px var(--mono);cursor:pointer}.layer-btn.active{background:var(--lime);border-color:var(--lime);color:#182014}.model-frame{height:530px;position:relative;border:1px solid rgba(255,255,255,.13);border-radius:7px;overflow:hidden;background:radial-gradient(ellipse at center,#27352d,#121a15 72%)}#model3d{width:100%;height:100%;display:block}.model-caption{position:absolute;left:20px;right:20px;bottom:17px;display:flex;justify-content:space-between;font:9px var(--mono);letter-spacing:.1em;color:#9eaa9d;text-transform:uppercase;pointer-events:none}.model-note{position:absolute;top:18px;left:20px;font:10px var(--mono);color:var(--lime);letter-spacing:.1em}
+.workflow{padding:125px 0}.workflow-grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.step{padding:28px 24px 34px 0;border-right:1px solid var(--line);min-height:230px}.step:not(:first-child){padding-left:24px}.step:last-child{border:0}.step-no{font:10px var(--mono);color:var(--lime)}.step h3{font:29px var(--serif);font-weight:400;margin:34px 0 12px}.step p{font-size:11px;line-height:1.8;color:#9da69b;max-width:230px}
+.compat{background:#dfe5d8;color:#111812;padding:110px 0}.compat .eyebrow{color:#536a24}.compat .section-head p{color:#5f685b}.compat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.compat-item{min-height:112px;border:1px solid rgba(16,24,18,.16);padding:20px;display:flex;flex-direction:column;justify-content:space-between;transition:.2s;background:rgba(255,255,255,.25)}.compat-item:hover{background:#f7f8ef;transform:translateY(-3px)}.compat-item strong{font-size:18px;letter-spacing:-.04em}.compat-item span{font:9px var(--mono);color:#697363;letter-spacing:.1em;text-transform:uppercase}.compat-foot{font-size:11px;line-height:1.7;color:#5e6759;margin-top:20px;max-width:780px}
+.gallery{padding:125px 0}.gallery-grid{display:grid;grid-template-columns:1.1fr .9fr .9fr;grid-template-rows:240px 240px;gap:12px}.gallery-tile{position:relative;overflow:hidden;border-radius:5px;background:#29332b}.gallery-tile:first-child{grid-row:span 2}.gallery-tile img{width:100%;height:100%;object-fit:cover;opacity:.8;transition:transform .8s,opacity .4s}.gallery-tile:hover img{transform:scale(1.05);opacity:1}.gallery-tile:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.7))}.gallery-label{position:absolute;z-index:2;bottom:17px;left:18px;font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.manifesto{padding:110px 0 130px;background:var(--lime);color:#151b11;text-align:center}.manifesto .eyebrow{color:#4d641b}.manifesto h2{font-size:clamp(52px,8vw,106px);line-height:.9;max-width:1000px;margin:25px auto 30px}.manifesto p{max-width:560px;margin:auto;color:#46552e;font-size:13px;line-height:1.8}
+.download{padding:120px 0}.download-panel{border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:60px;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center;background:radial-gradient(ellipse at 85% 50%,rgba(125,169,255,.15),transparent 48%),#151d17}.download-panel h2{font-size:clamp(44px,5.4vw,70px);line-height:.95;margin:16px 0}.download-panel p{color:#a8b1a6;font-size:13px;line-height:1.8;max-width:530px}.download-status{display:inline-flex;align-items:center;gap:9px;border:1px solid rgba(215,255,94,.35);color:var(--lime);padding:10px 12px;font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase}.download-status:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--lime)}
+.footer{padding:42px 0 30px;border-top:1px solid var(--line)}.footer-top{display:flex;justify-content:space-between;gap:30px;align-items:start}.footer-note{color:#8e998d;font-size:11px;line-height:1.8;max-width:350px;margin-top:18px}.footer-links{display:flex;gap:28px;color:#a8b0a5;font-size:11px}.footer-bottom{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);margin-top:45px;padding-top:22px;color:#778176;font:9px var(--mono);letter-spacing:.08em;text-transform:uppercase}.credit{color:var(--lime)}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .8s ease}.reveal.visible{opacity:1;transform:none}
+@media(max-width:900px){.navlinks{display:none;position:absolute;top:81px;left:0;right:0;background:#111a14;padding:25px;flex-direction:column;gap:22px;border-bottom:1px solid var(--line)}.navlinks.open{display:flex}.menu{display:block}.nav-cta{padding:12px}.hero{grid-template-columns:1fr;padding-top:65px}.hero-visual{height:500px}.intro-grid,.model-layout{grid-template-columns:1fr;gap:38px}.cap-grid{grid-template-columns:repeat(2,1fr)}.workflow-grid{grid-template-columns:repeat(2,1fr)}.step:nth-child(2){border-right:0}.step:nth-child(3){border-top:1px solid var(--line)}.step:nth-child(4){border-top:1px solid var(--line)}.compat-grid{grid-template-columns:repeat(3,1fr)}.gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:220px 220px 220px}.gallery-tile:first-child{grid-row:span 2}.download-panel{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column;gap:20px}}
+@media(max-width:600px){.wrap{width:min(100% - 32px,1240px)}.nav{height:70px}.brand{font-size:18px}.navlinks{top:69px}.hero{padding:55px 0 60px;min-height:auto}.hero h1{font-size:62px}.hero-desc{font-size:13px}.hero-visual{height:410px}.hero-meta{gap:12px;font-size:8px}.section,.workflow,.gallery,.download{padding:82px 0}.intro-grid{gap:24px}.intro-big{font-size:48px}.mini-stats{gap:20px}.mini-stats strong{font-size:29px}.capabilities,.model-section,.compat{padding:82px 0}.cap-grid{grid-template-columns:1fr}.cap-card{min-height:0}.cap-image{height:220px}.section-head h2{font-size:48px}.model-frame{height:390px}.workflow-grid{grid-template-columns:1fr}.step,.step:not(:first-child){padding:23px 0;border-right:0;border-bottom:1px solid var(--line);min-height:0}.step h3{margin:20px 0 8px}.step:last-child{border-bottom:0}.compat-grid{grid-template-columns:repeat(2,1fr)}.compat-item{min-height:92px;padding:15px}.compat-item strong{font-size:15px}.gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:190px 160px 160px}.gallery-tile:first-child{grid-row:span 2}.manifesto{padding:82px 18px}.manifesto h2{font-size:57px}.download-panel{padding:32px 24px}.footer-top,.footer-bottom{flex-direction:column}.footer-links{flex-wrap:wrap;gap:17px}.float-tag{font-size:8px;padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="wrap nav">
+<a class="brand" href="#"><span class="brand-mark">N</span><span>NextAI</span></a>
+<nav class="navlinks" id="navlinks"><a href="#platform">Platform</a><a href="#model">3D workspace</a><a href="#workflow">How it works</a><a href="#compatibility">Integrations</a><a href="#about">About</a></nav>
+<div class="navright"><a class="nav-cta" href="#download">Explore NextAI <span>↗</span></a><button class="menu" id="menu" aria-label="Open navigation">☰</button></div>
+</header>
+<main>
+<section class="wrap hero">
+<div class="hero-copy">
+<div class="eyebrow">Engineering intelligence · Built for the work ahead</div>
+<h1>Make space<br>for <em>better</em><br>building.</h1>
+<p class="hero-desc">One intelligent workspace for the people who imagine, engineer and deliver the built world. Bring architecture, structures and building systems into one clearer way of working.</p>
+<div class="hero-actions"><a class="btn" href="#platform">Discover the platform <span>↗</span></a><a class="btn btn-ghost" href="#model">Explore the 3D model <span>↓</span></a></div>
+<div class="hero-meta"><span>Architecture</span><span>Engineering</span><span>BIM + CAD</span></div>
+</div>
+<div class="hero-visual">
+<canvas id="hero3d" aria-label="Animated three-dimensional architectural building model"></canvas>
+<div class="visual-top"><span><i class="live-dot"></i>LIVE MODEL STUDY</span><span>NX / 001 — RESIDENTIAL</span></div>
+<div class="float-tag tag-a">01 / ARCHITECTURE</div><div class="float-tag tag-b">02 / STRUCTURE</div><div class="float-tag tag-c">03 / BUILDING SYSTEMS</div>
+<div class="visual-bottom"><div><strong class="serif">A building, in context.</strong><br><small>SPATIAL DESIGN STUDY / 2026</small></div><small>INTERACTIVE 3D / 01</small></div>
+</div>
+</section>
+<div class="ticker"><div class="ticker-track"><span>Architecture <b>✳</b></span><span>Structural engineering <b>✳</b></span><span>Mechanical systems <b>✳</b></span><span>Electrical design <b>✳</b></span><span>Plumbing <b>✳</b></span><span>Building information modelling <b>✳</b></span><span>CAD automation <b>✳</b></span><span>Architecture <b>✳</b></span><span>Structural engineering <b>✳</b></span><span>Mechanical systems <b>✳</b></span><span>Electrical design <b>✳</b></span><span>Plumbing <b>✳</b></span><span>Building information modelling <b>✳</b></span><span>CAD automation <b>✳</b></span></div></div>
+<section class="wrap section" id="about">
+<div class="intro-grid reveal">
+<div><div class="eyebrow">A different way to work</div><h2 class="intro-big serif">The building is one system. <em>Design it that way.</em></h2></div>
+<div class="intro-copy"><p>Great buildings are never just drawings. They are a thousand connected decisions: how a room feels, how a structure carries load, how air moves, where water flows and how every discipline meets on site.</p><p>NextAI is being developed to help bring those decisions into a more connected engineering workflow — from the first brief to coordinated, editable project models.</p><div class="rule"></div><div class="mini-stats"><div><strong>01</strong><span>Connected thinking</span></div><div><strong>02</strong><span>Native workflows</span></div><div><strong>03</strong><span>Human control</span></div></div></div>
+</div>
+</section>
+<section class="capabilities" id="platform">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">One workspace. Many disciplines.</div><h2 class="serif">From the first line<br>to the full picture.</h2></div><p>Explore the connected disciplines that shape a project. Each capability is being developed around practical engineering workflows and verifiable outputs.</p></div>
+<div class="cap-grid">
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=85" alt="Contemporary residential architecture with carefully composed interior spaces"><span class="cap-num">01 / SPACE</span></div><div class="cap-content"><h3>Architecture & space</h3><p>Shape room programmes, site layouts and multi-storey concepts around the way people want to live and work.</p><a class="cap-link" href="#model">Explore spatial design ↗</a></div></article>
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1000&q=85" alt="Architectural technical drawings and design plans"><span class="cap-num">02 / STRUCTURE</span></div><div class="cap-content"><h3>Structural engineering</h3><p>Connect building geometry with structural thinking, design checks, quantities and clear engineering documentation.</p><a class="cap-link" href="#workflow">Explore engineering ↗</a></div></article>
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1000&q=85" alt="Construction site with building structure under development"><span class="cap-num">03 / DELIVERY</span></div><div class="cap-content"><h3>Construction intelligence</h3><p>Bring project information, sequencing and buildability into the conversation earlier — before decisions reach site.</p><a class="cap-link" href="#workflow">Explore delivery ↗</a></div></article>
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=85" alt="Modern high-rise buildings viewed from below"><span class="cap-num">04 / BIM</span></div><div class="cap-content"><h3>BIM coordination</h3><p>Think beyond isolated drawings. Coordinate building information, storeys, spaces and model elements as a connected whole.</p><a class="cap-link" href="#model">Explore model thinking ↗</a></div></article>
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1581092921461-eab62e97a780?auto=format&fit=crop&w=1000&q=85" alt="Engineer working with industrial technical equipment"><span class="cap-num">05 / MEP</span></div><div class="cap-content"><h3>Building services</h3><p>Mechanical, electrical and plumbing disciplines belong in the same building conversation — with coordination and validation at the centre.</p><a class="cap-link" href="#model">Explore systems ↗</a></div></article>
+<article class="cap-card reveal"><div class="cap-image"><img loading="lazy" src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85" alt="Thoughtfully designed modern workspace interior"><span class="cap-num">06 / AUTOMATION</span></div><div class="cap-content"><h3>Engineering automation</h3><p>Turn repetitive project tasks into structured workflows while keeping the engineer in control of every important decision.</p><a class="cap-link" href="#download">Meet NextAI ↗</a></div></article>
+</div>
+</div>
+</section>
+<section class="model-section" id="model">
+<div class="wrap model-layout">
+<div class="model-copy reveal"><div class="eyebrow">Look inside the model</div><h2 class="serif">Every layer has a place.</h2><p>Buildings are made of relationships. Explore a live 3D study and switch between architectural massing, structural framing and building-services routes. This is an illustrative web visualisation, not a live NextAI engineering calculation.</p><div class="layers"><button class="layer-btn active" data-layer="all">All layers</button><button class="layer-btn" data-layer="architecture">Architecture</button><button class="layer-btn" data-layer="structure">Structure</button><button class="layer-btn" data-layer="mep">MEP routes</button></div></div>
+<div class="model-frame reveal"><canvas id="model3d" aria-label="Interactive 3D exploded building model"></canvas><div class="model-note">MODEL EXPLORER / CONCEPT 01</div><div class="model-caption"><span>Drag to orbit · Scroll to zoom</span><span>ILLUSTRATIVE GEOMETRY</span></div></div>
+</div>
+</section>
+<section class="workflow" id="workflow">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">A clearer process</div><h2 class="serif">From a good brief<br>to better decisions.</h2></div><p>Engineering work needs more than a prompt. It needs context, constraints, native geometry and evidence that the result is sound.</p></div>
+<div class="workflow-grid reveal">
+<div class="step"><span class="step-no">01 / DEFINE</span><h3>Start with intent.</h3><p>Describe the site, building, spaces, dimensions and the outcome you need.</p></div>
+<div class="step"><span class="step-no">02 / DEVELOP</span><h3>Build the model.</h3><p>Turn the brief into structured design operations and editable project elements.</p></div>
+<div class="step"><span class="step-no">03 / COORDINATE</span><h3>Connect the layers.</h3><p>Bring architecture, structure and building services into a shared project context.</p></div>
+<div class="step"><span class="step-no">04 / VERIFY</span><h3>Check the work.</h3><p>Validate geometry, host behaviour, quantities and saved project files before delivery.</p></div>
+</div>
+</div>
+</section>
+<section class="compat" id="compatibility">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">An open engineering ecosystem</div><h2 class="serif">Your tools. Your workflow.</h2></div><p>NextAI is being developed around the CAD and BIM environments engineers already use. Host-specific compatibility is tested and documented by application version.</p></div>
+<div class="compat-grid reveal">
+<a class="compat-item" href="https://www.autodesk.com/products/autocad/overview" target="_blank" rel="noreferrer"><strong>AutoCAD</strong><span>2D / 3D CAD ↗</span></a>
+<a class="compat-item" href="https://www.autodesk.com/products/revit/overview" target="_blank" rel="noreferrer"><strong>Revit</strong><span>BIM authoring ↗</span></a>
+<a class="compat-item" href="https://www.autodesk.com/products/civil-3d/overview" target="_blank" rel="noreferrer"><strong>Civil 3D</strong><span>Infrastructure ↗</span></a>
+<a class="compat-item" href="https://www.freecad.org/" target="_blank" rel="noreferrer"><strong>FreeCAD</strong><span>Open-source CAD ↗</span></a>
+<a class="compat-item" href="https://www.graphisoft.com/" target="_blank" rel="noreferrer"><strong>Archicad</strong><span>Architecture BIM ↗</span></a>
+<a class="compat-item" href="https://www.tekla.com/" target="_blank" rel="noreferrer"><strong>Tekla</strong><span>Structural BIM ↗</span></a>
+<a class="compat-item" href="https://www.bricsys.com/" target="_blank" rel="noreferrer"><strong>BricsCAD</strong><span>CAD / BIM ↗</span></a>
+<a class="compat-item" href="https://www.allplan.com/" target="_blank" rel="noreferrer"><strong>Allplan</strong><span>Architecture & engineering ↗</span></a>
+</div>
+<p class="compat-foot">Compatibility note: these are ecosystem targets and linked product references, not a claim that every application or every release has already passed NextAI acceptance. Version-by-version integration and native save/reopen verification remain part of the release process.</p>
+</div>
+</section>
+<section class="gallery">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">The world we help shape</div><h2 class="serif">Ideas become places.</h2></div><p>Architecture is technical. It is also deeply human. The best engineering makes room for both.</p></div>
+<div class="gallery-grid reveal">
+<div class="gallery-tile"><img loading="lazy" src="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1100&q=85" alt="Warm contemporary residential architecture"><span class="gallery-label">Spaces that feel considered</span></div>
+<div class="gallery-tile"><img loading="lazy" src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85" alt="Architectural building facade"><span class="gallery-label">Form & proportion</span></div>
+<div class="gallery-tile"><img loading="lazy" src="https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=900&q=85" alt="Minimal modern architectural structure"><span class="gallery-label">Material & light</span></div>
+<div class="gallery-tile"><img loading="lazy" src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=85" alt="Construction professionals on a building site"><span class="gallery-label">Designed to be built</span></div>
+<div class="gallery-tile"><img loading="lazy" src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=85" alt="Modern open-plan interior"><span class="gallery-label">Made for people</span></div>
+</div>
+</div>
+</section>
+<section class="manifesto" id="about">
+<div class="eyebrow">The NextAI point of view</div>
+<h2 class="serif">Think beyond the drawing. Build beyond the expected.</h2>
+<p>Technology should give engineers more room to think, not take the thinking away. NextAI is being built around that belief.</p>
+</section>
+<section class="download" id="download">
+<div class="wrap download-panel reveal">
+<div><div class="eyebrow">The next chapter</div><h2 class="serif">Meet the future<br>of your workflow.</h2><p>NextAI's desktop model and installer are not being distributed from this website yet. We are preparing the public release and completing the application verification programme first.</p><span class="download-status">Desktop release in preparation</span></div>
+<div><a class="btn btn-ghost" href="https://github.com/28royalpapi/Next3D" target="_blank" rel="noreferrer">Follow development <span>↗</span></a></div>
+</div>
+</section>
+</main>
+<footer class="footer">
+<div class="wrap">
+<div class="footer-top"><div><a class="brand" href="#"><span class="brand-mark">N</span><span>NextAI</span></a><p class="footer-note">Engineering intelligence for architecture, structures, building services and the built environment.</p></div><div class="footer-links"><a href="#platform">Platform</a><a href="#model">3D workspace</a><a href="#compatibility">Integrations</a><a href="https://github.com/28royalpapi/Next3D" target="_blank" rel="noreferrer">GitHub ↗</a></div></div>
+<div class="footer-bottom"><span>© 2026 NextAI. All rights reserved.</span><span class="credit">Designed by Yakub Muhammed Olajuwon</span><span>Built for the built world.</span></div>
+</div>
+</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function makeRenderer(canvas){const r=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,1.7));r.setSize(canvas.clientWidth,canvas.clientHeight,false);r.outputColorSpace=THREE.SRGBColorSpace;return r}
+function buildingScene(canvas,exploded=false){
+ const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(9,7,12);
+ const renderer=makeRenderer(canvas);scene.add(new THREE.HemisphereLight(0xdcebd9,0x26342a,2.1));
+ const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(7,10,8);scene.add(key);
+ const lime=new THREE.MeshStandardMaterial({color:0xd7ff5e,roughness:.38,metalness:.18});
+ const concrete=new THREE.MeshStandardMaterial({color:0xb6c1b2,roughness:.8,metalness:.05});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x75a6ff,transparent:true,opacity:.27,roughness:.15,metalness:.1,side:THREE.DoubleSide});
+ const dark=new THREE.MeshStandardMaterial({color:0x35473a,roughness:.72});
+ const orange=new THREE.MeshStandardMaterial({color:0xff8759,roughness:.45});
+ const root=new THREE.Group();scene.add(root);
+ const arch=new THREE.Group(),struct=new THREE.Group(),mep=new THREE.Group();root.add(arch,struct,mep);
+ const floorY=[0,2.7,5.4];
+ floorY.forEach((y,i)=>{
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(5.8,.16,4.6),i===2?lime:concrete);plate.position.set(0,y,0);arch.add(plate);
+  const room=new THREE.Mesh(new THREE.BoxGeometry(5.45,2.45,4.25),glass);room.position.set(0,y+1.3,0);arch.add(room);
+  const wall1=new THREE.Mesh(new THREE.BoxGeometry(5.6,.12,.12),dark);wall1.position.set(0,y+2.55,-2.25);arch.add(wall1);
+  const wall2=wall1.clone();wall2.position.z=2.25;arch.add(wall2);
+  const wall3=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,4.5),dark);wall3.position.set(-2.8,y+2.55,0);arch.add(wall3);
+  const wall4=wall3.clone();wall4.position.x=2.8;arch.add(wall4);
+ });
+ // Core and structural frame
+ const core=new THREE.Mesh(new THREE.BoxGeometry(.9,8.1,.9),dark);core.position.set(-1.8,4.0,-1.25);struct.add(core);
+ [-2.7,2.7].forEach(x=>[-2.05,2.05].forEach(z=>{
+  const col=new THREE.Mesh(new THREE.BoxGeometry(.17,8.1,.17),lime);col.position.set(x,4,z);struct.add(col);
+ }));
+ floorY.forEach(y=>{const beam=new THREE.Mesh(new THREE.BoxGeometry(5.65,.2,.18),lime);beam.position.set(0,y+.12,-2.05);struct.add(beam);const beam2=beam.clone();beam2.position.z=2.05;struct.add(beam2)});
+ // MEP risers and branch routes, schematic only
+ const route=(pts,material,radius=.045)=>{const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,40,radius,8,false),material);mep.add(tube)};
+ route([[-1.8,.3,-1.25],[-1.8,8,-1.25],[-1.8,8,1.5],[1.8,8,1.5],[1.8,5.4,1.5],[1.8,2.7,1.5]],orange,.055);
+ route([[2.25,.3,-1.4],[2.25,8,-1.4],[0,8,-1.4],[-2.1,8,-1.4]],new THREE.MeshStandardMaterial({color:0x78b8ff}),.045);
+ route([[-2.2,.3,1.65],[-2.2,2.7,1.65],[0,2.7,1.65],[0,5.4,1.65],[2.2,5.4,1.65]],new THREE.MeshStandardMaterial({color:0x63d5a1}),.045);
+ // Site base and grid
+ const base=new THREE.Mesh(new THREE.BoxGeometry(9,.12,7),new THREE.MeshStandardMaterial({color:0x26342b,roughness:1}));base.position.y=-.45;root.add(base);
+ const grid=new THREE.GridHelper(18,36,0x52634e,0x314034);grid.position.y=-.37;root.add(grid);
+ // small site context
+ for(let i=0;i<8;i++){const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.06,.09,.7,6),dark);trunk.position.y=.0;tree.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.38,1),new THREE.MeshStandardMaterial({color:0x5d7657,roughness:1}));crown.position.y=.48;tree.add(crown);tree.position.set((i%4-1.5)*2.2,.05,(i<4?-3.05:3.05));root.add(tree)}
+ let dragging=false,px=0,py=0,rotY=.48,rotX=-.08,zoom=1;
+ const down=e=>{dragging=true;px=e.clientX;py=e.clientY;canvas.setPointerCapture?.(e.pointerId)};
+ const move=e=>{if(!dragging)return;rotY+=(e.clientX-px)*.008;rotX+=(e.clientY-py)*.005;rotX=Math.max(-.45,Math.min(.35,rotX));px=e.clientX;py=e.clientY};
+ const up=()=>dragging=false;canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+ canvas.addEventListener('wheel',e=>{zoom=Math.max(.75,Math.min(1.45,zoom+e.deltaY*.0007))},{passive:true});
+ const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);
+ let frame=0,active='all';function setLayer(layer){active=layer;arch.visible=layer==='all'||layer==='architecture';struct.visible=layer==='all'||layer==='structure';mep.visible=layer==='all'||layer==='mep'}
+ function animate(){frame++;if(!reduce&&!dragging)rotY+=.0017;root.rotation.y=rotY;root.rotation.x=rotX;camera.position.set(9*zoom,7*zoom,12*zoom);camera.lookAt(0,3.7,0);renderer.render(scene,camera);if(!reduce||frame<2)requestAnimationFrame(animate)}resize();animate();
+ return {setLayer,dispose(){ro.disconnect();renderer.dispose();canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move)}}
+}
+const heroCanvas=document.getElementById('hero3d');if(heroCanvas)buildingScene(heroCanvas);
+const modelCanvas=document.getElementById('model3d');let model;if(modelCanvas){model=buildingScene(modelCanvas,true);document.querySelectorAll('.layer-btn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.layer-btn').forEach(x=>x.classList.toggle('active',x===b));model.setLayer(b.dataset.layer)}))}
+const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+const menu=document.getElementById('menu'),nav=document.getElementById('navlinks');menu?.addEventListener('click',()=>nav.classList.toggle('open'));nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));
+</script>
+</body>
+</html>
