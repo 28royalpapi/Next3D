@@ -122,7 +122,10 @@
       ],
       "minHeight": 4,
       "maxWidth": 7,
-      "maxHeight": 6
+      "maxHeight": 6,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "dining",
@@ -146,7 +149,10 @@
       "minWidth": 2.5,
       "minHeight": 3,
       "maxWidth": 4.5,
-      "maxHeight": 4
+      "maxHeight": 4,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "kitchen",
@@ -170,7 +176,10 @@
       "minWidth": 2.5,
       "minHeight": 3,
       "maxWidth": 4.5,
-      "maxHeight": 4.5
+      "maxHeight": 4.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "master_bedroom",
@@ -192,7 +201,10 @@
       ],
       "minHeight": 3.5,
       "maxWidth": 5.5,
-      "maxHeight": 6
+      "maxHeight": 6,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bedroom_2",
@@ -215,7 +227,10 @@
       ],
       "minHeight": 3.2,
       "maxWidth": 5.5,
-      "maxHeight": 5.5
+      "maxHeight": 5.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bathroom",
@@ -237,24 +252,29 @@
       "minWidth": 1.8,
       "minHeight": 2,
       "maxWidth": 3,
-      "maxHeight": 3
+      "maxHeight": 3,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "hall",
       "type": "hall",
       "label": "Main Circulation Hall",
-      "minArea": 8,
-      "targetArea": 12,
-      "minWidth": 1.2,
-      "minHeight": 4,
+      "minArea": 22.5,
+      "targetArea": 32.4,
+      "minWidth": 2.4,
+      "minHeight": 16,
       "maxWidth": 4.2,
-      "maxHeight": 8,
+      "maxHeight": 18,
       "isCirculation": true,
       "preferredBands": [
         "center"
       ],
       "preferredDepths": [
-        "middle"
+        "front",
+        "middle",
+        "rear"
       ],
       "adjacentTo": [
         "foyer",
@@ -290,7 +310,10 @@
         "hall"
       ],
       "maxWidth": 5.5,
-      "maxHeight": 5.5
+      "maxHeight": 5.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bedroom_4",
@@ -312,7 +335,10 @@
         "hall"
       ],
       "maxWidth": 5.5,
-      "maxHeight": 5.5
+      "maxHeight": 5.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     },
     {
       "id": "bedroom_5",
@@ -334,7 +360,10 @@
         "hall"
       ],
       "maxWidth": 5.5,
-      "maxHeight": 5.5
+      "maxHeight": 5.5,
+      "needsAccessFrom": [
+        "hall"
+      ]
     }
   ],
   "hard": {
