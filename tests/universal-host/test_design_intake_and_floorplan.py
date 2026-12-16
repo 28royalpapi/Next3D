@@ -502,27 +502,29 @@ class FloorPlanContractTests(unittest.TestCase):
         with self.assertRaises(FloorPlanError):
             validate_floor_plan(plan)
 
-    def test_accepts_more_than_forty_requested_rooms(self):
+    def test_floor_plan_contract_accepts_full_500_named_space_capacity(self):
         rooms = []
-        for row in range(5):
-            for col in range(10):
+        for row in range(25):
+            for col in range(20):
+                index = row * 20 + col + 1
                 rooms.append({
-                    "id": f"room-{row}-{col}",
-                    "name": f"Room {row}-{col}",
+                    "id": f"space-{index}",
+                    "name": f"Named Space {index}",
+                    "space_type": "room",
                     "rect": {
-                        "x_mm": col * 1500,
-                        "y_mm": row * 1200,
+                        "x_mm": col * 1000,
+                        "y_mm": row * 1000,
                         "width_mm": 1000,
                         "depth_mm": 1000,
                     },
                 })
         plan = {
             "schema_version": "1.0.0", "units": "mm",
-            "envelope": {"width_mm": 15000, "depth_mm": 6000},
+            "envelope": {"width_mm": 20000, "depth_mm": 25000},
             "wall_height_mm": 3000, "wall_thickness_mm": 200,
             "rooms": rooms,
         }
-        self.assertEqual(len(validate_floor_plan(plan)["rooms"]), 50)
+        self.assertEqual(len(validate_floor_plan(plan)["rooms"]), 500)
 
     def test_rejects_rooms_outside_the_building_envelope(self):
         plan = self.sample()
