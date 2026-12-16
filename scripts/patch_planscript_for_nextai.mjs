@@ -237,8 +237,8 @@ replaceOnce(
   `,
   `  const sizes: SizeOption[] = [];
   const validSizes = () => sizes.filter(({ width, height }) =>
-    width >= (room.minWidth ?? 0) - 0.01 &&
-    height >= (room.minHeight ?? 0) - 0.01 &&
+    // Minimum dimensions are provisional until post-placement gap filling;
+    // the evaluator rejects any final room that remains below minimum.
     width <= cellWidth + 0.01 &&
     height <= cellHeight + 0.01 &&
     (room.maxWidth === undefined || width <= room.maxWidth + 0.01) &&
