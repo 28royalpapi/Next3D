@@ -173,22 +173,75 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(openings, list) or len(openings) > 120:
         raise FloorPlanError("openings must be a list of at most 120 items.")
     cleaned_openings = []
+    opening_ids = set()
+    opening_intervals: dict[tuple[str, str, float], list[tuple[float, float, str]]] = {}
+    room_by_id = {room["id"]: room for room in cleaned}
     for index, opening in enumerate(openings):
         if not isinstance(opening, Mapping):
             raise FloorPlanError(f"openings[{index}] must be an object.")
         kind = str(opening.get("kind", "")).casefold()
         if kind not in {"door", "window"}:
             raise FloorPlanError(f"openings[{index}].kind must be door or window.")
+        opening_id = str(opening.get("id", f"opening-{index + 1}")).strip()
+        if not opening_id or opening_id in opening_ids:
+            raise FloorPlanError(f"openings[{index}].id must be non-empty and unique.")
+        opening_ids.add(opening_id)
+        room_id = str(opening.get("room_id", "")).strip()
+        if room_id not in room_by_id:
+            raise FloorPlanError(f"openings[{index}].room_id must reference an existing room.")
+        wall = str(opening.get("wall", "")).casefold()
+        if wall not in {"north", "south", "east", "west"}:
+            raise FloorPlanError(f"openings[{index}].wall must be north, south, east or west.")
         width_mm = _number(opening.get("width_mm"), f"openings[{index}].width_mm", 300, 4_000)
+        height_mm = _number(opening.get("height_mm"), f"openings[{index}].height_mm", 300, wall_height)
+        sill_raw = opening.get("sill_height_mm", 0 if kind == "door" else None)
+        if sill_raw is None:
+            raise FloorPlanError(f"openings[{index}].sill_height_mm is required for a window.")
+        sill_height_mm = _number(sill_raw, f"openings[{index}].sill_height_mm", 0, wall_height)
+        if kind == "door" and sill_height_mm > 1e-6:
+            raise FloorPlanError(f"openings[{index}] door sill_height_mm must be zero.")
+        if sill_height_mm + height_mm > wall_height + 1e-6:
+            raise FloorPlanError(f"openings[{index}] extends above the wall height.")
+        room = room_by_id[room_id]
+        rect = room["rect"]
+        if wall in {"north", "south"}:
+            edge_length = rect["width_mm"]
+            edge_coordinate = rect["y_mm"] + (rect["depth_mm"] if wall == "north" else 0.0)
+            axis = "horizontal"
+        else:
+            edge_length = rect["depth_mm"]
+            edge_coordinate = rect["x_mm"] + (rect["width_mm"] if wall == "east" else 0.0)
+            axis = "vertical"
+        offset_mm = _number(
+            opening.get("offset_mm"),
+            f"openings[{index}].offset_mm",
+            0,
+            edge_length,
+        )
+        if offset_mm + width_mm > edge_length + 1e-6:
+            raise FloorPlanError(
+                f"Opening '{opening_id}' extends beyond the {wall} wall of room '{room['name']}'."
+            )
+        interval_key = (room_id, axis, round(edge_coordinate, 3))
+        interval = (offset_mm, offset_mm + width_mm, opening_id)
+        for existing_start, existing_end, existing_id in opening_intervals.get(interval_key, []):
+            if min(interval[1], existing_end) - max(interval[0], existing_start) > 1e-6:
+                raise FloorPlanError(
+                    f"Openings '{opening_id}' and '{existing_id}' overlap on the same room wall."
+                )
+        opening_intervals.setdefault(interval_key, []).append(interval)
         cleaned_openings.append({
-            "id": str(opening.get("id", f"opening-{index + 1}")),
+            "id": opening_id,
             "kind": kind,
             "width_mm": width_mm,
-            "room_id": str(opening.get("room_id", "")),
-            "wall": str(opening.get("wall", "")).casefold(),
-            "offset_mm": _number(opening.get("offset_mm", 0), f"openings[{index}].offset_mm", 0, max(width, depth)),
+            "height_mm": height_mm,
+            "sill_height_mm": sill_height_mm,
+            "room_id": room_id,
+            "wall": wall,
+            "offset_mm": offset_mm,
             "dimension_status": str(opening.get("dimension_status", "proposed")),
         })
+
 
     return {
         "schema_version": SCHEMA_VERSION,
