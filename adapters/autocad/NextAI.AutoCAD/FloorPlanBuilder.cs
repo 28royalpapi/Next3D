@@ -48,6 +48,11 @@ public static class FloorPlanBuilder
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
+        if (root.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
+            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
+            throw new InvalidOperationException(
+                "This AutoCAD native floor-plan builder does not yet create hosted door/window openings. " +
+                "The approved plan was rejected before any DWG/Revit transaction; no geometry was changed.");
         if (root.GetProperty("schema_version").GetString() != "1.0.0" ||
             root.GetProperty("units").GetString() != "mm")
             throw new InvalidOperationException("Unsupported NextAI floor-plan contract or units.");
