@@ -207,7 +207,22 @@ def validate_building_model(spec: Mapping[str, Any]) -> dict[str, Any]:
         shaft = circulation.get("shaft_rect")
         if not isinstance(shaft, Mapping):
             raise BuildingModelError("Vertical circulation needs a dimensioned shaft_rect in millimetres.")
-        _rect(shaft, "vertical_circulation.shaft_rect", fw, fd)
+        shaft_rect = _rect(shaft, "vertical_circulation.shaft_rect", fw, fd)
+        for floor in storeys:
+            for room in floor["rooms"]:
+                room_rect = room["rect"]
+                overlap_x = min(
+                    shaft_rect["x_mm"] + shaft_rect["width_mm"],
+                    room_rect["x_mm"] + room_rect["width_mm"],
+                ) - max(shaft_rect["x_mm"], room_rect["x_mm"])
+                overlap_y = min(
+                    shaft_rect["y_mm"] + shaft_rect["depth_mm"],
+                    room_rect["y_mm"] + room_rect["depth_mm"],
+                ) - max(shaft_rect["y_mm"], room_rect["y_mm"])
+                if overlap_x > 1e-6 and overlap_y > 1e-6:
+                    raise BuildingModelError(
+                        f"The vertical circulation shaft overlaps '{room['name']}' on {floor['name']}."
+                    )
 
     routes_raw = spec.get("mep_routes", [])
     if not isinstance(routes_raw, list) or len(routes_raw) > MAX_MEP_ROUTES:
