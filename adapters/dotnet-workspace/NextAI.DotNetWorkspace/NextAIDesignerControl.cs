@@ -50,11 +50,11 @@ public sealed class NextAIDesignerControl : UserControl
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
 Your first job is to understand the brief, not to guess room coordinates from a vague sentence. Ask ONE missing requirement question at a time. Preserve every confirmed answer in CONFIRMED_BRIEF and never ask the user to repeat a confirmed value.
-Collect building_type, building_form and storeys first.
-For residential or mixed-use projects, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
+Collect building_type, building_form and storeys first. Then ask whether the user wants space_program_mode guided or custom. Guided mode collects unit/office counts. Custom mode must bypass every fixed bedroom/apartment/office template: accept a variable list of user-named spaces (1–500 per floor), including rooms, halls, corridors, stair cores, shafts, voids, offices, terraces and service spaces. Never infer a bedroom count. Preserve user names exactly and allow incremental edits to the named schedule.
+For residential or mixed-use projects in guided mode only, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
-Ask whether dimensions are scaled or schematic. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
+Ask whether dimensions are scaled or schematic. A total plot area alone does not define its shape: when only plot_area_m2 is supplied, offer a clearly labelled provisional square boundary and require explicit approval before using that assumed shape; never present it as surveyed geometry. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and the ground-to-first finished floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Then collect level_vertical_dimensions for EVERY storey: unique level_id, floor_to_floor_height_mm, clear_ceiling_height_mm, slab_thickness_mm and ceiling_service_zone_mm. These are separate measurements: floor-to-floor is not clear floor-to-ceiling height. Validate clear height + service zone + slab does not exceed the level's floor-to-floor interval. Collect level_floor_plates for EVERY storey with x_mm/y_mm offsets, width_mm and depth_mm relative to the site/building bounding envelope. Never assume upper-floor footprint equals the ground floor. Ask the user whether the upper-floor layout should be derived-and-edited or independently designed. Each floor requires its own room schedule and grid allocations; double-height spaces must be represented as explicit upper-floor open-to-below voids, not normal rooms. Do not claim the stair connects floors until a native stair, landing and slab opening have been created and verified in the host.
 Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
 Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named room zone for every requested space, up to 100 distinct room zones. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
@@ -383,7 +383,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         int requestedRoomCount = 1;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
             currentRoomProgram.ValueKind == JsonValueKind.Array &&
-            currentRoomProgram.GetArrayLength() is >= 1 and <= 100)
+            currentRoomProgram.GetArrayLength() is >= 1 and <= 500)
             requestedRoomCount = currentRoomProgram.GetArrayLength();
 
         object xCoordinateSchema = new { type = "number", minimum = 0 };
@@ -457,7 +457,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 name = new { type = "string", minLength = 1 },
                 rect = nullableRectSchema,
                 grid_ref = nullableGridRefSchema,
-                dimension_status = new { type = "string", @enum = new[] { "proposed", "measured" } }
+                dimension_status = new { type = "string", @enum = new[] { "proposed", "measured" } },
+                space_type = new { type = "string", maxLength = 40 },
+                adjacent_to = new { type = "array", uniqueItems = true, items = new { type = "string", minLength = 1, maxLength = 100 } },
+                is_entry = new { type = "boolean" },
+                target_area_m2 = new { type = "number", exclusiveMinimum = 0 },
+                min_area_m2 = new { type = "number", exclusiveMinimum = 0 },
+                max_area_m2 = new { type = "number", exclusiveMinimum = 0 }
             },
             required = new[] { "id", "name", "rect", "grid_ref", "dimension_status" },
             additionalProperties = false
@@ -654,6 +660,32 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         return true;
     }
 
+    private bool HasValidCustomRoomProgram()
+    {
+        if (!_brief.TryGetValue("room_program", out JsonElement program) ||
+            program.ValueKind != JsonValueKind.Array ||
+            program.GetArrayLength() is < 1 or > 500)
+            return false;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement item in program.EnumerateArray())
+        {
+            string name = item.ValueKind == JsonValueKind.String
+                ? item.GetString()?.Trim() ?? ""
+                : item.ValueKind == JsonValueKind.Object &&
+                  item.TryGetProperty("name", out JsonElement nameNode) &&
+                  nameNode.ValueKind == JsonValueKind.String
+                    ? nameNode.GetString()?.Trim() ?? ""
+                    : "";
+            if (name.Length == 0 || name.Length > 100 || !names.Add(name))
+                return false;
+            if (item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty("space_type", out JsonElement typeNode) &&
+                (typeNode.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(typeNode.GetString())))
+                return false;
+        }
+        return true;
+    }
+
     private bool HasValidGridRoomAllocations()
     {
         if (!_brief.TryGetValue("grid_room_allocations", out JsonElement allocations) ||
@@ -719,6 +751,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     ["y_start"] = allocation.GetProperty("y_start").GetString(),
                     ["y_end"] = allocation.GetProperty("y_end").GetString()
                 };
+                if (allocation.TryGetProperty("space_type", out JsonElement spaceType) && spaceType.ValueKind == JsonValueKind.String)
+                    room["space_type"] = spaceType.GetString();
+                if (allocation.TryGetProperty("adjacent_to", out JsonElement adjacent) && adjacent.ValueKind == JsonValueKind.Array)
+                    room["adjacent_to"] = JsonNode.Parse(adjacent.GetRawText());
+                if (allocation.TryGetProperty("is_entry", out JsonElement isEntry) && isEntry.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    room["is_entry"] = isEntry.GetBoolean();
+                foreach (string areaKey in new[] { "target_area_m2", "min_area_m2", "max_area_m2" })
+                    if (allocation.TryGetProperty(areaKey, out JsonElement area) && area.ValueKind == JsonValueKind.Number)
+                        room[areaKey] = area.GetDouble();
             }
             root["grid"] = confirmedGridNode.DeepClone();
         }
@@ -938,7 +979,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
     {
-        "schema_version", "building_type", "building_form", "storeys",
+        "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
         "residential_unit_count", "residential_unit_mix",
         "commercial_office_count", "commercial_office_size_mode",
         "commercial_office_sizes_m2", "additional_spaces",
@@ -949,7 +990,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "upper_floor_strategy", "upper_floor_envelope_mm", "upper_floor_floor_plate_mm",
         "level_vertical_dimensions", "level_floor_plates",
         "upper_floor_voids", "upper_floor_voids_confirmed",
-        "floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed"
+        "floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed",
+        "plot_area_m2", "plot_area_shape_approved", "plot_dimensions_status"
     };
 
     private string? NextRequiredQuestion()
@@ -961,30 +1003,43 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (!TryGetStoreyCount(out int storeyCount))
             return "How many storeys should the building have? Please give a whole number.";
 
+        if (!HasText("space_program_mode"))
+            return "Would you prefer guided room counts, or a custom layout where you name every space and assign each one to grid lines? Custom mode supports any mix of rooms, halls, stair cores, voids, offices and service spaces, without a fixed bedroom template. Answer guided or custom.";
+        string programMode = GetText("space_program_mode").Trim().ToLowerInvariant();
+        if (programMode is not ("guided" or "custom"))
+            return "Choose guided room counts or custom named-space/grid layout.";
+
         string buildingType = GetText("building_type").Trim().ToLowerInvariant();
-        if (buildingType is "residential" or "mixed_use")
+        if (programMode == "custom")
         {
-            if (!TryGetBriefInt("residential_unit_count", out int unitCount) || unitCount < 1)
-                return "How many separate homes or apartments should this floor contain?";
-            if (!HasValidResidentialUnitMix(unitCount))
-                return "For each home type, tell me the quantity, bedrooms per unit, bathrooms per unit and separate guest toilets per unit. For example: three 2-bedroom apartments, each with 2 bathrooms and 1 separate WC.";
-            if (!HasValidResidentialRoomBreakdown())
-                return "For each home type, specify how many bedrooms are master bedrooms, how many bathrooms are en-suite, how many sitting/living rooms and how many kitchens each home has. Include zero where none are required.";
+            if (!HasValidCustomRoomProgram())
+                return "List the distinct names of the spaces for this floor. You may include room types and optional target/minimum/maximum areas in square metres. You can name as few or as many as the floor requires (up to 500 per floor).";
         }
-
-        if (buildingType is "commercial" or "mixed_use")
+        else
         {
-            if (!TryGetBriefInt("commercial_office_count", out int officeCount) || officeCount < 1)
-                return "How many offices should the commercial floor contain?";
-            string sizeMode = GetText("commercial_office_size_mode").Trim().ToLowerInvariant();
-            if (sizeMode is not ("equal" or "individual"))
-                return "Should all offices be the same size, or should each office have its own specified size?";
-            if (sizeMode == "individual" && !HasValidOfficeSizes(officeCount))
-                return $"Give the area in square metres for each of the {officeCount} offices, in order.";
-        }
+            if (buildingType is "residential" or "mixed_use")
+            {
+                if (!TryGetBriefInt("residential_unit_count", out int unitCount) || unitCount < 1)
+                    return "How many separate homes or apartments should this floor contain?";
+                if (!HasValidResidentialUnitMix(unitCount))
+                    return "For each home type, tell me the quantity, bedrooms per unit, bathrooms per unit and separate guest toilets per unit. For example: three 2-bedroom apartments, each with 2 bathrooms and 1 separate WC.";
+                if (!HasValidResidentialRoomBreakdown())
+                    return "For each home type, specify how many bedrooms are master bedrooms, how many bathrooms are en-suite, how many sitting/living rooms and how many kitchens each home has. Include zero where none are required.";
+            }
 
-        if (buildingType is "industrial" or "other" && !HasNonEmptyArray("room_program"))
-            return "List the principal spaces, work or production areas, support rooms and the quantity of each.";
+            if (buildingType is "commercial" or "mixed_use")
+            {
+                if (!TryGetBriefInt("commercial_office_count", out int officeCount) || officeCount < 1)
+                    return "How many offices should the commercial floor contain?";
+                string sizeMode = GetText("commercial_office_size_mode").Trim().ToLowerInvariant();
+                if (sizeMode is not ("equal" or "individual"))
+                    return "Should all offices be the same size, or should each office have its own specified size?";
+                if (sizeMode == "individual" && !HasValidOfficeSizes(officeCount))
+                    return $"Give the area in square metres for each of the {officeCount} offices, in order.";
+            }
+            if (buildingType is "industrial" or "other" && !HasNonEmptyArray("room_program"))
+                return "List the principal spaces, work or production areas, support rooms and the quantity of each.";
+        }
 
         if (!HasText("scale_mode"))
             return "Should I design to actual plot/building dimensions, or prepare a clearly marked schematic proposal?";
@@ -1431,8 +1486,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "The active native host does not yet create verified door/window objects from the proposed opening schedule. " +
                 "The current AutoCAD 2D drafting path supports plan-view wall gaps and symbols only; Revit, FreeCAD and BIMCraft remain gated until their hosted opening implementations pass native tests.");
         JsonElement rooms = plan.GetProperty("rooms");
-        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 100)
-            throw new InvalidOperationException("The proposed plan must contain between 1 and 100 rooms.");
+        if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 500)
+            throw new InvalidOperationException("The proposed plan must contain between 1 and 500 named spaces.");
         if (_brief.TryGetValue("room_program", out JsonElement confirmedRoomProgram) &&
             confirmedRoomProgram.ValueKind == JsonValueKind.Array &&
             rooms.GetArrayLength() != confirmedRoomProgram.GetArrayLength())
