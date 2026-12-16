@@ -80,6 +80,26 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
         self.assertEqual(result["storey_id"], "first-independent")
         self.assertTrue(result["approval_required"])
 
+    def test_shifted_derived_upper_plate_translates_copied_rooms_to_local_origin(self):
+        ground = self.ground_plan()
+        ground["envelope"]["width_mm"] = 14000
+        for room in ground["rooms"]:
+            room["rect"]["x_mm"] += 1000
+        result = create_upper_floor_seed(
+            ground,
+            ground_floor_approved=True,
+            upper_floor_id="first-shifted-derived",
+            strategy="duplicate_ground_floor_then_edit",
+            upper_floor_floor_plate={
+                "x_mm": 1000, "y_mm": 0,
+                "width_mm": 13000, "depth_mm": 18000,
+            },
+        )
+        living = next(room for room in result["rooms"] if room["id"] == "living")
+        self.assertEqual(living["rect"]["x_mm"], 0)
+        self.assertEqual(result["circulation"]["footprint"]["x_mm"], 8000)
+        self.assertEqual(result["floor_plate"]["x_mm"], 1000)
+
     def test_upper_floor_supports_double_height_open_to_below_voids(self):
         result = create_upper_floor_seed(
             self.ground_plan(),
