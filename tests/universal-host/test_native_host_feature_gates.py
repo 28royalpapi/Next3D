@@ -5,6 +5,8 @@ an approved proposal enters its independent native handoff queue. They are
 source-contract tests; actual host GUI/API acceptance is tracked separately.
 """
 from pathlib import Path
+import json
+import re
 import unittest
 
 
@@ -39,6 +41,33 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("before MCP dry-run or execution", source)
         self.assertLess(source.index("before MCP dry-run or execution"),
                         source.index('CallTool("script", new { text = script, atomic = true, dry_run = true })'))
+
+
+    def test_autocad_revit_and_bimcraft_reject_multistorey_handoffs(self):
+        checks = (
+            ("adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs", "supports one level per operation"),
+            ("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs", "supports one level per operation"),
+            ("apps/NextAI.Desktop/BIMCraftMcpService.cs", "supports one level per operation"),
+        )
+        for relative_path, message in checks:
+            with self.subTest(host=relative_path):
+                source = (ROOT / relative_path).read_text(encoding="utf-8")
+                self.assertIn('unsupportedLevels.GetArrayLength() > 1', source)
+                self.assertIn(message, source)
+
+    def test_freecad_rejects_multistorey_contracts_before_normalisation(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
+        self.assertIn('if (isinstance(levels, list) and len(levels) > 1)', source)
+        self.assertIn("before opening a document transaction", source)
+
+    def test_live_designer_accepts_every_top_level_building_brief_schema_field(self):
+        schema = json.loads((ROOT / "schemas/next-ai-building-design-brief.v1.schema.json").read_text(encoding="utf-8"))
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        match = re.search(r'AllowedBriefFields = new\\(StringComparer\\.Ordinal\\)\\s*\\{([\\s\\S]*?)\\};', source)
+        self.assertIsNotNone(match, "The live designer's allow-list declaration could not be located.")
+        accepted = set(re.findall(r'"([^"]+)"', match.group(1)))
+        schema_fields = set(schema["properties"])
+        self.assertEqual(schema_fields, accepted, "The shared designer must preserve every declared building brief field.")
 
     def test_shared_designer_preserves_and_confirms_glazing_and_void_schedules(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
