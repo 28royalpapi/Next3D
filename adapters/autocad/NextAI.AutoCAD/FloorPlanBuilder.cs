@@ -258,7 +258,7 @@ public static class FloorPlanBuilder
             if (opening.Kind is not ("door" or "window"))
                 throw new ArgumentException($"Opening '{opening.Id}' must be a door or window.");
             if (opening.WidthMm < 300 || opening.WidthMm > 6000 ||
-                !double.IsFinite(opening.XMm) || !double.IsFinite(opening.YMm))
+                (double.IsNaN(opening.XMm) || double.IsInfinity(opening.XMm)) || (double.IsNaN(opening.YMm) || double.IsInfinity(opening.YMm)))
                 throw new ArgumentException($"Opening '{opening.Id}' has invalid width or position.");
             if (opening.Orientation is not ("horizontal" or "vertical") ||
                 opening.Edge is not ("north" or "south" or "east" or "west"))
