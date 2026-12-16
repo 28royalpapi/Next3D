@@ -53,6 +53,10 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("roomNames.SetEquals(requiredNames)", control)
         self.assertIn("shared_designer_system_prompt", smoke)
         self.assertIn("HostOperationProfile", control)
+        registry = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py").read_text(encoding="utf-8")
+        wire_schema = registry.split('"name": "create_draft_wire"', 1)[1].split('"name": "create_draft_dimension"', 1)[0]
+        self.assertIn('"closed": {"type": "boolean", "default": False}', wire_schema)
+        self.assertIn('"required": ["points", "closed"]', wire_schema)
 
     def test_shared_windows_cad_bim_surface_has_exact_product_credit_and_host_context(self):
         control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
