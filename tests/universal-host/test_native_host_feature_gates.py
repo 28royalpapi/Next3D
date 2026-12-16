@@ -33,6 +33,25 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("raw.GroupBy(segment =>", source)
         self.assertIn("non-overlapping set of collinear wall segments", source)
 
+    def test_autocad_sdk_package_matrix_matches_autodesk_runtime_families(self):
+        project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/nextai-building-model-contract.yml").read_text(encoding="utf-8")
+        self.assertIn("'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'", project)
+        for version in ("24.3.0", "25.0.1", "25.0.2", "25.1.0", "25.1.1", "26.0.0"):
+            self.assertIn(version, project)
+        self.assertIn('Include="AutoCAD.NET"', project)
+        self.assertIn('ExcludeAssets="runtime"', project)
+        self.assertIn("ValidateNextAISdkPackageVersion", project)
+        self.assertIn("Build AutoCAD 2021–2024 API family", workflow)
+        for label in (
+            "Build AutoCAD 2025 base .NET 8 API",
+            "Build AutoCAD 2025 Update 1.4+ .NET 10 API",
+            "Build AutoCAD 2026 through Update 1.1 .NET 8 API",
+            "Build AutoCAD 2026 Update 1.2+ .NET 10 API",
+            "Build AutoCAD 2027 .NET 10 API",
+        ):
+            self.assertIn(label, workflow)
+
     def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
