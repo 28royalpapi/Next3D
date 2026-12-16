@@ -936,8 +936,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "vertical_circulation", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
         "floor_layout_mode", "grid_definition", "grid_room_allocations",
-        "upper_floor_strategy", "upper_floor_envelope_mm",
-        "level_vertical_dimensions", "level_floor_plates"
+        "upper_floor_strategy", "upper_floor_envelope_mm", "upper_floor_floor_plate_mm",
+        "level_vertical_dimensions", "level_floor_plates",
+        "upper_floor_voids", "upper_floor_voids_confirmed",
+        "floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed"
     };
 
     private string? NextRequiredQuestion()
@@ -1054,6 +1056,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
+        if (storeyCount > 1 && !HasConfirmedArray("upper_floor_voids", "upper_floor_voids_confirmed"))
+            return "Are there double-height or open-to-below spaces? List each void by the storeys it spans and its position/dimensions. If there are none, explicitly confirm an empty upper_floor_voids list.";
+        if (!HasConfirmedArray("floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed"))
+            return "Are any floor-to-ceiling windows, glazed doors or curtain-wall sections required? Specify storey, wall, width, sill height and opening height. If none are required, explicitly confirm an empty floor_to_ceiling_openings list.";
         if (!HasNonEmptyArray("services_requested"))
             return "Which drawing packages should follow the layout: architectural only, or also electrical, mechanical and plumbing? You can request any combination.";
         if (RequestsEngineeringServices() && !HasText("jurisdiction"))
@@ -1372,6 +1378,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         return false;
     }
 
+    private bool HasConfirmedArray(string scheduleKey, string confirmationKey) =>
+        _brief.TryGetValue(scheduleKey, out JsonElement schedule) &&
+        schedule.ValueKind == JsonValueKind.Array &&
+        _brief.TryGetValue(confirmationKey, out JsonElement confirmed) &&
+        confirmed.ValueKind == JsonValueKind.True;
+
     private bool HasText(string key) => _brief.TryGetValue(key, out JsonElement value) &&
         value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString());
     private bool HasValue(string key) => _brief.TryGetValue(key, out JsonElement value) &&
@@ -1398,6 +1410,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             throw new InvalidOperationException("The model-generated envelope does not match the building footprint you confirmed. No native model changes were made.");
         _ = ReadNumber(plan, "wall_height_mm", 2000, 10000);
         _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
+        if (HasNonEmptyArray("floor_to_ceiling_openings"))
+            throw new InvalidOperationException(
+                "This native floor-plan slice does not yet author verified floor-to-ceiling glazing in the active CAD/BIM host. " +
+                "The confirmed glazing schedule is preserved, but no drawing will be generated until native window/curtain-wall placement is implemented and validated.");
         if (plan.TryGetProperty("openings", out JsonElement openings) &&
             openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0)
             throw new InvalidOperationException(
