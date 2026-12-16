@@ -85,6 +85,12 @@ def build_native_mep_schematic(
     *,
     user_approved: bool,
     label_height_mm: float = 140.0,
+    level_id: str = "",
+    level_name: str | None = None,
+    finished_floor_elevation_mm: float = 0.0,
+    world_offset_x_mm: float = 0.0,
+    world_offset_y_mm: float = 0.0,
+    marker_z_mm: float | None = None,
 ) -> dict[str, Any]:
     """Create editable FreeCAD vector objects for an approved schematic MEP drawing."""
     if user_approved is not True:
@@ -92,7 +98,17 @@ def build_native_mep_schematic(
     _validate_drawing(architectural_plan, drawing)
     App, Draft, Part = _freecad_modules()
     doc = App.ActiveDocument or App.newDocument("NextAI_MEP_Schematic")
-    marker_z = float(architectural_plan.get("wall_height_mm", 3000)) + 250.0
+    if not all(math.isfinite(float(value)) for value in (
+        finished_floor_elevation_mm, world_offset_x_mm, world_offset_y_mm,
+    )):
+        raise NativeMEPError("MEP level elevation and floor-plate offsets must be finite.")
+    marker_z = (
+        float(marker_z_mm) if marker_z_mm is not None
+        else float(finished_floor_elevation_mm) + float(architectural_plan.get("wall_height_mm", 3000)) + 250.0
+    )
+    if not math.isfinite(marker_z):
+        raise NativeMEPError("MEP drawing elevation must be finite.")
+    display_level = level_name or str(drawing.get("storey_name", "Ground Floor"))
     radius = 110.0
     if not math.isfinite(label_height_mm) or label_height_mm <= 0:
         raise NativeMEPError("MEP annotation height must be a positive millimetre value.")
@@ -103,8 +119,10 @@ def build_native_mep_schematic(
     try:
         for service in drawing["services"]:
             group = doc.addObject("App::DocumentObjectGroup", "NextAI_" + service.title() + "_MEP")
-            group.Label = service.title() + " — SCHEMATIC MEP (NOT FOR CONSTRUCTION)"
+            group.Label = display_level + " — " + service.title() + " — SCHEMATIC MEP (NOT FOR CONSTRUCTION)"
             _add_text_property(group, "NextAIDiscipline", service, "MEP discipline group")
+            _add_text_property(group, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(group, "NextAILevelName", display_level, "Human-readable NextAI storey")
             _add_text_property(group, "NextAIValidationStatus", "not_performed",
                                "Engineering validation remains outstanding")
             groups[service] = group
@@ -115,7 +133,11 @@ def build_native_mep_schematic(
             x, y = float(device["x_mm"]), float(device["y_mm"])
             if not math.isfinite(x) or not math.isfinite(y):
                 raise NativeMEPError("MEP device coordinates must be finite.")
-            circle = Part.makeCircle(radius, App.Vector(x, y, marker_z), App.Vector(0, 0, 1))
+            circle = Part.makeCircle(
+                radius,
+                App.Vector(x + world_offset_x_mm, y + world_offset_y_mm, marker_z),
+                App.Vector(0, 0, 1),
+            )
             if circle.isNull() or not circle.isValid():
                 raise NativeMEPError(f"FreeCAD could not create a native symbol for '{device['id']}'.")
             symbol = doc.addObject("Part::Feature", "NextAIMEPDevice")
@@ -132,7 +154,11 @@ def build_native_mep_schematic(
             text = Draft.make_text(
                 [f"{device['label']} [{device['id']}]"],
                 placement=App.Placement(
-                    App.Vector(x + radius + 35.0, y + radius + 35.0, marker_z),
+                    App.Vector(
+                        x + world_offset_x_mm + radius + 35.0,
+                        y + world_offset_y_mm + radius + 35.0,
+                        marker_z,
+                    ),
                     App.Rotation(),
                 ),
                 height=label_height_mm,
@@ -145,7 +171,11 @@ def build_native_mep_schematic(
         for route in drawing.get("routes", []):
             service = str(route["discipline"])
             points = [
-                App.Vector(float(point["x_mm"]), float(point["y_mm"]), marker_z)
+                App.Vector(
+                    float(point["x_mm"]) + world_offset_x_mm,
+                    float(point["y_mm"]) + world_offset_y_mm,
+                    marker_z,
+                )
                 for point in route["points"]
             ]
             wire = Draft.make_wire(points, closed=False, face=False)
@@ -161,12 +191,18 @@ def build_native_mep_schematic(
 
         title = Draft.make_text(
             [
-                f"NEXTAI — {drawing['building_name']} — {drawing['storey_name']}",
+                f"NEXTAI — {drawing['building_name']} — {display_level}",
                 "SCHEMATIC MEP ONLY — ENGINEERING CALCULATIONS AND CODE REVIEW NOT PERFORMED",
                 "Jurisdiction: " + str(drawing["jurisdiction"]),
             ],
-            placement=App.Placement(App.Vector(0, float(drawing["envelope"]["depth_mm"]) + 600, marker_z),
-                                    App.Rotation()),
+            placement=App.Placement(
+                App.Vector(
+                    world_offset_x_mm,
+                    world_offset_y_mm + float(drawing["envelope"]["depth_mm"]) + 600,
+                    marker_z,
+                ),
+                App.Rotation(),
+            ),
             height=label_height_mm * 1.15,
         )
         title.Label = "NextAI MEP — SCHEMATIC ONLY — NOT FOR CONSTRUCTION"
@@ -208,6 +244,10 @@ def build_native_mep_schematic(
         },
         "native_objects": [obj.Name for obj in created],
         "drawing_type": "native_editable_schematic_mep",
+        "level_id": level_id,
+        "level_name": display_level,
+        "finished_floor_elevation_mm": float(finished_floor_elevation_mm),
+        "marker_z_mm": marker_z,
         "engineering_validation": "not_performed",
         "construction_approved": False,
         "save_reopen": "not_performed",
