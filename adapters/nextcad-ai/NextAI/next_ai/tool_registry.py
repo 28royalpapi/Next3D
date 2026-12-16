@@ -340,7 +340,7 @@ TOOLS = [
                 "closed": {"type": "boolean", "default": False},
                 "label": {"type": "string"},
             },
-            "required": ["points"],
+            "required": ["points", "closed"],
             "additionalProperties": False,
         },
         "read_only": False,
