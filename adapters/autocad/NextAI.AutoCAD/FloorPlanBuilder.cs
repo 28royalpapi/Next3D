@@ -137,7 +137,6 @@ public static class FloorPlanBuilder
             {
                 ObjectId exteriorLayer = EnsureLayer(db, tr, "NEXTAI-WALL-EXTERIOR", 3);
                 ObjectId partitionLayer = EnsureLayer(db, tr, "NEXTAI-WALL-PARTITION", 7);
-                ObjectId roomLayer = EnsureLayer(db, tr, "NEXTAI-ROOM-OUTLINES", 8);
                 ObjectId textLayer = EnsureLayer(db, tr, "NEXTAI-ROOM-LABELS", 2);
                 ObjectId dimensionLayer = EnsureLayer(db, tr, "NEXTAI-DIMENSIONS", 4);
                 ObjectId doorLayer = EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS", 1);
@@ -160,9 +159,8 @@ public static class FloorPlanBuilder
 
                 foreach (RoomSpec room in spec.Rooms)
                 {
-                    Polyline outline = MakeRectangle(room.XMm, room.YMm, room.WidthMm, room.DepthMm);
-                    outline.LayerId = roomLayer;
-                    Append(modelSpace, tr, outline, created);
+                    // The wall strips provide room boundaries. Do not redraw closed
+                    // room rectangles here: they would bridge across door/window gaps.
 
                     double cx = room.XMm + room.WidthMm / 2.0;
                     double cy = room.YMm + room.DepthMm / 2.0;
