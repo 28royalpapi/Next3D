@@ -842,10 +842,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 idNode.ValueKind == JsonValueKind.String &&
                 !string.IsNullOrWhiteSpace(idNode.GetString())
                     ? idNode.GetString()!.Trim() : "custom-space-" + scheduleIndex;
-            if (scheduleNames.ContainsKey(name) || scheduleNames.ContainsKey(id))
+            if (scheduleNames.ContainsKey(name) || (id != name && scheduleNames.ContainsKey(id)))
                 throw new InvalidOperationException("The confirmed room schedule contains duplicate IDs or names.");
             scheduleNames.Add(name, id);
-            scheduleNames.Add(id, id);
+            if (id != name) scheduleNames.Add(id, id);
             scheduleByName.Add(name, scheduled);
         }
 
@@ -863,8 +863,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             string canonicalName = scheduleNames.First(item =>
                 string.Equals(item.Value, canonicalId, StringComparison.OrdinalIgnoreCase) &&
                 scheduleByName.ContainsKey(item.Key)).Key;
-            if (!allocationsByName.TryAdd(canonicalName, allocation))
+            if (allocationsByName.ContainsKey(canonicalName))
                 throw new InvalidOperationException("A named space has more than one grid allocation: " + canonicalName);
+            allocationsByName.Add(canonicalName, allocation);
         }
         if (allocationsByName.Count != scheduleByName.Count)
             throw new InvalidOperationException("The grid must allocate every confirmed named space exactly once.");
