@@ -1,3 +1,44 @@
+# NextAI live status update — 16 December 2026
+
+This update supersedes earlier in-progress notes where the latest CI evidence below is newer. It does not mark the full training programme or all native host-version acceptance as complete.
+
+## Website correction
+- Public CAD-first website: https://nextai-livid.vercel.app/
+- Website source: `website/nextai/index.html` on `nextai-deep-training`.
+- The page now shows actual AutoCAD, Revit, FreeCAD, BIMCraft and Tekla Structures software-interface references, a code-rendered FreeCAD + NextAI dock concept, and a system-flow visual for local model → tool registry → host adapter.
+- Tekla Structures is labelled an integration target pending validation; the four current native host targets remain AutoCAD, Revit, FreeCAD and BIMCraft.
+- Founder credit is exactly “Designed by Yakub Muhammed Olajuwon”.
+- The model and installer are not hosted on the website. The 3D viewport and dock are clearly labelled as concept/illustrative UI, not a live host session.
+
+## Application API compile matrix
+- AutoCAD 2015–2020 legacy connector API builds: PASS.
+- AutoCAD 2021, 2022, 2023 and 2024 now compile separately against their exact versioned SDK packages: PASS.
+- AutoCAD 2025 base .NET 8 and Update 1.4+ .NET 10 builds: PASS.
+- AutoCAD 2026 through Update 1.1 .NET 8 and Update 1.2+ .NET 10 builds: PASS.
+- AutoCAD 2027 .NET 10 build: PASS.
+- Revit 2014–2020 legacy API compile jobs: PASS.
+- Revit 2021–2027 versioned API compile jobs: PASS, including the .NET 8/.NET 10 runtime combinations.
+- AutoCAD 2014 remains outstanding. The first ObjectARX 2014 download attempt returned an unexpectedly small file; a new workflow now tries the 2014 SDK and the Autodesk-documented 2013 SDK compatibility fallback. The new run is queued. This is not yet a 2014 compile pass.
+- These are API compile results, not proof of live in-application operation on every installed desktop release. Native per-version acceptance remains outstanding.
+
+Relevant passing exact-year matrix run: GitHub Actions run 49826229305.
+
+## Training continuation
+- Verified resume source: the existing Kaggle checkpoint at optimizer step 6,000. The archive includes `checkpoint-6000/trainer_state.json`, optimizer/scheduler state, adapter weights and training configuration.
+- A private Kaggle resume dataset was created: `habeeblateef/nextai-qwen-priority-resume-6000-20261216`.
+- The notebook now resumes from step 6,000 and targets 12,000 cumulative optimizer steps, with the same 2,048-token sequence length and no model upload to Hugging Face.
+- Kaggle accepted the new run and reported `KernelWorkerStatus.RUNNING` on 16 December 2026. GPU quota after submission: 19.08 hours remaining, refreshing 19 December 2026 00:00 UTC.
+- This is a continuation segment, not full training. The one-pass estimate remains approximately 28,137 optimizer steps at effective batch 8; additional training beyond 12,000 will still be required, and further epochs/quality acceptance remain outstanding.
+- Submission workflow: https://github.com/28royalpapi/Next3D/actions/runs/49826746233
+- Kaggle kernel: https://www.kaggle.com/code/habeeblateef/nextai-qwen3-5-cad-bim-priority-training
+
+## Runtime and native FreeCAD validation
+- The 6,000-step model-only planning diagnostic passed.
+- A clean model-only artifact was produced at 637,657,393 bytes (compressed GitHub artifact); the Windows runtime artifact is 645,661,439 bytes. Neither has been uploaded to the public website.
+- The five-operation FreeCADCmd native acceptance is running again against the corrected closed-wire XY-coordinate contract. The previous 4/5 failure was a test expectation mismatch (model returned valid 2D XY points while the test expected 3D points); the macro now requests and compares 2D XY points. Do not mark native acceptance complete until the new run's receipt passes.
+- Windows desktop/host-contract workflow run 49826229284 passed; the PowerShell MEP proposal bridge and Python host-contract tests passed. This does not substitute for native acceptance in every CAD application.
+
+
 # NextAI deep-training status — 16 December 2026
 
 **Current decision: 6,000-step bounded pilot completed; not full-corpus deep training and not yet approved for professional release.** The live NextAI fixes are being validated against the existing checkpoint. Do not confuse a completed Kaggle kernel, a compact GGUF package or a green application build with a full engineering acceptance.
