@@ -20,11 +20,23 @@ def _freecad_modules():
     return App, Draft, Arch
 
 
-def _vec(App, point):
-    return App.Vector(float(point[0]), float(point[1]), 0.0)
+def _vec(App, point, offset_x_mm=0.0, offset_y_mm=0.0, elevation_mm=0.0):
+    return App.Vector(
+        float(point[0]) + float(offset_x_mm),
+        float(point[1]) + float(offset_y_mm),
+        float(elevation_mm),
+    )
 
 
-def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Callable | None = None) -> dict[str, Any]:
+def build_floor_plan(
+    spec: Mapping[str, Any],
+    user_approved: bool,
+    progress: Callable | None = None,
+    *,
+    world_offset_mm: Mapping[str, float] | None = None,
+    base_elevation_mm: float = 0.0,
+    manage_transaction: bool = True,
+) -> dict[str, Any]:
     if user_approved is not True:
         raise PermissionError("The proposed floor-plan layout must be approved before modelling.")
     levels = spec.get("levels")
@@ -50,7 +62,15 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
     created_spaces = []
     created_labels = []
     created_dimensions = []
-    doc.openTransaction("NextAI: generate residential floor plan")
+    offset_x = float((world_offset_mm or {}).get("x_mm", 0.0))
+    offset_y = float((world_offset_mm or {}).get("y_mm", 0.0))
+    elevation = float(base_elevation_mm)
+    if not all(math.isfinite(value) for value in (offset_x, offset_y, elevation)):
+        raise FloorPlanError("World offsets and base elevation must be finite millimetre values.")
+    transaction_open = False
+    if manage_transaction:
+        doc.openTransaction("NextAI: generate native floor plan")
+        transaction_open = True
     try:
         segments = wall_segments(plan)
         total_steps = len(segments) + len(plan["rooms"]) * 3
@@ -58,7 +78,10 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
 
         for index, segment in enumerate(segments, start=1):
             baseline = Draft.make_wire(
-                [_vec(App, segment["start_mm"]), _vec(App, segment["end_mm"])],
+                [
+                    _vec(App, segment["start_mm"], offset_x, offset_y, elevation),
+                    _vec(App, segment["end_mm"], offset_x, offset_y, elevation),
+                ],
                 closed=False,
                 face=False,
             )
@@ -86,7 +109,7 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
             volume.Length = rect["width_mm"]
             volume.Width = rect["depth_mm"]
             volume.Height = plan["wall_height_mm"]
-            volume.Placement.Base = _vec(App, [rect["x_mm"], rect["y_mm"]])
+            volume.Placement.Base = _vec(App, [rect["x_mm"], rect["y_mm"]], offset_x, offset_y, elevation)
             doc.recompute()
 
             space = Arch.makeSpace(baseobj=volume, name="NextAISpace")
@@ -102,9 +125,9 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
                 progress(step, total_steps, "create_arch_space")
 
             centre = App.Vector(
-                rect["x_mm"] + rect["width_mm"] / 2.0,
-                rect["y_mm"] + rect["depth_mm"] / 2.0,
-                plan["wall_height_mm"] + 100.0,
+                offset_x + rect["x_mm"] + rect["width_mm"] / 2.0,
+                offset_y + rect["y_mm"] + rect["depth_mm"] / 2.0,
+                elevation + plan["wall_height_mm"] + 100.0,
             )
             label = Draft.make_text(
                 [f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m"],
@@ -117,8 +140,8 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
             if progress:
                 progress(step, total_steps, "create_room_label")
 
-            start = App.Vector(rect["x_mm"], rect["y_mm"], plan["wall_height_mm"] + 25.0)
-            end = App.Vector(rect["x_mm"] + rect["width_mm"], rect["y_mm"], plan["wall_height_mm"] + 25.0)
+            start = App.Vector(offset_x + rect["x_mm"], offset_y + rect["y_mm"], elevation + plan["wall_height_mm"] + 25.0)
+            end = App.Vector(offset_x + rect["x_mm"] + rect["width_mm"], offset_y + rect["y_mm"], elevation + plan["wall_height_mm"] + 25.0)
             dimension_point = App.Vector((start.x + end.x) / 2.0, start.y - 250.0, start.z)
             dimension = Draft.make_dimension(start, end, dimension_point)
             dimension.Label = f"Width — {room['name']}"
@@ -142,10 +165,13 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
         if invalid:
             raise RuntimeError("Native geometry validation failed for: " + ", ".join(invalid))
 
-        doc.commitTransaction()
+        if manage_transaction:
+            doc.commitTransaction()
+            transaction_open = False
     except Exception:
-        doc.abortTransaction()
-        doc.recompute()
+        if manage_transaction and transaction_open:
+            doc.abortTransaction()
+            doc.recompute()
         raise
 
     metrics = plan_metrics(plan)
@@ -162,5 +188,7 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
         "room_count": len(created_spaces),
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
+        "world_offset_mm": {"x_mm": offset_x, "y_mm": offset_y},
+        "base_elevation_mm": elevation,
         "deliverable": "editable Arch walls, Arch spaces and FreeCAD BuildingPart"
     }
