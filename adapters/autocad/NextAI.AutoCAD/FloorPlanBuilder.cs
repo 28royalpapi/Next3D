@@ -53,6 +53,12 @@ public static class FloorPlanBuilder
             throw new InvalidOperationException(
                 "This AutoCAD native floor-plan builder does not yet create hosted door/window openings. " +
                 "The approved plan was rejected before any DWG/Revit transaction; no geometry was changed.");
+        if (root.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
+            unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
+            throw new InvalidOperationException("The AutoCAD floor-plan builder supports one level per operation; multi-storey native modelling is not implemented.");
+        if (root.TryGetProperty("storeys", out JsonElement requestedStoreys) &&
+            requestedStoreys.ValueKind == JsonValueKind.Number && requestedStoreys.TryGetInt32(out int storeyCount) && storeyCount > 1)
+            throw new InvalidOperationException("The AutoCAD floor-plan builder rejected a multi-storey request before creating DWG entities.");
         if (root.GetProperty("schema_version").GetString() != "1.0.0" ||
             root.GetProperty("units").GetString() != "mm")
             throw new InvalidOperationException("Unsupported NextAI floor-plan contract or units.");
