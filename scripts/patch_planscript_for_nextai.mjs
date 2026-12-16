@@ -243,7 +243,10 @@ replaceOnce(
     height <= cellHeight + 0.01 &&
     (room.maxWidth === undefined || width <= room.maxWidth + 0.01) &&
     (room.maxHeight === undefined || height <= room.maxHeight + 0.01) &&
-    width * height >= room.minArea - 0.01 &&
+    // PlanScript permits a 95% provisional area because the following
+    // iterative gap-fill pass may enlarge it. Final acceptance still enforces
+    // the full requested minArea.
+    width * height >= room.minArea * 0.95 - 0.01 &&
     (room.maxArea === undefined || width * height <= room.maxArea + 0.01)
   );
   `,
