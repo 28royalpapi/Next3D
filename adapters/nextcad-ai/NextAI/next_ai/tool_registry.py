@@ -66,7 +66,7 @@ TOOLS = [
     },
     {
         "name": "queue_multistorey_building",
-        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Multi-storey MEP must be submitted separately per level.",
+        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Important current limitations: hosted door/window openings, roof construction and elevation drawing generation are not yet implemented in this multi-storey native builder; do not silently omit requested glazing or claim those deliverables. Multi-storey MEP must be submitted separately per level.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -106,9 +106,12 @@ TOOLS = [
                                         }
                                     },
                                     "floor_plan": {
-                                        "type": "object", "additionalProperties": true,
+                                        "type": "object", "additionalProperties": false,
                                         "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
                                         "properties": {
+                                            "building_name": {"type": "string", "maxLength": 120},
+                                            "building_type": {"type": "string", "maxLength": 80},
+                                            "storey_name": {"type": "string", "maxLength": 100},
                                             "schema_version": {"const": "1.0.0"},
                                             "units": {"const": "mm"},
                                             "envelope": {
