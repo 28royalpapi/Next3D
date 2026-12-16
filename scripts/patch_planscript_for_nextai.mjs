@@ -233,6 +233,53 @@ replaceOnce(
 
 replaceOnce(
   candidates,
+  `  const sizes: SizeOption[] = [];
+  `,
+  `  const sizes: SizeOption[] = [];
+  const validSizes = () => sizes.filter(({ width, height }) =>
+    width >= (room.minWidth ?? 0) - 0.01 &&
+    height >= (room.minHeight ?? 0) - 0.01 &&
+    width <= cellWidth + 0.01 &&
+    height <= cellHeight + 0.01 &&
+    (room.maxWidth === undefined || width <= room.maxWidth + 0.01) &&
+    (room.maxHeight === undefined || height <= room.maxHeight + 0.01) &&
+    width * height >= room.minArea - 0.01 &&
+    (room.maxArea === undefined || width * height <= room.maxArea + 0.01)
+  );
+  `,
+  "STRICT_ROOM_DIMENSION_CANDIDATE_FILTER"
+);
+replaceOnce(
+  candidates,
+  `    return sizes;
+  }
+
+  // Calculate target area, capped by available space if we need to reserve for attached rooms
+`,
+  `    return validSizes();
+  }
+
+  // Calculate target area, capped by available space if we need to reserve for attached rooms
+`,
+  "STRICT_ROOM_DIMENSION_FILL_CELL_FILTER"
+);
+replaceOnce(
+  candidates,
+  `  return sizes;
+}
+
+interface PositionOption {
+`,
+  `  return validSizes();
+}
+
+interface PositionOption {
+`,
+  "STRICT_ROOM_DIMENSION_FINAL_FILTER"
+);
+
+replaceOnce(
+  candidates,
   `  // Calculate target area, capped by available space if we need to reserve for attached rooms
   let targetArea = room.targetArea ?? room.minArea * 1.1;
 `,
