@@ -138,8 +138,8 @@ function nextAIPlanToIntent(plan) {
   if (!Number.isFinite(width) || !Number.isFinite(depth) || width < 1.5 || depth < 1.5) {
     throw new Error("NextAI floor-plan envelope is invalid.");
   }
-  if (plan.rooms.length < 1 || plan.rooms.length > 100) {
-    throw new Error("NextAI floor-plan must contain between 1 and 100 requested rooms.");
+  if (plan.rooms.length < 1 || plan.rooms.length > 500) {
+    throw new Error("NextAI floor-plan must contain between 1 and 500 requested rooms.");
   }
   const sourceRooms = plan.rooms.map((room, index) => {
     const r = room.rect;
