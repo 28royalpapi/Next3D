@@ -719,8 +719,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        int scheduleIndex = 0;
         foreach (JsonElement item in program.EnumerateArray())
         {
+            scheduleIndex++;
             string name = item.ValueKind == JsonValueKind.String
                 ? item.GetString()?.Trim() ?? ""
                 : item.ValueKind == JsonValueKind.Object &&
@@ -736,6 +738,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             {
                 if (aliases.ContainsKey(id.GetString()!)) return false;
                 aliases[id.GetString()!] = name;
+            }
+            else if (item.ValueKind == JsonValueKind.String)
+            {
+                aliases["custom-space-" + scheduleIndex] = name;
             }
         }
         if (expected.Count != allocations.GetArrayLength()) return false;
@@ -804,25 +810,35 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             if (_brief.TryGetValue("room_program", out JsonElement confirmedProgram) &&
                 confirmedProgram.ValueKind == JsonValueKind.Array)
             {
+                int scheduleIndex = 0;
                 foreach (JsonElement scheduled in confirmedProgram.EnumerateArray())
                 {
-                    if (scheduled.ValueKind != JsonValueKind.Object ||
-                        !scheduled.TryGetProperty("name", out JsonElement scheduledName) ||
-                        scheduledName.ValueKind != JsonValueKind.String)
-                        continue;
-                    string key = scheduledName.GetString()?.Trim() ?? "";
+                    scheduleIndex++;
+                    string key = scheduled.ValueKind == JsonValueKind.String
+                        ? scheduled.GetString()?.Trim() ?? ""
+                        : scheduled.ValueKind == JsonValueKind.Object &&
+                          scheduled.TryGetProperty("name", out JsonElement scheduledName) &&
+                          scheduledName.ValueKind == JsonValueKind.String
+                            ? scheduledName.GetString()?.Trim() ?? "" : "";
                     if (key.Length == 0) continue;
-                    programMetadataByRoom[key] = scheduled;
                     roomAliasToName[key] = key;
-                    if (scheduled.TryGetProperty("id", out JsonElement scheduledId) &&
+                    if (scheduled.ValueKind == JsonValueKind.Object)
+                        programMetadataByRoom[key] = scheduled;
+                    string id = scheduled.ValueKind == JsonValueKind.Object &&
+                        scheduled.TryGetProperty("id", out JsonElement scheduledId) &&
                         scheduledId.ValueKind == JsonValueKind.String &&
-                        !string.IsNullOrWhiteSpace(scheduledId.GetString()))
+                        !string.IsNullOrWhiteSpace(scheduledId.GetString())
+                            ? scheduledId.GetString()!.Trim()
+                            : scheduled.ValueKind == JsonValueKind.String
+                                ? "custom-space-" + scheduleIndex : "";
+                    if (id.Length > 0)
                     {
-                        string id = scheduledId.GetString()!.Trim();
-                        if (roomAliasToName.ContainsKey(id) && !string.Equals(roomAliasToName[id], key, StringComparison.OrdinalIgnoreCase))
+                        if (roomAliasToName.ContainsKey(id) &&
+                            !string.Equals(roomAliasToName[id], key, StringComparison.OrdinalIgnoreCase))
                             throw new InvalidOperationException("Room schedule contains an ambiguous grid allocation ID: " + id);
                         roomAliasToName[id] = key;
-                        programMetadataByRoom[id] = scheduled;
+                        if (scheduled.ValueKind == JsonValueKind.Object)
+                            programMetadataByRoom[id] = scheduled;
                     }
                 }
             }
