@@ -361,6 +361,235 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         }
     }
 
+    private static JsonObject BuildBriefUpdatesSchema()
+    {
+        // A strict allow-list prevents the model from filling brief_updates with
+        // invented properties, layers, 500-item checklists or unrelated metadata.
+        // Every field here is a confirmed intake field or the one clarification
+        // channel consumed by the deterministic interviewer.
+        const string schema = """
+        {
+          "type": "object",
+          "properties": {
+            "required_clarification": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "building_type": { "enum": ["residential", "commercial", "industrial", "mixed_use", "other"] },
+            "building_form": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "storeys": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "space_program_mode": { "enum": ["guided", "custom"] },
+            "residential_unit_count": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "residential_unit_mix": {
+              "type": "array", "minItems": 1, "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "quantity": { "type": "integer", "minimum": 1, "maximum": 100 },
+                  "bedrooms": { "type": "integer", "minimum": 0, "maximum": 20 },
+                  "master_bedrooms": { "type": "integer", "minimum": 0, "maximum": 20 },
+                  "bathrooms": { "type": "integer", "minimum": 0, "maximum": 20 },
+                  "ensuite_bathrooms": { "type": "integer", "minimum": 0, "maximum": 20 },
+                  "separate_toilets": { "type": "integer", "minimum": 0, "maximum": 20 },
+                  "living_areas": { "type": "integer", "minimum": 0, "maximum": 10 },
+                  "kitchens": { "type": "integer", "minimum": 0, "maximum": 10 },
+                  "unit_label": { "type": "string", "maxLength": 80 }
+                },
+                "required": ["quantity", "bedrooms", "master_bedrooms", "bathrooms", "ensuite_bathrooms", "separate_toilets", "living_areas", "kitchens"],
+                "additionalProperties": false
+              }
+            },
+            "commercial_office_count": { "type": "integer", "minimum": 1, "maximum": 500 },
+            "commercial_office_size_mode": { "enum": ["equal", "individual"] },
+            "commercial_office_sizes_m2": { "type": "array", "maxItems": 500, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
+            "additional_spaces": { "type": "array", "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+            "room_program": {
+              "type": "array", "minItems": 1, "maxItems": 500,
+              "items": {
+                "oneOf": [
+                  { "type": "string", "minLength": 1, "maxLength": 100 },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                      "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                      "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                      "is_entry": { "type": "boolean" },
+                      "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+                      "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                      "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                      "max_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "scale_mode": { "enum": ["scaled", "schematic"] },
+            "plot_dimensions_mm": {
+              "type": "object", "properties": {
+                "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+                "depth_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }
+              }, "required": ["width_mm", "depth_mm"], "additionalProperties": false
+            },
+            "site_dimensions_mm": {
+              "type": "object", "properties": {
+                "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+                "depth_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }
+              }, "required": ["width_mm", "depth_mm"], "additionalProperties": false
+            },
+            "plot_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000000 },
+            "plot_aspect_ratio": { "type": "number", "minimum": 0.1, "maximum": 10 },
+            "plot_area_shape_approved": { "type": "boolean" },
+            "plot_dimensions_status": { "enum": ["confirmed", "proposed_from_area"] },
+            "floor_layout_mode": { "enum": ["room_by_room", "dimensions", "freeform", "grid", "grid_based", "site_grid", "grid_allocation"] },
+            "grid_definition": {
+              "type": "object", "properties": {
+                "x_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "$ref": "#/$defs/gridAxis" } },
+                "y_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "$ref": "#/$defs/gridAxis" } }
+              }, "required": ["x_axes", "y_axes"], "additionalProperties": false
+            },
+            "grid_room_allocations": {
+              "type": "array", "minItems": 1, "maxItems": 500,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "room_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "room_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "x_start": { "type": "string", "minLength": 1, "maxLength": 20 },
+                  "x_end": { "type": "string", "minLength": 1, "maxLength": 20 },
+                  "y_start": { "type": "string", "minLength": 1, "maxLength": 20 },
+                  "y_end": { "type": "string", "minLength": 1, "maxLength": 20 },
+                  "space_type": { "type": "string", "maxLength": 40 },
+                  "is_entry": { "type": "boolean" },
+                  "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+                  "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                  "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                  "max_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }
+                },
+                "required": ["room_id", "x_start", "x_end", "y_start", "y_end"],
+                "additionalProperties": false
+              }
+            },
+            "vertical_circulation": {
+              "type": "object",
+              "properties": {
+                "stairs": { "type": "boolean" },
+                "elevator": { "type": "boolean" },
+                "stair_type": { "enum": ["straight", "L", "dog_leg", "half_turn", "spiral", "other"] },
+                "stair_location": { "type": "string", "maxLength": 120 },
+                "stair_preference": { "enum": ["straight", "L", "dog_leg", "half_turn", "spiral"] },
+                "stair_width_mm": { "type": "number", "minimum": 800, "maximum": 3000 },
+                "elevator_location": { "type": "string", "maxLength": 120 }
+              },
+              "required": ["stairs", "elevator"],
+              "additionalProperties": false
+            },
+            "floor_to_floor_height_mm": { "type": "number", "minimum": 2000, "maximum": 20000 },
+            "level_vertical_dimensions": {
+              "type": "array", "minItems": 1, "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "level_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "level_name": { "type": "string", "maxLength": 100 },
+                  "floor_to_floor_height_mm": { "type": "number", "minimum": 2000, "maximum": 20000 },
+                  "clear_ceiling_height_mm": { "type": "number", "minimum": 1800, "maximum": 15000 },
+                  "slab_thickness_mm": { "type": "number", "minimum": 0, "maximum": 1500 },
+                  "ceiling_service_zone_mm": { "type": "number", "minimum": 0, "maximum": 3000 }
+                },
+                "required": ["level_id", "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm"],
+                "additionalProperties": false
+              }
+            },
+            "level_floor_plates": {
+              "type": "array", "minItems": 1, "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "level_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "x_mm": { "type": "number", "minimum": 0, "maximum": 100000 },
+                  "y_mm": { "type": "number", "minimum": 0, "maximum": 100000 },
+                  "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+                  "depth_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }
+                },
+                "required": ["level_id", "x_mm", "y_mm", "width_mm", "depth_mm"],
+                "additionalProperties": false
+              }
+            },
+            "upper_floor_strategy": { "enum": ["duplicate_ground_floor_then_edit", "new_layout_same_footprint", "independent_layout"] },
+            "upper_floor_envelope_mm": {
+              "type": "object", "properties": {
+                "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+                "depth_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }
+              }, "required": ["width_mm", "depth_mm"], "additionalProperties": false
+            },
+            "upper_floor_floor_plate_mm": {
+              "type": "object", "properties": {
+                "x_mm": { "type": "number", "minimum": 0, "maximum": 100000 },
+                "y_mm": { "type": "number", "minimum": 0, "maximum": 100000 },
+                "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+                "depth_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }
+              }, "required": ["x_mm", "y_mm", "width_mm", "depth_mm"], "additionalProperties": false
+            },
+            "upper_floor_voids": {
+              "type": "array", "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "name": { "type": "string", "maxLength": 120 },
+                  "rect": {
+                    "type": "object", "properties": {
+                      "x_mm": { "type": "number", "minimum": 0 },
+                      "y_mm": { "type": "number", "minimum": 0 },
+                      "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+                      "depth_mm": { "type": "number", "exclusiveMinimum": 0 }
+                    },
+                    "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "rect"],
+                "additionalProperties": false
+              }
+            },
+            "upper_floor_voids_confirmed": { "type": "boolean" },
+            "floor_to_ceiling_openings": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "storey_id": { "type": "string", "minLength": 1 },
+                  "wall_id": { "type": "string", "minLength": 1 },
+                  "sill_height_mm": { "type": "number", "minimum": 0, "maximum": 20000 },
+                  "height_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 20000 },
+                  "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 50000 },
+                  "head_height_mm": { "type": "number", "minimum": 0, "maximum": 25000 },
+                  "kind": { "enum": ["window", "glazed_door", "curtain_wall", "clerestory", "other"] }
+                },
+                "required": ["id", "storey_id", "wall_id", "sill_height_mm", "height_mm"],
+                "additionalProperties": false
+              }
+            },
+            "floor_to_ceiling_openings_confirmed": { "type": "boolean" },
+            "roof_type": { "enum": ["flat", "gable", "hip", "shed", "mansard", "other"] },
+            "services_requested": {
+              "type": "array", "uniqueItems": true,
+              "items": { "enum": ["architectural", "electrical", "mechanical", "plumbing"] }
+            },
+            "jurisdiction": { "type": "string", "minLength": 2, "maxLength": 120 },
+            "road_edge": { "enum": ["north", "south", "east", "west", "unknown"] },
+            "north_rotation_degrees": { "type": "number", "minimum": -360, "maximum": 360 },
+            "preferred_layout": { "type": "string", "maxLength": 240 }
+          },
+          "additionalProperties": false
+        }
+        """;
+        return JsonNode.Parse(schema) as JsonObject
+            ?? throw new InvalidOperationException("The strict NextAI brief-updates schema is invalid.");
+    }
+
     private async Task<AgentTurn> AskLocalModelAsync(string question)
     {
         string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
@@ -469,7 +698,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 name = new { type = "string", minLength = 1 },
                 rect = nullableRectSchema,
                 grid_ref = nullableGridRefSchema,
-                dimension_status = new { type = "string", @enum = new[] { "proposed", "measured" } },
+                dimension_status = new { type = "string", @enum = new[] { "proposed" } },
                 space_type = new { type = "string", maxLength = 40 },
                 adjacent_to = new { type = "array", uniqueItems = true, items = new { type = "string", minLength = 1, maxLength = 100 } },
                 is_entry = new { type = "boolean" },
@@ -522,7 +751,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             properties = new
             {
                 message = new { type = "string", minLength = 1 },
-                brief_updates = new { type = "object" },
+                brief_updates = BuildBriefUpdatesSchema(),
                 floor_plan = new
                 {
                     anyOf = new object[]
