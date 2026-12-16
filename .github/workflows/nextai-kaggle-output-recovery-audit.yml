@@ -106,6 +106,32 @@ jobs:
             exit 1
           fi
           echo "NEXTAI_PRIVATE_RESUME_DATASET_READY=$DATASET"
+      - name: Verify the published private checkpoint files before attaching them
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          kaggle datasets files "$DATASET" | tee kaggle-resume-dataset-files.txt
+          grep -F "nextai-resume-checkpoint-6000.tar.gz" kaggle-resume-dataset-files.txt
+          grep -F "training_config.json" kaggle-resume-dataset-files.txt
+          mkdir -p kaggle-resume-dataset-verify
+          kaggle datasets download "$DATASET" -p kaggle-resume-dataset-verify --force
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          root = Path("kaggle-resume-dataset-verify")
+          zips = list(root.glob("*.zip"))
+          if len(zips) != 1:
+              raise SystemExit(f"EXPECTED_ONE_DOWNLOADED_RESUME_DATASET_ZIP: {zips}")
+          with zipfile.ZipFile(zips[0]) as archive:
+              names = set(archive.namelist())
+              required = {"nextai-resume-checkpoint-6000.tar.gz", "training_config.json"}
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit("RESUME_DATASET_DOWNLOAD_MISSING=" + ",".join(missing))
+          print("NEXTAI_PRIVATE_RESUME_DATASET_FILE_VERIFICATION=PASS")
+          PY
       - name: Attach the private checkpoint and submit a 10-hour Kaggle GPU session
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
