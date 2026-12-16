@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AutoCADYear Condition="'$(AutoCADYear)' == ''">2027</AutoCADYear>
+    <AutoCADUseNuGetSdk Condition="'$(AutoCADUseNuGetSdk)' == ''">false</AutoCADUseNuGetSdk>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024'">24.3.0</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">25.0.1</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'">25.0.2</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">25.1.0</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net10'">25.1.1</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'">26.0.0</AutoCADSdkPackageVersion>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
     <TargetFramework Condition="'$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024' and '$(AutoCADRuntime)' == 'net48'">net48</TargetFramework>
@@ -26,9 +33,12 @@
     <Error Text="AutoCAD 2025 requires net8 before Update 1.4 or net10 from Update 1.4 onward. AutoCAD 2026 requires net8 through Update 1.1 or net10 from Update 1.2 onward. Select the installed update's runtime explicitly." />
   </Target>
   <ItemGroup>
-    <Reference Include="AcCoreMgd"><HintPath>$(AutoCADInstallDir)\AcCoreMgd.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="AcDbMgd"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="AcMgd"><HintPath>$(AutoCADInstallDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
+    <PackageReference Include="AutoCAD.NET" Version="$(AutoCADSdkPackageVersion)"
+                      ExcludeAssets="runtime"
+                      Condition="'$(AutoCADUseNuGetSdk)' == 'true'" />
+    <Reference Include="AcCoreMgd" Condition="'$(AutoCADUseNuGetSdk)' != 'true'"><HintPath>$(AutoCADInstallDir)\AcCoreMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AcDbMgd" Condition="'$(AutoCADUseNuGetSdk)' != 'true'"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AcMgd" Condition="'$(AutoCADUseNuGetSdk)' != 'true'"><HintPath>$(AutoCADInstallDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
