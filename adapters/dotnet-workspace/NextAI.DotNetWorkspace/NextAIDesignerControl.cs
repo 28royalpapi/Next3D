@@ -50,7 +50,7 @@ public sealed class NextAIDesignerControl : UserControl
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
 Your first job is to understand the brief, not to guess room coordinates from a vague sentence. Ask ONE missing requirement question at a time. Preserve every confirmed answer in CONFIRMED_BRIEF and never ask the user to repeat a confirmed value.
-Collect building_type, building_form and storeys first. Then ask whether the user wants space_program_mode guided or custom. Guided mode collects unit/office counts. Custom mode must bypass every fixed bedroom/apartment/office template: accept a variable list of user-named spaces (1–500 per floor), including rooms, halls, corridors, stair cores, shafts, voids, offices, terraces and service spaces. Never infer a bedroom count. Preserve user names exactly and allow incremental edits to the named schedule.
+Collect building_type, building_form and storeys first. Then ask whether the user wants space_program_mode guided or custom. Guided mode uses room/unit counts. Custom mode bypasses bedroom/apartment/office templates: accept 1–500 user-named spaces per floor (rooms, halls, corridors, stair cores, shafts, voids, patios, terraces and service spaces). Preserve names and any optional area constraints exactly. For custom grid layouts, require a rectangle for every named space and explicit adjacent_to links when the user requests a particular connection; a named stair core must actually touch the connected rooms. Then ask whether the user wants space_program_mode guided or custom. Guided mode collects unit/office counts. Custom mode must bypass every fixed bedroom/apartment/office template: accept a variable list of user-named spaces (1–500 per floor), including rooms, halls, corridors, stair cores, shafts, voids, offices, terraces and service spaces. Never infer a bedroom count. Preserve user names exactly and allow incremental edits to the named schedule.
 For residential or mixed-use projects in guided mode only, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
@@ -689,16 +689,46 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private bool HasValidGridRoomAllocations()
     {
         if (!_brief.TryGetValue("grid_room_allocations", out JsonElement allocations) ||
-            allocations.ValueKind != JsonValueKind.Array || allocations.GetArrayLength() == 0)
+            allocations.ValueKind != JsonValueKind.Array || allocations.GetArrayLength() == 0 ||
+            !_brief.TryGetValue("room_program", out JsonElement program) ||
+            program.ValueKind != JsonValueKind.Array)
             return false;
-        return allocations.EnumerateArray().All(item =>
-            item.ValueKind == JsonValueKind.Object &&
-            item.TryGetProperty("room_name", out JsonElement name) &&
-            name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) &&
-            item.TryGetProperty("x_start", out JsonElement xs) && xs.ValueKind == JsonValueKind.String &&
-            item.TryGetProperty("x_end", out JsonElement xe) && xe.ValueKind == JsonValueKind.String &&
-            item.TryGetProperty("y_start", out JsonElement ys) && ys.ValueKind == JsonValueKind.String &&
-            item.TryGetProperty("y_end", out JsonElement ye) && ye.ValueKind == JsonValueKind.String);
+
+        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement item in program.EnumerateArray())
+        {
+            string name = item.ValueKind == JsonValueKind.String
+                ? item.GetString()?.Trim() ?? ""
+                : item.ValueKind == JsonValueKind.Object &&
+                  item.TryGetProperty("name", out JsonElement named) &&
+                  named.ValueKind == JsonValueKind.String
+                    ? named.GetString()?.Trim() ?? ""
+                    : "";
+            if (name.Length == 0 || !expected.Add(name)) return false;
+        }
+        if (expected.Count != allocations.GetArrayLength()) return false;
+
+        var supplied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement item in allocations.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) return false;
+            string name = item.TryGetProperty("room_name", out JsonElement roomName) &&
+                roomName.ValueKind == JsonValueKind.String ? roomName.GetString()?.Trim() ?? "" :
+                item.TryGetProperty("name", out JsonElement nameNode) &&
+                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+            if (name.Length == 0 || !supplied.Add(name)) return false;
+            if (!item.TryGetProperty("x_start", out JsonElement xs) || xs.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("x_end", out JsonElement xe) || xe.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("y_start", out JsonElement ys) || ys.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("y_end", out JsonElement ye) || ye.ValueKind != JsonValueKind.String)
+                return false;
+            if (item.TryGetProperty("adjacent_to", out JsonElement adjacent) &&
+                (adjacent.ValueKind != JsonValueKind.Array ||
+                 adjacent.EnumerateArray().Any(value => value.ValueKind != JsonValueKind.String ||
+                     string.IsNullOrWhiteSpace(value.GetString()))))
+                return false;
+        }
+        return expected.SetEquals(supplied);
     }
 
     private string NormalizeGridRoomCoordinates(JsonElement plan)
@@ -729,7 +759,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             foreach (JsonElement allocation in confirmedAllocations.EnumerateArray())
             {
                 string roomName = allocation.TryGetProperty("room_name", out JsonElement nameNode) &&
-                    nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+                    nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" :
+                    allocation.TryGetProperty("name", out JsonElement allocationName) &&
+                    allocationName.ValueKind == JsonValueKind.String ? allocationName.GetString()?.Trim() ?? "" : "";
                 if (roomName.Length == 0 || allocationByRoom.ContainsKey(roomName))
                     throw new InvalidOperationException("Grid room allocation names must be non-empty and unique.");
                 allocationByRoom.Add(roomName, allocation);
@@ -991,7 +1023,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "level_vertical_dimensions", "level_floor_plates",
         "upper_floor_voids", "upper_floor_voids_confirmed",
         "floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed",
-        "plot_area_m2", "plot_area_shape_approved", "plot_dimensions_status"
+        "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status"
     };
 
     private string? NextRequiredQuestion()
@@ -1048,7 +1080,33 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (mode is "scaled" or "to_scale" or "site_fitted" or "dimensioned")
         {
             if (!HasPositiveDimensions("plot_dimensions_mm"))
-                return "What is the actual land/plot size (width × depth)? State metres or millimetres.";
+            {
+                if (_brief.TryGetValue("plot_area_m2", out JsonElement areaNode) &&
+                    areaNode.TryGetDouble(out double plotArea) && IsFiniteNumber(plotArea) && plotArea > 0)
+                {
+                    double aspect = 1.0;
+                    if (_brief.TryGetValue("plot_aspect_ratio", out JsonElement aspectNode))
+                    {
+                        if (!aspectNode.TryGetDouble(out aspect) || !IsFiniteNumber(aspect) || aspect < 0.1 || aspect > 10)
+                            return "Give a valid plot width/depth aspect ratio between 0.1 and 10, or leave it blank for a provisional square plot.";
+                    }
+                    double proposedWidth = Math.Sqrt(plotArea * aspect) * 1000.0;
+                    double proposedDepth = Math.Sqrt(plotArea / aspect) * 1000.0;
+                    if (proposedWidth < 1500 || proposedDepth < 1500 || proposedWidth > 100000 || proposedDepth > 100000)
+                        return "The area/aspect ratio produces a plot outside the supported dimensions. Please provide measured plot width and depth.";
+                    if (!_brief.TryGetValue("plot_area_shape_approved", out JsonElement approval) ||
+                        approval.ValueKind != JsonValueKind.True)
+                        return $"You supplied {plotArea:0.##} m² but not its shape. I can propose a rectangular boundary of {proposedWidth / 1000.0:0.##} m × {proposedDepth / 1000.0:0.##} m (aspect ratio {aspect:0.##}:1). This is a provisional assumption, not a survey. Approve this provisional shape, give a different aspect ratio, or provide measured width and depth.";
+                    _brief["plot_dimensions_mm"] = JsonSerializer.SerializeToElement(new {
+                        width_mm = Math.Round(proposedWidth, 3), depth_mm = Math.Round(proposedDepth, 3)
+                    });
+                    _brief["plot_dimensions_status"] = JsonSerializer.SerializeToElement("proposed_from_area");
+                }
+                else
+                {
+                    return "What is the actual land/plot size? You may give measured width × depth in metres or millimetres, or give total plot area in square metres and I will ask you to approve a provisional rectangular shape.";
+                }
+            }
             if (!HasPositiveDimensions("site_dimensions_mm"))
                 return "What building footprint should fit inside that plot (width × depth)? State metres or millimetres; I will keep it separate from the land boundary.";
         }
@@ -1138,9 +1196,33 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         @"(?<w>\d+(?:[.,]\d+)?)\s*(?<wu>mm|cm|m(?:etres?|eters?)?)?\s*(?:x|×|by)\s*(?<d>\d+(?:[.,]\d+)?)\s*(?<du>mm|cm|m(?:etres?|eters?)?)?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private static readonly Regex PlotAreaPattern = new(
+        @"\\b(?:plot|land|site|property)\\s+(?:area|size)?\\s*(?:is|of|:)?\\s*(?<area>\\d+(?:[.,]\\d+)?)\\s*(?:m2|m²|sqm|square\\s+met(?:re|er)s?)\\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex PlotAspectRatioPattern = new(
+        @"\\b(?:plot\\s+)?aspect\\s+ratio\\s*(?:is|of|:)?\\s*(?<width>\\d+(?:[.,]\\d+)?)\\s*[:/]\\s*(?<depth>\\d+(?:[.,]\\d+)?)\\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private Dictionary<string, JsonElement> CaptureKnownDimensions(string message)
     {
         var captured = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+        Match plotAreaMatch = PlotAreaPattern.Match(message);
+        if (plotAreaMatch.Success &&
+            double.TryParse(plotAreaMatch.Groups["area"].Value.Replace(',', '.'),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double plotArea) &&
+            IsFiniteNumber(plotArea) && plotArea > 0)
+            captured["plot_area_m2"] = JsonSerializer.SerializeToElement(plotArea);
+
+        Match ratioMatch = PlotAspectRatioPattern.Match(message);
+        if (ratioMatch.Success &&
+            double.TryParse(ratioMatch.Groups["width"].Value.Replace(',', '.'),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double aspectWidth) &&
+            double.TryParse(ratioMatch.Groups["depth"].Value.Replace(',', '.'),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double aspectDepth) &&
+            aspectWidth > 0 && aspectDepth > 0 &&
+            IsFiniteNumber(aspectWidth) && IsFiniteNumber(aspectDepth))
+            captured["plot_aspect_ratio"] = JsonSerializer.SerializeToElement(aspectWidth / aspectDepth);
         foreach (Match match in DimensionPairPattern.Matches(message))
         {
             string firstUnit = match.Groups["wu"].Value;
@@ -1167,6 +1249,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 continue;
 
             captured[key] = JsonSerializer.SerializeToElement(new { width_mm = widthMm, depth_mm = depthMm });
+            if (key == "plot_dimensions_mm")
+                captured["plot_dimensions_status"] = JsonSerializer.SerializeToElement("confirmed");
         }
         foreach (var item in captured)
             _brief[item.Key] = item.Value;
