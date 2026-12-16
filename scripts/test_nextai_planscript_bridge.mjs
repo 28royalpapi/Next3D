@@ -71,16 +71,16 @@ try {
     storey_name: "Ground Floor",
     wall_height_mm: 3000,
     wall_thickness_mm: 200,
-    envelope: {width_mm: 18000, depth_mm: 14000},
+    envelope: {width_mm: 24000, depth_mm: 18000},
     rooms: [
       {id:"foyer",name:"Entrance Foyer",room_type:"foyer",
-       rect:{x_mm:8000,y_mm:0,width_mm:4000,depth_mm:4000}},
+       rect:{x_mm:10000,y_mm:0,width_mm:4000,depth_mm:4000}},
       {id:"hall",name:"Main Hall",room_type:"hall",
-       rect:{x_mm:8000,y_mm:4000,width_mm:2000,depth_mm:6000}},
+       rect:{x_mm:10000,y_mm:4000,width_mm:4000,depth_mm:10000}},
       {id:"living",name:"Living Room",room_type:"living",
-       rect:{x_mm:10000,y_mm:4000,width_mm:8000,depth_mm:6000}},
+       rect:{x_mm:14000,y_mm:4000,width_mm:10000,depth_mm:10000}},
       {id:"bedroom",name:"Bedroom 1",room_type:"bedroom",
-       rect:{x_mm:0,y_mm:4000,width_mm:8000,depth_mm:6000}},
+       rect:{x_mm:0,y_mm:4000,width_mm:10000,depth_mm:10000}},
     ],
   };
   const gridProposal = {
