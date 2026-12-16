@@ -57,7 +57,7 @@
 <div class="product-body">
 <aside class="project-tree"><div class="tree-head">PROJECT BROWSER</div><div class="tree-row active"><small>▾</small> Project 001</div><div class="tree-sub"><div class="tree-row">▾ Building</div><div class="tree-sub"><div class="tree-row">▾ Levels</div><div class="tree-row">L00 · Ground</div><div class="tree-row">L01 · Upper</div></div><div class="tree-row">▾ Objects</div><div class="tree-sub"><div class="tree-row">Walls</div><div class="tree-row">Rooms</div><div class="tree-row">Structure</div><div class="tree-row">MEP routes</div></div><div class="tree-row">Schedules</div><div class="tree-row">Views</div></div></aside>
 <div class="viewport" id="viewport">
-<div class="viewport-head"><span><b>MODEL VIEW</b> &nbsp; / &nbsp; RESIDENTIAL STUDY 01</span><span>MM · GRID 1000</span></div>
+<div class="viewport-head"><span><b>3D CAD VIEWPORT</b> &nbsp; / &nbsp; PARAMETRIC MODEL / CAD VIEW</span><span>MM · GRID 1000</span></div>
 <canvas id="hero3d" aria-label="Interactive illustrative CAD/BIM model with architectural, structural and MEP layers"></canvas>
 <div class="layer-controls"><button class="active" data-layer="all">ALL</button><button data-layer="architecture">ARCH</button><button data-layer="structure">STRUCT</button><button data-layer="mep">MEP</button></div>
 <div class="view-hint">DRAG TO ORBIT &nbsp; · &nbsp; SCROLL TO ZOOM</div><div class="axes">X ↗ &nbsp; Y ↖ &nbsp; Z ↑</div>
@@ -73,7 +73,7 @@
 <div class="approve-preview">PREVIEW ONLY · NO CAD DOCUMENT IS CONNECTED · NO NATIVE FILE HAS BEEN CHANGED</div></div>
 </aside>
 </div>
-<div class="product-bottom"><span>Illustrative geometry · Not a live CAD session</span><span>MODEL PREVIEW &nbsp; ◈ &nbsp; v0.1 CONCEPT</span></div>
+<div class="product-bottom"><span>INTERACTIVE CAD MODEL STUDY · NOT A LIVE HOST SESSION</span><span>MODEL PREVIEW &nbsp; ◈ &nbsp; v0.1 CONCEPT</span></div>
 </div>
 <div class="product-disclaimer">This is a high-resolution interface visualisation built from the current NextAI desktop layout and host workflow contract. It is not a screenshot or a claim of completed live integration.</div>
 </div>
@@ -149,10 +149,50 @@
 </div>
 </div>
 </section>
+
+<section class="section model-architecture" id="model-architecture">
+<style>
+.model-architecture{background:#f1f5fb}
+.model-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:13px;align-items:stretch}
+.model-node{background:#fff;border:1px solid #dce5f0;border-radius:9px;padding:22px;min-height:190px;box-shadow:0 12px 35px rgba(16,38,73,.05)}
+.model-node.primary{background:#0d1b31;color:#fff;border-color:#30496b}
+.model-node .node-tag{font:8px var(--mono);letter-spacing:.12em;color:#5874a0}
+.model-node.primary .node-tag{color:#89dff3}
+.model-node h3{font:700 19px var(--display);letter-spacing:-.04em;margin:18px 0 9px}
+.model-node p{font-size:10px;line-height:1.8;color:#687890;margin:0}
+.model-node.primary p{color:#afc2db}
+.model-node .node-state{display:inline-block;margin-top:15px;font:8px var(--mono);padding:6px 8px;border-radius:3px;background:#edf3fa;color:#48617f}
+.model-node.primary .node-state{background:#203b60;color:#a9e6f5}
+.model-arrow{align-self:center;color:#5776b5;font:25px var(--display)}
+.model-hosts{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:20px}
+.model-host{background:#fff;border:1px solid #dce5f0;border-radius:5px;padding:12px;text-align:center;font:9px var(--mono);color:#40536e}
+.model-host b{display:block;font:700 13px var(--display);color:#172944;margin-bottom:5px}
+.model-foot{font:9px/1.8 var(--mono);color:#6c7d94;margin-top:17px}
+@media(max-width:760px){.model-flow{grid-template-columns:1fr}.model-arrow{transform:rotate(90deg);justify-self:center}.model-hosts{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">How the NextAI system is assembled</div><h2>A local model connected to real CAD commands.</h2></div><p>This is the system architecture—not a picture of a chatbot and not a claim that the training programme or every connector is finished.</p></div>
+<div class="model-flow reveal">
+<article class="model-node"><div class="node-tag">01 / USER + HOST CONTEXT</div><h3>CAD application</h3><p>The active drawing or BIM document, selected objects, project data and host version provide the working context.</p><span class="node-state">Native document remains authoritative</span></article>
+<div class="model-arrow">→</div>
+<article class="model-node primary"><div class="node-tag">02 / LOCAL INFERENCE</div><h3>NextAI · Qwen3.5-0.8B candidate</h3><p>Interprets the engineering instruction and proposes a structured operation using the local model and engineering context.</p><span class="node-state">6,000-step pilot · full training outstanding</span></article>
+<div class="model-arrow">→</div>
+<article class="model-node"><div class="node-tag">03 / CONTROLLED EXECUTION</div><h3>Tool registry + host adapter</h3><p>Schema-validated, allow-listed commands are presented for review. Approved operations are executed through the native application API.</p><span class="node-state">Approval + native verification gates</span></article>
+</div>
+<div class="model-hosts reveal">
+<div class="model-host"><b>AutoCAD</b>Managed .NET API</div>
+<div class="model-host"><b>Revit</b>Revit .NET API</div>
+<div class="model-host"><b>FreeCAD</b>Python workbench</div>
+<div class="model-host"><b>BIMCraft</b>Local MCP interface</div>
+<div class="model-host"><b>Tekla Structures</b>Integration target · pending</div>
+</div>
+<p class="model-foot">Model weights are not being distributed yet. Tekla is shown as an additional integration target, not as a completed native connector. Exact application-version support remains subject to acceptance testing.</p>
+</div>
+</section>
 <section class="section operator-section" id="operator">
 <div class="wrap">
 <div class="operator-layout">
-<div class="operator-copy reveal"><div class="eyebrow">The actual product idea</div><h2>Not another chatbot. An operator for engineering software.</h2><p>NextAI is designed to work alongside an open CAD or BIM document. The host application remains the source of truth. NextAI inspects the document, prepares a structured proposal, waits for explicit approval and then hands the approved work to the native connector.</p><div class="operator-points"><div class="operator-point"><i>✦</i><span>One local model and shared engineering knowledge across the initial host connectors.</span></div><div class="operator-point"><i>✦</i><span>Allow-listed, schema-validated native operations—not model-generated shell commands or arbitrary macros.</span></div><div class="operator-point"><i>✦</i><span>Visible progress, host-side validation and a receipt describing what actually changed.</span></div></div></div>
+<div class="operator-copy reveal"><div class="eyebrow">The actual product idea</div><h2>Not another chatbot. An operator for engineering software.</h2><p>NextAI is designed to work alongside an open CAD or BIM document. The host application remains the source of truth. A local Qwen-based model interprets the task; the application adapter exposes only allow-listed native commands; NextAI prepares a structured proposal, waits for explicit approval and then hands the approved operation to the host connector.</p><div class="operator-points"><div class="operator-point"><i>✦</i><span>One local Qwen-based model candidate shared across the initial host connectors; full training remains in progress.</span></div><div class="operator-point"><i>✦</i><span>Allow-listed, schema-validated native operations—not model-generated shell commands or arbitrary macros.</span></div><div class="operator-point"><i>✦</i><span>Visible progress, host-side validation and a receipt describing what actually changed.</span></div></div></div>
 <div class="code-window reveal"><div class="code-window-head"><span>NEXTAI / NATIVE OPERATOR CONTRACT</span><span style="color:#8de7c0">● APPROVAL-GATED DESIGN</span></div><div class="code-content">
 <div class="code-card"><h4>01 — HOST CONTEXT</h4><div class="code-line"><span>Active document</span><b>Host-owned</b></div><div class="code-line"><span>Application version</span><b>Detected at runtime</b></div><div class="code-line"><span>Model connection</span><b>Local only</b></div><div class="code-line"><span>Command schema</span><b>Host-derived</b></div></div>
 <div class="code-card"><h4>02 — HUMAN APPROVAL</h4><div class="code-metric">01</div><div class="code-caption">Explicit approval required before native write operations.</div><div class="code-bottom"><span class="code-chip blue">Review proposal</span><span class="code-chip">Approve / decline</span></div></div>
@@ -176,14 +216,14 @@
 </section>
 <section class="section engineering-section" id="capabilities">
 <div class="wrap">
-<div class="section-head reveal"><div><div class="eyebrow">Engineering use cases</div><h2>Designed around CAD work—not construction stock imagery.</h2></div><p>These are the engineering workflows being built into the system. Individual operations are host-specific and remain subject to testing; the cards are not a promise that every discipline is finished.</p></div>
+<div class="section-head reveal"><div><div class="eyebrow">Engineering use cases</div><h2>Designed around CAD work—not construction stock imagery.</h2></div><p>These are software operations—not construction services. The available commands depend on the active host application, connector implementation and tested version.</p></div>
 <div class="discipline-grid">
-<article class="discipline-card reveal"><div class="discipline-id">01 / CAD DOCUMENTS</div><h3>Drawings & geometry</h3><p>Inspect existing drawings and documents, work with native geometry, layers, dimensions, constraints and editable objects where the host exposes them.</p><span class="state">Host-specific implementation</span></article>
-<article class="discipline-card reveal"><div class="discipline-id">02 / ARCHITECTURE</div><h3>Floor plans & spaces</h3><p>Develop room programmes, floor layouts and multi-storey building proposals with explicit dimensions, IDs and area schedules for validation.</p><span class="state">Geometry acceptance in progress</span></article>
-<article class="discipline-card reveal"><div class="discipline-id">03 / STRUCTURAL</div><h3>Structural model workflows</h3><p>Build structured structural geometry and connect it to the host document. Professional engineering checks and design-code approval remain separate requirements.</p><span class="state">Further native validation required</span></article>
-<article class="discipline-card reveal"><div class="discipline-id">04 / MEP</div><h3>Building services</h3><p>Develop mechanical, electrical and plumbing model/drawing operations through supported host tools, with discipline-specific validation before delivery.</p><span class="state">Host capability varies</span></article>
-<article class="discipline-card reveal"><div class="discipline-id">05 / BIM DATA</div><h3>Objects, levels & schedules</h3><p>Use semantic walls, rooms, levels, parameters and schedules where the application provides those native BIM concepts and commands.</p><span class="state">Not identical across all hosts</span></article>
-<article class="discipline-card reveal"><div class="discipline-id">06 / ENGINEERING QA</div><h3>Validation & traceability</h3><p>Report what was created, what passed, what failed and whether the native document was saved and reopened successfully.</p><span class="state">Required release gate</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">01 / DRAFTING</div><h3>Draw and edit CAD geometry</h3><p>Inspect existing drawings and documents, work with native geometry, layers, dimensions, constraints and editable objects where the host exposes them.</p><span class="state">Host-specific implementation</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">02 / BIM AUTHORING</div><h3>Create native building objects</h3><p>Develop room programmes, floor layouts and multi-storey building proposals with explicit dimensions, IDs and area schedules for validation.</p><span class="state">Geometry acceptance in progress</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">03 / MODEL AUTHORING</div><h3>Build and modify 3D models</h3><p>Build structured structural geometry and connect it to the host document. Professional engineering checks and design-code approval remain separate requirements.</p><span class="state">Further native validation required</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">04 / COORDINATION</div><h3>Work across model disciplines</h3><p>Develop mechanical, electrical and plumbing model/drawing operations through supported host tools, with discipline-specific validation before delivery.</p><span class="state">Host capability varies</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">05 / DOCUMENT DATA</div><h3>Read properties and schedules</h3><p>Use semantic walls, rooms, levels, parameters and schedules where the application provides those native BIM concepts and commands.</p><span class="state">Not identical across all hosts</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">06 / QUALITY CONTROL</div><h3>Validate native edits</h3><p>Report what was created, what passed, what failed and whether the native document was saved and reopened successfully.</p><span class="state">Required release gate</span></article>
 </div>
 <div class="safety-strip reveal">
 <div class="safety-item"><i>◎</i><div><b>The native document stays authoritative</b><span>NextAI does not replace the CAD/BIM host's own object model.</span></div></div>
@@ -211,7 +251,7 @@
 </section>
 </main>
 <footer class="footer"><div class="wrap">
-<div class="footer-main"><div><a class="brand" href="#" style="color:#fff"><span class="brand-mark">N</span><span>NextAI</span></a><p class="footer-description">A local AI engineering operator for CAD and BIM workflows. Built to work with native application documents while keeping the engineer in control.</p></div><div class="footer-links"><a href="#hosts">Host applications</a><a href="#operator">The operator</a><a href="#workflow">Workflow</a><a href="#status">Readiness</a><a href="https://github.com/28royalpapi/Next3D" target="_blank" rel="noopener">GitHub ↗</a></div></div>
+<div class="footer-main"><div><a class="brand" href="#" style="color:#fff"><span class="brand-mark">N</span><span>NextAI</span></a><p class="footer-description">A local AI engineering operator for CAD and BIM workflows. Built to work with native application documents while keeping the engineer in control.</p></div><div class="footer-links"><a href="#hosts">CAD applications</a><a href="#model-architecture">AI architecture</a><a href="#operator">The operator</a><a href="#workflow">Workflow</a><a href="#status">Readiness</a><a href="https://github.com/28royalpapi/Next3D" target="_blank" rel="noopener">GitHub ↗</a></div></div>
 <div class="source-note">Application interface references: <a href="https://www.autodesk.com/products/autocad/overview" target="_blank" rel="noopener">Autodesk AutoCAD</a> · <a href="https://www.autodesk.com/learn/ondemand/tutorial/revit-user-interface-tour" target="_blank" rel="noopener">Autodesk Revit</a> · <a href="https://wiki.freecad.org/Manual:The_FreeCAD_Interface" target="_blank" rel="noopener">FreeCAD Documentation</a> · <a href="https://github.com/IPedrax/BIMCraft" target="_blank" rel="noopener">BIMCraft project</a> · <a href="https://www.tekla.com/products/tekla-structures" target="_blank" rel="noopener">Tekla Structures</a>. These are references to the respective software interfaces, not endorsements or evidence of completed NextAI integration.</div>
 <div class="footer-bottom"><span>© 2026 NextAI · Windows-first development</span><span class="credit">Designed by Yakub Muhammed Olajuwon</span><span>CAD / BIM / LOCAL AI</span></div>
 </div></footer>
