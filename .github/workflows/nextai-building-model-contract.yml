@@ -52,3 +52,15 @@ jobs:
             10.0.x
       - name: Build all shared designer target frameworks
         run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
+      - name: Build AutoCAD 2021–2024 API family with Autodesk 2024 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2024 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 base .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 Update 1.4+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 through Update 1.1 .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 Update 1.2+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2027 .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
