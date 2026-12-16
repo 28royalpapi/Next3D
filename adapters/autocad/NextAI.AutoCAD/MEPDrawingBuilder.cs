@@ -145,8 +145,8 @@ public static class MEPDrawingBuilder
             spec.Devices.Add(new DeviceSpec
             {
                 Id = element.GetProperty("id").GetString() ?? "",
-                Discipline = element.GetProperty("discipline").GetString() ?? "",
-                Kind = element.GetProperty("kind").GetString() ?? "",
+                Discipline = (element.GetProperty("discipline").GetString() ?? "").Trim().ToLowerInvariant(),
+                Kind = (element.GetProperty("kind").GetString() ?? "").Trim().ToLowerInvariant(),
                 RoomId = element.GetProperty("room_id").GetString() ?? "",
                 Label = element.GetProperty("label").GetString() ?? "",
                 XMm = element.GetProperty("x_mm").GetDouble(),
@@ -159,8 +159,8 @@ public static class MEPDrawingBuilder
             var item = new RouteSpec
             {
                 Id = route.GetProperty("id").GetString() ?? "",
-                Discipline = route.GetProperty("discipline").GetString() ?? "",
-                Kind = route.GetProperty("kind").GetString() ?? "",
+                Discipline = (route.GetProperty("discipline").GetString() ?? "").Trim().ToLowerInvariant(),
+                Kind = (route.GetProperty("kind").GetString() ?? "").Trim().ToLowerInvariant(),
                 Label = route.GetProperty("label").GetString() ?? "",
                 FromDeviceId = ReadOptionalString(route, "from_device_id"),
                 ToDeviceId = ReadOptionalString(route, "to_device_id")
@@ -195,10 +195,25 @@ public static class MEPDrawingBuilder
                 foreach (LayerSpec layer in AllLayers())
                     if (spec.Services.Contains(DisciplineForLayer(layer.Name), StringComparer.OrdinalIgnoreCase))
                         layerIds[layer.Name] = EnsureLayer(db, tr, layer.Name, layer.Aci);
+                ObjectId roomReferenceLayer = EnsureLayer(db, tr, "NEXTAI-MEP-ROOM-REFERENCE", 8);
 
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
                     blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                foreach (RoomSpec room in spec.Rooms)
+                {
+                    var outline = new Polyline();
+                    outline.AddVertexAt(0, new Point2d(room.XMm, room.YMm), 0, 0, 0);
+                    outline.AddVertexAt(1, new Point2d(room.XMm + room.WidthMm, room.YMm), 0, 0, 0);
+                    outline.AddVertexAt(2, new Point2d(room.XMm + room.WidthMm, room.YMm + room.DepthMm), 0, 0, 0);
+                    outline.AddVertexAt(3, new Point2d(room.XMm, room.YMm + room.DepthMm), 0, 0, 0);
+                    outline.Closed = true;
+                    outline.LayerId = roomReferenceLayer;
+                    Append(modelSpace, tr, outline, created);
+                    AddLabel(modelSpace, tr, room.Name, room.XMm + 80, room.YMm + 80,
+                        120, roomReferenceLayer, created);
+                }
 
                 foreach (RouteSpec route in spec.Routes)
                 {
@@ -287,7 +302,7 @@ public static class MEPDrawingBuilder
                 throw new ArgumentException("MEP device IDs and coordinates must be unique, finite and inside the envelope.");
             if (!spec.Services.Contains(device.Discipline, StringComparer.OrdinalIgnoreCase))
                 throw new ArgumentException("MEP device belongs to a discipline that was not requested.");
-            if (!rooms.TryGetValue(device.RoomId, out RoomSpec? room) ||
+            if (!rooms.TryGetValue(device.RoomId, out RoomSpec? room) || room is null ||
                 device.XMm < room.XMm || device.XMm > room.XMm + room.WidthMm ||
                 device.YMm < room.YMm || device.YMm > room.YMm + room.DepthMm)
                 throw new ArgumentException("MEP device '" + device.Id + "' is outside its assigned room.");
