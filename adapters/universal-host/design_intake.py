@@ -14,7 +14,7 @@ from staircase_design import generate_staircase_options
 
 
 ALLOWED_BRIEF_FIELDS = {
-    "building_type", "building_form", "storeys",
+    "building_type", "building_form", "storeys", "space_program_mode",
     "residential_unit_count", "residential_unit_mix",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
@@ -106,6 +106,67 @@ def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "For example: three 2-bedroom units, each with 2 bathrooms and 1 separate WC."
                 )}
     return None
+
+
+def _custom_room_program_valid(brief: Mapping[str, Any]) -> bool:
+    """Accept a variable user-authored named-space schedule, not a bedroom template."""
+    spaces = brief.get("room_program")
+    if not isinstance(spaces, list) or not 1 <= len(spaces) <= 500:
+        return False
+    names: set[str] = set()
+    for item in spaces:
+        name = str(item.get("name", "") if isinstance(item, Mapping) else item).strip()
+        if not name or len(name) > 100 or name.casefold() in names:
+            return False
+        names.add(name.casefold())
+        if isinstance(item, Mapping):
+            kind = str(item.get("space_type", "room")).strip()
+            if not kind or len(kind) > 40:
+                return False
+            for key in ("target_area_m2", "min_area_m2", "max_area_m2"):
+                if item.get(key) is not None:
+                    try:
+                        number = float(item[key])
+                    except (TypeError, ValueError):
+                        return False
+                    if not math.isfinite(number) or number <= 0:
+                        return False
+            if item.get("is_entry") is not None and not isinstance(item["is_entry"], bool):
+                return False
+    return True
+
+
+def _custom_room_names(brief: Mapping[str, Any]) -> list[str]:
+    spaces = brief.get("room_program", [])
+    result = []
+    for item in spaces if isinstance(spaces, list) else []:
+        name = str(item.get("name", "") if isinstance(item, Mapping) else item).strip()
+        if name:
+            result.append(name)
+    return result
+
+
+def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
+    allocations = brief.get("grid_room_allocations")
+    names = _custom_room_names(brief)
+    if not isinstance(allocations, list) or len(allocations) != len(names):
+        return False
+    by_name: dict[str, Mapping[str, Any]] = {}
+    for item in allocations:
+        if not isinstance(item, Mapping):
+            return False
+        name = str(item.get("room_name", item.get("name", ""))).strip()
+        if not name or name.casefold() in by_name:
+            return False
+        if any(not str(item.get(key, "")).strip() for key in ("x_start", "x_end", "y_start", "y_end")):
+            return False
+        adjacent = item.get("adjacent_to", [])
+        if not isinstance(adjacent, list) or any(not str(value).strip() for value in adjacent):
+            return False
+        by_name[name.casefold()] = item
+    if set(by_name) != {name.casefold() for name in names}:
+        return False
+    return True
 
 
 def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
@@ -233,27 +294,47 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": key, "question": question}
 
     building_type = str(brief.get("building_type", "")).casefold()
-    if building_type in {"residential", "mixed_use"}:
-        question = _residential_questions(brief)
-        if question:
-            return question
-        if not _unit_room_breakdown_valid(brief):
-            return {
-                "field": "residential_unit_mix",
+    space_program_mode = str(brief.get("space_program_mode", "")).casefold()
+    if space_program_mode not in {"guided", "custom"}:
+        return {"field": "space_program_mode",
                 "question": (
-                    "For each home type, specify master bedrooms, en-suite bathrooms, "
-                    "living/sitting rooms and kitchens per home. Include zero where none "
-                    "are required. Master bedrooms cannot exceed total bedrooms, and "
-                    "en-suites cannot exceed total bathrooms."
-                ),
-            }
-    if building_type in {"commercial", "mixed_use"}:
-        question = _commercial_questions(brief)
-        if question:
-            return question
-    if building_type in {"industrial", "other"} and _missing(brief.get("room_program")):
-        return {"field": "room_program",
-                "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
+                    "Would you like a guided room schedule (bedroom/office counts), or a custom layout? "
+                    "In custom mode you can name any number of spaces—rooms, halls, stair cores, offices, "
+                    "voids, terraces or service areas—and assign each to grid lines individually. "
+                    "Answer guided or custom."
+                )}
+
+    if space_program_mode == "custom":
+        if not _custom_room_program_valid(brief):
+            return {"field": "room_program",
+                    "question": (
+                        "List the spaces you want on this floor using a distinct name for each one. "
+                        "You do not have to use a bedroom template. You may name rooms, corridors, "
+                        "stair cores, shafts, voids, offices, patios or other zones, and include an "
+                        "optional target/minimum/maximum area in square metres for each."
+                    )}
+    else:
+        if building_type in {"residential", "mixed_use"}:
+            question = _residential_questions(brief)
+            if question:
+                return question
+            if not _unit_room_breakdown_valid(brief):
+                return {
+                    "field": "residential_unit_mix",
+                    "question": (
+                        "For each home type, specify master bedrooms, en-suite bathrooms, "
+                        "living/sitting rooms and kitchens per home. Include zero where none "
+                        "are required. Master bedrooms cannot exceed total bedrooms, and "
+                        "en-suites cannot exceed total bathrooms."
+                    ),
+                }
+        if building_type in {"commercial", "mixed_use"}:
+            question = _commercial_questions(brief)
+            if question:
+                return question
+        if building_type in {"industrial", "other"} and not _custom_room_program_valid(brief):
+            return {"field": "room_program",
+                    "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
 
     if _missing(brief.get("scale_mode")):
         return {"field": "scale_mode",
@@ -278,10 +359,19 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
-                    "question": "Give the plot/building grid axes and their measured offsets in millimetres (for example X axes A=0, B=4000, C=8000 and Y axes 1=0, 2=5000, 3=10000). I will use those coordinates as the room allocation reference."}
-        if _missing(brief.get("grid_room_allocations")):
+                    "question": "Define the labelled X and Y axes and their measured coordinates in millimetres. Axes are referenced to the plot boundary; the buildable footprint is a separate rectangle. Example X: A=1000, B=5000, C=9000; Y: 1=1000, 2=5000, 3=9000."}
+        if space_program_mode == "custom" and not _valid_custom_grid_allocations(brief):
             return {"field": "grid_room_allocations",
-                    "question": "For each room, tell me the start and end grid axes it occupies (for example Living Room: X A–B, Y 1–2; Bedroom 1: X B–C, Y 2–3)."}
+                    "question": (
+                        "For every named space, assign a rectangular grid box: its X start/end and Y start/end axes. "
+                        "You may also specify adjacent_to using the other space names or IDs. For example, "
+                        "Dog-leg Stair Core: X B–C, Y 2–3, adjacent_to [Living Room, Bedroom 1]. "
+                        "The stair core must physically share a wall with every space you name. "
+                        "Each named space must appear exactly once."
+                    )}
+        if space_program_mode != "custom" and _missing(brief.get("grid_room_allocations")):
+            return {"field": "grid_room_allocations",
+                    "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
     elif layout_mode not in {"room_by_room", "dimensions", "freeform"}:
         return {"field": "floor_layout_mode",
                 "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
@@ -393,8 +483,20 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
 
 
 def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Expand unit/office quantities into unique room names for a later solver."""
+    """Expand guided counts or preserve a custom named-space schedule."""
     schedule: list[dict[str, Any]] = []
+    if str(brief.get("space_program_mode", "")).casefold() == "custom":
+        for index, item in enumerate(brief.get("room_program", [])):
+            if isinstance(item, Mapping):
+                row = dict(item)
+                row.setdefault("id", f"custom-space-{index + 1}")
+                row["name"] = str(row.get("name", "")).strip()
+                schedule.append(row)
+            else:
+                name = str(item).strip()
+                if name:
+                    schedule.append({"id": f"custom-space-{index + 1}", "name": name, "space_type": "room"})
+        return schedule
     unit_number = 0
     mix = brief.get("residential_unit_mix", [])
     if isinstance(mix, list):
