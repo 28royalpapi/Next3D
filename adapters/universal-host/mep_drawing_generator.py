@@ -36,8 +36,8 @@ ROUTE_KINDS = {
 }
 LAYER_NAMES = {
     "electrical": ("E-LIGHTING", "E-POWER", "E-CONTAINMENT"),
-    "mechanical": ("M-SUPPLY-DUCT", "M-RETURN-DUCT", "M-EXTRACT-DUCT", "M-EQUIPMENT"),
-    "plumbing": ("P-COLD-WATER", "P-HOT-WATER", "P-SOIL", "P-WASTE", "P-VENT", "P-FIXTURES"),
+    "mechanical": ("M-SUPPLY-DUCT", "M-RETURN-DUCT", "M-EXTRACT-DUCT", "M-REFRIGERANT", "M-EQUIPMENT"),
+    "plumbing": ("P-COLD-WATER", "P-HOT-WATER", "P-SOIL", "P-WASTE", "P-VENT", "P-RAINWATER", "P-FIXTURES"),
 }
 
 
