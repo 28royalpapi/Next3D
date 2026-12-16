@@ -1415,10 +1415,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "This native floor-plan slice does not yet author verified floor-to-ceiling glazing in the active CAD/BIM host. " +
                 "The confirmed glazing schedule is preserved, but no drawing will be generated until native window/curtain-wall placement is implemented and validated.");
         if (plan.TryGetProperty("openings", out JsonElement openings) &&
-            openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0)
+            openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0 &&
+            !string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "This first shared AutoCAD/Revit floor-plan slice does not yet place native hosted doors/windows. " +
-                "No changes were made; ask NextAI for a walls-and-rooms proposal or wait for the openings capability.");
+                "The active native host does not yet create verified door/window objects from the proposed opening schedule. " +
+                "The current AutoCAD 2D drafting path supports plan-view wall gaps and symbols only; Revit, FreeCAD and BIMCraft remain gated until their hosted opening implementations pass native tests.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 100)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 100 rooms.");
