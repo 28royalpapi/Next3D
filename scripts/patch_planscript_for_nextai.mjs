@@ -13,7 +13,10 @@ const sourceRoot = path.join(root, "research/vendor/planscript/src/solver");
 
 function replaceOnce(file, before, after, label) {
   const source = fs.readFileSync(file, "utf8");
-  if (source.includes(after)) {
+  // An empty replacement is intentional for removal patches. Since every
+  // string includes "", testing includes(after) would incorrectly skip them.
+  if ((after.length > 0 && source.includes(after)) ||
+      (after.length === 0 && !source.includes(before))) {
     console.log("NEXTAI_PLANSCRIPT_PATCH=" + label + ":ALREADY_APPLIED");
     return;
   }
