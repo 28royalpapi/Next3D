@@ -53,6 +53,17 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
                       "complete_floor_plan", "geometry_validation", "native_objects"):
             self.assertIn(token, panel)
 
+    def test_freecad_handoff_dispatches_approved_multistorey_buildings(self):
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/universal-host/host_handoff.py").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
+        self.assertIn("publish_approved_multistorey_building", handoff)
+        self.assertIn("create_multistorey_building", handoff)
+        self.assertIn("operations=(\"create_floor_plan\", \"create_multistorey_building\")", panel)
+        self.assertIn("build_multistorey_building(", panel)
+        self.assertIn("stair_objects", panel)
+        self.assertIn("assemble_level_stack", builder)
+
     def test_freecad_local_provider_uses_shared_model_endpoint(self):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:8001", installer)
