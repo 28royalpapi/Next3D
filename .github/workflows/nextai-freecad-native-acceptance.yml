@@ -1,4 +1,5 @@
 name: NextAI standalone FreeCAD 26.3 native Arch acceptance
+# Includes independent multi-storey architecture and per-storey E/M/P native sheet save/reopen gates.
 
 on:
   push:
