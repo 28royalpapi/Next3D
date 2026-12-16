@@ -55,9 +55,6 @@ class DesignIntakeTests(unittest.TestCase):
         brief["level_vertical_dimensions"] = [
             {"level_id": "ground", "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2700, "ceiling_service_zone_mm": 100, "slab_thickness_mm": 200}
         ]
-        self.assertEqual(next_required_question(brief)["field"], "upper_floor_voids")
-        brief["upper_floor_voids"] = []
-        brief["upper_floor_voids_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
