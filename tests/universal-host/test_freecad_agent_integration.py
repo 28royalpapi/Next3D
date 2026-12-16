@@ -64,6 +64,21 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn("stair_objects", panel)
         self.assertIn("assemble_level_stack", builder)
 
+    def test_shared_freecad_agent_exposes_approved_architectural_floorplan_queue(self):
+        item = next((entry for entry in tool_registry.TOOLS
+                     if entry["name"] == "queue_architectural_floor_plan"), None)
+        self.assertIsNotNone(item)
+        self.assertEqual(item["parameters"]["required"], ["floor_plan"])
+        plan = item["parameters"]["properties"]["floor_plan"]
+        self.assertEqual(plan["properties"]["rooms"]["maxItems"], 500)
+        self.assertNotIn("openings", plan["properties"])
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        self.assertIn('if tool == "queue_architectural_floor_plan":', source)
+        self.assertIn("publish_approved_floor_plan", source)
+        prompt = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        self.assertIn("ARCHITECTURAL BUILDING INTERVIEW", prompt)
+        self.assertIn("grid-based briefs", prompt)
+
     def test_shared_freecad_agent_exposes_the_native_multistorey_operation(self):
         item = next((entry for entry in tool_registry.TOOLS
                      if entry["name"] == "queue_multistorey_building"), None)
