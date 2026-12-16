@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bridge = path.join(root, "adapters/universal-host/planscript_bridge.mjs");
-const roomCount = 101;
-const columns = 11;
-const rows = 10;
+const roomCount = 500;
+const columns = 20;
+const rows = 25;
 const plan = {
   schema_version: "1.0.0",
   units: "mm",
-  building_name: "101-Space Grid Capacity Acceptance",
+  building_name: "500-Space Grid Capacity Acceptance",
   building_type: "other",
   storey_name: "Ground Floor",
   wall_height_mm: 3000,
@@ -40,17 +40,17 @@ const run = spawnSync(process.execPath, [bridge, JSON.stringify({ layout_mode: "
   maxBuffer: 32 * 1024 * 1024
 });
 if (run.status !== 0) {
-  process.stderr.write(run.stderr || "NextAI grid bridge rejected the 101-space plan.\n");
+  process.stderr.write(run.stderr || "NextAI grid bridge rejected the 500-space plan.\n");
   process.exit(1);
 }
 const result = JSON.parse(run.stdout);
-if (result.rooms?.length !== roomCount) throw new Error("Grid bridge did not preserve all 101 named spaces.");
+if (result.rooms?.length !== roomCount) throw new Error("Grid bridge did not preserve all 500 named spaces.");
 if (result.solver_access?.connected_room_count !== roomCount) {
-  throw new Error("Not all 101 spaces are reachable from the confirmed entry.");
+  throw new Error("Not all 500 spaces are reachable from the confirmed entry.");
 }
 if (result.solver_access?.native_doors_created !== false) {
   throw new Error("Grid adjacency must not be misreported as native door creation.");
 }
-console.log("NEXTAI_GRID_BRIDGE_CAPACITY=PASS");
+console.log("NEXTAI_GRID_BRIDGE_CAPACITY_500=PASS");
 console.log("requested_spaces=" + roomCount + " placed_spaces=" + result.rooms.length +
   " reachable_spaces=" + result.solver_access.connected_room_count);
