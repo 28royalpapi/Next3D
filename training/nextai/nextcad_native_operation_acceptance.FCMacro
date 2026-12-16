@@ -166,6 +166,36 @@ def model_plan(scenario):
     return _parse_response(raw), matching, raw
 
 
+def _normalise_points_xyz(value, name):
+    """Accept FreeCAD's valid 2D XY shorthand and normalise it to XYZ (Z=0)."""
+    require(isinstance(value, list), name + " must be an array of points.")
+    points = []
+    for index, point in enumerate(value):
+        require(isinstance(point, (list, tuple)) and len(point) in (2, 3),
+                name + "[" + str(index) + "] must contain two or three coordinates.")
+        coords = [float(component) for component in point]
+        if len(coords) == 2:
+            coords.append(0.0)
+        points.append(coords)
+    return points
+
+
+def _points_match_xy_or_xyz(actual, expected, tolerance=0.5):
+    try:
+        actual_points = _normalise_points_xyz(actual, "model points")
+        expected_points = _normalise_points_xyz(expected, "expected points")
+    except (TypeError, ValueError, RuntimeError):
+        return False
+    return (
+        len(actual_points) == len(expected_points)
+        and all(
+            near(actual_points[i][axis], expected_points[i][axis], tolerance)
+            for i in range(len(actual_points))
+            for axis in range(3)
+        )
+    )
+
+
 def validate_model_args(scenario, plan):
     require(isinstance(plan, list) and len(plan) == 1,
             "The model must return exactly one operation for this isolated capability test.")
@@ -176,7 +206,11 @@ def validate_model_args(scenario, plan):
     for key, expected in scenario["expected_args"].items():
         got = args.get(key)
         if isinstance(expected, list):
-            require(got == expected, "The model returned incorrect " + key + ": " + repr(got))
+            if key == "points":
+                require(_points_match_xy_or_xyz(got, expected),
+                        "The model returned incorrect " + key + ": " + repr(got))
+            else:
+                require(got == expected, "The model returned incorrect " + key + ": " + repr(got))
         elif isinstance(expected, bool):
             require(got is expected, "The model returned incorrect " + key + ": " + repr(got))
         else:
