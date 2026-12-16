@@ -191,25 +191,33 @@ function nextAIPlanToIntent(plan) {
     };
     if (isCirculation) spec.isCirculation = true;
 
-    // Explicit user access instructions always win. Otherwise build a
-    // connected circulation spine: foyer -> main hall -> stair/secondary
-    // halls and every non-ensuite room. Ensuite bathrooms remain accessed
-    // through their bedroom instead of opening directly into the corridor.
+    // Explicit user access instructions always win. Otherwise require direct
+    // circulation access only when the proposed source rectangles already share
+    // a usable boundary. All other links remain solver constraints/preferences;
+    // forcing every room directly onto one hall can make a valid plan impossible.
     const explicitAccess = room.needs_access_from ?? room.needsAccessFrom;
-    const isEnsuite = room.is_ensuite === true || type === "ensuite" ||
-      (type === "bath" && adjacentTo.length === 1 &&
-        sourceRooms.find(other => other.room.id === adjacentTo[0])?.type === "bedroom");
     if (Array.isArray(explicitAccess) && explicitAccess.length > 0) {
       spec.needsAccessFrom = explicitAccess.map(value => String(value));
-    } else if (type === "hall" && room.id !== mainHallId && mainHallId) {
-      spec.needsAccessFrom = [mainHallId];
-    } else if (type === "hall" && foyerId) {
-      spec.needsAccessFrom = [foyerId];
-    } else if (type === "stairwell" && mainHallId) {
-      spec.needsAccessFrom = [mainHallId];
-    } else if (!isCirculation && !isEnsuite && mainCirculationId) {
-      spec.needsAccessFrom = [mainCirculationId];
+    } else {
+      const isEnsuite = room.is_ensuite === true || type === "ensuite" ||
+        (type === "bath" && adjacentTo.length === 1 &&
+          sourceRooms.find(other => other.room.id === adjacentTo[0])?.type === "bedroom");
+      if (!isEnsuite) {
+        const directCirculationAccess = adjacentTo.filter(id => {
+          const adjacent = sourceRooms.find(other => other.room.id === id);
+          return adjacent && ["hall", "corridor", "foyer"].includes(adjacent.type);
+        });
+        if (directCirculationAccess.length > 0) {
+          spec.needsAccessFrom = directCirculationAccess;
+        } else if (["kitchen", "dining"].includes(type)) {
+          const livingConnection = adjacentTo.find(id =>
+            sourceRooms.find(other => other.room.id === id)?.type === "living"
+          );
+          if (livingConnection) spec.needsAccessFrom = [livingConnection];
+        }
+      }
     }
+
     if (type === "foyer") {
       spec.hasExteriorDoor = true;
       spec.mustTouchEdge = "south";
