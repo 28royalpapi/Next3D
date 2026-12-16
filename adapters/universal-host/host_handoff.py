@@ -103,8 +103,45 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
                     "Level '" + coordinated["level_name"] +
                     "' floor-plan dimensions must match its independent floor plate."
                 )
-        if not isinstance(building_spec.get("staircases"), list) or len(building_spec["staircases"]) != len(levels) - 1:
+            if plan["openings"]:
+                raise HandoffError(
+                    "The current native multi-storey FreeCAD builder does not yet create hosted door/window openings. "
+                    "No building was queued."
+                )
+        staircases = building_spec.get("staircases")
+        if not isinstance(staircases, list) or len(staircases) != len(levels) - 1:
             raise HandoffError("Provide one confirmed staircase transition for every adjacent pair of storeys.")
+        for index, stair in enumerate(staircases):
+            if not isinstance(stair, Mapping):
+                raise HandoffError("Every staircase transition must be an object.")
+            source_id = str(stair.get("source_level_id", "")).strip()
+            upper_id = str(stair.get("upper_level_id", "")).strip()
+            if source_id != str(levels[index].get("level_id", "")) or upper_id != str(levels[index + 1].get("level_id", "")):
+                raise HandoffError("Each staircase must connect consecutive levels in the declared building order.")
+            if str(stair.get("type", "")).casefold() not in {"straight", "dog_leg", "half_turn"}:
+                raise HandoffError("Native FreeCAD multi-storey stairs currently support straight, dog_leg and half_turn.")
+            for key in ("clear_width_mm", "tread_depth_mm", "landing_depth_mm"):
+                try:
+                    if float(stair[key]) <= 0:
+                        raise ValueError
+                except (KeyError, TypeError, ValueError):
+                    raise HandoffError("Every staircase needs positive clear width, tread depth and landing depth.")
+            rect = stair.get("stairwell_rect")
+            if not isinstance(rect, Mapping):
+                raise HandoffError("Every staircase requires a confirmed stairwell_rect in plot coordinates.")
+            try:
+                x, y = float(rect["x_mm"]), float(rect["y_mm"])
+                width, depth = float(rect["width_mm"]), float(rect["depth_mm"])
+            except (KeyError, TypeError, ValueError):
+                raise HandoffError("A staircase stairwell_rect has invalid coordinates or dimensions.")
+            if min(x, y) < 0 or min(width, depth) <= 0:
+                raise HandoffError("A staircase stairwell_rect must have a non-negative origin and positive dimensions.")
+            for level in stack["levels"][index:index + 2]:
+                plate = level["floor_plate"]
+                if (x < plate["x_mm"] - 1e-6 or y < plate["y_mm"] - 1e-6 or
+                        x + width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+                        y + depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+                    raise HandoffError("The stairwell opening must fit within both connected floor plates.")
     except (BuildingLevelError, FloorPlanError, KeyError, TypeError, ValueError) as exc:
         raise HandoffError("Multi-storey building validation failed: " + str(exc)) from exc
 
