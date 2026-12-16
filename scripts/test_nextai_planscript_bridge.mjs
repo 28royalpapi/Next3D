@@ -205,6 +205,43 @@ try {
     /no verified access path/.test(disconnectedRun.stderr),
     "A custom room with no path from the entry was not rejected.");
 
+  // Native connectors and the shared floor-plan contract accept up to 500
+  // named spaces per level. Exercise a >100-room grid plan end-to-end so the
+  // older free-placement limit cannot silently cap custom mansion layouts.
+  const manyRoomCount = 101;
+  const manyColumns = 11;
+  const manyRows = 10;
+  const manyRoomPlan = {
+    schema_version:"1.0.0", units:"mm",
+    building_name:"101-Space Grid Capacity Acceptance",
+    building_type:"other", storey_name:"Ground Floor",
+    wall_height_mm:3000, wall_thickness_mm:200,
+    envelope:{width_mm:manyColumns*1000,depth_mm:manyRows*1000},
+    grid:{
+      x_axes:Array.from({length:manyColumns+1},(_,i)=>({id:"X"+i,coordinate_mm:i*1000})),
+      y_axes:Array.from({length:manyRows+1},(_,i)=>({id:"Y"+i,coordinate_mm:i*1000}))
+    },
+    rooms:Array.from({length:manyRoomCount},(_,i)=>{
+      const col=i%manyColumns, row=Math.floor(i/manyColumns);
+      return {
+        id:"space-"+(i+1),name:"Space "+(i+1),space_type:"room",
+        is_entry:i===0,
+        rect:{x_mm:col*1000,y_mm:row*1000,width_mm:1000,depth_mm:1000},
+        grid_ref:{x_start:"X"+col,x_end:"X"+(col+1),y_start:"Y"+row,y_end:"Y"+(row+1)}
+      };
+    })
+  };
+  const manyRun=spawnSync(process.execPath,[bridge,JSON.stringify({layout_mode:"grid_based"})],{
+    input:JSON.stringify(manyRoomPlan),encoding:"utf8",maxBuffer:32*1024*1024
+  });
+  assert(manyRun.status===0,manyRun.stderr||"101-space grid allocation was rejected.");
+  const manyResult=JSON.parse(manyRun.stdout);
+  assert(manyResult.rooms.length===manyRoomCount,"The grid bridge did not preserve all 101 named spaces.");
+  assert(manyResult.solver_access?.connected_room_count===manyRoomCount,
+    "The 101-space connected grid was not fully reachable from its entry.");
+  assert(manyResult.solver_access?.native_doors_created===false,
+    "Grid adjacency must not be represented as native door creation.");
+
   const converted = spawnSync(process.execPath, [bridge], {
     input: JSON.stringify(proposal),
     encoding: "utf8",
