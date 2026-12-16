@@ -24,7 +24,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Refresh live Kaggle quota and checkpoint status before planning continuation.
+          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Fresh post-submission check: confirm the step-6000 resume attachment, live worker state, output receipt and current GPU quota.
           echo "NEXTAI_KAGGLE_AUDIT_TIME_UTC=$(date -u +%FT%TZ)"
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
