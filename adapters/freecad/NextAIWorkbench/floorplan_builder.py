@@ -533,10 +533,6 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             plan = validate_floor_plan(floor_plan)
         except FloorPlanError as exc:
             raise NativeBuildingError(f"Storey '{coordinated['level_name']}' floor plan is invalid: {exc}") from exc
-        if plan["openings"]:
-            raise NativeBuildingError(
-                f"Storey '{coordinated['level_name']}' requests hosted doors/windows; native placement is not yet implemented."
-            )
         plate = coordinated["floor_plate"]
         if (abs(plan["envelope"]["width_mm"] - plate["width_mm"]) > 1.0 or
             abs(plan["envelope"]["depth_mm"] - plate["depth_mm"]) > 1.0):
@@ -637,7 +633,7 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             if building_part is None:
                 raise NativeBuildingError(f"FreeCAD lost the {level['level_name']} BuildingPart.")
             _add_level_property(building_part, str(level["level_id"]), str(level["level_name"]))
-            for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects"):
+            for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects", "opening_objects"):
                 for object_name in result.get(key, []):
                     native_object = doc.getObject(object_name)
                     if native_object is None:
@@ -647,6 +643,7 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             result["floor_slab"] = slab.Name
             result["wall_count"] = len(result["wall_objects"])
             result["space_count"] = len(result["space_objects"])
+            result["opening_count"] = len(result.get("opening_objects", []))
             created_slabs.append(slab.Name)
             created_levels.append(result)
 
