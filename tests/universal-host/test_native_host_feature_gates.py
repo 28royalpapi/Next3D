@@ -67,6 +67,10 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('Include="AutoCAD.NET"', project)
         self.assertIn('ExcludeAssets="runtime"', project)
         self.assertIn("ValidateNextAISdkPackageVersion", project)
+        self.assertIn("autocad-2014-api-build", workflow)
+        self.assertIn("Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe", workflow)
+        self.assertIn("LegacyTargetFramework=net40", workflow)
+        self.assertIn("NEXTAI_AUTOCAD_2014_API_COMPILE=PASS", workflow)
         for label in (
             "Build AutoCAD 2021 API with its exact 2021 SDK",
             "Build AutoCAD 2022 API with its exact 2022 SDK",
