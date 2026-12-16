@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""Native FreeCAD multi-storey MEP sheet acceptance with FCStd save/reopen."""
+from __future__ import print_function
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import FreeCAD as App
+
+ROOT = Path(os.environ.get("GITHUB_WORKSPACE", os.getcwd())).resolve()
+REPORT = Path(os.environ.get(
+    "NEXTAI_FREECAD_MULTI_MEP_REPORT",
+    str(ROOT / "artifacts/nextai-freecad-multistorey-mep/acceptance.json")
+)).resolve()
+PROJECT = Path(os.environ.get(
+    "NEXTAI_FREECAD_MULTI_MEP_PROJECT",
+    str(REPORT.parent / "nextai-multistorey-mep-acceptance.FCStd")
+)).resolve()
+ADAPTER = ROOT / "adapters" / "freecad" / "NextAIWorkbench"
+CORE = ROOT / "adapters" / "universal-host"
+for item in (str(CORE), str(ADAPTER)):
+    if item not in sys.path:
+        sys.path.insert(0, item)
+
+report = {
+    "status": "FAIL",
+    "suite": "nextai_freecad_multistorey_mep_native_save_reopen",
+    "host": "FreeCAD",
+    "host_version": ".".join(str(part) for part in App.Version()[:3]),
+    "mode": "native_editable_mep_per_storey_and_discipline",
+    "checks": {},
+    "sheets": [],
+    "errors": [],
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def floor_plan(name, width, depth, rooms):
+    return {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "NextAI Independent Storey MEP Acceptance",
+        "building_type": "residential",
+        "storey_name": name,
+        "envelope": {"width_mm": width, "depth_mm": depth},
+        "wall_height_mm": 2700,
+        "wall_thickness_mm": 200,
+        "rooms": rooms,
+        "openings": [],
+    }
+
+
+def room(room_id, name, x, y, width, depth):
+    return {
+        "id": room_id,
+        "name": name,
+        "rect": {
+            "x_mm": x, "y_mm": y,
+            "width_mm": width, "depth_mm": depth,
+        },
+    }
+
+
+def make_brief():
+    return {
+        "jurisdiction": "Nigeria, Lagos",
+        "standards": {
+            "electrical": "Project electrical design basis — schematic only",
+            "mechanical": "Project mechanical design basis — schematic only",
+            "plumbing": "Project plumbing design basis — schematic only",
+        },
+        "electrical": {
+            "distribution_board_room_id": "kitchen",
+            "lighting_points_by_room": {
+                "living": 3, "kitchen": 2, "bathroom": 1, "bedroom": 2,
+            },
+            "socket_outlets_by_room": {
+                "living": 4, "kitchen": 3, "bathroom": 1, "bedroom": 3,
+            },
+        },
+        "mechanical": {
+            "mechanical_plant_room_id": "kitchen",
+            "supply_rooms": ["living", "bedroom"],
+            "extract_rooms": ["kitchen", "bathroom"],
+        },
+        "plumbing": {
+            "plumbing_stack_room_id": "bathroom",
+            "water_source_room_id": "kitchen",
+            "fixtures_by_room": {
+                "bathroom": ["wc", "wash_basin", "shower"],
+                "kitchen": ["kitchen_sink"],
+            },
+        },
+    }
+
+
+def verify_native_object(doc, name):
+    obj = doc.getObject(name)
+    require(obj is not None, "Native MEP object missing: " + name)
+    shape = getattr(obj, "Shape", None)
+    if shape is None:
+        require("Text" in obj.PropertiesList and bool(str(obj.Text).strip()),
+                "Native MEP annotation is empty: " + obj.Label)
+        return {"name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                "text_valid": True}
+    require(not shape.isNull() and shape.isValid(),
+            "Native MEP shape is null or invalid: " + obj.Label)
+    return {
+        "name": obj.Name,
+        "label": obj.Label,
+        "type_id": obj.TypeId,
+        "shape_valid": True,
+        "edge_count": len(shape.Edges),
+        "vertex_count": len(shape.Vertexes),
+    }
+
+
+try:
+    from building_level_stack import assemble_level_stack
+    from multistorey_mep import generate_multistorey_mep_auto_layout
+    from mep_native_builder import build_native_multistorey_mep_sheets
+
+    ground = floor_plan("Ground Floor", 12000, 18000, [
+        room("living", "Main Living Room", 0, 0, 6000, 5000),
+        room("kitchen", "Kitchen", 6000, 0, 4000, 4000),
+        room("bathroom", "Bathroom", 6000, 4000, 3000, 3000),
+        room("bedroom", "Master Bedroom", 0, 5000, 5000, 3000),
+    ])
+    first = floor_plan("First Floor — Setback", 9000, 14000, [
+        room("living", "Upper Family Lounge", 0, 0, 4500, 4500),
+        room("kitchen", "Upper Kitchenette", 4500, 0, 3500, 3500),
+        room("bathroom", "Upper Bathroom", 4500, 3500, 3000, 3000),
+        room("bedroom", "Upper Bedroom", 0, 4500, 4500, 3500),
+    ])
+
+    stack = assemble_level_stack(
+        plot={"width_mm": 20000, "depth_mm": 24000},
+        levels=[
+            {
+                "level_id": "ground",
+                "level_name": "Ground Floor",
+                "floor_to_floor_height_mm": 4200,
+                "clear_ceiling_height_mm": 3900,
+                "slab_thickness_mm": 200,
+                "ceiling_service_zone_mm": 100,
+                "floor_plate": {
+                    "x_mm": 0, "y_mm": 0,
+                    "width_mm": 12000, "depth_mm": 18000,
+                },
+            },
+            {
+                "level_id": "first",
+                "level_name": "First Floor — Setback",
+                "floor_to_floor_height_mm": 3200,
+                "clear_ceiling_height_mm": 2800,
+                "slab_thickness_mm": 200,
+                "ceiling_service_zone_mm": 100,
+                "floor_plate": {
+                    "x_mm": 1500, "y_mm": 1000,
+                    "width_mm": 9000, "depth_mm": 14000,
+                },
+            },
+        ],
+    )
+    brief_ground = make_brief()
+    brief_first = make_brief()
+    package = generate_multistorey_mep_auto_layout(
+        stack,
+        architectural_plans_by_level={"ground": ground, "first": first},
+        architectural_approvals_by_level={"ground": True, "first": True},
+        requested_services=["electrical", "mechanical", "plumbing"],
+        briefs_by_level={"ground": brief_ground, "first": brief_first},
+    )
+    require(package["level_count"] == 2, "Two storeys were not included in MEP package.")
+    require(package["sheet_count"] == 6, "Expected six separate storey/discipline sheets.")
+    require(package["construction_approved"] is False,
+            "MEP package incorrectly claims construction approval.")
+    require(package["engineering_compliance_certified"] is False,
+            "MEP package incorrectly claims engineering compliance.")
+    require(package["engineering_validation"] == "not_performed",
+            "MEP package lost its explicit unvalidated status.")
+
+    result = build_native_multistorey_mep_sheets(
+        package, user_approved=True
+    )
+    require(result["status"] == "succeeded", "Native FreeCAD multi-storey MEP builder failed.")
+    require(result["level_count"] == 2, "Native builder did not create two storey sheet sets.")
+    require(result["sheet_count"] == 6, "Native builder did not create six native MEP sheets.")
+    require(result["engineering_validation"] == "not_performed",
+            "Native MEP builder incorrectly claims engineering validation.")
+    require(result["construction_approved"] is False,
+            "Native MEP builder incorrectly claims construction approval.")
+
+    expected_ids = {
+        "ground-electrical", "ground-mechanical", "ground-plumbing",
+        "first-electrical", "first-mechanical", "first-plumbing",
+    }
+    receipts = result["sheets"]
+    require({item["sheet_id"] for item in receipts} == expected_ids,
+            "The native MEP sheet IDs do not match the requested floor/discipline matrix.")
+    report["checks"]["separate_floor_and_discipline_sheets"] = "PASS"
+    report["checks"]["explicit_approval_and_unvalidated_status"] = "PASS"
+
+    doc = App.ActiveDocument
+    require(doc is not None, "FreeCAD did not return an active document.")
+    doc.recompute()
+    all_names = set()
+    seen_level_heights = {}
+    for receipt in receipts:
+        level_id = receipt["level_id"]
+        level_name = receipt["level_name"]
+        discipline = receipt["discipline"]
+        require(receipt["device_count"] > 0 and receipt["route_count"] > 0,
+                "Each storey/discipline sheet must contain devices and routes.")
+        require(receipt["level_id"] in ("ground", "first"),
+                "Native MEP sheet has an unexpected level identifier.")
+        expected_z = 3950.0 if level_id == "ground" else 6950.0
+        require(abs(float(receipt["marker_z_mm"]) - expected_z) <= 1.0,
+                "MEP drawing marker plane is at the wrong storey/service-zone elevation.")
+        names = list(receipt["native_objects"])
+        require(len(names) == receipt["native_object_count"],
+                "Native object count disagrees with sheet receipt.")
+        rows = [verify_native_object(doc, name) for name in names]
+        groups = receipt["objects_by_discipline"]
+        require(set(groups) == {discipline},
+                "Native discipline group does not match the sheet label.")
+        group_name = groups[discipline]["group"]
+        group = doc.getObject(group_name)
+        require(group is not None and group.TypeId == "App::DocumentObjectGroup",
+                "Native MEP discipline group is missing.")
+        require(group.NextAILevelId == level_id and group.NextAILevelName == level_name,
+                "Native MEP group lost its storey identity metadata.")
+        require(len(group.Group) > 0, "Native MEP discipline group has no child objects.")
+        for name in names:
+            all_names.add(name)
+        report["sheets"].append({
+            "sheet_id": receipt["sheet_id"],
+            "level_id": level_id,
+            "level_name": level_name,
+            "discipline": discipline,
+            "marker_z_mm": receipt["marker_z_mm"],
+            "device_count": receipt["device_count"],
+            "route_count": receipt["route_count"],
+            "native_object_count": receipt["native_object_count"],
+            "discipline_group": group.Name,
+            "native_objects": rows,
+        })
+        seen_level_heights.setdefault(level_id, float(receipt["marker_z_mm"]))
+
+    require(seen_level_heights["first"] > seen_level_heights["ground"],
+            "Upper-floor MEP drawings are not positioned above the ground-floor MEP drawings.")
+    require(seen_level_heights["first"] != seen_level_heights["ground"],
+            "Different storeys were incorrectly overlaid at one elevation.")
+    report["checks"]["native_symbols_and_route_geometry"] = "PASS"
+    report["checks"]["floor_plate_offsets_and_distinct_z_datums"] = "PASS"
+    report["checks"]["storey_identity_on_native_groups"] = "PASS"
+    report["native_object_count_before_close"] = len(doc.Objects)
+    report["native_mep_object_count"] = len(all_names)
+
+    PROJECT.parent.mkdir(parents=True, exist_ok=True)
+    if PROJECT.exists():
+        PROJECT.unlink()
+    doc.recompute()
+    doc.saveAs(str(PROJECT))
+    require(PROJECT.is_file() and PROJECT.stat().st_size > 0,
+            "FreeCAD did not save the multi-storey MEP FCStd project.")
+    report["checks"]["native_save"] = "PASS"
+    expected_objects = {obj.Name for obj in doc.Objects}
+
+    App.closeDocument(doc.Name)
+    reopened = App.openDocument(str(PROJECT))
+    reopened.recompute()
+    reopened_names = {obj.Name for obj in reopened.Objects}
+    missing = sorted(expected_objects - reopened_names)
+    require(not missing, "Native MEP objects disappeared after reopen: " + ", ".join(missing))
+    for name in all_names:
+        verify_native_object(reopened, name)
+    for sheet in report["sheets"]:
+        group = reopened.getObject(sheet["discipline_group"])
+        require(group is not None and group.TypeId == "App::DocumentObjectGroup",
+                "Native MEP group disappeared after reopening.")
+        require(group.NextAILevelId == sheet["level_id"] and
+                group.NextAILevelName == sheet["level_name"],
+                "Storey metadata did not survive save/reopen.")
+    report["checks"]["save_close_reopen_inventory"] = "PASS"
+    report["checks"]["save_close_reopen_geometry"] = "PASS"
+    report["reopened_object_count"] = len(reopened_names)
+    report["project_sha256"] = hashlib.sha256(PROJECT.read_bytes()).hexdigest()
+    report["engineering_validation"] = "not_performed"
+    report["construction_approved"] = False
+    report["status"] = "PASS"
+    App.closeDocument(reopened.Name)
+except Exception as exc:
+    report["errors"].append(str(exc))
+    report["traceback"] = traceback.format_exc()
+    try:
+        if App.ActiveDocument is not None:
+            App.closeDocument(App.ActiveDocument.Name)
+    except Exception:
+        pass
+finally:
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print("NEXTAI_FREECAD_MULTISTOREY_MEP_ACCEPTANCE=" + report["status"])
+    print(json.dumps(report, indent=2, sort_keys=True))
