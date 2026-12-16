@@ -74,7 +74,53 @@ def publish_approved_floor_plan(host_id: str, floor_plan: Mapping[str, Any]) -> 
     _write_json(path, envelope)
     return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
 
-def claim_next_floor_plan(host_id: str) -> tuple[dict, Path] | None:
+def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[str, Any]) -> dict:
+    """Queue a complete, independently validated FreeCAD multi-storey proposal."""
+    host = _host(host_id)
+    if host != "freecad":
+        raise HandoffError("Native multi-storey handoff is currently implemented only for the FreeCAD connector.")
+    if not isinstance(building_spec, Mapping):
+        raise HandoffError("A multi-storey building specification is required.")
+    core = Path(__file__).resolve().parent
+    if str(core) not in os.sys.path:
+        os.sys.path.insert(0, str(core))
+    from building_level_stack import assemble_level_stack, BuildingLevelError
+    from floorplan_contract import validate_floor_plan, FloorPlanError
+
+    plot = building_spec.get("plot")
+    levels = building_spec.get("levels")
+    voids = building_spec.get("voids", [])
+    try:
+        stack = assemble_level_stack(plot=plot, levels=levels, voids=voids)
+        if not isinstance(levels, list) or len(levels) < 2:
+            raise HandoffError("A multi-storey building requires at least two independently defined levels.")
+        for source, coordinated in zip(levels, stack["levels"]):
+            plan = validate_floor_plan(source.get("floor_plan", {}))
+            plate = coordinated["floor_plate"]
+            if (abs(plan["envelope"]["width_mm"] - plate["width_mm"]) > 1.0 or
+                    abs(plan["envelope"]["depth_mm"] - plate["depth_mm"]) > 1.0):
+                raise HandoffError(
+                    "Level '" + coordinated["level_name"] +
+                    "' floor-plan dimensions must match its independent floor plate."
+                )
+        if not isinstance(building_spec.get("staircases"), list) or len(building_spec["staircases"]) != len(levels) - 1:
+            raise HandoffError("Provide one confirmed staircase transition for every adjacent pair of storeys.")
+    except (BuildingLevelError, FloorPlanError, KeyError, TypeError, ValueError) as exc:
+        raise HandoffError("Multi-storey building validation failed: " + str(exc)) from exc
+
+    request_id = uuid.uuid4().hex
+    envelope = {
+        "schema_version": HANDOFF_SCHEMA, "request_id": request_id, "host_id": host,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(), "approved_by_user": True,
+        "operation": "create_multistorey_building",
+        "building_spec": dict(building_spec), "state": "queued",
+    }
+    path = root_dir() / "pending" / host / f"{request_id}.json"
+    _write_json(path, envelope)
+    return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
+
+
+def claim_next_floor_plan(host_id: str, operations: tuple[str, ...] = ("create_floor_plan",)) -> tuple[dict, Path] | None:
     host = _host(host_id)
     pending, processing = root_dir() / "pending" / host, root_dir() / "processing" / host
     if not pending.is_dir():
@@ -90,7 +136,7 @@ def claim_next_floor_plan(host_id: str) -> tuple[dict, Path] | None:
             value = json.loads(target.read_text(encoding="utf-8"))
             if (value.get("schema_version") != HANDOFF_SCHEMA or value.get("host_id") != host
                     or value.get("approved_by_user") is not True
-                    or value.get("operation") != "create_floor_plan"):
+                    or value.get("operation") not in set(operations)):
                 raise HandoffError("Pending plan failed the native approval contract.")
             return value, target
         except Exception:
