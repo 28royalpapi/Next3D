@@ -191,6 +191,102 @@ public static class FloorPlanBuilder
         };
     }
 
+    public static IReadOnlyDictionary<string, object> BuildMultiStorey(UIApplication uiapp, string json, bool userApproved)
+    {
+        if (!userApproved)
+            throw new InvalidOperationException("The complete multi-storey proposal must be approved before Revit changes.");
+        Document doc = uiapp?.ActiveUIDocument?.Document
+            ?? throw new InvalidOperationException("Open a Revit project before generating a multi-storey floor plan.");
+        using JsonDocument parsed = JsonDocument.Parse(json);
+        JsonElement root = parsed.RootElement;
+        if (root.GetProperty("schema_version").GetString() != "1.0.0" || root.GetProperty("units").GetString() != "mm")
+            throw new InvalidOperationException("Unsupported NextAI multi-storey contract or units.");
+        JsonElement levels = root.GetProperty("levels");
+        if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() < 2 || levels.GetArrayLength() > 100)
+            throw new InvalidOperationException("A Revit multi-storey handoff requires 2–100 independently defined levels.");
+        string buildingName = root.TryGetProperty("building_name", out JsonElement building) ? building.GetString() ?? "NextAI Building" : "NextAI Building";
+        var plans = new List<(string Id, string Name, double ElevationMm, FloorPlanSpec Spec)>();
+        var levelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var levelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        double cumulativeElevation = 0;
+        foreach (JsonElement item in levels.EnumerateArray())
+        {
+            string levelId = item.GetProperty("level_id").GetString() ?? "";
+            string levelName = item.GetProperty("level_name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(levelId) || string.IsNullOrWhiteSpace(levelName) || !levelIds.Add(levelId) || !levelNames.Add(levelName))
+                throw new InvalidOperationException("Every Revit storey must have a unique level_id and level_name.");
+            if (!item.TryGetProperty("floor_plan", out JsonElement planJson) || planJson.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Storey " + levelName + " requires its own floor_plan object.");
+            FloorPlanSpec spec = FromContractJson(planJson.GetRawText());
+            spec.LevelName = levelName;
+            spec.BuildingName = buildingName + " — " + levelName;
+            if (item.TryGetProperty("clear_ceiling_height_mm", out JsonElement clear) && clear.ValueKind == JsonValueKind.Number)
+                spec.WallHeightMm = clear.GetDouble();
+            double elevation = item.TryGetProperty("finished_floor_elevation_mm", out JsonElement datum) && datum.ValueKind == JsonValueKind.Number
+                ? datum.GetDouble() : cumulativeElevation;
+            if (item.TryGetProperty("floor_plate", out JsonElement plate) && plate.ValueKind == JsonValueKind.Object)
+            {
+                double plateWidth = plate.GetProperty("width_mm").GetDouble();
+                double plateDepth = plate.GetProperty("depth_mm").GetDouble();
+                if (Math.Abs(spec.WidthMm - plateWidth) > 1.0 || Math.Abs(spec.DepthMm - plateDepth) > 1.0)
+                    throw new InvalidOperationException("Revit storey " + levelName + " floor_plan envelope must match its independent floor_plate.");
+            }
+            double floorToFloor = item.TryGetProperty("floor_to_floor_height_mm", out JsonElement f2f) && f2f.ValueKind == JsonValueKind.Number
+                ? f2f.GetDouble() : spec.WallHeightMm + 300;
+            if (double.IsNaN(elevation) || double.IsInfinity(elevation) || double.IsNaN(floorToFloor) || double.IsInfinity(floorToFloor) || floorToFloor < 2000)
+                throw new InvalidOperationException("Revit storey elevations and floor-to-floor heights must be finite and valid.");
+            plans.Add((levelId, levelName, elevation, spec));
+            cumulativeElevation = elevation + floorToFloor;
+        }
+        var receipts = new List<IReadOnlyDictionary<string, object>>();
+        using TransactionGroup group = new(doc, "NextAI: create coordinated multi-storey building plans");
+        group.Start();
+        try
+        {
+            using (Transaction createLevels = new(doc, "NextAI: create missing building levels"))
+            {
+                createLevels.Start();
+                foreach (var plan in plans)
+                {
+                    Level existing = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>()
+                        .FirstOrDefault(level => string.Equals(level.Name, plan.Name, StringComparison.OrdinalIgnoreCase));
+                    double target = ToInternal(plan.ElevationMm);
+                    if (existing != null)
+                    {
+                        if (Math.Abs(existing.Elevation - target) > ToInternal(1.0))
+                            throw new InvalidOperationException("Existing Revit level " + plan.Name + " is not at the requested finished-floor elevation.");
+                    }
+                    else
+                    {
+                        Level createdLevel = Level.Create(doc, target);
+                        createdLevel.Name = plan.Name;
+                    }
+                }
+                createLevels.Commit();
+            }
+            foreach (var plan in plans)
+                receipts.Add(Build(uiapp, plan.Spec, userApproved: true));
+            group.Assimilate();
+        }
+        catch
+        {
+            if (group.GetStatus() == TransactionStatus.Started) group.RollBack();
+            throw;
+        }
+        return new Dictionary<string, object>
+        {
+            ["status"] = "succeeded",
+            ["host"] = "revit",
+            ["document"] = doc.Title,
+            ["level_count"] = receipts.Count,
+            ["levels"] = receipts,
+            ["wall_count"] = receipts.Sum(receipt => ((List<string>)receipt["wall_element_ids"]).Count),
+            ["room_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["room_count"])),
+            ["layout"] = "native Revit walls and bounded rooms on independent project levels with one plan view per level",
+            ["save_reopen"] = "not_performed"
+        };
+    }
+
     private static void Validate(FloorPlanSpec spec)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
