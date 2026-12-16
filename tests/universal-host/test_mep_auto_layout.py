@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 
 from mep_auto_layout import generate_mep_auto_layout, MEPAutoLayoutError
+from mep_drawing_cli import build as build_mep_cli
 
 
 class MEPAutoLayoutTests(unittest.TestCase):
@@ -87,6 +88,31 @@ class MEPAutoLayoutTests(unittest.TestCase):
                 self.assertGreaterEqual(point["y_mm"], 0)
                 self.assertLessEqual(point["x_mm"], 10000)
                 self.assertLessEqual(point["y_mm"], 8000)
+
+    def test_offline_cli_returns_validated_mep_json_and_svg(self):
+        request = {
+            "architectural_plan": self.plan(),
+            "architectural_plan_approved": True,
+            "requested_services": ["electrical", "mechanical", "plumbing"],
+            "brief": self.brief(),
+        }
+        result = build_mep_cli(request)
+        self.assertEqual(result["drawing_type"], "coordinated_mep_floor_plan")
+        self.assertIn("<svg", result["preview_svg"])
+        self.assertEqual(result["cli_receipt"]["status"], "generated")
+        self.assertTrue(result["cli_receipt"]["approval_required_before_native_host_write"])
+        self.assertFalse(result["cli_receipt"]["engineering_calculations_performed"])
+        self.assertFalse(result["cli_receipt"]["construction_approved"])
+
+    def test_offline_cli_rejects_unapproved_architectural_plan(self):
+        request = {
+            "architectural_plan": self.plan(),
+            "architectural_plan_approved": False,
+            "requested_services": ["electrical"],
+            "brief": self.brief(),
+        }
+        with self.assertRaisesRegex(MEPAutoLayoutError, "Approve the architectural"):
+            build_mep_cli(request)
 
     def test_all_generated_devices_are_inside_their_assigned_room(self):
         plan = self.plan()
