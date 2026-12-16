@@ -19,7 +19,7 @@ At the audit time, Kaggle showed **10.91 GPU hours used and 19.09 GPU hours rema
 
 ## Current implementation repairs
 
-The active branch is `nextai-deep-training`, currently at `11bbad22549df6add23c0b0a8ed5c38ffb12e77c`.
+The active branch is `nextai-deep-training`. The latest application/host implementation under test is commit `11bbad22549df6add23c0b0a8ed5c38ffb12e77c`; the current report update is a documentation-only commit.
 
 - The provider and FreeCAD acceptance harness now use the exact `Live NextCAD context and typed native tools` marker. The native acceptance path can require exactly one operation against the exact live tool schema; ordinary interactive requests can still ask a clarification question.
 - Draft line acceptance recognises the actual FreeCAD Draft Wire proxy (`Part::FeaturePython`). The Part box acceptance verifies the default origin on the native object rather than making an optional origin argument mandatory.
