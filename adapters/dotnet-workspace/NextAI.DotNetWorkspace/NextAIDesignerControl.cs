@@ -1250,7 +1250,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             if (!HasValidGridDefinition())
                 return "Give labelled X and Y grid axes with coordinates in millimetres measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Keep these floor-local coordinates separate from plot-boundary coordinates. Example: X: A=0, B=4000, C=8000; Y: 1=0, 2=5000, 3=10000.";
             if (!HasValidGridRoomAllocations())
-                return "For each requested room, specify the start and end grid axes. Example: Living Room: X A–B, Y 1–2; Bedroom 1: X B–C, Y 2–3. Include every room in the confirmed room schedule.";
+                return "For every named space, identify its room ID/name, X start/end axes and Y start/end axes. You may give target/minimum/maximum area in m², mark the entrance space, and name spaces that must share a wall (adjacent_to). Example: Central Dog-leg Stair Core: X B–C, Y 2–3, adjacent_to [Family Lounge, Upper Hall]. Include each scheduled space exactly once.";
         }
         else if (layoutMode is not ("room_by_room" or "dimensions" or "freeform"))
             return "Choose room_by_room dimensions or grid_based room allocation.";
