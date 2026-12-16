@@ -62,12 +62,18 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/nextai-building-model-contract.yml").read_text(encoding="utf-8")
         self.assertIn("'$(AutoCADYear)' == '2027' and '$(AutoCADRuntime)' == 'net10'", project)
-        for version in ("24.3.0", "25.0.1", "25.0.2", "25.1.0", "25.1.1", "26.0.0"):
+        for version in ("24.0.0", "24.1.51000", "24.2.0", "24.3.0", "25.0.1", "25.0.2", "25.1.0", "25.1.1", "26.0.0"):
             self.assertIn(version, project)
         self.assertIn('Include="AutoCAD.NET"', project)
         self.assertIn('ExcludeAssets="runtime"', project)
         self.assertIn("ValidateNextAISdkPackageVersion", project)
-        self.assertIn("Build AutoCAD 2021–2024 API family", workflow)
+        for label in (
+            "Build AutoCAD 2021 API with its exact 2021 SDK",
+            "Build AutoCAD 2022 API with its exact 2022 SDK",
+            "Build AutoCAD 2023 API with its exact 2023 SDK",
+            "Build AutoCAD 2024 API with its exact 2024 SDK",
+        ):
+            self.assertIn(label, workflow)
         for label in (
             "Build AutoCAD 2025 base .NET 8 API",
             "Build AutoCAD 2025 Update 1.4+ .NET 10 API",
