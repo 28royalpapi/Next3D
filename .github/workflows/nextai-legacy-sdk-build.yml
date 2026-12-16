@@ -155,8 +155,9 @@ jobs:
           if ($builder -notmatch '"2014" \{ return "net40" \}') {
             throw "AutoCAD 2014 .NET Framework 4.0 mapping is missing."
           }
-          if ($builder -notmatch '\$\(InstallDir\)') {
-            throw "Legacy build does not use the installed host's native SDK assemblies."
+          if ($project -notmatch '<HintPath>\$\(InstallDir\)\\AcCoreMgd\.dll</HintPath>' -or
+              $builder -notmatch '-p:InstallDir=\$installDir') {
+            throw "Legacy build does not reference the installed host's native SDK assemblies."
           }
           Write-Host "NEXTAI_AUTOCAD_2014_LOCAL_OBJECTARX_SDK_PATH=PASS"
           Write-Host "A real AutoCAD 2014 installation or its ObjectARX 2014 SDK is still required for the actual API compile and native host acceptance."
