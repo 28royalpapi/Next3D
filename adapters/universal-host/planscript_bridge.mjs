@@ -367,10 +367,13 @@ function gridPlanResult(plan, options) {
   if(unreachable.length) {
     throw new Error("Grid allocation has spaces with no verified access path from entry '"+entry.name+"': "+unreachable.join(", "));
   }
-  const warnings = rooms.filter(room => room.target_area_m2 !== null &&
-    Math.abs(room.area_m2 - room.target_area_m2) / room.target_area_m2 > 0.15)
-    .map(room => "'" + room.name + "' is " + room.area_m2.toFixed(2) +
-      " m² versus target " + room.target_area_m2.toFixed(2) + " m²; review the grid allocation.");
+  const warnings = [
+    ...(Array.isArray(plan.warnings) ? plan.warnings.map(item => String(item)) : []),
+    ...rooms.filter(room => room.target_area_m2 !== null &&
+      Math.abs(room.area_m2 - room.target_area_m2) / room.target_area_m2 > 0.15)
+      .map(room => "'" + room.name + "' is " + room.area_m2.toFixed(2) +
+        " m² versus target " + room.target_area_m2.toFixed(2) + " m²; review the grid allocation.")
+  ];
   const scale=Math.min(1100/width,760/depth),pad=50;
   const canvasWidth=width*scale+pad*2,canvasHeight=depth*scale+pad*2;
   const x=x=>pad+x*scale,y=y=>pad+(depth-y)*scale;
