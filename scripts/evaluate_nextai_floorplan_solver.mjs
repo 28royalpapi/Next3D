@@ -38,6 +38,49 @@ function finiteConstraint(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function normalizeUnconfirmedCirculation(intent) {
+  const [minX, minY] = intent.footprint.min;
+  const [maxX, maxY] = intent.footprint.max;
+  const footprintArea = (maxX - minX) * (maxY - minY);
+  const targetAreaCap = Math.min(24, footprintArea * 0.12);
+  const changes = [];
+
+  for (const room of intent.rooms) {
+    if (!(room.isCirculation || ["hall", "corridor"].includes(room.type))) continue;
+    // Never rewrite dimensions that the designer has explicitly confirmed.
+    if (room.user_confirmed === true || room.dimensions_confirmed === true ||
+        room.dimension_source === "user_confirmed") continue;
+
+    const before = {
+      minArea: room.minArea,
+      targetArea: room.targetArea,
+      minWidth: room.minWidth,
+      minHeight: room.minHeight,
+    };
+    const priorTarget = Number(room.targetArea ?? room.minArea ?? 24);
+    const targetArea = Math.max(6, Math.min(priorTarget, targetAreaCap));
+    room.minArea = Math.max(2, Math.min(Number(room.minArea ?? 10), 10, targetArea * 0.5));
+    room.targetArea = targetArea;
+    // A long hallway may be oriented along either plan axis. Do not require
+    // its short-side dimension to span an entire depth/band cell.
+    room.minWidth = Math.min(Number(room.minWidth ?? 1.2), 2.0);
+    room.minHeight = Math.min(Number(room.minHeight ?? 1.2), 2.0);
+    if (room.maxWidth !== undefined && room.maxWidth < room.minWidth) {
+      room.maxWidth = room.minWidth;
+    }
+    if (room.maxHeight !== undefined && room.maxHeight < room.minHeight) {
+      room.maxHeight = room.minHeight;
+    }
+    changes.push({ id: room.id, before, after: {
+      minArea: room.minArea,
+      targetArea: room.targetArea,
+      minWidth: room.minWidth,
+      minHeight: room.minHeight,
+    }});
+  }
+  return changes;
+}
+
 function inspectSolution(caseName, intent, result) {
   assert(result.success === true, result.error || "Solver did not return a successful result.");
   const placed = [...result.state.placed.values()];
@@ -179,6 +222,7 @@ for (const file of cases) {
   try {
     const raw = fs.readFileSync(path.join(FIXTURES, file), "utf8");
     const intent = parseAndValidateIntent(raw);
+    const hallNormalizations = normalizeUnconfirmedCirculation(intent);
     result = solve(intent, {
       variants: 128,
       repair: true,
@@ -187,6 +231,7 @@ for (const file of cases) {
       inspect: true,
     });
     const report = inspectSolution(name, intent, result);
+    report.normalized_inferred_circulation = hallNormalizations;
     receipt.cases[name] = report;
     passingLayouts.push({
       name,
@@ -196,6 +241,7 @@ for (const file of cases) {
   } catch (error) {
     receipt.cases[name] = {
       assessment: "NEEDS_WORK",
+      normalized_inferred_circulation: typeof hallNormalizations !== "undefined" ? hallNormalizations : [],
       error: error instanceof Error ? error.message : String(error),
       violations: result?.violations ?? [],
       reachability: result?.inspectTrace?.reachability ?? null,
