@@ -20,7 +20,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
         write_connector_status,
     )
     from floorplan_builder import build_floor_plan, build_multistorey_building
-    from mep_native_builder import build_native_mep_schematic
+    from mep_native_builder import build_native_mep_schematic, build_native_multistorey_mep_sheets
     from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
 
@@ -40,7 +40,11 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             if state["busy"]:
                 return
             claimed = claim_next_floor_plan(
-                "freecad", operations=("create_floor_plan", "create_multistorey_building")
+                "freecad", operations=(
+                    "create_floor_plan",
+                    "create_multistorey_building",
+                    "create_multistorey_mep_sheets",
+                )
             )
             if claimed is None:
                 return
@@ -58,9 +62,50 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     raise ValueError("The queued plan is addressed to a different native host.")
                 if envelope.get("mep_drawing") is not None and envelope.get("mep_approved_by_user") is not True:
                     raise PermissionError("The MEP schematic requires its own explicit user approval before native FreeCAD writes.")
+                if envelope.get("operation") == "create_multistorey_mep_sheets" and envelope.get("mep_approved_by_user") is not True:
+                    raise PermissionError("Multi-storey MEP sheets require their own explicit user approval before native FreeCAD writes.")
 
                 operation = envelope.get("operation", "create_floor_plan")
-                if operation == "create_multistorey_building":
+                if operation == "create_multistorey_mep_sheets":
+                    doc = App.ActiveDocument
+                    if doc is None:
+                        raise RuntimeError("Open the approved multi-storey architectural document before generating MEP sheets.")
+                    building_spec = envelope.get("architectural_building_spec")
+                    if not isinstance(building_spec, dict):
+                        raise ValueError("The MEP queue is missing the approved architectural building specification.")
+                    expected_level_ids = {
+                        str(level.get("level_id", "")).strip()
+                        for level in building_spec.get("levels", [])
+                        if isinstance(level, dict)
+                    }
+                    if not expected_level_ids or "" in expected_level_ids:
+                        raise ValueError("The approved building specification has invalid storey identifiers.")
+                    document_level_ids = {
+                        str(getattr(obj, "NextAILevelId", "")).strip()
+                        for obj in doc.Objects
+                        if "NextAILevelId" in getattr(obj, "PropertiesList", [])
+                        and getattr(obj, "NextAILevelId", None)
+                    }
+                    missing_levels = sorted(expected_level_ids - document_level_ids)
+                    if missing_levels:
+                        raise RuntimeError(
+                            "The active FreeCAD project does not contain the approved native architecture for storeys: "
+                            + ", ".join(missing_levels)
+                            + ". Generate and save the architectural building first."
+                        )
+                    mep_package = envelope.get("mep_package")
+                    mep_receipt = build_native_multistorey_mep_sheets(
+                        mep_package,
+                        user_approved=True,
+                    )
+                    receipt = {
+                        "status": "succeeded",
+                        "drawing_type": "native_editable_multi_storey_mep",
+                        "level_count": mep_receipt["level_count"],
+                        "sheet_count": mep_receipt["sheet_count"],
+                        "native_object_count": mep_receipt["native_object_count"],
+                    }
+                elif operation == "create_multistorey_building":
                     if envelope.get("mep_drawing") is not None:
                         raise ValueError(
                             "Multi-storey MEP handoff must be supplied as a separately approved per-level package; "
@@ -80,14 +125,17 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 else:
                     raise ValueError("Unsupported FreeCAD handoff operation: " + str(operation))
                 floorplan_receipt = receipt
-                floorplan_committed = True
+                floorplan_committed = operation in ("create_floor_plan", "create_multistorey_building")
                 doc = App.ActiveDocument
                 if doc is None:
                     raise RuntimeError("The FreeCAD builder returned without an active document.")
                 doc.recompute()
 
                 object_names = []
-                if operation == "create_multistorey_building":
+                if operation == "create_multistorey_mep_sheets":
+                    for sheet in (mep_receipt or {}).get("sheets", []):
+                        object_names.extend(sheet.get("native_objects", []))
+                elif operation == "create_multistorey_building":
                     for level in receipt.get("levels", []):
                         for key in ("wall_objects", "space_objects"):
                             object_names.extend(level.get(key, []))
