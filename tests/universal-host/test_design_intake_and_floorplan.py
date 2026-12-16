@@ -132,6 +132,109 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertIn("Apartment 1 — Shared Bathroom 1", names)
         self.assertIn("Apartment 1 — Sitting Room 2", names)
 
+    def test_custom_mode_uses_user_named_spaces_instead_of_bedroom_count_templates(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "multi-storey mansion",
+            "storeys": 1,
+            "space_program_mode": "custom",
+        }
+        self.assertEqual(next_required_question(brief)["field"], "room_program")
+
+        brief["room_program"] = [
+            {"id": "entry", "name": "Entrance Foyer", "space_type": "foyer", "is_entry": True},
+        ]
+        self.assertEqual([row["name"] for row in expected_room_schedule(brief)], ["Entrance Foyer"])
+        brief["room_program"] = [
+            {"id": "entry", "name": "Entrance Foyer", "space_type": "foyer", "is_entry": True},
+            {"id": "stair", "name": "Central Dog-leg Stair Core", "space_type": "stairwell"},
+            {"id": "gallery", "name": "Double-height Gallery", "space_type": "void"},
+        ] + [
+            {"id": f"space-{index}", "name": f"Custom Space {index}", "space_type": "room"}
+            for index in range(1, 101)
+        ]
+        schedule = expected_room_schedule(brief)
+        self.assertEqual(len(schedule), 103)
+        self.assertEqual(schedule[1]["name"], "Central Dog-leg Stair Core")
+        self.assertFalse(any("Bedroom" in row["name"] for row in schedule))
+        self.assertEqual(next_required_question(brief)["field"], "scale_mode")
+
+    def test_custom_grid_interview_requires_one_box_for_every_named_space(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "multi-storey mansion",
+            "storeys": 1,
+            "space_program_mode": "custom",
+            "room_program": [
+                {"id": "foyer", "name": "Entrance Foyer", "space_type": "foyer", "is_entry": True},
+                {"id": "stair", "name": "Central Stair Core", "space_type": "stairwell"},
+                {"id": "living", "name": "Main Living Room", "space_type": "living"},
+            ],
+            "scale_mode": "scaled",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 12000},
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 8000},
+            "floor_layout_mode": "grid_based",
+        }
+        self.assertEqual(next_required_question(brief)["field"], "grid_definition")
+        brief["grid_definition"] = {
+            "x_axes": [
+                {"id": "A", "coordinate_mm": 0},
+                {"id": "B", "coordinate_mm": 4000},
+                {"id": "C", "coordinate_mm": 8000},
+                {"id": "D", "coordinate_mm": 12000},
+            ],
+            "y_axes": [
+                {"id": "1", "coordinate_mm": 0},
+                {"id": "2", "coordinate_mm": 4000},
+                {"id": "3", "coordinate_mm": 8000},
+            ],
+        }
+        self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
+        brief["grid_room_allocations"] = [
+            {"room_name": "Entrance Foyer", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2", "adjacent_to": ["Main Living Room"]},
+            {"room_name": "Central Stair Core", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3", "adjacent_to": ["Main Living Room"]},
+        ]
+        self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
+        brief["grid_room_allocations"].append(
+            {"room_name": "Main Living Room", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2", "adjacent_to": ["Entrance Foyer", "Central Stair Core"]}
+        )
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+
+    def test_area_only_plot_requires_explicit_shape_approval(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "detached house",
+            "storeys": 1,
+            "space_program_mode": "custom",
+            "room_program": [{"id": "foyer", "name": "Entrance Foyer", "space_type": "foyer", "is_entry": True}],
+            "scale_mode": "scaled",
+            "plot_area_m2": 450,
+            "plot_aspect_ratio": 2.0,
+        }
+        question = next_required_question(brief)
+        self.assertEqual(question["field"], "plot_area_shape_approved")
+        self.assertIn("30.00 m × 15.00 m", question["question"])
+        self.assertIn("not a survey", question["question"])
+
+        approved = merge_confirmed_answers(brief, {"plot_area_shape_approved": True})
+        self.assertAlmostEqual(approved["plot_dimensions_mm"]["width_mm"], 30000, places=3)
+        self.assertAlmostEqual(approved["plot_dimensions_mm"]["depth_mm"], 15000, places=3)
+        self.assertEqual(approved["plot_dimensions_status"], "proposed_from_area")
+        self.assertEqual(next_required_question(approved)["field"], "site_dimensions_mm")
+
+        approved["site_dimensions_mm"] = {"width_mm": 24000, "depth_mm": 12000}
+        self.assertEqual(next_required_question(approved)["field"], "floor_layout_mode")
+
+    def test_custom_room_program_rejects_duplicate_or_unnamed_spaces(self):
+        base = {
+            "building_type": "residential", "building_form": "mansion", "storeys": 1,
+            "space_program_mode": "custom",
+        }
+        base["room_program"] = [{"name": "Gallery"}, {"name": "gallery"}]
+        self.assertEqual(next_required_question(base)["field"], "room_program")
+        base["room_program"] = [{"name": ""}]
+        self.assertEqual(next_required_question(base)["field"], "room_program")
+
     def test_layout_requires_explicit_user_approval(self):
         with self.assertRaises(ValueError):
             require_layout_approval({})
