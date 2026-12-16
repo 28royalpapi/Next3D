@@ -15,6 +15,14 @@ on:
       - "tests/next-ai/test_nextai_freecad_headless_acceptance.py"
       - "apps/Next3DLauncher/nextai_runtime.py"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "tests/universal-host/test_native_host_feature_gates.py"
+      - "tests/universal-host/test_multistorey_mep_handoff.py"
+      - "tests/universal-host/test_multistorey_mep.py"
+      - "adapters/universal-host/multistorey_mep.py"
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/freecad/NextAIWorkbench/mep_native_builder.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "adapters/universal-host/host_handoff.py"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
       - "tests/next-ai/test_nextai_provider.py"
       - "tests/next-ai/test_nextai_response_parser.py"
@@ -104,6 +112,11 @@ jobs:
           assert jobs["freecad-bedroom"].get("if") is False, "Live FreeCAD model execution must remain disabled."
           print("NEXTAI_6000_EXPORT_PACKAGE_FREECAD_GRAPH=PASS")
           PY
+      - name: Test multi-storey MEP proposals, approvals and native handoff contracts
+        run: |
+          python -m unittest discover -s tests/universal-host -p "test_multistorey_mep.py" -v
+          python -m unittest discover -s tests/universal-host -p "test_multistorey_mep_handoff.py" -v
+          python -m unittest discover -s tests/universal-host -p "test_native_host_feature_gates.py" -v
       - name: Test the 6,000-step handoff and model-driven FreeCAD scenario
         run: python -m unittest discover -s tests/next-ai -p "test_nextai_6000_handoff.py" -v
       - name: Test structured model response normalization
