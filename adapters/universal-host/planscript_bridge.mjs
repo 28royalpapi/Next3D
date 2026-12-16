@@ -64,11 +64,16 @@ function resolveOpeningPosition(opening, roomById, footprint) {
       throw new Error("Opening between '" + roomId + "' and '" + connectsTo + "' does not lie on a shared wall wide enough for its width.");
     }
     orientation = ["east","west"].includes(selected.edge) ? "vertical" : "horizontal";
+    const along = selected.start + selected.length * t;
+    if (along - width / 2 < selected.start - tolerance ||
+        along + width / 2 > selected.start + selected.length + tolerance) {
+      throw new Error("Opening between '" + roomId + "' and '" + connectsTo + "' falls outside its shared wall segment.");
+    }
     if (orientation === "vertical") {
       x = selected.x;
-      y = selected.start + selected.length * t;
+      y = along;
     } else {
-      x = selected.start + selected.length * t;
+      x = along;
       y = selected.y;
     }
     if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) {
@@ -86,6 +91,11 @@ function resolveOpeningPosition(opening, roomById, footprint) {
   const selected = limits[edge];
   if (!selected || !selected.valid) {
     throw new Error("Exterior opening on '" + roomId + "' does not lie on the declared building footprint edge.");
+  }
+  const edgeLength = ["north","south"].includes(edge) ? a.width_mm : a.depth_mm;
+  const along = edgeLength * t;
+  if (along - width / 2 < -tolerance || along + width / 2 > edgeLength + tolerance) {
+    throw new Error("Exterior opening on '" + roomId + "' falls outside the room's exterior wall segment.");
   }
   return {edge,orientation:selected.orientation,x_mm:Number(selected.x.toFixed(3)),y_mm:Number(selected.y.toFixed(3)),is_exterior:true};
 }
