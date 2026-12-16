@@ -65,6 +65,141 @@ TOOLS = [
         "read_only": False,
     },
     {
+        "name": "queue_multistorey_building",
+        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Multi-storey MEP must be submitted separately per level.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "building_spec": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["plot", "levels", "staircases"],
+                    "properties": {
+                        "plot": {
+                            "type": "object", "additionalProperties": false,
+                            "required": ["width_mm", "depth_mm"],
+                            "properties": {
+                                "width_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                                "depth_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000}
+                            }
+                        },
+                        "levels": {
+                            "type": "array", "minItems": 2, "maxItems": 100,
+                            "items": {
+                                "type": "object", "additionalProperties": false,
+                                "required": ["level_id", "level_name", "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm", "floor_plate", "floor_plan"],
+                                "properties": {
+                                    "level_id": {"type": "string", "minLength": 1, "maxLength": 80},
+                                    "level_name": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "floor_to_floor_height_mm": {"type": "number", "minimum": 2000, "maximum": 20000},
+                                    "clear_ceiling_height_mm": {"type": "number", "minimum": 1800, "maximum": 15000},
+                                    "slab_thickness_mm": {"type": "number", "minimum": 0, "maximum": 1500},
+                                    "ceiling_service_zone_mm": {"type": "number", "minimum": 0, "maximum": 3000, "default": 0},
+                                    "floor_plate": {
+                                        "type": "object", "additionalProperties": false,
+                                        "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                        "properties": {
+                                            "x_mm": {"type": "number", "minimum": 0},
+                                            "y_mm": {"type": "number", "minimum": 0},
+                                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                            "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                        }
+                                    },
+                                    "floor_plan": {
+                                        "type": "object", "additionalProperties": true,
+                                        "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
+                                        "properties": {
+                                            "schema_version": {"const": "1.0.0"},
+                                            "units": {"const": "mm"},
+                                            "envelope": {
+                                                "type": "object", "required": ["width_mm", "depth_mm"],
+                                                "properties": {
+                                                    "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                                    "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                                }
+                                            },
+                                            "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
+                                            "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+                                            "rooms": {
+                                                "type": "array", "minItems": 1, "maxItems": 500,
+                                                "items": {
+                                                    "type": "object", "required": ["id", "name", "rect"],
+                                                    "properties": {
+                                                        "id": {"type": "string", "minLength": 1},
+                                                        "name": {"type": "string", "minLength": 1, "maxLength": 80},
+                                                        "space_type": {"type": "string"},
+                                                        "rect": {
+                                                            "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                                            "properties": {
+                                                                "x_mm": {"type": "number", "minimum": 0},
+                                                                "y_mm": {"type": "number", "minimum": 0},
+                                                                "width_mm": {"type": "number", "minimum": 900},
+                                                                "depth_mm": {"type": "number", "minimum": 900}
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "voids": {
+                            "type": "array", "maxItems": 100,
+                            "items": {
+                                "type": "object", "required": ["id", "source_level_id", "upper_level_id", "rect"],
+                                "properties": {
+                                    "id": {"type": "string", "minLength": 1},
+                                    "source_level_id": {"type": "string", "minLength": 1},
+                                    "upper_level_id": {"type": "string", "minLength": 1},
+                                    "rect": {
+                                        "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                        "properties": {
+                                            "x_mm": {"type": "number", "minimum": 0},
+                                            "y_mm": {"type": "number", "minimum": 0},
+                                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                            "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "staircases": {
+                            "type": "array", "minItems": 1, "maxItems": 99,
+                            "items": {
+                                "type": "object", "additionalProperties": false,
+                                "required": ["type", "source_level_id", "upper_level_id", "clear_width_mm", "tread_depth_mm", "landing_depth_mm", "stairwell_rect"],
+                                "properties": {
+                                    "type": {"enum": ["straight", "dog_leg", "half_turn"]},
+                                    "source_level_id": {"type": "string", "minLength": 1},
+                                    "upper_level_id": {"type": "string", "minLength": 1},
+                                    "clear_width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                    "tread_depth_mm": {"type": "number", "exclusiveMinimum": 0},
+                                    "landing_depth_mm": {"type": "number", "exclusiveMinimum": 0},
+                                    "dog_leg_newel_gap_mm": {"type": "number", "minimum": 0},
+                                    "half_turn_open_well_mm": {"type": "number", "minimum": 0},
+                                    "stairwell_rect": {
+                                        "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                        "properties": {
+                                            "x_mm": {"type": "number", "minimum": 0},
+                                            "y_mm": {"type": "number", "minimum": 0},
+                                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                            "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "required": ["building_spec"],
+            "additionalProperties": false
+        },
+        "read_only": false
+    },
+    {
         "name": "boolean_operation",
         "description": "Create a native fuse, cut or common between two different objects. Two PartDesign Bodies use a PartDesign Boolean feature inside the first Body; other shape combinations use a native Part Boolean object.",
         "parameters": {
