@@ -364,12 +364,13 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "If no, confirm an empty list. These areas have no first-floor slab and are not ordinary rooms."
                 )}
 
-    if storeys > 1 and brief.get("floor_to_ceiling_openings_confirmed") is not True:
+    if brief.get("floor_to_ceiling_openings_confirmed") is not True:
         return {"field": "floor_to_ceiling_openings",
                 "question": (
                     "Do you want any floor-to-ceiling windows, glazed doors or curtain-wall sections? "
-                    "If yes, specify the storey, wall, opening width, sill height and opening height. "
-                    "If none are required, confirm an empty list. Do not treat a double-height void as a window."
+                    "If yes, specify the level, wall, opening width, sill height and opening height. "
+                    "This applies even to a single-storey building. If none are required, confirm an empty list. "
+                    "Do not treat a double-height void as a window."
                 )}
 
     if _missing(brief.get("roof_type")):
