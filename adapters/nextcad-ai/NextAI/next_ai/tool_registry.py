@@ -115,7 +115,7 @@ TOOLS = [
             "required": ["floor_plan"],
             "additionalProperties": False
         },
-        "read_only": false
+        "read_only": False
     },
     {
         "name": "queue_multistorey_building",
@@ -253,7 +253,7 @@ TOOLS = [
             "required": ["building_spec"],
             "additionalProperties": False
         },
-        "read_only": false
+        "read_only": False
     },
     {
         "name": "boolean_operation",
