@@ -39,7 +39,9 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             )
             if state["busy"]:
                 return
-            claimed = claim_next_floor_plan(\n                "freecad", operations=("create_floor_plan", "create_multistorey_building")\n            )
+            claimed = claim_next_floor_plan(
+                "freecad", operations=("create_floor_plan", "create_multistorey_building")
+            )
             if claimed is None:
                 return
 
