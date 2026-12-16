@@ -51,6 +51,12 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("generate_mep_auto_layout", cli)
         self.assertIn("render_mep_svg", cli)
         self.assertIn("approval_required_before_native_host_write", cli)
+        self.assertIn('"M-REFRIGERANT"', builder)
+        self.assertIn('"P-RAINWATER"', builder)
+        helper = (ROOT / "scripts/generate_nextai_mep.ps1").read_text(encoding="utf-8")
+        self.assertIn("NEXTAI_PYTHON_PATH", helper)
+        self.assertIn("approval_required_before_native_host_write", helper)
+        self.assertIn("NEXTAIBUILDMEP", extension)
 
     def test_autocad_sdk_package_matrix_matches_autodesk_runtime_families(self):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
