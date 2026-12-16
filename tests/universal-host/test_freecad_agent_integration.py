@@ -64,6 +64,21 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn("stair_objects", panel)
         self.assertIn("assemble_level_stack", builder)
 
+    def test_shared_freecad_agent_exposes_the_native_multistorey_operation(self):
+        item = next((entry for entry in tool_registry.TOOLS
+                     if entry["name"] == "queue_multistorey_building"), None)
+        self.assertIsNotNone(item)
+        schema = item["parameters"]
+        self.assertIn("building_spec", schema["required"])
+        building = schema["properties"]["building_spec"]
+        self.assertEqual(building["required"], ["plot", "levels", "staircases"])
+        self.assertEqual(building["properties"]["levels"]["maxItems"], 100)
+        stair = building["properties"]["staircases"]["items"]["properties"]["type"]
+        self.assertEqual(set(stair["enum"]), {"straight", "dog_leg", "half_turn"})
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        self.assertIn('if tool == "queue_multistorey_building":', source)
+        self.assertIn("publish_approved_multistorey_building", source)
+
     def test_freecad_local_provider_uses_shared_model_endpoint(self):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:8001", installer)
