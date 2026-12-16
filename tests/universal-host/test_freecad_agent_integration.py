@@ -27,6 +27,31 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
                       "user_approved is not True"):
             self.assertIn(token, source)
 
+    def test_native_building_tool_is_selected_and_dispatched_for_mansions_and_mep(self):
+        names = {item["name"] for item in tool_registry.TOOLS}
+        self.assertIn("create_building_model", names)
+        selected = {item["name"] for item in tool_registry.select_tool_schemas(
+            "Design a mansion on a 30 by 40 metre land plot with a ground-floor gym, "
+            "a different upper floor, windows, plumbing, mechanical ducts and electrical conduits"
+        )}
+        self.assertIn("create_building_model", selected)
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        self.assertIn('if tool == "create_building_model":', source)
+        self.assertIn("build_building_model(", source)
+        self.assertIn("manage_transaction=False", source)
+
+    def test_composite_builder_creates_native_architecture_openings_and_schematic_mep(self):
+        contract = (ROOT / "adapters/universal-host/building_model_contract.py").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/universal-host/building_model_builder.py").read_text(encoding="utf-8")
+        for token in ("target_area_m2", "storeys", "site", "footprint", "mep_routes",
+                      '"door"', '"window"', '"electrical"', '"mechanical"', '"plumbing"'):
+            self.assertIn(token, contract)
+        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart",
+                      "Arch.makeWindow", "Arch.addComponents", "Arch.makePipe",
+                      "NextAIRoomAreaM2", "m²", "_find_host_wall",
+                      "NextAIValidationStatus", "manage_transaction"):
+            self.assertIn(token, builder)
+
     def test_standalone_workbench_uses_native_dock_and_reuses_local_agent(self):
         panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
         init_gui = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
