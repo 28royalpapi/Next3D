@@ -565,6 +565,12 @@
         "proposed_from_area"
       ],
       "description": "Distinguishes measured plot dimensions from a provisional area-only rectangle."
+    },
+    "plot_aspect_ratio": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 10,
+      "description": "Optional plot width/depth aspect ratio when a provisional rectangle is inferred from total area. Defaults to a square only after explicit approval."
     }
   },
   "$defs": {
