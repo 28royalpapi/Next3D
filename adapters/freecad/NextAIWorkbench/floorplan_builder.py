@@ -28,6 +28,11 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
     if user_approved is not True:
         raise PermissionError("The proposed floor-plan layout must be approved before modelling.")
     plan = validate_floor_plan(spec)
+    if plan.get("openings"):
+        raise FloorPlanError(
+            "The current FreeCAD native builder does not yet create hosted doors/windows. "
+            "The approved plan was rejected before opening a FreeCAD transaction; no document objects were changed."
+        )
     App, Draft, Arch = _freecad_modules()
     doc = App.ActiveDocument or App.newDocument("NextAI_FloorPlan")
 
