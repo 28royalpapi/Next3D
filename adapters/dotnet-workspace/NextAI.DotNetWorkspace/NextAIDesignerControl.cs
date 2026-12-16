@@ -443,8 +443,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "floor_layout_mode": { "enum": ["room_by_room", "dimensions", "freeform", "grid", "grid_based", "site_grid", "grid_allocation"] },
             "grid_definition": {
               "type": "object", "properties": {
-                "x_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "$ref": "#/$defs/gridAxis" } },
-                "y_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "$ref": "#/$defs/gridAxis" } }
+                "x_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "type": "object", "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 20 }, "coordinate_mm": { "type": "number", "minimum": 0, "maximum": 100000 } }, "required": ["id", "coordinate_mm"], "additionalProperties": false } },
+                "y_axes": { "type": "array", "minItems": 2, "maxItems": 50, "items": { "type": "object", "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 20 }, "coordinate_mm": { "type": "number", "minimum": 0, "maximum": 100000 } }, "required": ["id", "coordinate_mm"], "additionalProperties": false } }
               }, "required": ["x_axes", "y_axes"], "additionalProperties": false
             },
             "grid_room_allocations": {
