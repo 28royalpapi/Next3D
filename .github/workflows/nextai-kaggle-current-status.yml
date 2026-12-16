@@ -25,7 +25,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Current worker and quota snapshot for kernel version 7; this workflow does not submit or restart training.
+          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Live verification after kernel version 5 continuation submission; this workflow does not submit or restart training.
           echo "NEXTAI_KAGGLE_AUDIT_TIME_UTC=$(date -u +%FT%TZ)"
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
