@@ -26,6 +26,10 @@ public static class FloorPlanBuilder
         public double TextHeightMm { get; set; } = 220;
         public List<RoomSpec> Rooms { get; set; } = new();
         public List<OpeningSpec> Openings { get; set; } = new();
+        public double PlacementOffsetXmm { get; set; }
+        public double PlacementOffsetYmm { get; set; }
+        public string LevelId { get; set; } = "";
+        public string LevelName { get; set; } = "";
     }
 
     public sealed class OpeningSpec
@@ -194,6 +198,18 @@ public static class FloorPlanBuilder
                 };
                 Append(modelSpace, tr, title, created);
 
+                if (Math.Abs(spec.PlacementOffsetXmm) > 1e-9 || Math.Abs(spec.PlacementOffsetYmm) > 1e-9)
+                {
+                    if (!IsFinite(spec.PlacementOffsetXmm) || !IsFinite(spec.PlacementOffsetYmm))
+                        throw new InvalidOperationException("The floor-plan placement offset must be finite.");
+                    Matrix3d placement = Matrix3d.Displacement(
+                        new Vector3d(spec.PlacementOffsetXmm, spec.PlacementOffsetYmm, 0));
+                    foreach (ObjectId id in created)
+                    {
+                        Entity entity = (Entity)tr.GetObject(id, OpenMode.ForWrite);
+                        entity.TransformBy(placement);
+                    }
+                }
                 tr.Commit();
             }
             catch
@@ -208,6 +224,9 @@ public static class FloorPlanBuilder
             ["status"] = "succeeded",
             ["host"] = "autocad",
             ["document"] = document.Name,
+            ["level_id"] = spec.LevelId,
+            ["level_name"] = spec.LevelName,
+            ["placement_offset_mm"] = new[] { spec.PlacementOffsetXmm, spec.PlacementOffsetYmm },
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["room_count"] = spec.Rooms.Count,
