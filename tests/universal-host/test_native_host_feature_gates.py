@@ -168,10 +168,32 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = true })', source)
         self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = false })', source)
 
-    def test_freecad_rejects_multistorey_contracts_before_normalisation(self):
+    def test_freecad_builds_independent_native_storeys_with_levels_slabs_and_stairs(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        self.assertIn('if (isinstance(levels, list) and len(levels) > 1)', source)
-        self.assertIn("before opening a document transaction", source)
+        self.assertIn("def build_multistorey_building(", source)
+        self.assertIn("assemble_level_stack(plot=plot, levels=levels, voids=voids)", source)
+        self.assertIn("world_offset_mm=level[\"floor_plate\"]", source)
+        self.assertIn("base_elevation_mm=level[\"finished_floor_elevation_mm\"]", source)
+        self.assertIn("def _create_checked_slab(", source)
+        self.assertIn("def _create_native_staircase(", source)
+        self.assertIn("NextAILevelId", source)
+        self.assertNotIn("supports one level per operation", source)
+
+    def test_multistorey_mep_is_a_separate_approved_native_queue_operation(self):
+        handoff = (ROOT / "adapters/universal-host/host_handoff.py").read_text(encoding="utf-8")
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        tools = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py").read_text(encoding="utf-8")
+        native = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py").read_text(encoding="utf-8")
+        self.assertIn("def publish_approved_multistorey_mep(", handoff)
+        self.assertIn('"operation": "create_multistorey_mep_sheets"', handoff)
+        self.assertIn('"name": "queue_multistorey_mep_sheets"', tools)
+        self.assertIn('if tool == "queue_multistorey_mep_sheets":', native)
+        self.assertIn('"create_multistorey_mep_sheets"', panel)
+        self.assertIn("build_native_multistorey_mep_sheets(", panel)
+        self.assertIn("document_level_ids", panel)
+        self.assertIn("def build_native_multistorey_mep_sheets(", builder)
+        self.assertIn("approval_required_before_native_host_write", builder)
 
     def test_live_designer_accepts_every_top_level_building_brief_schema_field(self):
         schema = json.loads((ROOT / "schemas/next-ai-building-design-brief.v1.schema.json").read_text(encoding="utf-8"))
