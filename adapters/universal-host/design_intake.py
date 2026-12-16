@@ -14,7 +14,7 @@ from staircase_design import generate_staircase_options
 
 
 ALLOWED_BRIEF_FIELDS = {
-    "building_type", "building_form", "storeys", "space_program_mode",
+    "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
     "residential_unit_count", "residential_unit_mix",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
