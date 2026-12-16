@@ -124,6 +124,27 @@ def _add_straight_stairs(App, doc, floor, next_floor, circulation, footprint_ori
         created.append(obj)
 
 
+def _add_lift_shaft_reservation(App, Draft, doc, floor, circulation, footprint_origin, created):
+    """Draw the reserved lift shaft on each level; this is not a lift installation."""
+    shaft = circulation["shaft_rect"]
+    ox, oy = footprint_origin
+    placement = App.Placement(
+        _vector(App, ox + shaft["x_mm"], oy + shaft["y_mm"], floor["elevation_mm"]),
+        App.Rotation(),
+    )
+    outline = Draft.make_rectangle(
+        shaft["width_mm"], shaft["depth_mm"], placement=placement, face=False
+    )
+    if outline is None:
+        raise RuntimeError(f"FreeCAD failed to draw the lift shaft reservation on {floor['name']}.")
+    outline.Label = f"{floor['name']} — Lift shaft reservation (no lift assembly)"
+    _property(
+        outline, "App::PropertyString", "NextAIValidationStatus",
+        "reservation_only", "This outline reserves space; it is not a lift or lift design."
+    )
+    created.append(outline)
+
+
 def _create_opening(App, Draft, Arch, doc, opening, room, wall_map, footprint_origin, elevation, created):
     edge_a, edge_b = _room_wall_edge(room["rect"], opening["wall"])
     key = _edge_key(
@@ -285,6 +306,7 @@ def build_building_model(
             created_dimensions = []
             created_openings = []
             created_stairs = []
+            created_lift_reservations = []
             for index, segment in enumerate(segments, start=1):
                 start = _vector(App, segment["start_mm"][0] + ox, segment["start_mm"][1] + oy, floor["elevation_mm"])
                 end = _vector(App, segment["end_mm"][0] + ox, segment["end_mm"][1] + oy, floor["elevation_mm"])
@@ -368,9 +390,15 @@ def build_building_model(
                     App, doc, floor, model["storeys"][floor_index + 1],
                     model["vertical_circulation"], (ox, oy), created_stairs,
                 )
+            if model["vertical_circulation"].get("kind") in {"lift", "stairs_and_lift"}:
+                _add_lift_shaft_reservation(
+                    App, Draft, doc, floor, model["vertical_circulation"],
+                    (ox, oy), created_lift_reservations,
+                )
 
             doc.recompute()
-            grouped = created_walls + created_spaces + created_labels + created_dimensions + created_openings + created_stairs
+            grouped = (created_walls + created_spaces + created_labels + created_dimensions
+                       + created_openings + created_stairs + created_lift_reservations)
             building_part = Arch.makeBuildingPart(objectslist=grouped, name="NextAIStorey")
             if building_part is None:
                 raise RuntimeError(f"FreeCAD failed to create the BuildingPart for {floor['name']}.")
@@ -382,6 +410,7 @@ def build_building_model(
                 "space_objects": [obj.Name for obj in created_spaces],
                 "opening_objects": [obj.Name for obj in created_openings],
                 "stair_objects": [obj.Name for obj in created_stairs],
+                "lift_shaft_reservations": [obj.Name for obj in created_lift_reservations],
                 "room_areas_m2": {room["name"]: room["area_m2"] for room in floor["rooms"]},
                 "floor_area_m2": floor["floor_area_m2"],
             }
@@ -396,6 +425,8 @@ def build_building_model(
             if progress:
                 progress(completed, total_steps, "create_schematic_mep_route")
         all_created.extend(mep_objects)
+        for obj in mep_objects:
+            building_group.addObject(obj)
         route_names = [obj.Name for obj in mep_objects]
 
         invalid = []
@@ -429,7 +460,7 @@ def build_building_model(
         "design_status": "schematic_proposal",
         "units": "mm; room and floor areas displayed in m²",
         "save_reopen": "not_performed_by_builder",
-        "deliverable": "editable Arch walls, Arch spaces, BuildingParts, doors/windows, stair treads and schematic native service geometry",
+        "deliverable": "editable Arch walls, Arch spaces, BuildingParts, doors/windows, preliminary stairs, lift-shaft reservations and schematic native service geometry",
         "engineering_limitations": [
             "The generated service routes are not circuit-connected, airflow-sized, pressure-loss-checked or code-certified.",
             "Only straight stair flights are generated; the stair geometry is preliminary and not a code-compliance calculation.",
