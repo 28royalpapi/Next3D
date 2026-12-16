@@ -42,6 +42,21 @@ _TOOL_SYNONYMS = {
     "fillet": {"edge", "radius", "partdesign"},
     "chamfer": {"edge", "size", "partdesign"},
     "pattern": {"linear", "polar", "occurrence", "array"},
+    "mansion": {"house", "building", "storey", "site", "plot", "room", "window", "door", "plumbing", "mechanical", "electrical"},
+    "villa": {"house", "building", "storey", "site", "plot", "room"},
+    "storey": {"level", "floor", "building", "stair", "room"},
+    "storeys": {"level", "floor", "building", "stair", "room"},
+    "upstairs": {"storey", "level", "floor", "stair", "room"},
+    "duplex": {"storey", "level", "floor", "stair", "building"},
+    "plot": {"site", "land", "footprint", "building"},
+    "land": {"site", "plot", "footprint", "building"},
+    "window": {"opening", "arch", "wall"},
+    "windows": {"opening", "arch", "wall"},
+    "door": {"opening", "arch", "wall"},
+    "doors": {"opening", "arch", "wall"},
+    "plumbing": {"pipe", "mep", "service", "route"},
+    "mechanical": {"duct", "pipe", "mep", "service", "route"},
+    "electrical": {"conduit", "mep", "service", "route"},
 }
 
 TOOLS = [
@@ -615,6 +630,181 @@ TOOLS = [
 ]
 
 
+
+# The composite design tool validates a complete building brief as one model.
+# It is intentionally separate from primitive object-creation tools.
+TOOLS.insert(2, {
+    "name": "create_building_model",
+    "description": (
+        "Create an editable native FreeCAD multi-storey building for a mansion, villa, duplex or site-sized project. "
+        "The site/land boundary and building footprint are separate. Each storey has its own room schedule and "
+        "independent room coordinates; do not duplicate the ground floor by default. Give every room an area in m² "
+        "through target_area_m2 when the user specifies one. The builder creates native Arch walls, Arch Spaces, "
+        "BuildingParts, area labels, doors/windows, preliminary straight stairs and schematic MEP route geometry. "
+        "Schematic MEP routes are not sized, connected into circuits, pressure-loss checked, airflow calculated or "
+        "code-certified. Straight stairs are preliminary geometry only. Unknown or unsupported dimensions are rejected."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "building_model": {
+                "type": "object",
+                "properties": {
+                    "schema_version": {"type": "string", "enum": ["2.0.0"]},
+                    "units": {"type": "string", "enum": ["mm"]},
+                    "building_name": {"type": "string"},
+                    "building_type": {"type": "string"},
+                    "site": {
+                        "type": "object",
+                        "properties": {
+                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "depth_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "setbacks_mm": {
+                                "type": "object",
+                                "properties": {
+                                    "front": {"type": "number", "minimum": 0},
+                                    "rear": {"type": "number", "minimum": 0},
+                                    "left": {"type": "number", "minimum": 0},
+                                    "right": {"type": "number", "minimum": 0}
+                                },
+                                "additionalProperties": False
+                            }
+                        },
+                        "required": ["width_mm", "depth_mm"],
+                        "additionalProperties": False
+                    },
+                    "footprint": {
+                        "type": "object",
+                        "properties": {
+                            "x_mm": {"type": "number", "minimum": 0},
+                            "y_mm": {"type": "number", "minimum": 0},
+                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                        },
+                        "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                        "additionalProperties": False
+                    },
+                    "wall_height_mm": {"type": "number", "exclusiveMinimum": 0},
+                    "wall_thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+                    "storeys": {
+                        "type": "array", "minItems": 1, "maxItems": 12,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "name": {"type": "string"},
+                                "elevation_mm": {"type": "number", "minimum": 0},
+                                "wall_height_mm": {"type": "number", "exclusiveMinimum": 0},
+                                "rooms": {
+                                    "type": "array", "minItems": 1, "maxItems": 40,
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {"type": "string"},
+                                            "name": {"type": "string"},
+                                            "rect": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "x_mm": {"type": "number", "minimum": 0},
+                                                    "y_mm": {"type": "number", "minimum": 0},
+                                                    "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                                    "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                                },
+                                                "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                                "additionalProperties": False
+                                            },
+                                            "target_area_m2": {"type": "number", "exclusiveMinimum": 0},
+                                            "dimension_status": {"type": "string", "enum": ["proposed", "measured"]}
+                                        },
+                                        "required": ["id", "name", "rect"],
+                                        "additionalProperties": False
+                                    }
+                                },
+                                "openings": {
+                                    "type": "array", "maxItems": 200,
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {"type": "string"},
+                                            "kind": {"type": "string", "enum": ["door", "window"]},
+                                            "room_id": {"type": "string"},
+                                            "wall": {"type": "string", "enum": ["north", "south", "east", "west"]},
+                                            "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                            "height_mm": {"type": "number", "exclusiveMinimum": 0},
+                                            "sill_height_mm": {"type": "number", "minimum": 0},
+                                            "offset_mm": {"type": "number", "minimum": 0},
+                                            "dimension_status": {"type": "string", "enum": ["proposed", "measured"]}
+                                        },
+                                        "required": ["id", "kind", "room_id", "wall", "width_mm"],
+                                        "additionalProperties": False
+                                    }
+                                }
+                            },
+                            "required": ["id", "name", "elevation_mm", "rooms"],
+                            "additionalProperties": False
+                        }
+                    },
+                    "vertical_circulation": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["stairs", "lift", "stairs_and_lift"]},
+                            "stair_type": {"type": "string", "enum": ["straight"]},
+                            "shaft_rect": {
+                                "type": "object",
+                                "properties": {
+                                    "x_mm": {"type": "number", "minimum": 0},
+                                    "y_mm": {"type": "number", "minimum": 0},
+                                    "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                    "depth_mm": {"type": "number", "exclusiveMinimum": 0}
+                                },
+                                "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                "additionalProperties": False
+                            },
+                            "riser_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "tread_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "flight_width_mm": {"type": "number", "exclusiveMinimum": 0},
+                            "run_direction": {"type": "string", "enum": ["north", "south", "east", "west"]}
+                        },
+                        "required": ["kind", "shaft_rect"],
+                        "additionalProperties": False
+                    },
+                    "mep_routes": {
+                        "type": "array", "maxItems": 300,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "discipline": {"type": "string", "enum": ["electrical", "mechanical", "plumbing"]},
+                                "route_type": {"type": "string", "enum": ["pipe", "duct", "conduit"]},
+                                "storey_id": {"type": "string"},
+                                "system_name": {"type": "string"},
+                                "points_mm": {
+                                    "type": "array", "minItems": 2, "maxItems": 100,
+                                    "items": {
+                                        "type": "array", "minItems": 3, "maxItems": 3,
+                                        "items": {"type": "number"}
+                                    }
+                                },
+                                "diameter_mm": {"type": "number", "exclusiveMinimum": 0},
+                                "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                "height_mm": {"type": "number", "exclusiveMinimum": 0}
+                            },
+                            "required": ["id", "discipline", "route_type", "storey_id", "points_mm"],
+                            "additionalProperties": False
+                        }
+                    }
+                },
+                "required": ["schema_version", "units", "site", "footprint", "storeys"],
+                "additionalProperties": False
+            }
+        },
+        "required": ["building_model"],
+        "additionalProperties": False
+    },
+    "read_only": False,
+})
+
+
 def _terms(value: str) -> set[str]:
     result = {
         token.lower() for token in _TOOL_TOKEN.findall(str(value))
@@ -676,6 +866,12 @@ def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
         required.extend(["create_arch_wall", "create_part_box"])
     if terms.intersection({"schedule", "schedules", "table", "tables", "bom", "bill", "quantities", "quantity", "component"}):
         required.append("create_model_schedule")
+    if terms.intersection({
+        "mansion", "villa", "storey", "storeys", "upstairs", "duplex",
+        "plot", "land", "footprint", "multi_storey", "window", "windows",
+        "door", "doors", "plumbing", "mechanical", "electrical", "mep",
+    }):
+        required.append("create_building_model")
 
     selected_names = list(required)
     for item in ranked:
