@@ -373,6 +373,12 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private static string BuildScript(JsonElement plan, Dictionary<string, JsonElement> records, string requestId)
     {
+        if (plan.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
+            unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
+            throw new InvalidOperationException("The current BIMCraft adapter supports one level per operation; multi-storey modelling is not implemented.");
+        if (plan.TryGetProperty("storeys", out JsonElement requestedStoreys) &&
+            requestedStoreys.ValueKind == JsonValueKind.Number && requestedStoreys.TryGetInt32(out int storeyCount) && storeyCount > 1)
+            throw new InvalidOperationException("BIMCraft rejected a multi-storey handoff before sending any MCP command.");
         if (!plan.TryGetProperty("envelope", out JsonElement envelope))
             throw new InvalidDataException("Approved BIMCraft floor plan has no envelope.");
         double width = envelope.GetProperty("width_mm").GetDouble();
