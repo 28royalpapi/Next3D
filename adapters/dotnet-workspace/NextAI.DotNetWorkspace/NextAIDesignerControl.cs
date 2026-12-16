@@ -928,12 +928,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
     {
-        "building_type", "building_form", "storeys",
+        "schema_version", "building_type", "building_form", "storeys",
         "residential_unit_count", "residential_unit_mix",
         "commercial_office_count", "commercial_office_size_mode",
         "commercial_office_sizes_m2", "additional_spaces",
         "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
-        "vertical_circulation", "roof_type", "services_requested",
+        "vertical_circulation", "floor_to_floor_height_mm", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
         "floor_layout_mode", "grid_definition", "grid_room_allocations",
         "upper_floor_strategy", "upper_floor_envelope_mm", "upper_floor_floor_plate_mm",
