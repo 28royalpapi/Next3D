@@ -1,0 +1,418 @@
+{
+  "units": "m",
+  "footprint": {
+    "kind": "rect",
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      36,
+      24
+    ]
+  },
+  "frontEdge": "south",
+  "gardenEdge": "north",
+  "defaults": {
+    "doorWidth": 0.9,
+    "windowWidth": 1.5,
+    "exteriorDoorWidth": 1.1,
+    "corridorWidth": 1.3
+  },
+  "bands": [
+    {
+      "id": "private",
+      "targetWidth": 12
+    },
+    {
+      "id": "center",
+      "targetWidth": 12
+    },
+    {
+      "id": "public",
+      "targetWidth": 12
+    }
+  ],
+  "depths": [
+    {
+      "id": "front",
+      "targetDepth": 8
+    },
+    {
+      "id": "middle",
+      "targetDepth": 8
+    },
+    {
+      "id": "rear",
+      "targetDepth": 8
+    }
+  ],
+  "rooms": [
+    {
+      "id": "foyer",
+      "type": "foyer",
+      "label": "Entrance Foyer",
+      "minArea": 6,
+      "targetArea": 14,
+      "minWidth": 2,
+      "minHeight": 3,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "front"
+      ],
+      "mustTouchEdge": "south",
+      "hasExteriorDoor": true,
+      "adjacentTo": [
+        "central_stairwell",
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 5,
+      "maxHeight": 5
+    },
+    {
+      "id": "central_stairwell",
+      "type": "stairwell",
+      "label": "Main Staircase",
+      "minArea": 10,
+      "targetArea": 16,
+      "minWidth": 2.8,
+      "minHeight": 4,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "foyer",
+        "hall"
+      ],
+      "maxWidth": 5,
+      "maxHeight": 7,
+      "aspect": {
+        "min": 0.4,
+        "max": 1
+      }
+    },
+    {
+      "id": "living",
+      "type": "living",
+      "label": "Main Living Room",
+      "minArea": 24,
+      "targetArea": 36,
+      "minWidth": 4,
+      "minHeight": 4,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public",
+        "center"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle"
+      ],
+      "adjacentTo": [
+        "foyer",
+        "dining",
+        "kitchen",
+        "hall"
+      ],
+      "maxWidth": 9,
+      "maxHeight": 8
+    },
+    {
+      "id": "dining",
+      "type": "dining",
+      "label": "Dining Room",
+      "minArea": 12,
+      "targetArea": 18,
+      "minWidth": 3,
+      "minHeight": 3,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public",
+        "center"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle"
+      ],
+      "adjacentTo": [
+        "living",
+        "kitchen",
+        "hall"
+      ],
+      "maxWidth": 7,
+      "maxHeight": 6
+    },
+    {
+      "id": "kitchen",
+      "type": "kitchen",
+      "label": "Kitchen",
+      "minArea": 12,
+      "targetArea": 18,
+      "minWidth": 3,
+      "minHeight": 3,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public",
+        "center"
+      ],
+      "preferredDepths": [
+        "middle",
+        "rear"
+      ],
+      "adjacentTo": [
+        "living",
+        "dining",
+        "hall"
+      ],
+      "maxWidth": 7,
+      "maxHeight": 6
+    },
+    {
+      "id": "bedroom_1",
+      "type": "bedroom",
+      "label": "Master Bedroom",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3.2,
+      "minHeight": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "front"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 6.5,
+      "maxHeight": 6.5
+    },
+    {
+      "id": "bedroom_2",
+      "type": "bedroom",
+      "label": "Bedroom 2",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3.2,
+      "minHeight": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 6.5,
+      "maxHeight": 6.5
+    },
+    {
+      "id": "bedroom_3",
+      "type": "bedroom",
+      "label": "Bedroom 3",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3.2,
+      "minHeight": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "rear"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 6.5,
+      "maxHeight": 6.5
+    },
+    {
+      "id": "bedroom_4",
+      "type": "bedroom",
+      "label": "Bedroom 4",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3.2,
+      "minHeight": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "private"
+      ],
+      "preferredDepths": [
+        "front"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 6.5,
+      "maxHeight": 6.5
+    },
+    {
+      "id": "bedroom_5",
+      "type": "bedroom",
+      "label": "Bedroom 5",
+      "minArea": 14,
+      "targetArea": 16,
+      "minWidth": 3.2,
+      "minHeight": 3.5,
+      "mustTouchExterior": true,
+      "preferredBands": [
+        "public"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 6.5,
+      "maxHeight": 6.5
+    },
+    {
+      "id": "bathroom_1",
+      "type": "bath",
+      "label": "Main Bathroom",
+      "minArea": 5,
+      "targetArea": 7,
+      "minWidth": 2,
+      "minHeight": 2,
+      "preferredBands": [
+        "center",
+        "center"
+      ],
+      "preferredDepths": [
+        "front"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 4,
+      "maxHeight": 4
+    },
+    {
+      "id": "bathroom_2",
+      "type": "bath",
+      "label": "Bathroom 2",
+      "minArea": 5,
+      "targetArea": 7,
+      "minWidth": 2,
+      "minHeight": 2,
+      "preferredBands": [
+        "public",
+        "center"
+      ],
+      "preferredDepths": [
+        "middle"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 4,
+      "maxHeight": 4
+    },
+    {
+      "id": "bathroom_3",
+      "type": "bath",
+      "label": "Bathroom 3",
+      "minArea": 5,
+      "targetArea": 7,
+      "minWidth": 2,
+      "minHeight": 2,
+      "preferredBands": [
+        "private",
+        "center"
+      ],
+      "preferredDepths": [
+        "rear"
+      ],
+      "adjacentTo": [
+        "hall"
+      ],
+      "needsAccessFrom": [
+        "hall"
+      ],
+      "maxWidth": 4,
+      "maxHeight": 4
+    },
+    {
+      "id": "hall",
+      "type": "hall",
+      "label": "Main Circulation Hall",
+      "minArea": 12,
+      "targetArea": 24,
+      "minWidth": 2,
+      "minHeight": 5,
+      "maxWidth": 4.5,
+      "maxHeight": 18,
+      "isCirculation": true,
+      "preferredBands": [
+        "center"
+      ],
+      "preferredDepths": [
+        "front",
+        "middle",
+        "rear"
+      ],
+      "adjacentTo": [
+        "foyer",
+        "central_stairwell",
+        "living",
+        "dining",
+        "kitchen",
+        "bedroom_1",
+        "bedroom_2",
+        "bedroom_3",
+        "bedroom_4",
+        "bedroom_5",
+        "bathroom_1",
+        "bathroom_2",
+        "bathroom_3"
+      ]
+    }
+  ],
+  "hard": {
+    "noOverlap": true,
+    "insideFootprint": true,
+    "allRoomsReachable": true
+  },
+  "accessRulePreset": "traditional",
+  "weights": {
+    "adjacencySatisfaction": 7,
+    "respectPreferredZones": 5,
+    "maximizeExteriorGlazing": 3,
+    "minimizeHallArea": 1
+  }
+}
