@@ -131,8 +131,10 @@ function inspectSolution(caseName, intent, result) {
     const spec = specById.get(id);
     return spec?.type === "stairwell" || /stair/i.test(id);
   }).length;
+  const bedroomCount = intent.rooms.filter(room => room.type === "bedroom").length;
 
   return {
+    requested_bedroom_count: bedroomCount,
     assessment: "PASS",
     requested_room_count: requested.length,
     placed_room_count: placed.length,
