@@ -4,7 +4,10 @@
     <AutoCADUseNuGetSdk Condition="'$(AutoCADUseNuGetSdk)' == ''">false</AutoCADUseNuGetSdk>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024'">net48</AutoCADRuntime>
     <AutoCADRuntime Condition="'$(AutoCADRuntime)' == '' and '$(AutoCADYear)' == '2027'">net10</AutoCADRuntime>
-    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' &gt;= '2021' and '$(AutoCADYear)' &lt;= '2024'">24.3.0</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2021'">24.0.0</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2022'">24.1.51000</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2023'">24.2.0</AutoCADSdkPackageVersion>
+    <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2024'">24.3.0</AutoCADSdkPackageVersion>
     <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net8'">25.0.1</AutoCADSdkPackageVersion>
     <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2025' and '$(AutoCADRuntime)' == 'net10'">25.0.2</AutoCADSdkPackageVersion>
     <AutoCADSdkPackageVersion Condition="'$(AutoCADYear)' == '2026' and '$(AutoCADRuntime)' == 'net8'">25.1.0</AutoCADSdkPackageVersion>
