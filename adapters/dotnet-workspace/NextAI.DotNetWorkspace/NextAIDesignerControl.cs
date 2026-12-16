@@ -667,6 +667,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             program.GetArrayLength() is < 1 or > 500)
             return false;
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonElement item in program.EnumerateArray())
         {
             string name = item.ValueKind == JsonValueKind.String
@@ -678,9 +679,31 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     : "";
             if (name.Length == 0 || name.Length > 100 || !names.Add(name))
                 return false;
-            if (item.ValueKind == JsonValueKind.Object &&
-                item.TryGetProperty("space_type", out JsonElement typeNode) &&
-                (typeNode.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(typeNode.GetString())))
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            if (item.TryGetProperty("id", out JsonElement idNode))
+            {
+                if (idNode.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(idNode.GetString()) ||
+                    !ids.Add(idNode.GetString()!))
+                    return false;
+            }
+            if (item.TryGetProperty("space_type", out JsonElement typeNode) &&
+                (typeNode.ValueKind != JsonValueKind.String ||
+                 string.IsNullOrWhiteSpace(typeNode.GetString()) || typeNode.GetString()!.Length > 40))
+                return false;
+            if (item.TryGetProperty("is_entry", out JsonElement entryNode) &&
+                entryNode.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return false;
+            foreach (string key in new[] { "target_area_m2", "min_area_m2", "max_area_m2" })
+            {
+                if (!item.TryGetProperty(key, out JsonElement areaNode)) continue;
+                if (!areaNode.TryGetDouble(out double area) || !IsFiniteNumber(area) || area <= 0)
+                    return false;
+            }
+            if (item.TryGetProperty("min_area_m2", out JsonElement minNode) &&
+                item.TryGetProperty("max_area_m2", out JsonElement maxNode) &&
+                minNode.TryGetDouble(out double minArea) && maxNode.TryGetDouble(out double maxArea) &&
+                minArea > maxArea)
                 return false;
         }
         return true;
@@ -695,6 +718,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return false;
 
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonElement item in program.EnumerateArray())
         {
             string name = item.ValueKind == JsonValueKind.String
@@ -705,6 +729,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     ? named.GetString()?.Trim() ?? ""
                     : "";
             if (name.Length == 0 || !expected.Add(name)) return false;
+            aliases.Add(name);
+            if (item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty("id", out JsonElement id) &&
+                id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
+                aliases.Add(id.GetString()!);
         }
         if (expected.Count != allocations.GetArrayLength()) return false;
 
@@ -722,11 +751,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 !item.TryGetProperty("y_start", out JsonElement ys) || ys.ValueKind != JsonValueKind.String ||
                 !item.TryGetProperty("y_end", out JsonElement ye) || ye.ValueKind != JsonValueKind.String)
                 return false;
-            if (item.TryGetProperty("adjacent_to", out JsonElement adjacent) &&
-                (adjacent.ValueKind != JsonValueKind.Array ||
-                 adjacent.EnumerateArray().Any(value => value.ValueKind != JsonValueKind.String ||
-                     string.IsNullOrWhiteSpace(value.GetString()))))
-                return false;
+            if (item.TryGetProperty("adjacent_to", out JsonElement adjacent))
+            {
+                if (adjacent.ValueKind != JsonValueKind.Array) return false;
+                var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (JsonElement target in adjacent.EnumerateArray())
+                {
+                    if (target.ValueKind != JsonValueKind.String ||
+                        string.IsNullOrWhiteSpace(target.GetString()) ||
+                        !unique.Add(target.GetString()!) ||
+                        !aliases.Contains(target.GetString()!) ||
+                        string.Equals(target.GetString(), name, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+            }
         }
         return expected.SetEquals(supplied);
     }
@@ -755,6 +793,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             JsonObject confirmedGridNode = JsonNode.Parse(confirmedGrid.GetRawText()) as JsonObject
                 ?? throw new InvalidOperationException("The confirmed grid definition is invalid.");
             root["grid"] = confirmedGridNode.DeepClone();
+            var programMetadataByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            if (_brief.TryGetValue("room_program", out JsonElement confirmedProgram) &&
+                confirmedProgram.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement scheduled in confirmedProgram.EnumerateArray())
+                {
+                    if (scheduled.ValueKind != JsonValueKind.Object ||
+                        !scheduled.TryGetProperty("name", out JsonElement scheduledName) ||
+                        scheduledName.ValueKind != JsonValueKind.String)
+                        continue;
+                    string key = scheduledName.GetString()?.Trim() ?? "";
+                    if (key.Length > 0) programMetadataByRoom[key] = scheduled;
+                }
+            }
             var allocationByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonElement allocation in confirmedAllocations.EnumerateArray())
             {
@@ -783,15 +835,45 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     ["y_start"] = allocation.GetProperty("y_start").GetString(),
                     ["y_end"] = allocation.GetProperty("y_end").GetString()
                 };
-                if (allocation.TryGetProperty("space_type", out JsonElement spaceType) && spaceType.ValueKind == JsonValueKind.String)
-                    room["space_type"] = spaceType.GetString();
-                if (allocation.TryGetProperty("adjacent_to", out JsonElement adjacent) && adjacent.ValueKind == JsonValueKind.Array)
-                    room["adjacent_to"] = JsonNode.Parse(adjacent.GetRawText());
-                if (allocation.TryGetProperty("is_entry", out JsonElement isEntry) && isEntry.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                    room["is_entry"] = isEntry.GetBoolean();
+                programMetadataByRoom.TryGetValue(roomName, out JsonElement confirmedMetadata);
+                if (confirmedMetadata.ValueKind == JsonValueKind.Object &&
+                    confirmedMetadata.TryGetProperty("id", out JsonElement confirmedId) &&
+                    confirmedId.ValueKind == JsonValueKind.String)
+                    room["id"] = confirmedId.GetString();
+                JsonElement effectiveType = allocation.TryGetProperty("space_type", out JsonElement allocationType)
+                    ? allocationType
+                    : confirmedMetadata.ValueKind == JsonValueKind.Object &&
+                      confirmedMetadata.TryGetProperty("space_type", out JsonElement programType)
+                        ? programType : default;
+                if (effectiveType.ValueKind == JsonValueKind.String)
+                    room["space_type"] = effectiveType.GetString();
+
+                JsonElement effectiveAdjacent = allocation.TryGetProperty("adjacent_to", out JsonElement allocationAdjacent)
+                    ? allocationAdjacent
+                    : confirmedMetadata.ValueKind == JsonValueKind.Object &&
+                      confirmedMetadata.TryGetProperty("adjacent_to", out JsonElement programAdjacent)
+                        ? programAdjacent : default;
+                if (effectiveAdjacent.ValueKind == JsonValueKind.Array)
+                    room["adjacent_to"] = JsonNode.Parse(effectiveAdjacent.GetRawText());
+
+                JsonElement effectiveEntry = allocation.TryGetProperty("is_entry", out JsonElement allocationEntry)
+                    ? allocationEntry
+                    : confirmedMetadata.ValueKind == JsonValueKind.Object &&
+                      confirmedMetadata.TryGetProperty("is_entry", out JsonElement programEntry)
+                        ? programEntry : default;
+                if (effectiveEntry.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    room["is_entry"] = effectiveEntry.GetBoolean();
+
                 foreach (string areaKey in new[] { "target_area_m2", "min_area_m2", "max_area_m2" })
-                    if (allocation.TryGetProperty(areaKey, out JsonElement area) && area.ValueKind == JsonValueKind.Number)
+                {
+                    JsonElement area = allocation.TryGetProperty(areaKey, out JsonElement allocationArea)
+                        ? allocationArea
+                        : confirmedMetadata.ValueKind == JsonValueKind.Object &&
+                          confirmedMetadata.TryGetProperty(areaKey, out JsonElement programArea)
+                            ? programArea : default;
+                    if (area.ValueKind == JsonValueKind.Number)
                         room[areaKey] = area.GetDouble();
+                }
             }
             root["grid"] = confirmedGridNode.DeepClone();
         }
@@ -1455,6 +1537,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void EnsureRoomProgramFromStructuredBrief()
     {
+        if (string.Equals(GetText("space_program_mode"), "custom", StringComparison.OrdinalIgnoreCase))
+            return;
         bool hasStructuredProgram =
             _brief.TryGetValue("residential_unit_mix", out JsonElement structuredMix) &&
             structuredMix.ValueKind == JsonValueKind.Array ||
@@ -1610,14 +1694,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         }
 
         if (_brief.TryGetValue("room_program", out JsonElement exactRoomProgram) &&
-            exactRoomProgram.ValueKind == JsonValueKind.Array &&
-            exactRoomProgram.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String))
+            exactRoomProgram.ValueKind == JsonValueKind.Array)
         {
-            var requiredNames = exactRoomProgram.EnumerateArray()
-                .Select(item => item.GetString()!.Trim())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var requiredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonElement requested in exactRoomProgram.EnumerateArray())
+            {
+                string requestedName = requested.ValueKind == JsonValueKind.String
+                    ? requested.GetString()?.Trim() ?? ""
+                    : requested.ValueKind == JsonValueKind.Object &&
+                      requested.TryGetProperty("name", out JsonElement requestedNameNode) &&
+                      requestedNameNode.ValueKind == JsonValueKind.String
+                        ? requestedNameNode.GetString()?.Trim() ?? ""
+                        : "";
+                if (requestedName.Length == 0 || !requiredNames.Add(requestedName))
+                    throw new InvalidOperationException("The confirmed room program contains an empty or duplicate name.");
+            }
             if (!roomNames.SetEquals(requiredNames))
-                throw new InvalidOperationException("The plan must contain every requested room name exactly once.");
+                throw new InvalidOperationException("The plan must contain every requested custom space name exactly once.");
         }
 
     }
