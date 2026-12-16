@@ -1,6 +1,8 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.IO;
+using Exception = System.Exception;
 using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
@@ -169,7 +171,7 @@ internal static class BrokerRegistration
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");
         if (!File.Exists(tokenPath)) throw new FileNotFoundException("Install NextAI and its local broker token first.");
-        var token = File.ReadAllText(tokenPath).Trim();
+        string token = File.ReadAllText(tokenPath).Trim();
         if (token.Length < 32) throw new InvalidOperationException("NextAI broker token is invalid.");
         var payload = new
         {
