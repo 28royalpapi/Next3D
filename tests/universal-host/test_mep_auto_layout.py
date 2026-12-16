@@ -101,7 +101,9 @@ class MEPAutoLayoutTests(unittest.TestCase):
         self.assertIn("<svg", result["preview_svg"])
         self.assertEqual(result["cli_receipt"]["status"], "generated")
         self.assertTrue(result["cli_receipt"]["approval_required_before_native_host_write"])
-        self.assertFalse(result["cli_receipt"]["engineering_calculations_performed"])
+        self.assertFalse(result["cli_receipt"]["basic_calculation_checks_performed"])
+        self.assertFalse(result["cli_receipt"]["full_discipline_design_calculations_performed"])
+        self.assertFalse(result["cli_receipt"]["engineering_compliance_certified"])
         self.assertFalse(result["cli_receipt"]["construction_approved"])
 
     def test_offline_cli_rejects_unapproved_architectural_plan(self):
