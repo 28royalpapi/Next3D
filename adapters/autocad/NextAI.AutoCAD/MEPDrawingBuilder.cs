@@ -402,11 +402,12 @@ public static class MEPDrawingBuilder
                 kind == "power_circuit" ? "E-POWER" : "E-CONTAINMENT",
             "mechanical" => kind == "supply_duct" ? "M-SUPPLY-DUCT" :
                 kind == "return_duct" ? "M-RETURN-DUCT" :
-                kind == "extract_duct" ? "M-EXTRACT-DUCT" : "M-EQUIPMENT",
+                kind == "extract_duct" ? "M-EXTRACT-DUCT" :
+                kind == "refrigerant_pair" ? "M-REFRIGERANT" : "M-EQUIPMENT",
             "plumbing" => kind == "cold_water" ? "P-COLD-WATER" :
                 kind == "hot_water" ? "P-HOT-WATER" :
                 kind == "soil" ? "P-SOIL" : kind == "waste" ? "P-WASTE" :
-                kind == "vent" ? "P-VENT" : "P-FIXTURES",
+                kind == "vent" ? "P-VENT" : kind == "rainwater" ? "P-RAINWATER" : "P-FIXTURES",
             _ => throw new ArgumentException("Unsupported MEP discipline.")
         };
     }
@@ -419,12 +420,14 @@ public static class MEPDrawingBuilder
         yield return new("M-SUPPLY-DUCT", 4);
         yield return new("M-RETURN-DUCT", 3);
         yield return new("M-EXTRACT-DUCT", 6);
+        yield return new("M-REFRIGERANT", 30);
         yield return new("M-EQUIPMENT", 30);
         yield return new("P-COLD-WATER", 5);
         yield return new("P-HOT-WATER", 1);
         yield return new("P-SOIL", 7);
         yield return new("P-WASTE", 3);
         yield return new("P-VENT", 4);
+        yield return new("P-RAINWATER", 140);
         yield return new("P-FIXTURES", 6);
     }
 
