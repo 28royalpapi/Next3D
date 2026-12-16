@@ -182,6 +182,7 @@ def build_floor_plan(
         "status": "succeeded",
         "host": "freecad",
         "document": doc.Name,
+        "storey_id": str(spec.get("storey_id", "ground")),
         "storey": plan["storey_name"],
         "building_part": building_part.Name,
         "wall_objects": [obj.Name for obj in created_walls],
