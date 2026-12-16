@@ -86,6 +86,25 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["workbenches"], [])
         self.assertEqual(result["commands"], [])
 
+
+    def test_multistorey_mep_native_builder_and_acceptance_are_compilable_and_level_aware(self):
+        adapter = (ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py").read_text(encoding="utf-8")
+        planner = (ROOT / "adapters/universal-host/multistorey_mep.py").read_text(encoding="utf-8")
+        macro_path = ROOT / "scripts/accept_nextai_freecad_multistorey_mep.FCMacro"
+        macro = macro_path.read_text(encoding="utf-8")
+        compile(adapter, str(ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py"), "exec")
+        compile(planner, str(ROOT / "adapters/universal-host/multistorey_mep.py"), "exec")
+        compile(macro, str(macro_path), "exec")
+        self.assertIn("def build_native_multistorey_mep_sheets(", adapter)
+        self.assertIn("NextAILevelId", adapter)
+        self.assertIn("world_offset_x_mm", adapter)
+        self.assertIn("marker_z_mm", adapter)
+        self.assertIn("generate_multistorey_mep_auto_layout", planner)
+        self.assertIn('"multi_storey_mep_sheet_package"', planner)
+        self.assertIn("six", macro.lower())
+        self.assertIn("save_close_reopen_inventory", macro)
+        self.assertIn("engineering_validation", macro)
+
     def test_native_tools_support_freecadcmd_document_operations(self):
         tools = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(
             encoding="utf-8"
