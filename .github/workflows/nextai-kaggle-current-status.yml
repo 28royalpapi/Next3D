@@ -65,8 +65,45 @@ jobs:
           echo "===== POST-TRAINING EXPORT LOG TAIL ====="
           kaggle kernels logs "$POSTTRAINING_REF" 2>&1 | tail -n 120
           echo "KAGGLE_POSTTRAINING_LOGS_EXIT=${PIPESTATUS[0]}"
-          echo "===== QUOTA RECHECK (TRAINING IS ALREADY COMPLETE) ====="
+          echo "===== QUOTA RECHECK AFTER CURRENT KERNEL STATUS ====="
           kaggle quota 2>&1
+      - name: Read the original completed 6,000-step training token audit (historical Kaggle kernel version 4)
+        continue-on-error: true
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
+          mkdir -p kaggle-step6000-metrics
+          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '.*(training_result|corpus_audit|large_scale_run_report)\\.json'
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("kaggle-step6000-metrics")
+          files = sorted(root.rglob("*.json"))
+          for path in files:
+              print("STEP6000_METRIC_FILE=" + str(path.relative_to(root)))
+          audits = [p for p in files if p.name == "corpus_audit.json"]
+          results = [p for p in files if p.name == "training_result.json"]
+          if audits:
+              audit = json.loads(audits[0].read_text(encoding="utf-8"))
+              for key in ("status", "train_text_tokens", "validation_text_tokens", "held_out_test_text_tokens", "train_records", "validation_records", "test_records"):
+                  if key in audit:
+                      print("STEP6000_CORPUS_" + key.upper() + "=" + str(audit[key]))
+          else:
+              print("STEP6000_CORPUS_TOKEN_AUDIT=NOT_IN_VERSION_4_OUTPUT")
+          if results:
+              result = json.loads(results[0].read_text(encoding="utf-8"))
+              for key in ("global_step", "measured_unique_train_text_tokens", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "max_steps_requested", "run_scope"):
+                  if key in result:
+                      print("STEP6000_TRAINING_" + key.upper() + "=" + str(result[key]))
+              metrics = result.get("training_metrics") or {}
+              for key in ("train_loss", "train_runtime", "train_samples_per_second", "train_steps_per_second"):
+                  if key in metrics:
+                      print("STEP6000_METRIC_" + key.upper() + "=" + str(metrics[key]))
+          else:
+              print("STEP6000_TRAINING_RESULT=NOT_IN_VERSION_4_OUTPUT")
+          PY
       - name: Retrieve and verify the completed training receipt (download only; no Kaggle submission)
         if: success()
         env:
