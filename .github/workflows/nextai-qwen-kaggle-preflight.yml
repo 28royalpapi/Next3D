@@ -55,9 +55,13 @@ jobs:
           assert "rglob('train.jsonl')" in cell3
           assert "validation.jsonl" in cell3 and "test.jsonl" in cell3 and "manifest.json" in cell3 and "corpus_audit.json" in cell3
           assert "--data-dir" in cell4 and "--data-archive" not in cell4
-          assert "MAX_STEPS = 6000" in cell4
+          assert "MAX_STEPS = 12000" in cell4
           assert "PER_DEVICE_BATCH_SIZE = 1" in cell4
           assert "GRADIENT_ACCUMULATION = 8" in cell4
+          assert "nextai-resume-checkpoint-6000.tar.gz" in cell4
+          assert "checkpoint-6000" in cell4
+          assert "os.walk(INPUT_ROOT, followlinks=True)" in cell4
+          assert "KAGGLE_INPUT_MOUNT_NAMES" in cell4
           assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
           assert "QWEN_CAD_BIM_STAGE_COVERAGE_PREFLIGHT=PASS" in cell4
           trainer_source=Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
@@ -74,6 +78,6 @@ jobs:
           print("QWEN_KAGGLE_NOTEBOOK_JSON=PASS")
           print("QWEN_KAGGLE_NOTEBOOK_CELL_SYNTAX=PASS")
           print("QWEN_KAGGLE_CORPUS_DIRECTORY_INTERFACE=PASS")
-          print("QWEN_KAGGLE_6000_STEP_CAD_BIM_CONTRACT=PASS")
+          print("QWEN_KAGGLE_RESUME_6000_TO_12000_CAD_BIM_CONTRACT=PASS")
           print("QWEN_KAGGLE_T4_FP16_SELECTION=PASS")
           PY
