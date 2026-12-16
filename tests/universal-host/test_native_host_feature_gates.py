@@ -142,17 +142,24 @@ class NativeHostFeatureGateTests(unittest.TestCase):
                         source.index('CallTool("script", new { text = script, atomic = true, dry_run = true })'))
 
 
-    def test_autocad_revit_and_bimcraft_reject_multistorey_handoffs(self):
-        checks = (
-            ("adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs", "supports one level per operation"),
-            ("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs", "supports one level per operation"),
-            ("apps/NextAI.Desktop/BIMCraftMcpService.cs", "supports one level per operation"),
-        )
-        for relative_path, message in checks:
-            with self.subTest(host=relative_path):
-                source = (ROOT / relative_path).read_text(encoding="utf-8")
-                self.assertIn('unsupportedLevels.GetArrayLength() > 1', source)
-                self.assertIn(message, source)
+    def test_autocad_and_revit_have_native_multi_storey_orchestrators(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        autocad_entry = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        revit_entry = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        self.assertIn("BuildMultiStorey(Document document", autocad)
+        self.assertIn("PlacementOffsetXmm", autocad)
+        self.assertIn("EraseCreatedEntities(document", autocad)
+        self.assertIn("BuildMultiStorey(doc, json, userApproved: true)", autocad_entry)
+        self.assertIn("BuildMultiStorey(UIApplication uiapp, string json", revit)
+        self.assertIn("TransactionGroup group", revit)
+        self.assertIn("Level.Create(doc, target)", revit)
+        self.assertIn("BuildMultiStorey(uiapp, floorPlanJson, userApproved: true)", revit_entry)
+
+    def test_bimcraft_multi_storey_handoff_remains_explicitly_gated_until_native_batch_builder_exists(self):
+        source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn('unsupportedLevels.GetArrayLength() > 1', source)
+        self.assertIn("supports one level per operation", source)
 
     def test_freecad_rejects_multistorey_contracts_before_normalisation(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
