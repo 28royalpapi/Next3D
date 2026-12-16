@@ -40,6 +40,34 @@ def _edge_key(a: tuple[float, float], b: tuple[float, float]) -> tuple[tuple[flo
     return tuple(sorted((p1, p2)))
 
 
+def _point_on_segment(point, start, end, tolerance=1e-3):
+    px, py = point
+    ax, ay = start
+    bx, by = end
+    dx, dy = bx - ax, by - ay
+    length_squared = dx * dx + dy * dy
+    if length_squared <= 1e-12:
+        return False
+    cross = (px - ax) * dy - (py - ay) * dx
+    if abs(cross) > tolerance * max(1.0, math.sqrt(length_squared)):
+        return False
+    projection = (px - ax) * dx + (py - ay) * dy
+    return -tolerance <= projection <= length_squared + tolerance
+
+
+def _find_host_wall(wall_map, target_key):
+    direct = wall_map.get(target_key)
+    if direct is not None:
+        return direct
+    target_start, target_end = target_key
+    for host_key, host in wall_map.items():
+        host_start, host_end = host_key
+        if (_point_on_segment(target_start, host_start, host_end)
+                and _point_on_segment(target_end, host_start, host_end)):
+            return host
+    return None
+
+
 def _room_wall_edge(rect: Mapping[str, float], wall: str):
     x, y = rect["x_mm"], rect["y_mm"]
     w, d = rect["width_mm"], rect["depth_mm"]
@@ -151,7 +179,7 @@ def _create_opening(App, Draft, Arch, doc, opening, room, wall_map, footprint_or
         (edge_a[0] + footprint_origin[0], edge_a[1] + footprint_origin[1]),
         (edge_b[0] + footprint_origin[0], edge_b[1] + footprint_origin[1]),
     )
-    host = wall_map.get(key)
+    host = _find_host_wall(wall_map, key)
     if host is None:
         raise RuntimeError(
             f"No native wall was found for {opening['kind']} '{opening['id']}' "
