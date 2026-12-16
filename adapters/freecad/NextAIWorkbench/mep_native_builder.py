@@ -285,6 +285,8 @@ def build_native_multistorey_mep_sheets(
     created_names: list[str] = []
     receipts: list[dict[str, Any]] = []
     seen: set[str] = set()
+    doc.openTransaction("NextAI: create approved multi-storey MEP sheets")
+    transaction_open = True
     try:
         for sheet in sheets:
             if not isinstance(sheet, Mapping):
@@ -324,24 +326,17 @@ def build_native_multistorey_mep_sheets(
                 world_offset_y_mm=float(plate.get("y_mm", 0)),
                 marker_z_mm=marker_z,
             )
-            new_names = [obj.Name for obj in doc.Objects if obj.Name not in before]
-            created_names.extend(new_names)
+            created_names.extend(obj.Name for obj in doc.Objects if obj.Name not in before)
             receipt["sheet_id"] = sheet_id
             receipt["discipline"] = service
             receipts.append(receipt)
         doc.recompute()
+        doc.commitTransaction()
+        transaction_open = False
     except Exception:
-        if created_names:
-            doc.openTransaction("NextAI: rollback incomplete multi-storey MEP package")
-            try:
-                for name in reversed(created_names):
-                    if doc.getObject(name) is not None:
-                        doc.removeObject(name)
-                doc.recompute()
-                doc.commitTransaction()
-            except Exception:
-                doc.abortTransaction()
-                raise
+        if transaction_open:
+            doc.abortTransaction()
+            doc.recompute()
         raise
     level_ids = {str(sheet.get("level_id", "")) for sheet in sheets}
     return {
