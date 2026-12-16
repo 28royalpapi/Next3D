@@ -40,7 +40,7 @@ def _required_text(value: Any, field: str) -> str:
 def _electrical(section: Mapping[str, Any], checks: list[dict[str, Any]]) -> dict[str, Any]:
     voltage = _number(section.get("nominal_voltage_v"), "electrical.nominal_voltage_v", minimum=0, strict=True)
     phase_count = section.get("phase_count")
-    if phase_count not in (1, 3):
+    if isinstance(phase_count, bool) or phase_count not in (1, 3):
         raise MEPValidationError("electrical.phase_count must be 1 or 3.")
     frequency = _number(section.get("frequency_hz"), "electrical.frequency_hz", minimum=0, strict=True)
     earthing = _required_text(section.get("earthing_system"), "electrical.earthing_system")
@@ -114,8 +114,8 @@ def _mechanical(section: Mapping[str, Any], checks: list[dict[str, Any]]) -> dic
         room_id = _required_text(zone.get("room_id"), prefix + ".room_id")
         sensible_load = _number(zone.get("sensible_load_w"), prefix + ".sensible_load_w", strict=True)
         supply_flow = _number(zone.get("supply_airflow_m3_h"), prefix + ".supply_airflow_m3_h", strict=True)
-        room_temp = float(_number(zone.get("room_design_temperature_c"), prefix + ".room_design_temperature_c"))
-        supply_temp = float(_number(zone.get("supply_air_temperature_c"), prefix + ".supply_air_temperature_c"))
+        room_temp = float(_number(zone.get("room_design_temperature_c"), prefix + ".room_design_temperature_c", minimum=-273.15))
+        supply_temp = float(_number(zone.get("supply_air_temperature_c"), prefix + ".supply_air_temperature_c", minimum=-273.15))
         if mode == "cooling":
             delta_t = room_temp - supply_temp
         else:
@@ -218,12 +218,21 @@ def validate_mep_calculation_package(
     functions = {"electrical": _electrical, "mechanical": _mechanical, "plumbing": _plumbing}
     results = {}
     checks: list[dict[str, Any]] = []
+    drawing_standards = drawing.get("standards")
+    if not isinstance(drawing_standards, Mapping):
+        raise MEPValidationError("The original drawing must retain its named discipline standards.")
     for service in services:
         if service not in SUPPORTED or service not in functions:
             raise MEPValidationError(f"Unsupported MEP discipline '{service}'.")
         section = records.get(service)
         if not isinstance(section, Mapping):
             raise MEPValidationError(f"Calculation package is missing {service}.")
+        declared_standard = _required_text(drawing_standards.get(service), f"drawing.standards.{service}")
+        calculation_standard = _required_text(section.get("standard_system"), f"{service}.standard_system")
+        if calculation_standard != declared_standard:
+            raise MEPValidationError(
+                f"{service} calculation standard system does not match the approved drawing design basis."
+            )
         results[service] = functions[service](section, checks)
     failed = [check for check in checks if check["status"] != "pass"]
     return {
