@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-deep-training
+      - nextai-building-intelligence-hardening
     paths:
       - "adapters/host-registry/**"
       - "schemas/next-ai-host-manifest.v1.schema.json"
