@@ -191,9 +191,7 @@
         "front"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
+        "central_stairwell",
         "hall"
       ],
       "maxWidth": 6.5,
@@ -215,9 +213,7 @@
         "middle"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
+        "central_stairwell",
         "hall"
       ],
       "maxWidth": 6.5,
@@ -239,9 +235,7 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
+        "central_stairwell",
         "hall"
       ],
       "maxWidth": 6.5,
@@ -263,9 +257,7 @@
         "front"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
+        "central_stairwell",
         "hall"
       ],
       "maxWidth": 6.5,
@@ -287,9 +279,7 @@
         "middle"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
+        "central_stairwell",
         "hall"
       ],
       "maxWidth": 6.5,
@@ -313,9 +303,6 @@
       "adjacentTo": [
         "hall"
       ],
-      "needsAccessFrom": [
-        "hall"
-      ],
       "maxWidth": 4,
       "maxHeight": 4
     },
@@ -337,9 +324,6 @@
       "adjacentTo": [
         "hall"
       ],
-      "needsAccessFrom": [
-        "hall"
-      ],
       "maxWidth": 4,
       "maxHeight": 4
     },
@@ -359,9 +343,6 @@
         "rear"
       ],
       "adjacentTo": [
-        "hall"
-      ],
-      "needsAccessFrom": [
         "hall"
       ],
       "maxWidth": 4,
