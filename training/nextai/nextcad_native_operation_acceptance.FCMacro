@@ -206,8 +206,13 @@ def validate_model_args(scenario, plan):
     for key, expected in scenario["expected_args"].items():
         got = args.get(key)
         if isinstance(expected, list):
-            if key == "points":
-                require(_points_match_xy_or_xyz(got, expected),
+            if key in ("points", "origin"):
+                # The registered FreeCAD schema accepts both XY shorthand and
+                # XYZ points. A two-coordinate origin means Z=0, so compare
+                # canonical XYZ values rather than rejecting a valid [x,y,0].
+                actual_points = [got] if key == "origin" else got
+                expected_points = [expected] if key == "origin" else expected
+                require(_points_match_xy_or_xyz(actual_points, expected_points),
                         "The model returned incorrect " + key + ": " + repr(got))
             else:
                 require(got == expected, "The model returned incorrect " + key + ": " + repr(got))
