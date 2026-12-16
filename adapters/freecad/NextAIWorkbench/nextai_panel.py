@@ -19,7 +19,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
         complete_floor_plan,
         write_connector_status,
     )
-    from floorplan_builder import build_floor_plan
+    from floorplan_builder import build_floor_plan, build_multistorey_building
     from mep_native_builder import build_native_mep_schematic
     from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
@@ -39,7 +39,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             )
             if state["busy"]:
                 return
-            claimed = claim_next_floor_plan("freecad")
+            claimed = claim_next_floor_plan(\n                "freecad", operations=("create_floor_plan", "create_multistorey_building")\n            )
             if claimed is None:
                 return
 
@@ -57,11 +57,26 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 if envelope.get("mep_drawing") is not None and envelope.get("mep_approved_by_user") is not True:
                     raise PermissionError("The MEP schematic requires its own explicit user approval before native FreeCAD writes.")
 
-                receipt = build_floor_plan(
-                    envelope["floor_plan"],
-                    user_approved=True,
-                    progress=progress,
-                )
+                operation = envelope.get("operation", "create_floor_plan")
+                if operation == "create_multistorey_building":
+                    if envelope.get("mep_drawing") is not None:
+                        raise ValueError(
+                            "Multi-storey MEP handoff must be supplied as a separately approved per-level package; "
+                            "the current MEP handoff accepts one storey at a time."
+                        )
+                    receipt = build_multistorey_building(
+                        envelope["building_spec"],
+                        user_approved=True,
+                        progress=progress,
+                    )
+                elif operation == "create_floor_plan":
+                    receipt = build_floor_plan(
+                        envelope["floor_plan"],
+                        user_approved=True,
+                        progress=progress,
+                    )
+                else:
+                    raise ValueError("Unsupported FreeCAD handoff operation: " + str(operation))
                 floorplan_receipt = receipt
                 floorplan_committed = True
                 doc = App.ActiveDocument
@@ -70,14 +85,23 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 doc.recompute()
 
                 object_names = []
-                for key in (
-                    "wall_objects", "space_objects", "room_labels",
-                    "dimension_objects",
-                ):
-                    object_names.extend(receipt.get(key, []))
-                building_part = receipt.get("building_part")
-                if building_part:
-                    object_names.append(building_part)
+                if operation == "create_multistorey_building":
+                    for level in receipt.get("levels", []):
+                        for key in ("wall_objects", "space_objects"):
+                            object_names.extend(level.get(key, []))
+                        for key in ("building_part", "floor_slab"):
+                            if level.get(key):
+                                object_names.append(level[key])
+                    object_names.extend(receipt.get("stair_objects", []))
+                else:
+                    for key in (
+                        "wall_objects", "space_objects", "room_labels",
+                        "dimension_objects",
+                    ):
+                        object_names.extend(receipt.get(key, []))
+                    building_part = receipt.get("building_part")
+                    if building_part:
+                        object_names.append(building_part)
 
                 native_objects = []
                 invalid = []
