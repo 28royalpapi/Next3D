@@ -1,4 +1,5 @@
 name: NextAI Kaggle live status and quota audit
+# Read-only refresh: confirm whether the 6k-to-12k continuation is still active, complete, or failed.
 
 on:
   push:
