@@ -379,6 +379,11 @@ public sealed class BIMCraftMcpService : IDisposable
         double depth = envelope.GetProperty("depth_mm").GetDouble();
         double wallHeight = plan.GetProperty("wall_height_mm").GetDouble();
         double wallThickness = plan.GetProperty("wall_thickness_mm").GetDouble();
+        if (plan.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
+            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
+            throw new InvalidOperationException(
+                "The current BIMCraft adapter does not yet create native door/window elements from NextAI openings. " +
+                "The plan was rejected before MCP dry-run or execution; no BIMCraft commands were sent.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0)
             throw new InvalidDataException("Approved BIMCraft floor plan has no rooms.");
