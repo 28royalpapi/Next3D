@@ -36,6 +36,8 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("grid_envelope_mm=(12000, 18000)", smoke)
         self.assertIn("unique_cell_check", smoke)
         self.assertIn("room_id_check", smoke)
+        self.assertIn("deterministic host-side grid allocator", smoke)
+        self.assertIn("model_geometry_before_host_validation", smoke)
         self.assertIn("unique non-empty id and name", control)
         self.assertIn("@enum = new[] { " + '"proposed"' + " }", control)
         self.assertIn("Never label model-generated room coordinates or dimensions measured", control)
@@ -46,6 +48,12 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("Do not invent alternative keys such as floor_x, floor_y, floor_z", control)
         self.assertIn("shared_designer_system_prompt", smoke)
         self.assertIn("HostOperationProfile", control)
+
+    def test_draft_wire_requires_explicit_closed_state(self):
+        registry = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py").read_text(encoding="utf-8")
+        wire = registry.split('"name": "create_draft_wire"', 1)[1].split('"name":', 1)[0]
+        self.assertIn('"closed": {"type": "boolean"}', wire)
+        self.assertIn('"required": ["points", "closed"]', wire)
 
     def test_shared_windows_cad_bim_surface_has_exact_product_credit_and_host_context(self):
         control = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
