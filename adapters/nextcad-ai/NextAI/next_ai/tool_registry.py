@@ -71,7 +71,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "floor_plan": {
-                    "type": "object", "additionalProperties": false,
+                    "type": "object", "additionalProperties": False,
                     "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
                     "properties": {
                         "schema_version": {"const": "1.0.0"},
@@ -91,7 +91,7 @@ TOOLS = [
                         "rooms": {
                             "type": "array", "minItems": 1, "maxItems": 500,
                             "items": {
-                                "type": "object", "additionalProperties": true,
+                                "type": "object", "additionalProperties": True,
                                 "required": ["id", "name", "rect"],
                                 "properties": {
                                     "id": {"type": "string", "minLength": 1, "maxLength": 100},
@@ -113,7 +113,7 @@ TOOLS = [
                 }
             },
             "required": ["floor_plan"],
-            "additionalProperties": false
+            "additionalProperties": False
         },
         "read_only": false
     },
@@ -125,11 +125,11 @@ TOOLS = [
             "properties": {
                 "building_spec": {
                     "type": "object",
-                    "additionalProperties": false,
+                    "additionalProperties": False,
                     "required": ["plot", "levels", "staircases"],
                     "properties": {
                         "plot": {
-                            "type": "object", "additionalProperties": false,
+                            "type": "object", "additionalProperties": False,
                             "required": ["width_mm", "depth_mm"],
                             "properties": {
                                 "width_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
@@ -139,7 +139,7 @@ TOOLS = [
                         "levels": {
                             "type": "array", "minItems": 2, "maxItems": 100,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["level_id", "level_name", "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm", "floor_plate", "floor_plan"],
                                 "properties": {
                                     "level_id": {"type": "string", "minLength": 1, "maxLength": 80},
@@ -149,7 +149,7 @@ TOOLS = [
                                     "slab_thickness_mm": {"type": "number", "minimum": 0, "maximum": 1500},
                                     "ceiling_service_zone_mm": {"type": "number", "minimum": 0, "maximum": 3000, "default": 0},
                                     "floor_plate": {
-                                        "type": "object", "additionalProperties": false,
+                                        "type": "object", "additionalProperties": False,
                                         "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
                                         "properties": {
                                             "x_mm": {"type": "number", "minimum": 0},
@@ -159,7 +159,7 @@ TOOLS = [
                                         }
                                     },
                                     "floor_plan": {
-                                        "type": "object", "additionalProperties": false,
+                                        "type": "object", "additionalProperties": False,
                                         "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
                                         "properties": {
                                             "building_name": {"type": "string", "maxLength": 120},
@@ -224,7 +224,7 @@ TOOLS = [
                         "staircases": {
                             "type": "array", "minItems": 1, "maxItems": 99,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["type", "source_level_id", "upper_level_id", "clear_width_mm", "tread_depth_mm", "landing_depth_mm", "stairwell_rect"],
                                 "properties": {
                                     "type": {"enum": ["straight", "dog_leg", "half_turn"]},
@@ -251,7 +251,7 @@ TOOLS = [
                 }
             },
             "required": ["building_spec"],
-            "additionalProperties": false
+            "additionalProperties": False
         },
         "read_only": false
     },
