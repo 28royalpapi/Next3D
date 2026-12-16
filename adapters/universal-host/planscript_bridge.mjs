@@ -275,7 +275,7 @@ function sharedDoorBoundary(a, b, toleranceMm) {
 function gridPlanResult(plan, options) {
   const width = Number(plan.envelope.width_mm);
   const depth = Number(plan.envelope.depth_mm);
-  const tolerance = Math.max(1, Number(plan.wall_thickness_mm || 200) + 50);
+  const tolerance = 1.0; // Room boxes must share a true boundary; wall thickness is not a connectivity tolerance.
   if (!Array.isArray(plan.rooms) || plan.rooms.length < 1 || plan.rooms.length > 500) {
     throw new Error("Grid allocation must contain between 1 and 500 named spaces.");
   }
@@ -286,9 +286,26 @@ function gridPlanResult(plan, options) {
     rect:room.rect,
     adjacent_to:Array.isArray(room.adjacent_to) ? room.adjacent_to.map(value => String(value)) : [],
     is_entry:room.is_entry === true,
-    target_area_m2:Number.isFinite(Number(room.target_area_m2)) ? Number(room.target_area_m2) : null,
+    target_area_m2:room.target_area_m2 == null ? null : Number(room.target_area_m2),
+    min_area_m2:room.min_area_m2 == null ? null : Number(room.min_area_m2),
+    max_area_m2:room.max_area_m2 == null ? null : Number(room.max_area_m2),
     dimension_status:"proposed", grid_ref:room.grid_ref || null,
   }));
+  for (const room of rooms) {
+    const area = Number(room.rect.width_mm) * Number(room.rect.depth_mm) / 1_000_000;
+    if (!Number.isFinite(area) || area <= 0) throw new Error("Grid space '" + room.name + "' has invalid geometry.");
+    for (const key of ["target_area_m2","min_area_m2","max_area_m2"]) {
+      if (room[key] !== null && (!Number.isFinite(room[key]) || room[key] <= 0))
+        throw new Error("Grid space '" + room.name + "' has invalid " + key + ".");
+    }
+    if (room.min_area_m2 !== null && area + 1e-6 < room.min_area_m2)
+      throw new Error("Grid space '" + room.name + "' is below its requested minimum area.");
+    if (room.max_area_m2 !== null && area - 1e-6 > room.max_area_m2)
+      throw new Error("Grid space '" + room.name + "' exceeds its requested maximum area.");
+    if (room.min_area_m2 !== null && room.max_area_m2 !== null && room.min_area_m2 > room.max_area_m2)
+      throw new Error("Grid space '" + room.name + "' has minimum area above maximum area.");
+    room.area_m2 = Number(area.toFixed(3));
+  }
   const aliases = new Map();
   for (const room of rooms) {
     aliases.set(room.id.toLowerCase(), room.id);
@@ -350,6 +367,10 @@ function gridPlanResult(plan, options) {
   if(unreachable.length) {
     throw new Error("Grid allocation has spaces with no verified access path from entry '"+entry.name+"': "+unreachable.join(", "));
   }
+  const warnings = rooms.filter(room => room.target_area_m2 !== null &&
+    Math.abs(room.area_m2 - room.target_area_m2) / room.target_area_m2 > 0.15)
+    .map(room => "'" + room.name + "' is " + room.area_m2.toFixed(2) +
+      " m² versus target " + room.target_area_m2.toFixed(2) + " m²; review the grid allocation.");
   const scale=Math.min(1100/width,760/depth),pad=50;
   const canvasWidth=width*scale+pad*2,canvasHeight=depth*scale+pad*2;
   const x=x=>pad+x*scale,y=y=>pad+(depth-y)*scale;
@@ -366,7 +387,7 @@ function gridPlanResult(plan, options) {
   svg.push('</svg>');
   return {
     schema_version:"1.0.0",units:"mm",
-    engine:{name:"NextAI Grid Allocation Validator",mode:"confirmed_grid_geometry"},
+    engine:{name:"NextAI Grid Allocation Validator",mode:"confirmed_grid_geometry",warnings},
     building_name:String(plan.building_name||"NextAI Architectural Plan"),
     building_type:String(plan.building_type||"residential"),
     storey_name:String(plan.storey_name||"Ground Floor"),
@@ -375,6 +396,7 @@ function gridPlanResult(plan, options) {
     envelope:{width_mm:width,depth_mm:depth,dimension_status:"confirmed"},
     grid:plan.grid||null,rooms,
     openings:[],
+    warnings,
     solver_access:{
       status:"grid_adjacency_verified_not_native_openings",
       explicit_adjacency_required:explicitAdjacency,
