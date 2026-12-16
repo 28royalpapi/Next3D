@@ -377,6 +377,8 @@ function run(intentSource, options = {}) {
     source: "deterministic_planscript_solver",
     dimension_status: "proposed",
   }));
+  const minX = intent.footprint.min[0], minY = intent.footprint.min[1];
+  const maxX = intent.footprint.max[0], maxY = intent.footprint.max[1];
   const openingRoomById = new Map(placed.map(room => [room.id, room]));
   const footprintMm = {
     min_x_mm: toMm(minX),
@@ -406,8 +408,6 @@ function run(intentSource, options = {}) {
   if (compiled.success !== true || typeof compiled.svg !== "string" || !compiled.svg.includes("<svg")) {
     throw new Error("Solver output could not be compiled into an SVG preview.");
   }
-  const minX = intent.footprint.min[0], minY = intent.footprint.min[1];
-  const maxX = intent.footprint.max[0], maxY = intent.footprint.max[1];
   const output = {
     schema_version: "1.0.0",
     units: "mm",
