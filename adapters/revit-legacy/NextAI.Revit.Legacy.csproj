@@ -26,6 +26,10 @@
     <PackageReference Include="$(RevitApiUiPackageId)" Version="$(RevitApiPackageVersion)"
                       Condition="'$(RevitApiUiPackageId)' != ''" />
   </ItemGroup>
+  <Target Name="ValidateNextAILegacyRevitSdk" BeforeTargets="PrepareForBuild" Condition="'$(NextAIUseNuGetHostSdk)' != 'true'">
+    <Error Condition="!Exists('$(InstallDir)\RevitAPI.dll')" Text="Legacy RevitAPI.dll missing. Set InstallDir to the installed Revit 2014–2020 folder." />
+    <Error Condition="!Exists('$(InstallDir)\RevitAPIUI.dll')" Text="Legacy RevitAPIUI.dll missing. Set InstallDir to the installed Revit 2014–2020 folder." />
+  </Target>
   <ItemGroup>
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
