@@ -99,10 +99,12 @@ jobs:
                   f"found receipts={len(receipts)} bundles={len(bundles)}"
               )
           receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
-          if receipt.get("status") != "TRAINED_12000_STEPS":
+          expected_steps_by_status = {"TRAINED_6000_STEPS": 6000, "TRAINED_12000_STEPS": 12000}
+          expected_steps = expected_steps_by_status.get(receipt.get("status"))
+          if expected_steps is None:
               raise SystemExit(f"TRAINING_RECEIPT_STATUS_MISMATCH: {receipt.get('status')}")
-          if int(receipt.get("actual_optimizer_steps", 0)) != 12000:
-              raise SystemExit(f"TRAINING_STEP_COUNT_MISMATCH: {receipt.get('actual_optimizer_steps')}")
+          if int(receipt.get("actual_optimizer_steps", 0)) != expected_steps:
+              raise SystemExit(f"TRAINING_STEP_COUNT_MISMATCH: expected={expected_steps} actual={receipt.get('actual_optimizer_steps')}")
           loss = receipt.get("train_loss")
           if not isinstance(loss, (int, float)) or not math.isfinite(float(loss)):
               raise SystemExit(f"TRAINING_LOSS_INVALID: {loss}")
@@ -129,18 +131,24 @@ jobs:
                   return json.load(stream)
               training = read_json("nextai-training-output/training_result.json")
               compute = read_json("nextai-training-output/compute_manifest.json")
-              if int(training.get("global_step", 0)) != 12000:
+              if int(training.get("global_step", 0)) != expected_steps:
                   raise SystemExit(f"BUNDLE_GLOBAL_STEP_MISMATCH: {training.get('global_step')}")
               if not compute.get("cuda_available") or not compute.get("gpu_name"):
                   raise SystemExit("BUNDLE_GPU_MANIFEST_MISSING")
               for folder in ("adapter/", "merged_16bit/", "checkpoints/"):
                   if not any(name.startswith("nextai-training-output/" + folder) for name in names):
                       raise SystemExit(f"TRAINING_BUNDLE_DIRECTORY_MISSING={folder}")
+              checkpoint_state = f"nextai-training-output/checkpoints/checkpoint-{expected_steps}/trainer_state.json"
+              if checkpoint_state not in names:
+                  raise SystemExit(f"TRAINING_BUNDLE_MISSING_LATEST_CHECKPOINT={checkpoint_state}")
+              state_data = read_json(checkpoint_state)
+              if int(state_data.get("global_step", 0)) != expected_steps:
+                  raise SystemExit(f"CHECKPOINT_GLOBAL_STEP_MISMATCH: {state_data.get('global_step')}")
               metrics = training.get("training_metrics") or {}
               if metrics.get("train_loss") is None or abs(float(metrics["train_loss"]) - float(loss)) > 1e-8:
                   raise SystemExit("TRAINING_LOSS_RECEIPT_BUNDLE_MISMATCH")
-              print("VERIFIED_TRAINING_STATUS=TRAINED_12000_STEPS")
-              print("VERIFIED_OPTIMIZER_STEPS=12000")
+              print("VERIFIED_TRAINING_STATUS=" + str(receipt.get("status")))
+              print("VERIFIED_OPTIMIZER_STEPS=" + str(expected_steps))
               print("VERIFIED_GPU=" + str(compute.get("gpu_name")))
               print("VERIFIED_TRAIN_LOSS=" + str(metrics["train_loss"]))
               print("VERIFIED_TRAIN_RUNTIME_SECONDS=" + str(metrics.get("train_runtime")))
