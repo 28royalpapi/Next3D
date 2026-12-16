@@ -50,56 +50,45 @@ jobs:
           with zipfile.ZipFile(downloads[0]) as dataset:
               members = dataset.namelist()
               print("PRIVATE_RESUME_DATASET_ZIP_MEMBERS=" + json.dumps(members))
-              by_basename = {}
-              for member in members:
-                  if not member.endswith("/"):
-                      by_basename.setdefault(Path(member).name, []).append(member)
-              required = {"training_config.json", "nextai-resume-checkpoint-6000.tar.gz"}
-              missing = sorted(name for name in required if len(by_basename.get(name, [])) != 1)
-              if missing:
-                  raise SystemExit(
-                      "PRIVATE_RESUME_DATASET_MISSING_OR_DUPLICATE="
-                      + json.dumps({name: by_basename.get(name, []) for name in missing})
-                  )
-              for name in required:
-                  member_name = by_basename[name][0]
-                  data = dataset.read(member_name)
-                  (target / name).write_bytes(data)
-          config_path = target / "training_config.json"
-          resume_archive = target / "nextai-resume-checkpoint-6000.tar.gz"
-          config = json.loads(config_path.read_text(encoding="utf-8"))
-          with tarfile.open(resume_archive, "r:gz") as archive:
-              names = set(archive.getnames())
-              required = {
-                  "checkpoint-6000/trainer_state.json",
-                  "checkpoint-6000/adapter_model.safetensors",
-                  "checkpoint-6000/optimizer.pt",
-                  "checkpoint-6000/scheduler.pt",
-                  "checkpoint-6000/rng_state.pth",
+              trainer_states = [name for name in members if name.endswith("/checkpoint-6000/trainer_state.json")]
+              if len(trainer_states) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_EXTRACTED_STEP_6000_TRAINER_STATE: {trainer_states}")
+              checkpoint_prefix = trainer_states[0].rsplit("trainer_state.json", 1)[0]
+              checkpoint_files = {
+                  "adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth",
+                  "trainer_state.json"
               }
-              missing = sorted(required - names)
-              if missing:
-                  raise SystemExit("RESUME_CHECKPOINT_MISSING=" + ",".join(missing))
-              stream = archive.extractfile("checkpoint-6000/trainer_state.json")
-              if stream is None:
-                  raise SystemExit("RESUME_TRAINER_STATE_UNREADABLE")
-              state = json.load(stream)
-              if int(state.get("global_step", 0)) != 6000:
-                  raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
+              for filename in checkpoint_files:
+                  member = checkpoint_prefix + filename
+                  if member not in members:
+                      raise SystemExit(f"PRIVATE_RESUME_CHECKPOINT_MISSING={member}")
+              config_members = [name for name in members if Path(name).name == "training_config.json"]
+              if len(config_members) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_TRAINING_CONFIG: {config_members}")
+              config_data = json.loads(dataset.read(config_members[0]))
+              checkpoint_root = target / "nextai-resume-checkpoint-6000" / "checkpoint-6000"
+              checkpoint_root.mkdir(parents=True, exist_ok=True)
+              for filename in checkpoint_files:
+                  destination = checkpoint_root / filename
+                  destination.write_bytes(dataset.read(checkpoint_prefix + filename))
+              (target / "training_config.json").write_bytes(dataset.read(config_members[0]))
+          state_path = checkpoint_root / "trainer_state.json"
+          state = json.loads(state_path.read_text(encoding="utf-8"))
+          if int(state.get("global_step", 0)) != 6000:
+              raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
           metadata = {
               "title": "NextAI Qwen Priority Resume 6000",
               "id": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
               "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 6000. Not intended for public redistribution.",
               "licenses": [{"name": "other"}]
           }
-          (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
           print("NEXTAI_RESUME_CHECKPOINT_VERIFIED=PASS")
           print("NEXTAI_RESUME_DATASET_SOURCE=EXISTING_PRIVATE_DATASET")
           print("NEXTAI_RESUME_GLOBAL_STEP=6000")
-          print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config.keys())))
-          print("NEXTAI_RESUME_ARCHIVE_BYTES=" + str(resume_archive.stat().st_size))
-          print("NEXTAI_RESUME_ARCHIVE_SHA256=" + hashlib.sha256(resume_archive.read_bytes()).hexdigest())
-          PY
+          print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
+          print("NEXTAI_RESUME_CHECKPOINT_FILE_COUNT=" + str(len(list(checkpoint_root.iterdir()))))
+          print("NEXTAI_RESUME_OPTIMIZER_BYTES=" + str((checkpoint_root / "optimizer.pt").stat().st_size))
           echo "NEXTAI_REUSE_EXISTING_RESUME_DATASET=true" >> "$GITHUB_ENV"
       - name: Publish the checkpoint as a private Kaggle dataset
         env:
@@ -122,25 +111,10 @@ jobs:
           set -euo pipefail
           DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
           kaggle datasets files "$DATASET" | tee kaggle-resume-dataset-files.txt
-          grep -F "nextai-resume-checkpoint-6000.tar.gz" kaggle-resume-dataset-files.txt
+          grep -F "checkpoint-6000/trainer_state.json" kaggle-resume-dataset-files.txt
+          grep -F "optimizer.pt" kaggle-resume-dataset-files.txt
           grep -F "training_config.json" kaggle-resume-dataset-files.txt
-          mkdir -p kaggle-resume-dataset-verify
-          kaggle datasets download "$DATASET" -p kaggle-resume-dataset-verify --force
-          python - <<'PY'
-          from pathlib import Path
-          import zipfile
-          root = Path("kaggle-resume-dataset-verify")
-          zips = list(root.glob("*.zip"))
-          if len(zips) != 1:
-              raise SystemExit(f"EXPECTED_ONE_DOWNLOADED_RESUME_DATASET_ZIP: {zips}")
-          with zipfile.ZipFile(zips[0]) as archive:
-              names = set(archive.namelist())
-              required = {"nextai-resume-checkpoint-6000.tar.gz", "training_config.json"}
-              missing = sorted(required - names)
-              if missing:
-                  raise SystemExit("RESUME_DATASET_DOWNLOAD_MISSING=" + ",".join(missing))
-          print("NEXTAI_PRIVATE_RESUME_DATASET_FILE_VERIFICATION=PASS")
-          PY
+          echo "NEXTAI_PRIVATE_RESUME_DATASET_FILE_VERIFICATION=PASS"
       - name: Attach the private checkpoint and submit a 10-hour Kaggle GPU session
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
