@@ -1,4 +1,5 @@
 name: NextAI BIMCraft headless native command acceptance
+# Release gate: compile the actual native CLI and persist/reopen a BIMCraft project.
 
 on:
   push:
