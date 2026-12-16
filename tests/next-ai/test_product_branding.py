@@ -46,7 +46,7 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("CaptureKnownDimensions", control)
         self.assertIn("confirmedFootprint", control)
         self.assertIn("dimensionStatus != \"proposed\"", control)
-         self.assertIn('@enum = new[] { "proposed" }', control)
+        self.assertIn('@enum = new[] { "proposed" }', control)
         self.assertNotIn('@enum = new[] { "proposed", "measured" }', control)
         self.assertIn("rooms.GetArrayLength() is < 1 or > 500", control)
         self.assertIn("The proposed plan must contain between 1 and 500 named spaces", control)
