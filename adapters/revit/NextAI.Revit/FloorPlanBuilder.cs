@@ -96,7 +96,7 @@ public static class FloorPlanBuilder
 
         Document doc = uiapp.ActiveUIDocument.Document;
         Level level = ResolveLevel(doc, spec.LevelName);
-        WallType wallType = CreateWallType(doc, spec.WallThicknessMm);
+        WallType wallType;
 
         var createdWallIds = new List<string>();
         var roomIds = new List<string>();
@@ -109,6 +109,8 @@ public static class FloorPlanBuilder
             transaction.Start();
             try
             {
+                // Revit type duplication and compound-structure changes require an active transaction.
+                wallType = CreateWallType(doc, spec.WallThicknessMm);
                 double baseZ = level.Elevation;
                 double height = ToInternal(spec.WallHeightMm);
                 foreach (Segment segment in GetSegments(spec, baseZ))
