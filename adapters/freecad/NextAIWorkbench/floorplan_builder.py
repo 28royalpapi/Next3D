@@ -5,9 +5,12 @@ container. The host document is the source of truth; no raster image is imported
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Callable, Mapping
 
 from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
+from building_level_stack import assemble_level_stack, BuildingLevelError
+from staircase_design import generate_staircase_options, StaircaseDesignError
 
 
 def _freecad_modules():
@@ -20,14 +23,41 @@ def _freecad_modules():
     return App, Draft, Arch
 
 
-def _vec(App, point):
-    return App.Vector(float(point[0]), float(point[1]), 0.0)
+def _vec(App, point, offset_x_mm=0.0, offset_y_mm=0.0, elevation_mm=0.0):
+    return App.Vector(
+        float(point[0]) + float(offset_x_mm),
+        float(point[1]) + float(offset_y_mm),
+        float(elevation_mm),
+    )
 
 
-def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Callable | None = None) -> dict[str, Any]:
+def build_floor_plan(
+    spec: Mapping[str, Any],
+    user_approved: bool,
+    progress: Callable | None = None,
+    *,
+    world_offset_mm: Mapping[str, float] | None = None,
+    base_elevation_mm: float = 0.0,
+    manage_transaction: bool = True,
+) -> dict[str, Any]:
     if user_approved is not True:
         raise PermissionError("The proposed floor-plan layout must be approved before modelling.")
+    levels = spec.get("levels")
+    level_stack = spec.get("level_stack")
+    declared_storeys = spec.get("storeys")
+    if (isinstance(levels, list) and len(levels) > 1) or (
+        isinstance(level_stack, Mapping) and isinstance(level_stack.get("levels"), list) and len(level_stack["levels"]) > 1
+    ) or (isinstance(declared_storeys, int) and not isinstance(declared_storeys, bool) and declared_storeys > 1):
+        raise FloorPlanError(
+            "The current FreeCAD native builder supports one level per operation. "
+            "The multi-storey request was rejected before opening a document transaction."
+        )
     plan = validate_floor_plan(spec)
+    if plan.get("openings"):
+        raise FloorPlanError(
+            "The current FreeCAD native builder does not yet create hosted doors/windows. "
+            "The approved plan was rejected before opening a FreeCAD transaction; no document objects were changed."
+        )
     App, Draft, Arch = _freecad_modules()
     doc = App.ActiveDocument or App.newDocument("NextAI_FloorPlan")
 
@@ -35,7 +65,15 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
     created_spaces = []
     created_labels = []
     created_dimensions = []
-    doc.openTransaction("NextAI: generate residential floor plan")
+    offset_x = float((world_offset_mm or {}).get("x_mm", 0.0))
+    offset_y = float((world_offset_mm or {}).get("y_mm", 0.0))
+    elevation = float(base_elevation_mm)
+    if not all(math.isfinite(value) for value in (offset_x, offset_y, elevation)):
+        raise FloorPlanError("World offsets and base elevation must be finite millimetre values.")
+    transaction_open = False
+    if manage_transaction:
+        doc.openTransaction("NextAI: generate native floor plan")
+        transaction_open = True
     try:
         segments = wall_segments(plan)
         total_steps = len(segments) + len(plan["rooms"]) * 3
@@ -43,7 +81,10 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
 
         for index, segment in enumerate(segments, start=1):
             baseline = Draft.make_wire(
-                [_vec(App, segment["start_mm"]), _vec(App, segment["end_mm"])],
+                [
+                    _vec(App, segment["start_mm"], offset_x, offset_y, elevation),
+                    _vec(App, segment["end_mm"], offset_x, offset_y, elevation),
+                ],
                 closed=False,
                 face=False,
             )
@@ -71,7 +112,7 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
             volume.Length = rect["width_mm"]
             volume.Width = rect["depth_mm"]
             volume.Height = plan["wall_height_mm"]
-            volume.Placement.Base = _vec(App, [rect["x_mm"], rect["y_mm"]])
+            volume.Placement.Base = _vec(App, [rect["x_mm"], rect["y_mm"]], offset_x, offset_y, elevation)
             doc.recompute()
 
             space = Arch.makeSpace(baseobj=volume, name="NextAISpace")
@@ -87,9 +128,9 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
                 progress(step, total_steps, "create_arch_space")
 
             centre = App.Vector(
-                rect["x_mm"] + rect["width_mm"] / 2.0,
-                rect["y_mm"] + rect["depth_mm"] / 2.0,
-                plan["wall_height_mm"] + 100.0,
+                offset_x + rect["x_mm"] + rect["width_mm"] / 2.0,
+                offset_y + rect["y_mm"] + rect["depth_mm"] / 2.0,
+                elevation + plan["wall_height_mm"] + 100.0,
             )
             label = Draft.make_text(
                 [f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m"],
@@ -102,8 +143,8 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
             if progress:
                 progress(step, total_steps, "create_room_label")
 
-            start = App.Vector(rect["x_mm"], rect["y_mm"], plan["wall_height_mm"] + 25.0)
-            end = App.Vector(rect["x_mm"] + rect["width_mm"], rect["y_mm"], plan["wall_height_mm"] + 25.0)
+            start = App.Vector(offset_x + rect["x_mm"], offset_y + rect["y_mm"], elevation + plan["wall_height_mm"] + 25.0)
+            end = App.Vector(offset_x + rect["x_mm"] + rect["width_mm"], offset_y + rect["y_mm"], elevation + plan["wall_height_mm"] + 25.0)
             dimension_point = App.Vector((start.x + end.x) / 2.0, start.y - 250.0, start.z)
             dimension = Draft.make_dimension(start, end, dimension_point)
             dimension.Label = f"Width — {room['name']}"
@@ -127,10 +168,13 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
         if invalid:
             raise RuntimeError("Native geometry validation failed for: " + ", ".join(invalid))
 
-        doc.commitTransaction()
+        if manage_transaction:
+            doc.commitTransaction()
+            transaction_open = False
     except Exception:
-        doc.abortTransaction()
-        doc.recompute()
+        if manage_transaction and transaction_open:
+            doc.abortTransaction()
+            doc.recompute()
         raise
 
     metrics = plan_metrics(plan)
@@ -138,6 +182,7 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
         "status": "succeeded",
         "host": "freecad",
         "document": doc.Name,
+        "storey_id": str(spec.get("storey_id", "ground")),
         "storey": plan["storey_name"],
         "building_part": building_part.Name,
         "wall_objects": [obj.Name for obj in created_walls],
@@ -147,5 +192,408 @@ def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Cal
         "room_count": len(created_spaces),
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
+        "world_offset_mm": {"x_mm": offset_x, "y_mm": offset_y},
+        "base_elevation_mm": elevation,
         "deliverable": "editable Arch walls, Arch spaces and FreeCAD BuildingPart"
+    }
+
+class NativeBuildingError(ValueError):
+    """The requested native multi-storey arrangement is not geometrically valid."""
+
+
+def _add_level_property(obj, level_id: str, level_name: str) -> None:
+    if "NextAILevelId" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAILevelId", "NextAI", "Stable NextAI storey identifier")
+    if "NextAILevelName" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAILevelName", "NextAI", "Human-readable NextAI storey")
+    obj.NextAILevelId = level_id
+    obj.NextAILevelName = level_name
+
+
+def _rectangles_overlap(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    overlap_x = min(float(a["x_mm"]) + float(a["width_mm"]),
+                    float(b["x_mm"]) + float(b["width_mm"])) - max(float(a["x_mm"]), float(b["x_mm"]))
+    overlap_y = min(float(a["y_mm"]) + float(a["depth_mm"]),
+                    float(b["y_mm"]) + float(b["depth_mm"])) - max(float(a["y_mm"]), float(b["y_mm"]))
+    return overlap_x > 1e-6 and overlap_y > 1e-6
+
+
+def _create_checked_slab(
+    App, Part, doc, *, level_id: str, level_name: str,
+    plate: Mapping[str, float], floor_elevation_mm: float,
+    slab_thickness_mm: float, opening_rectangles: list[Mapping[str, float]],
+):
+    x = float(plate["x_mm"])
+    y = float(plate["y_mm"])
+    width = float(plate["width_mm"])
+    depth = float(plate["depth_mm"])
+    slab = float(slab_thickness_mm)
+    if slab <= 0:
+        raise NativeBuildingError(
+            f"{level_name} requires a positive slab thickness before a native slab can be generated."
+        )
+    z = float(floor_elevation_mm) - slab
+    shape = Part.makeBox(width, depth, slab, App.Vector(x, y, z))
+    for opening in opening_rectangles:
+        cutter = Part.makeBox(
+            float(opening["width_mm"]), float(opening["depth_mm"]), slab + 2.0,
+            App.Vector(float(opening["x_mm"]), float(opening["y_mm"]), z - 1.0),
+        )
+        shape = shape.cut(cutter)
+    shape = shape.removeSplitter()
+    if shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+        raise NativeBuildingError(f"{level_name} slab failed native solid validation.")
+    obj = doc.addObject("Part::Feature", "NextAIFloorSlab")
+    obj.Label = f"{level_name} — Native floor slab with coordinated openings"
+    obj.Shape = shape
+    _add_level_property(obj, level_id, level_name)
+    if "NextAIOpeningCount" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyInteger", "NextAIOpeningCount", "NextAI", "Number of deliberate slab openings")
+    obj.NextAIOpeningCount = len(opening_rectangles)
+    doc.recompute()
+    return obj
+
+
+def _stair_profile_solid(
+    App, Part, *, x_mm: float, y_start_mm: float, z_start_mm: float,
+    flight_width_mm: float, tread_count: int, tread_depth_mm: float,
+    riser_height_mm: float, direction: int, label: str,
+):
+    """Create one solid stepped flight by extruding its Y/Z sawtooth profile."""
+    if tread_count < 1 or direction not in (-1, 1):
+        raise NativeBuildingError("A native stair flight requires positive treads and a valid direction.")
+    points = [App.Vector(x_mm, y_start_mm, z_start_mm)]
+    for index in range(1, tread_count + 1):
+        current_y = y_start_mm + direction * (index - 1) * tread_depth_mm
+        next_y = y_start_mm + direction * index * tread_depth_mm
+        next_z = z_start_mm + index * riser_height_mm
+        points.append(App.Vector(x_mm, current_y, next_z))
+        points.append(App.Vector(x_mm, next_y, next_z))
+    final_y = y_start_mm + direction * tread_count * tread_depth_mm
+    points.extend([
+        App.Vector(x_mm, final_y, z_start_mm),
+        App.Vector(x_mm, y_start_mm, z_start_mm),
+    ])
+    wire = Part.makePolygon(points)
+    face = Part.Face(wire)
+    solid = face.extrude(App.Vector(flight_width_mm, 0, 0))
+    if solid.isNull() or not solid.isValid() or solid.Volume <= 0:
+        raise NativeBuildingError(f"Native stair flight '{label}' failed solid geometry validation.")
+    obj = App.ActiveDocument.addObject("Part::Feature", "NextAIStairFlight")
+    obj.Label = label
+    obj.Shape = solid
+    return obj
+
+
+def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
+                             source_level: Mapping[str, Any], upper_level: Mapping[str, Any]):
+    stair_type = str(stair_spec.get("type", "")).strip().casefold()
+    if stair_type not in {"dog_leg", "half_turn", "straight"}:
+        raise NativeBuildingError(
+            "The current native stair solid generator supports straight, dog_leg and half_turn. "
+            "Quarter-turn and spiral solids remain gated."
+        )
+    width = float(stair_spec.get("clear_width_mm", 1000))
+    tread = float(stair_spec.get("tread_depth_mm", 280))
+    landing = float(stair_spec.get("landing_depth_mm", width))
+    gap_key = "dog_leg_newel_gap_mm" if stair_type == "dog_leg" else "half_turn_open_well_mm"
+    gap = float(stair_spec.get(gap_key, 150 if stair_type == "dog_leg" else 600))
+    floor_height = (
+        float(upper_level["finished_floor_elevation_mm"])
+        - float(source_level["finished_floor_elevation_mm"])
+    )
+    try:
+        result = generate_staircase_options(
+            floor_height, clear_width_mm=width, tread_depth_mm=tread,
+            landing_depth_mm=landing,
+            dog_leg_newel_gap_mm=gap if stair_type == "dog_leg" else 150,
+            half_turn_open_well_mm=gap if stair_type == "half_turn" else 600,
+            include_types=[stair_type],
+        )
+    except StaircaseDesignError as exc:
+        raise NativeBuildingError(str(exc)) from exc
+    option = result["options"][0]
+    footprint = option["footprint_mm"]
+    well = stair_spec.get("stairwell_rect")
+    if not isinstance(well, Mapping):
+        raise NativeBuildingError("A confirmed stairwell_rect in plot coordinates is required.")
+    x = float(well.get("x_mm", -1))
+    y = float(well.get("y_mm", -1))
+    well_width = float(well.get("width_mm", 0))
+    well_depth = float(well.get("depth_mm", 0))
+    if x < 0 or y < 0 or well_width <= 0 or well_depth <= 0:
+        raise NativeBuildingError("The stairwell_rect must have a non-negative origin and positive dimensions.")
+    if well_width + 1e-6 < footprint["width_mm"] or well_depth + 1e-6 < footprint["depth_mm"]:
+        raise NativeBuildingError(
+            f"The stair core ({well_width:.0f} × {well_depth:.0f} mm) is smaller than the "
+            f"{stair_type} stair geometry ({footprint['width_mm']:.0f} × {footprint['depth_mm']:.0f} mm)."
+        )
+    for level_name, level in (("source", source_level), ("upper", upper_level)):
+        plate = level["floor_plate"]
+        if (x < plate["x_mm"] - 1e-6 or y < plate["y_mm"] - 1e-6 or
+            x + well_width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+            y + well_depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"The stair opening does not fit wholly inside the {level_name} floor plate.")
+
+    base_z = float(source_level["finished_floor_elevation_mm"])
+    riser = float(option["riser_height_mm"])
+    created = []
+    counts = option["flight_riser_counts"]
+    if stair_type == "straight":
+        created.append(_stair_profile_solid(
+            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, tread_count=int(option["going_count"]),
+            tread_depth_mm=tread, riser_height_mm=riser, direction=1,
+            label="NextAI Straight Stair — Native Solid",
+        ))
+    else:
+        first_risers, second_risers = map(int, counts)
+        first_run = first_risers * tread
+        created.append(_stair_profile_solid(
+            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, tread_count=first_risers,
+            tread_depth_mm=tread, riser_height_mm=riser, direction=1,
+            label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 1",
+        ))
+        created.append(_stair_profile_solid(
+            App, Part, x_mm=x + width + gap,
+            y_start_mm=y + first_run + landing,
+            z_start_mm=base_z + first_risers * riser,
+            flight_width_mm=width, tread_count=second_risers,
+            tread_depth_mm=tread, riser_height_mm=riser, direction=-1,
+            label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 2",
+        ))
+        landing_obj = doc.addObject("Part::Box", "NextAIStairLanding")
+        landing_obj.Label = f"NextAI {stair_type.replace('_', ' ').title()} Stair — Half-turn Landing"
+        landing_obj.Length = 2 * width + gap
+        landing_obj.Width = landing
+        landing_obj.Height = 150.0
+        landing_obj.Placement.Base = App.Vector(
+            x, y + first_run, base_z + first_risers * riser - 75.0
+        )
+        created.append(landing_obj)
+
+    for obj in created:
+        _add_level_property(obj, str(source_level["level_id"]), str(source_level["level_name"]))
+        if "NextAIStairType" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyString", "NextAIStairType", "NextAI", "Selected conceptual stair arrangement")
+        obj.NextAIStairType = stair_type
+        if "NextAIStairOptionId" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyString", "NextAIStairOptionId", "NextAI", "Stair geometry option")
+        obj.NextAIStairOptionId = str(option["id"])
+        shape = getattr(obj, "Shape", None)
+        if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+            raise NativeBuildingError(f"Stair object '{obj.Label}' failed native solid validation.")
+    doc.recompute()
+    return created, {
+        "type": stair_type, "option": option,
+        "stairwell_rect": {"x_mm": x, "y_mm": y, "width_mm": well_width, "depth_mm": well_depth},
+        "source_level_id": source_level["level_id"], "upper_level_id": upper_level["level_id"],
+        "code_compliance": "not_checked",
+    }
+
+
+def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
+                               progress: Callable | None = None) -> dict[str, Any]:
+    """Create independently positioned native storeys, slabs, open-to-below voids and stairs.
+
+    Each level has its own floor_plan, floor_plate and vertical dimensions.
+    One FreeCAD document transaction covers the complete build.
+    """
+    if user_approved is not True:
+        raise PermissionError("The complete multi-storey proposal must be approved before modelling.")
+    levels = spec.get("levels")
+    if not isinstance(levels, list) or not 2 <= len(levels) <= 100:
+        raise NativeBuildingError("A native multi-storey building requires 2 to 100 levels.")
+    plot = spec.get("plot")
+    if not isinstance(plot, Mapping):
+        raise NativeBuildingError("A separate plot boundary is required.")
+    voids = spec.get("voids", [])
+    if not isinstance(voids, list):
+        raise NativeBuildingError("The open-to-below void schedule must be a list.")
+    try:
+        stack = assemble_level_stack(plot=plot, levels=levels, voids=voids)
+    except BuildingLevelError as exc:
+        raise NativeBuildingError(str(exc)) from exc
+
+    prepared = []
+    for source, coordinated in zip(levels, stack["levels"]):
+        floor_plan = source.get("floor_plan")
+        if not isinstance(floor_plan, Mapping):
+            raise NativeBuildingError(f"Storey '{coordinated['level_name']}' requires its own floor_plan.")
+        try:
+            plan = validate_floor_plan(floor_plan)
+        except FloorPlanError as exc:
+            raise NativeBuildingError(f"Storey '{coordinated['level_name']}' floor plan is invalid: {exc}") from exc
+        if plan["openings"]:
+            raise NativeBuildingError(
+                f"Storey '{coordinated['level_name']}' requests hosted doors/windows; native placement is not yet implemented."
+            )
+        plate = coordinated["floor_plate"]
+        if (abs(plan["envelope"]["width_mm"] - plate["width_mm"]) > 1.0 or
+            abs(plan["envelope"]["depth_mm"] - plate["depth_mm"]) > 1.0):
+            raise NativeBuildingError(
+                f"Storey '{coordinated['level_name']}' plan envelope must match its independent floor-plate dimensions."
+            )
+        prepared_plan = dict(floor_plan)
+        prepared_plan["storey_id"] = coordinated["level_id"]
+        prepared_plan["storey_name"] = coordinated["level_name"]
+        prepared_plan["wall_height_mm"] = coordinated["clear_ceiling_height_mm"]
+        prepared.append((prepared_plan, coordinated, plan))
+
+    for void in stack["voids"]:
+        target_id = void["upper_level_id"]
+        target_level = next(level for _, level, _ in prepared if level["level_id"] == target_id)
+        target_plan = next(plan for _, level, plan in prepared if level["level_id"] == target_id)
+        plate = target_level["floor_plate"]
+        for room in target_plan["rooms"]:
+            rr = room["rect"]
+            room_world = {
+                "x_mm": plate["x_mm"] + rr["x_mm"], "y_mm": plate["y_mm"] + rr["y_mm"],
+                "width_mm": rr["width_mm"], "depth_mm": rr["depth_mm"],
+            }
+            if _rectangles_overlap(void["rect"], room_world):
+                raise NativeBuildingError(
+                    f"Open-to-below void '{void['id']}' overlaps upper-level room '{room['name']}'."
+                )
+
+    staircases = spec.get("staircases")
+    if staircases is None and isinstance(spec.get("staircase"), Mapping):
+        staircases = [spec["staircase"]]
+    if not isinstance(staircases, list) or len(staircases) != len(stack["levels"]) - 1:
+        raise NativeBuildingError(
+            "Provide one staircase arrangement and upper-slab opening for every adjacent pair of storeys."
+        )
+    level_ids = [item["level_id"] for item in stack["levels"]]
+    stair_by_upper: dict[str, Mapping[str, Any]] = {}
+    for stair in staircases:
+        source_id = str(stair.get("source_level_id", "")).strip()
+        upper_id = str(stair.get("upper_level_id", "")).strip()
+        if source_id not in level_ids or upper_id not in level_ids or level_ids.index(upper_id) != level_ids.index(source_id) + 1:
+            raise NativeBuildingError("Each staircase must connect a pair of adjacent levels in declared order.")
+        if upper_id in stair_by_upper:
+            raise NativeBuildingError("Only one primary staircase is currently accepted per level transition.")
+        stair_by_upper[upper_id] = stair
+
+    openings_by_upper: dict[str, list[Mapping[str, float]]] = {}
+    for upper_id, stair in stair_by_upper.items():
+        opening = stair.get("stairwell_rect")
+        if not isinstance(opening, Mapping):
+            raise NativeBuildingError(f"Staircase to '{upper_id}' requires a confirmed stairwell_rect.")
+        rect = {
+            "x_mm": float(opening.get("x_mm", -1)), "y_mm": float(opening.get("y_mm", -1)),
+            "width_mm": float(opening.get("width_mm", 0)), "depth_mm": float(opening.get("depth_mm", 0)),
+        }
+        if rect["x_mm"] < 0 or rect["y_mm"] < 0 or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
+            raise NativeBuildingError("A staircase opening must have a non-negative origin and positive dimensions.")
+        upper = next(level for level in stack["levels"] if level["level_id"] == upper_id)
+        plate = upper["floor_plate"]
+        if (rect["x_mm"] < plate["x_mm"] - 1e-6 or rect["y_mm"] < plate["y_mm"] - 1e-6 or
+            rect["x_mm"] + rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+            rect["y_mm"] + rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"Upper floor '{upper_id}' does not contain the stair opening.")
+        if any(v["upper_level_id"] == upper_id and _rectangles_overlap(rect, v["rect"]) for v in stack["voids"]):
+            raise NativeBuildingError("A staircase opening overlaps a separate open-to-below void.")
+        openings_by_upper.setdefault(upper_id, []).append(rect)
+
+    App, Draft, Arch = _freecad_modules()
+    import Part
+    doc = App.ActiveDocument or App.newDocument("NextAI_MultiStorey")
+    doc.openTransaction("NextAI: coordinated multi-storey building")
+    created_levels = []
+    created_slabs = []
+    created_stairs = []
+    stair_receipts = []
+    try:
+        voids_by_upper: dict[str, list[Mapping[str, float]]] = {}
+        for item in stack["voids"]:
+            voids_by_upper.setdefault(item["upper_level_id"], []).append(item["rect"])
+        for upper_id, opening_list in openings_by_upper.items():
+            voids_by_upper.setdefault(upper_id, []).extend(opening_list)
+
+        for floor_plan, level, _validated_plan in prepared:
+            result = build_floor_plan(
+                floor_plan, user_approved=True, progress=progress,
+                world_offset_mm=level["floor_plate"],
+                base_elevation_mm=level["finished_floor_elevation_mm"],
+                manage_transaction=False,
+            )
+            slab = _create_checked_slab(
+                App, Part, doc, level_id=level["level_id"], level_name=level["level_name"],
+                plate=level["floor_plate"],
+                floor_elevation_mm=level["finished_floor_elevation_mm"],
+                slab_thickness_mm=level["slab_thickness_mm"],
+                opening_rectangles=voids_by_upper.get(level["level_id"], []),
+            )
+            building_part = doc.getObject(result["building_part"])
+            if building_part is None:
+                raise NativeBuildingError(f"FreeCAD lost the {level['level_name']} BuildingPart.")
+            building_part.addObject(slab)
+            result["floor_slab"] = slab.Name
+            result["wall_count"] = len(result["wall_objects"])
+            result["space_count"] = len(result["space_objects"])
+            created_slabs.append(slab.Name)
+            created_levels.append(result)
+
+        for source_id, upper_id in zip(level_ids[:-1], level_ids[1:]):
+            stair = stair_by_upper[upper_id]
+            source_level = next(level for level in stack["levels"] if level["level_id"] == source_id)
+            upper_level = next(level for level in stack["levels"] if level["level_id"] == upper_id)
+            stair_objects, stair_receipt = _create_native_staircase(
+                App, Part, doc, stair_spec=stair,
+                source_level=source_level, upper_level=upper_level,
+            )
+            created_stairs.extend(stair_objects)
+            stair_receipt["objects"] = [obj.Name for obj in stair_objects]
+            stair_receipts.append(stair_receipt)
+            source_part_name = next(item["building_part"] for item in created_levels if item["storey"] == source_level["level_name"])
+            source_part = doc.getObject(source_part_name)
+            if source_part is None:
+                raise NativeBuildingError(f"FreeCAD lost the staircase source BuildingPart for '{source_id}'.")
+            for stair_obj in stair_objects:
+                source_part.addObject(stair_obj)
+
+        doc.recompute()
+        native_solids = []
+        check_names = created_slabs + [obj.Name for obj in created_stairs]
+        for name in check_names:
+            obj = doc.getObject(name)
+            if obj is None:
+                raise NativeBuildingError(f"FreeCAD lost required native solid '{name}'.")
+            shape = getattr(obj, "Shape", None)
+            if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+                raise NativeBuildingError(f"Native solid '{obj.Label}' failed validation.")
+            native_solids.append({
+                "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                "volume_mm3": float(shape.Volume),
+                "bbox_mm": {
+                    "x": float(shape.BoundBox.XLength), "y": float(shape.BoundBox.YLength),
+                    "z": float(shape.BoundBox.ZLength),
+                },
+            })
+        doc.recompute()
+        doc.commitTransaction()
+    except Exception:
+        doc.abortTransaction()
+        doc.recompute()
+        raise
+
+    return {
+        "status": "succeeded", "host": "freecad", "document": doc.Name,
+        "level_count": len(created_levels),
+        "levels": [
+            {
+                "level_id": item["storey_id"], "level_name": item["storey"],
+                "floor_elevation_mm": item["base_elevation_mm"],
+                "floor_plate": next(level["floor_plate"] for level in stack["levels"] if level["level_id"] == item["storey_id"]),
+                "building_part": item["building_part"], "floor_slab": item["floor_slab"],
+                "wall_count": item["wall_count"], "space_count": item["space_count"],
+            }
+            for item in created_levels
+        ],
+        "voids": stack["voids"], "staircases": stair_receipts,
+        "stair_objects": [obj.Name for obj in created_stairs],
+        "slab_objects": created_slabs, "native_solid_validation": "PASS",
+        "save_reopen": "not_performed",
+        "structural_design": "not_included", "code_compliance": "not_assessed",
     }

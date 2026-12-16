@@ -7,18 +7,22 @@ a design from being called complete before a usable brief exists.
 from __future__ import annotations
 
 from copy import deepcopy
+import math
 from typing import Any, Mapping
+
+from staircase_design import generate_staircase_options
 
 
 ALLOWED_BRIEF_FIELDS = {
-    "building_type", "building_form", "storeys",
+    "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
     "residential_unit_count", "residential_unit_mix",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
-    "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+    "scale_mode", "plot_dimensions_mm", "site_dimensions_mm", "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status",
     "vertical_circulation", "roof_type", "services_requested",
-    "jurisdiction", "road_edge", "north_rotation_degrees",
-    "preferred_layout", "room_program",
+    "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
+    "level_vertical_dimensions", "level_floor_plates",
+    "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
 }
 
 OPTIONAL_PROMPTS = {
@@ -44,6 +48,7 @@ def _valid_dimensions(value: Any) -> bool:
 
 
 def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
+    """Validate the core room counts for every dwelling type."""
     mix = brief.get("residential_unit_mix")
     count = brief.get("residential_unit_count")
     if not isinstance(mix, list) or not mix or not isinstance(count, int):
@@ -65,6 +70,30 @@ def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
     return total == count
 
 
+def _unit_room_breakdown_valid(brief: Mapping[str, Any]) -> bool:
+    """Require the user to specify masters, ensuites, living areas and kitchens."""
+    mix = brief.get("residential_unit_mix")
+    if not isinstance(mix, list) or not mix:
+        return False
+    for item in mix:
+        if not isinstance(item, Mapping):
+            return False
+        try:
+            bedrooms = int(item["bedrooms"])
+            bathrooms = int(item["bathrooms"])
+            masters = int(item["master_bedrooms"])
+            ensuites = int(item["ensuite_bathrooms"])
+            living_areas = int(item["living_areas"])
+            kitchens = int(item["kitchens"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not (0 <= masters <= bedrooms and 0 <= ensuites <= bathrooms):
+            return False
+        if living_areas < 1 or kitchens < 1:
+            return False
+    return True
+
+
 def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if _missing(brief.get("residential_unit_count")):
         return {"field": "residential_unit_count",
@@ -77,6 +106,179 @@ def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "For example: three 2-bedroom units, each with 2 bathrooms and 1 separate WC."
                 )}
     return None
+
+
+def _custom_room_program_valid(brief: Mapping[str, Any]) -> bool:
+    """Accept a variable user-authored named-space schedule, not a bedroom template."""
+    spaces = brief.get("room_program")
+    if not isinstance(spaces, list) or not 1 <= len(spaces) <= 500:
+        return False
+    names: set[str] = set()
+    for item in spaces:
+        name = str(item.get("name", "") if isinstance(item, Mapping) else item).strip()
+        if not name or len(name) > 100 or name.casefold() in names:
+            return False
+        names.add(name.casefold())
+        if isinstance(item, Mapping):
+            kind = str(item.get("space_type", "room")).strip()
+            if not kind or len(kind) > 40:
+                return False
+            for key in ("target_area_m2", "min_area_m2", "max_area_m2"):
+                if item.get(key) is not None:
+                    try:
+                        number = float(item[key])
+                    except (TypeError, ValueError):
+                        return False
+                    if not math.isfinite(number) or number <= 0:
+                        return False
+            if item.get("is_entry") is not None and not isinstance(item["is_entry"], bool):
+                return False
+    return True
+
+
+def _custom_room_names(brief: Mapping[str, Any]) -> list[str]:
+    spaces = brief.get("room_program", [])
+    result = []
+    for item in spaces if isinstance(spaces, list) else []:
+        name = str(item.get("name", "") if isinstance(item, Mapping) else item).strip()
+        if name:
+            result.append(name)
+    return result
+
+
+def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
+    """Validate complete grid allocations against the actual named room schedule.
+
+    Allocation identifiers may be stable room IDs or exact room names. Axis
+    references, footprint bounds, requested areas and explicit adjacency are
+    checked before the designer is allowed to generate a plan.
+    """
+    allocations = brief.get("grid_room_allocations")
+    if not isinstance(allocations, list) or not allocations:
+        return False
+    try:
+        schedule = expected_room_schedule(brief)
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not schedule or len(allocations) != len(schedule):
+        return False
+
+    site = brief.get("site_dimensions_mm")
+    if not isinstance(site, Mapping):
+        return False
+    try:
+        width, depth = float(site["width_mm"]), float(site["depth_mm"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not all(math.isfinite(v) and v > 0 for v in (width, depth)):
+        return False
+
+    grid = brief.get("grid_definition")
+    if not isinstance(grid, Mapping):
+        return False
+    axis_maps: dict[str, dict[str, float]] = {}
+    for key, limit in (("x_axes", width), ("y_axes", depth)):
+        axes = grid.get(key)
+        if not isinstance(axes, list) or len(axes) < 2:
+            return False
+        mapping: dict[str, float] = {}
+        coordinates: list[float] = []
+        for axis in axes:
+            if not isinstance(axis, Mapping):
+                return False
+            axis_id = str(axis.get("id", "")).strip()
+            try:
+                coordinate = float(axis["coordinate_mm"])
+            except (KeyError, TypeError, ValueError):
+                return False
+            if (not axis_id or axis_id in mapping or not math.isfinite(coordinate)
+                    or coordinate < 0 or coordinate > limit):
+                return False
+            mapping[axis_id] = coordinate
+            coordinates.append(coordinate)
+        if any(b <= a for a, b in zip(coordinates, coordinates[1:])):
+            return False
+        axis_maps[key] = mapping
+
+    aliases: dict[str, str] = {}
+    for index, item in enumerate(schedule):
+        name = str(item.get("name", "")).strip()
+        room_id = str(item.get("id", f"room-{index + 1}")).strip()
+        if not name or not room_id:
+            return False
+        for alias in (name, room_id):
+            folded = alias.casefold()
+            if folded in aliases and aliases[folded] != room_id:
+                return False
+            aliases[folded] = room_id
+
+    by_id: dict[str, dict[str, Any]] = {}
+    for item in allocations:
+        if not isinstance(item, Mapping):
+            return False
+        raw_id = str(item.get("room_id", item.get("room_name", item.get("name", "")))).strip()
+        canonical = aliases.get(raw_id.casefold())
+        if canonical is None or canonical in by_id:
+            return False
+        try:
+            xs, xe = str(item["x_start"]).strip(), str(item["x_end"]).strip()
+            ys, ye = str(item["y_start"]).strip(), str(item["y_end"]).strip()
+            x1, x2 = axis_maps["x_axes"][xs], axis_maps["x_axes"][xe]
+            y1, y2 = axis_maps["y_axes"][ys], axis_maps["y_axes"][ye]
+        except (KeyError, TypeError):
+            return False
+        if x2 <= x1 or y2 <= y1:
+            return False
+        area = (x2 - x1) * (y2 - y1) / 1_000_000.0
+        for key in ("min_area_m2", "max_area_m2"):
+            if item.get(key) is not None:
+                try:
+                    bound = float(item[key])
+                except (TypeError, ValueError):
+                    return False
+                if not math.isfinite(bound) or bound <= 0:
+                    return False
+                if key == "min_area_m2" and area + 1e-6 < bound:
+                    return False
+                if key == "max_area_m2" and area - 1e-6 > bound:
+                    return False
+        adjacent = item.get("adjacent_to", [])
+        if not isinstance(adjacent, list):
+            return False
+        targets: list[str] = []
+        for target in adjacent:
+            target_id = aliases.get(str(target).strip().casefold())
+            if target_id is None or target_id == canonical or target_id in targets:
+                return False
+            targets.append(target_id)
+        by_id[canonical] = {
+            "x": x1, "y": y1, "width": x2 - x1, "depth": y2 - y1,
+            "adjacent": targets,
+        }
+
+    if set(by_id) != {str(item.get("id", f"room-{i + 1}")).strip()
+                      for i, item in enumerate(schedule)}:
+        return False
+
+    # Every explicitly requested adjacency must have a real shared wall of
+    # at least 900 mm. A name-only adjacency promise is not sufficient.
+    for room_id, rect in by_id.items():
+        a = rect
+        for target_id in rect["adjacent"]:
+            b = by_id[target_id]
+            overlap_x = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+            overlap_y = min(a["y"] + a["depth"], b["y"] + b["depth"]) - max(a["y"], b["y"])
+            vertical_gap = min(abs(a["x"] + a["width"] - b["x"]), abs(b["x"] + b["width"] - a["x"]))
+            horizontal_gap = min(abs(a["y"] + a["depth"] - b["y"]), abs(b["y"] + b["depth"] - a["y"]))
+            if not ((vertical_gap <= 1.0 and overlap_y >= 900.0) or
+                    (horizontal_gap <= 1.0 and overlap_x >= 900.0)):
+                return False
+    return True
+
+
+def _valid_grid_room_allocations(brief: Mapping[str, Any]) -> bool:
+    """Validate grid allocations for either guided or custom room schedules."""
+    return _valid_custom_grid_allocations(brief)
 
 
 def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
@@ -102,6 +304,107 @@ def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
     return None
 
 
+
+def _valid_level_vertical_dimensions(brief: Mapping[str, Any]) -> bool:
+    """Require separate floor-to-floor, clear-height, slab and service-zone values."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        return False
+    levels = brief.get("level_vertical_dimensions")
+    if not isinstance(levels, list) or len(levels) != storeys:
+        return False
+    seen: set[str] = set()
+    for index, level in enumerate(levels):
+        if not isinstance(level, Mapping):
+            return False
+        level_id = str(level.get("level_id", f"level-{index + 1}")).strip()
+        if not level_id or level_id in seen:
+            return False
+        seen.add(level_id)
+        try:
+            floor_to_floor = float(level["floor_to_floor_height_mm"])
+            clear_height = float(level["clear_ceiling_height_mm"])
+            slab = float(level["slab_thickness_mm"])
+            service_zone = float(level.get("ceiling_service_zone_mm", 0))
+        except (KeyError, TypeError, ValueError):
+            return False
+        values = (floor_to_floor, clear_height, slab, service_zone)
+        if any(not math.isfinite(value) for value in values):
+            return False
+        if floor_to_floor < 2000 or clear_height < 1800 or slab < 0 or service_zone < 0:
+            return False
+        if clear_height + slab + service_zone > floor_to_floor + 1e-6:
+            return False
+    first_floor_to_floor = float(levels[0]["floor_to_floor_height_mm"])
+    existing = brief.get("floor_to_floor_height_mm")
+    if existing is not None:
+        try:
+            if abs(float(existing) - first_floor_to_floor) > 1.0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
+def _valid_level_floor_plates(brief: Mapping[str, Any]) -> bool:
+    """Validate one independently positioned floor plate per storey."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+        site = brief.get("site_dimensions_mm")
+        site_width = float(site["width_mm"])
+        site_depth = float(site["depth_mm"])
+    except (TypeError, ValueError, KeyError):
+        return False
+    plates = brief.get("level_floor_plates")
+    if not isinstance(plates, list) or len(plates) != storeys:
+        return False
+    seen: set[str] = set()
+    for index, plate in enumerate(plates):
+        if not isinstance(plate, Mapping):
+            return False
+        level_id = str(plate.get("level_id", f"level-{index + 1}")).strip()
+        if not level_id or level_id in seen:
+            return False
+        seen.add(level_id)
+        try:
+            x = float(plate.get("x_mm", 0))
+            y = float(plate.get("y_mm", 0))
+            width = float(plate["width_mm"])
+            depth = float(plate["depth_mm"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if any(not math.isfinite(value) for value in (x, y, width, depth)):
+            return False
+        if x < 0 or y < 0 or width <= 0 or depth <= 0:
+            return False
+        if x + width > site_width + 1e-6 or y + depth > site_depth + 1e-6:
+            return False
+    return True
+
+
+def _provisional_plot_dimensions(brief: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Infer a proposed rectangle from land area only, after explicit shape approval."""
+    if brief.get("plot_area_shape_approved") is not True:
+        return None
+    try:
+        area = float(brief["plot_area_m2"])
+        ratio = float(brief.get("plot_aspect_ratio", 1.0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not math.isfinite(area) or area <= 0 or not math.isfinite(ratio) or not 0.1 <= ratio <= 10:
+        return None
+    width_mm = math.sqrt(area * ratio) * 1000.0
+    depth_mm = math.sqrt(area / ratio) * 1000.0
+    if width_mm < 1500 or depth_mm < 1500 or width_mm > 100000 or depth_mm > 100000:
+        return None
+    return {
+        "width_mm": round(width_mm, 3),
+        "depth_mm": round(depth_mm, 3),
+        "dimension_status": "proposed_from_area",
+    }
+
+
 def merge_confirmed_answers(
     current: Mapping[str, Any] | None,
     updates: Mapping[str, Any],
@@ -111,6 +414,16 @@ def merge_confirmed_answers(
     for key, value in updates.items():
         if key in ALLOWED_BRIEF_FIELDS and value is not None:
             result[key] = deepcopy(value)
+    if not _valid_dimensions(result.get("plot_dimensions_mm")):
+        provisional = _provisional_plot_dimensions(result)
+        if provisional is not None:
+            result["plot_dimensions_mm"] = {
+                "width_mm": provisional["width_mm"],
+                "depth_mm": provisional["depth_mm"],
+            }
+            result["plot_dimensions_status"] = "proposed_from_area"
+    elif result.get("plot_dimensions_status") is None:
+        result["plot_dimensions_status"] = "confirmed"
     return result
 
 
@@ -125,17 +438,47 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": key, "question": question}
 
     building_type = str(brief.get("building_type", "")).casefold()
-    if building_type in {"residential", "mixed_use"}:
-        question = _residential_questions(brief)
-        if question:
-            return question
-    if building_type in {"commercial", "mixed_use"}:
-        question = _commercial_questions(brief)
-        if question:
-            return question
-    if building_type in {"industrial", "other"} and _missing(brief.get("room_program")):
-        return {"field": "room_program",
-                "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
+    space_program_mode = str(brief.get("space_program_mode", "")).casefold()
+    if space_program_mode not in {"guided", "custom"}:
+        return {"field": "space_program_mode",
+                "question": (
+                    "Would you like a guided room schedule (bedroom/office counts), or a custom layout? "
+                    "In custom mode you can name any number of spaces—rooms, halls, stair cores, offices, "
+                    "voids, terraces or service areas—and assign each to grid lines individually. "
+                    "Answer guided or custom."
+                )}
+
+    if space_program_mode == "custom":
+        if not _custom_room_program_valid(brief):
+            return {"field": "room_program",
+                    "question": (
+                        "List the spaces you want on this floor using a distinct name for each one. "
+                        "You do not have to use a bedroom template. You may name rooms, corridors, "
+                        "stair cores, shafts, voids, offices, patios or other zones, and include an "
+                        "optional target/minimum/maximum area in square metres for each."
+                    )}
+    else:
+        if building_type in {"residential", "mixed_use"}:
+            question = _residential_questions(brief)
+            if question:
+                return question
+            if not _unit_room_breakdown_valid(brief):
+                return {
+                    "field": "residential_unit_mix",
+                    "question": (
+                        "For each home type, specify master bedrooms, en-suite bathrooms, "
+                        "living/sitting rooms and kitchens per home. Include zero where none "
+                        "are required. Master bedrooms cannot exceed total bedrooms, and "
+                        "en-suites cannot exceed total bathrooms."
+                    ),
+                }
+        if building_type in {"commercial", "mixed_use"}:
+            question = _commercial_questions(brief)
+            if question:
+                return question
+        if building_type in {"industrial", "other"} and not _custom_room_program_valid(brief):
+            return {"field": "room_program",
+                    "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
 
     if _missing(brief.get("scale_mode")):
         return {"field": "scale_mode",
@@ -144,11 +487,62 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     mode = str(brief.get("scale_mode", "")).casefold()
     if mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
         if not _valid_dimensions(brief.get("plot_dimensions_mm")):
+            area = brief.get("plot_area_m2")
+            if area is not None:
+                try:
+                    area_value = float(area)
+                    ratio_value = float(brief.get("plot_aspect_ratio", 1.0))
+                except (TypeError, ValueError):
+                    area_value, ratio_value = 0.0, 0.0
+                if (not math.isfinite(area_value) or area_value <= 0 or
+                        not math.isfinite(ratio_value) or not 0.1 <= ratio_value <= 10):
+                    return {"field": "plot_area_m2",
+                            "question": "Give a positive land area in square metres and, optionally, a width/depth aspect ratio between 0.1 and 10."}
+                proposed = _provisional_plot_dimensions({**brief, "plot_area_shape_approved": True})
+                if proposed is None:
+                    return {"field": "plot_dimensions_mm",
+                            "question": "This plot area would produce dimensions outside the supported envelope. Please supply the actual plot width and depth."}
+                if brief.get("plot_area_shape_approved") is not True:
+                    return {"field": "plot_area_shape_approved",
+                            "question": (
+                                f"You supplied {area_value:g} m² but not the land shape. I can propose a "
+                                f"rectangular plot of {proposed['width_mm']/1000:.2f} m × "
+                                f"{proposed['depth_mm']/1000:.2f} m (aspect ratio {ratio_value:g}:1). "
+                                "This is an assumption, not a survey. Approve this provisional shape, "
+                                "give a different aspect ratio, or provide the measured width and depth."
+                            )}
             return {"field": "plot_dimensions_mm",
-                    "question": "What is the land/plot size in millimetres (width × depth)? Please give the actual site dimensions."}
+                    "question": "What is the actual land/plot size (width × depth)? Give the units; I will normalise the values to millimetres."}
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
             return {"field": "site_dimensions_mm",
-                    "question": "What building footprint should fit inside that plot (width × depth in millimetres)? I will not assume the whole plot is buildable."}
+                    "question": "What building footprint should fit inside that plot (width × depth)? Give the units; I will normalise the values to millimetres and keep it separate from the land boundary."}
+    elif not _valid_dimensions(brief.get("site_dimensions_mm")):
+        return {"field": "site_dimensions_mm",
+                "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these dimensions will be labelled proposed, not surveyed."}
+
+    layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
+    if _missing(brief.get("floor_layout_mode")):
+        return {"field": "floor_layout_mode",
+                "question": "How would you like to define the room arrangement: room-by-room dimensions, or by allocating spaces between site grid lines (for example, axes A–B and 1–3)? I can use either method."}
+    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
+        if _missing(brief.get("grid_definition")):
+            return {"field": "grid_definition",
+                    "question": "Define labelled X and Y grid axes with measured coordinates in millimetres, measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Do not mix plot-boundary coordinates with floor-local coordinates. Example X: A=0, B=5000, C=10000; Y: 1=0, 2=4000, 3=8000."}
+        if not _valid_grid_room_allocations(brief):
+            return {"field": "grid_room_allocations",
+                    "question": (
+                        "For every named space, assign a rectangular grid box: its X start/end and Y start/end axes. "
+                        "You may also specify adjacent_to using the other space names or IDs. For example, "
+                        "Dog-leg Stair Core: X B–C, Y 2–3, adjacent_to [Living Room, Bedroom 1]. "
+                        "The stair core must physically share a wall with every space you name. "
+                        "Each named space must appear exactly once."
+                    )}
+        if space_program_mode != "custom" and not _valid_grid_room_allocations(brief):
+            return {"field": "grid_room_allocations",
+                    "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
+    elif layout_mode not in {"room_by_room", "dimensions", "freeform"}:
+        return {"field": "floor_layout_mode",
+                "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
 
     try:
         storeys = int(brief.get("storeys", 1))
@@ -167,19 +561,75 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     ) and isinstance(vertical.get("elevator"), bool)
     if needs_vertical and not has_vertical_answer:
         return {"field": "vertical_circulation",
-                "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, U-shaped or spiral, and where should it sit?"}
-    if storeys > 1 and not (
-        vertical.get("stairs") is True or vertical.get("elevator") is True
-    ):
+                "question": "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?"}
+    if storeys > 1 and vertical.get("stairs") is not True:
         return {"field": "vertical_circulation",
-                "question": "A multi-storey building needs a vertical route. Please confirm a staircase, a lift or both."}
+                "question": "A multi-storey architectural building needs a staircase connecting its levels. A lift may be added as well, but it does not replace the staircase. Please confirm that stairs are required."}
     if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
-        if _missing(vertical.get("stair_type")):
+        if _missing(vertical.get("stair_type")) or str(vertical.get("stair_type")).casefold() not in {
+            "straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg",
+            "half_turn", "half-turn", "u", "u-shaped", "spiral"
+        }:
             return {"field": "vertical_circulation",
-                    "question": "What staircase form do you prefer: straight, L-shaped, U-shaped or spiral?"}
+                    "question": "Choose a staircase form: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral."}
         if _missing(vertical.get("stair_location")):
             return {"field": "vertical_circulation",
                     "question": "Where should the staircase be located: centrally, along one side, near the entrance or somewhere else?"}
+        if _missing(vertical.get("stair_preference")) or str(vertical.get("stair_preference")).casefold() not in {
+            "straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg",
+            "half_turn", "half-turn", "u", "u-shaped", "spiral"
+        }:
+            return {"field": "vertical_circulation",
+                    "question": "After comparing the proposed footprints and landings, choose straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral. Dog-leg and open-well half-turn are separate alternatives."}
+        if _missing(vertical.get("stair_width_mm")):
+            return {"field": "vertical_circulation",
+                    "question": "Do you have a required clear staircase width? If not, may I propose a width based on the applicable building regulations for your jurisdiction?"}
+        if _missing(brief.get("floor_to_floor_height_mm")):
+            return {"field": "floor_to_floor_height_mm",
+                    "question": "What is the ground-floor-to-first-floor finished-level height? This is the floor-to-floor distance used to calculate staircase risers; it is not the clear floor-to-ceiling height."}
+
+    if _missing(brief.get("level_vertical_dimensions")) or not _valid_level_vertical_dimensions(brief):
+        return {"field": "level_vertical_dimensions",
+                "question": (
+                    "Give the vertical dimensions for each storey separately: floor-to-floor height, "
+                    "clear floor-to-ceiling height, slab thickness and any ceiling/services zone. "
+                    "For example, the ground floor may have a 4,800 mm floor-to-floor height and "
+                    "4,300 mm clear ceiling, while the first floor may have a 3,300 mm floor-to-floor "
+                    "height and 3,000 mm clear ceiling. These are different measurements."
+                )}
+
+    if storeys > 1 and (_missing(brief.get("level_floor_plates")) or not _valid_level_floor_plates(brief)):
+        return {"field": "level_floor_plates",
+                "question": (
+                    "Define the footprint of each floor plate separately relative to the building plot: "
+                    "x/y offset, width and depth. The upper floor may be smaller, shifted or stepped back; "
+                    "do not assume it matches the ground floor. Keep the stair arrival/opening coordinated."
+                )}
+
+    if storeys > 1 and _missing(brief.get("upper_floor_strategy")):
+        return {"field": "upper_floor_strategy",
+                "question": (
+                    "How should the upper floor be designed: duplicate the approved ground floor and edit it; "
+                    "create a new room arrangement within its footprint; or design an independent upper-floor "
+                    "layout with a different/setback footprint? The rooms can be completely different."
+                )}
+
+    if storeys > 1 and brief.get("upper_floor_voids_confirmed") is not True:
+        return {"field": "upper_floor_voids",
+                "question": (
+                    "Will any ground-floor spaces be double-height or open to the first floor? "
+                    "If yes, identify each open-to-below area by its room and grid/dimension rectangle. "
+                    "If no, confirm an empty list. These areas have no first-floor slab and are not ordinary rooms."
+                )}
+
+    if brief.get("floor_to_ceiling_openings_confirmed") is not True:
+        return {"field": "floor_to_ceiling_openings",
+                "question": (
+                    "Do you want any floor-to-ceiling windows, glazed doors or curtain-wall sections? "
+                    "If yes, specify the level, wall, opening width, sill height and opening height. "
+                    "This applies even to a single-storey building. If none are required, confirm an empty list. "
+                    "Do not treat a double-height void as a window."
+                )}
 
     if _missing(brief.get("roof_type")):
         return {"field": "roof_type",
@@ -187,22 +637,34 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
 
     if _missing(brief.get("services_requested")):
         return {"field": "services_requested",
-                "question": "Which drawing packages should follow this layout: architectural only, or also structural, electrical, mechanical and plumbing? You can request any combination."}
+                "question": "Would you like architectural drawings only, or should I also prepare electrical, mechanical (HVAC/ventilation) and plumbing layouts from the approved floor plan? You can select any combination."}
 
     services = brief.get("services_requested")
-    engineering_services = {"structural", "electrical", "mechanical", "plumbing"}
-    if isinstance(services, list) and engineering_services.intersection(
+    mep_services = {"electrical", "mechanical", "plumbing"}
+    if isinstance(services, list) and mep_services.intersection(
         str(item).casefold() for item in services
     ) and _missing(brief.get("jurisdiction")):
         return {"field": "jurisdiction",
-                "question": "Which country/state and building-code jurisdiction should govern the engineering and building-services design?"}
+                "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
 
     return None
 
 
 def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Expand unit/office quantities into unique room names for a later solver."""
+    """Expand guided counts or preserve a custom named-space schedule."""
     schedule: list[dict[str, Any]] = []
+    if str(brief.get("space_program_mode", "")).casefold() == "custom":
+        for index, item in enumerate(brief.get("room_program", [])):
+            if isinstance(item, Mapping):
+                row = dict(item)
+                row.setdefault("id", f"custom-space-{index + 1}")
+                row["name"] = str(row.get("name", "")).strip()
+                schedule.append(row)
+            else:
+                name = str(item).strip()
+                if name:
+                    schedule.append({"id": f"custom-space-{index + 1}", "name": name, "space_type": "room"})
+        return schedule
     unit_number = 0
     mix = brief.get("residential_unit_mix", [])
     if isinstance(mix, list):
@@ -212,18 +674,28 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
             for _ in range(int(item.get("quantity", 0))):
                 unit_number += 1
                 label = str(item.get("unit_label") or f"Apartment {unit_number}")
-                for index in range(int(item.get("bedrooms", 0))):
+                bedrooms = int(item.get("bedrooms", 0))
+                masters = int(item.get("master_bedrooms", 0))
+                for index in range(masters):
+                    schedule.append({"id": f"unit-{unit_number}-master-bedroom-{index+1}",
+                                     "name": f"{label} — Master Bedroom {index+1}", "unit": unit_number})
+                for index in range(masters, bedrooms):
                     schedule.append({"id": f"unit-{unit_number}-bedroom-{index+1}",
                                      "name": f"{label} — Bedroom {index+1}", "unit": unit_number})
-                for index in range(int(item.get("bathrooms", 0))):
-                    schedule.append({"id": f"unit-{unit_number}-bathroom-{index+1}",
-                                     "name": f"{label} — Bathroom {index+1}", "unit": unit_number})
+                bathrooms = int(item.get("bathrooms", 0))
+                ensuites = int(item.get("ensuite_bathrooms", 0))
+                for index in range(ensuites):
+                    schedule.append({"id": f"unit-{unit_number}-ensuite-{index+1}",
+                                     "name": f"{label} — En-suite Bathroom {index+1}", "unit": unit_number})
+                for index in range(bathrooms - ensuites):
+                    schedule.append({"id": f"unit-{unit_number}-shared-bathroom-{index+1}",
+                                     "name": f"{label} — Shared Bathroom {index+1}", "unit": unit_number})
                 for index in range(int(item.get("separate_toilets", 0))):
                     schedule.append({"id": f"unit-{unit_number}-wc-{index+1}",
                                      "name": f"{label} — Guest WC {index+1}", "unit": unit_number})
                 for index in range(int(item.get("living_areas", 1))):
                     schedule.append({"id": f"unit-{unit_number}-living-{index+1}",
-                                     "name": f"{label} — Living Area {index+1}", "unit": unit_number})
+                                     "name": f"{label} — Sitting Room {index+1}", "unit": unit_number})
                 for index in range(int(item.get("kitchens", 1))):
                     schedule.append({"id": f"unit-{unit_number}-kitchen-{index+1}",
                                      "name": f"{label} — Kitchen {index+1}", "unit": unit_number})
@@ -249,6 +721,18 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
     question = next_required_question(brief)
+    vertical = brief.get("vertical_circulation")
+    staircase_options = None
+    if isinstance(vertical, Mapping) and vertical.get("stairs") is True:
+        floor_height = brief.get("floor_to_floor_height_mm")
+        levels = brief.get("level_vertical_dimensions")
+        if floor_height is None and isinstance(levels, list) and levels:
+            floor_height = levels[0].get("floor_to_floor_height_mm") if isinstance(levels[0], Mapping) else None
+        stair_width = vertical.get("stair_width_mm")
+        if isinstance(floor_height, (int, float)) and isinstance(stair_width, (int, float)):
+            staircase_options = generate_staircase_options(
+                floor_height, clear_width_mm=stair_width
+            )
     return {
         "complete": question is None,
         "next_question": question,
@@ -256,6 +740,7 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
         "optional_fields": sorted(OPTIONAL_PROMPTS),
         "expected_space_count": len(expected_room_schedule(brief)),
         "allow_proposed_dimensions": bool(brief.get("allow_proposed_dimensions", False)),
+        "staircase_options": staircase_options,
     }
 
 

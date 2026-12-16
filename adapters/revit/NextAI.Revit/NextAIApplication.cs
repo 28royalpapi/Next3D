@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http;
 using System.Reflection;
 using System.Text;
@@ -63,7 +64,7 @@ public sealed class NextAIApplication : IExternalApplication
         {
             application.GetDockablePane(new DockablePaneId(PaneGuid)).Show();
             application.Idling -= ShowNextAIOnFirstIdle;
-            _page?.ReportProgress("NextAI is open and ready in Revit.");
+            NextAIPage.ReportProgress("NextAI is open and ready in Revit.");
         }
         catch (Exception ex)
         {
@@ -71,7 +72,7 @@ public sealed class NextAIApplication : IExternalApplication
             if (_startupPaneAttempts >= 5)
             {
                 application.Idling -= ShowNextAIOnFirstIdle;
-                _page?.ReportProgress("NextAI could not auto-open. Use the NextAI ribbon button. " + ex.Message);
+                NextAIPage.ReportProgress("NextAI could not auto-open. Use the NextAI ribbon button. " + ex.Message);
             }
         }
     }
@@ -355,7 +356,8 @@ internal static class BrokerRegistration
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");
         if (!File.Exists(tokenPath)) return;
-        var token = File.ReadAllText(tokenPath).Trim();
+        string token = File.ReadAllText(tokenPath);
+        token = token.Trim();
         if (token.Length < 32) return;
         var payload = new
         {

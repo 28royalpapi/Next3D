@@ -741,35 +741,39 @@ def _create_step(doc, tool, args):
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object.")
 
-    if tool == "create_building_model":
-        building_model = args.get("building_model")
-        if not isinstance(building_model, dict):
-            raise ValueError("create_building_model requires a building_model object.")
-        import os
-        import sys
-        from pathlib import Path
-        home = os.environ.get("NEXTAI_HOME", "").strip()
-        candidates = []
-        if home:
-            root = Path(home).expanduser()
-            candidates.extend([root / "adapters" / "universal-host", root / "universal-host"])
-        candidates.append(Path(__file__).resolve().parents[3] / "universal-host")
-        for candidate in candidates:
-            if candidate.is_dir() and str(candidate) not in sys.path:
-                sys.path.insert(0, str(candidate))
-        try:
-            from building_model_builder import build_building_model
-        except ImportError as exc:
-            raise RuntimeError(
-                "The NextAI multi-storey building builder is not installed. "
-                "Install the matching adapters/universal-host package."
-            ) from exc
-        return build_building_model(
-            building_model,
-            user_approved=True,
-            document=doc,
-            manage_transaction=False,
+    if tool == "queue_architectural_floor_plan":
+        from host_handoff import publish_approved_floor_plan
+        result = publish_approved_floor_plan(
+            "freecad", args.get("floor_plan")
         )
+        return {
+            "queued": True,
+            "operation": "create_floor_plan",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "message": (
+                "The approved floor plan was queued for native FreeCAD Arch generation. "
+                "The workbench must return its native execution receipt before the operation can be called successful."
+            ),
+        }
+
+    if tool == "queue_multistorey_building":
+        from host_handoff import publish_approved_multistorey_building
+        result = publish_approved_multistorey_building(
+            "freecad", args.get("building_spec")
+        )
+        return {
+            "queued": True,
+            "operation": "create_multistorey_building",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "message": (
+                "The approved multi-storey building was queued for the active FreeCAD native workbench. "
+                "The workbench must return a native execution receipt before the operation can be called successful."
+            ),
+        }
 
     if tool == "create_model_schedule":
         return _create_model_schedule(doc, args)

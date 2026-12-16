@@ -19,7 +19,9 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
         complete_floor_plan,
         write_connector_status,
     )
-    from floorplan_builder import build_floor_plan
+    from floorplan_builder import build_floor_plan, build_multistorey_building
+    from mep_native_builder import build_native_mep_schematic
+    from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
 
     state = {"busy": False}
@@ -37,38 +39,71 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             )
             if state["busy"]:
                 return
-            claimed = claim_next_floor_plan("freecad")
+            claimed = claim_next_floor_plan(
+                "freecad", operations=("create_floor_plan", "create_multistorey_building")
+            )
             if claimed is None:
                 return
 
             envelope, processing_path = claimed
             state["busy"] = True
             request_id = envelope["request_id"]
+            floorplan_receipt = None
+            mep_receipt = None
+            floorplan_committed = False
             try:
                 if envelope.get("approved_by_user") is not True:
                     raise PermissionError("The queued FreeCAD plan is not explicitly user-approved.")
                 if envelope.get("host_id") != "freecad":
                     raise ValueError("The queued plan is addressed to a different native host.")
+                if envelope.get("mep_drawing") is not None and envelope.get("mep_approved_by_user") is not True:
+                    raise PermissionError("The MEP schematic requires its own explicit user approval before native FreeCAD writes.")
 
-                receipt = build_floor_plan(
-                    envelope["floor_plan"],
-                    user_approved=True,
-                    progress=progress,
-                )
+                operation = envelope.get("operation", "create_floor_plan")
+                if operation == "create_multistorey_building":
+                    if envelope.get("mep_drawing") is not None:
+                        raise ValueError(
+                            "Multi-storey MEP handoff must be supplied as a separately approved per-level package; "
+                            "the current MEP handoff accepts one storey at a time."
+                        )
+                    receipt = build_multistorey_building(
+                        envelope["building_spec"],
+                        user_approved=True,
+                        progress=progress,
+                    )
+                elif operation == "create_floor_plan":
+                    receipt = build_floor_plan(
+                        envelope["floor_plan"],
+                        user_approved=True,
+                        progress=progress,
+                    )
+                else:
+                    raise ValueError("Unsupported FreeCAD handoff operation: " + str(operation))
+                floorplan_receipt = receipt
+                floorplan_committed = True
                 doc = App.ActiveDocument
                 if doc is None:
                     raise RuntimeError("The FreeCAD builder returned without an active document.")
                 doc.recompute()
 
                 object_names = []
-                for key in (
-                    "wall_objects", "space_objects", "room_labels",
-                    "dimension_objects",
-                ):
-                    object_names.extend(receipt.get(key, []))
-                building_part = receipt.get("building_part")
-                if building_part:
-                    object_names.append(building_part)
+                if operation == "create_multistorey_building":
+                    for level in receipt.get("levels", []):
+                        for key in ("wall_objects", "space_objects"):
+                            object_names.extend(level.get(key, []))
+                        for key in ("building_part", "floor_slab"):
+                            if level.get(key):
+                                object_names.append(level[key])
+                    object_names.extend(receipt.get("stair_objects", []))
+                else:
+                    for key in (
+                        "wall_objects", "space_objects", "room_labels",
+                        "dimension_objects",
+                    ):
+                        object_names.extend(receipt.get(key, []))
+                    building_part = receipt.get("building_part")
+                    if building_part:
+                        object_names.append(building_part)
 
                 native_objects = []
                 invalid = []
@@ -90,9 +125,40 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 if len(native_objects) != len(object_names):
                     raise RuntimeError("FreeCAD did not retain every created object in the active document.")
 
+                if envelope.get("mep_drawing") is not None:
+                    mep_receipt = build_native_mep_schematic(
+                        envelope["floor_plan"],
+                        envelope["mep_drawing"],
+                        user_approved=True,
+                    )
+                    calculation_package = envelope.get("mep_calculation_package")
+                    if calculation_package is not None:
+                        mep_receipt["calculation_package_validation"] = validate_mep_calculation_package(
+                            envelope["mep_drawing"], calculation_package
+                        )
+                    else:
+                        mep_receipt["calculation_package_validation"] = {
+                            "status": "not_supplied",
+                            "engineering_compliance": "not_certified",
+                            "independent_engineer_review": "required",
+                            "construction_authorized": False,
+                        }
+                    for name in mep_receipt.get("native_objects", []):
+                        obj = doc.getObject(name)
+                        if obj is None:
+                            raise RuntimeError("FreeCAD did not retain approved native MEP object " + str(name))
+                        shape = getattr(obj, "Shape", None)
+                        if shape is None or shape.isNull() or not shape.isValid():
+                            raise RuntimeError("FreeCAD native MEP object has invalid geometry: " + obj.Label)
+                        native_objects.append({
+                            "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                            "shape_valid": True, "mep_schematic_only": True,
+                        })
+
                 result = {
                     "status": "succeeded",
                     "native_receipt": receipt,
+                    **({"native_mep_receipt": mep_receipt} if mep_receipt is not None else {}),
                     "native_object_count": len(native_objects),
                     "native_objects": native_objects,
                     "geometry_validation": "PASS",
@@ -117,7 +183,11 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     "status": "failed",
                     "error": str(exc),
                     "geometry_validation": "FAIL",
-                    "partial_changes": False,
+                    "partial_changes": bool(floorplan_committed),
+                    "floorplan_native_changes_committed": bool(floorplan_committed),
+                    "mep_native_changes_committed": mep_receipt is not None,
+                    "mep_engineering_validation": "not_performed" if mep_receipt is not None else None,
+                    "mep_calculation_package_validation": (mep_receipt or {}).get("calculation_package_validation"),
                 })
                 App.Console.PrintError("NextAI FreeCAD handoff failed: %s\n" % exc)
                 try:

@@ -2,7 +2,7 @@ name: NextAI legacy Autodesk API reference compile
 
 on:
   push:
-    branches: [nextai-deep-training]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
     paths:
       - "adapters/autocad-legacy/**"
       - "adapters/revit-legacy/**"
@@ -132,3 +132,32 @@ jobs:
             throw "${{ matrix.host }} ${{ matrix.year }} legacy API compile failed."
           }
           Write-Host "NEXTAI_LEGACY_API_COMPILE=PASS"
+
+  autocad-2014-local-sdk-policy:
+    name: AutoCAD 2014 local ObjectARX SDK readiness
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the real AutoCAD 2014 local-SDK build path
+        shell: pwsh
+        run: |
+          $project = Get-Content "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj" -Raw
+          $builder = Get-Content "scripts/build-nextai-windows-addins.ps1" -Raw
+          if ($project -notmatch '<TargetFramework>\$\(LegacyTargetFramework\)</TargetFramework>') {
+            throw "Legacy AutoCAD project does not accept a version-specific .NET Framework target."
+          }
+          foreach ($assembly in @("AcCoreMgd", "AcDbMgd", "AcMgd")) {
+            if ($project -notmatch [regex]::Escape('<Reference Include="' + $assembly + '">')) {
+              throw "AutoCAD 2014 local SDK reference is missing: $assembly"
+            }
+          }
+          if ($builder -notmatch '"2014" \{ return "net40" \}') {
+            throw "AutoCAD 2014 .NET Framework 4.0 mapping is missing."
+          }
+          if ($project -notmatch '<HintPath>\$\(InstallDir\)\\AcCoreMgd\.dll</HintPath>' -or
+              $builder -notmatch '-p:InstallDir=\$installDir') {
+            throw "Legacy build does not reference the installed host's native SDK assemblies."
+          }
+          Write-Host "NEXTAI_AUTOCAD_2014_LOCAL_OBJECTARX_SDK_PATH=PASS"
+          Write-Host "A real AutoCAD 2014 installation or its ObjectARX 2014 SDK is still required for the actual API compile and native host acceptance."

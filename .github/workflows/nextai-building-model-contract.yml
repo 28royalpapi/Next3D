@@ -1,0 +1,133 @@
+name: NextAI building model and intake validation
+
+on:
+  push:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "scripts/generate_nextai_mep.ps1"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  pull_request:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run host-neutral intake and building-model tests
+        run: python -m unittest discover -s tests/universal-host -v
+      - name: Run NextAI host-surface regression tests
+        run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
+
+  shared-designer-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build all shared designer target frameworks
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
+      - name: Build AutoCAD 2015 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2016 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.1.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2017 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=21.0.2 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2018 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=22.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2019 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2020 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.1.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2021–2024 API family with Autodesk 2024 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2024 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 base .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 Update 1.4+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 through Update 1.1 .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 Update 1.2+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2027 .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+
+  revit-api-build:
+    name: Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - year: "2021"
+            runtime: net48
+            sdk: "2021.1.100"
+          - year: "2022"
+            runtime: net48
+            sdk: "2022.1.80"
+          - year: "2023"
+            runtime: net48
+            sdk: "2023.1.90"
+          - year: "2024"
+            runtime: net48
+            sdk: "2024.3.60"
+          - year: "2025"
+            runtime: net8
+            sdk: "2025.4.60"
+          - year: "2025"
+            runtime: net10
+            sdk: "2025.4.60"
+          - year: "2026"
+            runtime: net8
+            sdk: "2026.4.10"
+          - year: "2026"
+            runtime: net10
+            sdk: "2026.4.10"
+          - year: "2027"
+            runtime: net10
+            sdk: "2027.3.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore and compile Revit add-in against the pinned versioned API references
+        shell: pwsh
+        run: |
+          dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release `
+            -p:RevitYear=${{ matrix.year }} `
+            -p:RevitRuntime=${{ matrix.runtime }} `
+            -p:RevitSdkPackageVersion=${{ matrix.sdk }} `
+            -p:RevitUseNuGetSdk=true
+          if ($LASTEXITCODE -ne 0) {
+            throw "Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile failed."
+          }
+          Write-Host "NEXTAI_REVIT_API_COMPILE=PASS"

@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 import json, os, uuid
+from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -74,7 +75,122 @@ def publish_approved_floor_plan(host_id: str, floor_plan: Mapping[str, Any]) -> 
     _write_json(path, envelope)
     return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
 
-def claim_next_floor_plan(host_id: str) -> tuple[dict, Path] | None:
+def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[str, Any]) -> dict:
+    """Queue a complete, independently validated FreeCAD multi-storey proposal."""
+    host = _host(host_id)
+    if host != "freecad":
+        raise HandoffError("Native multi-storey handoff is currently implemented only for the FreeCAD connector.")
+    if not isinstance(building_spec, Mapping):
+        raise HandoffError("A multi-storey building specification is required.")
+    core = Path(__file__).resolve().parent
+    if str(core) not in os.sys.path:
+        os.sys.path.insert(0, str(core))
+    from building_level_stack import assemble_level_stack, BuildingLevelError
+    from floorplan_contract import validate_floor_plan, FloorPlanError
+
+    plot = building_spec.get("plot")
+    levels = building_spec.get("levels")
+    voids = building_spec.get("voids", [])
+    try:
+        stack = assemble_level_stack(plot=plot, levels=levels, voids=voids)
+        if not isinstance(levels, list) or len(levels) < 2:
+            raise HandoffError("A multi-storey building requires at least two independently defined levels.")
+        for source, coordinated in zip(levels, stack["levels"]):
+            plan = validate_floor_plan(source.get("floor_plan", {}))
+            plate = coordinated["floor_plate"]
+            if (abs(plan["envelope"]["width_mm"] - plate["width_mm"]) > 1.0 or
+                    abs(plan["envelope"]["depth_mm"] - plate["depth_mm"]) > 1.0):
+                raise HandoffError(
+                    "Level '" + coordinated["level_name"] +
+                    "' floor-plan dimensions must match its independent floor plate."
+                )
+            if plan["openings"]:
+                raise HandoffError(
+                    "The current native multi-storey FreeCAD builder does not yet create hosted door/window openings. "
+                    "No building was queued."
+                )
+        staircases = building_spec.get("staircases")
+        if not isinstance(staircases, list) or len(staircases) != len(levels) - 1:
+            raise HandoffError("Provide one confirmed staircase transition for every adjacent pair of storeys.")
+        for index, stair in enumerate(staircases):
+            if not isinstance(stair, Mapping):
+                raise HandoffError("Every staircase transition must be an object.")
+            source_id = str(stair.get("source_level_id", "")).strip()
+            upper_id = str(stair.get("upper_level_id", "")).strip()
+            if source_id != str(levels[index].get("level_id", "")) or upper_id != str(levels[index + 1].get("level_id", "")):
+                raise HandoffError("Each staircase must connect consecutive levels in the declared building order.")
+            if str(stair.get("type", "")).casefold() not in {"straight", "dog_leg", "half_turn"}:
+                raise HandoffError("Native FreeCAD multi-storey stairs currently support straight, dog_leg and half_turn.")
+            for key in ("clear_width_mm", "tread_depth_mm", "landing_depth_mm"):
+                try:
+                    if not isfinite(float(stair[key])) or float(stair[key]) <= 0:
+                        raise ValueError
+                except (KeyError, TypeError, ValueError):
+                    raise HandoffError("Every staircase needs positive clear width, tread depth and landing depth.")
+            rect = stair.get("stairwell_rect")
+            if not isinstance(rect, Mapping):
+                raise HandoffError("Every staircase requires a confirmed stairwell_rect in plot coordinates.")
+            try:
+                x, y = float(rect["x_mm"]), float(rect["y_mm"])
+                width, depth = float(rect["width_mm"]), float(rect["depth_mm"])
+            except (KeyError, TypeError, ValueError):
+                raise HandoffError("A staircase stairwell_rect has invalid coordinates or dimensions.")
+            if not all(isfinite(value) for value in (x, y, width, depth)) or min(x, y) < 0 or min(width, depth) <= 0:
+                raise HandoffError("A staircase stairwell_rect must have a non-negative origin and positive dimensions.")
+            for level in stack["levels"][index:index + 2]:
+                plate = level["floor_plate"]
+                if (x < plate["x_mm"] - 1e-6 or y < plate["y_mm"] - 1e-6 or
+                        x + width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+                        y + depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+                    raise HandoffError("The stairwell opening must fit within both connected floor plates.")
+            from staircase_design import generate_staircase_options, StaircaseDesignError
+            floor_height = (
+                stack["levels"][index + 1]["finished_floor_elevation_mm"]
+                - stack["levels"][index]["finished_floor_elevation_mm"]
+            )
+            try:
+                stair_options = generate_staircase_options(
+                    floor_height,
+                    clear_width_mm=float(stair["clear_width_mm"]),
+                    tread_depth_mm=float(stair["tread_depth_mm"]),
+                    landing_depth_mm=float(stair["landing_depth_mm"]),
+                    dog_leg_newel_gap_mm=float(stair.get("dog_leg_newel_gap_mm", 150)),
+                    half_turn_open_well_mm=float(stair.get("half_turn_open_well_mm", 600)),
+                    include_types=[str(stair["type"]).casefold()],
+                )["options"]
+            except (StaircaseDesignError, TypeError, ValueError) as exc:
+                raise HandoffError("Staircase geometry preflight failed: " + str(exc)) from exc
+            if not stair_options:
+                raise HandoffError("No viable native staircase geometry was returned.")
+            footprint = stair_options[0]["footprint_mm"]
+            if width + 1e-6 < footprint["width_mm"] or depth + 1e-6 < footprint["depth_mm"]:
+                raise HandoffError(
+                    "The confirmed stairwell rectangle is smaller than the calculated native staircase footprint."
+                )
+            for void in stack["voids"]:
+                if void["upper_level_id"] == upper_id:
+                    vr = void["rect"]
+                    ox = min(x + width, vr["x_mm"] + vr["width_mm"]) - max(x, vr["x_mm"])
+                    oy = min(y + depth, vr["y_mm"] + vr["depth_mm"]) - max(y, vr["y_mm"])
+                    if ox > 1e-6 and oy > 1e-6:
+                        raise HandoffError("A staircase opening overlaps an open-to-below void.")
+
+    except (BuildingLevelError, FloorPlanError, KeyError, TypeError, ValueError) as exc:
+        raise HandoffError("Multi-storey building validation failed: " + str(exc)) from exc
+
+    request_id = uuid.uuid4().hex
+    envelope = {
+        "schema_version": HANDOFF_SCHEMA, "request_id": request_id, "host_id": host,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(), "approved_by_user": True,
+        "operation": "create_multistorey_building",
+        "building_spec": dict(building_spec), "state": "queued",
+    }
+    path = root_dir() / "pending" / host / f"{request_id}.json"
+    _write_json(path, envelope)
+    return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
+
+
+def claim_next_floor_plan(host_id: str, operations: tuple[str, ...] = ("create_floor_plan",)) -> tuple[dict, Path] | None:
     host = _host(host_id)
     pending, processing = root_dir() / "pending" / host, root_dir() / "processing" / host
     if not pending.is_dir():
@@ -90,7 +206,7 @@ def claim_next_floor_plan(host_id: str) -> tuple[dict, Path] | None:
             value = json.loads(target.read_text(encoding="utf-8"))
             if (value.get("schema_version") != HANDOFF_SCHEMA or value.get("host_id") != host
                     or value.get("approved_by_user") is not True
-                    or value.get("operation") != "create_floor_plan"):
+                    or value.get("operation") not in set(operations)):
                 raise HandoffError("Pending plan failed the native approval contract.")
             return value, target
         except Exception:

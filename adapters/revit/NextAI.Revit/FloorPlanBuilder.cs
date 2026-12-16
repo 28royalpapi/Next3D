@@ -46,6 +46,17 @@ public static class FloorPlanBuilder
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
+        if (root.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
+            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
+            throw new InvalidOperationException(
+                "This Revit native floor-plan builder does not yet create hosted door/window openings. " +
+                "The approved plan was rejected before any DWG/Revit transaction; no geometry was changed.");
+        if (root.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
+            unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
+            throw new InvalidOperationException("The Revit floor-plan builder supports one level per operation; multi-storey native modelling is not implemented.");
+        if (root.TryGetProperty("storeys", out JsonElement requestedStoreys) &&
+            requestedStoreys.ValueKind == JsonValueKind.Number && requestedStoreys.TryGetInt32(out int storeyCount) && storeyCount > 1)
+            throw new InvalidOperationException("The Revit floor-plan builder rejected a multi-storey request before opening a transaction.");
         if (root.GetProperty("schema_version").GetString() != "1.0.0" ||
             root.GetProperty("units").GetString() != "mm")
             throw new InvalidOperationException("Unsupported NextAI floor-plan contract or units.");
@@ -185,8 +196,8 @@ public static class FloorPlanBuilder
             throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be 1,500–100,000 mm.");
         if (spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000 || spec.WallHeightMm < 2_000 || spec.WallHeightMm > 10_000)
             throw new ArgumentOutOfRangeException(nameof(spec), "Wall dimensions are outside the allowed ranges.");
-        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 40)
-            throw new ArgumentException("The plan must contain 1–40 rooms.");
+        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 500)
+            throw new ArgumentException("The plan must contain 1–500 rooms.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < spec.Rooms.Count; i++)
         {

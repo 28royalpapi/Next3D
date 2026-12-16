@@ -27,31 +27,6 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
                       "user_approved is not True"):
             self.assertIn(token, source)
 
-    def test_native_building_tool_is_selected_and_dispatched_for_mansions_and_mep(self):
-        names = {item["name"] for item in tool_registry.TOOLS}
-        self.assertIn("create_building_model", names)
-        selected = {item["name"] for item in tool_registry.select_tool_schemas(
-            "Design a mansion on a 30 by 40 metre land plot with a ground-floor gym, "
-            "a different upper floor, windows, plumbing, mechanical ducts and electrical conduits"
-        )}
-        self.assertIn("create_building_model", selected)
-        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
-        self.assertIn('if tool == "create_building_model":', source)
-        self.assertIn("build_building_model(", source)
-        self.assertIn("manage_transaction=False", source)
-
-    def test_composite_builder_creates_native_architecture_openings_and_schematic_mep(self):
-        contract = (ROOT / "adapters/universal-host/building_model_contract.py").read_text(encoding="utf-8")
-        builder = (ROOT / "adapters/universal-host/building_model_builder.py").read_text(encoding="utf-8")
-        for token in ("target_area_m2", "storeys", "site", "footprint", "mep_routes",
-                      '"door"', '"window"', '"electrical"', '"mechanical"', '"plumbing"'):
-            self.assertIn(token, contract)
-        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart",
-                      "Arch.makeWindow", "Arch.addComponents", "Arch.makePipe",
-                      "NextAIRoomAreaM2", "m²", "_find_host_wall",
-                      "NextAIValidationStatus", "manage_transaction"):
-            self.assertIn(token, builder)
-
     def test_standalone_workbench_uses_native_dock_and_reuses_local_agent(self):
         panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
         init_gui = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
@@ -78,9 +53,63 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
                       "complete_floor_plan", "geometry_validation", "native_objects"):
             self.assertIn(token, panel)
 
+    def test_freecad_handoff_dispatches_approved_multistorey_buildings(self):
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/universal-host/host_handoff.py").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
+        self.assertIn("publish_approved_multistorey_building", handoff)
+        self.assertIn("create_multistorey_building", handoff)
+        self.assertIn("operations=(\"create_floor_plan\", \"create_multistorey_building\")", panel)
+        self.assertIn("build_multistorey_building(", panel)
+        self.assertIn("stair_objects", panel)
+        self.assertIn("assemble_level_stack", builder)
+
+    def test_shared_freecad_agent_exposes_approved_architectural_floorplan_queue(self):
+        item = next((entry for entry in tool_registry.TOOLS
+                     if entry["name"] == "queue_architectural_floor_plan"), None)
+        self.assertIsNotNone(item)
+        self.assertEqual(item["parameters"]["required"], ["floor_plan"])
+        plan = item["parameters"]["properties"]["floor_plan"]
+        self.assertEqual(plan["properties"]["rooms"]["maxItems"], 500)
+        self.assertNotIn("openings", plan["properties"])
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        self.assertIn('if tool == "queue_architectural_floor_plan":', source)
+        self.assertIn("publish_approved_floor_plan", source)
+        prompt = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        self.assertIn("ARCHITECTURAL BUILDING INTERVIEW", prompt)
+        self.assertIn("grid-based briefs", prompt)
+
+    def test_shared_freecad_agent_exposes_the_native_multistorey_operation(self):
+        item = next((entry for entry in tool_registry.TOOLS
+                     if entry["name"] == "queue_multistorey_building"), None)
+        self.assertIsNotNone(item)
+        schema = item["parameters"]
+        self.assertIn("building_spec", schema["required"])
+        building = schema["properties"]["building_spec"]
+        self.assertEqual(building["required"], ["plot", "levels", "staircases"])
+        self.assertEqual(building["properties"]["levels"]["maxItems"], 100)
+        stair = building["properties"]["staircases"]["items"]["properties"]["type"]
+        self.assertEqual(set(stair["enum"]), {"straight", "dog_leg", "half_turn"})
+        source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
+        self.assertIn('if tool == "queue_multistorey_building":', source)
+        self.assertIn("publish_approved_multistorey_building", source)
+
     def test_freecad_local_provider_uses_shared_model_endpoint(self):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:8001", installer)
+
+    def test_freecad_native_mep_writer_preserves_schematic_only_guard_and_native_groups(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py").read_text(encoding="utf-8")
+        for token in ("build_native_mep_schematic", "App::DocumentObjectGroup",
+                      "Draft.make_wire", "Part.makeCircle",
+                      "engineering_validation", "not_performed",
+                      "construction_approved", "False",
+                      "user_approved is not True"):
+            self.assertIn(token, source)
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        self.assertIn("mep_approved_by_user", panel)
+        self.assertIn("build_native_mep_schematic", panel)
+        self.assertIn("native_mep_receipt", panel)
 
 
 if __name__ == "__main__":
