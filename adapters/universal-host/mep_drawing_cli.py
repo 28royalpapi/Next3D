@@ -55,11 +55,11 @@ def main() -> int:
         request = json.load(sys.stdin)
         result = build(request)
         json.dump(result, sys.stdout, ensure_ascii=False, separators=(",", ":"))
-        sys.stdout.write("\\n")
+        sys.stdout.write("\n")
         return 0
     except (json.JSONDecodeError, OSError, ValueError, MEPAutoLayoutError, MEPDrawingError) as exc:
         json.dump({"status": "error", "error": str(exc)}, sys.stdout, ensure_ascii=False)
-        sys.stdout.write("\\n")
+        sys.stdout.write("\n")
         return 2
 
 
