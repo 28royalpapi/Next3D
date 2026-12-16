@@ -33,6 +33,25 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("raw.GroupBy(segment =>", source)
         self.assertIn("non-overlapping set of collinear wall segments", source)
 
+    def test_autocad_has_approval_gated_native_mep_schematic_builder(self):
+        builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/MEPDrawingBuilder.cs").read_text(encoding="utf-8")
+        extension = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        cli = (ROOT / "adapters/universal-host/mep_drawing_cli.py").read_text(encoding="utf-8")
+        for token in (
+            "coordinated_mep_floor_plan", "approval_required", "not_performed",
+            "required_before_construction", "NEXTAI-MEP-ROOM-REFERENCE",
+            "E-LIGHTING", "E-POWER", "M-SUPPLY-DUCT", "P-COLD-WATER",
+            "public static IReadOnlyDictionary<string, object> Build",
+            "userApproved", "RouteSpec", "DeviceSpec",
+        ):
+            self.assertIn(token, builder)
+        self.assertIn('CommandMethod("NEXTAIBUILDMEP")', extension)
+        self.assertIn("Approve NextAI MEP schematic", extension)
+        self.assertIn("NOT approved for construction", extension)
+        self.assertIn("generate_mep_auto_layout", cli)
+        self.assertIn("render_mep_svg", cli)
+        self.assertIn("approval_required_before_native_host_write", cli)
+
     def test_autocad_sdk_package_matrix_matches_autodesk_runtime_families(self):
         project = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/nextai-building-model-contract.yml").read_text(encoding="utf-8")
