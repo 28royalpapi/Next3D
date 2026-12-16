@@ -27,7 +27,7 @@ jobs:
           echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Refresh live Kaggle quota and checkpoint status before planning continuation.
           echo "NEXTAI_KAGGLE_AUDIT_TIME_UTC=$(date -u +%FT%TZ)"
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
           PULL_DIR="$(mktemp -d)"
           kaggle kernels pull "$REF" -p "$PULL_DIR" -m
           python - "$PULL_DIR/kernel-metadata.json" "$DATASET" <<'PY'
@@ -99,9 +99,9 @@ jobs:
                   f"found receipts={len(receipts)} bundles={len(bundles)}"
               )
           receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
-          if receipt.get("status") != "TRAINED_6000_STEPS":
+          if receipt.get("status") != "TRAINED_12000_STEPS":
               raise SystemExit(f"TRAINING_RECEIPT_STATUS_MISMATCH: {receipt.get('status')}")
-          if int(receipt.get("actual_optimizer_steps", 0)) != 6000:
+          if int(receipt.get("actual_optimizer_steps", 0)) != 12000:
               raise SystemExit(f"TRAINING_STEP_COUNT_MISMATCH: {receipt.get('actual_optimizer_steps')}")
           loss = receipt.get("train_loss")
           if not isinstance(loss, (int, float)) or not math.isfinite(float(loss)):
@@ -129,7 +129,7 @@ jobs:
                   return json.load(stream)
               training = read_json("nextai-training-output/training_result.json")
               compute = read_json("nextai-training-output/compute_manifest.json")
-              if int(training.get("global_step", 0)) != 6000:
+              if int(training.get("global_step", 0)) != 12000:
                   raise SystemExit(f"BUNDLE_GLOBAL_STEP_MISMATCH: {training.get('global_step')}")
               if not compute.get("cuda_available") or not compute.get("gpu_name"):
                   raise SystemExit("BUNDLE_GPU_MANIFEST_MISSING")
@@ -139,8 +139,8 @@ jobs:
               metrics = training.get("training_metrics") or {}
               if metrics.get("train_loss") is None or abs(float(metrics["train_loss"]) - float(loss)) > 1e-8:
                   raise SystemExit("TRAINING_LOSS_RECEIPT_BUNDLE_MISMATCH")
-              print("VERIFIED_TRAINING_STATUS=TRAINED_6000_STEPS")
-              print("VERIFIED_OPTIMIZER_STEPS=6000")
+              print("VERIFIED_TRAINING_STATUS=TRAINED_12000_STEPS")
+              print("VERIFIED_OPTIMIZER_STEPS=12000")
               print("VERIFIED_GPU=" + str(compute.get("gpu_name")))
               print("VERIFIED_TRAIN_LOSS=" + str(metrics["train_loss"]))
               print("VERIFIED_TRAIN_RUNTIME_SECONDS=" + str(metrics.get("train_runtime")))
