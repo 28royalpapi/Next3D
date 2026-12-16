@@ -8,6 +8,7 @@ on:
       - "scripts/evaluate_nextai_floorplan_solver.mjs"
       - "scripts/test_nextai_planscript_bridge.mjs"
       - "scripts/test_nextai_grid_bridge_capacity.mjs"
+      - "scripts/test_nextai_circulation_fallback.mjs"
       - "scripts/patch_planscript_for_nextai.mjs"
       - "adapters/universal-host/**"
       - "tests/universal-host/**"
@@ -62,6 +63,10 @@ jobs:
       - name: Verify variable-size grid allocations independently of free-placement solver
         if: ${{ !cancelled() && steps.build_planscript.outcome == 'success' }}
         run: node scripts/test_nextai_grid_bridge_capacity.mjs
+
+      - name: Verify five- and ten-bedroom no-grid layouts have complete access paths
+        if: ${{ !cancelled() && steps.build_planscript.outcome == 'success' }}
+        run: node scripts/test_nextai_circulation_fallback.mjs
 
       - name: Evaluate NextAI residential design briefs without a CAD GUI
         run: node scripts/evaluate_nextai_floorplan_solver.mjs
