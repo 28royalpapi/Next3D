@@ -14,12 +14,22 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class NativeHostFeatureGateTests(unittest.TestCase):
-    def test_autocad_rejects_openings_before_native_transaction(self):
+    def test_autocad_creates_validated_2d_openings_and_symbols(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        self.assertIn('unsupportedOpenings.GetArrayLength() > 0', source)
-        self.assertIn("does not yet create hosted door/window openings", source)
-        self.assertLess(source.index("does not yet create hosted door/window openings"),
-                        source.index("public static IReadOnlyDictionary<string, object> Build"))
+        self.assertIn("public List<OpeningSpec> Openings", source)
+        self.assertIn('opening.GetProperty("position")', source)
+        self.assertIn("ValidateOpeningGeometry(spec, opening, sourceRoom)", source)
+        self.assertIn("GetSegmentsWithOpenings(spec)", source)
+        self.assertIn("AddOpeningSymbol(modelSpace, tr, spec, opening", source)
+        self.assertIn('EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS"', source)
+        self.assertIn('EnsureLayer(db, tr, "NEXTAI-WINDOWS"', source)
+        self.assertIn("new Arc(hinge, opening.WidthMm, arcStart, arcEnd)", source)
+        self.assertIn("Opening '{opening.Id}' overlaps on the same wall", source)
+
+    def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
+        self.assertIn("Revit, FreeCAD and BIMCraft remain gated", source)
 
     def test_revit_rejects_openings_before_native_transaction(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
