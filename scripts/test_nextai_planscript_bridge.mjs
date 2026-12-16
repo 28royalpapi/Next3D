@@ -150,7 +150,7 @@ try {
   const signatures = convertedResult.openings.map(openingSignature);
   assert(new Set(signatures).size === signatures.length,
     "Production bridge emitted duplicate door/window openings.");
-  const planScriptOpeningCount = (convertedResult.plan_script.match(/^\\s*opening (?:door|window) /gm) || []).length;
+  const planScriptOpeningCount = (convertedResult.plan_script.match(/^\s*opening (?:door|window) /gm) || []).length;
   assert(planScriptOpeningCount === convertedResult.openings.length,
     "PlanScript text and normalized opening schedule contain different opening counts.");
 
