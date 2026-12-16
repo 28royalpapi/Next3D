@@ -539,6 +539,32 @@
     "floor_to_ceiling_openings_confirmed": {
       "type": "boolean",
       "description": "Explicitly confirms whether the floor-to-ceiling glazing schedule has been supplied, including an intentional empty list."
+    },
+    "space_program_mode": {
+      "type": "string",
+      "enum": [
+        "guided",
+        "custom"
+      ],
+      "description": "Guided counts or a user-authored custom named-space schedule. Custom mode bypasses fixed bedroom/office templates."
+    },
+    "plot_area_m2": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000000000,
+      "description": "Land area when width/depth are not known. An assumed rectangular shape must be explicitly approved."
+    },
+    "plot_area_shape_approved": {
+      "type": "boolean",
+      "description": "Explicit user approval to use a provisional rectangular shape inferred from land area alone."
+    },
+    "plot_dimensions_status": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "proposed_from_area"
+      ],
+      "description": "Distinguishes measured plot dimensions from a provisional area-only rectangle."
     }
   },
   "$defs": {
