@@ -290,11 +290,12 @@ public static class MEPDrawingBuilder
         var rooms = new Dictionary<string, RoomSpec>(StringComparer.OrdinalIgnoreCase);
         foreach (RoomSpec room in spec.Rooms)
         {
-            if (string.IsNullOrWhiteSpace(room.Id) || !rooms.TryAdd(room.Id, room) ||
+            if (string.IsNullOrWhiteSpace(room.Id) || rooms.ContainsKey(room.Id) ||
                 !Finite(room.XMm) || !Finite(room.YMm) || !Finite(room.WidthMm) || !Finite(room.DepthMm) ||
                 room.WidthMm <= 0 || room.DepthMm <= 0 || room.XMm < 0 || room.YMm < 0 ||
                 room.XMm + room.WidthMm > spec.WidthMm || room.YMm + room.DepthMm > spec.DepthMm)
                 throw new ArgumentException("MEP room references need unique IDs and valid envelope geometry.");
+            rooms.Add(room.Id, room);
         }
 
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -344,7 +345,7 @@ public static class MEPDrawingBuilder
                 }
             }
             ValidateEndpoint(route.FromDeviceId, route.Points[0], route.Discipline, devices, route.Id);
-            ValidateEndpoint(route.ToDeviceId, route.Points[^1], route.Discipline, devices, route.Id);
+            ValidateEndpoint(route.ToDeviceId, route.Points[route.Points.Count - 1], route.Discipline, devices, route.Id);
         }
     }
 
