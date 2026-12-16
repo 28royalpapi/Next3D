@@ -131,6 +131,80 @@ try {
   assert(gridResult.solver_access?.native_doors_created === false,
     "Grid validator must not claim native door creation.");
 
+  const mansionGrid = {
+    ...gridProposal,
+    building_name: "Custom Mansion Space-by-Space Grid",
+    envelope: {width_mm:12000,depth_mm:8000},
+    grid: {
+      x_axes:[{id:"A",coordinate_mm:0},{id:"B",coordinate_mm:4000},
+              {id:"C",coordinate_mm:8000},{id:"D",coordinate_mm:12000}],
+      y_axes:[{id:"1",coordinate_mm:0},{id:"2",coordinate_mm:4000},
+              {id:"3",coordinate_mm:8000}]
+    },
+    rooms: [
+      {id:"foyer",name:"Entrance Foyer",space_type:"foyer",is_entry:true,
+       rect:{x_mm:0,y_mm:0,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Main Hall","Main Living Room"],
+       grid_ref:{x_start:"A",x_end:"B",y_start:"1",y_end:"2"}},
+      {id:"hall",name:"Main Hall",space_type:"hall",
+       rect:{x_mm:0,y_mm:4000,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Entrance Foyer","Dog-leg Stair Core"],
+       grid_ref:{x_start:"A",x_end:"B",y_start:"2",y_end:"3"}},
+      {id:"living",name:"Main Living Room",space_type:"living",target_area_m2:20,
+       rect:{x_mm:4000,y_mm:0,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Entrance Foyer","Dog-leg Stair Core","Shared Bathroom"],
+       grid_ref:{x_start:"B",x_end:"C",y_start:"1",y_end:"2"}},
+      {id:"stair",name:"Dog-leg Stair Core",space_type:"stairwell",
+       rect:{x_mm:4000,y_mm:4000,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Main Hall","Main Living Room","Master Bedroom"],
+       grid_ref:{x_start:"B",x_end:"C",y_start:"2",y_end:"3"}},
+      {id:"bath",name:"Shared Bathroom",space_type:"bath",
+       rect:{x_mm:8000,y_mm:0,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Main Living Room"],
+       grid_ref:{x_start:"C",x_end:"D",y_start:"1",y_end:"2"}},
+      {id:"bedroom",name:"Master Bedroom",space_type:"bedroom",
+       rect:{x_mm:8000,y_mm:4000,width_mm:4000,depth_mm:4000},
+       adjacent_to:["Dog-leg Stair Core"],
+       grid_ref:{x_start:"C",x_end:"D",y_start:"2",y_end:"3"}}
+    ]
+  };
+  const mansionRun = spawnSync(process.execPath, [bridge, JSON.stringify({layout_mode:"grid_based"})], {
+    input:JSON.stringify(mansionGrid),encoding:"utf8",maxBuffer:32*1024*1024
+  });
+  assert(mansionRun.status === 0, mansionRun.stderr || "Custom mansion grid layout failed.");
+  const mansionResult = JSON.parse(mansionRun.stdout);
+  assert(mansionResult.rooms.length === 6, "Custom grid lost one or more user-named spaces.");
+  assert(mansionResult.solver_access?.connected_room_count === 6,
+    "Custom mansion graph did not connect every occupiable space to the entry.");
+  assert(mansionResult.solver_access?.door_connection_candidates.length >= 6,
+    "Requested room/stair adjacencies were not retained as shared-boundary candidates.");
+  assert(mansionResult.rooms.find(room=>room.id==="stair")?.space_type === "stairwell",
+    "The staircase core was not preserved as its own named space.");
+  assert(mansionResult.warnings.length === 1 && mansionResult.warnings[0].includes("Main Living Room"),
+    "Target-area deviation was not surfaced as a review warning.");
+  assert(mansionResult.solver_access?.native_doors_created === false,
+    "Shared-boundary candidates must not be misrepresented as native doors.");
+
+  const impossibleMansion = JSON.parse(JSON.stringify(mansionGrid));
+  impossibleMansion.rooms.find(room=>room.id==="stair").adjacent_to = ["Main Hall","Main Living Room"];
+  impossibleMansion.rooms.find(room=>room.id==="bedroom").adjacent_to = ["Entrance Foyer"];
+  const impossibleRun = spawnSync(process.execPath, [bridge, JSON.stringify({layout_mode:"grid_based"})], {
+    input:JSON.stringify(impossibleMansion),encoding:"utf8",maxBuffer:32*1024*1024
+  });
+  assert(impossibleRun.status !== 0 &&
+    /Requested adjacency .*not physically possible/.test(impossibleRun.stderr),
+    "A physically impossible named stair/room adjacency was not rejected.");
+
+  const disconnectedMansion = JSON.parse(JSON.stringify(mansionGrid));
+  disconnectedMansion.rooms.find(room=>room.id==="stair").adjacent_to = ["Main Hall","Main Living Room"];
+  disconnectedMansion.rooms.find(room=>room.id==="bedroom").adjacent_to = [];
+  const disconnectedRun = spawnSync(process.execPath, [bridge, JSON.stringify({layout_mode:"grid_based"})], {
+    input:JSON.stringify(disconnectedMansion),encoding:"utf8",maxBuffer:32*1024*1024
+  });
+  assert(disconnectedRun.status !== 0 &&
+    /no verified access path/.test(disconnectedRun.stderr),
+    "A custom room with no path from the entry was not rejected.");
+
   const converted = spawnSync(process.execPath, [bridge], {
     input: JSON.stringify(proposal),
     encoding: "utf8",
