@@ -9,7 +9,7 @@ from typing import Any, Mapping
 import math
 
 SCHEMA_VERSION = "1.0.0"
-MAX_ROOMS = 100
+MAX_ROOMS = 500
 MIN_ROOM_EDGE_MM = 900.0
 MAX_BUILDING_EDGE_MM = 100_000.0
 
@@ -119,9 +119,42 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
                     raise FloorPlanError(f"rooms[{index}] rect disagrees with its grid_ref by more than 1 mm.")
         if x + room_width > width + 1e-6 or y + room_depth > depth + 1e-6:
             raise FloorPlanError(f"Room '{name}' extends outside the building envelope.")
+        space_type = str(room.get("space_type", room.get("room_type", "room"))).strip().casefold() or "room"
+        if len(space_type) > 40:
+            raise FloorPlanError(f"rooms[{index}].space_type must contain 1 to 40 characters.")
+        adjacent_to = room.get("adjacent_to", [])
+        if not isinstance(adjacent_to, list) or any(not str(value).strip() for value in adjacent_to):
+            raise FloorPlanError(f"rooms[{index}].adjacent_to must be an array of names or IDs.")
+        if len({str(value).casefold() for value in adjacent_to}) != len(adjacent_to):
+            raise FloorPlanError(f"rooms[{index}].adjacent_to contains duplicate references.")
+        is_entry = room.get("is_entry", False)
+        if not isinstance(is_entry, bool):
+            raise FloorPlanError(f"rooms[{index}].is_entry must be boolean.")
+        area_m2 = room_width * room_depth / 1_000_000
+        area_fields: dict[str, float | None] = {}
+        for key in ("target_area_m2", "min_area_m2", "max_area_m2"):
+            raw = room.get(key)
+            if raw is None:
+                area_fields[key] = None
+                continue
+            value = _number(raw, f"rooms[{index}].{key}", 0.01, 1_000_000)
+            area_fields[key] = value
+        if area_fields["min_area_m2"] is not None and area_m2 + 1e-6 < area_fields["min_area_m2"]:
+            raise FloorPlanError(f"Room '{name}' is below its requested minimum area.")
+        if area_fields["max_area_m2"] is not None and area_m2 - 1e-6 > area_fields["max_area_m2"]:
+            raise FloorPlanError(f"Room '{name}' exceeds its requested maximum area.")
+        if (area_fields["min_area_m2"] is not None and area_fields["max_area_m2"] is not None and
+                area_fields["min_area_m2"] > area_fields["max_area_m2"]):
+            raise FloorPlanError(f"Room '{name}' has min_area_m2 greater than max_area_m2.")
         cleaned.append({
             "id": room_id,
             "name": name,
+            "space_type": space_type,
+            "is_entry": is_entry,
+            "adjacent_to": [str(value).strip() for value in adjacent_to],
+            "target_area_m2": area_fields["target_area_m2"],
+            "min_area_m2": area_fields["min_area_m2"],
+            "max_area_m2": area_fields["max_area_m2"],
             "rect": {"x_mm": x, "y_mm": y, "width_mm": room_width, "depth_mm": room_depth},
             "dimension_status": str(room.get("dimension_status", "proposed")),
             **({"grid_ref": {key: str(grid_ref[key]) for key in ("x_start", "x_end", "y_start", "y_end")}} if isinstance(grid_ref, Mapping) else {}),
