@@ -214,8 +214,13 @@ replaceOnce(
         const expanded = generateAndScoreCandidates(
           room, validCells, frame, placedRooms, intent, attachedRooms
         );
-        placementPool = expanded.candidates.slice(0, maxCandidatesPerRoom);
+        // Filter connectivity BEFORE truncating by score: a valid access
+        // candidate can rank below the first 40 geometric candidates.
+        placementPool = expanded.candidates;
         connectedCandidates = findConnected(placementPool);
+        if (connectedCandidates.length === 0) {
+          placementPool = placementPool.slice(0, maxCandidatesPerRoom);
+        }
       }
 
       // Every connected candidate still passes the same room geometry,
