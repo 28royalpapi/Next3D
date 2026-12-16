@@ -57,6 +57,19 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:8001", installer)
 
+    def test_freecad_native_mep_writer_preserves_schematic_only_guard_and_native_groups(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py").read_text(encoding="utf-8")
+        for token in ("build_native_mep_schematic", "App::DocumentObjectGroup",
+                      "Draft.make_wire", "Part.makeCircle",
+                      "engineering_validation", "not_performed",
+                      "construction_approved", "False",
+                      "user_approved is not True"):
+            self.assertIn(token, source)
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        self.assertIn("mep_approved_by_user", panel)
+        self.assertIn("build_native_mep_schematic", panel)
+        self.assertIn("native_mep_receipt", panel)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
