@@ -159,8 +159,7 @@ public static class FloorPlanBuilder
 
                 foreach (RoomSpec room in spec.Rooms)
                 {
-                    // The wall strips provide room boundaries. Do not redraw closed
-                    // room rectangles here: they would bridge across door/window gaps.
+                    // Do not redraw closed room rectangles here; they would bridge across door/window gaps.
 
                     double cx = room.XMm + room.WidthMm / 2.0;
                     double cy = room.YMm + room.DepthMm / 2.0;
@@ -514,17 +513,6 @@ public static class FloorPlanBuilder
         poly.AddVertexAt(1, p2, 0, 0, 0);
         poly.AddVertexAt(2, p3, 0, 0, 0);
         poly.AddVertexAt(3, p4, 0, 0, 0);
-        poly.Closed = true;
-        return poly;
-    }
-
-    private static Polyline MakeRectangle(double x, double y, double width, double depth)
-    {
-        var poly = new Polyline();
-        poly.AddVertexAt(0, new Point2d(x, y), 0, 0, 0);
-        poly.AddVertexAt(1, new Point2d(x + width, y), 0, 0, 0);
-        poly.AddVertexAt(2, new Point2d(x + width, y + depth), 0, 0, 0);
-        poly.AddVertexAt(3, new Point2d(x, y + depth), 0, 0, 0);
         poly.Closed = true;
         return poly;
     }
