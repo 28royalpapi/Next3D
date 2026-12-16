@@ -27,7 +27,16 @@ def verify_object(doc, name):
     obj = doc.getObject(name)
     require(obj is not None, "Native MEP object missing: " + name)
     shape = getattr(obj, "Shape", None)
-    require(shape is not None and not shape.isNull() and shape.isValid(),
+    if shape is None:
+        require("Text" in obj.PropertiesList,
+                "Native MEP object has neither geometric Shape nor a text annotation: " + obj.Label)
+        text_value = obj.Text
+        if isinstance(text_value, (list, tuple)):
+            text_value = "\\n".join(str(item) for item in text_value)
+        require(bool(str(text_value).strip()), "Native MEP text annotation is empty: " + obj.Label)
+        return {"name":obj.Name,"label":obj.Label,"type_id":obj.TypeId,
+                "text_annotation_valid":True,"text":str(text_value)}
+    require(not shape.isNull() and shape.isValid(),
             "Native MEP geometry invalid: " + obj.Label)
     return {"name":obj.Name,"label":obj.Label,"type_id":obj.TypeId,
             "shape_valid":True,"edge_count":len(shape.Edges)}
