@@ -30,7 +30,7 @@ def verify_object(doc, name):
     require(shape is not None and not shape.isNull() and shape.isValid(),
             "Native MEP geometry invalid: " + obj.Label)
     return {"name":obj.Name,"label":obj.Label,"type_id":obj.TypeId,
-            "shape_valid":True,"edge_count":int(shape.Edges.Count)}
+            "shape_valid":True,"edge_count":len(shape.Edges)}
 
 try:
     from mep_auto_layout import generate_mep_auto_layout
