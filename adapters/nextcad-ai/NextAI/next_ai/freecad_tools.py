@@ -741,6 +741,23 @@ def _create_step(doc, tool, args):
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object.")
 
+    if tool == "queue_architectural_floor_plan":
+        from host_handoff import publish_approved_floor_plan
+        result = publish_approved_floor_plan(
+            "freecad", args.get("floor_plan")
+        )
+        return {
+            "queued": True,
+            "operation": "create_floor_plan",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "message": (
+                "The approved floor plan was queued for native FreeCAD Arch generation. "
+                "The workbench must return its native execution receipt before the operation can be called successful."
+            ),
+        }
+
     if tool == "queue_multistorey_building":
         from host_handoff import publish_approved_multistorey_building
         result = publish_approved_multistorey_building(
