@@ -55,14 +55,3 @@ console.log("NEXTAI_GRID_BRIDGE_CAPACITY_500=PASS");
 console.log("requested_spaces=" + roomCount + " placed_spaces=" + result.rooms.length +
   " reachable_spaces=" + result.solver_access.connected_room_count);
 
-const circulation = spawnSync(process.execPath, [
-  path.join(root, "scripts/test_nextai_circulation_fallback.mjs")
-], {
-  encoding: "utf8",
-  maxBuffer: 32 * 1024 * 1024
-});
-if (circulation.status !== 0) {
-  process.stderr.write(circulation.stderr || "NextAI circulation acceptance failed.\\n");
-  process.exit(1);
-}
-process.stdout.write(circulation.stdout);
