@@ -39,6 +39,10 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn("unique non-empty id and name", control)
         self.assertIn("@enum = new[] { " + '"proposed", "measured"' + " }", control)
         self.assertIn("Never return an empty floor_plan.rooms array", control)
+        self.assertIn("plot_dimensions_mm always means the land boundary", control)
+        self.assertIn("site_dimensions_mm always means the intended building footprint", control)
+        self.assertIn("A record-only or do-not-draw request must keep floor_plan null", control)
+        self.assertIn("Do not invent alternative keys such as floor_x, floor_y, floor_z", control)
         self.assertIn("shared_designer_system_prompt", smoke)
         self.assertIn("HostOperationProfile", control)
 
