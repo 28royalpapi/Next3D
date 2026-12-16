@@ -2,7 +2,7 @@ name: NextAI standalone Windows assistant and host contracts
 
 on:
   push:
-    branches: [nextai-deep-training]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
     paths:
       - "apps/NextAI.Desktop/**"
       - "adapters/dotnet-workspace/**"
