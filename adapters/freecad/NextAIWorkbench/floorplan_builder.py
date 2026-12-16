@@ -53,11 +53,6 @@ def build_floor_plan(
             "The multi-storey request was rejected before opening a document transaction."
         )
     plan = validate_floor_plan(spec)
-    if plan.get("openings"):
-        raise FloorPlanError(
-            "The current FreeCAD native builder does not yet create hosted doors/windows. "
-            "The approved plan was rejected before opening a FreeCAD transaction; no document objects were changed."
-        )
     App, Draft, Arch = _freecad_modules()
     doc = App.ActiveDocument or App.newDocument("NextAI_FloorPlan")
 
@@ -65,6 +60,7 @@ def build_floor_plan(
     created_spaces = []
     created_labels = []
     created_dimensions = []
+    created_openings = []
     offset_x = float((world_offset_mm or {}).get("x_mm", 0.0))
     offset_y = float((world_offset_mm or {}).get("y_mm", 0.0))
     elevation = float(base_elevation_mm)
@@ -76,7 +72,8 @@ def build_floor_plan(
         transaction_open = True
     try:
         segments = wall_segments(plan)
-        total_steps = len(segments) + len(plan["rooms"]) * 3
+        segment_walls = []
+        total_steps = len(segments) + len(plan["rooms"]) * 3 + len(plan.get("openings", []))
         step = 0
 
         for index, segment in enumerate(segments, start=1):
@@ -101,9 +98,118 @@ def build_floor_plan(
                 raise RuntimeError(f"FreeCAD failed to create Arch wall {index}.")
             wall.Label = f"{'Exterior' if segment['kind'] == 'exterior' else 'Partition'} Wall {index:02d}"
             created_walls.append(wall)
+            segment_walls.append((segment, wall))
             step += 1
             if progress:
                 progress(step, total_steps, "create_arch_wall")
+
+        for opening in plan.get("openings", []):
+            room = next(item for item in plan["rooms"] if item["id"] == opening["room_id"])
+            rect = room["rect"]
+            side = opening["wall"]
+            if side == "north":
+                edge_axis, edge_coordinate = "horizontal", rect["y_mm"] + rect["depth_mm"]
+                start_coordinate = rect["x_mm"] + opening["offset_mm"]
+            elif side == "south":
+                edge_axis, edge_coordinate = "horizontal", rect["y_mm"]
+                start_coordinate = rect["x_mm"] + opening["offset_mm"]
+            elif side == "east":
+                edge_axis, edge_coordinate = "vertical", rect["x_mm"] + rect["width_mm"]
+                start_coordinate = rect["y_mm"] + opening["offset_mm"]
+            else:
+                edge_axis, edge_coordinate = "vertical", rect["x_mm"]
+                start_coordinate = rect["y_mm"] + opening["offset_mm"]
+            opening_end = start_coordinate + opening["width_mm"]
+            host = None
+            for segment, candidate_wall in segment_walls:
+                x1, y1 = segment["start_mm"]
+                x2, y2 = segment["end_mm"]
+                if edge_axis == "horizontal":
+                    if abs(y1 - edge_coordinate) <= 1.0 and abs(y2 - edge_coordinate) <= 1.0:
+                        low, high = min(x1, x2), max(x1, x2)
+                    else:
+                        continue
+                else:
+                    if abs(x1 - edge_coordinate) <= 1.0 and abs(x2 - edge_coordinate) <= 1.0:
+                        low, high = min(y1, y2), max(y1, y2)
+                    else:
+                        continue
+                if low - 1e-6 <= start_coordinate and opening_end <= high + 1e-6:
+                    host = candidate_wall
+                    break
+            if host is None:
+                raise FloorPlanError(
+                    f"Opening '{opening['id']}' does not lie on a native wall segment for room '{room['name']}'."
+                )
+
+            if edge_axis == "horizontal":
+                x_position = start_coordinate
+                y_position = edge_coordinate
+                rotation = App.Rotation(
+                    App.Vector(1, 0, 0), App.Vector(0, 0, 1),
+                    App.Vector(0, -1, 0), "ZXY",
+                )
+            else:
+                x_position = edge_coordinate
+                y_position = start_coordinate
+                rotation = App.Rotation(
+                    App.Vector(0, 1, 0), App.Vector(0, 0, 1),
+                    App.Vector(1, 0, 0), "ZXY",
+                )
+            placement = App.Placement(
+                App.Vector(
+                    offset_x + x_position,
+                    offset_y + y_position,
+                    elevation + opening["sill_height_mm"],
+                ),
+                rotation,
+            )
+            if opening["kind"] == "door":
+                native_opening = Arch.makeWindowPreset(
+                    "Simple door",
+                    width=opening["width_mm"],
+                    height=opening["height_mm"],
+                    h1=50, h2=50, h3=50, w1=70, w2=40, o1=0, o2=0,
+                    placement=placement,
+                )
+            else:
+                native_opening = Arch.makeWindowPreset(
+                    "Fixed",
+                    width=opening["width_mm"],
+                    height=opening["height_mm"],
+                    h1=50, h2=50, h3=50, w1=50, w2=25, o1=0, o2=0,
+                    placement=placement,
+                )
+            if native_opening is None:
+                raise RuntimeError(f"FreeCAD failed to create Arch {opening['kind']} '{opening['id']}'.")
+            native_opening.Label = (
+                f"{'Door' if opening['kind'] == 'door' else 'Window'} — "
+                f"{room['name']} — {opening['id']}"
+            )
+            native_opening.IfcType = "Door" if opening["kind"] == "door" else "Window"
+            native_opening.HoleDepth = 0
+            native_opening.Hosts = [host]
+            for property_name, property_type, value, description in (
+                ("NextAIOpeningId", "App::PropertyString", opening["id"], "Stable NextAI opening identifier"),
+                ("NextAIOpeningKind", "App::PropertyString", opening["kind"], "Door or window"),
+                ("NextAIRoomId", "App::PropertyString", opening["room_id"], "Room containing this opening"),
+                ("NextAIWallSide", "App::PropertyString", side, "Named room wall side"),
+                ("NextAIWidthMm", "App::PropertyLength", opening["width_mm"], "Requested opening width"),
+                ("NextAIHeightMm", "App::PropertyLength", opening["height_mm"], "Requested opening height"),
+                ("NextAISillHeightMm", "App::PropertyLength", opening["sill_height_mm"], "Opening sill above finished floor"),
+                ("NextAIDimensionStatus", "App::PropertyString", opening["dimension_status"], "Confirmed or proposed opening dimensions"),
+            ):
+                if property_name not in native_opening.PropertiesList:
+                    native_opening.addProperty(property_type, property_name, "NextAI", description)
+                setattr(native_opening, property_name, value)
+            doc.recompute()
+            shape = getattr(native_opening, "Shape", None)
+            if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+                raise RuntimeError(f"Native Arch {opening['kind']} '{opening['id']}' has no valid solid geometry.")
+            created_openings.append(native_opening)
+            step += 1
+            if progress:
+                progress(step, total_steps, "create_arch_opening")
 
         for room in plan["rooms"]:
             rect = room["rect"]
@@ -154,14 +260,14 @@ def build_floor_plan(
                 progress(step, total_steps, "create_room_dimension")
 
         doc.recompute()
-        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_labels + created_dimensions,
+        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_labels + created_dimensions + created_openings,
                                               name=plan["storey_name"])
         if building_part is None:
             raise RuntimeError("FreeCAD could not create the native BuildingPart container.")
         doc.recompute()
 
         invalid = []
-        for obj in created_walls + created_spaces:
+        for obj in created_walls + created_spaces + created_openings:
             shape = getattr(obj, "Shape", None)
             if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
                 invalid.append(obj.Label)
@@ -189,6 +295,8 @@ def build_floor_plan(
         "space_objects": [obj.Name for obj in created_spaces],
         "room_labels": [obj.Name for obj in created_labels],
         "dimension_objects": [obj.Name for obj in created_dimensions],
+        "opening_objects": [obj.Name for obj in created_openings],
+        "opening_count": len(created_openings),
         "room_count": len(created_spaces),
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
