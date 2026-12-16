@@ -7,6 +7,7 @@ on:
       - "research/floorplanning/**"
       - "scripts/evaluate_nextai_floorplan_solver.mjs"
       - "scripts/test_nextai_planscript_bridge.mjs"
+      - "scripts/test_nextai_grid_bridge_capacity.mjs"
       - "scripts/patch_planscript_for_nextai.mjs"
       - "adapters/universal-host/**"
       - "tests/universal-host/**"
@@ -54,8 +55,13 @@ jobs:
         run: node scripts/patch_planscript_for_nextai.mjs
 
       - name: Build the upstream solver
+        id: build_planscript
         working-directory: research/vendor/planscript
         run: npm run build
+
+      - name: Verify variable-size grid allocations independently of free-placement solver
+        if: ${{ !cancelled() && steps.build_planscript.outcome == 'success' }}
+        run: node scripts/test_nextai_grid_bridge_capacity.mjs
 
       - name: Evaluate NextAI residential design briefs without a CAD GUI
         run: node scripts/evaluate_nextai_floorplan_solver.mjs
