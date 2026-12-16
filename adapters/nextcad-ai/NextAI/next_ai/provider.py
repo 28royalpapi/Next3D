@@ -289,7 +289,13 @@ def response_schema_for_tools(
     }
 
 
-def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
+def build_payload(
+    messages,
+    model: str = DEFAULT_MODEL,
+    *,
+    min_plan_items: int = 0,
+    max_plan_items: int = 20,
+) -> dict:
     """Build a bounded text or multimodal request without changing its content."""
     if not isinstance(messages, list) or not messages:
         raise ProviderError("NextAI needs at least one conversation message.")
@@ -313,12 +319,27 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
                         "data:image/"
                     ):
                         raise ProviderError("Images must be supplied as local image data, not remote URLs.")
+
+    if (not isinstance(min_plan_items, int) or not isinstance(max_plan_items, int)
+            or not 0 <= min_plan_items <= max_plan_items <= 20):
+        raise ProviderError("Plan item bounds must satisfy 0 <= min_plan_items <= max_plan_items <= 20.")
+    available_tools = available_tools_from_messages(messages)
+    if min_plan_items and not available_tools:
+        raise ProviderError("A non-empty native plan cannot be required without an exact live tool context.")
+    response_schema = (
+        response_schema_for_tools(
+            available_tools,
+            min_plan_items=min_plan_items,
+            max_plan_items=max_plan_items,
+        )
+        if available_tools else NEXTAI_RESPONSE_SCHEMA
+    )
     return {
         "model": model or DEFAULT_MODEL,
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max(256, min(int(__import__("os").environ.get("NEXTAI_MAX_RESPONSE_TOKENS", "4096")), 8192)),
-        # Qwen3.5 can spend the completion budget in its reasoning channel when a
+        # Qwen3.5 can spend the completion budget in the reasoning channel when a
         # strict JSON schema is active, leaving message.content empty. The pinned
         # llama.cpp runtime supports reasoning_effort="none" for this structured
         # operator endpoint, so the final typed plan is emitted in message.content.
@@ -328,18 +349,28 @@ def build_payload(messages, model: str = DEFAULT_MODEL) -> dict:
             "json_schema": {
                 "name": "nextai_native_plan",
                 "strict": True,
-                "schema": response_schema_for_tools(available_tools_from_messages(messages))
-                if available_tools_from_messages(messages) else NEXTAI_RESPONSE_SCHEMA,
+                "schema": response_schema,
             },
         },
         "stream": False,
     }
 
-
-def chat(messages, model: str = DEFAULT_MODEL, endpoint: str = DEFAULT_ENDPOINT) -> str:
+def chat(
+    messages,
+    model: str = DEFAULT_MODEL,
+    endpoint: str = DEFAULT_ENDPOINT,
+    *,
+    min_plan_items: int = 0,
+    max_plan_items: int = 20,
+) -> str:
     """Send a bounded local text/image request; never use remote fallback."""
     url = _validated_endpoint(endpoint)
-    payload = build_payload(messages, model)
+    payload = build_payload(
+        messages,
+        model,
+        min_plan_items=min_plan_items,
+        max_plan_items=max_plan_items,
+    )
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     if len(body) > MAX_REQUEST_BYTES:
         raise ProviderError("The NextAI request is too large. Reduce the number or size of attached drawings.")
