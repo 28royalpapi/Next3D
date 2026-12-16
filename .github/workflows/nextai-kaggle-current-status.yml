@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
           mkdir -p kaggle-step6000-metrics
-          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '.*(training_result|corpus_audit|large_scale_run_report)\\.json'
+          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '(training_result|corpus_audit|large_scale_run_report)\.json$'
           python - <<'PY'
           import json
           from pathlib import Path
