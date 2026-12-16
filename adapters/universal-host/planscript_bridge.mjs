@@ -24,6 +24,71 @@ function rectMm(room) {
     depth_mm: toMm(r.y2 - r.y1),
   };
 }
+
+function resolveOpeningPosition(opening, roomById, footprint) {
+  const roomId = String(opening.roomId || opening.room_id || "");
+  const room = roomById.get(roomId);
+  if (!room) throw new Error("Opening references unknown room '" + roomId + "'.");
+  const a = rectMm(room);
+  const t = Number(opening.position);
+  const width = toMm(opening.width);
+  if (!Number.isFinite(t) || t < 0 || t > 1 || !Number.isFinite(width) || width <= 0) {
+    throw new Error("Opening '" + roomId + "' has an invalid edge position or width.");
+  }
+
+  const edge = String(opening.edge || "").toLowerCase();
+  const connectsTo = opening.connectsTo || opening.connects_to || null;
+  const tolerance = 2;
+  let orientation;
+  let x;
+  let y;
+
+  if (connectsTo) {
+    const otherRoom = roomById.get(String(connectsTo));
+    if (!otherRoom) throw new Error("Opening connects to unknown room '" + connectsTo + "'.");
+    const b = rectMm(otherRoom);
+    const overlapX = Math.min(a.x_mm + a.width_mm, b.x_mm + b.width_mm) - Math.max(a.x_mm, b.x_mm);
+    const overlapY = Math.min(a.y_mm + a.depth_mm, b.y_mm + b.depth_mm) - Math.max(a.y_mm, b.y_mm);
+    const verticalEdges = [
+      {edge:"east", gap:Math.abs(a.x_mm + a.width_mm - b.x_mm), x:(a.x_mm + a.width_mm + b.x_mm) / 2, start:Math.max(a.y_mm,b.y_mm), length:overlapY},
+      {edge:"west", gap:Math.abs(a.x_mm - (b.x_mm + b.width_mm)), x:(a.x_mm + b.x_mm + b.width_mm) / 2, start:Math.max(a.y_mm,b.y_mm), length:overlapY},
+    ];
+    const horizontalEdges = [
+      {edge:"north", gap:Math.abs(a.y_mm + a.depth_mm - b.y_mm), y:(a.y_mm + a.depth_mm + b.y_mm) / 2, start:Math.max(a.x_mm,b.x_mm), length:overlapX},
+      {edge:"south", gap:Math.abs(a.y_mm - (b.y_mm + b.depth_mm)), y:(a.y_mm + b.y_mm + b.depth_mm) / 2, start:Math.max(a.x_mm,b.x_mm), length:overlapX},
+    ];
+    const candidates = [...verticalEdges, ...horizontalEdges]
+      .filter(item => item.gap <= tolerance && item.length >= width - tolerance);
+    const selected = candidates.find(item => item.edge === edge) || candidates[0];
+    if (!selected) {
+      throw new Error("Opening between '" + roomId + "' and '" + connectsTo + "' does not lie on a shared wall wide enough for its width.");
+    }
+    orientation = ["east","west"].includes(selected.edge) ? "vertical" : "horizontal";
+    if (orientation === "vertical") {
+      x = selected.x;
+      y = selected.start + selected.length * t;
+    } else {
+      x = selected.start + selected.length * t;
+      y = selected.y;
+    }
+    if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new Error("Opening between '" + roomId + "' and '" + connectsTo + "' has no valid wall coordinate.");
+    }
+    return {edge:selected.edge,orientation,x_mm:Number(x.toFixed(3)),y_mm:Number(y.toFixed(3)),is_exterior:false};
+  }
+
+  const limits = {
+    south:{orientation:"horizontal",x:a.x_mm + a.width_mm * t,y:a.y_mm,valid:Math.abs(a.y_mm - footprint.min_y_mm) <= tolerance},
+    north:{orientation:"horizontal",x:a.x_mm + a.width_mm * t,y:a.y_mm + a.depth_mm,valid:Math.abs(a.y_mm + a.depth_mm - footprint.max_y_mm) <= tolerance},
+    west:{orientation:"vertical",x:a.x_mm,y:a.y_mm + a.depth_mm * t,valid:Math.abs(a.x_mm - footprint.min_x_mm) <= tolerance},
+    east:{orientation:"vertical",x:a.x_mm + a.width_mm,y:a.y_mm + a.depth_mm * t,valid:Math.abs(a.x_mm + a.width_mm - footprint.max_x_mm) <= tolerance},
+  };
+  const selected = limits[edge];
+  if (!selected || !selected.valid) {
+    throw new Error("Exterior opening on '" + roomId + "' does not lie on the declared building footprint edge.");
+  }
+  return {edge,orientation:selected.orientation,x_mm:Number(selected.x.toFixed(3)),y_mm:Number(selected.y.toFixed(3)),is_exterior:true};
+}
 function inferRoomType(room) {
   const raw = (String(room.room_type || "") + " " + String(room.name || "")).toLowerCase();
   if (/foyer|entrance|vestibule/.test(raw)) return "foyer";
@@ -312,15 +377,28 @@ function run(intentSource, options = {}) {
     source: "deterministic_planscript_solver",
     dimension_status: "proposed",
   }));
-  const openings = (result.state.openings || []).map((opening, index) => ({
-    id: String(opening.id || ("opening-" + (index + 1))),
-    kind: String(opening.type || "door").toLowerCase(),
-    width_mm: toMm(opening.width),
-    room_id: opening.roomId || opening.room_id || null,
-    connects_to: opening.connectsTo || null,
-    position: opening.position ? {x_mm: toMm(opening.position.x), y_mm: toMm(opening.position.y)} : null,
-    source: "deterministic_planscript_solver",
-  }));
+  const openingRoomById = new Map(placed.map(room => [room.id, room]));
+  const footprintMm = {
+    min_x_mm: toMm(minX),
+    min_y_mm: toMm(minY),
+    max_x_mm: toMm(maxX),
+    max_y_mm: toMm(maxY),
+  };
+  const openings = (result.state.openings || []).map((opening, index) => {
+    const placement = resolveOpeningPosition(opening, openingRoomById, footprintMm);
+    return {
+      id: String(opening.id || ("opening-" + (index + 1))),
+      kind: String(opening.type || "door").toLowerCase(),
+      width_mm: toMm(opening.width),
+      room_id: opening.roomId || opening.room_id || null,
+      connects_to: opening.connectsTo || opening.connects_to || null,
+      edge: placement.edge,
+      orientation: placement.orientation,
+      is_exterior: placement.is_exterior,
+      position: {x_mm:placement.x_mm,y_mm:placement.y_mm},
+      source: "deterministic_planscript_solver",
+    };
+  });
   const compiled = compile(result.planScript, {
     emitSVG: true,
     svgOptions: { showDimensions: true, showLabels: true },
