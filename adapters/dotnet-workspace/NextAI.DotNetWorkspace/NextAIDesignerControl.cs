@@ -1197,10 +1197,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex PlotAreaPattern = new(
-        @"\\b(?:plot|land|site|property)\\s+(?:area|size)?\\s*(?:is|of|:)?\\s*(?<area>\\d+(?:[.,]\\d+)?)\\s*(?:m2|m²|sqm|square\\s+met(?:re|er)s?)\\b",
+        @"\b(?:plot|land|site|property)\s+(?:area|size)?\s*(?:is|of|:)?\s*(?<area>\d+(?:[.,]\d+)?)\s*(?:m2|m²|sqm|square\s+met(?:re|er)s?)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex PlotAspectRatioPattern = new(
-        @"\\b(?:plot\\s+)?aspect\\s+ratio\\s*(?:is|of|:)?\\s*(?<width>\\d+(?:[.,]\\d+)?)\\s*[:/]\\s*(?<depth>\\d+(?:[.,]\\d+)?)\\b",
+        @"\b(?:plot\s+)?aspect\s+ratio\s*(?:is|of|:)?\s*(?<width>\d+(?:[.,]\d+)?)\s*[:/]\s*(?<depth>\d+(?:[.,]\d+)?)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private Dictionary<string, JsonElement> CaptureKnownDimensions(string message)
