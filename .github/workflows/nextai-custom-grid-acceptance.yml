@@ -1,0 +1,49 @@
+name: NextAI custom named-space grid acceptance
+
+on:
+  push:
+    branches: [nextai-building-intelligence-hardening]
+    paths:
+      - "adapters/universal-host/planscript_bridge.mjs"
+      - "adapters/universal-host/grid_space_layout.py"
+      - "scripts/test_nextai_custom_grid_layout.mjs"
+      - "tests/universal-host/test_grid_space_layout.py"
+      - ".github/workflows/nextai-custom-grid-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-custom-grid-acceptance
+  cancel-in-progress: true
+
+jobs:
+  custom-grid:
+    name: Mansion adjacency + 101-room grid acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out pinned MIT-licensed PlanScript dependency
+        uses: actions/checkout@v4
+        with:
+          repository: jfromaniello/planscript
+          ref: 6b0a0c08ec4e58ac8001681833fd03546cd144ab
+          path: research/vendor/planscript
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: research/vendor/planscript/package-lock.json
+
+      - name: Install and build the deterministic bridge dependency
+        working-directory: research/vendor/planscript
+        run: |
+          npm ci
+          npm run build
+
+      - name: Validate custom mansion grid and 101 named spaces through the production bridge
+        run: node scripts/test_nextai_custom_grid_layout.mjs
