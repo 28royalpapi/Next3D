@@ -1,0 +1,186 @@
+# -*- coding: utf-8 -*-
+"""Real FreeCAD 26.3 native Arch builder acceptance, executed by FreeCADCmd."""
+from __future__ import print_function
+
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import FreeCAD as App
+
+ROOT = Path(os.environ.get("GITHUB_WORKSPACE", os.getcwd())).resolve()
+REPORT = Path(os.environ.get(
+    "NEXTAI_FREECAD_ARCH_REPORT",
+    str(ROOT / "artifacts" / "nextai-freecad-arch" / "acceptance.json")
+)).resolve()
+PROJECT = Path(os.environ.get(
+    "NEXTAI_FREECAD_PROJECT",
+    str(REPORT.parent / "nextai-arch-acceptance.FCStd")
+)).resolve()
+ADAPTER = ROOT / "adapters" / "freecad" / "NextAIWorkbench"
+CORE = ROOT / "adapters" / "universal-host"
+for item in (str(CORE), str(ADAPTER)):
+    if item not in sys.path:
+        sys.path.insert(0, item)
+
+report = {
+    "status": "FAIL",
+    "suite": "nextai_standalone_freecad_arch_native_save_reopen",
+    "host": "FreeCAD",
+    "host_version": ".".join(str(part) for part in App.Version()[:3]),
+    "mode": "real_freecad_python_arch_api",
+    "project_file": str(PROJECT),
+    "checks": {},
+    "walls": [],
+    "spaces": [],
+    "errors": [],
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def check_shape(obj, require_solid=True):
+    shape = getattr(obj, "Shape", None)
+    require(shape is not None, "Native object has no Shape: " + obj.Label)
+    require(not shape.isNull(), "Native object has a null Shape: " + obj.Label)
+    require(bool(shape.isValid()), "Native object has invalid BRep geometry: " + obj.Label)
+    if require_solid:
+        require(float(shape.Volume) > 0.0, "Native object has no positive volume: " + obj.Label)
+    return {
+        "name": obj.Name,
+        "label": obj.Label,
+        "type_id": obj.TypeId,
+        "shape_valid": bool(shape.isValid()),
+        "volume_mm3": float(shape.Volume),
+        "bbox_mm": {
+            "x": float(shape.BoundBox.XLength),
+            "y": float(shape.BoundBox.YLength),
+            "z": float(shape.BoundBox.ZLength),
+        },
+    }
+
+
+def sample_plan():
+    return {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "NextAI FreeCAD Native Acceptance",
+        "building_type": "residential",
+        "storey_name": "Ground Floor",
+        "envelope": {"width_mm": 12000, "depth_mm": 12000},
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "rooms": [
+            {"id": "living", "name": "Living Room",
+             "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 5000}},
+            {"id": "kitchen", "name": "Kitchen",
+             "rect": {"x_mm": 5000, "y_mm": 0, "width_mm": 4000, "depth_mm": 5000}},
+            {"id": "bedroom", "name": "Master Bedroom",
+             "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 5000, "depth_mm": 4000}},
+            {"id": "bathroom", "name": "Bathroom",
+             "rect": {"x_mm": 5000, "y_mm": 5000, "width_mm": 3000, "depth_mm": 3000}},
+            {"id": "staircase", "name": "Dog-leg Stairwell",
+             "rect": {"x_mm": 8000, "y_mm": 5000, "width_mm": 3000, "depth_mm": 4000}},
+        ],
+        "openings": [],
+    }
+
+
+try:
+    from floorplan_builder import build_floor_plan
+
+    # This is the real standalone FreeCAD Arch builder, not a mocked API.
+    source_plan = sample_plan()
+    result = build_floor_plan(source_plan, user_approved=True)
+    require(result.get("status") == "succeeded", "Standalone builder did not report success.")
+    require(result.get("room_count") == len(source_plan["rooms"]),
+            "Builder room count differs from the approved room schedule.")
+    require(len(result.get("wall_objects", [])) > 0, "No native Arch walls were created.")
+    require(len(result.get("space_objects", [])) == len(source_plan["rooms"]),
+            "Not every room became a native Arch Space.")
+    require(bool(result.get("building_part")), "No native Arch BuildingPart was returned.")
+
+    doc = App.ActiveDocument
+    require(doc is not None, "The builder returned without an active FreeCAD document.")
+    doc.recompute()
+    by_name = {obj.Name: obj for obj in doc.Objects}
+
+    for name in result["wall_objects"]:
+        require(name in by_name, "Missing Arch wall in active document: " + name)
+        row = check_shape(by_name[name])
+        report["walls"].append(row)
+    for name in result["space_objects"]:
+        require(name in by_name, "Missing Arch Space in active document: " + name)
+        obj = by_name[name]
+        row = check_shape(obj)
+        require(hasattr(obj, "NextAIRoomId"), "Arch Space lost NextAIRoomId property: " + obj.Label)
+        row["nextai_room_id"] = str(obj.NextAIRoomId)
+        report["spaces"].append(row)
+    require(result["building_part"] in by_name,
+            "The native Arch BuildingPart is missing from the active document.")
+    building_part = by_name[result["building_part"]]
+    require("BuildingPart" in building_part.TypeId or
+            "BuildingPart" in str(getattr(getattr(building_part, "Proxy", None), "Type", "")),
+            "The returned container is not a native Arch BuildingPart.")
+    report["checks"]["native_arch_wall_space_buildingpart"] = "PASS"
+    report["checks"]["all_pre_save_shapes_valid"] = "PASS"
+
+    PROJECT.parent.mkdir(parents=True, exist_ok=True)
+    if PROJECT.exists():
+        PROJECT.unlink()
+    expected_names = sorted(obj.Name for obj in doc.Objects)
+    doc.recompute()
+    doc.saveAs(str(PROJECT))
+    require(PROJECT.is_file() and PROJECT.stat().st_size > 0,
+            "FreeCAD did not persist the native project file.")
+    report["checks"]["native_save"] = "PASS"
+    report["document_object_count_before_close"] = len(expected_names)
+
+    App.closeDocument(doc.Name)
+    reopened = App.openDocument(str(PROJECT))
+    reopened.recompute()
+    reopened_names = {obj.Name for obj in reopened.Objects}
+    missing = sorted(set(expected_names) - reopened_names)
+    require(not missing, "Objects disappeared after save/close/reopen: " + ", ".join(missing))
+    reopened_by_name = {obj.Name: obj for obj in reopened.Objects}
+
+    for row in report["walls"]:
+        check_shape(reopened_by_name[row["name"]])
+    for row in report["spaces"]:
+        obj = reopened_by_name[row["name"]]
+        check_shape(obj)
+        require(str(obj.NextAIRoomId) == row["nextai_room_id"],
+                "Room identity changed after reopening " + row["label"])
+    reopened_building = reopened_by_name[result["building_part"]]
+    require("BuildingPart" in reopened_building.TypeId or
+            "BuildingPart" in str(getattr(getattr(reopened_building, "Proxy", None), "Type", "")),
+            "Arch BuildingPart type did not survive save/reopen.")
+
+    report["checks"]["save_close_reopen_object_inventory"] = "PASS"
+    report["checks"]["save_close_reopen_geometry"] = "PASS"
+    report["reopened_object_count"] = len(reopened_names)
+    report["room_count"] = result["room_count"]
+    report["wall_count"] = len(report["walls"])
+    report["space_count"] = len(report["spaces"])
+    report["building_part"] = result["building_part"]
+    report["project_sha256"] = __import__("hashlib").sha256(PROJECT.read_bytes()).hexdigest()
+    report["status"] = "PASS"
+    App.closeDocument(reopened.Name)
+except Exception as exc:
+    report["errors"].append(str(exc))
+    report["traceback"] = traceback.format_exc()
+    try:
+        if App.ActiveDocument is not None:
+            App.closeDocument(App.ActiveDocument.Name)
+    except Exception:
+        pass
+finally:
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print("NEXTAI_FREECAD_ARCH_NATIVE_ACCEPTANCE=" + report["status"])
+    print(json.dumps(report, indent=2, sort_keys=True))
