@@ -77,3 +77,57 @@ jobs:
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
       - name: Build AutoCAD 2027 .NET 10 API
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+
+  revit-api-build:
+    name: Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - year: "2021"
+            runtime: net48
+            sdk: "2021.1.100"
+          - year: "2022"
+            runtime: net48
+            sdk: "2022.1.80"
+          - year: "2023"
+            runtime: net48
+            sdk: "2023.1.90"
+          - year: "2024"
+            runtime: net48
+            sdk: "2024.3.60"
+          - year: "2025"
+            runtime: net8
+            sdk: "2025.4.60"
+          - year: "2025"
+            runtime: net10
+            sdk: "2025.4.60"
+          - year: "2026"
+            runtime: net8
+            sdk: "2026.4.10"
+          - year: "2026"
+            runtime: net10
+            sdk: "2026.4.10"
+          - year: "2027"
+            runtime: net10
+            sdk: "2027.3.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore and compile Revit add-in against the pinned versioned API references
+        shell: pwsh
+        run: |
+          dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release `
+            -p:RevitYear=${{ matrix.year }} `
+            -p:RevitRuntime=${{ matrix.runtime }} `
+            -p:RevitSdkPackageVersion=${{ matrix.sdk }} `
+            -p:RevitUseNuGetSdk=true
+          if ($LASTEXITCODE -ne 0) {
+            throw "Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile failed."
+          }
+          Write-Host "NEXTAI_REVIT_API_COMPILE=PASS"
