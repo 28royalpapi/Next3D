@@ -18,57 +18,62 @@ public static class MEPDrawingBuilder
 {
     public sealed class PointSpec
     {
-        public double XMm { get; init; }
-        public double YMm { get; init; }
+        public double XMm { get; set; }
+        public double YMm { get; set; }
     }
 
     public sealed class RoomSpec
     {
-        public string Id { get; init; } = "";
-        public string Name { get; init; } = "";
-        public double XMm { get; init; }
-        public double YMm { get; init; }
-        public double WidthMm { get; init; }
-        public double DepthMm { get; init; }
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public double XMm { get; set; }
+        public double YMm { get; set; }
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
     }
 
     public sealed class DeviceSpec
     {
-        public string Id { get; init; } = "";
-        public string Discipline { get; init; } = "";
-        public string Kind { get; init; } = "";
-        public string RoomId { get; init; } = "";
-        public string Label { get; init; } = "";
-        public double XMm { get; init; }
-        public double YMm { get; init; }
+        public string Id { get; set; } = "";
+        public string Discipline { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string RoomId { get; set; } = "";
+        public string Label { get; set; } = "";
+        public double XMm { get; set; }
+        public double YMm { get; set; }
     }
 
     public sealed class RouteSpec
     {
-        public string Id { get; init; } = "";
-        public string Discipline { get; init; } = "";
-        public string Kind { get; init; } = "";
-        public string Label { get; init; } = "";
-        public string? FromDeviceId { get; init; }
-        public string? ToDeviceId { get; init; }
-        public List<PointSpec> Points { get; init; } = new();
+        public string Id { get; set; } = "";
+        public string Discipline { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string Label { get; set; } = "";
+        public string? FromDeviceId { get; set; }
+        public string? ToDeviceId { get; set; }
+        public List<PointSpec> Points { get; set; } = new();
     }
 
     public sealed class DrawingSpec
     {
-        public string BuildingName { get; init; } = "";
-        public string StoreyName { get; init; } = "";
-        public string Jurisdiction { get; init; } = "";
-        public double WidthMm { get; init; }
-        public double DepthMm { get; init; }
-        public List<string> Services { get; init; } = new();
-        public Dictionary<string, string> Standards { get; init; } = new(StringComparer.OrdinalIgnoreCase);
-        public List<RoomSpec> Rooms { get; init; } = new();
-        public List<DeviceSpec> Devices { get; init; } = new();
-        public List<RouteSpec> Routes { get; init; } = new();
+        public string BuildingName { get; set; } = "";
+        public string StoreyName { get; set; } = "";
+        public string Jurisdiction { get; set; } = "";
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
+        public List<string> Services { get; set; } = new();
+        public Dictionary<string, string> Standards { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<RoomSpec> Rooms { get; set; } = new();
+        public List<DeviceSpec> Devices { get; set; } = new();
+        public List<RouteSpec> Routes { get; set; } = new();
     }
 
-    private sealed record LayerSpec(string Name, short Aci);
+    private sealed class LayerSpec
+    {
+        public string Name { get; }
+        public short Aci { get; }
+        public LayerSpec(string name, short aci) { Name = name; Aci = aci; }
+    }
 
     private static readonly HashSet<string> ElectricalDevices = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -308,6 +313,13 @@ public static class MEPDrawingBuilder
                 throw new ArgumentException("MEP device '" + device.Id + "' is outside its assigned room.");
             if (!IsAllowedDevice(device.Discipline, device.Kind))
                 throw new ArgumentException("Unsupported MEP device kind '" + device.Kind + "'.");
+            double symbolHalfSize = device.Kind is "distribution_board" or "fan_coil" or "split_unit" or
+                "outdoor_unit" or "mechanical_fan" or "water_tank" or "water_heater" or "pump" ? 220 : 120;
+            if (device.XMm - symbolHalfSize < room.XMm ||
+                device.XMm + symbolHalfSize > room.XMm + room.WidthMm ||
+                device.YMm - symbolHalfSize < room.YMm ||
+                device.YMm + symbolHalfSize > room.YMm + room.DepthMm)
+                throw new ArgumentException("MEP device '" + device.Id + "' has no room clearance for its native plan symbol.");
             devices.Add(device.Id, device);
         }
 
@@ -318,10 +330,19 @@ public static class MEPDrawingBuilder
                 !IsAllowedRoute(route.Discipline, route.Kind) || route.Points.Count < 2 ||
                 route.Points.Count > 100)
                 throw new ArgumentException("MEP route IDs, discipline, type or point count are invalid.");
-            foreach (PointSpec point in route.Points)
+            for (int pointIndex = 0; pointIndex < route.Points.Count; pointIndex++)
+            {
+                PointSpec point = route.Points[pointIndex];
                 if (!Finite(point.XMm) || !Finite(point.YMm) ||
                     point.XMm < 0 || point.YMm < 0 || point.XMm > spec.WidthMm || point.YMm > spec.DepthMm)
                     throw new ArgumentException("MEP route point lies outside the building envelope.");
+                if (pointIndex > 0)
+                {
+                    PointSpec previous = route.Points[pointIndex - 1];
+                    if (Math.Abs(previous.XMm - point.XMm) < 0.1 && Math.Abs(previous.YMm - point.YMm) < 0.1)
+                        throw new ArgumentException("MEP route '" + route.Id + "' contains a zero-length segment.");
+                }
+            }
             ValidateEndpoint(route.FromDeviceId, route.Points[0], route.Discipline, devices, route.Id);
             ValidateEndpoint(route.ToDeviceId, route.Points[^1], route.Discipline, devices, route.Id);
         }
