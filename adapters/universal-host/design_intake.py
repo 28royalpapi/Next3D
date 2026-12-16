@@ -527,7 +527,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
-                    "question": "Define the labelled X and Y axes and their measured coordinates in millimetres. Axes are referenced to the plot boundary; the buildable footprint is a separate rectangle. Example X: A=1000, B=5000, C=9000; Y: 1=1000, 2=5000, 3=9000."}
+                    "question": "Define labelled X and Y grid axes with measured coordinates in millimetres, measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Do not mix plot-boundary coordinates with floor-local coordinates. Example X: A=0, B=5000, C=10000; Y: 1=0, 2=4000, 3=8000."}
         if not _valid_grid_room_allocations(brief):
             return {"field": "grid_room_allocations",
                     "question": (
