@@ -65,7 +65,13 @@ jobs:
         run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.0.0 -p:NextAIUseNuGetHostSdk=true
       - name: Build AutoCAD 2020 legacy connector API
         run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.1.0 -p:NextAIUseNuGetHostSdk=true
-      - name: Build AutoCAD 2021–2024 API family with Autodesk 2024 SDK
+      - name: Build AutoCAD 2021 API with its exact 2021 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2021 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2022 API with its exact 2022 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2022 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2023 API with its exact 2023 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2023 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2024 API with its exact 2024 SDK
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2024 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
       - name: Build AutoCAD 2025 base .NET 8 API
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
