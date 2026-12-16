@@ -24,6 +24,21 @@ public static class FloorPlanBuilder
         public double WallThicknessMm { get; set; } = 200;
         public double TextHeightMm { get; set; } = 220;
         public List<RoomSpec> Rooms { get; set; } = new();
+        public List<OpeningSpec> Openings { get; set; } = new();
+    }
+
+    public sealed class OpeningSpec
+    {
+        public string Id { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public double WidthMm { get; set; }
+        public string RoomId { get; set; } = "";
+        public string? ConnectsTo { get; set; }
+        public string Edge { get; set; } = "";
+        public string Orientation { get; set; } = "";
+        public bool IsExterior { get; set; }
+        public double XMm { get; set; }
+        public double YMm { get; set; }
     }
 
     public sealed class RoomSpec
@@ -48,11 +63,6 @@ public static class FloorPlanBuilder
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        if (root.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
-            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
-            throw new InvalidOperationException(
-                "This AutoCAD native floor-plan builder does not yet create hosted door/window openings. " +
-                "The approved plan was rejected before any DWG/Revit transaction; no geometry was changed.");
         if (root.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
             unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
             throw new InvalidOperationException("The AutoCAD floor-plan builder supports one level per operation; multi-storey native modelling is not implemented.");
@@ -84,6 +94,29 @@ public static class FloorPlanBuilder
                 DepthMm = rect.GetProperty("depth_mm").GetDouble()
             });
         }
+        if (root.TryGetProperty("openings", out JsonElement openings) &&
+            openings.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement opening in openings.EnumerateArray())
+            {
+                JsonElement position = opening.GetProperty("position");
+                spec.Openings.Add(new OpeningSpec
+                {
+                    Id = opening.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N"),
+                    Kind = opening.GetProperty("kind").GetString() ?? "",
+                    WidthMm = opening.GetProperty("width_mm").GetDouble(),
+                    RoomId = opening.GetProperty("room_id").GetString() ?? "",
+                    ConnectsTo = opening.TryGetProperty("connects_to", out JsonElement connectsTo) &&
+                        connectsTo.ValueKind == JsonValueKind.String ? connectsTo.GetString() : null,
+                    Edge = opening.GetProperty("edge").GetString() ?? "",
+                    Orientation = opening.GetProperty("orientation").GetString() ?? "",
+                    IsExterior = opening.TryGetProperty("is_exterior", out JsonElement exterior) &&
+                        exterior.ValueKind == JsonValueKind.True,
+                    XMm = position.GetProperty("x_mm").GetDouble(),
+                    YMm = position.GetProperty("y_mm").GetDouble()
+                });
+            }
+        }
         return spec;
     }
 
@@ -107,18 +140,23 @@ public static class FloorPlanBuilder
                 ObjectId roomLayer = EnsureLayer(db, tr, "NEXTAI-ROOM-OUTLINES", 8);
                 ObjectId textLayer = EnsureLayer(db, tr, "NEXTAI-ROOM-LABELS", 2);
                 ObjectId dimensionLayer = EnsureLayer(db, tr, "NEXTAI-DIMENSIONS", 4);
+                ObjectId doorLayer = EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS", 1);
+                ObjectId windowLayer = EnsureLayer(db, tr, "NEXTAI-WINDOWS", 5);
 
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
                     blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                foreach (Segment segment in GetSegments(spec))
+                foreach (Segment segment in GetSegmentsWithOpenings(spec))
                 {
                     double thickness = spec.WallThicknessMm;
                     Polyline wall = MakeWallStrip(segment.A, segment.B, thickness);
                     wall.LayerId = segment.Kind == "exterior" ? exteriorLayer : partitionLayer;
                     Append(modelSpace, tr, wall, created);
                 }
+
+                foreach (OpeningSpec opening in spec.Openings)
+                    AddOpeningSymbol(modelSpace, tr, spec, opening, doorLayer, windowLayer, created);
 
                 foreach (RoomSpec room in spec.Rooms)
                 {
@@ -175,8 +213,10 @@ public static class FloorPlanBuilder
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["room_count"] = spec.Rooms.Count,
+            ["door_count"] = spec.Openings.Count(opening => opening.Kind == "door"),
+            ["window_count"] = spec.Openings.Count(opening => opening.Kind == "window"),
             ["units"] = "mm",
-            ["deliverable"] = "editable 2D DWG drafting plan; not semantic BIM rooms"
+            ["deliverable"] = "editable 2D DWG drafting plan with wall openings and plan symbols; not semantic BIM rooms"
         };
     }
 
@@ -208,6 +248,106 @@ public static class FloorPlanBuilder
                     throw new ArgumentException($"Rooms '{room.Name}' and '{other.Name}' overlap.");
             }
         }
+
+        var openingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < spec.Openings.Count; i++)
+        {
+            OpeningSpec opening = spec.Openings[i];
+            if (opening == null || string.IsNullOrWhiteSpace(opening.Id) || !openingIds.Add(opening.Id))
+                throw new ArgumentException($"Opening {i + 1} needs a unique ID.");
+            if (opening.Kind is not ("door" or "window"))
+                throw new ArgumentException($"Opening '{opening.Id}' must be a door or window.");
+            if (opening.WidthMm < 300 || opening.WidthMm > 6000 ||
+                !double.IsFinite(opening.XMm) || !double.IsFinite(opening.YMm))
+                throw new ArgumentException($"Opening '{opening.Id}' has invalid width or position.");
+            if (opening.Orientation is not ("horizontal" or "vertical") ||
+                opening.Edge is not ("north" or "south" or "east" or "west"))
+                throw new ArgumentException($"Opening '{opening.Id}' has invalid wall orientation.");
+            if (opening.Orientation != (opening.Edge is "east" or "west" ? "vertical" : "horizontal"))
+                throw new ArgumentException($"Opening '{opening.Id}' edge and orientation disagree.");
+            RoomSpec? sourceRoom = spec.Rooms.FirstOrDefault(room =>
+                string.Equals(room.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase));
+            if (sourceRoom == null) throw new ArgumentException($"Opening '{opening.Id}' references an unknown room.");
+            ValidateOpeningGeometry(spec, opening, sourceRoom);
+        }
+
+        for (int i = 0; i < spec.Openings.Count; i++)
+        {
+            OpeningSpec a = spec.Openings[i];
+            foreach (OpeningSpec b in spec.Openings.Take(i))
+            {
+                if (a.Orientation != b.Orientation) continue;
+                double lineA = a.Orientation == "vertical" ? a.XMm : a.YMm;
+                double lineB = b.Orientation == "vertical" ? b.XMm : b.YMm;
+                if (Math.Abs(lineA - lineB) > 2) continue;
+                double centerA = a.Orientation == "vertical" ? a.YMm : a.XMm;
+                double centerB = b.Orientation == "vertical" ? b.YMm : b.XMm;
+                if (Math.Abs(centerA - centerB) < (a.WidthMm + b.WidthMm) / 2.0 - 1)
+                    throw new ArgumentException($"Openings '{a.Id}' and '{b.Id}' overlap on the same wall.");
+            }
+        }
+    }
+
+    private static void ValidateOpeningGeometry(FloorPlanSpec spec, OpeningSpec opening, RoomSpec room)
+    {
+        const double tolerance = 2.0;
+        double half = opening.WidthMm / 2.0;
+        if (opening.IsExterior)
+        {
+            if (!string.IsNullOrWhiteSpace(opening.ConnectsTo))
+                throw new ArgumentException($"Exterior opening '{opening.Id}' cannot connect to another room.");
+            bool valid = opening.Edge switch
+            {
+                "south" => Math.Abs(opening.YMm) <= tolerance &&
+                    Math.Abs(opening.YMm - room.YMm) <= tolerance &&
+                    opening.XMm - half >= room.XMm - tolerance &&
+                    opening.XMm + half <= room.XMm + room.WidthMm + tolerance,
+                "north" => Math.Abs(opening.YMm - spec.DepthMm) <= tolerance &&
+                    Math.Abs(opening.YMm - (room.YMm + room.DepthMm)) <= tolerance &&
+                    opening.XMm - half >= room.XMm - tolerance &&
+                    opening.XMm + half <= room.XMm + room.WidthMm + tolerance,
+                "west" => Math.Abs(opening.XMm) <= tolerance &&
+                    Math.Abs(opening.XMm - room.XMm) <= tolerance &&
+                    opening.YMm - half >= room.YMm - tolerance &&
+                    opening.YMm + half <= room.YMm + room.DepthMm + tolerance,
+                "east" => Math.Abs(opening.XMm - spec.WidthMm) <= tolerance &&
+                    Math.Abs(opening.XMm - (room.XMm + room.WidthMm)) <= tolerance &&
+                    opening.YMm - half >= room.YMm - tolerance &&
+                    opening.YMm + half <= room.YMm + room.DepthMm + tolerance,
+                _ => false
+            };
+            if (!valid) throw new ArgumentException($"Exterior opening '{opening.Id}' is not fully contained on its stated building edge.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(opening.ConnectsTo))
+            throw new ArgumentException($"Internal opening '{opening.Id}' must name the room it connects to.");
+        RoomSpec? other = spec.Rooms.FirstOrDefault(item =>
+            string.Equals(item.Id, opening.ConnectsTo, StringComparison.OrdinalIgnoreCase));
+        if (other == null) throw new ArgumentException($"Opening '{opening.Id}' connects to an unknown room.");
+
+        double overlapX = Math.Min(room.XMm + room.WidthMm, other.XMm + other.WidthMm) - Math.Max(room.XMm, other.XMm);
+        double overlapY = Math.Min(room.YMm + room.DepthMm, other.YMm + other.DepthMm) - Math.Max(room.YMm, other.YMm);
+        bool verticalShared = opening.Orientation == "vertical" &&
+            (Math.Abs(room.XMm + room.WidthMm - other.XMm) <= tolerance ||
+             Math.Abs(room.XMm - (other.XMm + other.WidthMm)) <= tolerance) &&
+            overlapY >= opening.WidthMm &&
+            opening.YMm - half >= Math.Max(room.YMm, other.YMm) - tolerance &&
+            opening.YMm + half <= Math.Min(room.YMm + room.DepthMm, other.YMm + other.DepthMm) + tolerance &&
+            Math.Abs(opening.XMm - (Math.Abs(room.XMm + room.WidthMm - other.XMm) <= tolerance
+                ? (room.XMm + room.WidthMm + other.XMm) / 2.0
+                : (room.XMm + other.XMm + other.WidthMm) / 2.0)) <= tolerance;
+        bool horizontalShared = opening.Orientation == "horizontal" &&
+            (Math.Abs(room.YMm + room.DepthMm - other.YMm) <= tolerance ||
+             Math.Abs(room.YMm - (other.YMm + other.DepthMm)) <= tolerance) &&
+            overlapX >= opening.WidthMm &&
+            opening.XMm - half >= Math.Max(room.XMm, other.XMm) - tolerance &&
+            opening.XMm + half <= Math.Min(room.XMm + room.WidthMm, other.XMm + other.WidthMm) + tolerance &&
+            Math.Abs(opening.YMm - (Math.Abs(room.YMm + room.DepthMm - other.YMm) <= tolerance
+                ? (room.YMm + room.DepthMm + other.YMm) / 2.0
+                : (room.YMm + other.YMm + other.DepthMm) / 2.0)) <= tolerance;
+        if (!verticalShared && !horizontalShared)
+            throw new ArgumentException($"Opening '{opening.Id}' is not located on a shared wall with enough width.");
     }
 
     private static IEnumerable<Segment> GetSegments(FloorPlanSpec spec)
@@ -236,6 +376,121 @@ public static class FloorPlanBuilder
             if (!unique.ContainsKey(key)) unique[key] = segment;
         }
         return unique.Values;
+    }
+
+    private static IEnumerable<Segment> GetSegmentsWithOpenings(FloorPlanSpec spec)
+    {
+        foreach (Segment segment in GetSegments(spec))
+        {
+            bool horizontal = Math.Abs(segment.A.Y - segment.B.Y) <= 0.001;
+            bool vertical = Math.Abs(segment.A.X - segment.B.X) <= 0.001;
+            if (!horizontal && !vertical)
+            {
+                yield return segment;
+                continue;
+            }
+
+            string orientation = horizontal ? "horizontal" : "vertical";
+            double fixedCoordinate = horizontal ? segment.A.Y : segment.A.X;
+            double start = horizontal ? Math.Min(segment.A.X, segment.B.X) : Math.Min(segment.A.Y, segment.B.Y);
+            double end = horizontal ? Math.Max(segment.A.X, segment.B.X) : Math.Max(segment.A.Y, segment.B.Y);
+            double tolerance = Math.Max(2, spec.WallThicknessMm / 2.0 + 2);
+            var cuts = spec.Openings
+                .Where(opening => opening.Orientation == orientation)
+                .Where(opening => Math.Abs((horizontal ? opening.YMm : opening.XMm) - fixedCoordinate) <= tolerance)
+                .Select(opening =>
+                {
+                    double center = horizontal ? opening.XMm : opening.YMm;
+                    return (Start: center - opening.WidthMm / 2.0, End: center + opening.WidthMm / 2.0);
+                })
+                .Where(cut => cut.End > start + 0.001 && cut.Start < end - 0.001)
+                .OrderBy(cut => cut.Start)
+                .ToList();
+
+            double cursor = start;
+            foreach (var cut in cuts)
+            {
+                double cutStart = Math.Max(start, cut.Start);
+                double cutEnd = Math.Min(end, cut.End);
+                if (cutStart > cursor + 1)
+                    yield return new Segment(
+                        PointOnWall(segment, horizontal, cursor),
+                        PointOnWall(segment, horizontal, cutStart), segment.Kind);
+                cursor = Math.Max(cursor, cutEnd);
+            }
+            if (end > cursor + 1)
+                yield return new Segment(
+                    PointOnWall(segment, horizontal, cursor),
+                    PointOnWall(segment, horizontal, end), segment.Kind);
+        }
+    }
+
+    private static Point2d PointOnWall(Segment segment, bool horizontal, double along)
+    {
+        return horizontal ? new Point2d(along, segment.A.Y) : new Point2d(segment.A.X, along);
+    }
+
+    private static void AddOpeningSymbol(BlockTableRecord modelSpace, Transaction tr,
+        FloorPlanSpec spec, OpeningSpec opening, ObjectId doorLayer, ObjectId windowLayer, List<ObjectId> created)
+    {
+        RoomSpec room = spec.Rooms.First(item =>
+            string.Equals(item.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase));
+        bool vertical = opening.Orientation == "vertical";
+        double half = opening.WidthMm / 2.0;
+        double x = opening.XMm;
+        double y = opening.YMm;
+
+        if (opening.Kind == "window")
+        {
+            double offset = spec.WallThicknessMm / 4.0;
+            if (vertical)
+            {
+                AddLine(modelSpace, tr, created, new Point3d(x - offset, y - half, 0), new Point3d(x - offset, y + half, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x + offset, y - half, 0), new Point3d(x + offset, y + half, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x - spec.WallThicknessMm / 2.0, y - half, 0), new Point3d(x + spec.WallThicknessMm / 2.0, y - half, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x - spec.WallThicknessMm / 2.0, y + half, 0), new Point3d(x + spec.WallThicknessMm / 2.0, y + half, 0), windowLayer);
+            }
+            else
+            {
+                AddLine(modelSpace, tr, created, new Point3d(x - half, y - offset, 0), new Point3d(x + half, y - offset, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x - half, y + offset, 0), new Point3d(x + half, y + offset, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x - half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x - half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
+                AddLine(modelSpace, tr, created, new Point3d(x + half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x + half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
+            }
+            return;
+        }
+
+        double side = vertical
+            ? ((room.XMm + room.WidthMm / 2.0) >= x ? 1.0 : -1.0)
+            : ((room.YMm + room.DepthMm / 2.0) >= y ? 1.0 : -1.0);
+        Point3d hinge;
+        Point3d leafEnd;
+        double arcStart;
+        double arcEnd;
+        if (vertical)
+        {
+            hinge = new Point3d(x, y - half, 0);
+            leafEnd = new Point3d(x + side * opening.WidthMm, y - half, 0);
+            if (side > 0) { arcStart = 0; arcEnd = Math.PI / 2.0; }
+            else { arcStart = Math.PI / 2.0; arcEnd = Math.PI; }
+        }
+        else
+        {
+            hinge = new Point3d(x - half, y, 0);
+            leafEnd = new Point3d(x - half, y + side * opening.WidthMm, 0);
+            if (side > 0) { arcStart = 0; arcEnd = Math.PI / 2.0; }
+            else { arcStart = 3.0 * Math.PI / 2.0; arcEnd = 2.0 * Math.PI; }
+        }
+        AddLine(modelSpace, tr, created, hinge, leafEnd, doorLayer);
+        var swing = new Arc(hinge, opening.WidthMm, arcStart, arcEnd) { LayerId = doorLayer };
+        Append(modelSpace, tr, swing, created);
+    }
+
+    private static void AddLine(BlockTableRecord modelSpace, Transaction tr, List<ObjectId> created,
+        Point3d start, Point3d end, ObjectId layer)
+    {
+        var line = new Line(start, end) { LayerId = layer };
+        Append(modelSpace, tr, line, created);
     }
 
     private static void AddIfInterior(List<Segment> list, Point2d a, Point2d b, FloorPlanSpec spec, string kind)
