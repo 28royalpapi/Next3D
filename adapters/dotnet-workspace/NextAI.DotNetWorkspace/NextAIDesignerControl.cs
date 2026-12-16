@@ -718,7 +718,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return false;
 
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonElement item in program.EnumerateArray())
         {
             string name = item.ValueKind == JsonValueKind.String
@@ -729,11 +729,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     ? named.GetString()?.Trim() ?? ""
                     : "";
             if (name.Length == 0 || !expected.Add(name)) return false;
-            aliases.Add(name);
+            aliases[name] = name;
             if (item.ValueKind == JsonValueKind.Object &&
                 item.TryGetProperty("id", out JsonElement id) &&
                 id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
-                aliases.Add(id.GetString()!);
+            {
+                if (aliases.ContainsKey(id.GetString()!)) return false;
+                aliases[id.GetString()!] = name;
+            }
         }
         if (expected.Count != allocations.GetArrayLength()) return false;
 
@@ -741,11 +744,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         foreach (JsonElement item in allocations.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object) return false;
-            string name = item.TryGetProperty("room_name", out JsonElement roomName) &&
+            string rawId = item.TryGetProperty("room_id", out JsonElement roomId) &&
+                roomId.ValueKind == JsonValueKind.String ? roomId.GetString()?.Trim() ?? "" :
+                item.TryGetProperty("room_name", out JsonElement roomName) &&
                 roomName.ValueKind == JsonValueKind.String ? roomName.GetString()?.Trim() ?? "" :
                 item.TryGetProperty("name", out JsonElement nameNode) &&
                 nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
-            if (name.Length == 0 || !supplied.Add(name)) return false;
+            if (rawId.Length == 0 || !aliases.TryGetValue(rawId, out string? canonical) ||
+                !supplied.Add(canonical)) return false;
             if (!item.TryGetProperty("x_start", out JsonElement xs) || xs.ValueKind != JsonValueKind.String ||
                 !item.TryGetProperty("x_end", out JsonElement xe) || xe.ValueKind != JsonValueKind.String ||
                 !item.TryGetProperty("y_start", out JsonElement ys) || ys.ValueKind != JsonValueKind.String ||
@@ -760,8 +766,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     if (target.ValueKind != JsonValueKind.String ||
                         string.IsNullOrWhiteSpace(target.GetString()) ||
                         !unique.Add(target.GetString()!) ||
-                        !aliases.Contains(target.GetString()!) ||
-                        string.Equals(target.GetString(), name, StringComparison.OrdinalIgnoreCase))
+                        !aliases.TryGetValue(target.GetString()!, out string? targetCanonical) ||
+                        string.Equals(targetCanonical, canonical, StringComparison.OrdinalIgnoreCase))
                         return false;
                 }
             }
