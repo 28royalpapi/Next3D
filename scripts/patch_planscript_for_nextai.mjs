@@ -211,12 +211,14 @@ replaceOnce(
       // positions. Actually regenerate the room candidates across the entire
       // footprint before falling back to any disconnected placement.
       if (connectedCandidates.length === 0 && preferredCells.length < validCells.length) {
+        // Use a coarser grid only in this recovery pass; the normal
+        // preferred-zone placement retains the upstream 0.2 m sampling.
         const expanded = generateAndScoreCandidates(
-          room, validCells, frame, placedRooms, intent, attachedRooms
+          room, validCells, frame, placedRooms, intent, attachedRooms, 0.4
         );
-        // Filter connectivity BEFORE truncating by score: a valid access
-        // candidate can rank below the first 40 geometric candidates.
-        placementPool = expanded.candidates;
+        // Filter connectivity before score truncation so an accessible
+        // candidate lower in the ranked list can still be selected.
+        placementPool = expanded.candidates.slice(0, Math.max(maxCandidatesPerRoom * 8, 320));
         connectedCandidates = findConnected(placementPool);
         if (connectedCandidates.length === 0) {
           placementPool = placementPool.slice(0, maxCandidatesPerRoom);
@@ -241,6 +243,40 @@ replaceOnce(
   "CONNECTED_ROOM_GRAPH_PLACEMENT"
 );
 
+
+replaceOnce(
+  placer,
+  `function generateAndScoreCandidates(
+  room: RoomSpec,
+  cells: { bandId: string; depthId: string; rect: Rect; insideFootprint: boolean }[],
+  frame: LayoutFrame,
+  placedRooms: PlacedRoom[],
+  intent: LayoutIntent,
+  attachedRooms?: RoomSpec[]
+): CandidateGenerationResult {`,
+  `function generateAndScoreCandidates(
+  room: RoomSpec,
+  cells: { bandId: string; depthId: string; rect: Rect; insideFootprint: boolean }[],
+  frame: LayoutFrame,
+  placedRooms: PlacedRoom[],
+  intent: LayoutIntent,
+  attachedRooms?: RoomSpec[],
+  positionStep?: number
+): CandidateGenerationResult {`,
+  "RECOVERY_POSITION_STEP_SIGNATURE"
+);
+
+replaceOnce(
+  placer,
+  `    reservedArea,
+  });
+`,
+  `    reservedArea,
+    positionStep,
+  });
+`,
+  "RECOVERY_POSITION_STEP_CANDIDATE_OPTION"
+);
 
 const candidates = path.join(sourceRoot, "layout/candidates.ts");
 replaceOnce(
