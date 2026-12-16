@@ -91,6 +91,44 @@ jobs:
           print("NEXTAI_RESUME_OPTIMIZER_BYTES=" + str((checkpoint_root / "optimizer.pt").stat().st_size))
           PY
           echo "NEXTAI_REUSE_EXISTING_RESUME_DATASET=true" >> "$GITHUB_ENV"
+      - name: Read the original 6,000-step token audit without starting another GPU session
+        continue-on-error: true
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
+          mkdir -p kaggle-step6000-metrics
+          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '.*(training_result|corpus_audit|large_scale_run_report)\\.json'
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("kaggle-step6000-metrics")
+          files = sorted(root.rglob("*.json"))
+          for path in files:
+              print("STEP6000_METRIC_FILE=" + str(path.relative_to(root)))
+          audits = [p for p in files if p.name == "corpus_audit.json"]
+          results = [p for p in files if p.name == "training_result.json"]
+          if audits:
+              audit = json.loads(audits[0].read_text(encoding="utf-8"))
+              for key in ("status", "train_text_tokens", "validation_text_tokens", "held_out_test_text_tokens", "train_records", "validation_records", "test_records"):
+                  if key in audit:
+                      print("STEP6000_CORPUS_" + key.upper() + "=" + str(audit[key]))
+          else:
+              print("STEP6000_CORPUS_TOKEN_AUDIT=NOT_IN_VERSION_4_OUTPUT")
+          if results:
+              result = json.loads(results[0].read_text(encoding="utf-8"))
+              for key in ("global_step", "measured_unique_train_text_tokens", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "max_steps_requested", "run_scope"):
+                  if key in result:
+                      print("STEP6000_TRAINING_" + key.upper() + "=" + str(result[key]))
+              metrics = result.get("training_metrics") or {}
+              for key in ("train_loss", "train_runtime", "train_samples_per_second", "train_steps_per_second"):
+                  if key in metrics:
+                      print("STEP6000_METRIC_" + key.upper() + "=" + str(metrics[key]))
+          else:
+              print("STEP6000_TRAINING_RESULT=NOT_IN_VERSION_4_OUTPUT")
+          PY
+
       - name: Publish the checkpoint as a private Kaggle dataset
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
