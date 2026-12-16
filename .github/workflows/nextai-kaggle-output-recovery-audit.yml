@@ -89,6 +89,7 @@ jobs:
           print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
           print("NEXTAI_RESUME_CHECKPOINT_FILE_COUNT=" + str(len(list(checkpoint_root.iterdir()))))
           print("NEXTAI_RESUME_OPTIMIZER_BYTES=" + str((checkpoint_root / "optimizer.pt").stat().st_size))
+          PY
           echo "NEXTAI_REUSE_EXISTING_RESUME_DATASET=true" >> "$GITHUB_ENV"
       - name: Publish the checkpoint as a private Kaggle dataset
         env:
