@@ -52,7 +52,7 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
     def test_draft_wire_requires_explicit_closed_state(self):
         registry = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py").read_text(encoding="utf-8")
         wire = registry.split('"name": "create_draft_wire"', 1)[1].split('"name":', 1)[0]
-        self.assertIn('"closed": {"type": "boolean"}', wire)
+        self.assertIn('"closed": {"type": "boolean", "default": False}', wire)
         self.assertIn('"required": ["points", "closed"]', wire)
 
     def test_shared_windows_cad_bim_surface_has_exact_product_credit_and_host_context(self):
