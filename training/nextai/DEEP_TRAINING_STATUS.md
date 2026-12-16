@@ -278,3 +278,41 @@ This section supersedes earlier uncertainty about the token volume in the 6,000-
 - BIMCraft 0.12.0 native wall/floor CLI acceptance is a synthetic deterministic fixture executed by the BIMCraft CLI, with save/reopen verification. It is native command evidence but **not** a Qwen-generated operation acceptance test.
 - A separate FreeCAD 26.3 native Arch/multi-storey/MEP acceptance workflow was started to execute real FreeCADCmd creation and save/reopen macros. It is still running; no acceptance receipts are confirmed yet.
 - The 6,000-step Qwen model diagnostic / FreeCADCmd chain remains in the model-only inference diagnostic step. The Windows llama.cpp server build and local model installation already completed; the diagnostic and downstream FreeCADCmd five-operation test are still outstanding.
+
+
+# 16 December 2026 — Engineering-operator acceptance law and live audit
+
+The mandatory release contract is recorded in [NEXTAI_ENGINEERING_OPERATOR_RELEASE_GATES.md](../../docs/next-ai/NEXTAI_ENGINEERING_OPERATOR_RELEASE_GATES.md). It defines the user's required natural-language architectural intake, host-native operations, per-storey MEP sheets, persistent assistant panel, save/reopen proof, and evidence vocabulary. It explicitly prohibits step-count-only training promotion.
+
+## Newly confirmed native acceptance evidence
+- FreeCADCmd five-operation native operation + save/reopen: PASS, run [49825474095](https://github.com/28royalpapi/Next3D/actions/runs/49825474095). This is a bounded five-operation suite, not full release coverage.
+- FreeCAD 26.3 native two-storey building: PASS, run [49813920281](https://github.com/28royalpapi/Next3D/actions/runs/49813920281). It verifies separate floor plates, setbacks, slab voids and dog-leg stairs, plus FCStd save/reopen.
+- FreeCAD 26.3 native Arch floor-plan: PASS, run [49863942932](https://github.com/28royalpapi/Next3D/actions/runs/49863942932), with saved native project and receipt.
+- These are genuine FreeCADCmd/FreeCAD 26.3 native tests. They do not establish door/window hosting or coordinated multi-storey MEP acceptance.
+
+## Known functional gaps — do not hide them
+- FreeCAD floor-plan builder explicitly rejects hosted doors/windows before modifying the document. Multi-storey builder also rejects hosted doors/windows.
+- Revit floor-plan builder explicitly rejects hosted door/window openings and multi-storey plans in its current builder.
+- AutoCAD floor-plan builder has a typed opening model and creates door/window layers and geometry, but its builder receipt still marks save/reopen as not performed. A separate native AutoCAD runtime test is still required.
+- FreeCAD has a native MEP schematic writer and a multi-storey MEP package generator, but the writer marks engineering validation and save/reopen as not performed. These are proposals, not certified engineering calculations or fully accepted multi-storey native MEP sheets.
+- Revit's current floor-plan builder is single-level; native multi-level plan creation is not yet proven. BIMCraft native command acceptance remains pending.
+- AutoCAD/Revit version-specific SDK/API compile jobs are compile-only evidence. They do not prove add-in startup, persistent palette/dock, real operations, or save/reopen on every version.
+
+## User-facing assistant startup
+- AutoCAD extension source opens the NextAI Palette automatically on initialization and has a NEXTAI command fallback.
+- Revit extension source registers a dockable pane, attempts to show it on first idle, and provides a ribbon launcher fallback.
+- FreeCAD workbench source opens its dock on startup and has a menu/toolbar command; the installer sets the actual FreeCAD startup workbench preference.
+- These are source-level implementations. The installer and first-launch experience still require end-to-end validation on real installed versions and the BIMCraft desktop application.
+
+## Kaggle continuation — last verified at 19:20 UTC
+- Kernel latest status: RUNNING (read-only audit run [49883011210](https://github.com/28royalpapi/Next3D/actions/runs/49883011210)).
+- At that audit: 14.26 GPU hours used, 15.74 GPU hours remaining; quota refresh 19 December 2026 00:00 UTC.
+- The training output was not yet verified because the latest kernel had not completed. The audit explicitly printed `MODEL_OUTPUT_VERIFICATION=SKIPPED_KERNEL_NOT_COMPLETE`.
+- The latest Kaggle continuation is a resume from the 6,000-step checkpoint, targeting 12,000 cumulative optimizer steps. No 12,000-step checkpoint, measured held-out engineering improvement, or promotion decision has been verified.
+- A fresh read-only audit run [49887348848](https://github.com/28royalpapi/Next3D/actions/runs/49887348848) was queued at 19:40 UTC; it has not yet returned a result.
+- No additional training target is authorized until the current continuation is audited and the checkpoint passes the held-out engineering-operator suite.
+
+## Validation currently queued after the release-gate changes
+- BIMCraft headless native CLI acceptance: [run 49887520118](https://github.com/28royalpapi/Next3D/actions/runs/49887520118).
+- FreeCAD 26.3 two-storey acceptance: [run 49887526535](https://github.com/28royalpapi/Next3D/actions/runs/49887526535).
+- Windows assistant/host contracts and model/bedroom contracts are also queued after the source changes. Queued is not PASS.
