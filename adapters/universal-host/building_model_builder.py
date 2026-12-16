@@ -225,12 +225,14 @@ def build_building_model(
     spec: Mapping[str, Any],
     user_approved: bool,
     progress: Callable | None = None,
+    document=None,
+    manage_transaction: bool = True,
 ) -> dict[str, Any]:
     if user_approved is not True:
         raise PermissionError("The multi-storey building proposal must be explicitly approved before modelling.")
     model = validate_building_model(spec)
     App, Draft, Arch, Part = _modules()
-    doc = App.ActiveDocument or App.newDocument("NextAI_Building")
+    doc = document or App.ActiveDocument or App.newDocument("NextAI_Building")
     ox, oy = model["footprint"]["x_mm"], model["footprint"]["y_mm"]
     building_group = doc.addObject("App::DocumentObjectGroup", "NextAIBuilding")
     building_group.Label = model["building_name"]
@@ -246,7 +248,8 @@ def build_building_model(
         for floor in model["storeys"]
     ) + len(model["mep_routes"])
     completed = 0
-    doc.openTransaction("NextAI: create approved multi-storey building")
+    if manage_transaction:
+        doc.openTransaction("NextAI: create approved multi-storey building")
     try:
         site = Draft.make_rectangle(
             model["site"]["width_mm"], model["site"]["depth_mm"],
@@ -385,14 +388,15 @@ def build_building_model(
             all_created.extend(grouped + [building_part])
             doc.recompute()
 
-        route_names = []
+        mep_objects = []
         for route in model["mep_routes"]:
-            _create_mep_route(App, Draft, Arch, Part, doc, route, (ox, oy), route_names)
+            _create_mep_route(App, Draft, Arch, Part, doc, route, (ox, oy), mep_objects)
             doc.recompute()
             completed += 1
             if progress:
                 progress(completed, total_steps, "create_schematic_mep_route")
-        all_created.extend(doc.getObject(name) for name in route_names if doc.getObject(name) is not None)
+        all_created.extend(mep_objects)
+        route_names = [obj.Name for obj in mep_objects]
 
         invalid = []
         for obj in all_created:
@@ -402,9 +406,11 @@ def build_building_model(
         if invalid:
             raise RuntimeError("The native building model has invalid shapes: " + ", ".join(invalid))
         doc.recompute()
-        doc.commitTransaction()
+        if manage_transaction:
+            doc.commitTransaction()
     except Exception:
-        doc.abortTransaction()
+        if manage_transaction:
+            doc.abortTransaction()
         doc.recompute()
         raise
 
