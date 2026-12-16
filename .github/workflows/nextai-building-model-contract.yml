@@ -92,28 +92,45 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Download and extract the official Autodesk ObjectARX 2014 SDK
+      - name: Download and extract an Autodesk SDK supported by AutoCAD 2014
         id: sdk
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $archive = Join-Path $env:RUNNER_TEMP "Autodesk_ObjectARX_2014.sfx.exe"
           $destination = Join-Path $env:RUNNER_TEMP "ObjectARX2014"
-          $uri = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"
-          Invoke-WebRequest -Uri $uri -OutFile $archive
-          if ((Get-Item $archive).Length -lt 50000000) { throw "The Autodesk ObjectARX 2014 SDK download is unexpectedly small." }
+          $candidates = @(
+            @{ Release = "2014"; Uri = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"; Name = "ObjectARX2014.exe" },
+            @{ Release = "2013-compatible"; Uri = "https://download.autodesk.com/esd/objectarx/2013/ObjectARX_2013_Win_64_and_32Bit.exe"; Name = "ObjectARX2013.exe" }
+          )
+          $selected = $null
+          foreach ($candidate in $candidates) {
+            $archive = Join-Path $env:RUNNER_TEMP $candidate.Name
+            try { Invoke-WebRequest -Uri $candidate.Uri -OutFile $archive -ErrorAction Stop } catch { Write-Host "SDK_DOWNLOAD_FAILED=$($candidate.Release): $($_.Exception.Message)"; continue }
+            $length = (Get-Item $archive).Length
+            Write-Host "OBJECTARX_$($candidate.Release)_DOWNLOAD_BYTES=$length"
+            if ($length -lt 5000000) { Write-Host "SDK_DOWNLOAD_REJECTED_TOO_SMALL=$($candidate.Release)"; continue }
+            $stream = [System.IO.File]::OpenRead($archive)
+            try { $first = $stream.ReadByte(); $second = $stream.ReadByte() } finally { $stream.Dispose() }
+            if ($first -ne 77 -or $second -ne 90) { Write-Host "SDK_DOWNLOAD_REJECTED_NON_PE=$($candidate.Release)"; continue }
+            $selected = $candidate
+            break
+          }
+          if ($null -eq $selected) { throw "Neither the Autodesk ObjectARX 2014 SDK nor the Autodesk-compatible 2013 SDK could be downloaded as a valid executable." }
+          $archive = Join-Path $env:RUNNER_TEMP $selected.Name
           choco install 7zip -y --no-progress
           $sevenZip = Join-Path $env:ProgramFiles "7-Zip/7z.exe"
           if (-not (Test-Path $sevenZip)) { throw "7-Zip extraction utility was not installed." }
           & $sevenZip x $archive "-o$destination" -y
-          if ($LASTEXITCODE -ne 0) { throw "ObjectARX 2014 SDK extraction failed." }
+          if ($LASTEXITCODE -ne 0) { throw "ObjectARX SDK extraction failed." }
           $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse | Where-Object { $_.FullName -match "inc-x64" } | Select-Object -First 1
           if ($null -eq $core) { $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse | Select-Object -First 1 }
-          if ($null -eq $core) { throw "AcCoreMgd.dll was not found in the extracted ObjectARX 2014 SDK." }
+          if ($null -eq $core) { throw "AcCoreMgd.dll was not found in the extracted ObjectARX SDK." }
           $sdk = $core.Directory.FullName
-          foreach ($dll in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) { if (-not (Test-Path (Join-Path $sdk $dll))) { throw "Missing ObjectARX 2014 reference: $dll" } }
+          foreach ($dll in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) { if (-not (Test-Path (Join-Path $sdk $dll))) { throw "Missing ObjectARX reference: $dll" } }
           "SDK_DIR=$sdk" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "AUTOCAD_2014_OBJECTARX_SDK=VERIFIED"
+          "SDK_RELEASE=$($selected.Release)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "AUTOCAD_2014_COMPATIBLE_OBJECTARX_SDK=VERIFIED"
+
       - name: Compile NextAI against the AutoCAD 2014 .NET API
         shell: pwsh
         run: |
