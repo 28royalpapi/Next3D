@@ -213,7 +213,7 @@
       "maxLength": 240
     },
     "room_program": {
-      "description": "Variable named space schedule for custom homes, mansions, offices and other buildings. The schedule is not limited to a bedroom-count template.",
+      "description": "Variable named-space schedule for custom houses, mansions, multi-storey homes, offices and other buildings. Supports up to 500 distinct spaces per floor and is not limited to bedroom templates.",
       "type": "array",
       "minItems": 1,
       "maxItems": 500,
@@ -327,7 +327,8 @@
             "$ref": "#/$defs/gridAxis"
           }
         }
-      }
+      },
+      "description": "Floor-local architectural grid axes used to allocate named rooms and functional zones. Coordinates are measured from the lower-left origin of the approved floor plate."
     },
     "grid_room_allocations": {
       "type": "array",
@@ -413,7 +414,8 @@
             "maximum": 10000
           }
         }
-      }
+      },
+      "description": "One grid rectangle per named space, identified by the stable room_id from room_program. Optional area targets and physical shared-wall adjacency constraints are carried into geometry validation."
     },
     "upper_floor_envelope_mm": {
       "$ref": "#/$defs/dimensions"
@@ -713,7 +715,8 @@
           "minimum": 0,
           "maximum": 100000
         }
-      }
+      },
+      "description": "Labelled structural/architectural grid axis. coordinate_mm is measured from the lower-left origin of the approved building floor plate, not from the plot boundary."
     },
     "rect": {
       "type": "object",
