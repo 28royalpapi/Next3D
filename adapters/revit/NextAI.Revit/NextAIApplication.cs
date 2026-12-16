@@ -240,6 +240,28 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             }
             try
             {
+                using JsonDocument contract = JsonDocument.Parse(floorPlanJson);
+                JsonElement contractRoot = contract.RootElement;
+                bool multiStorey = contractRoot.TryGetProperty("levels", out JsonElement levels) &&
+                    levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1;
+                if (multiStorey)
+                {
+                    NextAIPage.ReportProgress("Creating native Revit levels, walls, bounded Rooms and plan views for each approved storey…");
+                    var multiReceipt = FloorPlanBuilder.BuildMultiStorey(uiapp, floorPlanJson, userApproved: true);
+                    if (handoffEnvelope is not null && processingPath is not null)
+                    {
+                        HostHandoffStore.Complete(requestId, "revit", processingPath,
+                            JsonSerializer.Serialize(new { status = "succeeded", native_receipt = multiReceipt,
+                                save_reopen = "not_performed", instruction = "Save the active Revit project to persist the native multi-storey elements." }));
+                    }
+                    NextAIPage.ReportProgress("Validated and committed " + multiReceipt["level_count"] + " native Revit storeys.");
+                    TaskDialog.Show("NextAI multi-storey floor plans",
+                        "Generated native Revit plans for " + multiReceipt["level_count"] + " storeys.\\n" +
+                        "Walls: " + multiReceipt["wall_count"] + "; Rooms: " + multiReceipt["room_count"] + ".\\n" +
+                        "Each storey has its own Revit Level and Floor Plan view. Save the project to keep the changes.");
+                }
+                else
+                {
                 var spec = FloorPlanBuilder.FromContractJson(floorPlanJson);
                 NextAIPage.ReportProgress("Creating native Revit Walls and bounded Rooms in one transaction…");
                 var receipt = FloorPlanBuilder.Build(uiapp, spec, userApproved: true);
@@ -256,6 +278,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                     $"Rooms: {receipt["room_count"]}.\\n" +
                     "Room boundaries and areas were checked in Revit. Save the project to keep the changes.");
             }
+                }
             catch (Exception ex)
             {
                 if (handoffEnvelope is not null && processingPath is not null)
