@@ -64,7 +64,7 @@ SCENARIOS = [
             "Length 1000 mm, width 800 mm, origin [100,200,0], label 'Acceptance Rectangle'. "
             "Use only create_draft_rectangle and return one typed operation."
         ),
-        "expected_args": {"length": 1000.0, "width": 800.0, "origin": [100, 200]},
+        "expected_args": {"length": 1000.0, "width": 800.0, "origin": [100, 200, 0]},
         "expected_proxy_fragment": "rectangle",
         "expected_dimensions": {"x": 1000.0, "y": 800.0, "z": 0.0},
         "expected_origin": [100.0, 200.0, 0.0],
