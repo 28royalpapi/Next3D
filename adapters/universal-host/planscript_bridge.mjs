@@ -276,14 +276,35 @@ function gridPlanResult(plan, options) {
   const width = Number(plan.envelope.width_mm);
   const depth = Number(plan.envelope.depth_mm);
   const tolerance = Math.max(1, Number(plan.wall_thickness_mm || 200) + 50);
-  if (!Array.isArray(plan.rooms) || plan.rooms.length < 1 || plan.rooms.length > 100) {
-    throw new Error("Grid allocation must contain between 1 and 100 rooms.");
+  if (!Array.isArray(plan.rooms) || plan.rooms.length < 1 || plan.rooms.length > 500) {
+    throw new Error("Grid allocation must contain between 1 and 500 named spaces.");
   }
   const rooms = plan.rooms.map(room => ({
     id:String(room.id), name:String(room.name || room.id),
-    room_type:inferRoomType(room), rect:room.rect,
+    room_type:String(room.space_type || room.room_type || inferRoomType(room)).toLowerCase(),
+    space_type:String(room.space_type || room.room_type || inferRoomType(room)).toLowerCase(),
+    rect:room.rect,
+    adjacent_to:Array.isArray(room.adjacent_to) ? room.adjacent_to.map(value => String(value)) : [],
+    is_entry:room.is_entry === true,
+    target_area_m2:Number.isFinite(Number(room.target_area_m2)) ? Number(room.target_area_m2) : null,
     dimension_status:"proposed", grid_ref:room.grid_ref || null,
   }));
+  const aliases = new Map();
+  for (const room of rooms) {
+    aliases.set(room.id.toLowerCase(), room.id);
+    aliases.set(room.name.toLowerCase(), room.id);
+  }
+  const requestedPairs = new Set();
+  let explicitAdjacency = false;
+  for (const room of rooms) {
+    if (room.adjacent_to.length) explicitAdjacency = true;
+    for (const target of room.adjacent_to) {
+      const targetId = aliases.get(target.trim().toLowerCase());
+      if (!targetId) throw new Error("Space '" + room.name + "' references unknown adjacent space '" + target + "'.");
+      if (targetId === room.id) throw new Error("Space '" + room.name + "' cannot be adjacent to itself.");
+      requestedPairs.add([room.id, targetId].sort().join("::"));
+    }
+  }
   const graph = new Map(rooms.map(room => [room.id, []]));
   const doorCandidates = [];
   for (let i=0;i<rooms.length;i++) {
@@ -297,26 +318,35 @@ function gridPlanResult(plan, options) {
       const ox=Math.min(a.x_mm+a.width_mm,b.x_mm+b.width_mm)-Math.max(a.x_mm,b.x_mm);
       const oy=Math.min(a.y_mm+a.depth_mm,b.y_mm+b.depth_mm)-Math.max(a.y_mm,b.y_mm);
       if(ox>1 && oy>1) throw new Error("Grid rooms overlap: '"+rooms[i].name+"' and '"+rooms[j].name+"'.");
+      const pair=[rooms[i].id,rooms[j].id].sort().join("::");
+      const requested=!explicitAdjacency || requestedPairs.has(pair);
       const boundary=sharedDoorBoundary(a,b,tolerance);
-      if(boundary) {
+      if (requested && !boundary && requestedPairs.has(pair)) {
+        throw new Error("Requested adjacency '" + rooms[i].name + "' ↔ '" + rooms[j].name +
+          "' is not physically possible: the two spaces do not share a wall with a clear opening.");
+      }
+      if(boundary && requested) {
         graph.get(rooms[i].id).push(rooms[j].id);
         graph.get(rooms[j].id).push(rooms[i].id);
         doorCandidates.push({from:rooms[i].id,to:rooms[j].id,...boundary});
       }
     }
   }
-  const entry=rooms.find(room=>room.room_type==="foyer" || /foyer|entrance|vestibule/i.test(room.name)) ||
+  const entry=rooms.find(room=>room.is_entry || room.room_type==="foyer" ||
+      /foyer|entrance|vestibule/i.test(room.name)) ||
     rooms.filter(room=>Math.abs(room.rect.y_mm)<=tolerance)
       .sort((a,b)=>a.rect.x_mm-b.rect.x_mm)[0];
-  if(!entry) throw new Error("Grid allocation has no foyer or room adjoining the confirmed entrance edge.");
+  if(!entry) throw new Error("Grid allocation has no marked entry/foyer or space adjoining the confirmed entrance edge.");
+  const nonOccupiable = new Set(["void","open_to_below","shaft","lightwell","atrium_void"]);
+  const occupiable = new Set(rooms.filter(room=>!nonOccupiable.has(room.room_type)).map(room=>room.id));
   const reached=new Set([entry.id]), queue=[entry.id];
   while(queue.length) {
     const id=queue.shift();
     for(const next of graph.get(id)||[]) if(!reached.has(next)){reached.add(next);queue.push(next);}
   }
-  const unreachable=rooms.filter(room=>!reached.has(room.id)).map(room=>room.id);
+  const unreachable=rooms.filter(room=>occupiable.has(room.id) && !reached.has(room.id)).map(room=>room.name);
   if(unreachable.length) {
-    throw new Error("Grid allocation has disconnected rooms; no door path from entry '"+entry.id+"' to: "+unreachable.join(", "));
+    throw new Error("Grid allocation has spaces with no verified access path from entry '"+entry.name+"': "+unreachable.join(", "));
   }
   const scale=Math.min(1100/width,760/depth),pad=50;
   const canvasWidth=width*scale+pad*2,canvasHeight=depth*scale+pad*2;
@@ -345,8 +375,10 @@ function gridPlanResult(plan, options) {
     openings:[],
     solver_access:{
       status:"grid_adjacency_verified_not_native_openings",
+      explicit_adjacency_required:explicitAdjacency,
       all_rooms_reachable_required:true,entry_room_id:entry.id,
-      connected_room_count:reached.size,room_count:rooms.length,
+      connected_room_count:[...reached].filter(id=>occupiable.has(id)).length,
+      occupiable_space_count:occupiable.size,room_count:rooms.length,
       door_connection_candidates:doorCandidates,
       native_doors_created:false,
     },
