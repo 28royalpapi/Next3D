@@ -141,6 +141,57 @@ try {
   assert(convertedResult.engine?.name === "PlanScript", "NextAI plan did not pass through PlanScript.");
   assert(convertedResult.solver_access?.all_rooms_reachable_required === true,
     "Production bridge did not require room reachability.");
+
+  const roomsById = new Map(convertedResult.rooms.map(room => [room.id, room]));
+  const openingSignature = opening => [
+    opening.kind, opening.room_id, opening.connects_to || "exterior",
+    opening.edge, opening.position?.x_mm, opening.position?.y_mm, opening.width_mm
+  ].join("|");
+  const signatures = convertedResult.openings.map(openingSignature);
+  assert(new Set(signatures).size === signatures.length,
+    "Production bridge emitted duplicate door/window openings.");
+  const planScriptOpeningCount = (convertedResult.plan_script.match(/^\\s*opening (?:door|window) /gm) || []).length;
+  assert(planScriptOpeningCount === convertedResult.openings.length,
+    "PlanScript text and normalized opening schedule contain different opening counts.");
+
+  for (const opening of convertedResult.openings) {
+    assert(["door","window"].includes(opening.kind), "Bridge emitted an unsupported opening type.");
+    assert(["north","south","east","west"].includes(opening.edge), "Bridge omitted the opening's wall edge.");
+    assert(["horizontal","vertical"].includes(opening.orientation), "Bridge omitted the opening orientation.");
+    assert(Number.isFinite(opening.position?.x_mm) && Number.isFinite(opening.position?.y_mm),
+      "Bridge did not resolve a real millimetre coordinate for an opening.");
+    assert(opening.position.x_mm >= -1 && opening.position.x_mm <= convertedResult.envelope.width_mm + 1,
+      "Opening X coordinate lies outside the building envelope.");
+    assert(opening.position.y_mm >= -1 && opening.position.y_mm <= convertedResult.envelope.depth_mm + 1,
+      "Opening Y coordinate lies outside the building envelope.");
+    assert(roomsById.has(opening.room_id), "Opening refers to an unknown source room.");
+    if (opening.connects_to) {
+      assert(roomsById.has(opening.connects_to), "Opening refers to an unknown adjacent room.");
+      const a = roomsById.get(opening.room_id).rect;
+      const b = roomsById.get(opening.connects_to).rect;
+      const onVertical = (
+        Math.abs(a.x_mm + a.width_mm - b.x_mm) <= 2 ||
+        Math.abs(a.x_mm - (b.x_mm + b.width_mm)) <= 2
+      ) && opening.orientation === "vertical" &&
+        Math.abs(opening.position.x_mm - (
+          Math.abs(a.x_mm + a.width_mm - b.x_mm) <= 2
+            ? (a.x_mm + a.width_mm + b.x_mm) / 2
+            : (a.x_mm + b.x_mm + b.width_mm) / 2
+        )) <= 2;
+      const onHorizontal = (
+        Math.abs(a.y_mm + a.depth_mm - b.y_mm) <= 2 ||
+        Math.abs(a.y_mm - (b.y_mm + b.depth_mm)) <= 2
+      ) && opening.orientation === "horizontal" &&
+        Math.abs(opening.position.y_mm - (
+          Math.abs(a.y_mm + a.depth_mm - b.y_mm) <= 2
+            ? (a.y_mm + a.depth_mm + b.y_mm) / 2
+            : (a.y_mm + b.y_mm + b.depth_mm) / 2
+        )) <= 2;
+      assert(onVertical || onHorizontal, "Internal opening is not located on the shared wall of its two rooms.");
+    } else {
+      assert(opening.is_exterior === true, "An opening without an adjacent room must be marked exterior.");
+    }
+  }
   const requiredLinks = new Map(
     (convertedResult.solver_access?.required_access_links || [])
       .map(link => [link.room_id, link.needs_access_from])
