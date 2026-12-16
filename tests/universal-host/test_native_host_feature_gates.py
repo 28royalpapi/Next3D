@@ -24,7 +24,9 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS"', source)
         self.assertIn('EnsureLayer(db, tr, "NEXTAI-WINDOWS"', source)
         self.assertIn("new Arc(hinge, opening.WidthMm, arcStart, arcEnd)", source)
-        self.assertIn("Opening '{opening.Id}' overlaps on the same wall", source)
+        self.assertIn("overlap on the same wall", source)
+        self.assertIn("Do not redraw closed room rectangles", source)
+        self.assertNotIn("MakeRectangle(room.XMm", source)
 
     def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
