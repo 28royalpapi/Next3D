@@ -17,6 +17,22 @@ The read-only Kaggle audit [workflow run 49785823649](https://github.com/28royal
 
 At the audit time, Kaggle showed **10.91 GPU hours used and 19.09 GPU hours remaining** out of 30, refreshing on 19 December 2026 at 00:00 UTC. No new training kernel was submitted or restarted by the read-only audit. Do not spend the remaining quota without a checkpoint-continuation plan and a realistic acceptance target.
 
+## 16 December follow-up repairs
+
+Latest follow-up source commits:
+- `88e312d`: Draft wire schema now requires an explicit `closed` boolean, preventing ambiguous open/closed outlines.
+- `b7d0b16`: the FreeCAD native acceptance now accepts a valid 2D XY origin for Draft rectangles; the native geometry check still verifies Z=0 after execution.
+- `3438738`: the two-bedroom alternatives test now preserves the model's room programme but replaces unreliable, overlapping model coordinates with an explicitly reported deterministic host-side layout allocation. The raw model geometry is retained in the receipt for audit. This is a safe geometry post-processor, not proof that the 0.8B model autonomously solves room placement.
+- `d6636df` / `1de9165`: regression tests added and corrected for the deterministic layout report and mandatory Draft-wire closure schema.
+
+The deterministic two-bedroom test fixtures use a 12,000 × 18,000 mm envelope, seven unique room cells, a central stair cell, proposed-only dimensions, and two materially different alternatives. The model still must return the exact seven-room programme; its untrusted coordinates are preserved as diagnostic evidence and are not passed through as native geometry.
+
+Latest checks:
+- [Model inference diagnostic, run 49795730023](https://github.com/28royalpapi/Next3D/actions/runs/49795730023): running; local runtime and per-turn strict schema checks passed before the model inference step.
+- [Compact model export, run 49795729994](https://github.com/28royalpapi/Next3D/actions/runs/49795729994): model-only archive staging passed; Windows runtime repackaging is running.
+- [Windows assistant/host contracts, run 49795864268](https://github.com/28royalpapi/Next3D/actions/runs/49795864268): host-contract suite passed; desktop build is running.
+- [Legacy API compile matrix, run 49795864231](https://github.com/28royalpapi/Next3D/actions/runs/49795864231): running.
+
 ## Current implementation repairs
 
 The active branch is `nextai-deep-training`. The latest application/host implementation under test is commit `11bbad22549df6add23c0b0a8ed5c38ffb12e77c`; the current report update is a documentation-only commit.
