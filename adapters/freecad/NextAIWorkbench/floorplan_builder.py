@@ -27,6 +27,16 @@ def _vec(App, point):
 def build_floor_plan(spec: Mapping[str, Any], user_approved: bool, progress: Callable | None = None) -> dict[str, Any]:
     if user_approved is not True:
         raise PermissionError("The proposed floor-plan layout must be approved before modelling.")
+    levels = spec.get("levels")
+    level_stack = spec.get("level_stack")
+    declared_storeys = spec.get("storeys")
+    if (isinstance(levels, list) and len(levels) > 1) or (
+        isinstance(level_stack, Mapping) and isinstance(level_stack.get("levels"), list) and len(level_stack["levels"]) > 1
+    ) or (isinstance(declared_storeys, int) and not isinstance(declared_storeys, bool) and declared_storeys > 1):
+        raise FloorPlanError(
+            "The current FreeCAD native builder supports one level per operation. "
+            "The multi-storey request was rejected before opening a document transaction."
+        )
     plan = validate_floor_plan(spec)
     if plan.get("openings"):
         raise FloorPlanError(
