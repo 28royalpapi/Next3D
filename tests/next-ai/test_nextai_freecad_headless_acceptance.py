@@ -43,6 +43,17 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         self.assertNotIn("import FreeCADGui", macro)
         self.assertIn("save_close_reopen", macro)
 
+    def test_native_acceptance_accepts_freecad_xy_point_shorthand(self):
+        macro = (ROOT / "training/nextai/nextcad_native_operation_acceptance.FCMacro").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("def _normalise_points_xyz(value, name):", macro)
+        self.assertIn("if len(coords) == 2:", macro)
+        self.assertIn("coords.append(0.0)", macro)
+        self.assertIn("def _points_match_xy_or_xyz(actual, expected, tolerance=0.5):", macro)
+        self.assertIn('if key == "points":', macro)
+        self.assertIn("require(_points_match_xy_or_xyz(got, expected)", macro)
+
     def test_capability_discovery_tolerates_freecadcmd_gui_stub(self):
         class FakeApp:
             @staticmethod
