@@ -213,12 +213,70 @@
       "maxLength": 240
     },
     "room_program": {
+      "description": "Variable named space schedule for custom homes, mansions, offices and other buildings. The schedule is not limited to a bedroom-count template.",
       "type": "array",
-      "maxItems": 40,
+      "minItems": 1,
+      "maxItems": 500,
       "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 100
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "space_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "is_entry": {
+                "type": "boolean"
+              },
+              "adjacent_to": {
+                "type": "array",
+                "uniqueItems": true,
+                "maxItems": 500,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "target_area_m2": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10000
+              },
+              "min_area_m2": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10000
+              },
+              "max_area_m2": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 10000
+              }
+            }
+          }
+        ]
       }
     },
     "floor_to_floor_height_mm": {
@@ -274,7 +332,7 @@
     "grid_room_allocations": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 100,
+      "maxItems": 500,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -310,6 +368,49 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20
+          },
+          "room_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "space_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "is_entry": {
+            "type": "boolean"
+          },
+          "adjacent_to": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "target_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "min_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "max_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
           }
         }
       }
