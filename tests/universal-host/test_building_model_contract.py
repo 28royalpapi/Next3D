@@ -144,6 +144,14 @@ class BuildingModelContractTests(unittest.TestCase):
         with self.assertRaisesRegex(BuildingModelError, "requires stairs"):
             validate_building_model(plan)
 
+    def test_vertical_circulation_must_not_overlap_rooms(self):
+        plan = self.sample()
+        plan["vertical_circulation"]["shaft_rect"] = {
+            "x_mm": 1000, "y_mm": 1000, "width_mm": 2500, "depth_mm": 2500
+        }
+        with self.assertRaisesRegex(BuildingModelError, "shaft overlaps"):
+            validate_building_model(plan)
+
     def test_windows_and_doors_must_fit_on_the_named_room_wall(self):
         plan = self.sample()
         plan["storeys"][0]["openings"][0]["offset_mm"] = 7500
