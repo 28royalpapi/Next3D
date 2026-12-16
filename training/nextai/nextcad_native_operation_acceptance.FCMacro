@@ -50,9 +50,10 @@ SCENARIOS = [
             "height 300 mm, origin [0,0,0], label 'Acceptance Box 100x200x300'. "
             "Use only create_part_box and return one typed operation."
         ),
-        "expected_args": {"length": 100.0, "width": 200.0, "height": 300.0, "origin": [0, 0, 0]},
+        "expected_args": {"length": 100.0, "width": 200.0, "height": 300.0},
         "expected_type_fragments": ("Part::Box",),
         "expected_dimensions": {"x": 100.0, "y": 200.0, "z": 300.0},
+        "expected_origin": [0.0, 0.0, 0.0],
         "expected_label": "Acceptance Box 100x200x300",
     },
     {
