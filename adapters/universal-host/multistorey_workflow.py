@@ -141,6 +141,22 @@ def create_upper_floor_seed(
         floor_plate["width_mm"] = envelope["width_mm"]
         floor_plate["depth_mm"] = envelope["depth_mm"]
 
+    # A copied room schedule is expressed in the ground-floor local origin.
+    # When the upper plate is shifted, translate copied room rectangles into
+    # the upper plate's local coordinate system before validating the plan.
+    # Independent-layout add_rooms are already authored in upper-floor local
+    # coordinates and must not be translated.
+    if upper_floor_floor_plate is not None and strategy != "independent_layout":
+        for room in rooms:
+            rect = room.get("rect")
+            if isinstance(rect, Mapping):
+                room["rect"] = deepcopy(dict(rect))
+                room["rect"]["x_mm"] = float(rect["x_mm"]) - floor_plate["x_mm"]
+                room["rect"]["y_mm"] = float(rect["y_mm"]) - floor_plate["y_mm"]
+            # Grid references belong to the ground-floor coordinate system.
+            # Remove them after translating the resolved rectangle.
+            room.pop("grid_ref", None)
+
     stair_rect_upper = deepcopy(stair_rect)
     if upper_floor_floor_plate is not None:
         # Keep the stair opening aligned in world coordinates while the
