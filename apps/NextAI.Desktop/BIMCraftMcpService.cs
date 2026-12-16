@@ -373,12 +373,12 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private static string BuildScript(JsonElement plan, Dictionary<string, JsonElement> records, string requestId)
     {
-        if (plan.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
-            unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
-            throw new InvalidOperationException("The current BIMCraft adapter supports one level per operation; multi-storey modelling is not implemented.");
+        if (plan.TryGetProperty("levels", out JsonElement requestedLevels) &&
+            requestedLevels.ValueKind == JsonValueKind.Array && requestedLevels.GetArrayLength() > 1)
+            return BuildMultiStoreyScript(plan, records, requestId);
         if (plan.TryGetProperty("storeys", out JsonElement requestedStoreys) &&
             requestedStoreys.ValueKind == JsonValueKind.Number && requestedStoreys.TryGetInt32(out int storeyCount) && storeyCount > 1)
-            throw new InvalidOperationException("BIMCraft rejected a multi-storey handoff before sending any MCP command.");
+            throw new InvalidOperationException("A multi-storey BIMCraft request must provide an independent floor_plan for every level.");
         if (!plan.TryGetProperty("envelope", out JsonElement envelope))
             throw new InvalidDataException("Approved BIMCraft floor plan has no envelope.");
         double width = envelope.GetProperty("width_mm").GetDouble();
@@ -466,6 +466,98 @@ public sealed class BIMCraftMcpService : IDisposable
             step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
     }
 
+    private static string BuildMultiStoreyScript(JsonElement specification, Dictionary<string, JsonElement> records, string requestId)
+    {
+        JsonElement levels = specification.GetProperty("levels");
+        if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() < 2 || levels.GetArrayLength() > 100)
+            throw new InvalidDataException("A BIMCraft multi-storey plan requires 2–100 independently defined levels.");
+        RequireCommand(records, "level", "elevation", "name");
+        RequireCommand(records, "type", "category", "name", "thickness");
+        RequireCommand(records, "wall", "points", "height", "type", "level");
+        RequireCommand(records, "floor", "boundary", "type", "level");
+        RequireCommand(records, "room", "point", "level", "name");
+        string requestSuffix = requestId[..8];
+        var steps = new List<(string Command, object Parameters)>();
+        var levelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var levelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        double nextElevation = 0;
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = level.GetProperty("level_id").GetString() ?? "";
+            string levelName = level.GetProperty("level_name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(levelId) || string.IsNullOrWhiteSpace(levelName) ||
+                !levelIds.Add(levelId) || !levelNames.Add(levelName))
+                throw new InvalidDataException("Every BIMCraft storey requires a unique level_id and level_name.");
+            if (!level.TryGetProperty("floor_plan", out JsonElement plan) || plan.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("BIMCraft storey " + levelName + " requires its own floor_plan object.");
+            if (plan.TryGetProperty("openings", out JsonElement openings) && openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0)
+                throw new InvalidOperationException("BIMCraft native door/window placement is not implemented yet. This multi-storey proposal was rejected before MCP dry-run or execution.");
+            JsonElement envelope = plan.GetProperty("envelope");
+            double width = envelope.GetProperty("width_mm").GetDouble();
+            double depth = envelope.GetProperty("depth_mm").GetDouble();
+            double wallHeight = plan.GetProperty("wall_height_mm").GetDouble();
+            double wallThickness = plan.GetProperty("wall_thickness_mm").GetDouble();
+            JsonElement rooms = plan.GetProperty("rooms");
+            if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0 ||
+                width <= 0 || depth <= 0 || wallHeight <= 0 || wallThickness <= 0)
+                throw new InvalidDataException("BIMCraft storey dimensions and room programme must be positive and non-empty.");
+            double offsetX = 0;
+            double offsetY = 0;
+            if (level.TryGetProperty("floor_plate", out JsonElement plate) && plate.ValueKind == JsonValueKind.Object)
+            {
+                offsetX = plate.GetProperty("x_mm").GetDouble();
+                offsetY = plate.GetProperty("y_mm").GetDouble();
+                if (Math.Abs(plate.GetProperty("width_mm").GetDouble() - width) > 1.0 ||
+                    Math.Abs(plate.GetProperty("depth_mm").GetDouble() - depth) > 1.0)
+                    throw new InvalidDataException("BIMCraft storey " + levelName + " floor_plan envelope does not match its independent floor_plate.");
+            }
+            double elevation = level.TryGetProperty("finished_floor_elevation_mm", out JsonElement datum) && datum.ValueKind == JsonValueKind.Number
+                ? datum.GetDouble() : nextElevation;
+            double floorToFloor = level.TryGetProperty("floor_to_floor_height_mm", out JsonElement f2f) && f2f.ValueKind == JsonValueKind.Number
+                ? f2f.GetDouble() : wallHeight + 300;
+            if (double.IsNaN(elevation) || double.IsInfinity(elevation) || double.IsNaN(floorToFloor) || double.IsInfinity(floorToFloor) || floorToFloor < 2000)
+                throw new InvalidDataException("BIMCraft level elevations and floor-to-floor heights must be finite and valid.");
+            nextElevation = elevation + floorToFloor;
+            string suffix = requestSuffix + "-" + levelId;
+            string wallType = "NextAI Wall " + levelName + " " + wallThickness.ToString("0.###", CultureInfo.InvariantCulture) + " " + suffix;
+            string floorType = "NextAI Floor " + levelName + " " + suffix;
+            string nativeLevelName = "NextAI " + levelName + " " + suffix;
+            steps.Add(("level", new { elevation, name = nativeLevelName, extent = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY + depth } } }));
+            steps.Add(("type", new { category = "wall", name = wallType, thickness = wallThickness }));
+            steps.Add(("type", new { category = "floor", name = floorType, thickness = wallThickness }));
+            var edges = new SortedDictionary<string, (double X1, double Y1, double X2, double Y2)>(StringComparer.Ordinal);
+            foreach (JsonElement room in rooms.EnumerateArray())
+            {
+                JsonElement rect = room.GetProperty("rect");
+                double x = rect.GetProperty("x_mm").GetDouble();
+                double y = rect.GetProperty("y_mm").GetDouble();
+                double w = rect.GetProperty("width_mm").GetDouble();
+                double h = rect.GetProperty("depth_mm").GetDouble();
+                if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > width || y + h > depth)
+                    throw new InvalidDataException("BIMCraft room rectangle lies outside the " + levelName + " plan envelope.");
+                AddEdge(edges, x + offsetX, y + offsetY, x + w + offsetX, y + offsetY);
+                AddEdge(edges, x + w + offsetX, y + offsetY, x + w + offsetX, y + h + offsetY);
+                AddEdge(edges, x + w + offsetX, y + h + offsetY, x + offsetX, y + h + offsetY);
+                AddEdge(edges, x + offsetX, y + h + offsetY, x + offsetX, y + offsetY);
+            }
+            foreach (var edge in edges.Values)
+                steps.Add(("wall", new { points = new[] { new[] { edge.X1, edge.Y1 }, new[] { edge.X2, edge.Y2 } }, height = wallHeight, type = wallType, level = nativeLevelName }));
+            steps.Add(("floor", new { boundary = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY }, new[] { offsetX + width, offsetY + depth }, new[] { offsetX, offsetY + depth } }, type = floorType, level = nativeLevelName }));
+            int roomIndex = 0;
+            foreach (JsonElement room in rooms.EnumerateArray())
+            {
+                JsonElement rect = room.GetProperty("rect");
+                double x = rect.GetProperty("x_mm").GetDouble();
+                double y = rect.GetProperty("y_mm").GetDouble();
+                double w = rect.GetProperty("width_mm").GetDouble();
+                double h = rect.GetProperty("depth_mm").GetDouble();
+                string roomName = room.TryGetProperty("name", out JsonElement name) ? name.GetString() ?? "Room" : "Room";
+                string roomId = room.TryGetProperty("id", out JsonElement id) ? id.GetString() ?? (++roomIndex).ToString(CultureInfo.InvariantCulture) : (++roomIndex).ToString(CultureInfo.InvariantCulture);
+                steps.Add(("room", new { point = new[] { x + w / 2.0 + offsetX, y + h / 2.0 + offsetY }, level = nativeLevelName, name = roomName, number = levelId + "-" + roomId }));
+            }
+        }
+        return string.Join("\n", steps.Select(step => step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
+    }
     private static void AddEdge(
         SortedDictionary<string, (double X1, double Y1, double X2, double Y2)> edges,
         double x1, double y1, double x2, double y2)
