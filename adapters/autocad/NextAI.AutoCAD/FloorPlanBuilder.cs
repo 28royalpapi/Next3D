@@ -229,8 +229,8 @@ public static class FloorPlanBuilder
             throw new ArgumentOutOfRangeException(nameof(spec), "Wall thickness must be finite and 50–1,000 mm.");
         if (!IsFinite(spec.TextHeightMm) || spec.TextHeightMm < 50 || spec.TextHeightMm > 2_000)
             throw new ArgumentOutOfRangeException(nameof(spec), "Text height must be finite and 50–2,000 mm.");
-        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 100)
-            throw new ArgumentException("The plan must contain 1–100 rooms.");
+        if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 500)
+            throw new ArgumentException("The plan must contain 1–500 rooms.");
         if (spec.Openings == null || spec.Openings.Count > 500)
             throw new ArgumentException("An opening schedule must contain no more than 500 entries.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
