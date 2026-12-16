@@ -552,24 +552,30 @@ class FloorPlanContractTests(unittest.TestCase):
             "building_type": "residential", "building_form": "detached house", "storeys": 1,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
-                "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
-                "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "quantity": 1, "bedrooms": 1, "master_bedrooms": 1,
+                "bathrooms": 1, "ensuite_bathrooms": 1, "separate_toilets": 0,
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "scaled",
             "plot_dimensions_mm": {"width_mm": 20000, "depth_mm": 30000},
-            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
+            "site_dimensions_mm": {"width_mm": 8000, "depth_mm": 10000},
             "floor_layout_mode": "grid_based",
         }
         self.assertEqual(next_required_question(brief)["field"], "grid_definition")
         brief["grid_definition"] = {
-            "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 6000}, {"id": "C", "coordinate_mm": 12000}],
-            "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 9000}, {"id": "3", "coordinate_mm": 18000}],
+            "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 4000}, {"id": "C", "coordinate_mm": 8000}],
+            "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}, {"id": "3", "coordinate_mm": 10000}],
         }
         self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
         brief["grid_room_allocations"] = [
-            {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
-            {"room_id": "bedroom-1", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+            {"room_id": "unit-1-living-1", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2",
+             "is_entry": True, "adjacent_to": ["unit-1-kitchen-1", "unit-1-master-bedroom-1"]},
+            {"room_id": "unit-1-kitchen-1", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2",
+             "adjacent_to": ["unit-1-living-1", "unit-1-ensuite-1"]},
+            {"room_id": "unit-1-master-bedroom-1", "x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3",
+             "adjacent_to": ["unit-1-living-1", "unit-1-ensuite-1"]},
+            {"room_id": "unit-1-ensuite-1", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3",
+             "adjacent_to": ["unit-1-kitchen-1", "unit-1-master-bedroom-1"]},
         ]
         self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
         brief["level_vertical_dimensions"] = [
@@ -579,6 +585,34 @@ class FloorPlanContractTests(unittest.TestCase):
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
+
+    def test_custom_grid_allocation_accepts_named_boxes_and_rejects_false_adjacency(self):
+        brief = {
+            "space_program_mode": "custom",
+            "building_type": "residential", "building_form": "detached mansion", "storeys": 1,
+            "room_program": [
+                {"id": "atrium", "name": "Grand Atrium", "space_type": "atrium"},
+                {"id": "stair", "name": "Central Dog-leg Stair", "space_type": "stairwell"},
+                {"id": "lounge", "name": "Family Lounge", "space_type": "living"},
+            ],
+            "scale_mode": "schematic",
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 8000},
+            "floor_layout_mode": "grid_based",
+            "grid_definition": {
+                "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 4000}, {"id": "C", "coordinate_mm": 8000}, {"id": "D", "coordinate_mm": 12000}],
+                "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 4000}, {"id": "3", "coordinate_mm": 8000}],
+            },
+        }
+        self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
+        brief["grid_room_allocations"] = [
+            {"room_id": "atrium", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "3", "is_entry": True},
+            {"room_id": "stair", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "3",
+             "space_type": "stairwell", "adjacent_to": ["atrium", "lounge"]},
+            {"room_id": "lounge", "x_start": "C", "x_end": "D", "y_start": "1", "y_end": "3"},
+        ]
+        self.assertEqual(next_required_question(brief)["field"], "level_vertical_dimensions")
+        brief["grid_room_allocations"][1]["adjacent_to"] = ["atrium", "lounge", "unknown"]
+        self.assertEqual(next_required_question(brief)["field"], "grid_room_allocations")
 
     def test_multistorey_interview_can_select_a_fully_independent_upper_floor(self):
         brief = {
