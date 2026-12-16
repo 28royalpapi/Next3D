@@ -74,12 +74,12 @@ SCENARIOS = [
         "id": "draft_closed_wire_1200x900",
         "tool": "create_draft_wire",
         "prompt": (
-            "Create exactly one closed native Draft wire from these XY points in millimetres: "
-            "[0,0,0], [1200,0,0], [1200,900,0], [0,900,0]. Set closed=true and label "
+            "Create exactly one closed native Draft wire from these 2D XY point pairs in millimetres: "
+            "[0,0], [1200,0], [1200,900], [0,900]. Use 2D pairs for points, set closed=true and label "
             "'Acceptance Closed Wire'. Use only create_draft_wire and return one typed operation."
         ),
         "expected_args": {
-            "points": [[0, 0, 0], [1200, 0, 0], [1200, 900, 0], [0, 900, 0]],
+            "points": [[0, 0], [1200, 0], [1200, 900], [0, 900]],
             "closed": True,
         },
         "expected_proxy_fragment": "wire",
