@@ -156,10 +156,17 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("Level.Create(doc, target)", revit)
         self.assertIn("BuildMultiStorey(uiapp, floorPlanJson, userApproved: true)", revit_entry)
 
-    def test_bimcraft_multi_storey_handoff_remains_explicitly_gated_until_native_batch_builder_exists(self):
+    def test_bimcraft_builds_each_storey_in_one_approval_gated_atomic_mcp_script(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
-        self.assertIn('unsupportedLevels.GetArrayLength() > 1', source)
-        self.assertIn("supports one level per operation", source)
+        self.assertIn("BuildMultiStoreyScript", source)
+        self.assertIn("requestedLevels.GetArrayLength() > 1", source)
+        self.assertIn("floor_plan", source)
+        self.assertIn('steps.Add(("level"', source)
+        self.assertIn('steps.Add(("wall"', source)
+        self.assertIn('steps.Add(("floor"', source)
+        self.assertIn('steps.Add(("room"', source)
+        self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = true })', source)
+        self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = false })', source)
 
     def test_freecad_rejects_multistorey_contracts_before_normalisation(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
