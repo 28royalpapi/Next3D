@@ -58,9 +58,11 @@ jobs:
           assert "MAX_STEPS = 12000" in cell4
           assert "PER_DEVICE_BATCH_SIZE = 1" in cell4
           assert "GRADIENT_ACCUMULATION = 8" in cell4
-          assert "nextai-resume-checkpoint-6000.tar.gz" in cell4
+          assert "nextai-resume-checkpoint-6000" in cell4
+          assert "direct_checkpoint.is_dir()" in cell4
           assert "checkpoint-6000" in cell4
           assert "os.walk(INPUT_ROOT, followlinks=True)" in cell4
+          assert "Path(current).name == 'checkpoint-6000'" in cell4
           assert "KAGGLE_INPUT_MOUNT_NAMES" in cell4
           assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
           assert "QWEN_CAD_BIM_STAGE_COVERAGE_PREFLIGHT=PASS" in cell4
