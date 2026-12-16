@@ -9,6 +9,7 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "adapters/freecad/NextAIWorkbench/**"
       - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "scripts/generate_nextai_mep.ps1"
       - "tests/universal-host/**"
       - "tests/next-ai/test_product_branding.py"
       - ".github/workflows/nextai-building-model-contract.yml"
