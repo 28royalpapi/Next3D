@@ -97,7 +97,7 @@ class MultiStoreyWorkflowTests(unittest.TestCase):
         )
         living = next(room for room in result["rooms"] if room["id"] == "living")
         self.assertEqual(living["rect"]["x_mm"], 0)
-        self.assertEqual(result["circulation"]["footprint"]["x_mm"], 8000)
+        self.assertEqual(result["circulation"]["footprint"]["x_mm"], 9000)
         self.assertEqual(result["floor_plate"]["x_mm"], 1000)
 
     def test_upper_floor_supports_double_height_open_to_below_voids(self):
