@@ -881,6 +881,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     confirmedMetadata.TryGetProperty("id", out JsonElement confirmedId) &&
                     confirmedId.ValueKind == JsonValueKind.String)
                     room["id"] = confirmedId.GetString();
+                else if (allocation.TryGetProperty("room_id", out JsonElement allocationRoomId) &&
+                    allocationRoomId.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(allocationRoomId.GetString()))
+                    room["id"] = allocationRoomId.GetString();
                 JsonElement effectiveType = allocation.TryGetProperty("space_type", out JsonElement allocationType)
                     ? allocationType
                     : confirmedMetadata.ValueKind == JsonValueKind.Object &&
