@@ -9,6 +9,8 @@ on:
       - "adapters/universal-host/staircase_design.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
       - ".github/workflows/nextai-freecad-multistorey-acceptance.yml"
   workflow_dispatch:
 
