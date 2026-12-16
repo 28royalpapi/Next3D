@@ -23,6 +23,7 @@ PROJECT = Path(os.environ.get(
     "NEXTAI_FREECAD_MULTI_PROJECT",
     str(REPORT.parent / "nextai-multistorey-acceptance.FCStd")
 )).resolve()
+os.environ["LOCALAPPDATA"] = str(REPORT.parent / "handoff-localappdata")
 ADAPTER = ROOT / "adapters" / "freecad" / "NextAIWorkbench"
 CORE = ROOT / "adapters" / "universal-host"
 for item in (str(CORE), str(ADAPTER)):
@@ -94,6 +95,11 @@ def valid_native_object(doc, name, require_solid=True):
 
 try:
     from floorplan_builder import build_multistorey_building
+    from host_handoff import (
+        publish_approved_multistorey_building,
+        claim_next_floor_plan,
+        complete_floor_plan,
+    )
 
     ground = floor_plan("Ground Floor", 12000, 12000, 3000, [
         room("foyer", "Entrance Foyer", 0, 0, 3000, 3000, "foyer"),
@@ -154,8 +160,28 @@ try:
         ],
     }
 
-    result = build_multistorey_building(specification, user_approved=True)
+    queued = publish_approved_multistorey_building("freecad", specification)
+    require(queued.get("status") == "queued", "Approved multi-storey proposal was not queued.")
+    claimed = claim_next_floor_plan(
+        "freecad", operations=("create_floor_plan", "create_multistorey_building")
+    )
+    require(claimed is not None, "FreeCAD did not claim the approved multi-storey handoff.")
+    envelope, processing_path = claimed
+    require(envelope.get("operation") == "create_multistorey_building",
+            "FreeCAD claimed the wrong native operation.")
+    require(envelope.get("request_id") == queued.get("request_id"),
+            "FreeCAD claimed a different building request.")
+    report["checks"]["approved_native_handoff_queue"] = "PASS"
+    result = build_multistorey_building(
+        envelope["building_spec"], user_approved=True
+    )
     require(result.get("status") == "succeeded", "Multi-storey builder did not report success.")
+    complete_floor_plan(envelope, processing_path, {
+        "status": "succeeded",
+        "native_receipt": result,
+        "save_reopen": "pending",
+    })
+    report["checks"]["native_handoff_execution_receipt"] = "PASS"
     require(result.get("level_count") == 2, "Two storeys were not generated.")
     require(len(result.get("slab_objects", [])) == 2, "Both native floor slabs were not created.")
     require(len(result.get("stair_objects", [])) == 3,
