@@ -56,14 +56,20 @@ def _set_ifc_type(obj, value: str) -> None:
     if "IfcType" not in list(getattr(obj, "PropertiesList", [])):
         try:
             obj.addProperty("App::PropertyEnumeration", "IfcType", "IFC", "IFC entity type")
+            obj.IfcType = [
+                "BuildingElementProxy", "Window", "Door",
+                "PipeSegment", "DuctSegment", "CableCarrierSegment",
+            ]
         except Exception:
-            obj.addProperty("App::PropertyString", "IfcType", "IFC", "IFC entity type")
+            try:
+                obj.addProperty("App::PropertyString", "IfcType", "IFC", "IFC entity type")
+            except Exception:
+                return
     try:
-        if hasattr(obj, "IfcType") and isinstance(obj.IfcType, list):
-            obj.IfcType = value
-        else:
-            obj.IfcType = value
+        obj.IfcType = value
     except Exception:
+        # Keep the explicit NextAI semantic properties even on hosts whose
+        # installed Arch/IFC schema does not expose this IFC enumeration value.
         pass
 
 
@@ -186,7 +192,7 @@ def _create_mep_route(App, Draft, Arch, Part, doc, route, footprint_origin, crea
         width = route["width_mm"]
         height = route["height_mm"]
         for index, (start, end) in enumerate(zip(points, points[1:]), start=1):
-            delta = end.sub(start)
+            delta = end - start
             nonzero = [abs(delta.x) > 1e-6, abs(delta.y) > 1e-6, abs(delta.z) > 1e-6]
             if sum(nonzero) != 1:
                 raise ValueError(
@@ -249,6 +255,7 @@ def build_building_model(
         site.Label = f"Land boundary — {model['site']['area_m2']:.2f} m²"
         _property(site, "App::PropertyFloat", "NextAISiteAreaM2", model["site"]["area_m2"], "Land area in square metres")
         all_created.append(site)
+        building_group.addObject(site)
         footprint = Draft.make_rectangle(
             model["footprint"]["width_mm"], model["footprint"]["depth_mm"],
             placement=App.Placement(_vector(App, ox, oy, 0), App.Rotation()), face=False,
@@ -256,6 +263,7 @@ def build_building_model(
         footprint.Label = f"Building footprint — {model['footprint']['area_m2']:.2f} m²"
         _property(footprint, "App::PropertyFloat", "NextAIFootprintAreaM2", model["footprint"]["area_m2"], "Footprint area in square metres")
         all_created.append(footprint)
+        building_group.addObject(footprint)
 
         for floor_index, floor in enumerate(model["storeys"]):
             plan = {
