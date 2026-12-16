@@ -18,7 +18,7 @@ ALLOWED_BRIEF_FIELDS = {
     "residential_unit_count", "residential_unit_mix",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
-    "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+    "scale_mode", "plot_dimensions_mm", "site_dimensions_mm", "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status",
     "vertical_circulation", "roof_type", "services_requested",
     "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
     "level_vertical_dimensions", "level_floor_plates",
@@ -271,6 +271,28 @@ def _valid_level_floor_plates(brief: Mapping[str, Any]) -> bool:
     return True
 
 
+def _provisional_plot_dimensions(brief: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Infer a proposed rectangle from land area only, after explicit shape approval."""
+    if brief.get("plot_area_shape_approved") is not True:
+        return None
+    try:
+        area = float(brief["plot_area_m2"])
+        ratio = float(brief.get("plot_aspect_ratio", 1.0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not math.isfinite(area) or area <= 0 or not math.isfinite(ratio) or not 0.1 <= ratio <= 10:
+        return None
+    width_mm = math.sqrt(area * ratio) * 1000.0
+    depth_mm = math.sqrt(area / ratio) * 1000.0
+    if width_mm < 1500 or depth_mm < 1500 or width_mm > 100000 or depth_mm > 100000:
+        return None
+    return {
+        "width_mm": round(width_mm, 3),
+        "depth_mm": round(depth_mm, 3),
+        "dimension_status": "proposed_from_area",
+    }
+
+
 def merge_confirmed_answers(
     current: Mapping[str, Any] | None,
     updates: Mapping[str, Any],
@@ -280,6 +302,16 @@ def merge_confirmed_answers(
     for key, value in updates.items():
         if key in ALLOWED_BRIEF_FIELDS and value is not None:
             result[key] = deepcopy(value)
+    if not _valid_dimensions(result.get("plot_dimensions_mm")):
+        provisional = _provisional_plot_dimensions(result)
+        if provisional is not None:
+            result["plot_dimensions_mm"] = {
+                "width_mm": provisional["width_mm"],
+                "depth_mm": provisional["depth_mm"],
+            }
+            result["plot_dimensions_status"] = "proposed_from_area"
+    elif result.get("plot_dimensions_status") is None:
+        result["plot_dimensions_status"] = "confirmed"
     return result
 
 
@@ -343,6 +375,30 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     mode = str(brief.get("scale_mode", "")).casefold()
     if mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
         if not _valid_dimensions(brief.get("plot_dimensions_mm")):
+            area = brief.get("plot_area_m2")
+            if area is not None:
+                try:
+                    area_value = float(area)
+                    ratio_value = float(brief.get("plot_aspect_ratio", 1.0))
+                except (TypeError, ValueError):
+                    area_value, ratio_value = 0.0, 0.0
+                if (not math.isfinite(area_value) or area_value <= 0 or
+                        not math.isfinite(ratio_value) or not 0.1 <= ratio_value <= 10):
+                    return {"field": "plot_area_m2",
+                            "question": "Give a positive land area in square metres and, optionally, a width/depth aspect ratio between 0.1 and 10."}
+                proposed = _provisional_plot_dimensions({**brief, "plot_area_shape_approved": True})
+                if proposed is None:
+                    return {"field": "plot_dimensions_mm",
+                            "question": "This plot area would produce dimensions outside the supported envelope. Please supply the actual plot width and depth."}
+                if brief.get("plot_area_shape_approved") is not True:
+                    return {"field": "plot_area_shape_approved",
+                            "question": (
+                                f"You supplied {area_value:g} m² but not the land shape. I can propose a "
+                                f"rectangular plot of {proposed['width_mm']/1000:.2f} m × "
+                                f"{proposed['depth_mm']/1000:.2f} m (aspect ratio {ratio_value:g}:1). "
+                                "This is an assumption, not a survey. Approve this provisional shape, "
+                                "give a different aspect ratio, or provide the measured width and depth."
+                            )}
             return {"field": "plot_dimensions_mm",
                     "question": "What is the actual land/plot size (width × depth)? Give the units; I will normalise the values to millimetres."}
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
