@@ -101,7 +101,7 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         self.assertIn("marker_z_mm", adapter)
         self.assertIn("generate_multistorey_mep_auto_layout", planner)
         self.assertIn('"multi_storey_mep_sheet_package"', planner)
-        self.assertIn("six", macro.lower())
+        self.assertIn('"sheet_count"] == 6', macro)
         self.assertIn("save_close_reopen_inventory", macro)
         self.assertIn("engineering_validation", macro)
 
