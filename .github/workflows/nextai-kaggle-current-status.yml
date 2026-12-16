@@ -24,6 +24,8 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
+          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY"
+          echo "NEXTAI_KAGGLE_AUDIT_TIME_UTC=$(date -u +%FT%TZ)"
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
           PULL_DIR="$(mktemp -d)"
