@@ -237,6 +237,89 @@ public static class FloorPlanBuilder
         };
     }
 
+    public static IReadOnlyDictionary<string, object> BuildMultiStorey(Document document, string json, bool userApproved)
+    {
+        if (!userApproved)
+            throw new InvalidOperationException("The complete multi-storey layout must be approved before creating DWG entities.");
+        if (document == null) throw new ArgumentNullException(nameof(document));
+        using JsonDocument parsed = JsonDocument.Parse(json);
+        JsonElement root = parsed.RootElement;
+        if (root.GetProperty("schema_version").GetString() != "1.0.0" || root.GetProperty("units").GetString() != "mm")
+            throw new InvalidOperationException("Unsupported NextAI multi-storey contract or units.");
+        JsonElement levels = root.GetProperty("levels");
+        if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() < 2 || levels.GetArrayLength() > 100)
+            throw new InvalidOperationException("A native multi-storey DWG requires 2–100 independently defined levels.");
+        string buildingName = root.TryGetProperty("building_name", out JsonElement name) ? name.GetString() ?? "NextAI Multi-Storey Plan" : "NextAI Multi-Storey Plan";
+        var specs = new List<FloorPlanSpec>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        double offsetX = 0;
+        const double gap = 4_000;
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = level.GetProperty("level_id").GetString() ?? "";
+            string levelName = level.GetProperty("level_name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(levelId) || string.IsNullOrWhiteSpace(levelName) || !seen.Add(levelId))
+                throw new InvalidOperationException("Each storey requires a unique level_id and readable level_name.");
+            if (!level.TryGetProperty("floor_plan", out JsonElement plan) || plan.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Storey " + levelName + " requires its own independent floor_plan.");
+            FloorPlanSpec spec = FromContractJson(plan.GetRawText());
+            spec.LevelId = levelId;
+            spec.LevelName = levelName;
+            spec.BuildingName = buildingName + " — " + levelName;
+            spec.PlacementOffsetXmm = offsetX;
+            offsetX += spec.WidthMm + gap;
+            specs.Add(spec);
+        }
+        var receipts = new List<IReadOnlyDictionary<string, object>>();
+        try
+        {
+            foreach (FloorPlanSpec spec in specs)
+                receipts.Add(Build(document, spec, userApproved: true));
+        }
+        catch (Exception buildError)
+        {
+            try
+            {
+                EraseCreatedEntities(document, receipts.SelectMany(receipt => (string[])receipt["created_object_ids"]).ToList());
+            }
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException("A storey failed during multi-storey DWG creation and rollback of previous storeys also failed.", buildError, cleanupError);
+            }
+            throw new InvalidOperationException("Multi-storey AutoCAD creation failed. Previously committed NextAI entities were erased. " + buildError.Message, buildError);
+        }
+        return new Dictionary<string, object>
+        {
+            ["status"] = "succeeded",
+            ["host"] = "autocad",
+            ["document"] = document.Name,
+            ["level_count"] = receipts.Count,
+            ["levels"] = receipts,
+            ["created_object_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["created_object_count"])),
+            ["room_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["room_count"])),
+            ["layout"] = "independent editable 2D storey plans placed side-by-side in the active DWG",
+            ["save_reopen"] = "not_performed"
+        };
+    }
+
+    private static void EraseCreatedEntities(Document document, IReadOnlyList<string> handles)
+    {
+        if (handles.Count == 0) return;
+        using (document.LockDocument())
+        using (Transaction tr = document.Database.TransactionManager.StartTransaction())
+        {
+            foreach (string handleText in handles)
+            {
+                if (!long.TryParse(handleText, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out long handleValue))
+                    throw new InvalidOperationException("A created AutoCAD entity returned an invalid rollback handle.");
+                ObjectId id = document.Database.GetObjectId(false, new Handle(handleValue), 0);
+                if (id.IsNull || !id.IsValid) continue;
+                DBObject item = tr.GetObject(id, OpenMode.ForWrite, false);
+                if (!item.IsErased) item.Erase(true);
+            }
+            tr.Commit();
+        }
+    }
     private static void Validate(FloorPlanSpec spec)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
