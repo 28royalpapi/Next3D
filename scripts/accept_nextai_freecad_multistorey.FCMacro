@@ -30,6 +30,8 @@ for item in (str(CORE), str(ADAPTER)):
     if item not in sys.path:
         sys.path.insert(0, item)
 
+envelope = None
+processing_path = None
 report = {
     "status": "FAIL",
     "suite": "nextai_freecad_native_multistorey_setback_void_dogleg",
@@ -176,12 +178,7 @@ try:
         envelope["building_spec"], user_approved=True
     )
     require(result.get("status") == "succeeded", "Multi-storey builder did not report success.")
-    complete_floor_plan(envelope, processing_path, {
-        "status": "succeeded",
-        "native_receipt": result,
-        "save_reopen": "pending",
-    })
-    report["checks"]["native_handoff_execution_receipt"] = "PASS"
+    report["checks"]["native_handoff_claim_and_build"] = "PASS"
     require(result.get("level_count") == 2, "Two storeys were not generated.")
     require(len(result.get("slab_objects", [])) == 2, "Both native floor slabs were not created.")
     require(len(result.get("stair_objects", [])) == 3,
@@ -267,12 +264,26 @@ try:
         valid_native_object(reopened, name)
     report["checks"]["save_close_reopen_inventory"] = "PASS"
     report["checks"]["save_close_reopen_geometry"] = "PASS"
+    complete_floor_plan(envelope, processing_path, {
+        "status": "succeeded",
+        "native_receipt": result,
+        "save_reopen": "PASS",
+        "reopened_object_count": len(reopened_names),
+    })
+    report["checks"]["native_handoff_execution_receipt"] = "PASS"
     report["reopened_object_count"] = len(reopened_names)
     report["project_sha256"] = hashlib.sha256(PROJECT.read_bytes()).hexdigest()
     report["status"] = "PASS"
     App.closeDocument(reopened.Name)
 
 except Exception as exc:
+    if envelope is not None and processing_path is not None:
+        try:
+            complete_floor_plan(envelope, processing_path, {
+                "status": "failed", "error": str(exc), "save_reopen": "FAIL"
+            })
+        except Exception:
+            pass
     report["errors"].append(str(exc))
     report["traceback"] = traceback.format_exc()
     try:
