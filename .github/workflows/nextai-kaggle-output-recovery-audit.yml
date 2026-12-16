@@ -48,13 +48,22 @@ jobs:
               raise SystemExit(f"EXPECTED_ONE_PRIVATE_RESUME_DATASET_ZIP: {downloads}")
           target = Path("kaggle-resume-dataset")
           with zipfile.ZipFile(downloads[0]) as dataset:
-              members = set(dataset.namelist())
+              members = dataset.namelist()
+              print("PRIVATE_RESUME_DATASET_ZIP_MEMBERS=" + json.dumps(members))
+              by_basename = {}
+              for member in members:
+                  if not member.endswith("/"):
+                      by_basename.setdefault(Path(member).name, []).append(member)
               required = {"training_config.json", "nextai-resume-checkpoint-6000.tar.gz"}
-              missing = sorted(required - members)
+              missing = sorted(name for name in required if len(by_basename.get(name, [])) != 1)
               if missing:
-                  raise SystemExit("PRIVATE_RESUME_DATASET_MISSING=" + ",".join(missing))
+                  raise SystemExit(
+                      "PRIVATE_RESUME_DATASET_MISSING_OR_DUPLICATE="
+                      + json.dumps({name: by_basename.get(name, []) for name in missing})
+                  )
               for name in required:
-                  data = dataset.read(name)
+                  member_name = by_basename[name][0]
+                  data = dataset.read(member_name)
                   (target / name).write_bytes(data)
           config_path = target / "training_config.json"
           resume_archive = target / "nextai-resume-checkpoint-6000.tar.gz"
