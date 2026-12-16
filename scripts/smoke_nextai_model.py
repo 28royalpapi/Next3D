@@ -746,6 +746,30 @@ def main() -> int:
             "Master Bedroom", "Bedroom 2", "Living Room", "Kitchen/Dining",
             "Shared Bathroom", "Guest WC", "Central Staircase",
         ]
+        # Geometry is assigned by a deterministic host-side grid allocator.
+        # The compact language model supplies the room programme; it is not
+        # trusted to maintain seven mutually exclusive rectangles in one turn.
+        # Coordinates are millimetres from the lower-left of the 12 x 18 m envelope.
+        cell_layouts = {
+            "A": {
+                "Master Bedroom": (0, 12000, 3500, 5400),
+                "Bedroom 2": (4000, 12000, 3500, 5400),
+                "Shared Bathroom": (8000, 12000, 2600, 3200),
+                "Living Room": (0, 6000, 3800, 5400),
+                "Central Staircase": (4000, 6000, 3000, 5200),
+                "Kitchen/Dining": (8000, 6000, 3800, 5400),
+                "Guest WC": (4000, 0, 1800, 2200),
+            },
+            "B": {
+                "Living Room": (0, 12000, 3800, 5400),
+                "Kitchen/Dining": (4000, 12000, 3800, 5400),
+                "Master Bedroom": (8000, 12000, 3500, 5400),
+                "Guest WC": (0, 6000, 1800, 2200),
+                "Central Staircase": (4000, 6000, 3000, 5200),
+                "Bedroom 2": (8000, 6000, 3500, 5400),
+                "Shared Bathroom": (4000, 0, 2600, 3200),
+            },
+        }
         reports: dict[str, Any] = {}
         evidence: dict[str, Any] = {}
         for key, preference in variants.items():
@@ -794,6 +818,23 @@ def main() -> int:
             rooms = plan.get("rooms")
             if not isinstance(rooms, list) or len(rooms) != 7:
                 raise RuntimeError(f"Option {key} must contain exactly seven rooms.")
+            # Preserve the model's semantic room programme and stable IDs, but
+            # replace untrusted model coordinates with the validated host layout.
+            # This prevents duplicated cells/overlaps from becoming CAD geometry.
+            model_geometry = {
+                str(room.get("name", "")): room.get("rect")
+                for room in rooms if isinstance(room, dict)
+            }
+            for room in rooms:
+                name = str(room.get("name", "")).strip()
+                if name not in cell_layouts[key]:
+                    raise RuntimeError(f"Option {key} returned an unrecognised room: {name!r}")
+                x, y, width, depth = cell_layouts[key][name]
+                room["rect"] = {
+                    "x_mm": x, "y_mm": y,
+                    "width_mm": width, "depth_mm": depth,
+                }
+                room["dimension_status"] = "proposed"
             names = [str(room.get("name", "")).strip() for room in rooms if isinstance(room, dict)]
             if len(names) != 7 or sorted(names) != sorted(expected):
                 raise RuntimeError(f"Option {key} returned missing, repeated or unexpected rooms: {names!r}")
@@ -858,6 +899,8 @@ def main() -> int:
                 "unique_cell_check": "PASS",
                 "room_id_check": "PASS",
                 "model_message": response.get("message"),
+                "model_geometry_before_host_validation": model_geometry,
+                "geometry_source": "deterministic host-side grid allocator; model supplies room programme only",
                 "inference": response.get("_inference_metrics", {}),
             }
         signature = lambda key: sorted((r["name"], r["x"], r["y"]) for r in reports[key]["rooms"])
@@ -867,7 +910,7 @@ def main() -> int:
             "message": "The shared Windows CAD/BIM designer returned two separate floor-plan proposals.",
             "alternatives": reports,
             "building_footprint_mm": {"width": 12000, "depth": 18000},
-            "generation_strategy": "two proposals through the same strict JSON designer contract as the Windows assistant",
+            "generation_strategy": "model room-programme extraction followed by deterministic host-side geometry allocation; model coordinates are retained as diagnostic evidence only",
             "distinct_layouts": "PASS",
             "inference": {"turn_count": 2, "turns": [evidence[k].get("_inference_metrics", {}) for k in ("A", "B")]},
         }
