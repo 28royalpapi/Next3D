@@ -145,6 +145,64 @@ class MEPDisciplineValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(MEPValidationError, "Only a schematic"):
             validate_mep_calculation_package(drawing, calculation_package)
 
+    def test_offline_cli_surfaces_optional_calculation_evidence_without_approving_construction(self):
+        from mep_drawing_cli import build as build_mep_cli
+
+        architectural_plan = {
+            "schema_version":"1.0.0","units":"mm","building_name":"MEP CLI integration test",
+            "building_type":"residential","storey_name":"Ground Floor",
+            "envelope":{"width_mm":10000,"depth_mm":8000},
+            "wall_height_mm":3000,"wall_thickness_mm":200,
+            "rooms":[
+                {"id":"living","name":"Living Room","rect":{"x_mm":0,"y_mm":0,"width_mm":6000,"depth_mm":5000}},
+                {"id":"kitchen","name":"Kitchen","rect":{"x_mm":6000,"y_mm":0,"width_mm":4000,"depth_mm":4000}},
+                {"id":"bathroom","name":"Bathroom","rect":{"x_mm":6000,"y_mm":4000,"width_mm":3000,"depth_mm":3000}},
+                {"id":"bedroom","name":"Master Bedroom","rect":{"x_mm":0,"y_mm":5000,"width_mm":5000,"depth_mm":3000}},
+            ],
+        }
+        brief = {
+            "jurisdiction":"Nigeria, Lagos",
+            "standards":{
+                "electrical":"IEC 60364 project design basis",
+                "mechanical":"ASHRAE project design basis",
+                "plumbing":"IPC project design basis",
+            },
+            "electrical":{"distribution_board_room_id":"kitchen"},
+            "mechanical":{"mechanical_plant_room_id":"kitchen","supply_rooms":["living"],"extract_rooms":["kitchen","bathroom"]},
+            "plumbing":{"plumbing_stack_room_id":"bathroom","water_source_room_id":"kitchen",
+                        "fixtures_by_room":{"bathroom":["wc","wash_basin","shower"],"kitchen":["kitchen_sink"]}},
+        }
+        drawing = {
+            "engineering_validation":{"status":"not_performed"},
+            "services":["electrical","mechanical","plumbing"],
+            "standards":brief["standards"],
+        }
+        calc = package()[1]
+        request = {
+            "architectural_plan":architectural_plan,
+            "architectural_plan_approved":True,
+            "requested_services":["electrical","mechanical","plumbing"],
+            "brief":brief,
+        }
+        # Build with the actual generated drawing's declared design basis.
+        from mep_auto_layout import generate_mep_auto_layout
+        generated = generate_mep_auto_layout(
+            architectural_plan, architectural_plan_approved=True,
+            requested_services=request["requested_services"], brief=brief
+        )
+        calc["disciplines"]["electrical"]["standard_system"] = generated["standards"]["electrical"]
+        calc["disciplines"]["mechanical"]["standard_system"] = generated["standards"]["mechanical"]
+        calc["disciplines"]["plumbing"]["standard_system"] = generated["standards"]["plumbing"]
+        request["calculation_package"] = calc
+        result = build_mep_cli(request)
+        self.assertEqual(result["cli_receipt"]["calculation_check_status"],
+                         "calculation_checks_passed_engineer_signoff_required")
+        self.assertTrue(result["cli_receipt"]["basic_calculation_checks_performed"])
+        self.assertFalse(result["cli_receipt"]["full_discipline_design_calculations_performed"])
+        self.assertFalse(result["cli_receipt"]["engineering_compliance_certified"])
+        self.assertFalse(result["cli_receipt"]["construction_approved"])
+        self.assertEqual(result["calculation_package_validation"]["independent_engineer_review"], "required")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
