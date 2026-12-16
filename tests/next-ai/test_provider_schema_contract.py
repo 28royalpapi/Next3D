@@ -114,8 +114,10 @@ class NativeResponseSchemaTests(unittest.TestCase):
         )
         self.assertEqual(
             operation_schema["properties"]["args"]["required"],
-            ["length", "width", "height", "origin"],
+            ["length", "width", "height"],
         )
+        self.assertIn("origin", operation_schema["properties"]["args"]["properties"])
+        self.assertNotIn("origin", operation_schema["properties"]["args"]["required"])
 
     def test_wrong_freecad_context_prefix_cannot_silently_fall_back_to_generic_schema(self):
         context = (
