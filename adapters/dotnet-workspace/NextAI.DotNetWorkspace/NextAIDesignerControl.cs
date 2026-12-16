@@ -372,9 +372,21 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             user_message = question
         });
 
+        bool confirmedGridMode = GetText("floor_layout_mode").Trim().ToLowerInvariant() is
+            "grid" or "grid_based" or "site_grid" or "grid_allocation";
+        string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
+            HostOperationProfile(_hostId);
+        if (confirmedGridMode)
+        {
+            activeSystemPrompt += Environment.NewLine +
+                "GRID-ALLOCATION EXECUTION CONTRACT: The host application deterministically expands the confirmed room_program and grid_room_allocations. " +
+                "Return floor_plan as null in grid mode; do not repeat the room schedule as hundreds of generated room objects. " +
+                "Do not invent rooms, alter room IDs, change axis coordinates, or emit additional properties. " +
+                "Only return brief_updates for fields the user explicitly confirmed in this turn.";
+        }
         var messages = new List<object>
         {
-            new { role = "system", content = SystemPrompt + Environment.NewLine + Environment.NewLine + HostOperationProfile(_hostId) }
+            new { role = "system", content = activeSystemPrompt }
         };
         foreach (var item in _history.Skip(Math.Max(0, _history.Count - 10)))
             messages.Add(new { role = item.Role, content = item.Content });
@@ -622,6 +634,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "");
         }
 
+        if (confirmedGridMode)
+        {
+            // Do not make a small local model regenerate a potentially 500-room
+            // schedule. The confirmed brief, stable room IDs and floor-local
+            // grid rectangles are deterministic source data; expand them here.
+            string gridPlanJson = BuildConfirmedGridFloorPlanFromBrief();
+            string gridSolverOutput = RunPlanScriptBridge(gridPlanJson);
+            using JsonDocument gridDocument = JsonDocument.Parse(gridSolverOutput);
+            ValidateFloorPlan(gridDocument.RootElement);
+            string gridSummary = SummariseFloorPlan(gridDocument.RootElement);
+            return new AgentTurn(message, gridSolverOutput, gridSummary);
+        }
+
         if (!root.TryGetProperty("floor_plan", out JsonElement floorPlan) || floorPlan.ValueKind != JsonValueKind.Object)
             return new AgentTurn(message, null, "");
 
@@ -779,6 +804,163 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             }
         }
         return expected.SetEquals(supplied);
+    }
+
+    private string BuildConfirmedGridFloorPlanFromBrief()
+    {
+        if (!HasPositiveDimensions("site_dimensions_mm") ||
+            !_brief.TryGetValue("grid_definition", out JsonElement confirmedGrid) ||
+            !_brief.TryGetValue("grid_room_allocations", out JsonElement confirmedAllocations) ||
+            !_brief.TryGetValue("room_program", out JsonElement confirmedProgram) ||
+            confirmedProgram.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException(
+                "A complete confirmed building footprint, room schedule, floor-local grid and one allocation per room are required.");
+
+        double width = _brief["site_dimensions_mm"].GetProperty("width_mm").GetDouble();
+        double depth = _brief["site_dimensions_mm"].GetProperty("depth_mm").GetDouble();
+        JsonObject gridNode = JsonNode.Parse(confirmedGrid.GetRawText()) as JsonObject
+            ?? throw new InvalidOperationException("The confirmed grid definition is invalid.");
+        Dictionary<string, double> xAxes = ReadGridAxisMap(gridNode, "x_axes", width);
+        Dictionary<string, double> yAxes = ReadGridAxisMap(gridNode, "y_axes", depth);
+
+        var scheduleNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var scheduleByName = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        int scheduleIndex = 0;
+        foreach (JsonElement scheduled in confirmedProgram.EnumerateArray())
+        {
+            scheduleIndex++;
+            string name = scheduled.ValueKind == JsonValueKind.String
+                ? scheduled.GetString()?.Trim() ?? ""
+                : scheduled.ValueKind == JsonValueKind.Object &&
+                  scheduled.TryGetProperty("name", out JsonElement nameNode) &&
+                  nameNode.ValueKind == JsonValueKind.String
+                    ? nameNode.GetString()?.Trim() ?? "" : "";
+            if (name.Length == 0)
+                throw new InvalidOperationException("A confirmed room-program entry has no name.");
+            string id = scheduled.ValueKind == JsonValueKind.Object &&
+                scheduled.TryGetProperty("id", out JsonElement idNode) &&
+                idNode.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(idNode.GetString())
+                    ? idNode.GetString()!.Trim() : "custom-space-" + scheduleIndex;
+            if (scheduleNames.ContainsKey(name) || scheduleNames.ContainsKey(id))
+                throw new InvalidOperationException("The confirmed room schedule contains duplicate IDs or names.");
+            scheduleNames.Add(name, id);
+            scheduleNames.Add(id, id);
+            scheduleByName.Add(name, scheduled);
+        }
+
+        var allocationsByName = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement allocation in confirmedAllocations.EnumerateArray())
+        {
+            string reference = allocation.TryGetProperty("room_id", out JsonElement roomIdNode) &&
+                roomIdNode.ValueKind == JsonValueKind.String ? roomIdNode.GetString()?.Trim() ?? "" :
+                allocation.TryGetProperty("room_name", out JsonElement roomNameNode) &&
+                roomNameNode.ValueKind == JsonValueKind.String ? roomNameNode.GetString()?.Trim() ?? "" :
+                allocation.TryGetProperty("name", out JsonElement aliasNode) &&
+                aliasNode.ValueKind == JsonValueKind.String ? aliasNode.GetString()?.Trim() ?? "" : "";
+            if (reference.Length == 0 || !scheduleNames.TryGetValue(reference, out string? canonicalId))
+                throw new InvalidOperationException("A confirmed grid allocation refers to an unknown room ID or name: " + reference);
+            string canonicalName = scheduleNames.First(item =>
+                string.Equals(item.Value, canonicalId, StringComparison.OrdinalIgnoreCase) &&
+                scheduleByName.ContainsKey(item.Key)).Key;
+            if (!allocationsByName.TryAdd(canonicalName, allocation))
+                throw new InvalidOperationException("A named space has more than one grid allocation: " + canonicalName);
+        }
+        if (allocationsByName.Count != scheduleByName.Count)
+            throw new InvalidOperationException("The grid must allocate every confirmed named space exactly once.");
+
+        var rooms = new JsonArray();
+        foreach (var entry in scheduleByName)
+        {
+            string name = entry.Key;
+            JsonElement scheduled = entry.Value;
+            JsonElement allocation = allocationsByName[name];
+            string id = scheduleNames[name];
+            string xs = allocation.GetProperty("x_start").GetString() ?? "";
+            string xe = allocation.GetProperty("x_end").GetString() ?? "";
+            string ys = allocation.GetProperty("y_start").GetString() ?? "";
+            string ye = allocation.GetProperty("y_end").GetString() ?? "";
+            if (!xAxes.TryGetValue(xs, out double x1) || !xAxes.TryGetValue(xe, out double x2) ||
+                !yAxes.TryGetValue(ys, out double y1) || !yAxes.TryGetValue(ye, out double y2) ||
+                x2 <= x1 || y2 <= y1)
+                throw new InvalidOperationException("A confirmed room allocation uses unknown or reversed grid axes: " + name);
+
+            JsonElement typeNode = allocation.TryGetProperty("space_type", out JsonElement allocationType)
+                ? allocationType
+                : scheduled.ValueKind == JsonValueKind.Object &&
+                  scheduled.TryGetProperty("space_type", out JsonElement scheduledType)
+                    ? scheduledType : default;
+            string spaceType = typeNode.ValueKind == JsonValueKind.String
+                ? typeNode.GetString()!.Trim() : "room";
+            JsonElement adjacency = allocation.TryGetProperty("adjacent_to", out JsonElement allocationAdjacency)
+                ? allocationAdjacency
+                : scheduled.ValueKind == JsonValueKind.Object &&
+                  scheduled.TryGetProperty("adjacent_to", out JsonElement scheduledAdjacency)
+                    ? scheduledAdjacency : default;
+            JsonArray adjacent = adjacency.ValueKind == JsonValueKind.Array
+                ? JsonNode.Parse(adjacency.GetRawText()) as JsonArray ?? new JsonArray()
+                : new JsonArray();
+            JsonElement entryNode = allocation.TryGetProperty("is_entry", out JsonElement allocationEntry)
+                ? allocationEntry
+                : scheduled.ValueKind == JsonValueKind.Object &&
+                  scheduled.TryGetProperty("is_entry", out JsonElement scheduledEntry)
+                    ? scheduledEntry : default;
+            bool isEntry = entryNode.ValueKind == JsonValueKind.True;
+
+            var room = new JsonObject
+            {
+                ["id"] = id,
+                ["name"] = name,
+                ["space_type"] = spaceType,
+                ["is_entry"] = isEntry,
+                ["adjacent_to"] = adjacent,
+                ["rect"] = new JsonObject
+                {
+                    ["x_mm"] = x1,
+                    ["y_mm"] = y1,
+                    ["width_mm"] = x2 - x1,
+                    ["depth_mm"] = y2 - y1
+                },
+                ["grid_ref"] = new JsonObject
+                {
+                    ["x_start"] = xs,
+                    ["x_end"] = xe,
+                    ["y_start"] = ys,
+                    ["y_end"] = ye
+                },
+                ["dimension_status"] = "proposed"
+            };
+            foreach (string areaKey in new[] { "target_area_m2", "min_area_m2", "max_area_m2" })
+            {
+                JsonElement area = allocation.TryGetProperty(areaKey, out JsonElement allocatedArea)
+                    ? allocatedArea
+                    : scheduled.ValueKind == JsonValueKind.Object &&
+                      scheduled.TryGetProperty(areaKey, out JsonElement scheduledArea)
+                        ? scheduledArea : default;
+                if (area.ValueKind == JsonValueKind.Number && area.TryGetDouble(out double areaValue))
+                    room[areaKey] = areaValue;
+            }
+            rooms.Add(room);
+        }
+
+        var plan = new JsonObject
+        {
+            ["schema_version"] = "1.0.0",
+            ["units"] = "mm",
+            ["building_name"] = "NextAI Architectural Plan",
+            ["building_type"] = GetText("building_type"),
+            ["storey_name"] = "Ground Floor",
+            ["envelope"] = new JsonObject { ["width_mm"] = width, ["depth_mm"] = depth },
+            ["wall_height_mm"] = 3000,
+            ["wall_thickness_mm"] = 200,
+            ["grid"] = gridNode.DeepClone(),
+            ["rooms"] = rooms,
+            ["openings"] = new JsonArray(),
+            ["warnings"] = new JsonArray(
+                JsonValue.Create("Default wall height 3000 mm and wall thickness 200 mm are proposed assumptions; review them before native authoring.")
+            )
+        };
+        return plan.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
     private string NormalizeGridRoomCoordinates(JsonElement plan)
