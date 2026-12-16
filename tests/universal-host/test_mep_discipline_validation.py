@@ -85,7 +85,7 @@ class MEPDisciplineValidationTests(unittest.TestCase):
         result = validate_mep_calculation_package(drawing, calculation_package)
         self.assertEqual(result["status"], "calculation_checks_passed_engineer_signoff_required")
         self.assertEqual(result["failed_check_count"], 0)
-        self.assertEqual(result["check_count"], 7)
+        self.assertEqual(result["check_count"], 8)
         self.assertEqual(result["engineering_compliance"], "not_certified")
         self.assertEqual(result["independent_engineer_review"], "required")
         self.assertFalse(result["construction_authorized"])
