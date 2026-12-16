@@ -190,6 +190,80 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
     return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
 
 
+
+def publish_approved_multistorey_mep(
+    host_id: str, building_spec: Mapping[str, Any], requested_services: list[str],
+    briefs_by_level: Mapping[str, Mapping[str, Any]],
+    architectural_approvals_by_level: Mapping[str, bool],
+) -> dict:
+    """Prepare and queue separately approved MEP sheets for an existing native FreeCAD building."""
+    host = _host(host_id)
+    if host != "freecad":
+        raise HandoffError("Native multi-storey MEP sheet creation is currently implemented only for FreeCAD.")
+    if not isinstance(building_spec, Mapping):
+        raise HandoffError("The approved multi-storey architectural building specification is required.")
+    levels = building_spec.get("levels")
+    if not isinstance(levels, list) or len(levels) < 2:
+        raise HandoffError("Multi-storey MEP requires at least two individually designed storeys.")
+    level_ids = [str(level.get("level_id", "")).strip() for level in levels if isinstance(level, Mapping)]
+    if len(level_ids) != len(levels) or any(not item for item in level_ids) or len(set(level_ids)) != len(level_ids):
+        raise HandoffError("Every MEP storey must have a unique level_id.")
+    expected = set(level_ids)
+    if not isinstance(architectural_approvals_by_level, Mapping) or set(architectural_approvals_by_level) != expected:
+        raise HandoffError("Explicit architectural approval is required for every storey before MEP generation.")
+    if any(architectural_approvals_by_level[key] is not True for key in level_ids):
+        raise HandoffError("One or more architectural storey plans has not been approved.")
+    if not isinstance(briefs_by_level, Mapping) or set(briefs_by_level) != expected:
+        raise HandoffError("An independent MEP brief and design basis is required for every storey.")
+
+    core = Path(__file__).resolve().parent
+    if str(core) not in os.sys.path:
+        os.sys.path.insert(0, str(core))
+    from building_level_stack import assemble_level_stack, BuildingLevelError
+    from multistorey_mep import generate_multistorey_mep_auto_layout, MultiStoreyMEPError
+    try:
+        stack = assemble_level_stack(
+            plot=building_spec.get("plot"),
+            levels=levels,
+            voids=building_spec.get("voids", []),
+        )
+        plans = {str(level["level_id"]): level.get("floor_plan") for level in levels}
+        package = generate_multistorey_mep_auto_layout(
+            stack,
+            architectural_plans_by_level=plans,
+            architectural_approvals_by_level=architectural_approvals_by_level,
+            requested_services=requested_services,
+            briefs_by_level=briefs_by_level,
+        )
+    except (BuildingLevelError, MultiStoreyMEPError, KeyError, TypeError, ValueError) as exc:
+        raise HandoffError("Multi-storey MEP proposal validation failed: " + str(exc)) from exc
+    if package.get("approval_required_before_native_host_write") is not True:
+        raise HandoffError("The MEP proposal did not preserve the separate native-write approval gate.")
+
+    request_id = uuid.uuid4().hex
+    envelope = {
+        "schema_version": HANDOFF_SCHEMA,
+        "request_id": request_id,
+        "host_id": host,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "approved_by_user": True,
+        "mep_approved_by_user": True,
+        "operation": "create_multistorey_mep_sheets",
+        "architectural_building_spec": dict(building_spec),
+        "mep_package": package,
+        "state": "queued",
+    }
+    path = root_dir() / "pending" / host / f"{request_id}.json"
+    _write_json(path, envelope)
+    return {
+        "request_id": request_id,
+        "host_id": host,
+        "status": "queued",
+        "level_count": package["level_count"],
+        "sheet_count": package["sheet_count"],
+        "path": str(path),
+    }
+
 def claim_next_floor_plan(host_id: str, operations: tuple[str, ...] = ("create_floor_plan",)) -> tuple[dict, Path] | None:
     host = _host(host_id)
     pending, processing = root_dir() / "pending" / host, root_dir() / "processing" / host
