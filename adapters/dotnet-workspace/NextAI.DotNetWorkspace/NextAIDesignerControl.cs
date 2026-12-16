@@ -800,6 +800,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 ?? throw new InvalidOperationException("The confirmed grid definition is invalid.");
             root["grid"] = confirmedGridNode.DeepClone();
             var programMetadataByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            var roomAliasToName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (_brief.TryGetValue("room_program", out JsonElement confirmedProgram) &&
                 confirmedProgram.ValueKind == JsonValueKind.Array)
             {
@@ -810,18 +811,36 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         scheduledName.ValueKind != JsonValueKind.String)
                         continue;
                     string key = scheduledName.GetString()?.Trim() ?? "";
-                    if (key.Length > 0) programMetadataByRoom[key] = scheduled;
+                    if (key.Length == 0) continue;
+                    programMetadataByRoom[key] = scheduled;
+                    roomAliasToName[key] = key;
+                    if (scheduled.TryGetProperty("id", out JsonElement scheduledId) &&
+                        scheduledId.ValueKind == JsonValueKind.String &&
+                        !string.IsNullOrWhiteSpace(scheduledId.GetString()))
+                    {
+                        string id = scheduledId.GetString()!.Trim();
+                        if (roomAliasToName.ContainsKey(id) && !string.Equals(roomAliasToName[id], key, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("Room schedule contains an ambiguous grid allocation ID: " + id);
+                        roomAliasToName[id] = key;
+                        programMetadataByRoom[id] = scheduled;
+                    }
                 }
             }
             var allocationByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonElement allocation in confirmedAllocations.EnumerateArray())
             {
-                string roomName = allocation.TryGetProperty("room_name", out JsonElement nameNode) &&
+                string rawId = allocation.TryGetProperty("room_id", out JsonElement roomIdNode) &&
+                    roomIdNode.ValueKind == JsonValueKind.String ? roomIdNode.GetString()?.Trim() ?? "" :
+                    allocation.TryGetProperty("room_name", out JsonElement nameNode) &&
                     nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" :
                     allocation.TryGetProperty("name", out JsonElement allocationName) &&
                     allocationName.ValueKind == JsonValueKind.String ? allocationName.GetString()?.Trim() ?? "" : "";
-                if (roomName.Length == 0 || allocationByRoom.ContainsKey(roomName))
-                    throw new InvalidOperationException("Grid room allocation names must be non-empty and unique.");
+                if (rawId.Length == 0)
+                    throw new InvalidOperationException("Every grid allocation must identify its room by room_id or room_name.");
+                if (!roomAliasToName.TryGetValue(rawId, out string? roomName))
+                    throw new InvalidOperationException("Grid allocation refers to an unknown room ID or name: " + rawId);
+                if (allocationByRoom.ContainsKey(roomName))
+                    throw new InvalidOperationException("A room has more than one grid allocation: " + roomName);
                 allocationByRoom.Add(roomName, allocation);
             }
             if (allocationByRoom.Count != rooms.Count)
