@@ -52,6 +52,18 @@ jobs:
             10.0.x
       - name: Build all shared designer target frameworks
         run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
+      - name: Build AutoCAD 2015 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2016 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.1.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2017 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=21.0.2 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2018 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=22.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2019 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2020 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.1.0 -p:NextAIUseNuGetHostSdk=true
       - name: Build AutoCAD 2021–2024 API family with Autodesk 2024 SDK
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2024 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
       - name: Build AutoCAD 2025 base .NET 8 API
