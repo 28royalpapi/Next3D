@@ -63,7 +63,7 @@ class NativeHostFeatureGateTests(unittest.TestCase):
     def test_live_designer_accepts_every_top_level_building_brief_schema_field(self):
         schema = json.loads((ROOT / "schemas/next-ai-building-design-brief.v1.schema.json").read_text(encoding="utf-8"))
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        match = re.search(r'AllowedBriefFields = new\\(StringComparer\\.Ordinal\\)\\s*\\{([\\s\\S]*?)\\};', source)
+        match = re.search(r'AllowedBriefFields = new\(StringComparer\.Ordinal\)\s*\{([\s\S]*?)\};', source)
         self.assertIsNotNone(match, "The live designer's allow-list declaration could not be located.")
         accepted = set(re.findall(r'"([^"]+)"', match.group(1)))
         schema_fields = set(schema["properties"])
