@@ -267,3 +267,14 @@ This section supersedes earlier uncertainty about the token volume in the 6,000-
 - The 12,000 cumulative-step Kaggle continuation is running but not complete.
 - API build support is not equivalent to live acceptance in every AutoCAD/Revit version.
 - NextAI is **not yet professionally release-ready** until the 12,000-step run (or a revised justified training gate), native FreeCAD operation/save/reopen acceptance, live host integration acceptance, and remaining release gates pass.
+
+
+# Evening continuation snapshot — 16 December 2026, 17:49 UTC
+
+- Kaggle kernel version 7 remains `KernelWorkerStatus.RUNNING`; private step-6,000 resume dataset is attached and GPU is enabled on Tesla T4.
+- Most recent quota read: 11.22 hours used, **18.78 hours remaining**, refresh 19 December 2026 00:00 UTC.
+- The Kaggle worker status alone does not prove optimiser progress. The latest output receipt was skipped because the running kernel has not completed; the current cumulative step must be confirmed by trainer-state output, not by status alone.
+- The 230,211,847 token measure is the train split's unique Qwen-tokenizer corpus size. The 6,000-step run did not consume every token in that corpus. The trainer throughput/runtime implies approximately 47,991 example presentations (about 48,000 nominal batch slots at effective batch 8); the exact total of non-padding input tokens actually seen by the model is not currently recorded in a trustworthy receipt.
+- BIMCraft 0.12.0 native wall/floor CLI acceptance is a synthetic deterministic fixture executed by the BIMCraft CLI, with save/reopen verification. It is native command evidence but **not** a Qwen-generated operation acceptance test.
+- A separate FreeCAD 26.3 native Arch/multi-storey/MEP acceptance workflow was started to execute real FreeCADCmd creation and save/reopen macros. It is still running; no acceptance receipts are confirmed yet.
+- The 6,000-step Qwen model diagnostic / FreeCADCmd chain remains in the model-only inference diagnostic step. The Windows llama.cpp server build and local model installation already completed; the diagnostic and downstream FreeCADCmd five-operation test are still outstanding.
