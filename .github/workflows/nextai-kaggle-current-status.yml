@@ -103,6 +103,15 @@ jobs:
                       print("STEP6000_METRIC_" + key.upper() + "=" + str(metrics[key]))
           else:
               print("STEP6000_TRAINING_RESULT=NOT_IN_VERSION_4_OUTPUT")
+          configs = [p for p in files if p.name == "training_config.json"]
+          if configs:
+              config = json.loads(configs[0].read_text(encoding="utf-8"))
+              for key in ("global_step_at_start", "max_steps", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "effective_batch_size", "max_seq_length", "batch_size", "gradient_accumulation", "train_sampling_strategy"):
+                  if key in config:
+                      print("STEP6000_CONFIG_" + key.upper() + "=" + str(config[key]))
+              print("STEP6000_CONFIG_KEYS=" + json.dumps(sorted(config.keys())))
+          else:
+              print("STEP6000_TRAINING_CONFIG=NOT_IN_VERSION_4_OUTPUT")
           PY
       - name: Retrieve and verify the completed training receipt (download only; no Kaggle submission)
         if: success()
