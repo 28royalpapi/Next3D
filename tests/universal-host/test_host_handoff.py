@@ -82,9 +82,9 @@ class HostHandoffTests(unittest.TestCase):
                      "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 2500, "depth_mm": 3000}},
                     {"id": "stair-" + name, "name": "Dog-leg Stairwell " + name,
                      "space_type": "stairwell",
-                     "rect": {"x_mm": 2500, "y_mm": 0, "width_mm": 1500, "depth_mm": 3000}},
+                     "rect": {"x_mm": 2500, "y_mm": 0, "width_mm": 2200, "depth_mm": 4000}},
                     {"id": "bedroom-" + name, "name": "Bedroom " + name,
-                     "rect": {"x_mm": 4000, "y_mm": 0, "width_mm": 2000, "depth_mm": 3000}},
+                     "rect": {"x_mm": 4700, "y_mm": 0, "width_mm": 1300, "depth_mm": 3000}},
                 ],
             }
         return {
@@ -98,7 +98,7 @@ class HostHandoffTests(unittest.TestCase):
                 {"level_id": "first", "level_name": "First Floor",
                  "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2700,
                  "slab_thickness_mm": 200, "ceiling_service_zone_mm": 200,
-                 "floor_plate": {"x_mm": 500, "y_mm": 500, "width_mm": 6000, "depth_mm": 6000},
+                 "floor_plate": {"x_mm": 0, "y_mm": 0, "width_mm": 6000, "depth_mm": 6000},
                  "floor_plan": plan("First")},
             ],
             "voids": [],
@@ -106,7 +106,7 @@ class HostHandoffTests(unittest.TestCase):
                 "type": "dog_leg", "source_level_id": "ground", "upper_level_id": "first",
                 "clear_width_mm": 900, "tread_depth_mm": 280, "landing_depth_mm": 900,
                 "dog_leg_newel_gap_mm": 150,
-                "stairwell_rect": {"x_mm": 500, "y_mm": 500, "width_mm": 1500, "depth_mm": 3000},
+                "stairwell_rect": {"x_mm": 2500, "y_mm": 0, "width_mm": 2200, "depth_mm": 4000},
             }],
         }
 
