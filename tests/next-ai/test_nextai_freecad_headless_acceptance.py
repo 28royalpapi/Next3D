@@ -51,8 +51,10 @@ class FreeCADHeadlessAcceptanceTests(unittest.TestCase):
         self.assertIn("if len(coords) == 2:", macro)
         self.assertIn("coords.append(0.0)", macro)
         self.assertIn("def _points_match_xy_or_xyz(actual, expected, tolerance=0.5):", macro)
-        self.assertIn('if key == "points":', macro)
-        self.assertIn("require(_points_match_xy_or_xyz(got, expected)", macro)
+        self.assertIn('if key in ("points", "origin"):', macro)
+        self.assertIn('actual_points = [got] if key == "origin" else got', macro)
+        self.assertIn("_points_match_xy_or_xyz(actual_points, expected_points)", macro)
+        self.assertIn("expected_origin", macro)
 
     def test_capability_discovery_tolerates_freecadcmd_gui_stub(self):
         class FakeApp:
