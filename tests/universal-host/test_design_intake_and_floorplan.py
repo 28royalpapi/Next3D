@@ -22,6 +22,7 @@ class DesignIntakeTests(unittest.TestCase):
         brief = merge_confirmed_answers(brief, {"building_form": "bungalow"})
         self.assertEqual(next_required_question(brief)["field"], "storeys")
         brief = merge_confirmed_answers(brief, {"storeys": 1})
+        brief = merge_confirmed_answers(brief, {"space_program_mode": "guided"})
         self.assertEqual(next_required_question(brief)["field"], "residential_unit_count")
         brief = merge_confirmed_answers(brief, {"residential_unit_count": 1})
         self.assertEqual(next_required_question(brief)["field"], "residential_unit_mix")
@@ -34,6 +35,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_scaled_plan_needs_actual_site_dimensions(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential",
             "building_form": "bungalow",
             "storeys": 1,
@@ -61,7 +63,8 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_voids_and_tall_glazing_survive_later_turns(self):
-        original = {"building_type": "residential", "storeys": 2}
+        original = {"space_program_mode": "guided",
+            "building_type": "residential", "storeys": 2}
         updates = {
             "upper_floor_voids": [{"id": "living-void", "rect": {
                 "x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 6000}}],
@@ -78,7 +81,8 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(merged["upper_floor_floor_plate_mm"], updates["upper_floor_floor_plate_mm"])
 
     def test_confirmed_answers_survive_later_turns(self):
-        original = {"building_type": "residential", "storeys": 1}
+        original = {"space_program_mode": "guided",
+            "building_type": "residential", "storeys": 1}
         merged = merge_confirmed_answers(original, {"room_program": [{"name": "bedroom", "count": 2}]})
         self.assertEqual(merged["building_type"], "residential")
         self.assertEqual(merged["storeys"], 1)
@@ -87,6 +91,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_schematic_plan_still_requires_a_confirmed_approximate_footprint(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential",
             "building_form": "detached bungalow",
             "storeys": 1,
@@ -151,6 +156,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_multistorey_interview_asks_staircase_type_location_and_dimensions(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
@@ -187,6 +193,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_multistorey_plan_cannot_replace_the_staircase_with_only_a_lift(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
@@ -205,6 +212,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_stair_preference_interview_includes_nigerian_dog_leg_and_half_turn(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential",
             "building_form": "duplex",
             "storeys": 2,
@@ -231,6 +239,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_multistorey_interview_requires_upper_floor_strategy(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
@@ -269,6 +278,7 @@ class DesignIntakeTests(unittest.TestCase):
 
     def test_mep_interview_does_not_offer_structural_design(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "bungalow", "storeys": 1,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
@@ -297,6 +307,7 @@ class FloorPlanContractTests(unittest.TestCase):
             "schema_version": "1.0.0",
             "units": "mm",
             "building_name": "Example Bungalow",
+            "space_program_mode": "guided",
             "building_type": "residential",
             "storey_name": "Ground Floor",
             "envelope": {"width_mm": 12000, "depth_mm": 18000},
@@ -339,6 +350,7 @@ class FloorPlanContractTests(unittest.TestCase):
             "schema_version": "1.0.0",
             "units": "mm",
             "building_name": "Grid Allocated House",
+            "space_program_mode": "guided",
             "building_type": "residential",
             "storey_name": "Ground Floor",
             "envelope": {"width_mm": 8000, "depth_mm": 10000},
@@ -433,6 +445,7 @@ class FloorPlanContractTests(unittest.TestCase):
 
     def test_grid_based_interview_collects_axes_then_room_allocations(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "detached house", "storeys": 1,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
@@ -466,6 +479,7 @@ class FloorPlanContractTests(unittest.TestCase):
 
     def test_multistorey_interview_can_select_a_fully_independent_upper_floor(self):
         brief = {
+            "space_program_mode": "guided",
             "building_type": "residential", "building_form": "duplex", "storeys": 2,
             "residential_unit_count": 1,
             "residential_unit_mix": [{
