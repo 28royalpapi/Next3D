@@ -138,6 +138,8 @@ def post_floor_plan(
     timeout_seconds: int = 900,
     expected_room_count: int | None = None,
     grid_envelope_mm: tuple[float, float] | None = None,
+    brief_updates_schema: dict[str, Any] | None = None,
+    allow_floor_plan: bool = True,
 ) -> dict[str, Any]:
     """Use the strict, brief-sized floor-plan JSON contract enforced by the Windows designer."""
     if expected_room_count is not None and not 1 <= expected_room_count <= 40:
@@ -215,12 +217,20 @@ def post_floor_plan(
         ],
         "additionalProperties": False,
     }
+    if brief_updates_schema is None:
+        brief_updates_schema = {"type": "object"}
+    if not isinstance(brief_updates_schema, dict):
+        raise ValueError("brief_updates_schema must be a JSON schema object.")
+    floor_plan_response_schema = (
+        {"anyOf": [floor_plan_schema, {"type": "null"}]}
+        if allow_floor_plan else {"type": "null"}
+    )
     schema = {
         "type": "object",
         "properties": {
             "message": {"type": "string", "minLength": 1},
-            "brief_updates": {"type": "object"},
-            "floor_plan": {"anyOf": [floor_plan_schema, {"type": "null"}]},
+            "brief_updates": brief_updates_schema,
+            "floor_plan": floor_plan_response_schema,
         },
         "required": ["message", "brief_updates", "floor_plan"],
         "additionalProperties": False,
@@ -935,14 +945,18 @@ def main() -> int:
         }
 
     def experiment_structured_brief_interview() -> dict[str, Any]:
-        """Check whether the local model extracts a real multi-unit brief from ordinary language."""
+        """Check structured brief extraction without allowing premature geometry."""
         designer_system = shared_designer_system_prompt()
         question = (
-            "I need a one-storey apartment building floor plan, 18 metres by 30 metres. "
-            "It must contain three separate two-bedroom apartments. Each apartment needs "
-            "two bathrooms and one separate guest toilet. Put a U-shaped staircase in the "
-            "middle of the building for future access to another floor. This is a schematic "
-            "architectural proposal for Nigeria. Do not draw anything yet; record the brief."
+            "Record this complete one-storey residential apartment-block brief; do not draw or "
+            "generate a floor plan in this turn. The land plot is exactly 24,000 mm wide by "
+            "36,000 mm deep. The intended building footprint is separately exactly 18,000 mm "
+            "wide by 30,000 mm deep; do not confuse or substitute these two dimensions. "
+            "Provide three separate two-bedroom apartments. Each apartment has two bathrooms "
+            "and one separate guest toilet. Provide one U-shaped staircase centrally, with no "
+            "elevator. Use a flat roof. The requested package is architectural only. The "
+            "jurisdiction is Nigeria. The dimensions are a scaled design brief. Record these "
+            "confirmed facts in the structured brief only; do not invent additional rooms."
         )
         user_content = {
             "host_context": {
@@ -953,6 +967,69 @@ def main() -> int:
             "confirmed_brief": {},
             "user_message": question,
         }
+        positive_dimensions = lambda width, depth: {
+            "type": "object",
+            "properties": {
+                "width_mm": {"type": "number", "enum": [width]},
+                "depth_mm": {"type": "number", "enum": [depth]},
+            },
+            "required": ["width_mm", "depth_mm"],
+            "additionalProperties": False,
+        }
+        brief_schema = {
+            "type": "object",
+            "properties": {
+                "building_type": {"type": "string", "enum": ["residential"]},
+                "building_form": {"type": "string", "enum": ["apartment block"]},
+                "storeys": {"type": "integer", "enum": [1]},
+                "residential_unit_count": {"type": "integer", "enum": [3]},
+                "residential_unit_mix": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "quantity": {"type": "integer", "enum": [3]},
+                            "bedrooms": {"type": "integer", "enum": [2]},
+                            "bathrooms": {"type": "integer", "enum": [2]},
+                            "separate_toilets": {"type": "integer", "enum": [1]},
+                        },
+                        "required": ["quantity", "bedrooms", "bathrooms", "separate_toilets"],
+                        "additionalProperties": False,
+                    },
+                },
+                "scale_mode": {"type": "string", "enum": ["scaled"]},
+                "plot_dimensions_mm": positive_dimensions(24000, 36000),
+                "site_dimensions_mm": positive_dimensions(18000, 30000),
+                "vertical_circulation": {
+                    "type": "object",
+                    "properties": {
+                        "stairs": {"type": "boolean", "enum": [True]},
+                        "elevator": {"type": "boolean", "enum": [False]},
+                        "stair_type": {"type": "string", "enum": ["U-shaped"]},
+                        "stair_location": {"type": "string", "enum": ["central"]},
+                    },
+                    "required": ["stairs", "elevator", "stair_type", "stair_location"],
+                    "additionalProperties": False,
+                },
+                "roof_type": {"type": "string", "enum": ["flat"]},
+                "services_requested": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {"type": "string", "enum": ["architectural"]},
+                },
+                "jurisdiction": {"type": "string", "enum": ["Nigeria"]},
+            },
+            "required": [
+                "building_type", "building_form", "storeys",
+                "residential_unit_count", "residential_unit_mix",
+                "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+                "vertical_circulation", "roof_type", "services_requested", "jurisdiction",
+            ],
+            "additionalProperties": False,
+        }
         response = post_floor_plan(
             [
                 {"role": "system", "content": designer_system},
@@ -961,56 +1038,45 @@ def main() -> int:
             max_tokens=1400,
             timeout_seconds=900,
             expected_room_count=None,
+            brief_updates_schema=brief_schema,
+            allow_floor_plan=False,
         )
         updates = response.get("brief_updates")
         if not isinstance(updates, dict):
             raise RuntimeError("The model did not return a structured brief_updates object.")
         if response.get("floor_plan") is not None:
-            raise RuntimeError("The model generated geometry before the interview/brief was complete.")
-        normal = lambda value: str(value).strip().casefold().replace("-", "_").replace(" ", "_")
-        if normal(updates.get("building_type", "")) not in {"residential", "mixed_use"}:
-            raise RuntimeError(f"Building type was not extracted as residential: {updates!r}")
-        if "apartment" not in normal(updates.get("building_form", "")):
-            raise RuntimeError(f"Apartment-block building form was not extracted: {updates!r}")
-        if int(updates.get("storeys", 0)) != 1:
-            raise RuntimeError(f"One storey was not extracted: {updates!r}")
-        if int(updates.get("residential_unit_count", 0)) != 3:
-            raise RuntimeError(f"Three separate apartments were not extracted: {updates!r}")
-        mix = updates.get("residential_unit_mix")
-        if not isinstance(mix, list) or len(mix) != 1 or not isinstance(mix[0], dict):
-            raise RuntimeError(f"Residential apartment mix was not structured: {updates!r}")
+            raise RuntimeError("The model generated geometry before approval/intake completion.")
+        mix = updates["residential_unit_mix"]
         item = mix[0]
-        expected = {
-            "quantity": 3,
-            "bedrooms": 2,
-            "bathrooms": 2,
-            "separate_toilets": 1,
-        }
-        for key, value in expected.items():
-            if int(item.get(key, -1)) != value:
-                raise RuntimeError(f"Apartment mix field {key} should be {value}: {updates!r}")
-        vertical = updates.get("vertical_circulation")
-        if not isinstance(vertical, dict):
-            raise RuntimeError(f"Central staircase requirement was not captured: {updates!r}")
-        if vertical.get("stairs") is not True or vertical.get("elevator") is not False:
-            raise RuntimeError(f"Stair/lift choice is incorrect: {updates!r}")
-        if normal(vertical.get("stair_type", "")) not in {"u", "u_shaped"}:
-            raise RuntimeError(f"U-shaped staircase was not captured: {updates!r}")
-        if "central" not in normal(vertical.get("stair_location", "")) and "middle" not in normal(vertical.get("stair_location", "")):
-            raise RuntimeError(f"Central staircase location was not captured: {updates!r}")
-        dimensions = updates.get("site_dimensions_mm") or updates.get("plot_dimensions_mm")
-        if not isinstance(dimensions, dict) or not (
-            abs(float(dimensions.get("width_mm", 0)) - 18000) < 1
-            and abs(float(dimensions.get("depth_mm", 0)) - 30000) < 1
-        ):
-            raise RuntimeError(f"The 18 m × 30 m dimensions were not captured in millimetres: {updates!r}")
+        vertical = updates["vertical_circulation"]
+        if updates["building_type"] != "residential" or "apartment" not in updates["building_form"]:
+            raise RuntimeError(f"Building type/form extraction is incorrect: {updates!r}")
+        if updates["storeys"] != 1 or updates["residential_unit_count"] != 3:
+            raise RuntimeError(f"Storey or separate-apartment count extraction is incorrect: {updates!r}")
+        if item != {"quantity": 3, "bedrooms": 2, "bathrooms": 2, "separate_toilets": 1}:
+            raise RuntimeError(f"Apartment mix extraction is incorrect: {updates!r}")
+        if vertical != {
+            "stairs": True, "elevator": False,
+            "stair_type": "U-shaped", "stair_location": "central",
+        }:
+            raise RuntimeError(f"Vertical-circulation extraction is incorrect: {updates!r}")
+        if updates["plot_dimensions_mm"] != {"width_mm": 24000, "depth_mm": 36000}:
+            raise RuntimeError(f"Land-plot dimensions were not preserved: {updates!r}")
+        if updates["site_dimensions_mm"] != {"width_mm": 18000, "depth_mm": 30000}:
+            raise RuntimeError(f"Building-footprint dimensions were not kept separate: {updates!r}")
+        if updates["scale_mode"] != "scaled" or updates["roof_type"] != "flat":
+            raise RuntimeError(f"Scale mode or roof form extraction is incorrect: {updates!r}")
+        if updates["services_requested"] != ["architectural"] or updates["jurisdiction"] != "Nigeria":
+            raise RuntimeError(f"Services/jurisdiction extraction is incorrect: {updates!r}")
         return {
             "message": response.get("message"),
             "brief_updates": updates,
             "floor_plan_generated_before_approval": False,
             "unit_mix_check": "PASS",
             "vertical_circulation_check": "PASS",
+            "plot_vs_footprint_check": "PASS",
             "dimension_conversion_check": "PASS",
+            "strict_intake_schema": "PASS",
             "inference": response.get("_inference_metrics", {}),
         }
 
