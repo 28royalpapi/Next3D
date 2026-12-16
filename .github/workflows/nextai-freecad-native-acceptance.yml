@@ -6,7 +6,10 @@ on:
     paths:
       - "adapters/freecad/NextAIWorkbench/**"
       - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/building_level_stack.py"
+      - "adapters/universal-host/staircase_design.py"
       - "scripts/accept_nextai_freecad_arch.FCMacro"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - ".github/workflows/nextai-freecad-native-acceptance.yml"
   workflow_dispatch:
 
@@ -88,12 +91,35 @@ jobs:
           }
           Write-Host "NEXTAI_STANDALONE_FREECAD_ARCH_NATIVE_ACCEPTANCE=PASS"
 
-      - name: Upload native FreeCAD model and acceptance receipt
+      - name: Build and validate a two-storey building with a setback upper plate, open-to-below void and native dog-leg stair
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-multistorey"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MULTI_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MULTI_PROJECT = Join-Path $reportDir "nextai-multistorey-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_multistorey.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD multi-storey acceptance exited with code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_REPORT)) {
+            throw "The multi-storey native acceptance receipt was not written."
+          }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") {
+            throw "Native multi-storey FreeCAD acceptance failed: $($receipt.errors -join '; ')"
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_PROJECT)) {
+            throw "The multi-storey FCStd project was not saved."
+          }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_ACCEPTANCE=PASS"
+
+      - name: Upload native FreeCAD models and acceptance receipts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-freecad-26.3-native-arch-acceptance
+          name: nextai-freecad-26.3-native-arch-and-multistorey
           path: |
             artifacts/nextai-freecad-arch/
+            artifacts/nextai-freecad-multistorey/
           if-no-files-found: warn
           retention-days: 30
