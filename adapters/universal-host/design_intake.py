@@ -147,26 +147,138 @@ def _custom_room_names(brief: Mapping[str, Any]) -> list[str]:
 
 
 def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
+    """Validate complete grid allocations against the actual named room schedule.
+
+    Allocation identifiers may be stable room IDs or exact room names. Axis
+    references, footprint bounds, requested areas and explicit adjacency are
+    checked before the designer is allowed to generate a plan.
+    """
     allocations = brief.get("grid_room_allocations")
-    names = _custom_room_names(brief)
-    if not isinstance(allocations, list) or len(allocations) != len(names):
+    if not isinstance(allocations, list) or not allocations:
         return False
-    by_name: dict[str, Mapping[str, Any]] = {}
+    try:
+        schedule = expected_room_schedule(brief)
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not schedule or len(allocations) != len(schedule):
+        return False
+
+    site = brief.get("site_dimensions_mm")
+    if not isinstance(site, Mapping):
+        return False
+    try:
+        width, depth = float(site["width_mm"]), float(site["depth_mm"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not all(math.isfinite(v) and v > 0 for v in (width, depth)):
+        return False
+
+    grid = brief.get("grid_definition")
+    if not isinstance(grid, Mapping):
+        return False
+    axis_maps: dict[str, dict[str, float]] = {}
+    for key, limit in (("x_axes", width), ("y_axes", depth)):
+        axes = grid.get(key)
+        if not isinstance(axes, list) or len(axes) < 2:
+            return False
+        mapping: dict[str, float] = {}
+        coordinates: list[float] = []
+        for axis in axes:
+            if not isinstance(axis, Mapping):
+                return False
+            axis_id = str(axis.get("id", "")).strip()
+            try:
+                coordinate = float(axis["coordinate_mm"])
+            except (KeyError, TypeError, ValueError):
+                return False
+            if (not axis_id or axis_id in mapping or not math.isfinite(coordinate)
+                    or coordinate < 0 or coordinate > limit):
+                return False
+            mapping[axis_id] = coordinate
+            coordinates.append(coordinate)
+        if any(b <= a for a, b in zip(coordinates, coordinates[1:])):
+            return False
+        axis_maps[key] = mapping
+
+    aliases: dict[str, str] = {}
+    for index, item in enumerate(schedule):
+        name = str(item.get("name", "")).strip()
+        room_id = str(item.get("id", f"room-{index + 1}")).strip()
+        if not name or not room_id:
+            return False
+        for alias in (name, room_id):
+            folded = alias.casefold()
+            if folded in aliases and aliases[folded] != room_id:
+                return False
+            aliases[folded] = room_id
+
+    by_id: dict[str, dict[str, Any]] = {}
     for item in allocations:
         if not isinstance(item, Mapping):
             return False
-        name = str(item.get("room_name", item.get("name", ""))).strip()
-        if not name or name.casefold() in by_name:
+        raw_id = str(item.get("room_id", item.get("room_name", item.get("name", "")))).strip()
+        canonical = aliases.get(raw_id.casefold())
+        if canonical is None or canonical in by_id:
             return False
-        if any(not str(item.get(key, "")).strip() for key in ("x_start", "x_end", "y_start", "y_end")):
+        try:
+            xs, xe = str(item["x_start"]).strip(), str(item["x_end"]).strip()
+            ys, ye = str(item["y_start"]).strip(), str(item["y_end"]).strip()
+            x1, x2 = axis_maps["x_axes"][xs], axis_maps["x_axes"][xe]
+            y1, y2 = axis_maps["y_axes"][ys], axis_maps["y_axes"][ye]
+        except (KeyError, TypeError):
             return False
+        if x2 <= x1 or y2 <= y1:
+            return False
+        area = (x2 - x1) * (y2 - y1) / 1_000_000.0
+        for key in ("min_area_m2", "max_area_m2"):
+            if item.get(key) is not None:
+                try:
+                    bound = float(item[key])
+                except (TypeError, ValueError):
+                    return False
+                if not math.isfinite(bound) or bound <= 0:
+                    return False
+                if key == "min_area_m2" and area + 1e-6 < bound:
+                    return False
+                if key == "max_area_m2" and area - 1e-6 > bound:
+                    return False
         adjacent = item.get("adjacent_to", [])
-        if not isinstance(adjacent, list) or any(not str(value).strip() for value in adjacent):
+        if not isinstance(adjacent, list):
             return False
-        by_name[name.casefold()] = item
-    if set(by_name) != {name.casefold() for name in names}:
+        targets: list[str] = []
+        for target in adjacent:
+            target_id = aliases.get(str(target).strip().casefold())
+            if target_id is None or target_id == canonical or target_id in targets:
+                return False
+            targets.append(target_id)
+        by_id[canonical] = {
+            "x": x1, "y": y1, "width": x2 - x1, "depth": y2 - y1,
+            "adjacent": targets,
+        }
+
+    if set(by_id) != {str(item.get("id", f"room-{i + 1}")).strip()
+                      for i, item in enumerate(schedule)}:
         return False
+
+    # Every explicitly requested adjacency must have a real shared wall of
+    # at least 900 mm. A name-only adjacency promise is not sufficient.
+    for room_id, rect in by_id.items():
+        a = rect
+        for target_id in rect["adjacent"]:
+            b = by_id[target_id]
+            overlap_x = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+            overlap_y = min(a["y"] + a["depth"], b["y"] + b["depth"]) - max(a["y"], b["y"])
+            vertical_gap = min(abs(a["x"] + a["width"] - b["x"]), abs(b["x"] + b["width"] - a["x"]))
+            horizontal_gap = min(abs(a["y"] + a["depth"] - b["y"]), abs(b["y"] + b["depth"] - a["y"]))
+            if not ((vertical_gap <= 1.0 and overlap_y >= 900.0) or
+                    (horizontal_gap <= 1.0 and overlap_x >= 900.0)):
+                return False
     return True
+
+
+def _valid_grid_room_allocations(brief: Mapping[str, Any]) -> bool:
+    """Validate grid allocations for either guided or custom room schedules."""
+    return _valid_custom_grid_allocations(brief)
 
 
 def _commercial_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
@@ -416,7 +528,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
                     "question": "Define the labelled X and Y axes and their measured coordinates in millimetres. Axes are referenced to the plot boundary; the buildable footprint is a separate rectangle. Example X: A=1000, B=5000, C=9000; Y: 1=1000, 2=5000, 3=9000."}
-        if space_program_mode == "custom" and not _valid_custom_grid_allocations(brief):
+        if not _valid_grid_room_allocations(brief):
             return {"field": "grid_room_allocations",
                     "question": (
                         "For every named space, assign a rectangular grid box: its X start/end and Y start/end axes. "
@@ -425,7 +537,7 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                         "The stair core must physically share a wall with every space you name. "
                         "Each named space must appear exactly once."
                     )}
-        if space_program_mode != "custom" and _missing(brief.get("grid_room_allocations")):
+        if space_program_mode != "custom" and not _valid_grid_room_allocations(brief):
             return {"field": "grid_room_allocations",
                     "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
     elif layout_mode not in {"room_by_room", "dimensions", "freeform"}:
