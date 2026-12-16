@@ -183,7 +183,7 @@ def post_floor_plan(
             "id": {"type": "string", "minLength": 1},
             "name": {"type": "string", "minLength": 1},
             "rect": rect_schema,
-            "dimension_status": {"type": "string", "enum": ["proposed", "measured"]},
+            "dimension_status": {"type": "string", "enum": ["proposed"]},
         },
         "required": ["id", "name", "rect", "dimension_status"],
         "additionalProperties": False,
