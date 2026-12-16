@@ -65,6 +65,59 @@ TOOLS = [
         "read_only": False,
     },
     {
+        "name": "queue_architectural_floor_plan",
+        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Preserve the user's named spaces and millimetre rectangles; support 1 to 500 spaces on this level. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. Current limitation: hosted doors/windows are not yet implemented by this FreeCAD floor-plan builder. If the user requests glazing or hosted openings, explain that this deliverable is not supported yet; never silently omit it.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "floor_plan": {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
+                    "properties": {
+                        "schema_version": {"const": "1.0.0"},
+                        "units": {"const": "mm"},
+                        "building_name": {"type": "string", "maxLength": 120},
+                        "building_type": {"type": "string", "maxLength": 80},
+                        "storey_name": {"type": "string", "maxLength": 100},
+                        "envelope": {
+                            "type": "object", "required": ["width_mm", "depth_mm"],
+                            "properties": {
+                                "width_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                                "depth_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000}
+                            }
+                        },
+                        "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
+                        "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+                        "rooms": {
+                            "type": "array", "minItems": 1, "maxItems": 500,
+                            "items": {
+                                "type": "object", "additionalProperties": true,
+                                "required": ["id", "name", "rect"],
+                                "properties": {
+                                    "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "name": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "space_type": {"type": "string", "maxLength": 40},
+                                    "rect": {
+                                        "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                                        "properties": {
+                                            "x_mm": {"type": "number", "minimum": 0},
+                                            "y_mm": {"type": "number", "minimum": 0},
+                                            "width_mm": {"type": "number", "minimum": 900},
+                                            "depth_mm": {"type": "number", "minimum": 900}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "required": ["floor_plan"],
+            "additionalProperties": false
+        },
+        "read_only": false
+    },
+    {
         "name": "queue_multistorey_building",
         "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Important current limitations: hosted door/window openings, roof construction and elevation drawing generation are not yet implemented in this multi-storey native builder; do not silently omit requested glazing or claim those deliverables. Multi-storey MEP must be submitted separately per level.",
         "parameters": {
