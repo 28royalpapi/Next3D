@@ -251,16 +251,8 @@ replaceOnce(
 );
 replaceOnce(
   candidates,
-  `    return sizes;
-  }
-
-  // Calculate target area, capped by available space if we need to reserve for attached rooms
-`,
-  `    return validSizes();
-  }
-
-  // Calculate target area, capped by available space if we need to reserve for attached rooms
-`,
+  `    return sizes;`,
+  `    return validSizes();`,
   "STRICT_ROOM_DIMENSION_FILL_CELL_FILTER"
 );
 replaceOnce(
