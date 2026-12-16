@@ -220,23 +220,29 @@ public static class FloorPlanBuilder
     private static void Validate(FloorPlanSpec spec)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
-        if (spec.WidthMm < 1_500 || spec.WidthMm > 100_000 || spec.DepthMm < 1_500 || spec.DepthMm > 100_000)
-            throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be 1,500–100,000 mm.");
-        if (spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000)
-            throw new ArgumentOutOfRangeException(nameof(spec), "Wall thickness must be 50–1,000 mm.");
-        if (spec.TextHeightMm < 50 || spec.TextHeightMm > 2_000)
-            throw new ArgumentOutOfRangeException(nameof(spec), "Text height must be 50–2,000 mm.");
+        if (!IsFinite(spec.WidthMm) || !IsFinite(spec.DepthMm) ||
+            spec.WidthMm < 1_500 || spec.WidthMm > 100_000 ||
+            spec.DepthMm < 1_500 || spec.DepthMm > 100_000)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be finite values between 1,500–100,000 mm.");
+        if (!IsFinite(spec.WallThicknessMm) || spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Wall thickness must be finite and 50–1,000 mm.");
+        if (!IsFinite(spec.TextHeightMm) || spec.TextHeightMm < 50 || spec.TextHeightMm > 2_000)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Text height must be finite and 50–2,000 mm.");
         if (spec.Rooms == null || spec.Rooms.Count == 0 || spec.Rooms.Count > 100)
             throw new ArgumentException("The plan must contain 1–100 rooms.");
+        if (spec.Openings == null || spec.Openings.Count > 500)
+            throw new ArgumentException("An opening schedule must contain no more than 500 entries.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < spec.Rooms.Count; i++)
         {
             RoomSpec room = spec.Rooms[i];
             if (room == null || string.IsNullOrWhiteSpace(room.Id) || string.IsNullOrWhiteSpace(room.Name) || !ids.Add(room.Id))
                 throw new ArgumentException($"Room {i + 1} needs a unique ID and a name.");
-            if (room.WidthMm < 900 || room.DepthMm < 900 || room.XMm < 0 || room.YMm < 0 ||
+            if (!IsFinite(room.XMm) || !IsFinite(room.YMm) ||
+                !IsFinite(room.WidthMm) || !IsFinite(room.DepthMm) ||
+                room.WidthMm < 900 || room.DepthMm < 900 || room.XMm < 0 || room.YMm < 0 ||
                 room.XMm + room.WidthMm > spec.WidthMm || room.YMm + room.DepthMm > spec.DepthMm)
-                throw new ArgumentException($"Room '{room.Name}' lies outside the envelope or has an edge below 900 mm.");
+                throw new ArgumentException($"Room '{room.Name}' has non-finite or out-of-envelope geometry, or an edge below 900 mm.");
             foreach (RoomSpec other in spec.Rooms.Take(i))
             {
                 double overlapX = Math.Min(room.XMm + room.WidthMm, other.XMm + other.WidthMm) - Math.Max(room.XMm, other.XMm);
@@ -254,9 +260,9 @@ public static class FloorPlanBuilder
                 throw new ArgumentException($"Opening {i + 1} needs a unique ID.");
             if (opening.Kind is not ("door" or "window"))
                 throw new ArgumentException($"Opening '{opening.Id}' must be a door or window.");
-            if (opening.WidthMm < 300 || opening.WidthMm > 6000 ||
-                (double.IsNaN(opening.XMm) || double.IsInfinity(opening.XMm)) || (double.IsNaN(opening.YMm) || double.IsInfinity(opening.YMm)))
-                throw new ArgumentException($"Opening '{opening.Id}' has invalid width or position.");
+            if (!IsFinite(opening.WidthMm) || opening.WidthMm < 300 || opening.WidthMm > 6000 ||
+                !IsFinite(opening.XMm) || !IsFinite(opening.YMm))
+                throw new ArgumentException($"Opening '{opening.Id}' has non-finite or invalid width/position values.");
             if (opening.Orientation is not ("horizontal" or "vertical") ||
                 opening.Edge is not ("north" or "south" or "east" or "west"))
                 throw new ArgumentException($"Opening '{opening.Id}' has invalid wall orientation.");
@@ -347,6 +353,9 @@ public static class FloorPlanBuilder
             throw new ArgumentException($"Opening '{opening.Id}' is not located on a shared wall with enough width.");
     }
 
+    private static bool IsFinite(double value) =>
+        !double.IsNaN(value) && !double.IsInfinity(value);
+
     private static IEnumerable<Segment> GetSegments(FloorPlanSpec spec)
     {
         var raw = new List<Segment>
@@ -363,16 +372,49 @@ public static class FloorPlanBuilder
             AddIfInterior(raw, new Point2d(r.XMm + r.WidthMm, r.YMm + r.DepthMm), new Point2d(r.XMm, r.YMm + r.DepthMm), spec, "partition");
             AddIfInterior(raw, new Point2d(r.XMm, r.YMm + r.DepthMm), new Point2d(r.XMm, r.YMm), spec, "partition");
         }
-        var unique = new Dictionary<string, Segment>(StringComparer.Ordinal);
-        foreach (Segment segment in raw)
+        // Convert partially overlapping/T-junction room edges into a single
+        // non-overlapping set of collinear wall segments. Splitting at every
+        // endpoint prevents duplicate wall strips and lets an opening span
+        // the shared portion of a longer wall without leaving overlaps.
+        var groups = raw.GroupBy(segment =>
         {
-            Point2d a = segment.A, b = segment.B;
-            string p = $"{a.X:0.###},{a.Y:0.###}";
-            string q = $"{b.X:0.###},{b.Y:0.###}";
-            string key = string.CompareOrdinal(p, q) <= 0 ? p + "|" + q : q + "|" + p;
-            if (!unique.ContainsKey(key)) unique[key] = segment;
+            bool horizontal = Math.Abs(segment.A.Y - segment.B.Y) <= 0.001;
+            if (!horizontal && Math.Abs(segment.A.X - segment.B.X) > 0.001)
+                throw new InvalidOperationException("The floor-plan wall generator supports axis-aligned room edges only.");
+            double coordinate = horizontal ? segment.A.Y : segment.A.X;
+            return (Orientation: horizontal ? "horizontal" : "vertical",
+                Coordinate: Math.Round(coordinate, 3), segment.Kind);
+        });
+
+        foreach (var group in groups)
+        {
+            bool horizontal = group.Key.Orientation == "horizontal";
+            var intervals = group.Select(segment => horizontal
+                ? (Start: Math.Min(segment.A.X, segment.B.X), End: Math.Max(segment.A.X, segment.B.X))
+                : (Start: Math.Min(segment.A.Y, segment.B.Y), End: Math.Max(segment.A.Y, segment.B.Y)))
+                .Where(interval => interval.End - interval.Start > 0.001)
+                .ToList();
+            double[] points = intervals.SelectMany(interval => new[] { interval.Start, interval.End })
+                .Distinct().OrderBy(value => value).ToArray();
+
+            for (int index = 0; index < points.Length - 1; index++)
+            {
+                double start = points[index];
+                double end = points[index + 1];
+                if (end - start <= 0.001) continue;
+                double midpoint = (start + end) / 2.0;
+                if (!intervals.Any(interval => midpoint > interval.Start - 0.001 &&
+                    midpoint < interval.End + 0.001)) continue;
+
+                Point2d a = horizontal
+                    ? new Point2d(start, group.Key.Coordinate)
+                    : new Point2d(group.Key.Coordinate, start);
+                Point2d b = horizontal
+                    ? new Point2d(end, group.Key.Coordinate)
+                    : new Point2d(group.Key.Coordinate, end);
+                yield return new Segment(a, b, group.Key.Kind);
+            }
         }
-        return unique.Values;
     }
 
     private static IEnumerable<Segment> GetSegmentsWithOpenings(FloorPlanSpec spec)
