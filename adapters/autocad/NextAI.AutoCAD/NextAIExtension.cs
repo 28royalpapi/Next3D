@@ -260,15 +260,38 @@ public sealed class NextAICommands
         }
         try
         {
-            var spec = FloorPlanBuilder.FromContractJson(json);
-            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("Creating editable DWG wall strips, room outlines, labels and dimensions…");
-            var receipt = FloorPlanBuilder.Build(doc, spec, userApproved: true);
+            using JsonDocument contract = JsonDocument.Parse(json);
+            JsonElement root = contract.RootElement;
+            bool multiStorey = root.TryGetProperty("levels", out JsonElement levels) &&
+                levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1;
             NextAIWorkspaceControl.ActiveDesigner?.ReportProgress(
-                "Validated and committed " + receipt["created_object_count"] + " native DWG entities.");
-            AcApp.ShowAlertDialog(
-                $"NextAI generated the native AutoCAD floor-plan drawing.\\n" +
-                $"Rooms: {receipt["room_count"]}; entities created: {receipt["created_object_count"]}.\\n" +
-                "This is an editable DWG drafting plan, not a semantic BIM model. Save the drawing to keep it.");
+                multiStorey
+                    ? "Creating a separate editable DWG floor plan for each approved storey…"
+                    : "Creating editable DWG wall strips, room outlines, labels and dimensions…");
+            IReadOnlyDictionary<string, object> receipt;
+            if (multiStorey)
+            {
+                receipt = FloorPlanBuilder.BuildMultiStorey(doc, json, userApproved: true);
+                NextAIWorkspaceControl.ActiveDesigner?.ReportProgress(
+                    "Validated and committed " + receipt["level_count"] + " native storey plans with " +
+                    receipt["created_object_count"] + " DWG entities.");
+                AcApp.ShowAlertDialog(
+                    "NextAI generated separate editable DWG plans for " + receipt["level_count"] +
+                    " storeys.\\nRooms: " + receipt["room_count"] +
+                    "; entities: " + receipt["created_object_count"] +
+                    ".\\nThe floor plans are placed side-by-side in model space. Save the drawing to keep them.");
+            }
+            else
+            {
+                var spec = FloorPlanBuilder.FromContractJson(json);
+                receipt = FloorPlanBuilder.Build(doc, spec, userApproved: true);
+                NextAIWorkspaceControl.ActiveDesigner?.ReportProgress(
+                    "Validated and committed " + receipt["created_object_count"] + " native DWG entities.");
+                AcApp.ShowAlertDialog(
+                    "NextAI generated the native AutoCAD floor-plan drawing.\\n" +
+                    "Rooms: " + receipt["room_count"] + "; entities created: " + receipt["created_object_count"] +
+                    ".\\nThis is an editable DWG drafting plan, not a semantic BIM model. Save the drawing to keep it.");
+            }
         }
         catch (Exception ex)
         {
