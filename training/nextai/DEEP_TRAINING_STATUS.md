@@ -225,3 +225,45 @@ execution or engineering correctness; those remain separate readiness gates.
 6. Only then declare readiness for a bounded, zero-cost first fine-tuning pilot.
 
 **Do not start fine-tuning based only on example counts or a successful standalone curriculum audit.**
+
+
+# Verified training metrics and release-push update — 16 December 2026, 17:47 UTC
+
+This section supersedes earlier uncertainty about the token volume in the 6,000-step pilot. Metrics were retrieved from historical Kaggle kernel version 4 using a read-only audit.
+
+## Exact Qwen tokenizer corpus audit
+- Corpus audit status: PASS.
+- Train split: **230,211,847 Qwen tokenizer text tokens**.
+- Validation split: **19,524,368**.
+- Held-out test split: **18,385,819**.
+- Total across all splits: **268,122,034 tokens**.
+- The 230.2M train-token figure is the measured unique text token volume of the source training split. It is not the number of tokens the 6,000-step pilot consumed or completed learning.
+- The training result records 6,000 optimizer steps, bounded-pilot scope, 27,258 spaced-replay exposures, training loss 0.1056041671509544 and 19,157.9477 seconds runtime.
+- With batch size 1 and gradient accumulation 8, the nominal sample presentation budget is 48,000 examples. The trainer reported 2.505 train samples/second over the measured runtime, approximately 47,991 sample presentations. This is not a tokenizer token count; exact unpadded token consumption per step is not currently reported.
+- Therefore the user's approximate 25M figure is not confirmed as an exact runtime token count. The corpus has 230.2M unique train text tokens. Model-exposed tokens across the 6,000 updates require a separate exact count from the training loop.
+
+## Kaggle continuation — latest read-only status
+- The step-6,000 checkpoint is attached to the existing private Kaggle kernel along with the full audited corpus.
+- Kernel version **7** was successfully pushed to the same `habeeblateef/nextai-qwen3-5-cad-bim-priority-training` kernel.
+- Latest read-only audit at **16 December 2026, 17:46 UTC**: `KernelWorkerStatus.RUNNING`.
+- GPU shape: NVIDIA Tesla T4.
+- Quota at that audit: **11.14 hours used, 18.86 hours remaining**; refresh 19 December 2026 00:00 UTC.
+- Version 7 continues from the verified `checkpoint-6000` and targets **12,000 cumulative optimizer steps**, not 12,000 additional steps. It is the same Qwen3.5-0.8B candidate, not a larger parameter-count model.
+- No 12,000-step completion receipt exists yet. Do not claim the continuation is finished until the Kaggle receipt and checkpoint-12000 state prove it.
+- Kaggle kernel: https://www.kaggle.com/code/habeeblateef/nextai-qwen3-5-cad-bim-priority-training
+- Latest launch: https://github.com/28royalpapi/Next3D/actions/runs/49862614253
+- Latest read-only verification: https://github.com/28royalpapi/Next3D/actions/runs/49863325626
+
+## Application and website acceptance evidence
+- Public website: https://nextai-livid.vercel.app/ . Negative construction-company wording has been removed; the FreeCAD screen uses a real FreeCAD 1.0 dark BIM workbench screenshot with source credit. No model or installer is distributed there.
+- Revit 2014–2027 API reference compile matrix: PASS in the currently audited matrix. This is compile acceptance, not a live GUI test on every installed Revit release.
+- AutoCAD 2015–2027 API compile matrix: PASS for the available yearly SDK mappings.
+- BIMCraft 0.12.0 native CLI acceptance: PASS. Two test operations (wall and floor) increased object counts from 7 to 8 walls and 1 to 2 floors, and the project was saved/reopened successfully. Evidence level L3 native CLI + L4 save/reopen; independent engineering validation is not claimed. Run: https://github.com/28royalpapi/Next3D/actions/runs/49528603729
+- FreeCAD: the corrected 2D/3D origin-coordinate test is in place. The current FreeCADCmd model-inference/native acceptance chain is still running; no new five-operation pass receipt yet.
+- Current 6,000-step Windows runtime packaging built the static llama.cpp server successfully and is at the model-only planning diagnostic. Runtime artifact upload and the FreeCADCmd stage have not yet finished in this run.
+
+## Readiness decision
+- The 6,000-step pilot and compact model are real; model-only inference and native acceptance are separate gates.
+- The 12,000 cumulative-step Kaggle continuation is running but not complete.
+- API build support is not equivalent to live acceptance in every AutoCAD/Revit version.
+- NextAI is **not yet professionally release-ready** until the 12,000-step run (or a revised justified training gate), native FreeCAD operation/save/reopen acceptance, live host integration acceptance, and remaining release gates pass.
