@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Real FreeCAD multi-storey native acceptance: setback plate, slab void and dog-leg stairs."""
+"""Real FreeCAD multi-storey native acceptance: setback plate, slab void and dog-leg stairs.
+
+The receipt is only promoted to PASS after save/close/reopen verifies every native object.
+"""
 from __future__ import print_function
 
 import hashlib
