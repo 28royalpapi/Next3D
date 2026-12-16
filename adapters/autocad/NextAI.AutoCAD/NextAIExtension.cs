@@ -277,6 +277,66 @@ public sealed class NextAICommands
         }
     }
 
+    [CommandMethod("NEXTAIBUILDMEP")]
+    public void BuildApprovedMepSchematic()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null) return;
+
+        var prompt = new Autodesk.AutoCAD.EditorInput.PromptStringOptions(
+            "\\nFull path to the approved NextAI MEP drawing JSON: ")
+        {
+            AllowSpaces = true,
+            UseDefaultValue = false
+        };
+        Autodesk.AutoCAD.EditorInput.PromptResult selected = doc.Editor.GetString(prompt);
+        if (selected.Status != Autodesk.AutoCAD.EditorInput.PromptStatus.OK ||
+            string.IsNullOrWhiteSpace(selected.StringResult))
+            return;
+
+        try
+        {
+            string path = Path.GetFullPath(selected.StringResult.Trim().Trim('"'));
+            if (!File.Exists(path))
+                throw new FileNotFoundException("The selected MEP drawing JSON file does not exist.", path);
+
+            string json = File.ReadAllText(path);
+            var spec = MEPDrawingBuilder.FromContractJson(json);
+            string serviceSummary = string.Join(", ", spec.Services);
+            string summary =
+                "Create the approved MEP schematic overlay in the active DWG?\\n\\n" +
+                "Building: " + spec.BuildingName + "\\nStorey: " + spec.StoreyName +
+                "\\nServices: " + serviceSummary +
+                "\\nDevices: " + spec.Devices.Count + "; routes: " + spec.Routes.Count +
+                "\\nJurisdiction: " + spec.Jurisdiction +
+                "\\n\\nThis is a schematic proposal only. Electrical sizing, HVAC loads, pipe/duct sizing, code compliance and clash coordination have NOT been performed. It is NOT approved for construction.";
+            var answer = System.Windows.Forms.MessageBox.Show(
+                summary, "Approve NextAI MEP schematic",
+                System.Windows.Forms.MessageBoxButtons.YesNo,
+                System.Windows.Forms.MessageBoxIcon.Warning);
+            if (answer != System.Windows.Forms.DialogResult.Yes)
+            {
+                NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("MEP schematic declined. No DWG entities were changed.");
+                return;
+            }
+
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("Creating approved MEP schematic layers, symbols and route polylines…");
+            var receipt = MEPDrawingBuilder.Build(doc, spec, userApproved: true);
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress(
+                "MEP schematic committed: " + receipt["device_count"] + " devices and " +
+                receipt["route_count"] + " routes. Engineering validation remains outstanding.");
+            AcApp.ShowAlertDialog(
+                "NextAI created an editable MEP schematic overlay.\\n" +
+                "Devices: " + receipt["device_count"] + "; routes: " + receipt["route_count"] + ".\\n" +
+                "This is not an engineered or construction-approved MEP design. Save the DWG to persist the drawing.");
+        }
+        catch (Exception ex)
+        {
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("MEP schematic creation failed; DWG transaction rolled back.");
+            AcApp.ShowAlertDialog("NextAI did not create the MEP schematic.\\n" + ex.Message);
+        }
+    }
+
     [CommandMethod("NEXTAIINSPECT")]
     public void InspectDrawing()
     {
