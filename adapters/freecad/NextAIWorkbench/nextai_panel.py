@@ -21,6 +21,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     )
     from floorplan_builder import build_floor_plan
     from mep_native_builder import build_native_mep_schematic
+    from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
 
     state = {"busy": False}
@@ -104,6 +105,18 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                         envelope["mep_drawing"],
                         user_approved=True,
                     )
+                    calculation_package = envelope.get("mep_calculation_package")
+                    if calculation_package is not None:
+                        mep_receipt["calculation_package_validation"] = validate_mep_calculation_package(
+                            envelope["mep_drawing"], calculation_package
+                        )
+                    else:
+                        mep_receipt["calculation_package_validation"] = {
+                            "status": "not_supplied",
+                            "engineering_compliance": "not_certified",
+                            "independent_engineer_review": "required",
+                            "construction_authorized": False,
+                        }
                     for name in mep_receipt.get("native_objects", []):
                         obj = doc.getObject(name)
                         if obj is None:
@@ -148,6 +161,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     "floorplan_native_changes_committed": bool(floorplan_committed),
                     "mep_native_changes_committed": mep_receipt is not None,
                     "mep_engineering_validation": "not_performed" if mep_receipt is not None else None,
+                    "mep_calculation_package_validation": (mep_receipt or {}).get("calculation_package_validation"),
                 })
                 App.Console.PrintError("NextAI FreeCAD handoff failed: %s\n" % exc)
                 try:
