@@ -1,3 +1,4 @@
+# Release-readiness acceptance refresh: validate standalone FreeCAD 26.3 native Arch creation and save/reopen.
 # -*- coding: utf-8 -*-
 """Real FreeCAD 26.3 native Arch builder acceptance, executed by FreeCADCmd."""
 from __future__ import print_function
