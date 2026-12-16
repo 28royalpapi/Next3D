@@ -256,6 +256,291 @@ TOOLS = [
         "read_only": False
     },
     {
+        "name": "queue_multistorey_mep_sheets",
+        "description": "After the approved multi-storey architectural building has been created in the active FreeCAD document, prepare separate electrical, mechanical and plumbing schematic sheets for each existing storey. Ask for the design jurisdiction and discipline design basis; never invent a standard, equipment demand, cable/duct/pipe size or design load. Preserve each storey's independent floor plate, room plan, finished-floor elevation, clear ceiling, slab and ceiling service zone. One native sheet is generated for each requested (storey, discipline) pair. The FreeCAD workbench verifies the actual native architectural levels exist before writing MEP objects. This is a proposed schematic only: riser sizing, loads, cable/duct/pipe sizing, hydraulic gradients, protection/earthing calculations, clash coordination and code compliance are not performed. The user separately approves this MEP operation before native writes.",
+        "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "building_spec",
+                "requested_services",
+                "architectural_approvals_by_level",
+                "briefs_by_level"
+            ],
+            "properties": {
+                "building_spec": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "required": [
+                        "plot",
+                        "levels"
+                    ],
+                    "properties": {
+                        "plot": {
+                            "type": "object",
+                            "required": [
+                                "width_mm",
+                                "depth_mm"
+                            ],
+                            "properties": {
+                                "width_mm": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                },
+                                "depth_mm": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                }
+                            }
+                        },
+                        "levels": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 100,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "required": [
+                                    "level_id",
+                                    "level_name",
+                                    "floor_to_floor_height_mm",
+                                    "clear_ceiling_height_mm",
+                                    "slab_thickness_mm",
+                                    "floor_plate",
+                                    "floor_plan"
+                                ],
+                                "properties": {
+                                    "level_id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "level_name": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "floor_to_floor_height_mm": {
+                                        "type": "number",
+                                        "minimum": 2000
+                                    },
+                                    "clear_ceiling_height_mm": {
+                                        "type": "number",
+                                        "minimum": 1800
+                                    },
+                                    "slab_thickness_mm": {
+                                        "type": "number",
+                                        "minimum": 0
+                                    },
+                                    "ceiling_service_zone_mm": {
+                                        "type": "number",
+                                        "minimum": 0
+                                    },
+                                    "finished_floor_elevation_mm": {
+                                        "type": "number"
+                                    },
+                                    "floor_plate": {
+                                        "type": "object",
+                                        "required": [
+                                            "x_mm",
+                                            "y_mm",
+                                            "width_mm",
+                                            "depth_mm"
+                                        ],
+                                        "properties": {
+                                            "x_mm": {
+                                                "type": "number",
+                                                "minimum": 0
+                                            },
+                                            "y_mm": {
+                                                "type": "number",
+                                                "minimum": 0
+                                            },
+                                            "width_mm": {
+                                                "type": "number",
+                                                "exclusiveMinimum": 0
+                                            },
+                                            "depth_mm": {
+                                                "type": "number",
+                                                "exclusiveMinimum": 0
+                                            }
+                                        }
+                                    },
+                                    "floor_plan": {
+                                        "type": "object",
+                                        "required": [
+                                            "schema_version",
+                                            "units",
+                                            "envelope",
+                                            "wall_height_mm",
+                                            "wall_thickness_mm",
+                                            "rooms"
+                                        ],
+                                        "properties": {
+                                            "schema_version": {
+                                                "const": "1.0.0"
+                                            },
+                                            "units": {
+                                                "const": "mm"
+                                            },
+                                            "building_name": {
+                                                "type": "string"
+                                            },
+                                            "building_type": {
+                                                "type": "string"
+                                            },
+                                            "storey_name": {
+                                                "type": "string"
+                                            },
+                                            "envelope": {
+                                                "type": "object",
+                                                "required": [
+                                                    "width_mm",
+                                                    "depth_mm"
+                                                ],
+                                                "properties": {
+                                                    "width_mm": {
+                                                        "type": "number",
+                                                        "exclusiveMinimum": 0
+                                                    },
+                                                    "depth_mm": {
+                                                        "type": "number",
+                                                        "exclusiveMinimum": 0
+                                                    }
+                                                }
+                                            },
+                                            "wall_height_mm": {
+                                                "type": "number",
+                                                "minimum": 2000
+                                            },
+                                            "wall_thickness_mm": {
+                                                "type": "number",
+                                                "minimum": 50
+                                            },
+                                            "rooms": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 500,
+                                                "items": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "rect"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "name": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "space_type": {
+                                                            "type": "string"
+                                                        },
+                                                        "rect": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "x_mm",
+                                                                "y_mm",
+                                                                "width_mm",
+                                                                "depth_mm"
+                                                            ],
+                                                            "properties": {
+                                                                "x_mm": {
+                                                                    "type": "number",
+                                                                    "minimum": 0
+                                                                },
+                                                                "y_mm": {
+                                                                    "type": "number",
+                                                                    "minimum": 0
+                                                                },
+                                                                "width_mm": {
+                                                                    "type": "number",
+                                                                    "minimum": 900
+                                                                },
+                                                                "depth_mm": {
+                                                                    "type": "number",
+                                                                    "minimum": 900
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "requested_services": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "electrical",
+                            "mechanical",
+                            "plumbing"
+                        ]
+                    }
+                },
+                "architectural_approvals_by_level": {
+                    "type": "object",
+                    "minProperties": 2,
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
+                },
+                "briefs_by_level": {
+                    "type": "object",
+                    "minProperties": 2,
+                    "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                            "jurisdiction",
+                            "standards"
+                        ],
+                        "properties": {
+                            "jurisdiction": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "standards": {
+                                "type": "object",
+                                "properties": {
+                                    "electrical": {
+                                        "type": "string"
+                                    },
+                                    "mechanical": {
+                                        "type": "string"
+                                    },
+                                    "plumbing": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "electrical": {
+                                "type": "object"
+                            },
+                            "mechanical": {
+                                "type": "object"
+                            },
+                            "plumbing": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "read_only": false
+    },
+    {
         "name": "boolean_operation",
         "description": "Create a native fuse, cut or common between two different objects. Two PartDesign Bodies use a PartDesign Boolean feature inside the first Body; other shape combinations use a native Part Boolean object.",
         "parameters": {
