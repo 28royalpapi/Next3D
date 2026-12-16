@@ -52,6 +52,34 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         ):
             self.assertIn(label, workflow)
 
+    def test_revit_target_framework_and_installed_sdk_guards(self):
+        current = (ROOT / "adapters/revit/NextAI.Revit/NextAI.Revit.csproj").read_text(encoding="utf-8")
+        legacy = (ROOT / "adapters/revit-legacy/NextAI.Revit.Legacy.csproj").read_text(encoding="utf-8")
+        for framework in ("net48", "net8.0-windows", "net10.0-windows"):
+            self.assertIn(f"<TargetFramework", current)
+            self.assertIn(framework, current)
+        self.assertIn("ValidateNextAIRevitTarget", current)
+        for rule in (
+            "2025.5", "2026.5", "Revit 2027 requires the .NET 10",
+            "Revit 2021–2024 require the .NET Framework 4.8",
+            "RevitAPI.dll", "RevitAPIUI.dll",
+        ):
+            self.assertIn(rule, current)
+        self.assertIn("ValidateNextAILegacyRevitSdk", legacy)
+        self.assertIn("$(InstallDir)\\RevitAPI.dll", legacy)
+        self.assertIn("$(InstallDir)\\RevitAPIUI.dll", legacy)
+
+    def test_revit_update_detection_and_version_matrix_are_explicit(self):
+        build_script = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
+        package_script = (ROOT / "scripts/package_nextai_autodesk_addins.py").read_text(encoding="utf-8")
+        for year in range(2017, 2028):
+            self.assertIn(f'"{year}"', build_script)
+        self.assertIn('if ($numbers[$index] -ge 5) { "net10" } else { "net8" }', build_script)
+        self.assertIn('"2025": {"net8", "net10"}', package_script)
+        self.assertIn('"2026": {"net8", "net10"}', package_script)
+        self.assertIn('"2027": {"net10"}', package_script)
+        self.assertIn('if int(year) <= 2020 else "NextAI.Revit.NextAIApplication"', package_script)
+
     def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
