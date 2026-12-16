@@ -231,6 +231,57 @@ replaceOnce(
   "ROOM_ACCESS_CANDIDATE_CELL_EXPANSION"
 );
 
+replaceOnce(
+  candidates,
+  `  // Calculate target area, capped by available space if we need to reserve for attached rooms
+  let targetArea = room.targetArea ?? room.minArea * 1.1;
+`,
+  `  // When an externally exposed room must also connect to a circulation room
+  // across the opposite side of its band, target-area-only dimensions can be
+  // too narrow to satisfy both constraints. Generate edge-to-edge candidates
+  // in either axis, while preserving the room's actual min/max dimensions.
+  const hasAccessTarget = (room.needsAccessFrom?.length ?? 0) > 0 ||
+    (room.adjacentTo?.length ?? 0) > 0;
+  if (room.mustTouchExterior && hasAccessTarget) {
+    const addSpanCandidate = (width: number, height: number) => {
+      const w = snap(width);
+      const h = snap(height);
+      if (w < (room.minWidth ?? 0) - 0.01 ||
+          h < (room.minHeight ?? 0) - 0.01 ||
+          w > cellWidth + 0.01 || h > cellHeight + 0.01 ||
+          (room.maxWidth !== undefined && w > room.maxWidth + 0.01) ||
+          (room.maxHeight !== undefined && h > room.maxHeight + 0.01) ||
+          w * h < room.minArea - 0.01) return;
+      if (!sizes.some(s => Math.abs(s.width - w) < 0.05 && Math.abs(s.height - h) < 0.05)) {
+        sizes.push({ width: w, height: h });
+      }
+    };
+
+    // Span the complete band width; size the room's depth from its minimum
+    // usable depth and area. Also test the target-area depth for better variety.
+    if (cellWidth >= (room.minWidth ?? 0)) {
+      const minimumHeight = Math.max(room.minHeight ?? 0, room.minArea / cellWidth);
+      addSpanCandidate(cellWidth, minimumHeight);
+      addSpanCandidate(cellWidth, Math.max(minimumHeight,
+        (room.targetArea ?? room.minArea * 1.1) / cellWidth));
+    }
+
+    // The same rule rotated, for footprints where circulation lies across
+    // the north/south boundary rather than the east/west boundary.
+    if (cellHeight >= (room.minHeight ?? 0)) {
+      const minimumWidth = Math.max(room.minWidth ?? 0, room.minArea / cellHeight);
+      addSpanCandidate(minimumWidth, cellHeight);
+      addSpanCandidate(Math.max(minimumWidth,
+        (room.targetArea ?? room.minArea * 1.1) / cellHeight), cellHeight);
+    }
+  }
+
+  // Calculate target area, capped by available space if we need to reserve for attached rooms
+  let targetArea = room.targetArea ?? room.minArea * 1.1;
+`,
+  "EXTERIOR_TO_CIRCULATION_BAND_SPAN_CANDIDATES"
+);
+
 const hard = path.join(sourceRoot, "constraints/hard.ts");
 replaceOnce(
   hard,
