@@ -32,6 +32,9 @@
   <Target Name="ValidateNextAIRuntimeSelection" BeforeTargets="PrepareForBuild" Condition="('$(AutoCADYear)' == '2025' or '$(AutoCADYear)' == '2026') and '$(AutoCADRuntime)' == ''">
     <Error Text="AutoCAD 2025 requires net8 before Update 1.4 or net10 from Update 1.4 onward. AutoCAD 2026 requires net8 through Update 1.1 or net10 from Update 1.2 onward. Select the installed update's runtime explicitly." />
   </Target>
+  <Target Name="ValidateNextAISdkPackageVersion" BeforeTargets="PrepareForBuild" Condition="'$(AutoCADUseNuGetSdk)' == 'true' and '$(AutoCADSdkPackageVersion)' == ''">
+    <Error Text="No Autodesk managed SDK NuGet package mapping exists for the selected AutoCAD year/runtime. Add an explicit verified mapping before building this combination." />
+  </Target>
   <ItemGroup>
     <PackageReference Include="AutoCAD.NET" Version="$(AutoCADSdkPackageVersion)"
                       ExcludeAssets="runtime"
