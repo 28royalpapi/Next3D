@@ -190,6 +190,28 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertNotIn("useCentralStairGrid", source)
         self.assertNotIn("occupiedCells.Add((column, row))", source)
 
+    def test_grid_mansion_layout_is_expanded_deterministically_from_confirmed_brief(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        bridge = (ROOT / "adapters/universal-host/planscript_bridge.mjs").read_text(encoding="utf-8")
+        capacity = (ROOT / "scripts/test_nextai_grid_bridge_capacity.mjs").read_text(encoding="utf-8")
+        self.assertIn("BuildConfirmedGridFloorPlanFromBrief", source)
+        self.assertIn("GRID-ALLOCATION EXECUTION CONTRACT", source)
+        self.assertIn("Return floor_plan as null in grid mode", source)
+        self.assertIn("confirmedProgram", source)
+        self.assertIn("confirmedAllocations", source)
+        self.assertIn("gridPlanResult", bridge)
+        self.assertIn("const roomCount = 500", capacity)
+        self.assertIn("connected_room_count", capacity)
+        self.assertIn('"dimension_status" = "proposed"', source)
+
+    def test_model_brief_updates_are_allowlisted_and_do_not_create_unrequested_fields(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("BuildBriefUpdatesSchema()", source)
+        self.assertIn('"additionalProperties": false', source)
+        self.assertIn('"required_clarification"', source)
+        self.assertIn("Do not invent", source)
+        self.assertIn('"dimension_status": { "type": "string", "enum": ["proposed"] }', source)
+
     def test_freecad_model_provider_uses_bounded_typed_plan_schema(self):
         sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
         import provider
