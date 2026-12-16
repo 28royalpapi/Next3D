@@ -16,6 +16,12 @@ using UserControl = System.Windows.Controls.UserControl;
 using TextBox = System.Windows.Controls.TextBox;
 using Button = System.Windows.Controls.Button;
 using ProgressBar = System.Windows.Controls.ProgressBar;
+using Color = System.Windows.Media.Color;
+using Brushes = System.Windows.Media.Brushes;
+using Orientation = System.Windows.Controls.Orientation;
+using Rectangle = System.Windows.Shapes.Rectangle;
+using Size = System.Windows.Size;
+using MessageBox = System.Windows.MessageBox;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
