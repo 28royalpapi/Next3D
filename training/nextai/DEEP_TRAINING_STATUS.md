@@ -1,4 +1,49 @@
-# NextAI deep-training readiness — 28 November 2026
+# NextAI deep-training status — 16 December 2026
+
+**Current decision: training completed at 6,000 optimizer steps; public release and professional-readiness gates remain open.** This current section supersedes the historical 28 November readiness snapshot below. A completed fine-tuning job is not evidence that the model has passed native CAD/BIM execution, complex project reasoning or independent engineering evaluation.
+
+## Verified training run and compute state
+
+The read-only Kaggle audit [workflow run 49785823649](https://github.com/28royalpapi/Next3D/actions/runs/49785823649) retrieved the completed training output and independently checked its receipt and archive contents. It verified:
+
+- Kernel `habeeblateef/nextai-qwen3-5-cad-bim-priority-training`: **COMPLETE**.
+- **6,000 actual optimizer steps**, not a planned step count.
+- GPU: **NVIDIA Tesla T4**.
+- Training loss: **0.1056041671509544**.
+- Training runtime: **19,157.9477 seconds**.
+- Corpus manifest SHA-256: `a4e730fbfe44c9d91fe8f9c736634b6df862e799a9057eaa09e68b0a27a5676b`.
+- Completed output contains the adapter, checkpoint-6000, merged 16-bit weights, tokenizer and training/evaluation reports. The downloaded Kaggle output archive is 1,537,431,545 bytes.
+- The post-training export kernel `habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000` also reports **COMPLETE**.
+
+At the audit time, Kaggle showed **10.91 GPU hours used and 19.09 GPU hours remaining** out of 30, refreshing at 2026-12-19 00:00 UTC. TPU showed 20 hours remaining. The audit was read-only: it did not submit, restart or schedule a new training run.
+
+## Current implementation repairs
+
+The active branch is `nextai-deep-training`. The provider and FreeCAD acceptance harness now agree on the exact `Live NextCAD context and typed native tools` marker. The acceptance runner can require exactly one operation from the exact live tool schemas, while ordinary interactive turns retain the ability to ask a clarification question and return an empty plan.
+
+The FreeCAD line acceptance expectation now recognises the actual Draft Wire proxy (`Part::FeaturePython`), and the Part box acceptance checks the default native origin separately from its mandatory dimensions. The macro captures the raw model response before validation, so a future failure report retains the model's output. Regression tests cover exact tool extraction, non-empty acceptance plans and schema-bound required arguments.
+
+The shared Windows CAD/BIM assistant prompt now explicitly states the 40-room proposal limit, unique non-empty room IDs/names, and the no-empty-room-list rule. The application-side checks remain strict: dimensions, room counts, overlap, boundary and approval are not relaxed.
+
+## Remaining release blockers — do not mark complete yet
+
+1. **Actual model inference:** the Windows local inference diagnostic must finish against the existing 6,000-step runtime. The strict native-schema unit tests passed in the 16 December diagnostic run; the real model-generated line, Part box and floor-plan checks are a separate gate. Complex residential interview/alternative-layout behaviour still needs a passing held-out run.
+2. **Native FreeCAD execution:** the post-training workflow's full FreeCAD build/GUI/operation acceptance job is currently deliberately disabled with `if: false`. The corrected macro has therefore not yet earned a new 5/5 live native FreeCAD create/edit/save/reopen result. Do not report the native operation suite as passed.
+3. **Compact downloadable model:** stage and validate the compact model-only export, then publish a single clearly named downloadable artifact. The 1.537 GB Kaggle training-output archive is not the user-facing compact deliverable and contains files that must not ship with the runtime.
+4. **Hugging Face publication:** as of this status update, `Justin75685/nextai-qwen35-engineering-student` still contains only `.gitattributes`, and there are no active HF jobs. The weights are not published there. The connected session lacks a confirmed write-enabled upload credential.
+5. **Engineering readiness:** the 6,000-step loss is a training metric, not an accuracy score or engineering sign-off. Hold-out evaluations, native save/reopen evidence, code/jurisdiction boundaries and unsupported multi-storey/structural/MEP claims remain separate release gates.
+
+## Current branch and CI evidence
+
+- [Active branch](https://github.com/28royalpapi/Next3D/tree/nextai-deep-training).
+- [Kaggle training receipt and quota audit](https://github.com/28royalpapi/Next3D/actions/runs/49785823649).
+- [16 December NextAI inference diagnostic](https://github.com/28royalpapi/Next3D/actions/runs/49785890576).
+- [16 December compact export/runtime packaging](https://github.com/28royalpapi/Next3D/actions/runs/49785897682).
+
+The earlier 28 November report below is retained as a historical record of the pre-training state; its statements that fine-tuning had not started and no adapter/checkpoint existed are superseded by the verified 16 December training receipt.
+
+---
+
 
 **Decision: NOT READY to start fine-tuning.** The curriculum breadth is now substantial and independently audited in its standalone form, but the final merged corpus has not passed its exact Qwen tokenizer/leakage gate and the latest native NextCAD/Next BIM acceptance workflow has not completed.
 
