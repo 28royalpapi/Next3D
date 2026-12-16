@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 import json, os, uuid
+from math import isfinite
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -122,7 +123,7 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
                 raise HandoffError("Native FreeCAD multi-storey stairs currently support straight, dog_leg and half_turn.")
             for key in ("clear_width_mm", "tread_depth_mm", "landing_depth_mm"):
                 try:
-                    if float(stair[key]) <= 0:
+                    if not isfinite(float(stair[key])) or float(stair[key]) <= 0:
                         raise ValueError
                 except (KeyError, TypeError, ValueError):
                     raise HandoffError("Every staircase needs positive clear width, tread depth and landing depth.")
@@ -134,7 +135,7 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
                 width, depth = float(rect["width_mm"]), float(rect["depth_mm"])
             except (KeyError, TypeError, ValueError):
                 raise HandoffError("A staircase stairwell_rect has invalid coordinates or dimensions.")
-            if min(x, y) < 0 or min(width, depth) <= 0:
+            if not all(isfinite(value) for value in (x, y, width, depth)) or min(x, y) < 0 or min(width, depth) <= 0:
                 raise HandoffError("A staircase stairwell_rect must have a non-negative origin and positive dimensions.")
             for level in stack["levels"][index:index + 2]:
                 plate = level["floor_plate"]
