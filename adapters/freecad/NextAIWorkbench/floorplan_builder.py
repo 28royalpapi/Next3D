@@ -528,6 +528,13 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             building_part = doc.getObject(result["building_part"])
             if building_part is None:
                 raise NativeBuildingError(f"FreeCAD lost the {level['level_name']} BuildingPart.")
+            _add_level_property(building_part, str(level["level_id"]), str(level["level_name"]))
+            for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects"):
+                for object_name in result.get(key, []):
+                    native_object = doc.getObject(object_name)
+                    if native_object is None:
+                        raise NativeBuildingError(f"FreeCAD lost native {level['level_name']} object '{object_name}'.")
+                    _add_level_property(native_object, str(level["level_id"]), str(level["level_name"]))
             building_part.addObject(slab)
             result["floor_slab"] = slab.Name
             result["wall_count"] = len(result["wall_objects"])
