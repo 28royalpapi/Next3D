@@ -319,9 +319,11 @@ function gridPlanResult(plan, options) {
       const oy=Math.min(a.y_mm+a.depth_mm,b.y_mm+b.depth_mm)-Math.max(a.y_mm,b.y_mm);
       if(ox>1 && oy>1) throw new Error("Grid rooms overlap: '"+rooms[i].name+"' and '"+rooms[j].name+"'.");
       const pair=[rooms[i].id,rooms[j].id].sort().join("::");
-      const requested=!explicitAdjacency || requestedPairs.has(pair);
+      const aConstrained = rooms[i].adjacent_to.length > 0;
+      const bConstrained = rooms[j].adjacent_to.length > 0;
+      const requested = requestedPairs.has(pair) || (!aConstrained && !bConstrained);
       const boundary=sharedDoorBoundary(a,b,tolerance);
-      if (requested && !boundary && requestedPairs.has(pair)) {
+      if (requestedPairs.has(pair) && !boundary) {
         throw new Error("Requested adjacency '" + rooms[i].name + "' ↔ '" + rooms[j].name +
           "' is not physically possible: the two spaces do not share a wall with a clear opening.");
       }
