@@ -9,10 +9,12 @@ on:
       - "adapters/universal-host/building_level_stack.py"
       - "adapters/universal-host/staircase_design.py"
       - "adapters/universal-host/mep_auto_layout.py"
+      - "adapters/universal-host/multistorey_mep.py"
       - "adapters/universal-host/mep_drawing_generator.py"
       - "scripts/accept_nextai_freecad_arch.FCMacro"
       - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - "scripts/accept_nextai_freecad_mep.FCMacro"
+      - "scripts/accept_nextai_freecad_multistorey_mep.FCMacro"
       - ".github/workflows/nextai-freecad-native-acceptance.yml"
   workflow_dispatch:
 
@@ -141,6 +143,23 @@ jobs:
           }
           Write-Host "NEXTAI_FREECAD_NATIVE_MEP_SCHEMATIC_ACCEPTANCE=PASS"
 
+      - name: Create separate native electrical, mechanical and plumbing sheets for both storeys and verify save/reopen
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-multistorey-mep"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MULTI_MEP_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MULTI_MEP_PROJECT = Join-Path $reportDir "nextai-multistorey-mep-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_multistorey_mep.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD multi-storey MEP acceptance exited with code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_REPORT)) { throw "Multi-storey MEP native acceptance receipt was not written." }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_MEP_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") { throw "Native multi-storey MEP acceptance failed." }
+          if ($receipt.sheet_count -ne 6 -or $receipt.level_count -ne 2) { throw "Expected six distinct storey/discipline sheets across two levels." }
+          if ($receipt.engineering_validation -ne "not_performed" -or $receipt.construction_approved -ne $false) { throw "MEP package incorrectly claims engineering or construction approval." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_PROJECT)) { throw "Multi-storey MEP FCStd project was not saved." }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_MEP_ACCEPTANCE=PASS"
       - name: Upload native FreeCAD models and acceptance receipts
         if: always()
         uses: actions/upload-artifact@v4
@@ -150,5 +169,6 @@ jobs:
             artifacts/nextai-freecad-arch/
             artifacts/nextai-freecad-multistorey/
             artifacts/nextai-freecad-mep/
+            artifacts/nextai-freecad-multistorey-mep/
           if-no-files-found: warn
           retention-days: 30
