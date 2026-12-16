@@ -151,6 +151,10 @@ function nextAIPlanToIntent(plan) {
     }
     return {room, type: inferRoomType(room), width: roomWidth, depth: roomDepth, area: roomWidth * roomDepth};
   });
+  const mainHallId = sourceRooms.find(item => item.type === "hall")?.room.id ?? null;
+  const foyerId = sourceRooms.find(item => item.type === "foyer")?.room.id ?? null;
+  const mainCirculationId = mainHallId || foyerId;
+
   const rooms = sourceRooms.map(item => {
     const {room, type, width: roomWidth, depth: roomDepth, area} = item;
     const adjacentTo = sourceRooms
@@ -162,49 +166,50 @@ function nextAIPlanToIntent(plan) {
     const preferredDepths = type === "foyer" ? ["front"] :
       ["bedroom", "bath"].includes(type) ? ["middle", "rear"] :
       type === "kitchen" ? ["rear", "middle"] : ["front", "middle"];
+    const isCirculation = ["foyer", "hall", "stairwell"].includes(type);
+
+    // The LLM's suggested hall rectangle is a target, not a measured space.
+    // Keep circulation flexible so an oversized generated corridor cannot make
+    // an otherwise feasible family home impossible to place.
+    const hallTargetArea = Math.min(width * depth * 0.12, Math.max(6, Math.min(area, 24)));
     const spec = {
       id: String(room.id),
       type,
       label: String(room.name || room.id),
-      minArea: Math.max(2, Number((area * 0.62).toFixed(2))),
-      targetArea: Number(area.toFixed(2)),
-      minWidth: Math.max(0.9, Number((roomWidth * 0.65).toFixed(2))),
-      minHeight: Math.max(0.9, Number((roomDepth * 0.65).toFixed(2))),
-      maxWidth: Math.min(width, Math.max(roomWidth * 1.45, roomWidth + 0.75)),
-      maxHeight: Math.min(depth, Math.max(roomDepth * 1.45, roomDepth + 0.75)),
+      minArea: type === "hall"
+        ? Math.max(2, Math.min(hallTargetArea * 0.5, 10))
+        : Math.max(2, Number((area * 0.62).toFixed(2))),
+      targetArea: type === "hall" ? Number(hallTargetArea.toFixed(2)) : Number(area.toFixed(2)),
+      minWidth: type === "hall" ? 1.2 : Math.max(0.9, Number((roomWidth * 0.65).toFixed(2))),
+      minHeight: type === "hall" ? 1.2 : Math.max(0.9, Number((roomDepth * 0.65).toFixed(2))),
+      maxWidth: type === "hall" ? width : Math.min(width, Math.max(roomWidth * 1.45, roomWidth + 0.75)),
+      maxHeight: type === "hall" ? depth : Math.min(depth, Math.max(roomDepth * 1.45, roomDepth + 0.75)),
       preferredBands,
       preferredDepths,
       mustTouchExterior: ["living", "dining", "kitchen", "bedroom", "office"].includes(type),
       adjacentTo,
     };
-    if (["hall", "foyer", "stairwell"].includes(type)) spec.isCirculation = true;
+    if (isCirculation) spec.isCirculation = true;
 
-    // Preserve explicit user access instructions. Where the source plan
-    // already shows a door-capable shared wall to a hall/corridor/foyer,
-    // promote that connection from a preference to a required access edge.
+    // Explicit user access instructions always win. Otherwise build a
+    // connected circulation spine: foyer -> main hall -> stair/secondary
+    // halls and every non-ensuite room. Ensuite bathrooms remain accessed
+    // through their bedroom instead of opening directly into the corridor.
     const explicitAccess = room.needs_access_from ?? room.needsAccessFrom;
+    const isEnsuite = room.is_ensuite === true || type === "ensuite" ||
+      (type === "bath" && adjacentTo.length === 1 &&
+        sourceRooms.find(other => other.room.id === adjacentTo[0])?.type === "bedroom");
     if (Array.isArray(explicitAccess) && explicitAccess.length > 0) {
       spec.needsAccessFrom = explicitAccess.map(value => String(value));
-    } else {
-      const isEnsuite = room.is_ensuite === true || type === "ensuite" ||
-        (type === "bath" && adjacentTo.length === 1 &&
-          sourceRooms.find(other => other.room.id === adjacentTo[0])?.type === "bedroom");
-      if (!isEnsuite) {
-        const directCirculationAccess = adjacentTo.filter(id => {
-          const adjacent = sourceRooms.find(other => other.room.id === id);
-          return adjacent && ["hall", "corridor", "foyer"].includes(adjacent.type);
-        });
-        if (directCirculationAccess.length > 0) {
-          spec.needsAccessFrom = directCirculationAccess;
-        } else if (["kitchen", "dining"].includes(type)) {
-          const livingConnection = adjacentTo.find(id =>
-            sourceRooms.find(other => other.room.id === id)?.type === "living"
-          );
-          if (livingConnection) spec.needsAccessFrom = [livingConnection];
-        }
-      }
+    } else if (type === "hall" && room.id !== mainHallId && mainHallId) {
+      spec.needsAccessFrom = [mainHallId];
+    } else if (type === "hall" && foyerId) {
+      spec.needsAccessFrom = [foyerId];
+    } else if (type === "stairwell" && mainHallId) {
+      spec.needsAccessFrom = [mainHallId];
+    } else if (!isCirculation && !isEnsuite && mainCirculationId) {
+      spec.needsAccessFrom = [mainCirculationId];
     }
-
     if (type === "foyer") {
       spec.hasExteriorDoor = true;
       spec.mustTouchEdge = "south";
