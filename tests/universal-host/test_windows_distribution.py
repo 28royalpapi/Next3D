@@ -202,7 +202,7 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn("gridPlanResult", bridge)
         self.assertIn("const roomCount = 500", capacity)
         self.assertIn("connected_room_count", capacity)
-        self.assertIn('"dimension_status" = "proposed"', source)
+        self.assertIn('@enum = new[] { "proposed" }', source)
 
     def test_model_brief_updates_are_allowlisted_and_do_not_create_unrequested_fields(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
@@ -210,7 +210,7 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn('"additionalProperties": false', source)
         self.assertIn('"required_clarification"', source)
         self.assertIn("Do not invent", source)
-        self.assertIn('"dimension_status": { "type": "string", "enum": ["proposed"] }', source)
+        self.assertIn('@enum = new[] { "proposed" }', source)
 
     def test_freecad_model_provider_uses_bounded_typed_plan_schema(self):
         sys.path.insert(0, str(ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"))
