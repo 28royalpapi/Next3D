@@ -27,6 +27,11 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("overlap on the same wall", source)
         self.assertIn("Do not redraw closed room rectangles", source)
         self.assertNotIn("MakeRectangle(room.XMm", source)
+        self.assertIn("private static bool IsFinite(double value)", source)
+        self.assertIn("!IsFinite(opening.WidthMm)", source)
+        self.assertIn("!IsFinite(room.XMm)", source)
+        self.assertIn("raw.GroupBy(segment =>", source)
+        self.assertIn("non-overlapping set of collinear wall segments", source)
 
     def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
