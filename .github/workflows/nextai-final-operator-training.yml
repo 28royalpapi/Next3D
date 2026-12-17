@@ -40,12 +40,25 @@ jobs:
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           WORK="$(mktemp -d)"
-          STATUS="$(kaggle kernels status "$REF" 2>&1 || true)"
+          STATUS_EXIT=0
+          STATUS="$(kaggle kernels status "$REF" 2>&1)" || STATUS_EXIT=$?
           echo "EXISTING_PRIORITY_KERNEL_STATUS=$STATUS"
+          if [ "$STATUS_EXIT" -ne 0 ]; then
+            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
+            echo "parent_reason=Kaggle status could not be verified (exit $STATUS_EXIT); no new kernel will be submitted." >> "$GITHUB_OUTPUT"
+            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_STATUS_UNVERIFIED"
+            exit 0
+          fi
           if echo "$STATUS" | grep -Eiq 'RUNNING|QUEUED|PENDING'; then
             echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Existing 6k-to-12k training is still queued or running; no overlapping GPU training was submitted." >> "$GITHUB_OUTPUT"
+            echo "parent_reason=Existing 6k-to-12k training is queued or running; no overlapping GPU training was submitted." >> "$GITHUB_OUTPUT"
             echo "FINAL_TRAINING_SUBMISSION=BLOCKED_PARENT_STILL_RUNNING"
+            exit 0
+          fi
+          if ! echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\.(COMPLETE|ERROR|CANCELLED|CANCELED)'; then
+            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
+            echo "parent_reason=Kaggle did not report an explicit COMPLETE, ERROR or CANCELLED terminal state; no new kernel will be submitted." >> "$GITHUB_OUTPUT"
+            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NONTERMINAL_OR_UNKNOWN_STATUS"
             exit 0
           fi
 
@@ -138,20 +151,51 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json
+          PINNED_COMMIT="$(git rev-parse HEAD)"
+          python - "$PINNED_COMMIT" <<'PY'
+          import json, re, sys
           from pathlib import Path
-          path = Path("training/nextai/final-operator-training/kaggle/kernel-metadata.json")
-          metadata = json.loads(path.read_text(encoding="utf-8"))
-          expected = "habeeblateef/nextai-final-parent-adapter-20261217"
+
+          pinned_commit = sys.argv[1]
+          folder = Path("training/nextai/final-operator-training/kaggle")
+          notebook_path = folder / "nextai_final_operator_training.ipynb"
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          replacements = 0
+          for cell in notebook.get("cells") or []:
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", "")
+              source = "".join(source) if isinstance(source, list) else source
+              pattern = r'^EXPECTED_REPO_COMMIT\s*=\s*["\'][^"\']+["\']'
+              updated, count = re.subn(
+                  pattern,
+                  'EXPECTED_REPO_COMMIT = "' + pinned_commit + '"',
+                  source,
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+              if count:
+                  cell["source"] = updated
+                  replacements += count
+          if replacements != 1:
+              raise SystemExit(f"Expected exactly one EXPECTED_REPO_COMMIT pin, changed {replacements}.")
+          notebook_path.write_text(json.dumps(notebook, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+          metadata_path = folder / "kernel-metadata.json"
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          expected_dataset = "habeeblateef/nextai-final-parent-adapter-20261217"
           sources = list(metadata.get("dataset_sources") or [])
-          if expected not in sources:
-              sources.append(expected)
+          if expected_dataset not in sources:
+              sources.append(expected_dataset)
           metadata["dataset_sources"] = sources
-          path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          print("FINAL_OPERATOR_SOURCE_COMMIT=" + pinned_commit)
+          print("FINAL_OPERATOR_NOTEBOOK_SOURCE_PIN=PASS")
+          print("FINAL_OPERATOR_PARENT_DATASET_ATTACHED=PASS")
           PY
           kaggle kernels push -p training/nextai/final-operator-training/kaggle
           echo "FINAL_OPERATOR_KERNEL_SUBMISSION=ACCEPTED"
+          echo "FINAL_OPERATOR_SOURCE_COMMIT=$PINNED_COMMIT"
 
       - name: Confirm Kaggle accepted the final operator kernel
         if: steps.parent.outputs.parent_ready == 'true'
@@ -160,13 +204,19 @@ jobs:
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-final-cad-bim-operator-training"
+          ACCEPTED=0
           for attempt in $(seq 1 10); do
             STATUS="$(kaggle kernels status "$REF" 2>&1 || true)"
             echo "FINAL_OPERATOR_KAGGLE_STATUS[$attempt]=$STATUS"
-            if echo "$STATUS" | grep -Eiq 'RUNNING|QUEUED|COMPLETE'; then
+            if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\.(RUNNING|QUEUED|COMPLETE)'; then
+              ACCEPTED=1
               break
             fi
             sleep 30
           done
+          if [ "$ACCEPTED" -ne 1 ]; then
+            echo "::error::Kaggle did not confirm that the final operator kernel was accepted. Do not start another kernel."
+            exit 1
+          fi
           echo "FINAL_OPERATOR_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-final-cad-bim-operator-training"
           echo "FINAL_OPERATOR_PARENT_STEPS=${{ steps.parent.outputs.parent_steps }}"
