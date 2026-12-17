@@ -8,6 +8,8 @@ on:
       - "adapters/autocad/NextAI.AutoCAD/**"
       - "adapters/revit/NextAI.Revit/**"
       - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
       - "scripts/generate_nextai_mep.ps1"
       - "tests/universal-host/**"
