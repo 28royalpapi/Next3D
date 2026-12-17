@@ -112,6 +112,15 @@ public sealed class NextAIApplication : IExternalApplication
             typeof(NextAIShowWorkspaceCommand).FullName!);
         button.ToolTip = "Open the local NextAI engineering workspace for the active Revit project.";
         panel.AddItem(button);
+
+        var acceptanceButton = new PushButtonData(
+            "NextAINativeAcceptance",
+            "Native Test",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAINativeAcceptanceCommand).FullName!);
+        acceptanceButton.ToolTip =
+            "Run an isolated native two-storey Revit test with hosted doors/windows and verify the saved project by reopening it.";
+        panel.AddItem(acceptanceButton);
     }
 
     public Result OnShutdown(UIControlledApplication application)
