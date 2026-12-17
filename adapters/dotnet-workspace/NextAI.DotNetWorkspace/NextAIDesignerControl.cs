@@ -2742,12 +2742,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             }
             return false;
         }
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out count))
-            return count >= 1 && count <= 100;
-        if (value.ValueKind == JsonValueKind.String &&
-            int.TryParse(value.GetString(), out count))
-            return count >= 1 && count <= 100;
-        return false;
+        bool parsed = value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out count);
+        if (!parsed && value.ValueKind == JsonValueKind.String)
+            parsed = int.TryParse(value.GetString(), out count);
+        if (!parsed || count < 1 || count > 100)
+            return false;
+
+        string confirmedIntent = GetText("storey_intent").Trim().ToLowerInvariant();
+        if (confirmedIntent is "single" or "bungalow" && count != 1)
+            return false;
+        if (confirmedIntent is "multi" or "upper_floors" && count < 2)
+            return false;
+        return true;
     }
 
     private bool HasConfirmedArray(string scheduleKey, string confirmationKey) =>
