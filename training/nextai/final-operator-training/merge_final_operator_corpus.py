@@ -101,6 +101,14 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
         raise FileNotFoundError(f"Final operator manifest missing: {operator_dir}")
     base_manifest = json.loads((base_dir / "manifest.json").read_text(encoding="utf-8"))
     operator_manifest = json.loads((operator_dir / "manifest.json").read_text(encoding="utf-8"))
+    evidence_manifest_path = base_dir / "operator_evidence_manifest.json"
+    evidence_manifest = (
+        json.loads(evidence_manifest_path.read_text(encoding="utf-8"))
+        if evidence_manifest_path.is_file()
+        else {}
+    )
+    if not isinstance(evidence_manifest, dict):
+        raise ValueError("operator_evidence_manifest.json must contain a JSON object.")
     if operator_manifest.get("status") != "PASS":
         raise ValueError("Final operator curriculum preflight must pass before merging.")
     if operator_manifest.get("evidence_level") != "L0_authored_learning_example":
@@ -149,6 +157,55 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
                 images_by_sha.setdefault(digest, str(path))
 
     validate_disjoint(rows_by_split)
+
+    # Evidence receipts must point to actual training records and to hashed
+    # artifacts physically present in the audited source corpus. Bare counts
+    # or hashes without corresponding files are never admitted.
+    base_train_ids = {
+        str(row.get("record_id", "")).strip()
+        for row in read_rows(base_dir / "train.jsonl")
+        if str(row.get("record_id", "")).strip()
+    }
+    evidence_fields = (
+        "workspace_observations_by_host",
+        "tool_use_episodes_by_host",
+        "native_execution_traces_by_host",
+        "save_reopen_receipts_by_host",
+    )
+    evidence_artifacts_verified = bool(evidence_manifest)
+    if evidence_manifest:
+        for field in evidence_fields:
+            per_host = evidence_manifest.get(field)
+            if not isinstance(per_host, dict):
+                raise ValueError(f"Evidence manifest field {field} must be a host-to-receipts object.")
+            for host in ("autocad", "revit", "freecad", "bimcraft"):
+                receipts = per_host.get(host)
+                if not isinstance(receipts, list):
+                    raise ValueError(f"Evidence manifest {field}.{host} must be a list.")
+                for index, receipt_item in enumerate(receipts):
+                    if not isinstance(receipt_item, dict):
+                        raise ValueError(f"Evidence receipt {field}.{host}[{index}] must be an object.")
+                    record_id = str(receipt_item.get("record_id", "")).strip()
+                    if not record_id or record_id not in base_train_ids:
+                        raise ValueError(
+                            f"Evidence receipt {field}.{host}[{index}] does not reference a real base training record."
+                        )
+                    relative_artifact = str(receipt_item.get("artifact_path", "")).strip()
+                    if not relative_artifact:
+                        raise ValueError(f"Evidence receipt {field}.{host}[{index}] needs artifact_path.")
+                    artifact_path = (base_dir / relative_artifact).resolve()
+                    if not artifact_path.is_relative_to(base_dir) or not artifact_path.is_file():
+                        raise ValueError(
+                            f"Evidence artifact for {field}.{host}[{index}] is missing or escapes the audited corpus."
+                        )
+                    expected_digest = str(receipt_item.get("artifact_sha256", "")).lower()
+                    if not expected_digest or sha256(artifact_path) != expected_digest:
+                        raise ValueError(
+                            f"Evidence artifact hash mismatch for {field}.{host}[{index}]."
+                        )
+    else:
+        evidence_manifest = {}
+
     # Do not silently add duplicate records or accidentally sample away the
     # independent held-out skill families.
     operator_record_ids = {
@@ -183,12 +240,26 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     manifest["native_execution_trace_records"] = base_manifest.get(
         "native_execution_trace_records", {}
     )
+    manifest["operator_evidence_manifest_sha256"] = (
+        sha256(evidence_manifest_path) if evidence_manifest_path.is_file() else None
+    )
+    manifest["operator_evidence_artifacts_verified"] = evidence_artifacts_verified
+    manifest["host_versions"] = evidence_manifest.get("host_versions", {})
+    manifest["workspace_observations_by_host"] = evidence_manifest.get("workspace_observations_by_host", {})
+    manifest["tool_use_episodes_by_host"] = evidence_manifest.get("tool_use_episodes_by_host", {})
+    manifest["native_execution_traces_by_host"] = evidence_manifest.get("native_execution_traces_by_host", {})
+    manifest["save_reopen_receipts_by_host"] = evidence_manifest.get("save_reopen_receipts_by_host", {})
+    manifest["host_training_weights"] = evidence_manifest.get("host_training_weights", {})
+    evidence_split_integrity = evidence_manifest.get("split_integrity", {})
+    if not isinstance(evidence_split_integrity, dict):
+        evidence_split_integrity = {}
+    manifest["split_integrity"] = evidence_split_integrity
     manifest["native_execution_traces_retained_outside_public_sampling_caps"] = (
         base_manifest.get("native_execution_traces_retained_outside_public_sampling_caps") is True
     )
     manifest["final_operator_additions_are_l0_only"] = True
     manifest["four_host_operator_training_claimed_as_native_execution"] = False
-    manifest["split_integrity"] = {
+    manifest["merge_integrity"] = {
         "record_id_duplicates": 0,
         "cross_split_source_group_leakage": 0,
         "cross_split_split_group_leakage": 0,
