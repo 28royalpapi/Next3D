@@ -309,8 +309,11 @@ public partial class MainWindow : Window
                     ? resultRevisionNode.GetString() ?? "" : "";
                 string observedRevision = afterRoot.TryGetProperty("model_revision_hash", out JsonElement observedRevisionNode)
                     ? observedRevisionNode.GetString() ?? "" : "";
+                bool liveSchemasPresent = hostResult.TryGetProperty("live_tool_schemas", out JsonElement freecadSchemas) &&
+                    freecadSchemas.ValueKind == JsonValueKind.Array &&
+                    freecadSchemas.GetArrayLength() == hostResult.GetProperty("operations").GetArrayLength();
                 nativeCommitted = success && transaction && operations && revisionChanged &&
-                    !string.IsNullOrWhiteSpace(resultRevision) &&
+                    liveSchemasPresent && !string.IsNullOrWhiteSpace(resultRevision) &&
                     string.Equals(resultRevision, observedRevision, StringComparison.Ordinal);
                 canonicalReceipt = new
                 {
@@ -319,6 +322,7 @@ public partial class MainWindow : Window
                     host_id = host,
                     transaction_id = transactionNode.ValueKind == JsonValueKind.String ? transactionNode.GetString() : "",
                     operations = operationsNode.ValueKind == JsonValueKind.Array ? operationsNode.Clone() : default,
+                    live_tool_schemas = liveSchemasPresent ? freecadSchemas.Clone() : default,
                     native_result = hostResult.Clone()
                 };
             }
@@ -340,9 +344,13 @@ public partial class MainWindow : Window
                     executionNode.ValueKind == JsonValueKind.Object;
                 bool inspection = hostResult.TryGetProperty("post_execution_inspection", out JsonElement inspectionNode) &&
                     inspectionNode.ValueKind == JsonValueKind.Object;
+                bool liveSchemasPresent = hostResult.TryGetProperty("live_tool_schemas", out JsonElement bimcraftSchemas) &&
+                    bimcraftSchemas.ValueKind == JsonValueKind.Array &&
+                    bimcraftSchemas.GetArrayLength() == planRoot.GetProperty("actions").GetArrayLength();
                 string observedRevision = afterRoot.TryGetProperty("model_revision_hash", out JsonElement observedRevisionNode)
                     ? observedRevisionNode.GetString() ?? "" : "";
                 nativeCommitted = expectedStatus && expectedOperation && changed && execution && inspection &&
+                    liveSchemasPresent &&
                     string.Equals(afterRevisionNode.GetString(), observedRevision, StringComparison.Ordinal);
                 canonicalReceipt = new
                 {
@@ -353,6 +361,7 @@ public partial class MainWindow : Window
                     model_revision_hash_after = afterRevisionNode.ValueKind == JsonValueKind.String ? afterRevisionNode.GetString() : "",
                     execution = executionNode.ValueKind == JsonValueKind.Object ? executionNode.Clone() : default,
                     post_execution_inspection = inspectionNode.ValueKind == JsonValueKind.Object ? inspectionNode.Clone() : default,
+                    live_tool_schemas = liveSchemasPresent ? bimcraftSchemas.Clone() : default,
                     native_result = hostResult.Clone()
                 };
             }
