@@ -1670,7 +1670,11 @@ The shared operator panel does not expose a write API for this host. Continue us
             {
                 if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
                     throw new InvalidOperationException("Every Revit floor boundary vertex must be [x,y] millimetres.");
-                NeedNumber(point, "0", -100000000, 100000000);
+                foreach (JsonElement coordinate in point.EnumerateArray())
+                    if (coordinate.ValueKind != JsonValueKind.Number ||
+                        double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble()) ||
+                        Math.Abs(coordinate.GetDouble()) > 100_000_000)
+                        throw new InvalidOperationException("Revit floor boundary contains an invalid millimetre coordinate.");
             }
         }
         else if (tool is "revit.place_door" or "revit.place_window")
