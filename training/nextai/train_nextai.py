@@ -726,10 +726,19 @@ def build_progressive_curriculum_order(
         "spaced_replay_exposures": replay_total,
         "replay_fraction_per_chunk": replay_fraction,
         "replay_chunk_size": replay_chunk_size,
-        "operator_replay_fraction_of_base_order": operator_replay_fraction,
+        "operator_replay_fraction_of_base_order": (
+            operator_replay_fraction if training_exposure_limit is None else None
+        ),
+        "operator_replay_fraction_of_training_budget": (
+            operator_replay_fraction if training_exposure_limit is not None else None
+        ),
         "operator_replay_host_weights": dict(host_weights or {}),
         "native_operator_replay": native_operator_manifest,
-        "sampler": "sequential_with_interleaved_native_operator_replay",
+        "sampler": (
+            "progressive_spread_bounded_training_window_with_native_operator_replay"
+            if training_exposure_limit is not None
+            else "progressive_full_epoch_with_interleaved_native_operator_replay"
+        ),
         "seed": seed,
         "ordered_index_sha256": order_digest.hexdigest(),
         "method": "Progressive stage blocks with deterministic spaced rehearsal of prior stages",
@@ -779,6 +788,8 @@ def validate_resume_compatibility(
         "replay_fraction_per_chunk",
         "replay_chunk_size",
         "operator_replay_fraction_of_base_order",
+        "operator_replay_fraction_of_training_budget",
+        "training_exposure_limit",
         "operator_replay_host_weights",
         "native_operator_replay",
         "seed",
@@ -923,7 +934,7 @@ def main() -> int:
     parser.add_argument("--curriculum-replay-fraction", type=float, default=0.10)
     parser.add_argument("--curriculum-replay-chunk-size", type=int, default=32)
     parser.add_argument("--operator-replay-fraction", type=float, default=0.0,
-                        help="Additional interleaved replay ratio drawn only from verified native execution traces, stratified by the audited corpus host_training_weights.")
+                        help="Fraction of the actual bounded training exposure window drawn only from verified successful native execution traces; stratified by audited host_training_weights. Full-epoch mode reports the achieved ratio.")
     parser.add_argument("--skip-gguf", action="store_true")
     parser.add_argument(
         "--skip-evaluation",
