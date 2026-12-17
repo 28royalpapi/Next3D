@@ -93,3 +93,17 @@ Training loss and generated-example counts are not operator-quality metrics. A c
 ## Current safety and honesty rule
 
 Until native operations, observations and receipts exist for a host/version, show that host as **not yet accepted**. A model may reason about a capability from reference knowledge, but must not claim it can execute it. Never claim professional engineering approval or code compliance from generated CAD/BIM geometry alone.
+
+## Autodesk competitive baseline (checked 17 December 2026)
+
+Do not position NextAI on the claim that Autodesk has no AI. Autodesk already documents AI-driven AutoCAD features, including Smart Blocks and Markup Assist, and the Autodesk Assistant is available in AutoCAD 2026 and later. Autodesk's Revit 2027 Assistant documentation describes project/model queries and task automation such as creating a door schedule. Autodesk states that Assistant capabilities vary by product and version.
+
+The initial engineering-operator acceptance cohort remains pinned to AutoCAD 2025 and Revit 2025 for reproducible compatibility tests. Add separate competitive test cohorts for AutoCAD 2026/2027 and Revit 2027 before making any claim that NextAI is more capable than Autodesk's native Assistant.
+
+Official baseline references:
+- [Autodesk: AI-driven AutoCAD features](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/What-are-the-AutoCAD-AI-driven-features.html)
+- [Autodesk: supported products for Autodesk Assistant](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Autodesk-Assistant-Supported-Products-and-How-to-Use-It.html)
+- [Autodesk: How Autodesk Assistant works](https://help.autodesk.com/cloudhelp/ENU/Assistant-User-Guide/files/assistant-topics/AA_How_It_Works.html)
+- [Autodesk: Autodesk Assistant in Revit 2027](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-68D8FE6D-C5B0-4503-AE27-02C715BAC25B.htm)
+
+The differentiator to prove is not natural-language chat alone. It is reliable, multi-step, native model creation and revision; live perception of the active workspace; exact host-tool discovery; response to actual execution feedback; robust save/reopen and rollback; broad version compatibility; and operation across Autodesk and non-Autodesk tools. Any acquisition or valuation thesis must follow demonstrated performance, customer usage and defensible integration—not substitute for them.
