@@ -464,12 +464,16 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_opening("ground-bedroom-door", "door", "bed1-g", "east", 2200, 900, 2100),
         _native_opening("ground-living-window", "window", "living-g", "west", 1200, 1500, 1200, 900),
         _native_opening("ground-kitchen-window", "window", "kitchen-g", "south", 1000, 1500, 1200, 900),
+        _native_opening("ground-bedroom-window", "window", "bed1-g", "west", 1100, 1400, 1200, 900),
+        _native_opening("ground-master-window", "window", "master-g", "north", 1200, 1500, 1200, 900),
     ]
     upper_openings = [
         _native_opening("first-master-door", "door", "master-1", "south", 1000, 900, 2100),
         _native_opening("first-bedroom-door", "door", "bed2-1", "north", 1000, 900, 2100),
         _native_opening("first-master-window", "window", "master-1", "west", 1000, 1500, 1200, 900),
         _native_opening("first-lounge-window", "window", "lounge-1", "east", 1000, 1500, 1200, 900),
+        _native_opening("first-bedroom-window", "window", "bed2-1", "west", 1200, 1400, 1200, 900),
+        _native_opening("first-study-window", "window", "study-1", "north", 800, 1200, 1200, 900),
     ]
     roof_type = ("hip", "gable", "flat")[index % 3]
     ground_schedule = [{"id": r["id"], "name": r["name"], "space_type": r["space_type"]} for r in ground_rooms]
