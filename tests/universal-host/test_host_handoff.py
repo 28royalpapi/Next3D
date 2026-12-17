@@ -110,6 +110,49 @@ class HostHandoffTests(unittest.TestCase):
             }],
         }
 
+    def test_approved_multistorey_building_preserves_per_level_hosted_openings(self):
+        spec = self.multistorey_spec()
+        for level in spec["levels"]:
+            plan = level["floor_plan"]
+            living_id = "living-" + level["level_name"].split()[0]
+            plan["openings"] = [
+                {
+                    "id": level["level_id"] + "-entry",
+                    "kind": "door",
+                    "room_id": living_id,
+                    "wall": "south",
+                    "offset_mm": 700,
+                    "width_mm": 900,
+                    "height_mm": 2100,
+                    "sill_height_mm": 0,
+                },
+                {
+                    "id": level["level_id"] + "-window",
+                    "kind": "window",
+                    "room_id": living_id,
+                    "wall": "north",
+                    "offset_mm": 500,
+                    "width_mm": 1200,
+                    "height_mm": 1200,
+                    "sill_height_mm": 900,
+                },
+            ]
+
+        queued = publish_approved_multistorey_building("freecad", spec)
+        claimed = claim_next_floor_plan(
+            "freecad", operations=("create_floor_plan", "create_multistorey_building")
+        )
+        self.assertIsNotNone(claimed)
+        envelope, processing = claimed
+        levels = envelope["building_spec"]["levels"]
+        self.assertEqual([len(item["floor_plan"]["openings"]) for item in levels], [2, 2])
+        self.assertEqual(
+            [item["floor_plan"]["openings"][0]["id"] for item in levels],
+            ["ground-entry", "first-entry"],
+        )
+        complete_floor_plan(envelope, processing, {"status": "succeeded", "level_count": 2})
+        self.assertTrue(Path(queued["path"]).is_file() is False)
+
     def test_approved_multistorey_building_claim_and_receipt(self):
         spec = self.multistorey_spec()
         queued = publish_approved_multistorey_building("freecad", spec)
