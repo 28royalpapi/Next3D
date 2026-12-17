@@ -57,7 +57,7 @@ After confirming the site and building footprint, ask whether the user wants roo
 Ask whether dimensions are scaled or schematic. A total plot area alone does not define its shape: when only plot_area_m2 is supplied, offer a clearly labelled provisional rectangular boundary, defaulting to a square unless the user supplies a width/depth aspect ratio, and require explicit approval before using that assumed shape; never present it as surveyed geometry. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and the ground-to-first finished floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Then collect level_vertical_dimensions for EVERY storey: unique level_id, floor_to_floor_height_mm, clear_ceiling_height_mm, slab_thickness_mm and ceiling_service_zone_mm. These are separate measurements: floor-to-floor is not clear floor-to-ceiling height. Validate clear height + service zone + slab does not exceed the level's floor-to-floor interval. Collect level_floor_plates for EVERY storey with x_mm/y_mm offsets, width_mm and depth_mm relative to the site/building bounding envelope. Never assume upper-floor footprint equals the ground floor. Ask the user whether the upper-floor layout should be derived-and-edited or independently designed. Each floor requires its own room schedule and grid allocations; double-height spaces must be represented as explicit upper-floor open-to-below voids, not normal rooms. Do not claim the stair connects floors until a native stair, landing and slab opening have been created and verified in the host.
 Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). For a one-storey floor plan, ask how many doors and windows are required; zero is a valid explicit answer. Preserve each requested opening in the opening schedule. If exact positions or sizes were not supplied, propose them on valid room walls, mark dimensions as proposed, and show the schedule in the approval preview. Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
-Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named zone for every requested space, up to 500 distinct spaces per floor. In custom mode, preserve the confirmed named schedule exactly, including space_type, entry marker, optional area constraints and requested adjacency metadata. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
+For one storey, create a floor_plan proposal. For more than one storey, return a building_spec with one independent level entry and one separate floor_plan for EVERY confirmed level_id, using that level's exact floor_plate, vertical dimensions, room schedule and door/window counts. Never copy the ground-floor layout unless the upper_floor_strategy explicitly requests a derived-and-edited version. Preserve every floor's room names, counts and stable level identity. In custom mode, preserve the confirmed named schedule exactly, including space_type, entry marker, optional area constraints and requested adjacency metadata. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
 Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
@@ -444,6 +444,52 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 ]
               }
             },
+            "level_room_programs": {
+              "type": "array", "minItems": 2, "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "level_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "rooms": {
+                    "type": "array", "minItems": 1, "maxItems": 500,
+                    "items": {
+                      "oneOf": [
+                        { "type": "string", "minLength": 1, "maxLength": 100 },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                            "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                            "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                            "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+                            "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                            "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+                            "max_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }
+                          },
+                          "required": ["name"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": ["level_id", "rooms"],
+                "additionalProperties": false
+              }
+            },
+            "level_opening_counts": {
+              "type": "array", "minItems": 2, "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "level_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+                  "door_count": { "type": "integer", "minimum": 0, "maximum": 120 },
+                  "window_count": { "type": "integer", "minimum": 0, "maximum": 120 }
+                },
+                "required": ["level_id", "door_count", "window_count"],
+                "additionalProperties": false
+              }
+            },
             "scale_mode": { "enum": ["scaled", "schematic"] },
             "plot_dimensions_mm": {
               "type": "object", "properties": {
@@ -790,6 +836,163 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             },
             additionalProperties = false
         };
+        var multiStoreyFloorPlanSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                schema_version = new { type = "string", @enum = new[] { "1.0.0" } },
+                units = new { type = "string", @enum = new[] { "mm" } },
+                envelope = new
+                {
+                    type = "object",
+                    properties = new { width_mm = envelopeWidthSchema, depth_mm = envelopeDepthSchema },
+                    required = new[] { "width_mm", "depth_mm" },
+                    additionalProperties = false
+                },
+                wall_height_mm = new { type = "number", minimum = 1800, maximum = 15000 },
+                wall_thickness_mm = new { type = "number", minimum = 50, maximum = 1000 },
+                grid = new { anyOf = new object[] { gridSchema, new { type = "null" } } },
+                openings = new
+                {
+                    type = "array", maxItems = 120,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            id = new { type = "string", minLength = 1, maxLength = 100 },
+                            kind = new { @enum = new[] { "door", "window" } },
+                            room_id = new { type = "string", minLength = 1, maxLength = 100 },
+                            wall = new { @enum = new[] { "north", "south", "east", "west" } },
+                            offset_mm = new { type = "number", minimum = 0 },
+                            width_mm = new { type = "number", minimum = 300, maximum = 4000 },
+                            height_mm = new { type = "number", minimum = 300, maximum = 10000 },
+                            sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
+                        },
+                        required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
+                        additionalProperties = false
+                    }
+                },
+                rooms = new { type = "array", minItems = 1, maxItems = 500, items = roomSchema }
+            },
+            required = new[] { "schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms", "openings" },
+            additionalProperties = false
+        };
+        var buildingSpecSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                schema_version = new { type = "string", @enum = new[] { "1.0.0" } },
+                units = new { type = "string", @enum = new[] { "mm" } },
+                building_name = new { type = "string", minLength = 1, maxLength = 120 },
+                plot = new
+                {
+                    type = "object",
+                    properties = new { width_mm = envelopeWidthSchema, depth_mm = envelopeDepthSchema },
+                    required = new[] { "width_mm", "depth_mm" },
+                    additionalProperties = false
+                },
+                levels = new
+                {
+                    type = "array", minItems = storeyCount, maxItems = storeyCount,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            level_id = new { type = "string", minLength = 1, maxLength = 80 },
+                            level_name = new { type = "string", minLength = 1, maxLength = 100 },
+                            floor_to_floor_height_mm = new { type = "number", minimum = 2000, maximum = 20000 },
+                            clear_ceiling_height_mm = new { type = "number", minimum = 1800, maximum = 15000 },
+                            slab_thickness_mm = new { type = "number", minimum = 0, maximum = 1500 },
+                            ceiling_service_zone_mm = new { type = "number", minimum = 0, maximum = 3000 },
+                            floor_plate = new
+                            {
+                                type = "object",
+                                properties = new
+                                {
+                                    x_mm = new { type = "number", minimum = 0 },
+                                    y_mm = new { type = "number", minimum = 0 },
+                                    width_mm = envelopeWidthSchema,
+                                    depth_mm = envelopeDepthSchema
+                                },
+                                required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
+                                additionalProperties = false
+                            },
+                            floor_plan = multiStoreyFloorPlanSchema
+                        },
+                        required = new[] { "level_id", "level_name", "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm", "floor_plate", "floor_plan" },
+                        additionalProperties = false
+                    }
+                },
+                staircases = new
+                {
+                    type = "array", minItems = storeyCount - 1, maxItems = storeyCount - 1,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            type = new { @enum = new[] { "straight", "L", "dog_leg", "half_turn", "spiral" } },
+                            source_level_id = new { type = "string", minLength = 1 },
+                            upper_level_id = new { type = "string", minLength = 1 },
+                            clear_width_mm = new { type = "number", minimum = 800, maximum = 3000 },
+                            tread_depth_mm = new { type = "number", minimum = 230, maximum = 400 },
+                            landing_depth_mm = new { type = "number", minimum = 800, maximum = 5000 },
+                            stairwell_rect = new
+                            {
+                                type = "object",
+                                properties = new
+                                {
+                                    x_mm = new { type = "number", minimum = 0 },
+                                    y_mm = new { type = "number", minimum = 0 },
+                                    width_mm = new { type = "number", minimum = 1500, maximum = 15000 },
+                                    depth_mm = new { type = "number", minimum = 1500, maximum = 20000 }
+                                },
+                                required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
+                                additionalProperties = false
+                            }
+                        },
+                        required = new[] { "type", "source_level_id", "upper_level_id", "clear_width_mm", "tread_depth_mm", "landing_depth_mm", "stairwell_rect" },
+                        additionalProperties = false
+                    }
+                },
+                voids = new
+                {
+                    type = "array", maxItems = 50,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            id = new { type = "string", minLength = 1 },
+                            source_level_id = new { type = "string", minLength = 1 },
+                            upper_level_id = new { type = "string", minLength = 1 },
+                            rect = new
+                            {
+                                type = "object",
+                                properties = new
+                                {
+                                    x_mm = new { type = "number", minimum = 0 },
+                                    y_mm = new { type = "number", minimum = 0 },
+                                    width_mm = new { type = "number", minimum = 1 },
+                                    depth_mm = new { type = "number", minimum = 1 }
+                                },
+                                required = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
+                                additionalProperties = false
+                            }
+                        },
+                        required = new[] { "id", "source_level_id", "upper_level_id", "rect" },
+                        additionalProperties = false
+                    }
+                }
+            },
+            required = new[] { "schema_version", "units", "building_name", "plot", "levels", "staircases", "voids" },
+            additionalProperties = false
+        };
         var floorPlanSchema = new
         {
             type = "object",
@@ -804,9 +1007,17 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         floorPlanObjectSchema,
                         new { type = "null" }
                     }
+                },
+                building_spec = new
+                {
+                    anyOf = new object[]
+                    {
+                        buildingSpecSchema,
+                        new { type = "null" }
+                    }
                 }
             },
-            required = new[] { "message", "brief_updates", "floor_plan" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
@@ -814,7 +1025,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             model = Model,
             messages,
             temperature = 0.1,
-            max_tokens = 2600,
+            max_tokens = storeyCount > 1 ? 8192 : 2600,
             // Keep Qwen3.5's internal reasoning channel from consuming the
             // structured-response budget and leaving message.content empty.
             reasoning_effort = "none",
@@ -900,12 +1111,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         if (TryGetStoreyCount(out int storeyCount) && storeyCount > 1)
         {
+            if (!root.TryGetProperty("building_spec", out JsonElement buildingSpec) ||
+                buildingSpec.ValueKind != JsonValueKind.Object)
+                return new AgentTurn(message + Environment.NewLine +
+                    "The multi-storey proposal did not contain a separate plan for every confirmed level. No native objects were created. Please review the per-level room schedules.",
+                    null, "");
+            ValidateBuildingSpec(buildingSpec);
+            string buildingJson = buildingSpec.GetRawText();
+            string buildingSummary = SummariseBuildingSpec(buildingSpec);
             return new AgentTurn(
-                "The current native floor-plan builder creates one storey/level per approved plan. " +
-                $"You specified {storeyCount} storeys. I will not generate only one level and call the whole building complete. " +
-                "The multi-storey workflow needs coordinated levels, stairs, vertical circulation and inter-storey checks; that capability is not yet released.",
-                null,
-                "");
+                message + Environment.NewLine +
+                "This is a coordinated multi-level plan package. Stair locations are included in the proposal, but the active host must confirm its native staircase operation in the execution receipt.",
+                buildingJson,
+                buildingSummary);
         }
 
         if (confirmedGridMode)
@@ -930,6 +1148,219 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         ValidateFloorPlan(normalisedDocument.RootElement);
         string summary = SummariseFloorPlan(normalisedDocument.RootElement);
         return new AgentTurn(message, solverOutput, summary);
+    }
+
+
+    private void ValidateBuildingSpec(JsonElement building)
+    {
+        if (building.GetProperty("schema_version").GetString() != "1.0.0" ||
+            building.GetProperty("units").GetString() != "mm")
+            throw new InvalidOperationException("The multi-storey proposal must use the supported 1.0.0 millimetre contract.");
+        if (!TryGetStoreyCount(out int expectedCount))
+            throw new InvalidOperationException("The confirmed storey count is missing.");
+        JsonElement levels = building.GetProperty("levels");
+        if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() != expectedCount)
+            throw new InvalidOperationException("The proposal does not contain exactly one independent floor plan per confirmed storey.");
+
+        JsonElement vertical = _brief["level_vertical_dimensions"];
+        JsonElement plates = _brief["level_floor_plates"];
+        JsonElement schedules = _brief["level_room_programs"];
+        JsonElement openingCounts = _brief["level_opening_counts"];
+        var verticalById = vertical.EnumerateArray().ToDictionary(
+            item => item.GetProperty("level_id").GetString()!, item => item, StringComparer.OrdinalIgnoreCase);
+        var plateById = plates.EnumerateArray().ToDictionary(
+            item => item.GetProperty("level_id").GetString()!, item => item, StringComparer.OrdinalIgnoreCase);
+        var roomScheduleById = schedules.EnumerateArray().ToDictionary(
+            item => item.GetProperty("level_id").GetString()!, item => item, StringComparer.OrdinalIgnoreCase);
+        var openingCountById = openingCounts.EnumerateArray().ToDictionary(
+            item => item.GetProperty("level_id").GetString()!, item => item, StringComparer.OrdinalIgnoreCase);
+
+        var seenLevels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = level.GetProperty("level_id").GetString() ?? "";
+            if (!seenLevels.Add(levelId) ||
+                !verticalById.TryGetValue(levelId, out JsonElement verticalInfo) ||
+                !plateById.TryGetValue(levelId, out JsonElement plateInfo) ||
+                !roomScheduleById.TryGetValue(levelId, out JsonElement roomSchedule) ||
+                !openingCountById.TryGetValue(levelId, out JsonElement openingInfo))
+                throw new InvalidOperationException("The building proposal contains an unknown, duplicate or unconfirmed level ID.");
+
+            string levelName = level.GetProperty("level_name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(levelName))
+                throw new InvalidOperationException("Every storey requires a readable level name.");
+            foreach (string key in new[] { "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm" })
+            {
+                double proposed = ReadNumber(level, key, 0, 20000);
+                double confirmed = verticalInfo.GetProperty(key).GetDouble();
+                if (Math.Abs(proposed - confirmed) > 1.0)
+                    throw new InvalidOperationException($"Storey {levelName} changed the confirmed {key}.");
+            }
+
+            JsonElement plate = level.GetProperty("floor_plate");
+            foreach (string key in new[] { "x_mm", "y_mm", "width_mm", "depth_mm" })
+            {
+                double proposed = ReadNumber(plate, key, 0, 100000);
+                double confirmed = plateInfo.GetProperty(key).GetDouble();
+                if (Math.Abs(proposed - confirmed) > 1.0)
+                    throw new InvalidOperationException($"Storey {levelName} changed its confirmed floor-plate {key}.");
+            }
+
+            JsonElement plan = level.GetProperty("floor_plan");
+            if (plan.GetProperty("schema_version").GetString() != "1.0.0" ||
+                plan.GetProperty("units").GetString() != "mm")
+                throw new InvalidOperationException($"Storey {levelName} has an unsupported floor-plan contract.");
+            JsonElement envelope = plan.GetProperty("envelope");
+            if (Math.Abs(ReadNumber(envelope, "width_mm", 1500, 100000) - plateInfo.GetProperty("width_mm").GetDouble()) > 1.0 ||
+                Math.Abs(ReadNumber(envelope, "depth_mm", 1500, 100000) - plateInfo.GetProperty("depth_mm").GetDouble()) > 1.0)
+                throw new InvalidOperationException($"Storey {levelName} plan envelope does not match its independent floor plate.");
+
+            double wallHeight = ReadNumber(plan, "wall_height_mm", 1800, 15000);
+            _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
+            JsonElement rooms = plan.GetProperty("rooms");
+            JsonElement scheduledRooms = roomSchedule.GetProperty("rooms");
+            if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() != scheduledRooms.GetArrayLength())
+                throw new InvalidOperationException($"Storey {levelName} does not contain the exact confirmed room count.");
+            var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var roomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var rectangles = new List<(string Id, string Name, double X, double Y, double W, double D)>();
+            for (int i = 0; i < rooms.GetArrayLength(); i++)
+            {
+                JsonElement room = rooms[i];
+                JsonElement scheduled = scheduledRooms[i];
+                string scheduledName = scheduled.ValueKind == JsonValueKind.String
+                    ? scheduled.GetString() ?? ""
+                    : scheduled.GetProperty("name").GetString() ?? "";
+                string id = room.GetProperty("id").GetString() ?? "";
+                string name = room.GetProperty("name").GetString() ?? "";
+                if (!string.Equals(name.Trim(), scheduledName.Trim(), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Storey {levelName} changed room '{scheduledName}' to '{name}'.");
+                if (string.IsNullOrWhiteSpace(id) || !roomIds.Add(id) ||
+                    string.IsNullOrWhiteSpace(name) || !roomNames.Add(name))
+                    throw new InvalidOperationException($"Storey {levelName} has a duplicate or empty room ID/name.");
+                JsonElement rect = room.GetProperty("rect");
+                double x = ReadNumber(rect, "x_mm", 0, 100000);
+                double y = ReadNumber(rect, "y_mm", 0, 100000);
+                double w = ReadNumber(rect, "width_mm", 900, 100000);
+                double d = ReadNumber(rect, "depth_mm", 900, 100000);
+                if (x + w > plateInfo.GetProperty("width_mm").GetDouble() + 1e-6 ||
+                    y + d > plateInfo.GetProperty("depth_mm").GetDouble() + 1e-6)
+                    throw new InvalidOperationException($"Room '{name}' on {levelName} lies outside its floor plate.");
+                foreach (var previous in rectangles)
+                {
+                    double overlapX = Math.Min(x + w, previous.X + previous.W) - Math.Max(x, previous.X);
+                    double overlapY = Math.Min(y + d, previous.Y + previous.D) - Math.Max(y, previous.Y);
+                    if (overlapX > 1e-6 && overlapY > 1e-6)
+                        throw new InvalidOperationException($"Rooms '{name}' and '{previous.Name}' overlap on {levelName}.");
+                }
+                rectangles.Add((id, name, x, y, w, d));
+            }
+
+            JsonElement openings = plan.GetProperty("openings");
+            int actualDoors = 0, actualWindows = 0;
+            var openingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var openingIntervals = new List<(string RoomId, string Wall, double Start, double End)>();
+            foreach (JsonElement opening in openings.EnumerateArray())
+            {
+                string id = opening.GetProperty("id").GetString() ?? "";
+                string kind = opening.GetProperty("kind").GetString() ?? "";
+                string roomId = opening.GetProperty("room_id").GetString() ?? "";
+                string wall = opening.GetProperty("wall").GetString() ?? "";
+                if (string.IsNullOrWhiteSpace(id) || !openingIds.Add(id))
+                    throw new InvalidOperationException($"Storey {levelName} has a duplicate or empty opening ID.");
+                if (kind == "door") actualDoors++;
+                else if (kind == "window") actualWindows++;
+                else throw new InvalidOperationException($"Opening '{id}' must be a door or window.");
+                var sourceRoom = rectangles.FirstOrDefault(item => item.Id.Equals(roomId, StringComparison.OrdinalIgnoreCase));
+                if (sourceRoom.Id == null)
+                    throw new InvalidOperationException($"Opening '{id}' references an unknown room on {levelName}.");
+                if (wall is not ("north" or "south" or "east" or "west"))
+                    throw new InvalidOperationException($"Opening '{id}' has an invalid wall side.");
+                double wallLength = wall is "north" or "south" ? sourceRoom.W : sourceRoom.D;
+                double offset = ReadNumber(opening, "offset_mm", 0, wallLength);
+                double width = ReadNumber(opening, "width_mm", 300, 4000);
+                double height = ReadNumber(opening, "height_mm", 300, wallHeight);
+                double sill = ReadNumber(opening, "sill_height_mm", 0, wallHeight);
+                if (offset + width > wallLength + 1e-6 || sill + height > wallHeight + 1e-6 ||
+                    (kind == "door" && sill > 1e-6))
+                    throw new InvalidOperationException($"Opening '{id}' does not fit its selected wall on {levelName}.");
+                foreach (var previous in openingIntervals)
+                    if (previous.RoomId.Equals(roomId, StringComparison.OrdinalIgnoreCase) && previous.Wall == wall &&
+                        Math.Min(previous.End, offset + width) - Math.Max(previous.Start, offset) > 1e-6)
+                        throw new InvalidOperationException($"Openings '{id}' overlap on the same room wall on {levelName}.");
+                openingIntervals.Add((roomId, wall, offset, offset + width));
+            }
+            if (actualDoors != openingInfo.GetProperty("door_count").GetInt32() ||
+                actualWindows != openingInfo.GetProperty("window_count").GetInt32())
+                throw new InvalidOperationException($"Storey {levelName} does not meet its confirmed door/window counts.");
+        }
+
+        JsonElement stairs = building.GetProperty("staircases");
+        if (stairs.ValueKind != JsonValueKind.Array || stairs.GetArrayLength() != expectedCount - 1)
+            throw new InvalidOperationException("A multi-storey building requires one staircase transition between each adjacent pair of floors.");
+        for (int i = 0; i < stairs.GetArrayLength(); i++)
+        {
+            JsonElement stair = stairs[i];
+            string source = stair.GetProperty("source_level_id").GetString() ?? "";
+            string upper = stair.GetProperty("upper_level_id").GetString() ?? "";
+            if (!source.Equals(levels[i].GetProperty("level_id").GetString(), StringComparison.OrdinalIgnoreCase) ||
+                !upper.Equals(levels[i + 1].GetProperty("level_id").GetString(), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staircase transitions must connect adjacent levels in building order.");
+            double width = ReadNumber(stair, "clear_width_mm", 800, 3000);
+            _ = ReadNumber(stair, "tread_depth_mm", 230, 400);
+            _ = ReadNumber(stair, "landing_depth_mm", 800, 5000);
+            JsonElement rect = stair.GetProperty("stairwell_rect");
+            double x = ReadNumber(rect, "x_mm", 0, 100000);
+            double y = ReadNumber(rect, "y_mm", 0, 100000);
+            double w = ReadNumber(rect, "width_mm", width * 2, 15000);
+            double d = ReadNumber(rect, "depth_mm", 1500, 20000);
+            foreach (JsonElement adjacentLevel in new[] { levels[i], levels[i + 1] })
+            {
+                JsonElement plate = adjacentLevel.GetProperty("floor_plate");
+                double px = plate.GetProperty("x_mm").GetDouble();
+                double py = plate.GetProperty("y_mm").GetDouble();
+                double pw = plate.GetProperty("width_mm").GetDouble();
+                double pd = plate.GetProperty("depth_mm").GetDouble();
+                if (x < px - 1e-6 || y < py - 1e-6 ||
+                    x + w > px + pw + 1e-6 || y + d > py + pd + 1e-6)
+                    throw new InvalidOperationException("The staircase well must fit within both adjacent floor plates.");
+            }
+        }
+        if (building.TryGetProperty("voids", out JsonElement voids) && voids.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement voidItem in voids.EnumerateArray())
+            {
+                string source = voidItem.GetProperty("source_level_id").GetString() ?? "";
+                string upper = voidItem.GetProperty("upper_level_id").GetString() ?? "";
+                if (!seenLevels.Contains(source) || !seenLevels.Contains(upper) || source.Equals(upper, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("A void must span two distinct confirmed storeys.");
+                JsonElement rect = voidItem.GetProperty("rect");
+                _ = ReadNumber(rect, "x_mm", 0, 100000);
+                _ = ReadNumber(rect, "y_mm", 0, 100000);
+                _ = ReadNumber(rect, "width_mm", 1, 100000);
+                _ = ReadNumber(rect, "depth_mm", 1, 100000);
+            }
+        }
+    }
+
+    private string SummariseBuildingSpec(JsonElement building)
+    {
+        var details = new List<string>();
+        foreach (JsonElement level in building.GetProperty("levels").EnumerateArray())
+        {
+            string name = level.GetProperty("level_name").GetString() ?? "Storey";
+            JsonElement plan = level.GetProperty("floor_plan");
+            int rooms = plan.GetProperty("rooms").GetArrayLength();
+            int doors = plan.GetProperty("openings").EnumerateArray()
+                .Count(item => item.GetProperty("kind").GetString() == "door");
+            int windows = plan.GetProperty("openings").EnumerateArray()
+                .Count(item => item.GetProperty("kind").GetString() == "window");
+            details.Add($"{name}: {rooms} rooms, {doors} doors, {windows} windows");
+        }
+        return $"Multi-storey plan: {details.Count} independent levels. " +
+               string.Join("; ", details) +
+               $". {building.GetProperty("staircases").GetArrayLength()} staircase transitions specified. " +
+               "Each floor has its own room arrangement and floor-plate offset.";
     }
 
     private bool HasValidGridDefinition()
@@ -1608,7 +2039,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "residential_unit_count", "residential_unit_mix",
         "commercial_office_count", "commercial_office_size_mode",
         "commercial_office_sizes_m2", "additional_spaces", "door_count", "window_count", "opening_schedule",
-        "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
+        "room_program", "level_room_programs", "level_opening_counts",
+        "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
         "vertical_circulation", "floor_to_floor_height_mm", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
         "floor_layout_mode", "grid_definition", "grid_room_allocations",
@@ -1711,6 +2143,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string layoutMode = GetText("floor_layout_mode").Trim().ToLowerInvariant();
         if (layoutMode.Length == 0)
             return "How would you like to define room positions: room-by-room dimensions, or by allocating rooms between site/building grid lines (for example X axes A–B and Y axes 1–3)?";
+        if (storeyCount > 1 && layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation")
+            return "For this multi-storey Autodesk workflow, use room_by_room for now so each floor can have its own independent room schedule and opening positions. The single-floor grid allocator must not be reused as if every floor had the same layout.";
+
         if (layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation")
         {
             if (!HasValidGridDefinition())
@@ -1769,6 +2204,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         if (storeyCount > 1 && !HasText("upper_floor_strategy"))
             return "Should the upper floor be derived from the approved ground floor and edited, use a new arrangement in the same footprint, or create an independently designed upper floor with its own room schedule and possibly a different/set-back footprint?";
+        if (storeyCount > 1 && !HasValidLevelRoomPrograms(storeyCount))
+            return "Give a separate room schedule for every level, using the exact level_id values already supplied. List the rooms on Ground Floor, First Floor and every upper floor independently; the upper floor may have fewer rooms, different uses and different areas.";
+        if (storeyCount > 1 && !HasValidLevelOpeningCounts(storeyCount))
+            return "For every level, state its own door count and window count. Do not give one total for the whole building; include each floor's level_id, door_count and window_count.";
+        if (storeyCount == 1 && (!TryGetBriefInt("door_count", out int oneFloorDoors) || oneFloorDoors < 0 || oneFloorDoors > 120))
+            return "How many doors should this floor plan contain? Give the total number, including entrance and internal doors.";
+        if (storeyCount == 1 && (!TryGetBriefInt("window_count", out int oneFloorWindows) || oneFloorWindows < 0 || oneFloorWindows > 120))
+            return "How many windows should this floor plan contain? Give the total number; I will propose wall positions and dimensions for approval unless you provide them.";
 
         if (!HasText("roof_type"))
             return "What roof form do you want: flat, gable, hip, shed, mansard or another type?";
@@ -2020,6 +2463,73 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 return false;
         }
         return true;
+    }
+
+
+    private bool HasValidLevelRoomPrograms(int expectedLevels)
+    {
+        if (!_brief.TryGetValue("level_room_programs", out JsonElement schedules) ||
+            schedules.ValueKind != JsonValueKind.Array || schedules.GetArrayLength() != expectedLevels ||
+            !_brief.TryGetValue("level_vertical_dimensions", out JsonElement levels) ||
+            levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() != expectedLevels)
+            return false;
+        var requiredIds = new HashSet<string>(
+            levels.EnumerateArray().Select(level =>
+                level.TryGetProperty("level_id", out JsonElement id) ? id.GetString() ?? "" : ""),
+            StringComparer.OrdinalIgnoreCase);
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement schedule in schedules.EnumerateArray())
+        {
+            if (!schedule.TryGetProperty("level_id", out JsonElement idNode) ||
+                idNode.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(idNode.GetString()) ||
+                !requiredIds.Contains(idNode.GetString()!) ||
+                !seenIds.Add(idNode.GetString()!) ||
+                !schedule.TryGetProperty("rooms", out JsonElement rooms) ||
+                rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 500)
+                return false;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonElement room in rooms.EnumerateArray())
+            {
+                string name = room.ValueKind == JsonValueKind.String
+                    ? room.GetString() ?? ""
+                    : room.ValueKind == JsonValueKind.Object &&
+                      room.TryGetProperty("name", out JsonElement nameNode) &&
+                      nameNode.ValueKind == JsonValueKind.String
+                        ? nameNode.GetString() ?? ""
+                        : "";
+                if (string.IsNullOrWhiteSpace(name) || !names.Add(name.Trim()))
+                    return false;
+            }
+        }
+        return seenIds.SetEquals(requiredIds);
+    }
+
+    private bool HasValidLevelOpeningCounts(int expectedLevels)
+    {
+        if (!_brief.TryGetValue("level_opening_counts", out JsonElement counts) ||
+            counts.ValueKind != JsonValueKind.Array || counts.GetArrayLength() != expectedLevels ||
+            !_brief.TryGetValue("level_vertical_dimensions", out JsonElement levels) ||
+            levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() != expectedLevels)
+            return false;
+        var requiredIds = new HashSet<string>(
+            levels.EnumerateArray().Select(level =>
+                level.TryGetProperty("level_id", out JsonElement id) ? id.GetString() ?? "" : ""),
+            StringComparer.OrdinalIgnoreCase);
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement item in counts.EnumerateArray())
+        {
+            if (!item.TryGetProperty("level_id", out JsonElement idNode) ||
+                idNode.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(idNode.GetString()) ||
+                !requiredIds.Contains(idNode.GetString()!) ||
+                !seenIds.Add(idNode.GetString()!) ||
+                !TryReadInt(item, "door_count", out int doors) ||
+                !TryReadInt(item, "window_count", out int windows) ||
+                doors < 0 || doors > 120 || windows < 0 || windows > 120)
+                return false;
+        }
+        return seenIds.SetEquals(requiredIds);
     }
 
     private bool HasVerticalCirculationAnswer()
@@ -2319,7 +2829,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return;
 
         using JsonDocument document = JsonDocument.Parse(json);
-        JsonElement plan = document.RootElement;
+        JsonElement root = document.RootElement;
+        JsonElement plan = root;
+        bool isMultiStorey = root.TryGetProperty("levels", out JsonElement levels) &&
+            levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 0;
+        if (isMultiStorey)
+            plan = levels[0].GetProperty("floor_plan");
         JsonElement envelope = plan.GetProperty("envelope");
         double buildingWidth = envelope.GetProperty("width_mm").GetDouble();
         double buildingDepth = envelope.GetProperty("depth_mm").GetDouble();
@@ -2337,7 +2852,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         var heading = new TextBlock
         {
-            Text = $"SCHEMATIC PREVIEW   •   {buildingWidth:0} × {buildingDepth:0} mm   •   PROPOSED",
+            Text = isMultiStorey
+                ? $"GROUND FLOOR PREVIEW   •   {levels.GetArrayLength()} STOREYS   •   {buildingWidth:0} × {buildingDepth:0} mm"
+                : $"SCHEMATIC PREVIEW   •   {buildingWidth:0} × {buildingDepth:0} mm   •   PROPOSED",
             FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = Brushes.DimGray
