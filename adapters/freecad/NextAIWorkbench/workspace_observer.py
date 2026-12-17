@@ -186,26 +186,47 @@ class FreeCADWorkspaceObserver:
         }
 
     def publish_if_changed(self, force: bool = False):
-        if self.publisher is None or (not self._dirty and not force):
+        # The observer remains active even if the local broker starts after FreeCAD.
+        # Registration retries are bounded and run on FreeCAD's GUI timer thread.
+        if not self._dirty and not force:
             return
         now = time.monotonic()
         if now - self._last_attempt < 0.5:
             return
         self._last_attempt = now
         try:
+            if self.publisher is None:
+                if now < self._next_registration_attempt:
+                    return
+                try:
+                    register_with_broker()
+                    self.publisher = WorkspacePublisher(self._host_id)
+                    self._registration_backoff = 3.0
+                    self._next_registration_attempt = 0.0
+                except Exception:
+                    self._next_registration_attempt = now + self._registration_backoff
+                    self._registration_backoff = min(self._registration_backoff * 2.0, 30.0)
+                    raise
+
             receipt = self.publisher.publish(self.snapshot())
             self._dirty = False
             if receipt.get("status") == "changed":
                 self.App.Console.PrintMessage(
-                    "NextAI live workspace observed: sequence %s; %s\n"
+                    "NextAI live workspace observed: sequence %s; %s\\n"
                     % (receipt.get("sequence"), ", ".join(
                         item.get("kind", "change") for item in receipt.get("changes", [])
                     ))
                 )
         except Exception as exc:
             self._dirty = True
+            # A broker restart clears its in-memory host session. Re-register
+            # and republish on a later bounded retry instead of becoming stuck.
+            if self.publisher is not None:
+                self.publisher = None
+                self._next_registration_attempt = now + self._registration_backoff
+                self._registration_backoff = min(self._registration_backoff * 2.0, 30.0)
             if now - self._last_warning > 30:
                 self.App.Console.PrintWarning(
-                    "NextAI live observation is waiting for the local broker: %s\n" % exc
+                    "NextAI live observation is waiting for the local broker: %s\\n" % exc
                 )
                 self._last_warning = now
