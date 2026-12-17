@@ -288,6 +288,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _captureTrainingEvidence = new CheckBox
         {
             IsChecked = false,
+            Visibility = _hostId is "autocad" or "revit" ? Visibility.Visible : Visibility.Collapsed,
             Margin = new Thickness(1, 5, 1, 2),
             VerticalContentAlignment = VerticalAlignment.Center,
             ToolTip = "Optional and off by default. Saves the approved task, live workspace snapshot and native result on this computer only. Nothing is uploaded.",
@@ -3899,7 +3900,7 @@ The shared operator panel does not expose a write API for this host. Continue us
             SetBusy(true);
             if (captureEvidence)
             {
-                NativeOperatorTraceRecorder.ArmForNextApprovedExecution();
+                NativeOperatorTraceRecorder.ArmForNextApprovedExecution(_hostId);
                 ReportProgress("Opt-in native trace capture armed for this approved operation. The trace stays on this computer; nothing is uploaded.");
             }
             ReportProgress("Approved. Dispatching typed native operations to " + _hostId + "…");
