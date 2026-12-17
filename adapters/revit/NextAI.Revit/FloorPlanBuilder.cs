@@ -348,6 +348,54 @@ public static class FloorPlanBuilder
             }
             foreach (var plan in plans)
                 receipts.Add(Build(uiapp, plan.Spec, userApproved: true));
+
+            var stairReceipts = new List<Dictionary<string, object>>();
+            JsonElement staircases = root.GetProperty("staircases");
+            using (Transaction stairTransaction = new(doc, "NextAI: create native stair plan details"))
+            {
+                stairTransaction.Start();
+                try
+                {
+                    foreach (JsonElement stair in staircases.EnumerateArray())
+                    {
+                        string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
+                        string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
+                        JsonElement sourceLevelData = levels.EnumerateArray().First(item =>
+                            string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
+                        JsonElement upperLevelData = levels.EnumerateArray().First(item =>
+                            string.Equals(item.GetProperty("level_id").GetString(), upperId, StringComparison.OrdinalIgnoreCase));
+                        double riseMm = sourceLevelData.GetProperty("floor_to_floor_height_mm").GetDouble();
+                        var idsByLevel = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                        foreach (bool upper in new[] { false, true })
+                        {
+                            string levelName = upper
+                                ? upperLevelData.GetProperty("level_name").GetString() ?? ""
+                                : sourceLevelData.GetProperty("level_name").GetString() ?? "";
+                            Level level = ResolveLevel(doc, levelName);
+                            ViewPlan view = ResolvePlanView(doc, level);
+                            List<string> ids = CreateStairPlanDetails(doc, view, level, stair, riseMm, upper);
+                            idsByLevel[level.Name] = ids;
+                        }
+                        stairReceipts.Add(new Dictionary<string, object>
+                        {
+                            ["source_level_id"] = sourceId,
+                            ["upper_level_id"] = upperId,
+                            ["type"] = stair.GetProperty("type").GetString() ?? "",
+                            ["detail_element_ids_by_level"] = idsByLevel,
+                            ["detail_element_count"] = idsByLevel.Values.Sum(items => items.Count),
+                            ["representation"] = "native_revit_2d_detail_curves_on_both_connected_floor_plans",
+                            ["three_dimensional_stair_element"] = false
+                        });
+                    }
+                    doc.Regenerate();
+                    stairTransaction.Commit();
+                }
+                catch
+                {
+                    stairTransaction.RollBack();
+                    throw;
+                }
+            }
             group.Assimilate();
         }
         catch
@@ -365,7 +413,11 @@ public static class FloorPlanBuilder
             ["wall_count"] = receipts.Sum(receipt => ((List<string>)receipt["wall_element_ids"]).Count),
             ["room_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["room_count"])),
             ["opening_count"] = receipts.Sum(receipt => ((List<string>)receipt["opening_element_ids"]).Count),
-            ["layout"] = "native Revit walls, bounded rooms, hosted door/window family instances and distinct floor-plate offsets on independent project levels with one plan view per level",
+            ["staircase_count"] = stairReceipts.Count,
+            ["stair_detail_element_count"] = stairReceipts.Sum(item => Convert.ToInt32(item["detail_element_count"])),
+            ["staircases"] = stairReceipts,
+            ["stair_status"] = "native_2d_plan_detail_only_not_a_3d_revit_stair_element",
+            ["layout"] = "native Revit levels, walls, bounded rooms, hosted door/window family instances, distinct floor-plate offsets and coordinated 2D stair plan details",
             ["save_reopen"] = "not_performed"
         };
     }
@@ -468,6 +520,139 @@ public static class FloorPlanBuilder
         if (Math.Abs(duplicate.Width - requestedWidth) > ToInternal(1.0))
             throw new InvalidOperationException("Revit could not produce the requested wall thickness within 1 mm.");
         return duplicate;
+    }
+
+
+    private static List<string> CreateStairPlanDetails(
+        Document doc, ViewPlan view, Level level, JsonElement stair, double floorToFloorMm, bool upper)
+    {
+        string type = stair.GetProperty("type").GetString() ?? "";
+        if (type is not ("straight" or "dog_leg" or "half_turn"))
+            throw new InvalidOperationException(
+                $"Revit currently creates native 2D plan details only for straight, dog_leg and half_turn stairs; '{type}' is not supported.");
+        JsonElement rect = stair.GetProperty("stairwell_rect");
+        double x = rect.GetProperty("x_mm").GetDouble();
+        double y = rect.GetProperty("y_mm").GetDouble();
+        double width = rect.GetProperty("width_mm").GetDouble();
+        double depth = rect.GetProperty("depth_mm").GetDouble();
+        double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
+        double treadDepth = stair.GetProperty("tread_depth_mm").GetDouble();
+        double landingDepth = stair.GetProperty("landing_depth_mm").GetDouble();
+        if (floorToFloorMm < 2000 || floorToFloorMm > 20000 ||
+            clearWidth < 800 || clearWidth > 3000 ||
+            treadDepth < 230 || treadDepth > 400 ||
+            landingDepth < 800 || landingDepth > 5000)
+            throw new InvalidOperationException("The Revit staircase has invalid rise, width, tread or landing dimensions.");
+
+        int risers = (int)Math.Ceiling(floorToFloorMm / 175.0);
+        double riserHeight = floorToFloorMm / risers;
+        if (riserHeight < 150 || riserHeight > 190)
+            throw new InvalidOperationException(
+                $"The requested floor-to-floor rise gives a {riserHeight:0.0} mm stair riser, outside the current 150–190 mm plan-design range.");
+        int risersPerFlight = type == "straight" ? risers : (int)Math.Ceiling(risers / 2.0);
+        int treadsPerFlight = Math.Max(1, risersPerFlight - 1);
+        double run = treadsPerFlight * treadDepth;
+
+        bool runAlongX = width >= depth;
+        double runAvailable = runAlongX ? width : depth;
+        double crossAvailable = runAlongX ? depth : width;
+        double requiredCross = type == "straight" ? clearWidth : (2 * clearWidth + 100.0);
+        if (run + landingDepth > runAvailable + 1e-6 || requiredCross > crossAvailable + 1e-6)
+            throw new InvalidOperationException(
+                $"The stairwell rectangle is too small for {type}: required run+landing {run + landingDepth:0} mm and cross width {requiredCross:0} mm, supplied {runAvailable:0} × {crossAvailable:0} mm.");
+
+        double z = level.Elevation;
+        var ids = new List<string>();
+        void AddLine(double x1, double y1, double x2, double y2, string role)
+        {
+            XYZ a = new(ToInternal(x1), ToInternal(y1), z);
+            XYZ b = new(ToInternal(x2), ToInternal(y2), z);
+            DetailCurve curve = doc.Create.NewDetailCurve(view, Line.CreateBound(a, b));
+            Parameter comments = curve.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS);
+            if (comments != null && !comments.IsReadOnly)
+                comments.Set($"NextAI stair detail | {type} | {(upper ? "upper" : "lower")} | {role}");
+            ids.Add(curve.Id.ToString());
+        }
+
+        double runStartX = x, runStartY = y;
+        double alongX = runAlongX ? 1.0 : 0.0;
+        double alongY = runAlongX ? 0.0 : 1.0;
+        double crossX = runAlongX ? 0.0 : 1.0;
+        double crossY = runAlongX ? 1.0 : 0.0;
+        double totalCross = type == "straight" ? clearWidth : 2 * clearWidth + 100.0;
+        double runEnd = run;
+        double stairWidthEnd = totalCross;
+
+        // Native outline and the landing edge.
+        AddLine(x, y, x + width, y, "well_boundary");
+        AddLine(x + width, y, x + width, y + depth, "well_boundary");
+        AddLine(x + width, y + depth, x, y + depth, "well_boundary");
+        AddLine(x, y + depth, x, y, "well_boundary");
+
+        void Point(double along, double cross, out double px, out double py)
+        {
+            px = runStartX + alongX * along + crossX * cross;
+            py = runStartY + alongY * along + crossY * cross;
+        }
+        void AddFlight(double crossOffset, bool reverse, string flightName)
+        {
+            for (int i = 1; i <= treadsPerFlight; i++)
+            {
+                double station = i * treadDepth;
+                Point(station, crossOffset, out double ax, out double ay);
+                Point(station, crossOffset + clearWidth, out double bx, out double by);
+                AddLine(ax, ay, bx, by, flightName + "_tread");
+            }
+            Point(0, crossOffset, out double fx1, out double fy1);
+            Point(run, crossOffset, out double fx2, out double fy2);
+            Point(0, crossOffset + clearWidth, out double sx1, out double sy1);
+            Point(run, crossOffset + clearWidth, out double sx2, out double sy2);
+            AddLine(fx1, fy1, fx2, fy2, flightName + "_edge");
+            AddLine(sx1, sy1, sx2, sy2, flightName + "_edge");
+            // Direction marker: a short centreline and two arrowhead strokes.
+            Point(reverse ? run * 0.75 : run * 0.25, crossOffset + clearWidth / 2.0, out double cx, out double cy);
+            double direction = reverse ? -1.0 : 1.0;
+            Point(reverse ? run * 0.75 - 180 : run * 0.25 + 180, crossOffset + clearWidth / 2.0, out double tx, out double ty);
+            AddLine(cx, cy, tx, ty, flightName + "_direction");
+            Point((reverse ? run * 0.75 - 180 : run * 0.25 + 180) - direction * 70,
+                crossOffset + clearWidth / 2.0 - 70, out double hx1, out double hy1);
+            Point((reverse ? run * 0.75 - 180 : run * 0.25 + 180) - direction * 70,
+                crossOffset + clearWidth / 2.0 + 70, out double hx2, out double hy2);
+            AddLine(tx, ty, hx1, hy1, flightName + "_arrowhead");
+            AddLine(tx, ty, hx2, hy2, flightName + "_arrowhead");
+        }
+
+        AddFlight(0, upper, "flight_1");
+        if (type != "straight")
+        {
+            AddLine(
+                runAlongX ? x : x,
+                runAlongX ? y + clearWidth : y + clearWidth,
+                runAlongX ? x + run : x + clearWidth,
+                runAlongX ? y + clearWidth : y + run,
+                "dog_leg_newel_or_flight_separator");
+            AddFlight(clearWidth + 100.0, !upper, "flight_2");
+            // The landing spans both parallel flights at the turnaround end.
+            Point(run, 0, out double lx1, out double ly1);
+            Point(run + landingDepth, 0, out double lx2, out double ly2);
+            Point(run + landingDepth, totalCross, out double lx3, out double ly3);
+            Point(run, totalCross, out double lx4, out double ly4);
+            AddLine(lx1, ly1, lx2, ly2, "landing");
+            AddLine(lx2, ly2, lx3, ly3, "landing");
+            AddLine(lx3, ly3, lx4, ly4, "landing");
+            AddLine(lx4, ly4, lx1, ly1, "landing");
+        }
+        else
+        {
+            Point(run, 0, out double lx1, out double ly1);
+            Point(run + landingDepth, 0, out double lx2, out double ly2);
+            Point(run + landingDepth, clearWidth, out double lx3, out double ly3);
+            Point(run, clearWidth, out double lx4, out double ly4);
+            AddLine(lx1, ly1, lx2, ly2, "landing");
+            AddLine(lx2, ly2, lx3, ly3, "landing");
+            AddLine(lx3, ly3, lx4, ly4, "landing");
+        }
+        return ids;
     }
 
     private static Wall FindOpeningHost(
