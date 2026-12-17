@@ -281,6 +281,42 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         })
 
 
+    roof = spec.get("roof")
+    cleaned_roof = None
+    if roof is not None:
+        if not isinstance(roof, Mapping):
+            raise FloorPlanError("roof must be an object when supplied.")
+        roof_type = str(roof.get("type", "")).strip().casefold()
+        if roof_type not in {"flat", "gable", "hip", "shed", "mansard"}:
+            raise FloorPlanError("roof.type must be flat, gable, hip, shed or mansard.")
+        defaults = {"flat": 0.0, "gable": 30.0, "hip": 30.0, "shed": 30.0, "mansard": 30.0}
+        try:
+            pitch = float(roof.get("pitch_degrees", defaults[roof_type]))
+            thickness = float(roof.get("thickness_mm", 150.0))
+            overhang = float(roof.get("overhang_mm", 300.0))
+        except (TypeError, ValueError) as exc:
+            raise FloorPlanError("Roof pitch, thickness and overhang must be numeric.") from exc
+        if not all(math.isfinite(value) for value in (pitch, thickness, overhang)):
+            raise FloorPlanError("Roof pitch, thickness and overhang must be finite.")
+        if (roof_type == "flat" and not 0 <= pitch <= 10) or (
+            roof_type != "flat" and not 1 <= pitch <= 60
+        ):
+            raise FloorPlanError("Flat roofs accept 0–10 degrees; pitched roofs accept 1–60 degrees.")
+        if not 50 <= thickness <= 500:
+            raise FloorPlanError("Roof thickness must be between 50 and 500 mm.")
+        if not 0 <= overhang <= 1500:
+            raise FloorPlanError("Roof overhang must be between 0 and 1,500 mm.")
+        ridge_direction = str(roof.get("ridge_direction", "x")).strip().casefold()
+        if ridge_direction not in {"x", "y"}:
+            raise FloorPlanError("roof.ridge_direction must be x or y.")
+        cleaned_roof = {
+            "type": roof_type,
+            "pitch_degrees": pitch,
+            "thickness_mm": thickness,
+            "overhang_mm": overhang,
+            "ridge_direction": ridge_direction,
+        }
+
     return {
         "schema_version": SCHEMA_VERSION,
         "units": "mm",
@@ -297,6 +333,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         }} if grid is not None else {}),
         "openings": cleaned_openings,
         "design_status": str(spec.get("design_status", "proposed")),
+        **({"roof": cleaned_roof} if cleaned_roof is not None else {}),
     }
 
 
