@@ -133,6 +133,14 @@ internal static class RevitWorkspaceObserver
                     width_internal_feet = type.Width,
                     kind = type.Kind.ToString()
                 }).ToArray(),
+            floor_types = new FilteredElementCollector(doc).OfClass(typeof(FloorType)).Cast<FloorType>()
+                .Take(200)
+                .Select(type => new
+                {
+                    unique_id = type.UniqueId,
+                    name = type.Name,
+                    is_foundation_slab = type.IsFoundationSlab
+                }).ToArray(),
             family_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&
                     (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ||
