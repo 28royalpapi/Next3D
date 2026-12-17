@@ -143,6 +143,14 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("categoryKind", designer)
         self.assertNotIn('category.IndexOf(door ? "door" : "window"', designer)
 
+    def test_no_legacy_host_code_uses_double_is_finite(self):
+        for path in (
+            ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs",
+            ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs",
+            ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs",
+        ):
+            self.assertNotIn("double.IsFinite", path.read_text(encoding="utf-8"))
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

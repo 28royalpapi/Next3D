@@ -1505,7 +1505,8 @@ The shared operator panel does not expose a write API for this host. Continue us
                 if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 3)
                     throw new InvalidOperationException("Every AutoCAD polyline vertex must contain x, y and z.");
                 foreach (JsonElement coordinate in point.EnumerateArray())
-                    if (coordinate.ValueKind != JsonValueKind.Number || !double.IsFinite(coordinate.GetDouble()))
+                    if (coordinate.ValueKind != JsonValueKind.Number ||
+                        double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble()))
                         throw new InvalidOperationException("AutoCAD polyline contains a non-finite coordinate.");
             }
             NeedString(args, "layer");
