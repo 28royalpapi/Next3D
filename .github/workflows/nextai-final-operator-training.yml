@@ -54,16 +54,36 @@ jobs:
           unzip -q "$ARCHIVE" 'operator_evidence_manifest.json' -d "$WORK/manifest"
           cp "$WORK/manifest/operator_evidence_manifest.json" "$WORK/"
           python - "$WORK/operator_evidence_manifest.json" "$FILES" <<'PY'
-          import json, re, sys
+          import json, math, re, sys
           from pathlib import PurePosixPath
 
           manifest_path, listing_path = sys.argv[1:3]
           manifest = json.load(open(manifest_path, encoding="utf-8"))
           listing = open(listing_path, encoding="utf-8").read()
+          profile = json.load(open(
+              "training/nextai/final-operator-training/operator_training_profile.json",
+              encoding="utf-8",
+          ))
           hosts = ("autocad", "revit", "freecad", "bimcraft")
-          target = {"autocad": 0.40, "revit": 0.40, "freecad": 0.10, "bimcraft": 0.10}
-          minimum = {"autocad": 500, "revit": 500, "freecad": 250, "bimcraft": 250}
-          save_minimum = {"autocad": 100, "revit": 100, "freecad": 50, "bimcraft": 50}
+          target = profile["host_training_weights"]
+          exposure_budget = (
+              int(profile["max_optimizer_steps"])
+              * int(profile["per_device_batch_size"])
+              * int(profile["gradient_accumulation_steps"])
+          )
+          operator_exposures = int(round(
+              exposure_budget * float(profile["operator_replay_fraction_of_training_exposures"])
+          ))
+          max_replays = int(profile["max_replays_per_distinct_native_trace"])
+          minimum = {
+              host: int(math.ceil(operator_exposures * float(target[host]) / max_replays))
+              for host in hosts
+          }
+          save_fraction = float(profile["minimum_save_reopen_fraction_of_native_traces"])
+          save_minimum = {
+              host: int(math.ceil(minimum[host] * save_fraction))
+              for host in hosts
+          }
           fields = (
               "workspace_observations_by_host",
               "tool_use_episodes_by_host",
@@ -71,8 +91,9 @@ jobs:
               "save_reopen_receipts_by_host",
           )
           errors = []
-          if manifest.get("host_training_weights") != target:
-              errors.append("host_training_weights must equal 40/40/10/10")
+          manifest_weights = manifest.get("host_training_weights") or {}
+          if any(abs(float(manifest_weights.get(host, 0.0)) - float(target[host])) > 1e-8 for host in hosts):
+              errors.append("host_training_weights must equal the committed 45/40/7.5/7.5 operator profile")
           versions = manifest.get("host_versions") or {}
           expected_versions = {"autocad": "2025", "revit": "2025", "freecad": "26.3", "bimcraft": "0.12"}
           for host in hosts:
@@ -108,6 +129,10 @@ jobs:
               raise SystemExit(2)
           print("AUDIT_STATUS=PASS_METADATA_AND_DATASET_FILE_LIST")
           print("ARTIFACT_FILES_REFERENCED=" + str(len(artifact_paths)))
+          print("TARGET_TRAINING_EXPOSURES=" + str(exposure_budget))
+          print("TARGET_NATIVE_OPERATOR_EXPOSURES=" + str(operator_exposures))
+          print("MINIMUM_DISTINCT_NATIVE_TRACES=" + json.dumps(minimum, sort_keys=True))
+          print("NATIVE_OPERATOR_HOST_WEIGHTS=" + json.dumps(target, sort_keys=True))
           print("GPU_TRAINING_SUBMITTED=false")
           PY
       - name: Preserve audit output
