@@ -137,7 +137,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                         object_names.extend(sheet.get("native_objects", []))
                 elif operation == "create_multistorey_building":
                     for level in receipt.get("levels", []):
-                        for key in ("wall_objects", "space_objects"):
+                        for key in ("wall_objects", "space_objects", "opening_objects"):
                             object_names.extend(level.get(key, []))
                         for key in ("building_part", "floor_slab"):
                             if level.get(key):
@@ -146,7 +146,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 else:
                     for key in (
                         "wall_objects", "space_objects", "room_labels",
-                        "dimension_objects",
+                        "dimension_objects", "opening_objects",
                     ):
                         object_names.extend(receipt.get(key, []))
                     building_part = receipt.get("building_part")
