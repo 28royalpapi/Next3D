@@ -70,16 +70,32 @@ def valid_manifest():
         "host_versions": versions,
         "operator_evidence_artifacts_verified": True,
         "workspace_observations_by_host": {
-            host: [receipt(host, versions[host]["version"], "workspace")] for host in hosts
+            host: [
+                dict(receipt(host, versions[host]["version"], "workspace"),
+                     record_id=f"{host}-workspace-{i:04d}")
+                for i in range(500 if host in {"autocad", "revit"} else 250)
+            ] for host in hosts
         },
         "tool_use_episodes_by_host": {
-            host: [receipt(host, versions[host]["version"], "tool_use")] for host in hosts
+            host: [
+                dict(receipt(host, versions[host]["version"], "tool_use"),
+                     record_id=f"{host}-tool-use-{i:04d}")
+                for i in range(500 if host in {"autocad", "revit"} else 250)
+            ] for host in hosts
         },
         "native_execution_traces_by_host": {
-            host: [receipt(host, versions[host]["version"], "native_execution")] for host in hosts
+            host: [
+                dict(receipt(host, versions[host]["version"], "native_execution"),
+                     record_id=f"{host}-native-execution-{i:04d}")
+                for i in range(500 if host in {"autocad", "revit"} else 250)
+            ] for host in hosts
         },
         "save_reopen_receipts_by_host": {
-            host: [receipt(host, versions[host]["version"], "save_reopen")] for host in hosts
+            host: [
+                dict(receipt(host, versions[host]["version"], "save_reopen"),
+                     record_id=f"{host}-save-reopen-{i:04d}")
+                for i in range(100 if host in {"autocad", "revit"} else 50)
+            ] for host in hosts
         },
         "host_training_weights": {
             "autocad": 0.40,
@@ -128,7 +144,7 @@ class OperatorTrainingGateTests(unittest.TestCase):
     def test_missing_autodesk_native_trace_blocks_training(self):
         manifest = valid_manifest()
         manifest["native_execution_traces_by_host"]["autocad"] = []
-        with self.assertRaisesRegex(OperatorTrainingGateError, "autocad needs at least one"):
+        with self.assertRaisesRegex(OperatorTrainingGateError, "autocad needs at least 500 native execution trace receipts"):
             validate_operator_training_manifest(manifest)
 
     def test_fake_count_cannot_replace_receipt(self):
