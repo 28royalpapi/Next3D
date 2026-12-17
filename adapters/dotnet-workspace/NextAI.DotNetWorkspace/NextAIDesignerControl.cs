@@ -33,6 +33,12 @@ public sealed class FloorPlanApprovedEventArgs : EventArgs
     public FloorPlanApprovedEventArgs(string floorPlanJson) => FloorPlanJson = floorPlanJson;
 }
 
+public sealed class NativeOperatorPlanApprovedEventArgs : EventArgs
+{
+    public string PlanJson { get; }
+    public NativeOperatorPlanApprovedEventArgs(string planJson) => PlanJson = planJson;
+}
+
 /// <summary>
 /// Local-only conversational design agent. It asks for one missing design requirement at a time,
 /// retains confirmed answers, validates a proposed floor plan, and waits for explicit approval.
@@ -62,7 +68,7 @@ Use millimetres. Keep every room within the building footprint, with positive di
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
 Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
-Return exactly one strict JSON object with these four properties: message (string), brief_updates (object), floor_plan (object or null), and building_spec (object or null). For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
+Return exactly one strict JSON object with these five properties: message (string), brief_updates (object), floor_plan (object or null), building_spec (object or null), and operator_plan (object or null). For an architectural proposal, keep the existing floor_plan/building_spec rules and set operator_plan=null. For a direct edit of the EXISTING open drawing/model, set floor_plan=null and building_spec=null and return a typed operator_plan; do not force the user through the new-building interview. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private static string HostOperationProfile(string hostId)
     {
@@ -102,8 +108,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly Canvas _preview;
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
+    private string? _pendingOperatorPlan;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
+    public event EventHandler<NativeOperatorPlanApprovedEventArgs>? OperatorPlanApproved;
 
     public NextAIDesignerControl(string hostId, string hostVersion, Func<string>? projectContext = null)
     {
@@ -326,6 +334,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         SetBusy(true);
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
+        _pendingOperatorPlan = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -335,7 +344,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             AgentTurn turn = await AskLocalModelAsync(question);
             Append("NextAI", turn.Message);
-            if (turn.FloorPlanJson != null)
+            if (turn.OperatorPlanJson != null)
+            {
+                _pendingOperatorPlan = turn.OperatorPlanJson;
+                _approve.IsEnabled = true;
+                ReportProgress("Native operation plan ready. Review and approve before changing the open " + _hostId + " project.");
+                Append("Proposed native actions", turn.Summary);
+            }
+            else if (turn.FloorPlanJson != null)
             {
                 _pendingFloorPlan = turn.FloorPlanJson;
                 _preview.Visibility = Visibility.Visible;
@@ -692,7 +708,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "Use its object IDs, types, dimensions/bounds, selection, active view and recent_changes as observations of what the user has drawn or edited manually. " +
             "When the user asks to modify existing work, first identify the exact observed objects and relationships; never redraw over them or invent missing geometry. " +
             "If the snapshot is absent, stale, truncated, or does not contain the required geometry, say what cannot be observed and request a fresh inspection rather than pretending to see the workspace. " +
-            "A live snapshot is read-only evidence, not permission to modify. Native writes still require a validated host operation and explicit approval where destructive or consequential.";
+            "A live snapshot is read-only evidence, not permission to modify. Native writes still require a validated host operation and explicit approval where destructive or consequential." +
+            Environment.NewLine + NativeOperatorInstructions(_hostId);
         if (confirmedGridMode)
         {
             activeSystemPrompt += Environment.NewLine +
@@ -1042,6 +1059,33 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[] { "schema_version", "units", "building_name", "plot", "levels", "staircases", "voids", "roof" },
             additionalProperties = false
         };
+        string[] operatorTools = OperatorToolsForHost(_hostId);
+        var operatorPlanSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                goal = new { type = "string", minLength = 1, maxLength = 500 },
+                actions = new
+                {
+                    type = "array", minItems = 1, maxItems = 40,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            tool = new { type = "string", @enum = operatorTools },
+                            arguments_json = new { type = "string", minLength = 2, maxLength = 4000 },
+                            purpose = new { type = "string", minLength = 1, maxLength = 300 }
+                        },
+                        required = new[] { "tool", "arguments_json", "purpose" },
+                        additionalProperties = false
+                    }
+                }
+            },
+            required = new[] { "goal", "actions" },
+            additionalProperties = false
+        };
         var floorPlanSchema = new
         {
             type = "object",
@@ -1064,9 +1108,17 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         buildingSpecSchema,
                         new { type = "null" }
                     }
+                },
+                operator_plan = new
+                {
+                    anyOf = new object[]
+                    {
+                        operatorPlanSchema,
+                        new { type = "null" }
+                    }
                 }
             },
-            required = new[] { "message", "brief_updates", "floor_plan", "building_spec" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "operator_plan" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
@@ -1117,6 +1169,17 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string message = root.TryGetProperty("message", out JsonElement messageElement)
             ? messageElement.GetString() ?? "NextAI is ready for your next design requirement."
             : "NextAI is ready for your next design requirement.";
+
+        if (root.TryGetProperty("operator_plan", out JsonElement proposedOperatorPlan) &&
+            proposedOperatorPlan.ValueKind == JsonValueKind.Object)
+        {
+            string approvedPlan = ValidateAndWrapOperatorPlan(proposedOperatorPlan, liveWorkspace);
+            _history.Add(("user", userMessage));
+            _history.Add(("assistant", raw));
+            TrimHistory();
+            string summary = SummariseOperatorPlan(proposedOperatorPlan);
+            return new AgentTurn(message, null, summary, approvedPlan);
+        }
 
         string requiredClarification = "";
         if (root.TryGetProperty("brief_updates", out JsonElement updates) && updates.ValueKind == JsonValueKind.Object)
@@ -1199,6 +1262,291 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         return new AgentTurn(message, solverOutput, summary);
     }
 
+
+    private static string[] OperatorToolsForHost(string hostId) =>
+        hostId.ToLowerInvariant() switch
+        {
+            "autocad" => new[]
+            {
+                "autocad.create_line", "autocad.create_polyline", "autocad.create_circle",
+                "autocad.create_text", "autocad.move_entity", "autocad.erase_entity",
+                "autocad.set_entity_layer"
+            },
+            "revit" => new[]
+            {
+                "revit.create_wall", "revit.move_element", "revit.delete_element",
+                "revit.place_door", "revit.place_window"
+            },
+            _ => Array.Empty<string>()
+        };
+
+    private static string NativeOperatorInstructions(string hostId)
+    {
+        return hostId.ToLowerInvariant() switch
+        {
+            "autocad" => @"
+EXISTING-DRAWING OPERATOR MODE (AutoCAD):
+When the user asks to edit, add, move, label or remove geometry in the open DWG, return operator_plan and skip the architectural brief interview. You have the observed ModelSpace objects, handles, layers, extents, WCS coordinates, units, active view and selection. Refer to existing objects only by their exact observed hexadecimal handle. Never invent a handle.
+Allowed typed actions only:
+- autocad.create_line arguments_json: {""start"":[x,y,z],""end"":[x,y,z],""layer"":""existing-or-new-layer""}
+- autocad.create_polyline: {""points"":[[x,y,z],...],""closed"":true-or-false,""layer"":""name""}
+- autocad.create_circle: {""center"":[x,y,z],""radius"":number,""layer"":""name""}
+- autocad.create_text: {""text"":""label"",""position"":[x,y,z],""height"":number,""layer"":""name""}
+- autocad.move_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
+- autocad.erase_entity: {""handle"":""observed-handle""}
+- autocad.set_entity_layer: {""handle"":""observed-handle"",""layer"":""name""}
+Use the active drawing's units and WCS; do not assume millimetres if the snapshot says otherwise. For create_line/polyline/circle/text, layer creation is permitted. Use only geometry and dimensions that can be derived from the observed drawing or explicitly provided by the user. When placement is ambiguous, return operator_plan=null and ask one precise question. Never call a model-space polyline a semantic BIM wall or room.",
+            "revit" => @"
+EXISTING-PROJECT OPERATOR MODE (Revit):
+For direct edits to the open RVT project, return operator_plan and do not initiate a new-building brief. Use stable Revit UniqueIds and exact type/level IDs from live_workspace.native_catalogue. Lengths in action arguments are millimetres and the native executor converts them to Revit internal units.
+Allowed typed actions only:
+- revit.create_wall: {""start_mm"":[x,y],""end_mm"":[x,y],""height_mm"":number,""level_unique_id"":""observed-level-UniqueId"",""wall_type_unique_id"":""observed-WallType-UniqueId""}
+- revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
+- revit.delete_element: {""unique_id"":""observed-UniqueId""}
+- revit.place_door: {""family_symbol_unique_id"":""observed-door-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
+- revit.place_window: {""family_symbol_unique_id"":""observed-window-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
+Doors and windows must use an actual loaded matching FamilySymbol and an observed native Wall host. Do not substitute generic geometry for missing families; ask the user to load a compatible family if none is available. Never infer unobserved levels, symbols or host walls. Deletion is destructive and must be shown separately in the approval summary. No arbitrary Revit API source code or macros.",
+            _ => @"
+The shared AutoCAD/Revit operator panel does not expose a generic write API for this host. Continue using the host's own typed tools and do not invent operations."
+        };
+    }
+
+    private string ValidateAndWrapOperatorPlan(JsonElement plan, JsonElement? liveWorkspace)
+    {
+        if (!liveWorkspace.HasValue || liveWorkspace.Value.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("NextAI cannot approve an edit because no live native workspace snapshot is available.");
+        JsonElement workspace = liveWorkspace.Value;
+        if (!workspace.TryGetProperty("observation_is_live", out JsonElement observed) ||
+            observed.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("The native workspace observation is not marked live; refresh the host observer before editing.");
+        if (!workspace.TryGetProperty("host_id", out JsonElement hostNode) ||
+            !string.Equals(hostNode.GetString(), _hostId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The observed workspace belongs to a different host.");
+        if (!workspace.TryGetProperty("application_version", out JsonElement versionNode) ||
+            !string.Equals(versionNode.GetString(), _hostVersion, StringComparison.Ordinal))
+            throw new InvalidOperationException("The observed workspace version does not match the active application.");
+        if (!workspace.TryGetProperty("document", out JsonElement documentNode) ||
+            documentNode.ValueKind != JsonValueKind.Object ||
+            !documentNode.TryGetProperty("id", out JsonElement documentIdNode) ||
+            string.IsNullOrWhiteSpace(documentIdNode.GetString()))
+            throw new InvalidOperationException("The active native document has no stable identity.");
+        if (!plan.TryGetProperty("actions", out JsonElement actions) ||
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
+            throw new InvalidOperationException("The native operator plan must contain between one and forty typed actions.");
+
+        var tools = new HashSet<string>(OperatorToolsForHost(_hostId), StringComparer.Ordinal);
+        var observedIds = new HashSet<string>(StringComparer.Ordinal);
+        if (workspace.TryGetProperty("objects", out JsonElement objects) && objects.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in objects.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object &&
+                    item.TryGetProperty("id", out JsonElement id) &&
+                    id.ValueKind == JsonValueKind.String)
+                    observedIds.Add(id.GetString() ?? "");
+        }
+        var summaries = new List<object>();
+        foreach (JsonElement action in actions.EnumerateArray())
+        {
+            if (action.ValueKind != JsonValueKind.Object ||
+                !action.TryGetProperty("tool", out JsonElement toolNode) ||
+                toolNode.ValueKind != JsonValueKind.String ||
+                !tools.Contains(toolNode.GetString() ?? ""))
+                throw new InvalidOperationException("The plan contains a tool that is not allowed for the active native host.");
+            if (!action.TryGetProperty("arguments_json", out JsonElement argsNode) ||
+                argsNode.ValueKind != JsonValueKind.String)
+                throw new InvalidOperationException("Each native action must contain an arguments_json object string.");
+            using JsonDocument argsDocument = JsonDocument.Parse(argsNode.GetString() ?? "");
+            JsonElement args = argsDocument.RootElement;
+            if (args.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Native action arguments must be a JSON object.");
+            string tool = toolNode.GetString()!;
+            ValidateOperatorAction(tool, args, observedIds, workspace);
+            summaries.Add(new { tool, purpose = action.GetProperty("purpose").GetString() ?? "" });
+        }
+        string goal = plan.TryGetProperty("goal", out JsonElement goalNode) ? goalNode.GetString() ?? "" : "";
+        var wrapped = new
+        {
+            schema_version = "nextai-native-operator-plan/1.0",
+            host_id = _hostId,
+            application_version = _hostVersion,
+            document_id = documentIdNode.GetString(),
+            workspace_sequence = workspace.TryGetProperty("sequence", out JsonElement sequence) ? sequence.GetInt32() : 0,
+            revision_hash = workspace.TryGetProperty("revision_hash", out JsonElement hash) ? hash.GetString() : null,
+            goal,
+            actions = actions.EnumerateArray().Select(action => new
+            {
+                tool = action.GetProperty("tool").GetString(),
+                purpose = action.GetProperty("purpose").GetString(),
+                arguments = JsonDocument.Parse(action.GetProperty("arguments_json").GetString() ?? "{}").RootElement.Clone()
+            }).ToArray()
+        };
+        return JsonSerializer.Serialize(wrapped);
+    }
+
+    private void ValidateOperatorAction(
+        string tool,
+        JsonElement args,
+        HashSet<string> observedIds,
+        JsonElement workspace)
+    {
+        static void NeedString(JsonElement value, string name)
+        {
+            if (!value.TryGetProperty(name, out JsonElement field) ||
+                field.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(field.GetString()))
+                throw new InvalidOperationException("Native action requires a non-empty " + name + ".");
+        }
+        static double NeedNumber(JsonElement value, string name, double min, double max)
+        {
+            if (!value.TryGetProperty(name, out JsonElement field) || field.ValueKind != JsonValueKind.Number)
+                throw new InvalidOperationException("Native action requires numeric " + name + ".");
+            double number = field.GetDouble();
+            if (!double.IsFinite(number) || number < min || number > max)
+                throw new InvalidOperationException("Native action " + name + " is outside its safe range.");
+            return number;
+        }
+        static void NeedPoint(JsonElement value, string name, int dimensions)
+        {
+            if (!value.TryGetProperty(name, out JsonElement point) ||
+                point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != dimensions)
+                throw new InvalidOperationException("Native action requires " + name + " with " + dimensions + " coordinates.");
+            foreach (JsonElement coordinate in point.EnumerateArray())
+                if (coordinate.ValueKind != JsonValueKind.Number || !double.IsFinite(coordinate.GetDouble()) ||
+                    Math.Abs(coordinate.GetDouble()) > 1_000_000_000)
+                    throw new InvalidOperationException("Native action contains an invalid coordinate in " + name + ".");
+        }
+        void NeedObservedTarget(string key)
+        {
+            NeedString(args, key);
+            string id = args.GetProperty(key).GetString()!;
+            if (!observedIds.Contains(id))
+                throw new InvalidOperationException("The requested native target is not present in the latest observed document: " + id);
+        }
+
+        if (tool == "autocad.create_line")
+        {
+            NeedPoint(args, "start", 3); NeedPoint(args, "end", 3); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.create_polyline")
+        {
+            if (!args.TryGetProperty("points", out JsonElement points) || points.ValueKind != JsonValueKind.Array ||
+                points.GetArrayLength() is < 2 or > 500)
+                throw new InvalidOperationException("AutoCAD polyline requires between two and 500 WCS points.");
+            foreach (JsonElement point in points.EnumerateArray())
+            {
+                if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 3)
+                    throw new InvalidOperationException("Every AutoCAD polyline vertex must contain x, y and z.");
+                foreach (JsonElement coordinate in point.EnumerateArray())
+                    if (coordinate.ValueKind != JsonValueKind.Number || !double.IsFinite(coordinate.GetDouble()))
+                        throw new InvalidOperationException("AutoCAD polyline contains a non-finite coordinate.");
+            }
+            NeedString(args, "layer");
+            if (!args.TryGetProperty("closed", out JsonElement closed) ||
+                closed.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidOperationException("AutoCAD polyline must explicitly state whether it is closed.");
+        }
+        else if (tool == "autocad.create_circle")
+        {
+            NeedPoint(args, "center", 3); NeedNumber(args, "radius", 0.000001, 1_000_000_000); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.create_text")
+        {
+            NeedString(args, "text"); NeedPoint(args, "position", 3); NeedNumber(args, "height", 0.000001, 1_000_000); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.move_entity")
+        {
+            NeedObservedTarget("handle"); NeedPoint(args, "displacement", 3);
+        }
+        else if (tool == "autocad.erase_entity")
+        {
+            NeedObservedTarget("handle");
+        }
+        else if (tool == "autocad.set_entity_layer")
+        {
+            NeedObservedTarget("handle"); NeedString(args, "layer");
+        }
+        else if (tool == "revit.move_element")
+        {
+            NeedObservedTarget("unique_id"); NeedPoint(args, "displacement_mm", 3);
+        }
+        else if (tool == "revit.delete_element")
+        {
+            NeedObservedTarget("unique_id");
+        }
+        else if (tool == "revit.create_wall")
+        {
+            NeedPoint(args, "start_mm", 2); NeedPoint(args, "end_mm", 2);
+            NeedNumber(args, "height_mm", 100, 100000);
+            NeedString(args, "level_unique_id"); NeedString(args, "wall_type_unique_id");
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "wall_types", args.GetProperty("wall_type_unique_id").GetString()!);
+        }
+        else if (tool is "revit.place_door" or "revit.place_window")
+        {
+            NeedString(args, "family_symbol_unique_id"); NeedString(args, "host_wall_unique_id");
+            NeedNumber(args, "offset_mm", 0, 1_000_000);
+            NeedObservedObjectCategory(workspace, args.GetProperty("host_wall_unique_id").GetString()!, "wall");
+            ValidateRevitFamilyReference(workspace, args.GetProperty("family_symbol_unique_id").GetString()!, tool.EndsWith("door", StringComparison.Ordinal));
+        }
+        else throw new InvalidOperationException("The native operation is not supported by this adapter.");
+    }
+
+    private static void ValidateRevitCatalogueReference(JsonElement workspace, string catalogueName, string id)
+    {
+        if (!workspace.TryGetProperty("native_catalogue", out JsonElement catalogue) ||
+            !catalogue.TryGetProperty(catalogueName, out JsonElement items) ||
+            items.ValueKind != JsonValueKind.Array ||
+            !items.EnumerateArray().Any(item =>
+                item.TryGetProperty("unique_id", out JsonElement value) && value.GetString() == id))
+            throw new InvalidOperationException("The requested Revit " + catalogueName + " item is not available in the live project catalogue.");
+    }
+
+    private static void ValidateRevitFamilyReference(JsonElement workspace, string id, bool door)
+    {
+        if (!workspace.TryGetProperty("native_catalogue", out JsonElement catalogue) ||
+            !catalogue.TryGetProperty("family_symbols", out JsonElement items) ||
+            items.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The active Revit project did not publish its loaded family types.");
+        bool found = items.EnumerateArray().Any(item =>
+        {
+            if (!item.TryGetProperty("unique_id", out JsonElement value) || value.GetString() != id) return false;
+            string category = item.TryGetProperty("category", out JsonElement cat) ? cat.GetString() ?? "" : "";
+            return category.Contains(door ? "door" : "window", StringComparison.OrdinalIgnoreCase);
+        });
+        if (!found)
+            throw new InvalidOperationException("The requested Revit family type is not a loaded " + (door ? "door" : "window") + " type.");
+    }
+
+    private static void ValidateObservedTargetCategory(JsonElement item, string expected)
+    {
+        string type = item.TryGetProperty("type", out JsonElement typeNode) ? typeNode.GetString() ?? "" : "";
+        string category = item.TryGetProperty("category", out JsonElement categoryNode) ? categoryNode.GetString() ?? "" : "";
+        if (!type.Contains(expected, StringComparison.OrdinalIgnoreCase) &&
+            !category.Contains(expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The observed target is not a " + expected + ".");
+    }
+
+    private static void NeedObservedObjectCategory(JsonElement workspace, string id, string expected)
+    {
+        if (!workspace.TryGetProperty("objects", out JsonElement objects) || objects.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The live native workspace has no object list.");
+        foreach (JsonElement item in objects.EnumerateArray())
+        {
+            if (item.TryGetProperty("id", out JsonElement objectId) && objectId.GetString() == id)
+            {
+                ValidateObservedTargetCategory(item, expected);
+                return;
+            }
+        }
+        throw new InvalidOperationException("The requested " + expected + " host is not in the latest observed project.");
+    }
+
+    private static string SummariseOperatorPlan(JsonElement plan)
+    {
+        var rows = plan.GetProperty("actions").EnumerateArray()
+            .Select((action, index) => $"{index + 1}. {action.GetProperty("tool").GetString()} — {action.GetProperty("purpose").GetString()}");
+        return plan.GetProperty("goal").GetString() + Environment.NewLine + string.Join(Environment.NewLine, rows) +
+            Environment.NewLine + "All targets were checked against the live native workspace. No changes have been made yet.";
+    }
 
     private void ValidateRoofSpec(JsonElement roof, string confirmedRoofType)
     {
@@ -3059,6 +3407,27 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void ApprovePlan()
     {
+        if (_pendingOperatorPlan != null)
+        {
+            MessageBoxResult operatorAnswer = MessageBox.Show(
+                "Execute the reviewed typed operations in the active " + _hostId + " project?\n\n" +
+                _pendingOperatorPlan,
+                "Approve native operator actions", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (operatorAnswer != MessageBoxResult.Yes)
+            {
+                _pendingOperatorPlan = null;
+                _approve.IsEnabled = false;
+                ReportProgress("Native operator plan declined. No model changes were made.");
+                return;
+            }
+            string approvedOperatorPlan = _pendingOperatorPlan;
+            _pendingOperatorPlan = null;
+            _approve.IsEnabled = false;
+            SetBusy(true);
+            ReportProgress("Approved. Dispatching typed native operations to " + _hostId + "…");
+            OperatorPlanApproved?.Invoke(this, new NativeOperatorPlanApprovedEventArgs(approvedOperatorPlan));
+            return;
+        }
         if (_pendingFloorPlan == null) return;
         MessageBoxResult answer = MessageBox.Show(
             "Generate these native objects in the open " + _hostId + " project? This is a proposed layout, not planning approval.",
@@ -3096,11 +3465,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         public string Message { get; }
         public string? FloorPlanJson { get; }
         public string Summary { get; }
-        public AgentTurn(string message, string? floorPlanJson, string summary)
+        public string? OperatorPlanJson { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary, string? operatorPlanJson = null)
         {
             Message = message;
             FloorPlanJson = floorPlanJson;
             Summary = summary;
+            OperatorPlanJson = operatorPlanJson;
         }
     }
 }
