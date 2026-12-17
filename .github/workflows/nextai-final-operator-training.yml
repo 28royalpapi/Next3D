@@ -50,7 +50,6 @@ jobs:
           ARCHIVE="$(find "$WORK" -maxdepth 1 -name '*.zip' -print -quit)"
           test -n "$ARCHIVE"
           mkdir -p "$WORK/manifest"
-          mkdir -p "$WORK/manifest"
           unzip -q "$ARCHIVE" 'operator_evidence_manifest.json' -d "$WORK/manifest"
           cp "$WORK/manifest/operator_evidence_manifest.json" "$WORK/"
           python - "$WORK/operator_evidence_manifest.json" "$FILES" <<'PY'
@@ -200,6 +199,7 @@ jobs:
             exit 1
           fi
           echo "AUDITED_NATIVE_OPERATOR_EVIDENCE_MANIFEST=PRESENT"
+          echo "OPERATOR_TRAINING_PROFILE_SHA256=$(sha256sum training/nextai/final-operator-training/operator_training_profile.json | cut -d' ' -f1)"
 
       - name: Inspect the existing 6,000-to-12,000-step continuation and prepare its best verified parent
         id: parent
