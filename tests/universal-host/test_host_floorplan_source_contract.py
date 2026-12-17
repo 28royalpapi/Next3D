@@ -145,6 +145,8 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         ):
             self.assertIn(token, shared)
         self.assertNotIn('solved.Remove("openings")', shared)
+        self.assertIn('!string.Equals(_hostId, "revit", StringComparison.OrdinalIgnoreCase)', shared)
+        self.assertIn("BIMCraft remains gated until its live native door/window command path passes acceptance.", shared)
 
     def test_autocad_maps_shared_wall_offsets_to_native_opening_symbols(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
