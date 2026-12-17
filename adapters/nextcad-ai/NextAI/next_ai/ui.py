@@ -138,50 +138,10 @@ _ARCHITECTURAL_INTENT = re.compile(
     r"building|residential|storey|storeys|story|stories|bedroom|architectural)\b",
     re.IGNORECASE,
 )
-_STOREY_NUMBERS = {
-    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-}
 
 
 def _is_architectural_request(text):
     return bool(_ARCHITECTURAL_INTENT.search(str(text or "")))
-
-
-def _explicit_storey_updates(text, updates, known_brief):
-    """Accept a storey count only when the user explicitly confirms the form/count."""
-    result = dict(updates) if isinstance(updates, dict) else {}
-    value = str(text or "").casefold()
-    negative_bungalow = bool(re.search(r"\b(?:not|isn't|isnt|is not)\s+(?:a\s+)?bungalow\b", value))
-    bungalow_only = bool(
-        re.search(r"\bbungalow\b", value)
-        or re.search(r"\bground[- ]floor[- ]only\b", value)
-        or re.search(r"\bsingle[- ]storey\b|\bone[- ]storey\b|\bone[- ]floor\b", value)
-    )
-    if bungalow_only and not negative_bungalow:
-        result["building_form"] = "bungalow"
-        result["storeys"] = 1
-        return result
-
-    words = "|".join(sorted(_STOREY_NUMBERS, key=len, reverse=True))
-    match = re.search(r"\b(\d{1,2}|" + words + r")\s*(?:storeys?|stories|floors?|levels?)\b", value)
-    if match:
-        token = match.group(1)
-        result["storeys"] = int(token) if token.isdigit() else _STOREY_NUMBERS[token]
-        if result["storeys"] > 1 and (negative_bungalow or "multi" in value or "duplex" in value):
-            result.setdefault("building_form", "multi-storey")
-        return result
-    if re.search(r"\bground\s+(?:and|to)\s+(?:first|1st)\s+floor\b", value):
-        result["storeys"] = 2
-        return result
-    if negative_bungalow or re.search(r"\bmulti[- ]storey\b", value):
-        result.pop("storeys", None)
-        if negative_bungalow:
-            result.setdefault("building_form", "multi-storey")
-        return result
-    if "storeys" not in (known_brief or {}):
-        result.pop("storeys", None)
-    return result
 
 
 class _RuntimeWorker(QtCore.QThread):
@@ -573,7 +533,7 @@ class NextAIWidget(QtWidgets.QWidget):
         plan = response["plan"]
 
         if self._architectural_interview_active:
-            updates = _explicit_storey_updates(
+            updates = design_intake.explicit_storey_updates(
                 self._active_user_request,
                 response.get("brief_updates", {}),
                 self._design_brief,
