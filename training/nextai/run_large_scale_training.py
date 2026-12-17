@@ -834,8 +834,14 @@ def main() -> int:
         raise RuntimeError(
             f"Training stopped at optimizer step {actual_steps}, but the requested limit was {args.max_steps}."
         )
-    run_scope = training_run_scope(args.max_steps, token_target_met)
+    run_scope = (
+        "final_operator_continuation"
+        if args.initial_adapter is not None
+        else training_run_scope(args.max_steps, token_target_met)
+    )
     training_result["run_scope"] = run_scope
+    training_result["bounded_step_budget"] = args.max_steps > 0
+    training_result["full_corpus_epoch_completed"] = args.max_steps == -1
     training_result["max_steps_requested"] = args.max_steps
     training_result["baseline_model"] = baseline_model
     training_result["token_target_gate"] = token_gate
