@@ -154,7 +154,7 @@ internal static class NativeOperatorExecutor
                         Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
                         double angle = args.GetProperty("angle_degrees").GetDouble();
                         Point3d pivot = Point(args.GetProperty("pivot"));
-                        if (!double.IsFinite(angle) || Math.Abs(angle) > 360000)
+                        if ((double.IsNaN(angle) || double.IsInfinity(angle)) || Math.Abs(angle) > 360000)
                             throw new InvalidOperationException("The AutoCAD rotation angle is outside the supported range.");
                         entity.TransformBy(Matrix3d.Rotation(angle * Math.PI / 180.0, Vector3d.ZAxis, pivot));
                         changedHandles.Add(entity.Handle.ToString());
@@ -175,10 +175,10 @@ internal static class NativeOperatorExecutor
                         if (scaleNode.ValueKind != JsonValueKind.Array || scaleNode.GetArrayLength() != 3)
                             throw new InvalidOperationException("Block scale must contain three positive factors.");
                         double[] scale = scaleNode.EnumerateArray().Select(value => value.GetDouble()).ToArray();
-                        if (scale.Any(value => !double.IsFinite(value) || value <= 0 || value > 100000))
+                        if (scale.Any(value => (double.IsNaN(value) || double.IsInfinity(value)) || value <= 0 || value > 100000))
                             throw new InvalidOperationException("Block scale factors must be finite, positive and bounded.");
                         double rotation = args.GetProperty("rotation_degrees").GetDouble();
-                        if (!double.IsFinite(rotation) || Math.Abs(rotation) > 360000)
+                        if ((double.IsNaN(rotation) || double.IsInfinity(rotation)) || Math.Abs(rotation) > 360000)
                             throw new InvalidOperationException("The block rotation angle is outside the supported range.");
                         var reference = new BlockReference(position, definitionId)
                         {

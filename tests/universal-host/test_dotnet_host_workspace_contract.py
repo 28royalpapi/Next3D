@@ -127,6 +127,22 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("ValidateBIMCraftCommandArguments", service)
         self.assertIn("JsonTypeMatches", service)
 
+    def test_shared_operator_and_autocad_executor_are_net48_compatible(self):
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        self.assertNotIn("double.IsFinite", designer)
+        self.assertNotIn("double.IsFinite", autocad)
+
+    def test_revit_family_hosting_uses_language_neutral_category_ids(self):
+        observer = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        executor = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("category_kind", observer)
+        self.assertIn("BuiltInCategory.OST_Doors", executor)
+        self.assertIn("BuiltInCategory.OST_Windows", executor)
+        self.assertIn("categoryKind", designer)
+        self.assertNotIn('category.IndexOf(door ? "door" : "window"', designer)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

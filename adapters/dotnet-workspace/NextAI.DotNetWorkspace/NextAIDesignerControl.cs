@@ -1713,8 +1713,8 @@ The shared operator panel does not expose a write API for this host. Continue us
         bool found = items.EnumerateArray().Any(item =>
         {
             if (!item.TryGetProperty("unique_id", out JsonElement value) || value.GetString() != id) return false;
-            string category = item.TryGetProperty("category", out JsonElement cat) ? cat.GetString() ?? "" : "";
-            return category.IndexOf(door ? "door" : "window", StringComparison.OrdinalIgnoreCase) >= 0;
+            string categoryKind = item.TryGetProperty("category_kind", out JsonElement kind) ? kind.GetString() ?? "" : "";
+            return string.Equals(categoryKind, door ? "door" : "window", StringComparison.OrdinalIgnoreCase);
         });
         if (!found)
             throw new InvalidOperationException("The requested Revit family type is not a loaded " + (door ? "door" : "window") + " type.");

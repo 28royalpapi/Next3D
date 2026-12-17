@@ -395,9 +395,9 @@ public sealed class BIMCraftMcpService : IDisposable
         foreach (string name in names)
             if (root.ValueKind == JsonValueKind.Object &&
                 root.TryGetProperty(name, out JsonElement value) &&
-                value.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrWhiteSpace(value.GetString()))
-                return value.GetString()!;
+                value.ValueKind is JsonValueKind.String or JsonValueKind.Number &&
+                !string.IsNullOrWhiteSpace(value.ToString()))
+                return value.ToString();
         return "";
     }
 
@@ -405,6 +405,11 @@ public sealed class BIMCraftMcpService : IDisposable
     {
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
         string id = ReadFirstString(raw, "id", "uid", "element_id", "guid", "uuid");
+        if (raw.ValueKind == JsonValueKind.Object &&
+            raw.TryGetProperty("id", out JsonElement numericId) &&
+            numericId.ValueKind == JsonValueKind.Number &&
+            string.IsNullOrWhiteSpace(id))
+            id = numericId.ToString();
         if (string.IsNullOrWhiteSpace(id)) return result;
         result["id"] = id;
         foreach (string key in new[]
