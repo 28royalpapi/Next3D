@@ -1255,6 +1255,10 @@ def validate_architectural_plan_against_brief(
         }
         if counts != {"door": brief.get("door_count"), "window": brief.get("window_count")}:
             return {"valid": False, "reason": "The proposed bungalow door/window counts differ from the confirmed counts."}
+        if str(brief.get("opening_placement_mode", "")).casefold() == "proposed":
+            if any(not isinstance(item, Mapping) or str(item.get("dimension_status", "")).casefold() != "proposed"
+                   for item in floor.get("openings", [])):
+                return {"valid": False, "reason": "Every proposed bungalow door/window must be labelled proposed for the user to review."}
         if str(brief.get("opening_placement_mode", "")).casefold() == "specified":
             schedule = brief.get("opening_schedule", [])
             actual = floor.get("openings", [])
@@ -1275,6 +1279,13 @@ def validate_architectural_plan_against_brief(
         building = args.get("building_spec")
         if not isinstance(building, Mapping):
             return {"valid": False, "reason": "The multi-storey operation is missing building_spec."}
+        expected_plot = brief.get("plot_dimensions_mm")
+        actual_plot = building.get("plot")
+        if not isinstance(expected_plot, Mapping) or not isinstance(actual_plot, Mapping):
+            return {"valid": False, "reason": "The multi-storey plan is missing the separately confirmed plot boundary."}
+        for key in ("width_mm", "depth_mm"):
+            if not _same_number(actual_plot.get(key), expected_plot.get(key)):
+                return {"valid": False, "reason": "The proposed plot boundary differs from the confirmed land dimensions."}
         levels = building.get("levels")
         plates = brief.get("level_floor_plates")
         programs = brief.get("level_room_programs")
@@ -1288,8 +1299,24 @@ def validate_architectural_plan_against_brief(
             return {"valid": False, "reason": "The proposed plan changed the confirmed floor IDs."}
         if len(level_by_id) != storeys:
             return {"valid": False, "reason": "The proposed plan contains duplicate storey IDs."}
+        vertical_dimensions = {
+            str(item.get("level_id", "")): item
+            for item in brief.get("level_vertical_dimensions", [])
+            if isinstance(item, Mapping)
+        }
         for level_id, source in level_by_id.items():
             plate = plate_by_id[level_id]
+            expected_vertical = vertical_dimensions.get(level_id)
+            if expected_vertical is None:
+                return {"valid": False, "reason": f"Storey '{level_id}' has no confirmed vertical dimensions."}
+            for actual_key, expected_key in (
+                ("floor_to_floor_height_mm", "floor_to_floor_height_mm"),
+                ("clear_ceiling_height_mm", "clear_ceiling_height_mm"),
+                ("slab_thickness_mm", "slab_thickness_mm"),
+                ("ceiling_service_zone_mm", "ceiling_service_zone_mm"),
+            ):
+                if not _same_number(source.get(actual_key, 0), expected_vertical.get(expected_key, 0)):
+                    return {"valid": False, "reason": f"Storey '{level_id}' changed its confirmed {expected_key}."}
             planned_plate = source.get("floor_plate")
             if not isinstance(planned_plate, Mapping):
                 return {"valid": False, "reason": f"Storey '{level_id}' is missing its independent floor plate."}
@@ -1339,6 +1366,7 @@ def validate_architectural_plan_against_brief(
             str(item.get("level_id", "")): (int(item.get("door_count", 0)), int(item.get("window_count", 0)))
             for item in brief.get("level_opening_counts", []) if isinstance(item, Mapping)
         }
+        actual_openings_by_id = {}
         for level_id, source in level_by_id.items():
             openings = source.get("floor_plan", {}).get("openings", [])
             actual = (
@@ -1347,6 +1375,37 @@ def validate_architectural_plan_against_brief(
             )
             if actual != counts_by_level.get(level_id):
                 return {"valid": False, "reason": f"Storey '{level_id}' does not have its confirmed door/window counts."}
+            for opening in openings:
+                if not isinstance(opening, Mapping):
+                    return {"valid": False, "reason": f"Storey '{level_id}' contains a malformed opening."}
+                opening_id = str(opening.get("id", ""))
+                if not opening_id or opening_id in actual_openings_by_id:
+                    return {"valid": False, "reason": "The proposed building contains a missing or duplicate opening ID."}
+                actual_openings_by_id[opening_id] = (level_id, opening)
+
+        if str(brief.get("opening_placement_mode", "")).casefold() == "specified":
+            expected_openings = brief.get("opening_schedule", [])
+            if len(actual_openings_by_id) != len(expected_openings):
+                return {"valid": False, "reason": "The multi-storey plan omitted a confirmed door or window."}
+            for expected in expected_openings:
+                if not isinstance(expected, Mapping):
+                    return {"valid": False, "reason": "The confirmed multi-storey opening schedule is malformed."}
+                item_pair = actual_openings_by_id.get(str(expected.get("id", "")))
+                if item_pair is None:
+                    return {"valid": False, "reason": "The multi-storey plan changed a confirmed opening ID."}
+                level_id, item = item_pair
+                if level_id != str(expected.get("level_id", "")):
+                    return {"valid": False, "reason": f"Opening '{expected.get('id')}' was moved to another storey."}
+                for key in ("kind", "preset", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"):
+                    if key in {"kind", "preset", "room_id", "wall"}:
+                        if str(item.get(key, "")).casefold() != str(expected.get(key, "")).casefold():
+                            return {"valid": False, "reason": f"Opening '{expected.get('id')}' differs from its confirmed {key}."}
+                    elif not _same_number(item.get(key), expected.get(key), tolerance=0.1):
+                        return {"valid": False, "reason": f"Opening '{expected.get('id')}' differs from its confirmed {key}."}
+        elif str(brief.get("opening_placement_mode", "")).casefold() == "proposed":
+            if any(str(item.get("dimension_status", "")).casefold() != "proposed"
+                   for _, item in actual_openings_by_id.values()):
+                return {"valid": False, "reason": "Proposed multi-storey openings must be clearly marked as proposed for user review."}
     return {"valid": True, "reason": ""}
 def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Expand guided counts or preserve a custom named-space schedule."""
