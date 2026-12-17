@@ -7,6 +7,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using NextAI.DotNetWorkspace;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace NextAI.AutoCAD;
 

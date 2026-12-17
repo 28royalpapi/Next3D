@@ -91,7 +91,7 @@ internal static class RevitWorkspaceObserver
 
         var selection = uidoc.Selection.GetElementIds()
             .Take(200)
-            .Select(id => new { id = doc.GetElement(id)?.UniqueId ?? id.IntegerValue.ToString() })
+            .Select(id => new { id = doc.GetElement(id)?.UniqueId ?? id.ToString() })
             .ToArray();
         return new
         {
