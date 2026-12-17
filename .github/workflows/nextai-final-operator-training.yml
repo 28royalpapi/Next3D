@@ -35,7 +35,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          DATASET="habeeblateef/nextai-audited-training-corpus"
+          DATASET="habeeblateef/nextai-native-operator-traces"
           WORK="$GITHUB_WORKSPACE/.operator-evidence-audit"
           rm -rf "$WORK"
           mkdir -p "$WORK"
@@ -186,7 +186,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          DATASET="habeeblateef/nextai-audited-training-corpus"
+          DATASET="habeeblateef/nextai-native-operator-traces"
           FILES="$(kaggle datasets files "$DATASET" 2>&1)" || {
             echo "$FILES"
             echo "FINAL_TRAINING_SUBMISSION=BLOCKED_AUDITED_CORPUS_UNAVAILABLE"
@@ -195,7 +195,7 @@ jobs:
           echo "$FILES"
           if ! printf '%s\n' "$FILES" | grep -Eq '(^|[[:space:]/])operator_evidence_manifest\.json([[:space:]]|$)'; then
             echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NATIVE_OPERATOR_EVIDENCE_MANIFEST_MISSING"
-            echo "The audited Kaggle corpus must be updated with operator_evidence_manifest.json and its real hashed artifacts before any GPU run."
+            echo "The separately exported private native-trace dataset must contain operator_evidence_manifest.json and all real hashed trace artifacts before any GPU run."
             exit 1
           fi
           echo "AUDITED_NATIVE_OPERATOR_EVIDENCE_MANIFEST=PRESENT"
