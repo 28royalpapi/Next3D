@@ -223,6 +223,7 @@ class OperatorCurriculumTests(unittest.TestCase):
             self.assertEqual(sum(row["split"] == "test" for row in two_bedroom_rows), 5)
             self.assertEqual(len({row["record_id"] for row in two_bedroom_rows}), 50)
             roof_types = set()
+            layout_signatures = set()
             for row in two_bedroom_rows:
                 target = __import__("json").loads(row["messages"][-1]["content"])
                 plan = target["floor_plan"]
@@ -234,6 +235,8 @@ class OperatorCurriculumTests(unittest.TestCase):
                 self.assertTrue(row["images"])
                 plate = plan["envelope"]
                 rects = []
+                normalized_signature = []
+                room_area_total = 0
                 for room in plan["rooms"]:
                     rect = room["rect"]
                     self.assertGreater(rect["width_mm"], 0)
@@ -247,6 +250,17 @@ class OperatorCurriculumTests(unittest.TestCase):
                         oy = min(rect["y_mm"] + rect["depth_mm"], prior[1] + prior[3]) - max(rect["y_mm"], prior[1])
                         self.assertFalse(ox > 0 and oy > 0, "Two-bedroom room boxes overlap.")
                     rects.append((rect["x_mm"], rect["y_mm"], rect["width_mm"], rect["depth_mm"]))
+                    room_area_total += rect["width_mm"] * rect["depth_mm"]
+                    normalized_signature.append((
+                        room["id"],
+                        round(rect["x_mm"] / plate["width_mm"], 4),
+                        round(rect["y_mm"] / plate["depth_mm"], 4),
+                        round(rect["width_mm"] / plate["width_mm"], 4),
+                        round(rect["depth_mm"] / plate["depth_mm"], 4),
+                    ))
+                self.assertEqual(room_area_total, plate["width_mm"] * plate["depth_mm"],
+                                 "Two-bedroom room boxes must tile the floor plate without gaps.")
+                layout_signatures.add(tuple(sorted(normalized_signature)))
                 room_by_id = {r["id"]: r for r in plan["rooms"]}
                 for opening in plan["openings"]:
                     host_room = room_by_id[opening["room_id"]]
@@ -254,6 +268,8 @@ class OperatorCurriculumTests(unittest.TestCase):
                     wall_length = rect["width_mm"] if opening["wall"] in {"north", "south"} else rect["depth_mm"]
                     self.assertLessEqual(opening["offset_mm"] + opening["width_mm"], wall_length)
             self.assertEqual(roof_types, {"gable", "hip", "flat", "shed", "mansard"})
+            self.assertGreaterEqual(len(layout_signatures), 5,
+                                    "The 50 examples must contain at least five genuinely different room arrangements.")
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
