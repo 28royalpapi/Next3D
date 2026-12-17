@@ -158,6 +158,153 @@ internal static class RevitNativeOperatorExecutor
                         createdIds.Add(floor.UniqueId);
                         break;
                     }
+                    case "revit.create_ceiling":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
+                        CeilingType ceilingType = doc.GetElement(args.GetProperty("ceiling_type_unique_id").GetString()!) as CeilingType
+                            ?? throw new InvalidOperationException("The selected Revit CeilingType no longer exists.");
+                        JsonElement boundary = args.GetProperty("boundary_mm");
+                        if (boundary.ValueKind != JsonValueKind.Array || boundary.GetArrayLength() is < 3 or > 200)
+                            throw new InvalidOperationException("A Revit ceiling boundary must contain between three and 200 millimetre vertices.");
+                        var points = new List<XYZ>();
+                        var planar = new List<(double X, double Y)>();
+                        foreach (JsonElement point in boundary.EnumerateArray())
+                        {
+                            if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                                throw new InvalidOperationException("Every Revit ceiling boundary vertex must be [x,y] millimetres.");
+                            double xMm = point[0].GetDouble();
+                            double yMm = point[1].GetDouble();
+                            if (double.IsNaN(xMm) || double.IsInfinity(xMm) ||
+                                double.IsNaN(yMm) || double.IsInfinity(yMm) ||
+                                Math.Abs(xMm) > 100_000_000 || Math.Abs(yMm) > 100_000_000)
+                                throw new InvalidOperationException("Revit ceiling boundary contains an invalid coordinate.");
+                            planar.Add((xMm, yMm));
+                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation));
+                        }
+                        for (int i = 0; i < points.Count; i++)
+                            if (points[i].DistanceTo(points[(i + 1) % points.Count]) < ToInternal(10))
+                                throw new InvalidOperationException("Revit ceiling boundary contains a zero-length or sub-10 mm edge.");
+                        double twiceArea = 0;
+                        for (int i = 0; i < planar.Count; i++)
+                        {
+                            var current = planar[i];
+                            var next = planar[(i + 1) % planar.Count];
+                            twiceArea += current.X * next.Y - next.X * current.Y;
+                        }
+                        if (Math.Abs(twiceArea) < 20_000_000)
+                            throw new InvalidOperationException("Revit ceiling boundary area must exceed 0.01 square metres.");
+                        var loop = new CurveLoop();
+                        for (int i = 0; i < points.Count; i++)
+                            loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
+                        Ceiling ceiling = Ceiling.Create(doc, new List<CurveLoop> { loop }, ceilingType.Id, level.Id);
+                        if (args.TryGetProperty("offset_mm", out JsonElement offsetNode))
+                        {
+                            double offset = offsetNode.GetDouble();
+                            if (double.IsNaN(offset) || double.IsInfinity(offset) || Math.Abs(offset) > 100_000)
+                                throw new InvalidOperationException("Ceiling offset must be finite and within +/-100,000 mm.");
+                            Parameter? offsetParameter = ceiling.get_Parameter(BuiltInParameter.CEILING_HEIGHTABOVELEVEL_PARAM);
+                            if (offsetParameter is null || offsetParameter.IsReadOnly ||
+                                !offsetParameter.Set(ToInternal(offset)))
+                                throw new InvalidOperationException("Revit could not set the requested ceiling height above level.");
+                        }
+                        doc.Regenerate();
+                        double area = ceiling.get_Parameter(BuiltInParameter.HOST_AREA_COMPUTED)?.AsDouble() ?? 0;
+                        if (area <= 0)
+                            throw new InvalidOperationException("Revit created a ceiling without a positive computed area.");
+                        createdIds.Add(ceiling.UniqueId);
+                        break;
+                    }
+                    case "revit.create_room":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
+                        JsonElement locationNode = args.GetProperty("location_mm");
+                        if (locationNode.ValueKind != JsonValueKind.Array || locationNode.GetArrayLength() != 2)
+                            throw new InvalidOperationException("Revit room location must contain [x,y] millimetre coordinates.");
+                        double xMm = locationNode[0].GetDouble();
+                        double yMm = locationNode[1].GetDouble();
+                        if (new[] { xMm, yMm }.Any(value => double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > 100_000_000))
+                            throw new InvalidOperationException("Revit room location contains an invalid coordinate.");
+                        string roomName = args.GetProperty("name").GetString() ?? "";
+                        string roomNumber = args.GetProperty("number").GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(roomName) || roomName.Length > 100 ||
+                            string.IsNullOrWhiteSpace(roomNumber) || roomNumber.Length > 20)
+                            throw new InvalidOperationException("Revit room needs a name (1-100 chars) and number (1-20 chars).");
+                        Room room = doc.Create.NewRoom(level, new UV(ToInternal(xMm), ToInternal(yMm)))
+                            ?? throw new InvalidOperationException("Revit did not create a Room at the requested point.");
+                        room.Name = roomName;
+                        room.Number = roomNumber;
+                        doc.Regenerate();
+                        if (room.Area <= 1e-8 || room.Location is not LocationPoint)
+                            throw new InvalidOperationException("The requested Revit Room is not enclosed by room-bounding elements at this location.");
+                        createdIds.Add(room.UniqueId);
+                        break;
+                    }
+                    case "revit.create_beam":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
+                        FamilySymbol symbol = doc.GetElement(args.GetProperty("family_symbol_unique_id").GetString()!) as FamilySymbol
+                            ?? throw new InvalidOperationException("The selected Revit structural framing FamilySymbol no longer exists.");
+                        if (symbol.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_StructuralFraming)
+                            throw new InvalidOperationException("The selected Revit FamilySymbol is not a Structural Framing type.");
+                        JsonElement startNode = args.GetProperty("start_mm");
+                        JsonElement endNode = args.GetProperty("end_mm");
+                        if (startNode.ValueKind != JsonValueKind.Array || startNode.GetArrayLength() != 2 ||
+                            endNode.ValueKind != JsonValueKind.Array || endNode.GetArrayLength() != 2)
+                            throw new InvalidOperationException("Revit beam baselines must contain [x,y] millimetre points.");
+                        XYZ start = new(ToInternal(startNode[0].GetDouble()), ToInternal(startNode[1].GetDouble()), level.Elevation);
+                        XYZ end = new(ToInternal(endNode[0].GetDouble()), ToInternal(endNode[1].GetDouble()), level.Elevation);
+                        if (start.DistanceTo(end) < ToInternal(100))
+                            throw new InvalidOperationException("A Revit beam baseline must be at least 100 mm long.");
+                        if (!symbol.IsActive) symbol.Activate();
+                        doc.Regenerate();
+                        FamilyInstance beam = doc.Create.NewFamilyInstance(
+                            Line.CreateBound(start, end), symbol, level, StructuralType.Beam)
+                            ?? throw new InvalidOperationException("Revit did not create the requested structural beam.");
+                        doc.Regenerate();
+                        if (beam.Location is not LocationCurve beamLocation ||
+                            beamLocation.Curve.Length < ToInternal(100))
+                            throw new InvalidOperationException("The Revit beam does not have a valid native location curve.");
+                        createdIds.Add(beam.UniqueId);
+                        break;
+                    }
+                    case "revit.create_column":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit base Level no longer exists.");
+                        Level topLevel = doc.GetElement(args.GetProperty("top_level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit top Level no longer exists.");
+                        if (topLevel.Elevation <= level.Elevation + ToInternal(100))
+                            throw new InvalidOperationException("A Revit structural column top level must be at least 100 mm above its base level.");
+                        FamilySymbol symbol = doc.GetElement(args.GetProperty("family_symbol_unique_id").GetString()!) as FamilySymbol
+                            ?? throw new InvalidOperationException("The selected Revit structural column FamilySymbol no longer exists.");
+                        if (symbol.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_StructuralColumns)
+                            throw new InvalidOperationException("The selected Revit FamilySymbol is not a Structural Columns type.");
+                        JsonElement locationNode = args.GetProperty("location_mm");
+                        if (locationNode.ValueKind != JsonValueKind.Array || locationNode.GetArrayLength() != 2)
+                            throw new InvalidOperationException("Revit column location must contain [x,y] millimetre coordinates.");
+                        double xMm = locationNode[0].GetDouble();
+                        double yMm = locationNode[1].GetDouble();
+                        if (new[] { xMm, yMm }.Any(value => double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > 100_000_000))
+                            throw new InvalidOperationException("Revit column location contains an invalid coordinate.");
+                        if (!symbol.IsActive) symbol.Activate();
+                        doc.Regenerate();
+                        FamilyInstance column = doc.Create.NewFamilyInstance(
+                            new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation),
+                            symbol, level, StructuralType.Column)
+                            ?? throw new InvalidOperationException("Revit did not create the requested structural column.");
+                        Parameter topConstraint = column.get_Parameter(BuiltInParameter.FAMILY_TOP_LEVEL_PARAM)
+                            ?? throw new InvalidOperationException("The selected structural column family exposes no top-level constraint.");
+                        if (topConstraint.IsReadOnly || !topConstraint.Set(topLevel.Id))
+                            throw new InvalidOperationException("Revit could not set the structural column top-level constraint.");
+                        doc.Regenerate();
+                        if (column.Location is not LocationPoint)
+                            throw new InvalidOperationException("The new Revit structural column has no native point location.");
+                        createdIds.Add(column.UniqueId);
+                        break;
+                    }
                     case "revit.create_level":
                     {
                         string name = args.GetProperty("name").GetString() ?? "";
