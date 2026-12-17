@@ -280,6 +280,11 @@ def show_panel():
             from PySide import QtCore, QtGui as QtWidgets
 
     main_window = Gui.getMainWindow()
+    # The deterministic architectural interviewer and shared host-neutral
+    # contracts must be importable before the NextAI chat widget is loaded.
+    universal_host = Path(__file__).resolve().parent / "universal-host"
+    if universal_host.is_dir() and str(universal_host) not in sys.path:
+        sys.path.insert(0, str(universal_host))
     if sys.version_info < (3, 10):
         QtWidgets.QMessageBox.warning(
             main_window,
