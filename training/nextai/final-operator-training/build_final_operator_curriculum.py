@@ -108,10 +108,25 @@ def sha256_json(value: Any) -> str:
 
 
 def choose_splits() -> dict[str, str]:
-    # These groups are held out globally across every host/mode.
-    train = {item[0] for item in SKILLS[:18]}
-    validation = {item[0] for item in SKILLS[18:22]}
-    test = {item[0] for item in SKILLS[22:]}
+    # Hold out whole capability families across every host and task mode,
+    # while ensuring training includes operator/history methods as well as
+    # 3D geometry, model views, building BIM and engineering disciplines.
+    validation_ids = {
+        "constraints-recompute",
+        "model-to-drawing",
+        "stairs-slabs-roofs",
+        "revision-history-diff-restore",
+    }
+    test_ids = {
+        "mesh-reverse-engineering",
+        "sections-measurement",
+        "structural-civil-site",
+        "undo-rollback-recovery",
+    }
+    all_ids = {item[0] for item in SKILLS}
+    train = all_ids - validation_ids - test_ids
+    validation = validation_ids
+    test = test_ids
     if train & validation or train & test or validation & test:
         raise RuntimeError("Skill split leakage.")
     if train | validation | test != {item[0] for item in SKILLS}:
