@@ -448,7 +448,7 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_room("dining-g", "Ground Dining", 5000, 4000, 3500, 3000, "dining"),
         _native_room("master-g", "Ground Master Bedroom", 8500, 0, 3500, 5000, "bedroom"),
         _native_room("bed1-g", "Ground Bedroom 1", 0, 5000, 4000, 4000, "bedroom"),
-        _native_room("hall-g", "Ground Hall", 4000, 5000, 3500, 2000, "circulation"),
+        _native_room("hall-g", "Ground Hall / Passage", 4000, 5000, 1000, 2000, "circulation"),
         _native_room("bath-g", "Ground Bathroom", 4000, 7000, 2500, 3000, "bathroom"),
         _native_room("stair-core-g", "Ground Floor Dog-leg Stair Core", 7500, 5000, 2200, 4200, "stairwell"),
         _native_room("utility-g", "Ground Utility Room", 9700, 5000, 2300, 4200, "utility"),
