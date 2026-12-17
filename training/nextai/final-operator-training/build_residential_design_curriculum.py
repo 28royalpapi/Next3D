@@ -217,9 +217,15 @@ def _record(host:str,split:str,index:int,seed:int)->dict[str,Any]:
     version=VERSIONS[host]
     rng=random.Random(seed)
     if index%10==0:
-        brief="I have an existing two-bedroom plan. Add the electrical drawing. Do not invent the country, electrical standard, connected loads, circuit ratings, protective devices or cable sizes."
-        target={"message":"I can prepare a coordinated electrical drawing after the design basis is confirmed.",
-          "brief_updates":{"required_clarification":"Which country/state and electrical installation standard apply, and can you provide the connected-load or appliance schedule?"},
+        discipline=("electrical","mechanical","plumbing")[(index//10)%3]
+        questions={
+          "electrical":"Which country/state and electrical installation standard apply, and can you provide the connected-load or appliance schedule?",
+          "mechanical":"Which country/state and mechanical/HVAC standard apply, and can you provide the occupancy, equipment and ventilation design basis?",
+          "plumbing":"Which country/state and plumbing/drainage standard apply, and can you provide the fixture schedule, water source and drainage discharge point?"
+        }
+        brief=f"I have an existing two-bedroom plan. Add the coordinated {discipline} services drawing. Do not invent jurisdiction, design standards, loads, equipment, circuit, duct or pipe sizes."
+        target={"message":f"I can prepare a coordinated {discipline} drawing after its design basis is confirmed.",
+          "brief_updates":{"required_clarification":questions[discipline]},
           "floor_plan":None,"building_spec":None,"operator_plan":None}
         domain="cad_bim_design_intake_mep"
     elif index%5==4:
