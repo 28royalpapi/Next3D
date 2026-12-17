@@ -10,7 +10,8 @@
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": [
     "habeeblateef/nextai-audited-training-corpus",
-    "habeeblateef/nextai-final-parent-adapter-20261217"
+    "habeeblateef/nextai-final-parent-adapter-20261217",
+    "habeeblateef/nextai-native-operator-traces"
   ],
   "competition_sources": [],
   "kernel_sources": [],
