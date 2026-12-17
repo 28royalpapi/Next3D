@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import random
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -233,6 +235,41 @@ def prompt_for(row: dict[str, Any]) -> tuple[str, str, list[str], str]:
     return system, prompt, images, expected
 
 
+
+
+FINAL_OPERATOR_HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+
+
+def select_final_operator_rows(source_rows: list[dict[str, Any]], max_records: int, seed: int):
+    """Balanced L1 held-out selection so the final test does not stop at leading L0 lessons."""
+    per_group = 8
+    categories = {
+        "two_bedroom": lambda row, prompt: row.get("domain") == "cad_bim_residential_design" and re.search(r"\\btwo-bedroom\\b", prompt, re.I),
+        "multi_storey": lambda row, prompt: row.get("domain") == "cad_bim_multistorey_residential_design",
+        "mep_clarification": lambda row, prompt: row.get("domain") == "cad_bim_design_intake_mep",
+        "residential_intake": lambda row, prompt: row.get("domain") == "cad_bim_design_intake_residential",
+    }
+    selected, counts = [], {}
+    for host in FINAL_OPERATOR_HOSTS:
+        counts[host] = {}
+        host_rows = [r for r in source_rows if str(r.get("application") or "").casefold() == host and r.get("evidence_level") == "L1_validated_design_proposal"]
+        for category, predicate in categories.items():
+            candidates = []
+            for row in host_rows:
+                _, prompt, _, _ = prompt_for(row)
+                if predicate(row, prompt):
+                    candidates.append(row)
+            if len(candidates) < per_group:
+                raise RuntimeError(f"FINAL_OPERATOR_EVAL_COVERAGE_MISSING: {host}/{category} has {len(candidates)}, needs {per_group}")
+            digest = hashlib.sha256(f"{seed}:{host}:{category}".encode()).digest()
+            random.Random(int.from_bytes(digest[:8], "big")).shuffle(candidates)
+            selected.extend(candidates[:per_group])
+            counts[host][category] = per_group
+    if max_records not in (0, len(selected)):
+        raise RuntimeError(f"FINAL_OPERATOR_EVAL_REQUIRES_{len(selected)}_BALANCED_RECORDS: requested={max_records}")
+    return selected, {"strategy":"balanced_four_host_L1_residential_acceptance","records":len(selected),"counts":counts}
+
+
 def chat_template_kwargs_for(row: dict[str, Any]) -> dict[str, Any]:
     """Return the same tool/template context used during SFT for held-out generation."""
     raw_kwargs = row.get("chat_template_kwargs") or {}
@@ -276,7 +313,12 @@ def main() -> int:
         raise RuntimeError("The held-out test file is empty.")
     source_test_split_records = len(source_rows)
     source_test_split_sha256 = fingerprint_records(source_rows)
-    rows = source_rows[:args.max_records] if args.max_records else source_rows
+    if os.environ.get("NEXTAI_PREFER_FINAL_OPERATOR_EVAL", "").strip() == "1":
+        rows, evaluation_selection = select_final_operator_rows(source_rows, args.max_records, args.seed)
+        args.max_new_tokens = int(os.environ.get("NEXTAI_EVAL_MAX_NEW_TOKENS", "2048"))
+    else:
+        rows = source_rows[:args.max_records] if args.max_records else source_rows
+        evaluation_selection = {"strategy":"source_order","records":len(rows)}
     evaluated_records_sha256 = fingerprint_records(rows)
     evaluation_is_partial = len(rows) < source_test_split_records
 
@@ -352,6 +394,9 @@ def main() -> int:
         records.append({
             "record_id": row.get("record_id", f"record-{index}"),
             "domain": domain,
+            "application": row.get("application"),
+            "evidence_level": row.get("evidence_level"),
+            "prompt": prompt,
             "tool_schema_supplied": bool(template_kwargs.get("tools")),
             "images_used": len(images),
             "image_max_side_pixels": args.max_image_side,
@@ -378,6 +423,7 @@ def main() -> int:
         "evaluated_records_sha256": evaluated_records_sha256,
         "evaluation_is_partial": evaluation_is_partial,
         "evaluation_limit": args.max_records,
+        "evaluation_selection": evaluation_selection,
         "test_split_used_for_training": False,
         "metrics_by_domain": summary,
         "records": records,
