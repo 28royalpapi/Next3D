@@ -542,9 +542,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
               "properties": {
                 "stairs": { "type": "boolean" },
                 "elevator": { "type": "boolean" },
-                "stair_type": { "enum": ["straight", "L", "dog_leg", "half_turn", "spiral", "other"] },
+                "stair_type": { "enum": ["straight", "dog_leg", "half_turn"] },
                 "stair_location": { "type": "string", "maxLength": 120 },
-                "stair_preference": { "enum": ["straight", "L", "dog_leg", "half_turn", "spiral"] },
+                "stair_preference": { "enum": ["straight", "dog_leg", "half_turn"] },
                 "stair_width_mm": { "type": "number", "minimum": 800, "maximum": 3000 },
                 "elevator_location": { "type": "string", "maxLength": 120 }
               },
@@ -1302,6 +1302,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         for (int i = 0; i < stairs.GetArrayLength(); i++)
         {
             JsonElement stair = stairs[i];
+            string stairType = stair.GetProperty("type").GetString() ?? "";
+            string requestedStairType = GetText("vertical_circulation").Length == 0 ? "" :
+                (_brief.TryGetValue("vertical_circulation", out JsonElement stairBrief) &&
+                 stairBrief.TryGetProperty("stair_preference", out JsonElement selectedStair)
+                    ? selectedStair.GetString() ?? "" : "");
+            if (!stairType.Equals(requestedStairType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The proposed staircase form differs from the user's confirmed stair preference.");
             string source = stair.GetProperty("source_level_id").GetString() ?? "";
             string upper = stair.GetProperty("upper_level_id").GetString() ?? "";
             if (!source.Equals(levels[i].GetProperty("level_id").GetString(), StringComparison.OrdinalIgnoreCase) ||
@@ -1313,8 +1320,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             JsonElement rect = stair.GetProperty("stairwell_rect");
             double x = ReadNumber(rect, "x_mm", 0, 100000);
             double y = ReadNumber(rect, "y_mm", 0, 100000);
-            double w = ReadNumber(rect, "width_mm", width * 2, 15000);
+            double w = ReadNumber(rect, "width_mm", 1500, 15000);
             double d = ReadNumber(rect, "depth_mm", 1500, 20000);
+            double rise = levels[i].GetProperty("floor_to_floor_height_mm").GetDouble();
+            int risers = (int)Math.Ceiling(rise / 175.0);
+            double riserHeight = rise / risers;
+            double requiredCross = stairType == "straight" ? width : 2 * width + 100.0;
+            double requiredRun = Math.Max(1, (int)Math.Ceiling(risers / (stairType == "straight" ? 1.0 : 2.0)) - 1)
+                * stair.GetProperty("tread_depth_mm").GetDouble()
+                + stair.GetProperty("landing_depth_mm").GetDouble();
+            if (riserHeight < 150 || riserHeight > 190 ||
+                Math.Min(w, d) + 1e-6 < requiredCross ||
+                Math.Max(w, d) + 1e-6 < requiredRun)
+                throw new InvalidOperationException("The proposed stairwell cannot contain its calculated risers, clear width, tread run and landing.");
             foreach (JsonElement adjacentLevel in new[] { levels[i], levels[i + 1] })
             {
                 JsonElement plate = adjacentLevel.GetProperty("floor_plate");
@@ -2167,7 +2185,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             buildingForm.IndexOf("block", StringComparison.OrdinalIgnoreCase) >= 0 ||
             buildingForm.IndexOf("duplex", StringComparison.OrdinalIgnoreCase) >= 0;
         if (needsVerticalCirculationBrief && !HasVerticalCirculationAnswer())
-            return "Should this building have a staircase, a lift, both or neither? If it has a staircase, should it be straight, L-shaped, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?";
+            return "Should this building have a staircase, a lift, both or neither? For the current AutoCAD/Revit native plan-detail path, choose straight, Nigerian dog-leg or open-well half-turn, and say where it should sit. L-shaped and spiral stair elements are not silently substituted.";
 
         bool stairsRequested = _brief.TryGetValue("vertical_circulation", out JsonElement circulation) &&
             circulation.ValueKind == JsonValueKind.Object &&
@@ -2178,7 +2196,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_type", out JsonElement stairType) ||
              stairType.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairType.GetString())))
-            return "Choose a staircase form: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral.";
+            return "Choose straight, Nigerian dog-leg or open-well half-turn for the current AutoCAD/Revit native plan-detail path.";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_location", out JsonElement stairLocation) ||
              stairLocation.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairLocation.GetString())))
@@ -2186,7 +2204,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_preference", out JsonElement stairPreference) ||
              stairPreference.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(stairPreference.GetString())))
-            return "After comparing the proposed footprints and landings, choose straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral. Dog-leg and open-well half-turn are separate alternatives.";
+            return "After comparing the proposed footprints and landings, choose straight, Nigerian dog-leg or open-well half-turn. Dog-leg and open-well half-turn are separate alternatives.";
         if (stairsRequested &&
             (!circulation.TryGetProperty("stair_width_mm", out JsonElement stairWidth) ||
              !stairWidth.TryGetDouble(out double clearStairWidth) || clearStairWidth < 800 || clearStairWidth > 3000))
