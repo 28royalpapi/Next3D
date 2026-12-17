@@ -186,7 +186,7 @@ public partial class MainWindow : Window
                     {
                         evidenceConsent = false;
                         evidenceBefore = null;
-                        NativeOperatorTraceRecorder.DisarmPendingApproval();
+                        NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
                         control.ReportProgress("Local training capture was skipped: " + captureError.Message +
                             ". The approved operation can still continue.");
                     }
@@ -206,7 +206,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
                 _pendingOperatorTracePlanJson = null;
                 _pendingOperatorTraceBeforeWorkspaceJson = null;
                 _pendingOperatorTraceVersion = null;
@@ -269,7 +269,7 @@ public partial class MainWindow : Window
             string.IsNullOrWhiteSpace(beforeJson) || string.IsNullOrWhiteSpace(version) ||
             string.IsNullOrWhiteSpace(host))
         {
-            NativeOperatorTraceRecorder.DisarmPendingApproval();
+            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host);
             return null;
         }
 
@@ -358,13 +358,13 @@ public partial class MainWindow : Window
             }
             else
             {
-                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host);
                 return null;
             }
 
             if (!nativeCommitted)
             {
-                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
                 return null;
             }
 
@@ -373,7 +373,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            NativeOperatorTraceRecorder.DisarmPendingApproval();
+            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
             _pendingHandoffControl?.ReportProgress(
                 "The native operation completed, but its local training trace was not captured: " + ex.Message);
             return null;
