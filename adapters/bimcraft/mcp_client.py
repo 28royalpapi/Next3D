@@ -139,6 +139,8 @@ class BIMCraftMCPClient:
         self._observation_interval = 1.5
         self._last_render_monotonic = 0.0
         self._render_interval_seconds = 3.0
+        self._last_viewport_image = None
+        self._last_viewport_image_monotonic = 0.0
 
     def start(self) -> dict[str, Any]:
         if self._process is not None:
@@ -331,7 +333,7 @@ class BIMCraftMCPClient:
     def _image_dimensions(image_bytes: bytes, mime_type: str) -> tuple[int, int] | None:
         """Read image dimensions from a bounded PNG/JPEG header without Pillow."""
         if mime_type == "image/png":
-            if len(image_bytes) < 24 or image_bytes[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+            if len(image_bytes) < 24 or image_bytes[:8] != b"\x89PNG\r\n\x1a\n":
                 return None
             if image_bytes[12:16] != b"IHDR":
                 return None
@@ -339,7 +341,7 @@ class BIMCraftMCPClient:
             return int(width), int(height)
 
         if mime_type in {"image/jpeg", "image/jpg"}:
-            if len(image_bytes) < 4 or image_bytes[:2] != b"\\xff\\xd8":
+            if len(image_bytes) < 4 or image_bytes[:2] != b"\xff\xd8":
                 return None
             offset = 2
             frame_markers = {
@@ -389,6 +391,10 @@ class BIMCraftMCPClient:
         last = float(getattr(self, "_last_render_monotonic", 0.0))
         interval = max(1.0, min(float(getattr(self, "_render_interval_seconds", 3.0)), 30.0))
         if now - last < interval:
+            cached = getattr(self, "_last_viewport_image", None)
+            cached_at = float(getattr(self, "_last_viewport_image_monotonic", 0.0))
+            if cached is not None and now - cached_at <= 6.0:
+                return cached, "cached"
             return None, "render_rate_limited"
         self._last_render_monotonic = now
 
@@ -431,14 +437,17 @@ class BIMCraftMCPClient:
                 if not (160 <= width <= 1600 and 120 <= height <= 1200):
                     continue
                 normalized_mime = "image/jpeg" if mime_type == "image/jpg" else mime_type
-                return {
+                image = {
                     "mime_type": normalized_mime,
                     "data_base64": encoded,
                     "width": width,
                     "height": height,
                     "source": "BIMCraft native MCP render tool",
                     "captured_at": datetime.now(timezone.utc).isoformat(),
-                }, "captured"
+                }
+                self._last_viewport_image = image
+                self._last_viewport_image_monotonic = time.monotonic()
+                return image, "captured"
             return None, "render_returned_no_supported_image"
         except Exception:
             # Viewport capture is supplemental. Preserve the semantic snapshot
