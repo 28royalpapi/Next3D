@@ -227,7 +227,7 @@
           "Worksets",
           "Host relationships"
         ],
-        "floor_plan_v1": "Semantic Revit Walls, bounded Rooms, correct Levels and room tags when required tag families and views are present.",
+        "floor_plan_v1": "Semantic Revit Walls, bounded Rooms, correct Levels and room tags when required tag families and views are present. The typed direct-edit surface also supports creating a native Floor from a simple closed polygon using a live Level and FloorType reference; this does not by itself create a complete building or coordinated slab openings.",
         "explicit_limit": "Wall/Room geometry is not a complete building BIM model. Doors/windows require compatible loaded family symbols and valid host placement; floors, stairs, shafts, levels and multi-storey coordination must be separately implemented and checked."
       },
       "engineering_behaviour": [
