@@ -433,6 +433,7 @@ def build_native_operator_replay_indices(
     host_weights: dict[str, float],
     replay_count: int,
     seed: int,
+    max_replays_per_source: int = 4,
 ) -> tuple[list[int], dict[str, Any]]:
     """Sample only verified successful native execution records by host target.
 
@@ -442,11 +443,15 @@ def build_native_operator_replay_indices(
     """
     if replay_count < 0:
         raise ValueError("Native operator replay count cannot be negative.")
+    if max_replays_per_source < 1:
+        raise ValueError("max_replays_per_source must be positive.")
     if replay_count == 0:
         return [], {
+            "requested_exposures": 0,
             "exposures": 0,
             "host_exposures": {host: 0 for host in host_weights},
             "source_records_by_host": {host: 0 for host in host_weights},
+            "max_replays_per_source": max_replays_per_source,
         }
 
     buckets: dict[str, list[int]] = {host: [] for host in host_weights}
@@ -467,26 +472,37 @@ def build_native_operator_replay_indices(
             "records are missing for: " + ", ".join(missing)
         )
 
-    target_counts = _allocate_weighted_counts(replay_count, host_weights)
+    # Cap repetitions per source trajectory to limit overfitting. The actual
+    # replay amount grows automatically as more real host traces are collected.
+    max_total_by_host = {
+        host: int((len(indices) * max_replays_per_source) / float(host_weights[host]))
+        for host, indices in buckets.items()
+    }
+    effective_count = min(replay_count, min(max_total_by_host.values()))
+    target_counts = _allocate_weighted_counts(effective_count, host_weights)
     rng = random.Random(seed)
     replay: list[int] = []
     for host, target in target_counts.items():
-        source = buckets[host]
-        if target <= len(source):
-            selected = rng.sample(source, target)
-        else:
-            selected = []
-            while len(selected) < target:
-                cycle = list(source)
-                rng.shuffle(cycle)
-                selected.extend(cycle[: min(len(cycle), target - len(selected))])
+        source = list(buckets[host])
+        rng.shuffle(source)
+        full_cycles, remainder = divmod(target, len(source))
+        selected: list[int] = []
+        for cycle_index in range(full_cycles):
+            cycle = list(source)
+            rng.shuffle(cycle)
+            selected.extend(cycle)
+        if remainder:
+            selected.extend(rng.sample(source, remainder))
         replay.extend(selected)
     rng.shuffle(replay)
 
     return replay, {
+        "requested_exposures": replay_count,
         "exposures": len(replay),
         "host_exposures": target_counts,
         "source_records_by_host": {host: len(indices) for host, indices in buckets.items()},
+        "max_replays_per_source": max_replays_per_source,
+        "was_capped_to_avoid_overfitting": len(replay) < replay_count,
     }
 
 
@@ -584,13 +600,17 @@ def build_progressive_curriculum_order(
         "source_records_by_host": {host: 0 for host in (host_weights or {})},
     }
     if operator_replay_fraction > 0:
-        replay_count = int(round(len(ordered_indices) * operator_replay_fraction))
+        requested_replay_count = int(round(len(ordered_indices) * operator_replay_fraction))
         native_replay, native_operator_manifest = build_native_operator_replay_indices(
             rows,
             host_weights=host_weights or {},
-            replay_count=replay_count,
+            replay_count=requested_replay_count,
             seed=seed + 7919,
         )
+        effective_replay_fraction = (
+            len(native_replay) / len(ordered_indices) if ordered_indices else 0.0
+        )
+        native_operator_manifest["effective_fraction_of_base_order"] = effective_replay_fraction
         base_order = ordered_indices
         interleaved: list[int] = []
         replay_cursor = 0
@@ -599,7 +619,7 @@ def build_progressive_curriculum_order(
             chunk = base_order[offset:offset + replay_chunk_size]
             interleaved.extend(chunk)
             cumulative_base = offset + len(chunk)
-            cumulative_target = int(round(cumulative_base * operator_replay_fraction))
+            cumulative_target = int(round(cumulative_base * effective_replay_fraction))
             chunk_replay_count = cumulative_target - previous_target
             if chunk_replay_count:
                 interleaved.extend(
