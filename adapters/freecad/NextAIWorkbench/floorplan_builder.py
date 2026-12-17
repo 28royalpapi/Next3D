@@ -63,8 +63,9 @@ def build_floor_plan(
     created_labels = []
     created_dimensions = []
     created_openings = []
-    offset_x = float((world_offset_mm or {}).get("x_mm", 0.0))
-    offset_y = float((world_offset_mm or {}).get("y_mm", 0.0))
+    site_position = world_offset_mm if world_offset_mm is not None else plan.get("floor_plate", {})
+    offset_x = float((site_position or {}).get("x_mm", 0.0))
+    offset_y = float((site_position or {}).get("y_mm", 0.0))
     elevation = float(base_elevation_mm)
     if not all(math.isfinite(value) for value in (offset_x, offset_y, elevation)):
         raise FloorPlanError("World offsets and base elevation must be finite millimetre values.")
