@@ -402,7 +402,10 @@ def discover_capabilities(query: str = "", offset: int = 0, limit: int = 200):
         ]
         matching = [item for item in ranked if item[0] > 0]
         matching.sort(key=lambda item: (-item[0], item[1]))
-        catalogue = [item[1] for item in matching]
+        # A natural-language request may contain no literal GUI command IDs.
+        # Do not hide the live command surface in that case: return the complete
+        # catalogue so the caller can inspect it or request a filtered follow-up.
+        catalogue = [item[1] for item in matching] if matching else command_ids
     else:
         catalogue = command_ids
 
@@ -418,6 +421,7 @@ def discover_capabilities(query: str = "", offset: int = 0, limit: int = 200):
         "gui_command_discovery_available": callable(getattr(Gui, "listCommands", None)) if Gui is not None else False,
         "command_count": len(command_ids),
         "matched_command_count": total,
+        "query_matched": not bool(terms) or bool(matching),
         "query": str(query),
         "offset": offset,
         "limit": limit,
