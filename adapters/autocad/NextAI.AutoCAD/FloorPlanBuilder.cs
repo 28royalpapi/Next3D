@@ -387,7 +387,7 @@ public static class FloorPlanBuilder
         {
             foreach (FloorPlanSpec spec in specs)
                 receipts.Add(Build(document, spec, userApproved: true));
-            stairReceipts = CreateMultiStoreyStairDetails(document, specs, root.GetProperty("staircases"));
+            stairReceipts = CreateMultiStoreyStairDetails(document, specs, levels, root.GetProperty("staircases"));
         }
         catch (Exception buildError)
         {
@@ -422,7 +422,7 @@ public static class FloorPlanBuilder
 
 
     private static IReadOnlyList<Dictionary<string, object>> CreateMultiStoreyStairDetails(
-        Document document, List<FloorPlanSpec> specs, JsonElement staircases)
+        Document document, List<FloorPlanSpec> specs, JsonElement levels, JsonElement staircases)
     {
         if (staircases.ValueKind != JsonValueKind.Array || staircases.GetArrayLength() != specs.Count - 1)
             throw new InvalidOperationException("A multi-storey drawing set requires one stair specification between every adjacent pair of levels.");
@@ -459,11 +459,16 @@ public static class FloorPlanBuilder
                     double gy = rect.GetProperty("y_mm").GetDouble();
                     double w = rect.GetProperty("width_mm").GetDouble();
                     double d = rect.GetProperty("depth_mm").GetDouble();
-                    double f2f = 0;
-                    if (clearWidth < 800 || clearWidth > 3000 ||
+                    JsonElement sourceLevel = levels.EnumerateArray().FirstOrDefault(item =>
+                        string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
+                    if (sourceLevel.ValueKind != JsonValueKind.Object)
+                        throw new InvalidOperationException("The AutoCAD staircase references an unknown source level.");
+                    double floorToFloorMm = sourceLevel.GetProperty("floor_to_floor_height_mm").GetDouble();
+                    if (!double.IsFinite(floorToFloorMm) || floorToFloorMm < 2000 || floorToFloorMm > 20000 ||
+                        clearWidth < 800 || clearWidth > 3000 ||
                         treadDepth < 230 || treadDepth > 400 ||
                         landingDepth < 800 || landingDepth > 5000)
-                        throw new InvalidOperationException("The staircase dimensions are outside the supported plan-detail range.");
+                        throw new InvalidOperationException("The staircase rise, width, tread or landing dimensions are outside the supported plan-detail range.");
                     var createdForStair = new List<ObjectId>();
                     foreach (FloorPlanSpec level in new[] { source, upper })
                     {
@@ -487,12 +492,8 @@ public static class FloorPlanBuilder
                         bool alongX = w >= d;
                         double runAvailable = alongX ? w : d;
                         double crossAvailable = alongX ? d : w;
-                        int risers = (int)Math.Ceiling((source.WidthMm > 0
-                            ? (upper.LevelId == source.LevelId ? 3000.0 : 3000.0) : 3000.0) / 175.0);
-                        // Use a conservative residential rise when a floor-to-floor
-                        // dimension is not exposed by the per-plan adapter object.
-                        double rise = 175.0 * risers;
-                        double riserHeight = rise / risers;
+                        int risers = (int)Math.Ceiling(floorToFloorMm / 175.0);
+                        double riserHeight = floorToFloorMm / risers;
                         int perFlight = type == "straight" ? risers : (int)Math.Ceiling(risers / 2.0);
                         int treads = Math.Max(1, perFlight - 1);
                         double run = treads * treadDepth;
