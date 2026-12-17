@@ -191,6 +191,7 @@ internal static class RevitWorkspaceObserver
                 id = string.IsNullOrWhiteSpace(doc.PathName) ? doc.Title : doc.PathName,
                 name = doc.Title,
                 path = doc.PathName,
+                persistent_id = doc.ProjectInformation?.UniqueId ?? doc.Title,
                 is_workshared = doc.IsWorkshared
             },
             units = new { length = "internal feet", area = "internal square feet" },
