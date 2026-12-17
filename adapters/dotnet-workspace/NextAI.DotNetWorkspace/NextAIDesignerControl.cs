@@ -668,6 +668,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             user_message = question
         });
 
+        int storeyCount = TryGetStoreyCount(out int knownStoreyCount) ? knownStoreyCount : 1;
         bool confirmedGridMode = GetText("floor_layout_mode").Trim().ToLowerInvariant() is
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
@@ -1109,7 +1110,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (missingQuestion != null)
             return new AgentTurn(message + Environment.NewLine + missingQuestion, null, "");
 
-        if (TryGetStoreyCount(out int storeyCount) && storeyCount > 1)
+        if (storeyCount > 1)
         {
             if (!root.TryGetProperty("building_spec", out JsonElement buildingSpec) ||
                 buildingSpec.ValueKind != JsonValueKind.Object)
@@ -2143,7 +2144,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string layoutMode = GetText("floor_layout_mode").Trim().ToLowerInvariant();
         if (layoutMode.Length == 0)
             return "How would you like to define room positions: room-by-room dimensions, or by allocating rooms between site/building grid lines (for example X axes A–B and Y axes 1–3)?";
-        if (storeyCount > 1 && layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation")
+        if (storeyCount > 1 && (layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation"))
             return "For this multi-storey Autodesk workflow, use room_by_room for now so each floor can have its own independent room schedule and opening positions. The single-floor grid allocator must not be reused as if every floor had the same layout.";
 
         if (layoutMode is "grid" or "grid_based" or "site_grid" or "grid_allocation")
