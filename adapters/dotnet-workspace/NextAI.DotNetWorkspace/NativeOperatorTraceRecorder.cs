@@ -12,7 +12,8 @@ namespace NextAI.DotNetWorkspace;
 
 /// <summary>
 /// Optional, local-only capture of successful native operator transactions.
-/// Capture is disabled unless NEXTAI_ENABLE_NATIVE_TRACE_CAPTURE=1.
+/// Capture is disabled unless the user explicitly opts in for one approved task
+/// in the in-app consent control, or sets NEXTAI_ENABLE_NATIVE_TRACE_CAPTURE=1.
 /// No files are uploaded by this class.
 /// </summary>
 public static class NativeOperatorTraceRecorder
@@ -35,6 +36,9 @@ public static class NativeOperatorTraceRecorder
     /// </summary>
     public static void ArmForNextApprovedExecution() =>
         Interlocked.Exchange(ref _nextApprovedOperationArmed, 1);
+
+    public static void DisarmPendingApproval() =>
+        Interlocked.Exchange(ref _nextApprovedOperationArmed, 0);
 
     private static bool ConsumeCapturePermission() =>
         EnvironmentCaptureEnabled || Interlocked.Exchange(ref _nextApprovedOperationArmed, 0) == 1;
@@ -66,7 +70,7 @@ public static class NativeOperatorTraceRecorder
         try
         {
             string host = HostHandoffStore.ValidateHost(hostId);
-            if (host != "autocad" && host != "revit") return null;
+            if (host is not ("autocad" or "revit" or "freecad" or "bimcraft")) return null;
             if (string.IsNullOrWhiteSpace(applicationVersion) ||
                 string.IsNullOrWhiteSpace(documentId) ||
                 string.IsNullOrWhiteSpace(approvedPlanJson) ||
@@ -493,6 +497,8 @@ public static class NativeOperatorTraceRecorder
     private static string CanonicalReleaseVersion(string host, string rawVersion)
     {
         string raw = (rawVersion ?? "").Trim();
+        if (host == "freecad" && raw.StartsWith("26.3", StringComparison.Ordinal)) return "26.3";
+        if (host == "bimcraft" && raw.StartsWith("0.12", StringComparison.Ordinal)) return "0.12";
         if (raw.IndexOf("2025", StringComparison.Ordinal) >= 0) return "2025";
         if (raw.IndexOf("2026", StringComparison.Ordinal) >= 0) return "2026";
         if (raw.IndexOf("2027", StringComparison.Ordinal) >= 0) return "2027";
