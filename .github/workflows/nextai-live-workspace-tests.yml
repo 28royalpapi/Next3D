@@ -55,6 +55,7 @@ jobs:
             adapters/universal-host/workspace_publisher.py \
             adapters/freecad/NextAIWorkbench/workspace_observer.py \
             adapters/freecad/NextAIWorkbench/adapter.py \
+            adapters/freecad/NextAIWorkbench/nextai_panel.py \
             adapters/bimcraft/mcp_client.py
       - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
         run: |
