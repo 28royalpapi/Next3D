@@ -1,0 +1,73 @@
+name: NextAI final operator curriculum integrity preflight
+
+on:
+  push:
+    branches: [nextai-final-operator-training]
+    paths:
+      - "training/nextai/final-operator-training/**"
+      - "tests/nextai/test_final_operator_curriculum.py"
+      - ".github/workflows/nextai-final-operator-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-final-operator-preflight
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the final training branch
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-final-operator-training
+          submodules: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install image generation dependency
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Run final curriculum integrity tests
+        run: python -m unittest discover -s tests/nextai -p test_final_operator_curriculum.py -v
+      - name: Build and audit the exact final operator corpus
+        run: |
+          set -euo pipefail
+          python training/nextai/final-operator-training/build_final_operator_curriculum.py --output-dir .nextai-final-operator-corpus --seed 350017
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".nextai-final-operator-corpus")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["status"] == "PASS"
+          assert manifest["records"] == {"train": 576, "validation": 128, "test": 128}
+          assert manifest["total_records"] == 832
+          assert manifest["images"] == manifest["unique_image_files"] == 832
+          assert manifest["native_execution_claimed"] is False
+          for split in ("train", "validation", "test"):
+              rows = [json.loads(line) for line in (root / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()]
+              assert len(rows) == manifest["records"][split]
+              assert all(row["application_version"] for row in rows)
+              assert all(row["curriculum_stage"] == "cad_bim_fluency" for row in rows)
+              for row in rows:
+                  for image in row["images"]:
+                      assert (root / image).is_file()
+          print("FINAL_OPERATOR_CORPUS_PREFLIGHT=PASS")
+          print("FINAL_OPERATOR_RECORDS=832")
+          print("FINAL_OPERATOR_TRAIN_VALIDATION_TEST=576/128/128")
+          print("FINAL_OPERATOR_UNIQUE_SCHEMATIC_IMAGES=832")
+          print("FINAL_OPERATOR_HOSTS=AutoCAD-2025,Revit-2025,FreeCAD-26.3,BIMCraft-0.12")
+          print("FINAL_OPERATOR_NATIVE_TRACE_CLAIMED=0")
+          PY
+      - name: Preserve generated curriculum as a downloadable preflight artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-final-operator-curriculum-preflight
+          path: .nextai-final-operator-corpus/
+          if-no-files-found: warn
+          retention-days: 14
