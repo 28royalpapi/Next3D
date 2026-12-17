@@ -1741,6 +1741,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ["envelope"] = new JsonObject { ["width_mm"] = width, ["depth_mm"] = depth },
             ["wall_height_mm"] = 3000,
             ["wall_thickness_mm"] = 200,
+            ["roof"] = new JsonObject
+            {
+                ["type"] = GetText("roof_type"),
+                ["pitch_degrees"] = GetText("roof_type").Equals("flat", StringComparison.OrdinalIgnoreCase) ? 0 : 25,
+                ["thickness_mm"] = 150,
+                ["overhang_mm"] = 300,
+                ["ridge_direction"] = "x"
+            },
             ["grid"] = gridNode.DeepClone(),
             ["rooms"] = rooms,
             ["openings"] = _brief.TryGetValue("opening_schedule", out JsonElement confirmedOpeningSchedule) &&
