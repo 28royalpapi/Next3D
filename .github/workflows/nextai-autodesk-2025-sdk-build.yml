@@ -44,6 +44,10 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Compile standalone NextAI Desktop host bridge
+        shell: pwsh
+        run: dotnet build apps/NextAI.Desktop/NextAI.Desktop.csproj --configuration Release
+
       - name: Compile AutoCAD 2025 against pinned managed SDK
         shell: pwsh
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true -p:AutoCADSdkPackageVersion=25.0.1
