@@ -1569,6 +1569,7 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
         source = (root / "training/nextai/run_large_scale_training.py").read_text(encoding="utf-8")
         self.assertIn('"--curriculum-replay-fraction"', source)
         self.assertIn('"--curriculum-replay-chunk-size"', source)
+        self.assertIn('"--operator-replay-fraction"', source)
         self.assertIn('"curriculum_schedule.json"', source)
 
 
