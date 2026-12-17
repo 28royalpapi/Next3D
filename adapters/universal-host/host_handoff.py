@@ -76,7 +76,7 @@ def publish_approved_floor_plan(host_id: str, floor_plan: Mapping[str, Any]) -> 
     return {"request_id": request_id, "host_id": host, "status": "queued", "path": str(path)}
 
 def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[str, Any]) -> dict:
-    """Queue a complete, independently validated FreeCAD multi-storey proposal."""
+    """Queue a complete FreeCAD multi-storey proposal with independently validated per-level openings."""
     host = _host(host_id)
     if host != "freecad":
         raise HandoffError("Native multi-storey handoff is currently implemented only for the FreeCAD connector.")
@@ -104,11 +104,9 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
                     "Level '" + coordinated["level_name"] +
                     "' floor-plan dimensions must match its independent floor plate."
                 )
-            if plan["openings"]:
-                raise HandoffError(
-                    "The current native multi-storey FreeCAD builder does not yet create hosted door/window openings. "
-                    "No building was queued."
-                )
+            # validate_floor_plan validates each level's opening IDs, dimensions,
+            # wall side, offsets, room references and overlapping intervals. The
+            # FreeCAD native builder creates the hosted Arch objects per level.
         staircases = building_spec.get("staircases")
         if not isinstance(staircases, list) or len(staircases) != len(levels) - 1:
             raise HandoffError("Provide one confirmed staircase transition for every adjacent pair of storeys.")
