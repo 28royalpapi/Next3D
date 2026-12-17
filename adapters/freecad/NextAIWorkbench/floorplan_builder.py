@@ -700,6 +700,8 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                 "floor_plate": next(level["floor_plate"] for level in stack["levels"] if level["level_id"] == item["storey_id"]),
                 "building_part": item["building_part"], "floor_slab": item["floor_slab"],
                 "wall_count": item["wall_count"], "space_count": item["space_count"],
+                "opening_count": item["opening_count"],
+                "opening_objects": list(item.get("opening_objects", [])),
             }
             for item in created_levels
         ],
