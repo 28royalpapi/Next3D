@@ -30,9 +30,9 @@ class OperatorCurriculumTests(unittest.TestCase):
 
             self.assertEqual(manifest["curriculum_version"], VERSION)
             self.assertEqual(manifest["records"], {
-                "train": 16 * 14,
-                "validation": 16 * 2,
-                "test": 16 * 2,
+                "train": 20 * 14,
+                "validation": 20 * 2,
+                "test": 20 * 2,
             })
             self.assertGreater(manifest["images"], manifest["records"]["train"])
             for split in ("train", "validation", "test"):
@@ -65,6 +65,48 @@ class OperatorCurriculumTests(unittest.TestCase):
                 question = updates["required_clarification"].lower()
                 self.assertIn("how many storeys", question)
                 self.assertIn("ground floor", question)
+
+            # New 500-step v2 specialist tasks must be multimodal and keep the
+            # clarification-before-write discipline.
+            specialist_topics = {
+                "staircase_coordination",
+                "opening_schedule_detail",
+                "roof_form_coordination",
+                "cad_native_operations",
+            }
+            for topic in specialist_topics:
+                selected = [row for row in rows if row["topic"] == topic]
+                self.assertTrue(selected, f"Missing specialist topic: {topic}")
+                for row in selected:
+                    self.assertTrue(row["images"], f"{topic} must be image-grounded")
+                    self.assertTrue(all((root / item).is_file() for item in row["images"]))
+                    target = __import__("json").loads(row["messages"][-1]["content"])
+                    self.assertTrue(target["brief_updates"].get("required_clarification"))
+                    self.assertIsNone(target["floor_plan"])
+                    self.assertIsNone(target["building_spec"])
+            stair_targets = [
+                __import__("json").loads(row["messages"][-1]["content"])
+                for row in rows if row["topic"] == "staircase_coordination"
+            ]
+            for target in stair_targets:
+                stair = target["brief_updates"]["vertical_circulation"]
+                self.assertEqual(stair["stair_type"], "dog_leg")
+                self.assertTrue(stair["slab_opening_required"])
+            roof_targets = [
+                __import__("json").loads(row["messages"][-1]["content"])
+                for row in rows if row["topic"] == "roof_form_coordination"
+            ]
+            for target in roof_targets:
+                self.assertEqual(
+                    target["brief_updates"]["combined_elevations_required"],
+                    ["front", "rear", "left", "right"],
+                )
+            opening_targets = [
+                __import__("json").loads(row["messages"][-1]["content"])
+                for row in rows if row["topic"] == "opening_schedule_detail"
+            ]
+            for target in opening_targets:
+                self.assertTrue(target["brief_updates"]["native_wall_host_required"])
 
             complete_bungalow = [row for row in rows if row["topic"] == "complete_bungalow"]
             complete_multi = [row for row in rows if row["topic"] == "complete_multistorey"]
