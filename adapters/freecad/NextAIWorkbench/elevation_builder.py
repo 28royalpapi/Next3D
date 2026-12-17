@@ -56,7 +56,7 @@ def _collect_building_sources(doc, level_ids: Iterable[str]) -> tuple[list, dict
             "Space" in type_id
             or "BuildingPart" in type_id
             or "DocumentObjectGroup" in type_id
-            or "NextAIRoomId" in properties
+            or str(getattr(obj, "Name", "")).startswith("NextAISpace")
         ):
             continue
 
