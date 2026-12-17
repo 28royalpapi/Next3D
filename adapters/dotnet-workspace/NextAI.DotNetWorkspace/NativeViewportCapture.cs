@@ -139,20 +139,22 @@ public static class NativeViewportCapture
                 BitmapSizeOptions.FromWidthAndHeight(width, height));
             captured.Freeze();
 
-            byte[]? jpeg = Encode(captured, 1024, 768, 55);
-            int outputWidth = captured.PixelWidth;
-            int outputHeight = captured.PixelHeight;
+            int maxWidth = 1024;
+            int maxHeight = 768;
+            int quality = 55;
+            byte[]? jpeg = Encode(captured, maxWidth, maxHeight, quality);
             if (jpeg is null || jpeg.Length > MaximumRawImageBytes)
             {
-                jpeg = Encode(captured, 800, 600, 38);
+                maxWidth = 800;
+                maxHeight = 600;
+                quality = 38;
+                jpeg = Encode(captured, maxWidth, maxHeight, quality);
                 if (jpeg is null || jpeg.Length > MaximumRawImageBytes)
                     return null;
             }
-            double scale = Math.Min(1.0, Math.Min(1024.0 / captured.PixelWidth, 768.0 / captured.PixelHeight));
-            if (jpeg.Length > MaximumRawImageBytes / 2)
-                scale = Math.Min(scale, Math.Min(800.0 / captured.PixelWidth, 600.0 / captured.PixelHeight));
-            outputWidth = Math.Max(1, (int)Math.Round(captured.PixelWidth * scale));
-            outputHeight = Math.Max(1, (int)Math.Round(captured.PixelHeight * scale));
+            double outputScale = Math.Min(1.0, Math.Min((double)maxWidth / captured.PixelWidth, (double)maxHeight / captured.PixelHeight));
+            int outputWidth = Math.Max(1, (int)Math.Round(captured.PixelWidth * outputScale));
+            int outputHeight = Math.Max(1, (int)Math.Round(captured.PixelHeight * outputScale));
 
             var result = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -160,7 +162,7 @@ public static class NativeViewportCapture
                 ["data_base64"] = Convert.ToBase64String(jpeg),
                 ["width"] = outputWidth,
                 ["height"] = outputHeight,
-                ["source"] = (source ?? "native host window")[:100],
+                ["source"] = (source ?? "native host window").Substring(0, Math.Min(100, (source ?? "native host window").Length)),
                 ["captured_at"] = DateTimeOffset.UtcNow.ToString("O")
             };
             lock (CacheGate) Cache[hwnd] = (DateTime.UtcNow, result);

@@ -29,7 +29,7 @@ internal static class RevitWorkspaceObserver
         try
         {
             await BrokerRegistration.RegisterAsync(applicationVersion);
-            object snapshot = Capture(uidoc, applicationVersion);
+            object snapshot = Capture(uiapp, uidoc, applicationVersion);
             await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot);
         }
         catch
@@ -44,12 +44,12 @@ internal static class RevitWorkspaceObserver
         UIDocument? uidoc = uiapp.ActiveUIDocument;
         if (uidoc?.Document is null) return false;
         BrokerRegistration.RegisterAsync(applicationVersion).GetAwaiter().GetResult();
-        bool published = LiveWorkspaceClient.PublishWorkspaceAsync("revit", Capture(uidoc, applicationVersion)).GetAwaiter().GetResult();
+        bool published = LiveWorkspaceClient.PublishWorkspaceAsync("revit", Capture(uiapp, uidoc, applicationVersion)).GetAwaiter().GetResult();
         if (published) _lastPublishUtc = DateTime.UtcNow;
         return published;
     }
 
-    private static object Capture(UIDocument uidoc, string version)
+    private static object Capture(UIApplication uiapp, UIDocument uidoc, string version)
     {
         Document doc = uidoc.Document;
         View view = doc.ActiveView;
@@ -170,7 +170,7 @@ internal static class RevitWorkspaceObserver
             object_count = reportedCount,
             objects_truncated = reportedCount > objects.Count,
             viewport_image = NativeViewportCapture.CaptureWindow(
-                uidoc.Application.MainWindowHandle, "Revit main application window"),
+                uiapp.MainWindowHandle, "Revit main application window"),
             workspace_summary = new { source = "Revit native DB/API observer + native viewport capture" }
         };
     }
