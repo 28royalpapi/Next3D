@@ -100,7 +100,8 @@ jobs:
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
           expected = {"train": 315, "validation": 50, "test": 45}
           assert manifest.get("records") == expected, manifest.get("records")
-          assert manifest.get("images", 0) >= 608, manifest.get("images")
+          assert manifest.get("images", 0) >= 622, manifest.get("images")
+          assert manifest.get("unique_image_files") == manifest.get("images")
           assert manifest.get("two_bedroom_examples") == 50
           assert manifest.get("native_execution_claimed") is False
           assert set(manifest.get("host_counts", {})) == set(expected)
