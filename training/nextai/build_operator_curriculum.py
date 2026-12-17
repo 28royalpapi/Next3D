@@ -732,7 +732,88 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
     )
     return user, _json_target(message, updates, floor_plan=None, building_spec=building), "cad_complete_multistorey_proposal"
 
+
+
+def _two_bedroom_proposal(index: int, host: str):
+    width = 10000 + (index % 5) * 500
+    depth = 8500 + (index % 4) * 500
+    sx, sy = width / 12000.0, depth / 10000.0
+    def X(value): return int(round(value * sx))
+    def Y(value): return int(round(value * sy))
+    def room(room_id, name, bounds, space_type):
+        xa,ya,xb,yb=bounds
+        return _native_room(room_id,name,X(xa),Y(ya),X(xb)-X(xa),Y(yb)-Y(ya),space_type)
+    rooms = [
+        room("living","Living / Dining",(0,0,7000,4000),"living"),
+        room("kitchen","Kitchen",(7000,0,12000,4000),"kitchen"),
+        room("bed2","Bedroom 2",(0,4000,4500,7500),"bedroom"),
+        room("hall","Hall / Circulation",(4500,4000,8000,6000),"circulation"),
+        room("shared-bath","Shared Bathroom",(4500,6000,8000,8000),"bathroom"),
+        room("store","Store",(0,7500,2500,10000),"store"),
+        room("laundry","Laundry",(2500,7500,4500,10000),"utility"),
+        room("wic","Walk-in Closet",(4500,8000,6000,10000),"closet"),
+        room("study-nook","Study Nook",(6000,8000,8000,10000),"office"),
+        room("master","Master Bedroom",(8000,4000,12000,8000),"bedroom"),
+        room("ensuite","Master En-suite",(8000,8000,12000,10000),"bathroom"),
+    ]
+    roof_type = ("gable","hip","flat","shed","mansard")[index % 5]
+    doors = [
+        _native_opening("D-01-entry","door","living","south",X(1400),X(900),2100),
+        _native_opening("D-02-bedroom-2","door","bed2","east",Y(600),Y(850),2100),
+        _native_opening("D-03-shared-bath","door","shared-bath","south",X(900),X(800),2100),
+        _native_opening("D-04-master","door","master","west",Y(550),Y(900),2100),
+        _native_opening("D-05-ensuite","door","ensuite","south",X(900),X(800),2100),
+    ]
+    windows = [
+        _native_opening("W-01-living","window","living","west",Y(1100),Y(1600),1200,900),
+        _native_opening("W-02-kitchen","window","kitchen","east",Y(1000),Y(1500),1200,900),
+        _native_opening("W-03-bedroom-2","window","bed2","west",Y(1000),Y(1400),1200,900),
+        _native_opening("W-04-master","window","master","east",Y(1400),Y(1700),1200,900),
+    ]
+    room_program=[{"id":r["id"],"name":r["name"],"space_type":r["space_type"]} for r in rooms]
+    plot_width=width+6000+(index%3)*1000
+    plot_depth=depth+6000+((index+1)%3)*1000
+    setback_x=1000+(index%2)*500
+    setback_y=1000+((index+2)%2)*500
+    floor_plan={
+        "schema_version":"1.0.0","units":"mm","storey_id":"ground","storey_name":"Ground Floor",
+        "building_name":f"NextAI Two-Bedroom Bungalow {index+1:02d}",
+        "building_type":"residential","envelope":{"width_mm":width,"depth_mm":depth},
+        "floor_plate":{"x_mm":setback_x,"y_mm":setback_y,"width_mm":width,"depth_mm":depth},
+        "plot":{"width_mm":plot_width,"depth_mm":plot_depth},
+        "wall_height_mm":3000,"wall_thickness_mm":200+(index%2)*25,
+        "grid":None,"rooms":rooms,"openings":doors+windows,
+        "roof":{"type":roof_type,"pitch_degrees":0 if roof_type=="flat" else (25+(index%3)*5),
+                "thickness_mm":150,"overhang_mm":300,"ridge_direction":"x"},
+    }
+    orientation=("north","east","south","west")[index%4]
+    user=(
+        f"Variation {index+1}: I confirm a single-storey two-bedroom bungalow on a "
+        f"{plot_width/1000:.1f} m by {plot_depth/1000:.1f} m plot. Use a {width/1000:.1f} m by "
+        f"{depth/1000:.1f} m footprint, front facing {orientation}, with a master en-suite, "
+        f"shared bathroom, living/dining, kitchen, laundry and store. Use a {roof_type} roof."
+    )
+    message=(
+        f"The plot is {plot_width/1000:.1f} m × {plot_depth/1000:.1f} m; the building footprint is "
+        f"{width/1000:.1f} m × {depth/1000:.1f} m. The proposal contains exactly two bedrooms, "
+        "a master en-suite, shared bathroom and service spaces. Every opening has an ID, host room, "
+        "wall side, offset and size. Generated dimensions remain proposed until user confirmation."
+    )
+    updates={
+        "building_type":"residential","building_form":"bungalow","storey_intent":"single","storeys":1,
+        "residential_unit_count":1,"bedroom_count":2,"master_bedroom":True,"master_ensuite":True,
+        "room_program":room_program,"plot_dimensions_mm":{"width_mm":plot_width,"depth_mm":plot_depth},
+        "site_dimensions_mm":{"width_mm":width,"depth_mm":depth},
+        "floor_plate_mm":{"x_mm":setback_x,"y_mm":setback_y,"width_mm":width,"depth_mm":depth},
+        "front_orientation":orientation,"door_count":len(doors),"window_count":len(windows),
+        "roof_type":roof_type,"floor_layout_mode":"room_by_room","scale_mode":"scaled",
+        "services_requested":["architectural"],
+    }
+    return user,_json_target(message,updates,floor_plan=floor_plan,building_spec=None),"cad_two_bedroom_floorplan_reasoning"
+
 def _scenario(topic: str, index: int, host: str, seed: int):
+    if topic == "two_bedroom_floorplan":
+        return _two_bedroom_proposal(index, host)
     if topic == "complete_bungalow":
         user, target, domain = _complete_bungalow_proposal(seed, index, host)
     elif topic == "complete_multistorey":
