@@ -259,7 +259,7 @@ def make_building_spec(seed:int)->dict[str,Any]:
     ground_core=(7500,6000,3000,4000)
     first_core=(6500,5000,3000,4000)
     ground=make_floor_plan(18000,16000,seed,3,core=ground_core,room_count=11)
-    first=make_floor_plan(16000,14000,seed+104729,5,core=first_core,room_count=15)
+    first=make_floor_plan(18000,16000,seed+104729,5,core=first_core,room_count=15)
     ground.pop("roof",None); first.pop("roof",None)
     return {"schema_version":"1.0.0","units":"mm","building_name":"Independently designed two-storey residence",
       "plot":{"width_mm":20000,"depth_mm":18000},
@@ -271,7 +271,7 @@ def make_building_spec(seed:int)->dict[str,Any]:
         "floor_plan":ground},
        {"level_id":"first","level_name":"First Floor","finished_floor_elevation_mm":3300,
         "floor_to_floor_height_mm":3300,"clear_ceiling_height_mm":2700,"slab_thickness_mm":200,
-        "ceiling_service_zone_mm":200,"floor_plate":{"x_mm":1000,"y_mm":1000,"width_mm":16000,"depth_mm":14000},
+        "ceiling_service_zone_mm":200,"floor_plate":{"x_mm":1000,"y_mm":1000,"width_mm":18000,"depth_mm":16000},
         "floor_plan":first}],
       "staircases":[{"type":"dog_leg","source_level_id":"ground","upper_level_id":"first",
         "clear_width_mm":1000,"tread_depth_mm":280,"landing_depth_mm":1000,
