@@ -20,10 +20,13 @@ internal static class AutoCADWorkspaceObserver
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null || (!force && (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 700)) return;
         _lastPublishUtc = DateTime.UtcNow;
+        // AutoCAD database/editor APIs and the viewport HWND are captured on
+        // the AutoCAD UI thread before any asynchronous network continuation.
+        object snapshot = Capture(doc);
         try
         {
             await BrokerRegistration.RegisterAsync();
-            await LiveWorkspaceClient.PublishWorkspaceAsync("autocad", Capture(doc));
+            await LiveWorkspaceClient.PublishWorkspaceAsync("autocad", snapshot);
         }
         catch { /* Never interrupt an active AutoCAD command for optional observation. */ }
     }

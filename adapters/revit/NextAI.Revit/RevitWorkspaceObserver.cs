@@ -28,8 +28,10 @@ internal static class RevitWorkspaceObserver
         _lastPublishUtc = DateTime.UtcNow;
         try
         {
-            await BrokerRegistration.RegisterAsync(applicationVersion);
+            // Revit API reads, including document elements, active view and
+            // UIApplication.MainWindowHandle, must finish on the Idling thread.
             object snapshot = Capture(uiapp, uidoc, applicationVersion);
+            await BrokerRegistration.RegisterAsync(applicationVersion);
             await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot);
         }
         catch

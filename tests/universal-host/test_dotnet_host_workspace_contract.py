@@ -57,6 +57,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('normalised["viewport_image"]', workspace)
         self.assertIn('"viewport_image": snapshot.get("viewport_image")', workspace)
 
+    def test_autocad_and_revit_capture_native_workspace_before_network_awaits(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        auto_capture = autocad.index("object snapshot = Capture(doc);")
+        auto_register = autocad.index("await BrokerRegistration.RegisterAsync();")
+        revit_capture = revit.index("object snapshot = Capture(uiapp, uidoc, applicationVersion);")
+        revit_register = revit.index("await BrokerRegistration.RegisterAsync(applicationVersion);")
+        self.assertLess(auto_capture, auto_register)
+        self.assertLess(revit_capture, revit_register)
+
     def test_all_dotnet_hosts_capture_their_own_native_application_window(self):
         helper = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeViewportCapture.cs").read_text(encoding="utf-8")
         autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs").read_text(encoding="utf-8")
