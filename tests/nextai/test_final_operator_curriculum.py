@@ -66,6 +66,18 @@ class FinalOperatorCurriculumTests(unittest.TestCase):
                 modes = {row["scenario_mode"] for row in rows if row["application"] == host}
                 self.assertEqual(modes, expected)
 
+    def test_training_contains_operator_history_skills_and_all_curriculum_stages(self):
+        training_skills = {row["curriculum_skill_id"] for row in self.rows["train"]}
+        self.assertTrue({
+            "native-object-inspection",
+            "live-capability-discovery",
+            "in-place-revision",
+            "multi-host-workflow",
+        }.issubset(training_skills))
+        for rows in self.rows.values():
+            stages = {row["curriculum_stage"] for row in rows}
+            self.assertTrue({"cad_bim_fluency", "engineering_disciplines", "operator_methods"}.issubset(stages))
+
     def test_3d_is_the_default_and_l0_does_not_fake_native_execution(self):
         for rows in self.rows.values():
             for row in rows:
