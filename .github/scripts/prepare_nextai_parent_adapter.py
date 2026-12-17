@@ -118,7 +118,13 @@ def prepare(download_dir: Path, expected_steps: int, output_dir: Path) -> dict[s
             if member.name.startswith(adapter_prefix) and member.isfile():
                 relative = PurePosixPath(member.name).relative_to(PurePosixPath(adapter_prefix))
                 # Only adapter and processor/config assets are retained, never training state.
-                copy_safe_member(archive, member, adapter_dir.joinpath(*relative.parts))
+                destination = adapter_dir.joinpath(*relative.parts)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    raise FileNotFoundError(f"Cannot read adapter bundle member: {member.name}")
+                with source, destination.open("wb") as handle:
+                    shutil.copyfileobj(source, handle)
         config_path = adapter_dir / "adapter_config.json"
         if not config_path.is_file():
             raise RuntimeError("PARENT_ADAPTER_CONFIG_MISSING")
