@@ -79,6 +79,8 @@ jobs:
           data_source = "".join(code_cells[2]["source"])
           assert "'--per-topic','18'" in data_source
           assert "'--two-bedroom-cases','50'" in data_source
+          eval_source = "".join(next(c["source"] for c in notebook["cells"] if c.get("id") == "run-500-step-adaptation"))
+          assert "'--evaluation-max-records', '45'" in eval_source
           print("NEXTAI_OPERATOR_NOTEBOOK_VALIDATION=PASS")
           print("NEXTAI_OPERATOR_OPTIMIZER_STEP_TARGET=500")
           print("NEXTAI_OPERATOR_CURRICULUM_VERSION=nextai-cad-bim-operator-500-v2")
