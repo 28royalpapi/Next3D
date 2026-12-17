@@ -598,7 +598,8 @@ public static class FloorPlanBuilder
         {
             for (int i = 1; i <= treadsPerFlight; i++)
             {
-                double station = i * treadDepth;
+                // A dog-leg/half-turn second flight returns in the opposite direction.
+                double station = reverse ? run - i * treadDepth : i * treadDepth;
                 Point(station, crossOffset, out double ax, out double ay);
                 Point(station, crossOffset + clearWidth, out double bx, out double by);
                 AddLine(ax, ay, bx, by, flightName + "_tread");
