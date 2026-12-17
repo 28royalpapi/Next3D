@@ -81,8 +81,40 @@ jobs:
           print("NEXTAI_OPERATOR_NOTEBOOK_VALIDATION=PASS")
           print("NEXTAI_OPERATOR_OPTIMIZER_STEP_TARGET=500")
           print("NEXTAI_OPERATOR_EFFECTIVE_BATCH=2")
-          print("NEXTAI_OPERATOR_DATASET=16 authored domains × 18 cases (288 records), with separate validation/test splits")
+          print("NEXTAI_OPERATOR_DATASET=20 authored domains × 18 cases (360 records), with separate validation/test splits")
           print("NEXTAI_OPERATOR_KAGGLE_KERNEL=" + metadata["id"])
+          PY
+
+      - name: Build and audit the exact image-grounded operator corpus
+        run: |
+          set -euo pipefail
+          python training/nextai/build_operator_curriculum.py --output-dir /tmp/nextai-operator-500-preflight --per-topic 18 --seed 350017
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/nextai-operator-500-preflight")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          expected = {"train": 280, "validation": 40, "test": 40}
+          assert manifest.get("records") == expected, manifest.get("records")
+          assert manifest.get("images", 0) >= 530, manifest.get("images")
+          assert manifest.get("native_execution_claimed") is False
+          assert set(manifest.get("host_counts", {})) == set(expected)
+          for split in expected:
+              assert set(manifest["host_counts"][split]) == {"autocad", "revit", "freecad", "bimcraft"}
+              assert all(value > 0 for value in manifest["host_counts"][split].values())
+              rows = [json.loads(line) for line in (root / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()]
+              assert len(rows) == expected[split]
+              assert all(row.get("images") for row in rows)
+              for row in rows:
+                  for rel in row["images"]:
+                      assert (root / rel).is_file(), f"Missing image asset: {rel}"
+          topics = {json.loads(line)["topic"] for line in (root / "train.jsonl").read_text(encoding="utf-8").splitlines()}
+          required = {"bungalow_gate", "custom_grid", "room_overlap", "multistorey", "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations", "mep_intake", "mep_coordination", "complete_bungalow", "complete_multistorey"}
+          assert required <= topics, sorted(required - topics)
+          print("NEXTAI_OPERATOR_CORPUS_PREFLIGHT=PASS")
+          print("NEXTAI_OPERATOR_RECORDS=" + json.dumps(manifest["records"], sort_keys=True))
+          print("NEXTAI_OPERATOR_IMAGE_COUNT=" + str(manifest["images"]))
+          print("NEXTAI_OPERATOR_TOPIC_COUNT=" + str(len(topics)))
           PY
 
       - name: Submit the private Kaggle T4 operator training kernel
