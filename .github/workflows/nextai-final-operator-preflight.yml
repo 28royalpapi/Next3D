@@ -6,6 +6,9 @@ on:
     paths:
       - "training/nextai/final-operator-training/**"
       - "tests/nextai/test_final_operator_curriculum.py"
+      - "tests/nextai/test_nextai_initial_adapter_warm_start.py"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/run_large_scale_training.py"
       - ".github/workflows/nextai-final-operator-preflight.yml"
   workflow_dispatch:
 
@@ -32,6 +35,10 @@ jobs:
           python-version: "3.11"
       - name: Install image generation dependency
         run: python -m pip install --disable-pip-version-check pillow
+      - name: Compile warm-start training entrypoints
+        run: python -m py_compile training/nextai/train_nextai.py training/nextai/run_large_scale_training.py training/nextai/final-operator-training/build_final_operator_curriculum.py
+      - name: Test warm-start checkpoint verification
+        run: python -m unittest discover -s tests/nextai -p test_nextai_initial_adapter_warm_start.py -v
       - name: Run final curriculum integrity tests
         run: python -m unittest discover -s tests/nextai -p test_final_operator_curriculum.py -v
       - name: Build and audit the exact final operator corpus
