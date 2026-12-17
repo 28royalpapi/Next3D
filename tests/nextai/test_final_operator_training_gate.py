@@ -15,14 +15,69 @@ from operator_training_gate import (
 )
 
 
+def receipt(host, version, kind):
+    common = {
+        "evidence_id": f"{host}-{kind}-001",
+        "application": host,
+        "application_version": version,
+        "project_id_hash": "a" * 64,
+        "artifact_sha256": "b" * 64,
+        "split": "train",
+        "source_type": "native_host_capture",
+        "synthetic": False,
+    }
+    if kind == "workspace":
+        common.update({
+            "workspace_state_sha256": "c" * 64,
+            "live_observation": True,
+            "viewport_or_native_state_captured": True,
+        })
+    elif kind == "tool_use":
+        common.update({
+            "tool_schema_sha256": "d" * 64,
+            "arguments_sha256": "e" * 64,
+            "tool_result_sha256": "f" * 64,
+            "schema_source": "live_host",
+            "schema_validation_pass": True,
+            "tool_name": host + ".create_native_object",
+        })
+    elif kind == "native_execution":
+        common.update({
+            "before_state_sha256": "1" * 64,
+            "after_state_sha256": "2" * 64,
+            "tool_result_sha256": "3" * 64,
+            "native_execution_confirmed": True,
+            "execution_status": "succeeded",
+        })
+    elif kind == "save_reopen":
+        common.update({
+            "saved_file_sha256": "4" * 64,
+            "reopened_state_sha256": "5" * 64,
+            "save_confirmed": True,
+            "close_confirmed": True,
+            "reopen_confirmed": True,
+            "state_revalidated": True,
+        })
+    return common
+
+
 def valid_manifest():
     hosts = tuple(EXPECTED_HOST_VERSIONS)
+    versions = {host: {"version": version} for host, version in EXPECTED_HOST_VERSIONS.items()}
     return {
-        "host_versions": dict(EXPECTED_HOST_VERSIONS),
-        "workspace_observation_records_by_host": {host: 1 for host in hosts},
-        "tool_use_records_by_host": {host: 1 for host in hosts},
-        "native_execution_trace_records_by_host": {host: 1 for host in hosts},
-        "save_reopen_records_by_host": {host: 1 for host in hosts},
+        "host_versions": versions,
+        "workspace_observations_by_host": {
+            host: [receipt(host, versions[host]["version"], "workspace")] for host in hosts
+        },
+        "tool_use_episodes_by_host": {
+            host: [receipt(host, versions[host]["version"], "tool_use")] for host in hosts
+        },
+        "native_execution_traces_by_host": {
+            host: [receipt(host, versions[host]["version"], "native_execution")] for host in hosts
+        },
+        "save_reopen_receipts_by_host": {
+            host: [receipt(host, versions[host]["version"], "save_reopen")] for host in hosts
+        },
         "host_training_weights": {
             "autocad": 0.35,
             "revit": 0.35,
@@ -42,10 +97,12 @@ class OperatorTrainingGateTests(unittest.TestCase):
     def test_l0_only_832_record_curriculum_is_blocked(self):
         l0_manifest = {
             "status": "PASS",
-            "host_versions": dict(EXPECTED_HOST_VERSIONS),
+            "host_versions": {
+                host: {"version": version}
+                for host, version in EXPECTED_HOST_VERSIONS.items()
+            },
             "records": {"train": 576, "validation": 128, "test": 128},
             "evidence_level": "L0_authored_learning_example",
-            "native_execution_trace_records": 0,
             "native_execution_claimed": False,
         }
         with self.assertRaisesRegex(
@@ -54,18 +111,25 @@ class OperatorTrainingGateTests(unittest.TestCase):
         ):
             validate_operator_training_manifest(l0_manifest)
 
-    def test_complete_four_host_evidence_manifest_passes(self):
-        receipt = validate_operator_training_manifest(valid_manifest())
-        self.assertEqual(receipt["status"], "PASS")
-        self.assertTrue(receipt["training_allowed"])
-        self.assertFalse(receipt["production_readiness_claimed"])
-        self.assertEqual(receipt["host_training_weights"]["autocad"], 0.35)
-        self.assertEqual(receipt["host_training_weights"]["revit"], 0.35)
+    def test_complete_four_host_record_level_evidence_passes(self):
+        receipt_out = validate_operator_training_manifest(valid_manifest())
+        self.assertEqual(receipt_out["status"], "PASS")
+        self.assertTrue(receipt_out["training_allowed"])
+        self.assertTrue(receipt_out["record_level_artifact_hashes_verified"])
+        self.assertFalse(receipt_out["production_readiness_claimed"])
+        self.assertEqual(receipt_out["host_training_weights"]["autocad"], 0.35)
+        self.assertEqual(receipt_out["host_training_weights"]["revit"], 0.35)
 
     def test_missing_autodesk_native_trace_blocks_training(self):
         manifest = valid_manifest()
-        manifest["native_execution_trace_records_by_host"]["autocad"] = 0
-        with self.assertRaisesRegex(OperatorTrainingGateError, "autocad needs"):
+        manifest["native_execution_traces_by_host"]["autocad"] = []
+        with self.assertRaisesRegex(OperatorTrainingGateError, "autocad needs at least one"):
+            validate_operator_training_manifest(manifest)
+
+    def test_fake_count_cannot_replace_receipt(self):
+        manifest = valid_manifest()
+        manifest["native_execution_traces_by_host"]["revit"][0]["synthetic"] = True
+        with self.assertRaisesRegex(OperatorTrainingGateError, "synthetic=false"):
             validate_operator_training_manifest(manifest)
 
     def test_autodesk_benchmark_priority_is_enforced(self):
