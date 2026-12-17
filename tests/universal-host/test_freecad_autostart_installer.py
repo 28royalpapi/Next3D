@@ -21,6 +21,9 @@ class FreeCADStartupInstallerTests(unittest.TestCase):
             "FreeCAD installer manifest refers to missing package files.",
         )
         self.assertIn(ROOT / "adapters" / "universal-host" / "design_intake.py", required)
+        self.assertIn(ROOT / "adapters" / "universal-host" / "building_level_stack.py", required)
+        self.assertIn(ROOT / "adapters" / "universal-host" / "staircase_design.py", required)
+        self.assertIn(ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "elevation_builder.py", required)
         self.assertIn(
             ROOT / "adapters" / "nextcad-ai" / "NextAI" / "knowledge_packs"
             / "skills" / "architectural-design" / "SKILL.md",

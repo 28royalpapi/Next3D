@@ -79,6 +79,8 @@ def required_package_files(repo: Path) -> tuple[Path, ...]:
         workbench_source / "Init.py",
         workbench_source / "InitGui.py",
         workbench_source / "nextai_panel.py",
+        workbench_source / "floorplan_builder.py",
+        workbench_source / "elevation_builder.py",
         shared_ai_source / "__init__.py",
         shared_ai_source / "ui.py",
         shared_ai_source / "provider.py",
@@ -92,6 +94,8 @@ def required_package_files(repo: Path) -> tuple[Path, ...]:
         universal_host_source / "host_version_support.py",
         universal_host_source / "floorplan_contract.py",
         universal_host_source / "design_intake.py",
+        universal_host_source / "building_level_stack.py",
+        universal_host_source / "staircase_design.py",
     )
 
 
