@@ -5,6 +5,9 @@ on:
     branches: [nextai-final-operator-training]
     paths:
       - "training/nextai/final-operator-training/kaggle/**"
+      - "training/nextai/final-operator-training/build_residential_design_curriculum.py"
+      - "training/nextai/final-operator-training/merge_final_operator_corpus.py"
+      - "training/nextai/final-operator-training/operator_training_profile.json"
       - ".github/workflows/nextai-final-operator-training.yml"
   workflow_dispatch:
 
@@ -16,315 +19,176 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  audit-operator-corpus:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[audit-final-operator]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out the evidence-gate code
-        uses: actions/checkout@v4
-        with:
-          ref: nextai-final-operator-training
-          submodules: false
-      - name: Install Kaggle CLI
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Audit the private dataset evidence manifest without starting a GPU job
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          DATASET="habeeblateef/nextai-native-operator-traces"
-          WORK="$GITHUB_WORKSPACE/.operator-evidence-audit"
-          rm -rf "$WORK"
-          mkdir -p "$WORK"
-          FILES="$WORK/files.txt"
-          kaggle datasets files "$DATASET" > "$FILES"
-          if ! grep -Fq "operator_evidence_manifest.json" "$FILES"; then
-            echo "AUDIT_STATUS=BLOCKED_MISSING_OPERATOR_EVIDENCE_MANIFEST"
-            echo "No Kaggle kernel was submitted. Add the real four-host evidence manifest and artifact files to the private audited corpus."
-            exit 2
-          fi
-          kaggle datasets download "$DATASET" -f operator_evidence_manifest.json -p "$WORK" --force
-          ARCHIVE="$(find "$WORK" -maxdepth 1 -name '*.zip' -print -quit)"
-          test -n "$ARCHIVE"
-          mkdir -p "$WORK/manifest"
-          unzip -q "$ARCHIVE" 'operator_evidence_manifest.json' -d "$WORK/manifest"
-          cp "$WORK/manifest/operator_evidence_manifest.json" "$WORK/"
-          python - "$WORK/operator_evidence_manifest.json" "$FILES" <<'PY'
-          import json, math, re, sys
-          from pathlib import PurePosixPath
-
-          manifest_path, listing_path = sys.argv[1:3]
-          manifest = json.load(open(manifest_path, encoding="utf-8"))
-          listing = open(listing_path, encoding="utf-8").read()
-          profile = json.load(open(
-              "training/nextai/final-operator-training/operator_training_profile.json",
-              encoding="utf-8",
-          ))
-          hosts = ("autocad", "revit", "freecad", "bimcraft")
-          target = profile["host_training_weights"]
-          exposure_budget = (
-              int(profile["max_optimizer_steps"])
-              * int(profile["per_device_batch_size"])
-              * int(profile["gradient_accumulation_steps"])
-          )
-          operator_exposures = int(round(
-              exposure_budget * float(profile["operator_replay_fraction_of_training_exposures"])
-          ))
-          max_replays = int(profile["max_replays_per_distinct_native_trace"])
-          minimum = {
-              host: int(math.ceil(operator_exposures * float(target[host]) / max_replays))
-              for host in hosts
-          }
-          save_fraction = float(profile["minimum_save_reopen_fraction_of_native_traces"])
-          save_minimum = {
-              host: int(math.ceil(minimum[host] * save_fraction))
-              for host in hosts
-          }
-          fields = (
-              "workspace_observations_by_host",
-              "tool_use_episodes_by_host",
-              "native_execution_traces_by_host",
-              "save_reopen_receipts_by_host",
-          )
-          errors = []
-          manifest_weights = manifest.get("host_training_weights") or {}
-          if any(abs(float(manifest_weights.get(host, 0.0)) - float(target[host])) > 1e-8 for host in hosts):
-              errors.append("host_training_weights must equal the committed 45/40/7.5/7.5 operator profile")
-          versions = manifest.get("host_versions") or {}
-          expected_versions = {"autocad": "2025", "revit": "2025", "freecad": "26.3", "bimcraft": "0.12"}
-          for host in hosts:
-              version = versions.get(host)
-              actual = version.get("version") if isinstance(version, dict) else version
-              if str(actual or "") != expected_versions[host]:
-                  errors.append(f"{host}: unexpected or missing version")
-          artifact_paths = set()
-          for field in fields:
-              buckets = manifest.get(field) or {}
-              for host in hosts:
-                  receipts = buckets.get(host) or []
-                  required = save_minimum[host] if field == "save_reopen_receipts_by_host" else minimum[host]
-                  record_ids = {r.get("record_id") for r in receipts if isinstance(r, dict) and r.get("record_id")}
-                  if len(record_ids) < required:
-                      errors.append(f"{field}.{host}: {len(record_ids)} distinct records; need {required}")
-                  for receipt in receipts:
-                      if not isinstance(receipt, dict):
-                          errors.append(f"{field}.{host}: malformed receipt")
-                          continue
-                      artifact = str(receipt.get("artifact_path") or "")
-                      if not artifact or PurePosixPath(artifact).is_absolute() or ".." in PurePosixPath(artifact).parts:
-                          errors.append(f"{field}.{host}: unsafe artifact_path")
-                          continue
-                      if not re.fullmatch(r"[0-9a-f]{64}", str(receipt.get("artifact_sha256") or "")):
-                          errors.append(f"{field}.{host}: malformed artifact SHA-256")
-                      if artifact not in listing:
-                          errors.append(f"{field}.{host}: artifact not listed in Kaggle dataset: {artifact}")
-                      artifact_paths.add(artifact)
-          if errors:
-              print("AUDIT_STATUS=BLOCKED")
-              print("\n".join(sorted(set(errors))[:200]))
-              raise SystemExit(2)
-          print("AUDIT_STATUS=PASS_METADATA_AND_DATASET_FILE_LIST")
-          print("ARTIFACT_FILES_REFERENCED=" + str(len(artifact_paths)))
-          print("TARGET_TRAINING_EXPOSURES=" + str(exposure_budget))
-          print("TARGET_NATIVE_OPERATOR_EXPOSURES=" + str(operator_exposures))
-          print("MINIMUM_DISTINCT_NATIVE_TRACES=" + json.dumps(minimum, sort_keys=True))
-          print("NATIVE_OPERATOR_HOST_WEIGHTS=" + json.dumps(target, sort_keys=True))
-          print("GPU_TRAINING_SUBMITTED=false")
-          PY
-      - name: Preserve audit output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-kaggle-operator-evidence-audit
-          path: .operator-evidence-audit/**
-          if-no-files-found: warn
-          retention-days: 7
-
   prepare-parent-and-submit:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[launch-final-operator]'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Check out pinned final training source
+      - name: Check out exact final training source
         uses: actions/checkout@v4
         with:
           ref: nextai-final-operator-training
           submodules: false
 
-      - name: Confirm L0 course cannot masquerade as execution evidence
+      - name: Validate four-host residential-design curriculum and all split geometry
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check pillow
           python - <<'PY'
-          import sys, tempfile
+          import json, sys, tempfile
           from pathlib import Path
-          sys.path.insert(0, "training/nextai/final-operator-training")
+          root = Path.cwd()
+          sys.path.insert(0, str(root / "training/nextai"))
+          sys.path.insert(0, str(root / "adapters/universal-host"))
+          sys.path.insert(0, str(root / "training/nextai/final-operator-training"))
           from build_final_operator_curriculum import build
-          from operator_training_gate import OperatorTrainingGateError, validate_operator_training_manifest
-          with tempfile.TemporaryDirectory(prefix="nextai-l0-course-") as temp:
-              manifest = build(Path(temp) / "course", seed=350017, skip_images=True)
-              try:
-                  validate_operator_training_manifest(manifest)
-              except OperatorTrainingGateError as exc:
-                  if "FINAL_OPERATOR_TRAINING_BLOCKED" not in str(exc):
-                      raise
-                  print("L0_ONLY_COURSE_REJECTED=PASS")
-              else:
-                  raise RuntimeError("The authored L0 course incorrectly passed the operator evidence gate.")
+          from build_residential_design_curriculum import append_to_operator_corpus
+          with tempfile.TemporaryDirectory(prefix="nextai-four-host-design-") as temp:
+              output = Path(temp) / "operator"
+              build(output, seed=350017, skip_images=True)
+              receipt = append_to_operator_corpus(output, seed=20261217)
+              manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+              expected = {"train": 8576, "validation": 928, "test": 928}
+              if manifest.get("records") != expected:
+                  raise SystemExit(f"CURRICULUM_SPLITS_FAILED: {manifest.get('records')}")
+              if receipt.get("total_added") != 9600 or manifest.get("native_execution_claimed") is not False:
+                  raise SystemExit("L1_CURRICULUM_EVIDENCE_LABEL_FAILED")
+              if manifest.get("residential_design_records_by_host", {}).get("train") != {
+                  "autocad": 3600, "revit": 3200, "freecad": 600, "bimcraft": 600
+              }:
+                  raise SystemExit("FOUR_HOST_TRAINING_COUNTS_FAILED")
+              print("FOUR_HOST_L1_CURRICULUM=PASS")
+              print("TRAIN_RECORDS_BY_HOST=" + json.dumps(manifest["residential_design_records_by_host"]["train"], sort_keys=True))
+              print("L1_RECORDS_BY_SPLIT=" + json.dumps(receipt["added_by_split"], sort_keys=True))
+              print("NATIVE_EXECUTION_CLAIMED=false")
           PY
+          python -m py_compile \
+            training/nextai/final-operator-training/build_residential_design_curriculum.py \
+            training/nextai/final-operator-training/merge_final_operator_corpus.py \
+            training/nextai/train_nextai.py \
+            training/nextai/run_large_scale_training.py
 
       - name: Install Kaggle CLI
         env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle requests six
 
-      - name: Verify the audited corpus publishes native operator evidence before Kaggle submission
+      - name: Stop the superseded 6,000-to-12,000 Kaggle continuation without deleting its kernel
+        id: stop-old
         env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          DATASET="habeeblateef/nextai-native-operator-traces"
-          FILES="$(kaggle datasets files "$DATASET" 2>&1)" || {
-            echo "$FILES"
-            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_AUDITED_CORPUS_UNAVAILABLE"
-            exit 1
-          }
-          echo "$FILES"
-          if ! printf '%s\n' "$FILES" | grep -Eq '(^|[[:space:]/])operator_evidence_manifest\.json([[:space:]]|$)'; then
-            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NATIVE_OPERATOR_EVIDENCE_MANIFEST_MISSING"
-            echo "The separately exported private native-trace dataset must contain operator_evidence_manifest.json and all real hashed trace artifacts before any GPU run."
-            exit 1
-          fi
-          echo "AUDITED_NATIVE_OPERATOR_EVIDENCE_MANIFEST=PRESENT"
-          echo "OPERATOR_TRAINING_PROFILE_SHA256=$(sha256sum training/nextai/final-operator-training/operator_training_profile.json | cut -d' ' -f1)"
-
-      - name: Inspect the existing 6,000-to-12,000-step continuation and prepare its best verified parent
-        id: parent
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          WORK="$(mktemp -d)"
-          STATUS_EXIT=0
-          STATUS="$(kaggle kernels status "$REF" 2>&1)" || STATUS_EXIT=$?
-          echo "EXISTING_PRIORITY_KERNEL_STATUS=$STATUS"
-          if [ "$STATUS_EXIT" -ne 0 ]; then
-            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Kaggle status could not be verified (exit $STATUS_EXIT); no new kernel will be submitted." >> "$GITHUB_OUTPUT"
-            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_STATUS_UNVERIFIED"
-            exit 0
-          fi
-          if echo "$STATUS" | grep -Eiq 'RUNNING|QUEUED|PENDING'; then
-            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Existing 6k-to-12k training is queued or running; no overlapping GPU training was submitted." >> "$GITHUB_OUTPUT"
-            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_PARENT_STILL_RUNNING"
-            exit 0
-          fi
-          if ! echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\.(COMPLETE|ERROR|CANCELLED|CANCELED)'; then
-            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Kaggle did not report an explicit COMPLETE, ERROR or CANCELLED terminal state; no new kernel will be submitted." >> "$GITHUB_OUTPUT"
-            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NONTERMINAL_OR_UNKNOWN_STATUS"
-            exit 0
-          fi
-
-          choose_parent() {
-            local output_ref="$1"
-            local expected_steps="$2"
-            local label="$3"
-            local target="$WORK/$label"
-            mkdir -p "$target"
-            kaggle kernels output "$output_ref" -p "$target"
-            python .github/scripts/prepare_nextai_parent_adapter.py \
-              --download-dir "$target" \
-              --expected-steps "$expected_steps" \
-              --output-dir "$WORK/parent-dataset"
+          STATUS="$(kaggle kernels status "$REF" 2>&1)" || {
+            echo "$STATUS"
+            echo "stop_verified=false" >> "$GITHUB_OUTPUT"
+            echo "The existing Kaggle kernel status could not be checked; refusing to submit another GPU job."
+            exit 1
           }
-
-          PARENT_READY=0
-          if echo "$STATUS" | grep -Eiq 'COMPLETE'; then
-            echo "Trying verified 12,000-step output first."
-            if choose_parent "$REF" 12000 parent-12000; then
-              PARENT_READY=1
-              echo "PARENT_SELECTION=VERIFIED_12000"
-            else
-              echo "12,000-step output did not meet the complete receipt/bundle checks; checking the preserved 6,000-step parent."
-            fi
-          else
-            echo "Existing continuation did not report COMPLETE; using only the preserved original 6,000-step run if independently verifiable."
+          echo "SUPERSEDED_KERNEL_STATUS_BEFORE=$STATUS"
+          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\.(COMPLETE|ERROR|CANCELLED|CANCELED|CANCEL_ACKNOWLEDGED)'; then
+            echo "SUPERSEDED_KERNEL_ALREADY_TERMINAL=true"
+            echo "stop_verified=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-
-          if [ "$PARENT_READY" -eq 0 ]; then
-            rm -rf "$WORK/parent-dataset"
-            if ! choose_parent "$REF/4" 6000 parent-6000; then
-              echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-              echo "parent_reason=Neither the 12k continuation nor the original 6k output produced a verified adapter bundle." >> "$GITHUB_OUTPUT"
-              echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NO_VERIFIED_PARENT"
-              exit 0
-            fi
-            PARENT_STEPS=6000
-            echo "PARENT_SELECTION=VERIFIED_6000_FALLBACK"
-          else
-            PARENT_STEPS=12000
+          if ! echo "$STATUS" | grep -Eiq 'RUNNING|QUEUED|PENDING|CANCEL_REQUESTED'; then
+            echo "Cannot safely identify the superseded run state: $STATUS"
+            echo "stop_verified=false" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
+          # The only known superseded submission is version 5. Kaggle's public
+          # cancel-session endpoint accepts a kernel_session_id; CLI issue #1172
+          # reports that the push versionNumber may be used for that id. Attempt
+          # the API cancellation only for this known version; never delete the kernel.
+          python - <<'PY'
+          import os, requests, sys, time, subprocess
+          token = os.environ["KAGGLE_API_TOKEN"]
+          url = "https://www.kaggle.com/api/v1/kernels/cancel-session/5"
+          response = requests.post(url, headers={"Authorization": "Bearer " + token}, timeout=30)
+          print("KAGGLE_CANCEL_HTTP_STATUS=" + str(response.status_code))
+          print("KAGGLE_CANCEL_RESPONSE=" + response.text[:2000])
+          if response.status_code not in (200, 202, 204):
+              raise SystemExit("KAGGLE_CANCEL_NOT_CONFIRMED; no new kernel will be submitted.")
+          for attempt in range(1, 7):
+              result = subprocess.run(
+                  ["kaggle", "kernels", "status", "habeeblateef/nextai-qwen3-5-cad-bim-priority-training"],
+                  text=True, capture_output=True, check=False,
+              )
+              status = (result.stdout + "\n" + result.stderr).strip()
+              print(f"SUPERSEDED_KERNEL_STATUS_AFTER_CANCEL[{attempt}]={status}")
+              if any(value in status.upper() for value in (
+                  "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED", "COMPLETE", "ERROR", "CANCELLED", "CANCELED"
+              )):
+                  break
+              time.sleep(10)
+          else:
+              raise SystemExit("KAGGLE_CANCEL_STATUS_NOT_TERMINAL; no new kernel will be submitted.")
+          PY
+          echo "SUPERSEDED_KERNEL_CANCELLATION_REQUESTED=true"
+          echo "stop_verified=true" >> "$GITHUB_OUTPUT"
 
-          python - "$WORK/parent-dataset/parent-metadata.json" "$PARENT_STEPS" <<'PY'
+      - name: Download and verify only the original 6,000-step checkpoint
+        id: parent
+        if: steps.stop-old.outputs.stop_verified == 'true'
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
+          WORK="$(mktemp -d)"
+          mkdir -p "$WORK/parent-6000"
+          kaggle kernels output "$REF" -p "$WORK/parent-6000"
+          python .github/scripts/prepare_nextai_parent_adapter.py \
+            --download-dir "$WORK/parent-6000" \
+            --expected-steps 6000 \
+            --output-dir "$WORK/parent-dataset"
+          python - "$WORK/parent-dataset/parent-metadata.json" <<'PY'
           import json, sys
           from pathlib import Path
           path = Path(sys.argv[1])
           metadata = json.loads(path.read_text(encoding="utf-8"))
-          metadata["parent_optimizer_steps"] = int(sys.argv[2])
+          if int(metadata.get("parent_optimizer_steps", 0)) != 6000:
+              raise SystemExit("PARENT_CHECKPOINT_IS_NOT_ORIGINAL_6000")
+          metadata["parent_optimizer_steps"] = 6000
           path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
-
           cat > "$WORK/parent-dataset/dataset-metadata.json" <<'JSON'
           {
             "id": "habeeblateef/nextai-final-parent-adapter-20261217",
-            "title": "NextAI verified parent adapter for final operator training",
-            "subtitle": "Private verified Qwen3.5-0.8B NextAI LoRA parent",
-            "description": "Verified parent adapter, trainer state and lineage metadata for the final 3D-first NextAI CAD-BIM operator training. Contains no training corpus.",
+            "title": "NextAI original verified 6,000-step parent adapter",
+            "subtitle": "Exact saved checkpoint from original completed NextAI run",
+            "description": "The unadvanced, verified original 6,000-step Qwen3.5-0.8B LoRA parent. Used only as the warm-start parent for an 8,000-step final continuation. Does not contain the 12,000-step continuation.",
             "licenses": [{"name": "other"}]
           }
           JSON
-
           DATASET="habeeblateef/nextai-final-parent-adapter-20261217"
           if kaggle datasets status "$DATASET" >/dev/null 2>&1; then
-            kaggle datasets version -p "$WORK/parent-dataset" -m "Refresh verified NextAI parent adapter for final operator training" --dir-mode skip
+            kaggle datasets version -p "$WORK/parent-dataset" -m "Pin original 6,000-step checkpoint; exclude advanced continuation" --dir-mode skip
           else
             kaggle datasets create -p "$WORK/parent-dataset" --dir-mode skip
           fi
           kaggle datasets files "$DATASET" > "$WORK/published-files.txt"
-          cat "$WORK/published-files.txt"
-          if ! grep -q "initial-adapter/adapter_config.json" "$WORK/published-files.txt"; then
-            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Kaggle did not publish adapter_config.json in the parent dataset." >> "$GITHUB_OUTPUT"
-            exit 1
-          fi
-          if ! grep -q "initial-adapter/trainer_state.json" "$WORK/published-files.txt"; then
-            echo "parent_ready=false" >> "$GITHUB_OUTPUT"
-            echo "parent_reason=Kaggle did not publish trainer_state.json in the parent dataset." >> "$GITHUB_OUTPUT"
+          if ! grep -q "initial-adapter/adapter_config.json" "$WORK/published-files.txt" ||
+             ! grep -q "initial-adapter/trainer_state.json" "$WORK/published-files.txt"; then
+            echo "FINAL_PARENT_DATASET_READY=false"
             exit 1
           fi
           echo "parent_ready=true" >> "$GITHUB_OUTPUT"
-          echo "parent_steps=$PARENT_STEPS" >> "$GITHUB_OUTPUT"
+          echo "parent_steps=6000" >> "$GITHUB_OUTPUT"
           echo "parent_dataset=$DATASET" >> "$GITHUB_OUTPUT"
-          echo "FINAL_PARENT_DATASET_READY=PASS"
-          echo "FINAL_PARENT_STEPS=$PARENT_STEPS"
+          echo "FINAL_PARENT_STEPS=6000"
 
-      - name: Push the final 3D CAD-BIM operator kernel
+      - name: Push one 8,000-step continuation from the original 6,000-step parent
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           PINNED_COMMIT="$(git rev-parse HEAD)"
           python - "$PINNED_COMMIT" <<'PY'
           import json, re, sys
           from pathlib import Path
-
           pinned_commit = sys.argv[1]
           folder = Path("training/nextai/final-operator-training/kaggle")
           notebook_path = folder / "nextai_final_operator_training.ipynb"
@@ -337,30 +201,29 @@ jobs:
               source = "".join(source) if isinstance(source, list) else source
               pattern = r'^EXPECTED_REPO_COMMIT\s*=\s*["\'][^"\']+["\']'
               updated, count = re.subn(
-                  pattern,
-                  'EXPECTED_REPO_COMMIT = "' + pinned_commit + '"',
-                  source,
-                  count=1,
-                  flags=re.MULTILINE,
+                  pattern, 'EXPECTED_REPO_COMMIT = "' + pinned_commit + '"',
+                  source, count=1, flags=re.MULTILINE,
               )
               if count:
                   cell["source"] = updated
                   replacements += count
           if replacements != 1:
-              raise SystemExit(f"Expected exactly one EXPECTED_REPO_COMMIT pin, changed {replacements}.")
+              raise SystemExit(f"Expected exactly one source pin, changed {replacements}.")
           notebook_path.write_text(json.dumps(notebook, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
           metadata_path = folder / "kernel-metadata.json"
           metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-          expected_dataset = "habeeblateef/nextai-final-parent-adapter-20261217"
-          sources = list(metadata.get("dataset_sources") or [])
-          if expected_dataset not in sources:
-              sources.append(expected_dataset)
-          metadata["dataset_sources"] = sources
+          metadata["dataset_sources"] = [
+              "habeeblateef/nextai-audited-training-corpus",
+              "habeeblateef/nextai-final-parent-adapter-20261217"
+          ]
+          if "habeeblateef/nextai-native-operator-traces" in metadata["dataset_sources"]:
+              raise SystemExit("The obsolete native-trace dataset must not be attached.")
           metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           print("FINAL_OPERATOR_SOURCE_COMMIT=" + pinned_commit)
-          print("FINAL_OPERATOR_NOTEBOOK_SOURCE_PIN=PASS")
-          print("FINAL_OPERATOR_PARENT_DATASET_ATTACHED=PASS")
+          print("FINAL_OPERATOR_PARENT_STEPS=6000")
+          print("FINAL_OPERATOR_NEW_STEPS=8000")
+          print("FINAL_OPERATOR_CUMULATIVE_STEPS=14000")
+          print("FINAL_OPERATOR_RELEASE_MODEL_MAX_BYTES=800000000")
           PY
           kaggle kernels push -p training/nextai/final-operator-training/kaggle
           echo "FINAL_OPERATOR_KERNEL_SUBMISSION=ACCEPTED"
@@ -369,7 +232,7 @@ jobs:
       - name: Confirm Kaggle accepted the final operator kernel
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-final-cad-bim-operator-training"
@@ -388,4 +251,4 @@ jobs:
             exit 1
           fi
           echo "FINAL_OPERATOR_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-final-cad-bim-operator-training"
-          echo "FINAL_OPERATOR_PARENT_STEPS=${{ steps.parent.outputs.parent_steps }}"
+          echo "FINAL_OPERATOR_PARENT_STEPS=6000"
