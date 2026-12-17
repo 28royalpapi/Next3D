@@ -1515,10 +1515,13 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
 
     def test_native_operator_replay_is_interleaved_and_manifested(self):
         rows = [
-            {"domain": "cad_parametric_part"},
-            {"domain": "design_intake_residential"},
-            {"domain": "engineering_structural_axial"},
-            {"domain": "design_execution_residential"},
+            {"domain": (
+                "cad_parametric_part" if index % 4 == 0 else
+                "design_intake_residential" if index % 4 == 1 else
+                "engineering_structural_axial" if index % 4 == 2 else
+                "design_execution_residential"
+            )}
+            for index in range(84)
         ]
         for host in self.HOST_WEIGHTS:
             for index in range(4):
@@ -1539,14 +1542,14 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             host_weights=self.HOST_WEIGHTS,
         )
         replay = manifest["native_operator_replay"]
-        self.assertEqual(replay["exposures"], 6)
+        self.assertEqual(replay["exposures"], 30)
         self.assertEqual(replay["host_exposures"], {
-            "autocad": 2,
-            "revit": 2,
-            "freecad": 1,
-            "bimcraft": 1,
+            "autocad": 14,
+            "revit": 12,
+            "freecad": 2,
+            "bimcraft": 2,
         })
-        self.assertEqual(len(order), manifest["unique_training_records"] + 6)
+        self.assertEqual(len(order), manifest["unique_training_records"] + 30)
         self.assertEqual(manifest["operator_replay_host_weights"], self.HOST_WEIGHTS)
 
 
