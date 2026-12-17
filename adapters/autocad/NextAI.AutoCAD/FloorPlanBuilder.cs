@@ -104,25 +104,126 @@ public static class FloorPlanBuilder
         {
             foreach (JsonElement opening in openings.EnumerateArray())
             {
-                JsonElement position = opening.GetProperty("position");
+                string id = opening.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N");
+                string kind = opening.GetProperty("kind").GetString() ?? "";
+                string roomId = opening.GetProperty("room_id").GetString() ?? "";
+                double openingWidth = opening.GetProperty("width_mm").GetDouble();
+                string edge;
+                string orientation;
+                bool isExterior;
+                string? connectsTo;
+                double x;
+                double y;
+
+                if (opening.TryGetProperty("wall", out JsonElement wallNode))
+                {
+                    // Shared floorplan contract: offset is measured from the
+                    // room's lower-left corner along its named wall.
+                    edge = wallNode.GetString() ?? "";
+                    orientation = edge is "east" or "west" ? "vertical" : "horizontal";
+                    RoomSpec room = spec.Rooms.FirstOrDefault(item =>
+                        string.Equals(item.Id, roomId, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new ArgumentException($"Opening '{id}' references an unknown room.");
+                    double offset = opening.GetProperty("offset_mm").GetDouble();
+                    if (edge is "north" or "south")
+                    {
+                        x = room.XMm + offset + openingWidth / 2.0;
+                        y = edge == "north" ? room.YMm + room.DepthMm : room.YMm;
+                    }
+                    else if (edge is "east" or "west")
+                    {
+                        x = edge == "east" ? room.XMm + room.WidthMm : room.XMm;
+                        y = room.YMm + offset + openingWidth / 2.0;
+                    }
+                    else
+                    {
+                        throw new ArgumentException($"Opening '{id}' has an invalid wall side.");
+                    }
+
+                    isExterior = edge switch
+                    {
+                        "south" => Math.Abs(y) <= 2.0,
+                        "north" => Math.Abs(y - spec.DepthMm) <= 2.0,
+                        "west" => Math.Abs(x) <= 2.0,
+                        "east" => Math.Abs(x - spec.WidthMm) <= 2.0,
+                        _ => false
+                    };
+                    connectsTo = isExterior ? null : FindConnectingRoom(
+                        spec, room, edge, offset, openingWidth)?.Id;
+                    if (!isExterior && string.IsNullOrWhiteSpace(connectsTo))
+                        throw new ArgumentException(
+                            $"Internal opening '{id}' is not on a shared wall with another room.");
+                }
+                else
+                {
+                    // Backward compatibility for the older explicit-centre format.
+                    JsonElement position = opening.GetProperty("position");
+                    edge = opening.GetProperty("edge").GetString() ?? "";
+                    orientation = opening.GetProperty("orientation").GetString() ?? "";
+                    isExterior = opening.TryGetProperty("is_exterior", out JsonElement exterior) &&
+                        exterior.ValueKind == JsonValueKind.True;
+                    connectsTo = opening.TryGetProperty("connects_to", out JsonElement connectsToNode) &&
+                        connectsToNode.ValueKind == JsonValueKind.String ? connectsToNode.GetString() : null;
+                    x = position.GetProperty("x_mm").GetDouble();
+                    y = position.GetProperty("y_mm").GetDouble();
+                }
+
                 spec.Openings.Add(new OpeningSpec
                 {
-                    Id = opening.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N"),
-                    Kind = opening.GetProperty("kind").GetString() ?? "",
-                    WidthMm = opening.GetProperty("width_mm").GetDouble(),
-                    RoomId = opening.GetProperty("room_id").GetString() ?? "",
-                    ConnectsTo = opening.TryGetProperty("connects_to", out JsonElement connectsTo) &&
-                        connectsTo.ValueKind == JsonValueKind.String ? connectsTo.GetString() : null,
-                    Edge = opening.GetProperty("edge").GetString() ?? "",
-                    Orientation = opening.GetProperty("orientation").GetString() ?? "",
-                    IsExterior = opening.TryGetProperty("is_exterior", out JsonElement exterior) &&
-                        exterior.ValueKind == JsonValueKind.True,
-                    XMm = position.GetProperty("x_mm").GetDouble(),
-                    YMm = position.GetProperty("y_mm").GetDouble()
+                    Id = id,
+                    Kind = kind,
+                    WidthMm = openingWidth,
+                    RoomId = roomId,
+                    ConnectsTo = connectsTo,
+                    Edge = edge,
+                    Orientation = orientation,
+                    IsExterior = isExterior,
+                    XMm = x,
+                    YMm = y
                 });
             }
         }
         return spec;
+    }
+
+    private static RoomSpec? FindConnectingRoom(
+        FloorPlanSpec spec, RoomSpec source, string edge, double offsetMm, double widthMm)
+    {
+        const double tolerance = 2.0;
+        bool horizontal = edge is "north" or "south";
+        double start = horizontal ? source.XMm + offsetMm : source.YMm + offsetMm;
+        double end = start + widthMm;
+        double wallLine = edge switch
+        {
+            "north" => source.YMm + source.DepthMm,
+            "south" => source.YMm,
+            "east" => source.XMm + source.WidthMm,
+            "west" => source.XMm,
+            _ => double.NaN
+        };
+
+        foreach (RoomSpec other in spec.Rooms)
+        {
+            if (ReferenceEquals(source, other) ||
+                string.Equals(source.Id, other.Id, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            bool sharesWall = edge switch
+            {
+                "north" => Math.Abs(other.YMm - wallLine) <= tolerance,
+                "south" => Math.Abs(other.YMm + other.DepthMm - wallLine) <= tolerance,
+                "east" => Math.Abs(other.XMm - wallLine) <= tolerance,
+                "west" => Math.Abs(other.XMm + other.WidthMm - wallLine) <= tolerance,
+                _ => false
+            };
+            if (!sharesWall) continue;
+
+            double otherStart = horizontal ? other.XMm : other.YMm;
+            double otherEnd = horizontal ? other.XMm + other.WidthMm : other.YMm + other.DepthMm;
+            if (start >= otherStart - tolerance && end <= otherEnd + tolerance)
+                return other;
+        }
+        return null;
     }
 
     public static IReadOnlyDictionary<string, object> Build(Document document, FloorPlanSpec spec, bool userApproved)
