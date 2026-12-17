@@ -15,6 +15,7 @@ using System.Windows.Controls;
 using UserControl = System.Windows.Controls.UserControl;
 using TextBox = System.Windows.Controls.TextBox;
 using Button = System.Windows.Controls.Button;
+using CheckBox = System.Windows.Controls.CheckBox;
 using ProgressBar = System.Windows.Controls.ProgressBar;
 using Color = System.Windows.Media.Color;
 using Brushes = System.Windows.Media.Brushes;
@@ -36,7 +37,22 @@ public sealed class FloorPlanApprovedEventArgs : EventArgs
 public sealed class NativeOperatorPlanApprovedEventArgs : EventArgs
 {
     public string PlanJson { get; }
-    public NativeOperatorPlanApprovedEventArgs(string planJson) => PlanJson = planJson;
+    public bool CaptureTrainingEvidence { get; }
+    public string? UserRequest { get; }
+    public string? WorkspaceSnapshotJson { get; }
+    public string? EvidenceEpisodeId { get; set; }
+
+    public NativeOperatorPlanApprovedEventArgs(
+        string planJson,
+        bool captureTrainingEvidence = false,
+        string? userRequest = null,
+        string? workspaceSnapshotJson = null)
+    {
+        PlanJson = planJson;
+        CaptureTrainingEvidence = captureTrainingEvidence;
+        UserRequest = captureTrainingEvidence ? userRequest : null;
+        WorkspaceSnapshotJson = captureTrainingEvidence ? workspaceSnapshotJson : null;
+    }
 }
 
 /// <summary>
@@ -103,6 +119,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly TextBox _input;
     private readonly Button _send;
     private readonly Button _approve;
+    private readonly CheckBox _captureTrainingEvidence;
     private readonly TextBlock _status;
     private readonly ProgressBar _busyIndicator;
     private readonly Canvas _preview;
@@ -110,6 +127,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private string? _pendingFloorPlan;
     private string? _pendingOperatorPlan;
     private string? _pendingOperatorPlanSummary;
+    private string? _pendingOperatorUserRequest;
+    private string? _pendingOperatorWorkspaceJson;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeOperatorPlanApprovedEventArgs>? OperatorPlanApproved;
@@ -278,11 +297,26 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             IsEnabled = false,
             ToolTip = "Create native objects in the open document after reviewing the proposal."
         };
+        _captureTrainingEvidence = new CheckBox
+        {
+            IsChecked = false,
+            Margin = new Thickness(1, 5, 1, 2),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            ToolTip = "Optional and off by default. Saves the approved task, live workspace snapshot and native result on this computer only. Nothing is uploaded.",
+            Content = new TextBlock
+            {
+                Text = "Save this approved operation locally for NextAI training (optional)",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 9,
+                Foreground = new SolidColorBrush(Color.FromRgb(68, 82, 96))
+            }
+        };
         _send.Click += async (_, _) => await SendAsync();
         _approve.Click += (_, _) => ApprovePlan();
         buttons.Children.Add(_send);
         buttons.Children.Add(_approve);
         footer.Children.Add(_input);
+        footer.Children.Add(_captureTrainingEvidence);
         footer.Children.Add(buttons);
         Grid.SetRow(footer, 4);
         root.Children.Add(footer);
@@ -346,6 +380,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _pendingFloorPlan = null;
         _pendingOperatorPlan = null;
         _pendingOperatorPlanSummary = null;
+        _pendingOperatorUserRequest = null;
+        _pendingOperatorWorkspaceJson = null;
+        _captureTrainingEvidence.IsChecked = false;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -1245,6 +1282,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             proposedOperatorPlan.ValueKind == JsonValueKind.Object)
         {
             string approvedPlan = ValidateAndWrapOperatorPlan(proposedOperatorPlan, liveWorkspace);
+            _pendingOperatorUserRequest = question;
+            _pendingOperatorWorkspaceJson = workspaceJson;
             _history.Add(("user", userMessage));
             _history.Add(("assistant", raw));
             TrimHistory();
@@ -3864,12 +3903,39 @@ The shared operator panel does not expose a write API for this host. Continue us
                 return;
             }
             string approvedOperatorPlan = _pendingOperatorPlan;
+            bool captureEvidence = _captureTrainingEvidence.IsChecked == true;
+            var approvedArgs = new NativeOperatorPlanApprovedEventArgs(
+                approvedOperatorPlan,
+                captureEvidence,
+                _pendingOperatorUserRequest,
+                _pendingOperatorWorkspaceJson);
             _pendingOperatorPlan = null;
             _pendingOperatorPlanSummary = null;
+            _pendingOperatorUserRequest = null;
+            _pendingOperatorWorkspaceJson = null;
+            _captureTrainingEvidence.IsChecked = false;
             _approve.IsEnabled = false;
             SetBusy(true);
+            if (captureEvidence)
+            {
+                try
+                {
+                    approvedArgs.EvidenceEpisodeId = NativeOperatorEvidenceStore.Begin(
+                        _hostId,
+                        _hostVersion,
+                        approvedArgs.UserRequest ?? string.Empty,
+                        approvedArgs.WorkspaceSnapshotJson ?? string.Empty,
+                        approvedArgs.PlanJson);
+                    ReportProgress("Opt-in evidence capture enabled. The approved task will be stored locally; nothing is uploaded.");
+                }
+                catch (Exception captureError)
+                {
+                    ReportProgress("Local evidence capture could not start: " + captureError.Message +
+                        ". The approved native operation will continue without recording training evidence.");
+                }
+            }
             ReportProgress("Approved. Dispatching typed native operations to " + _hostId + "…");
-            OperatorPlanApproved?.Invoke(this, new NativeOperatorPlanApprovedEventArgs(approvedOperatorPlan));
+            OperatorPlanApproved?.Invoke(this, approvedArgs);
             return;
         }
         if (_pendingFloorPlan == null) return;
