@@ -392,8 +392,8 @@ def _valid_single_floor_plate(brief: Mapping[str, Any]) -> bool:
         plot_width, plot_depth = float(plot["width_mm"]), float(plot["depth_mm"])
         width, depth = float(footprint["width_mm"]), float(footprint["depth_mm"])
         x, y = float(plate["x_mm"]), float(plate["y_mm"])
-        plate_width = float(plate.get("width_mm", width))
-        plate_depth = float(plate.get("depth_mm", depth))
+        plate_width = float(plate["width_mm"])
+        plate_depth = float(plate["depth_mm"])
     except (KeyError, TypeError, ValueError):
         return False
     values = (plot_width, plot_depth, width, depth, x, y, plate_width, plate_depth)
