@@ -300,6 +300,13 @@ internal static class NativeOperatorExecutor
                     latestWorkspaceJson, receipt, afterWorkspaceJson);
                 if (!string.IsNullOrWhiteSpace(traceId))
                     receipt["training_trace_capture_id"] = traceId;
+                else
+                    receipt["training_trace_capture_status"] = "not_captured_post_action_observation_or_validation_unavailable";
+            }
+            else
+            {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("autocad");
+                receipt["training_trace_capture_status"] = "not_captured_post_action_workspace_unavailable";
             }
         }
         catch { /* Optional local training capture must never break AutoCAD. */ }
