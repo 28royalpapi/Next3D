@@ -88,7 +88,8 @@ internal static class NativeOperatorExecutor
                 ["executed_tools"] = new[] { firstTool },
                 ["created_handles"] = shellReceipt["created_object_ids"],
                 ["modified_or_erased_handles"] = Array.Empty<string>(),
-                ["view_changes"] = Array.Empty<string>(),
+                ["view_changes"] = shellReceipt.TryGetValue("view_changes", out object? viewChanges) && viewChanges is not null
+                    ? viewChanges : new[] { "isometric_fit" },
                 ["transaction"] = "committed",
                 ["save_reopen"] = "not_performed",
                 ["model_revision_hash_before_execution"] = approvedModelRevision,

@@ -82,6 +82,8 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("wall.CreateBox(length, spec.WallThicknessMm, spec.WallHeightMm)", floorplan)
         self.assertIn("BooleanOperationType.BoolSubtract", floorplan)
         self.assertIn("opening.SillHeightMm + opening.HeightMm / 2.0", floorplan)
+        self.assertIn("view.ViewDirection = new Vector3d(1, -1, 1).GetNormal()", floorplan)
+        self.assertIn("document.Editor.SetCurrentView(view)", floorplan)
         self.assertIn('firstTool == "autocad.create_3d_wall_shell"', self.autocad_executor)
         self.assertIn("FloorPlanBuilder.Build3DWallShell(", self.autocad_executor)
         self.assertIn('"autocad.create_3d_wall_shell"', self.designer)
