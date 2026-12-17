@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -9,6 +10,7 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.DB.Structure;
+using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
 using NextAI.DotNetWorkspace;
@@ -26,6 +28,7 @@ public sealed class NextAIApplication : IExternalApplication
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
     private static string _hostVersion = "unknown";
+    private static readonly HashSet<string> PendingOpenedProjectPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -43,6 +46,7 @@ public sealed class NextAIApplication : IExternalApplication
         _startupPaneAttempts = 0;
         application.Idling += ShowNextAIOnFirstIdle;
         application.Idling += ObserveWorkspaceOnIdling;
+        application.ControlledApplication.DocumentOpened += OnDocumentOpenedForOperatorEvidence;
         _handoffTimer = new System.Windows.Threading.DispatcherTimer(
             System.Windows.Threading.DispatcherPriority.Background)
         {
@@ -58,10 +62,49 @@ public sealed class NextAIApplication : IExternalApplication
         return Result.Succeeded;
     }
 
+    private static void OnDocumentOpenedForOperatorEvidence(object? sender, DocumentOpenedEventArgs args)
+    {
+        try
+        {
+            string path = args.Document?.PathName ?? "";
+            // New unsaved projects have no existing native file and cannot
+            // satisfy a save-close-reopen persistence receipt.
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                PendingOpenedProjectPaths.Add(Path.GetFullPath(path));
+        }
+        catch
+        {
+            // Optional evidence reconciliation must never block a Revit open event.
+        }
+    }
+
     private static async void ObserveWorkspaceOnIdling(object? sender, IdlingEventArgs args)
     {
-        if (sender is UIApplication uiapp)
-            await RevitWorkspaceObserver.PublishAsync(uiapp, _hostVersion);
+        if (sender is not UIApplication uiapp) return;
+        await RevitWorkspaceObserver.PublishAsync(uiapp, _hostVersion);
+
+        try
+        {
+            Document? document = uiapp.ActiveUIDocument?.Document;
+            string path = document?.PathName ?? "";
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+            string fullPath = Path.GetFullPath(path);
+            if (!PendingOpenedProjectPaths.Contains(fullPath)) return;
+
+            string? workspace = await LiveWorkspaceClient.ReadWorkspaceJsonAsync("revit", _hostVersion);
+            if (string.IsNullOrWhiteSpace(workspace)) return;
+            int completed = NativeOperatorTraceRecorder.TryRecordPendingSaveReopen(
+                "revit", fullPath, workspace);
+            PendingOpenedProjectPaths.Remove(fullPath);
+            if (completed > 0)
+                NextAIPage.ReportProgress(
+                    "Verified Revit save–close–reopen persistence for " + completed +
+                    " opt-in native operator trace(s). The reopened model content matched.");
+        }
+        catch
+        {
+            // Never interrupt Revit's Idling loop for optional training evidence.
+        }
     }
 
     private static void ShowNextAIOnFirstIdle(object? sender, IdlingEventArgs args)
@@ -138,9 +181,11 @@ public sealed class NextAIApplication : IExternalApplication
         {
             _startupApplication.Idling -= ShowNextAIOnFirstIdle;
             _startupApplication.Idling -= ObserveWorkspaceOnIdling;
+            _startupApplication.ControlledApplication.DocumentOpened -= OnDocumentOpenedForOperatorEvidence;
         }
         _startupApplication = null;
         _startupPaneAttempts = 0;
+        PendingOpenedProjectPaths.Clear();
         _externalEvent?.Dispose();
         _externalEvent = null;
         _handler = null;
