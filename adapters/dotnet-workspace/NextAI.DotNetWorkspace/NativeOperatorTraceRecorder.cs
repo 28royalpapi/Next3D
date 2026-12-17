@@ -409,7 +409,18 @@ public static class NativeOperatorTraceRecorder
                 reopenedRoot.GetProperty("application_version").GetString() ?? "");
             string reopenedProjectHash = Sha256(host + "|" + reopenedDocId);
             if (!string.Equals(expectedProjectHash, reopenedProjectHash, StringComparison.Ordinal) ||
-                !string.Equals(expectedHostVersion, reopenedVersion, StringComparison.Ordinal))
+                !string.Equals(expectedHostVersion, reopenedVersion, StringComparison.Ordinal) ||
+                !reopenedRoot.TryGetProperty("observation_is_live", out JsonElement reopenedLive) ||
+                reopenedLive.ValueKind != JsonValueKind.True)
+                return false;
+
+            // A project identity alone does not prove persistence. Re-opened native
+            // model contents must match the model captured immediately after execution.
+            if (!trace.RootElement.TryGetProperty("workspace_after", out JsonElement workspaceAfter))
+                return false;
+            string postExecutionModelHash = ModelContentHash(workspaceAfter);
+            string reopenedModelHash = ModelContentHash(reopenedRoot);
+            if (!string.Equals(postExecutionModelHash, reopenedModelHash, StringComparison.Ordinal))
                 return false;
 
             string nativeFileHash = Sha256File(savedNativeFilePath);
@@ -428,6 +439,9 @@ public static class NativeOperatorTraceRecorder
                 ["synthetic"] = false,
                 ["saved_native_file_sha256"] = nativeFileHash,
                 ["reopened_state_sha256"] = reopenedStateHash,
+                ["post_execution_model_sha256"] = postExecutionModelHash,
+                ["reopened_model_sha256"] = reopenedModelHash,
+                ["model_content_unchanged"] = true,
                 ["save_confirmed"] = true,
                 ["close_confirmed"] = true,
                 ["reopen_confirmed"] = true,
@@ -443,6 +457,9 @@ public static class NativeOperatorTraceRecorder
                 ["evidence_id"] = traceId + "-save-reopen",
                 ["saved_file_sha256"] = nativeFileHash,
                 ["reopened_state_sha256"] = reopenedStateHash,
+                ["post_execution_model_sha256"] = postExecutionModelHash,
+                ["reopened_model_sha256"] = reopenedModelHash,
+                ["model_content_unchanged"] = true,
                 ["save_confirmed"] = true,
                 ["close_confirmed"] = true,
                 ["reopen_confirmed"] = true,
@@ -455,6 +472,49 @@ public static class NativeOperatorTraceRecorder
         {
             return false;
         }
+    }
+
+    public static int TryRecordPendingSaveReopen(
+        string hostId,
+        string savedNativeFilePath,
+        string reopenedWorkspaceJson)
+    {
+        if (string.IsNullOrWhiteSpace(savedNativeFilePath) ||
+            string.IsNullOrWhiteSpace(reopenedWorkspaceJson) ||
+            !File.Exists(savedNativeFilePath))
+            return 0;
+        try
+        {
+            string host = HostHandoffStore.ValidateHost(hostId);
+            if (host is not ("autocad" or "revit")) return 0;
+            string hostRoot = Path.Combine(PendingRoot, host);
+            if (!Directory.Exists(hostRoot)) return 0;
+            int completed = 0;
+            foreach (string recordDirectory in Directory.EnumerateDirectories(hostRoot))
+            {
+                string recordId = Path.GetFileName(recordDirectory);
+                if (string.IsNullOrWhiteSpace(recordId) ||
+                    File.Exists(Path.Combine(recordDirectory, "save-reopen.json")))
+                    continue;
+                if (TryRecordSaveReopen(host, recordId, savedNativeFilePath, reopenedWorkspaceJson))
+                    completed++;
+            }
+            return completed;
+        }
+        catch
+        {
+            // Optional evidence must not interrupt document-open or UI events.
+            return 0;
+        }
+    }
+
+    private static string ModelContentHash(JsonElement workspace)
+    {
+        var model = new Dictionary<string, JsonElement>();
+        foreach (string key in new[] { "units", "coordinate_system", "objects", "native_catalogue" })
+            if (workspace.TryGetProperty(key, out JsonElement value))
+                model[key] = value.Clone();
+        return Sha256(JsonSerializer.Serialize(model));
     }
 
     private static Dictionary<string, object?> SanitizeWorkspace(
