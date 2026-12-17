@@ -434,7 +434,7 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
         for local_index in range(per_topic):
             record_index = topic_index * per_topic + local_index
             record_id = f"operator-{topic_index+1:02d}-{local_index+1:02d}"
-            host = HOSTS[(record_index + local_index // 3) % len(HOSTS)]
+            host = HOSTS[(topic_index + local_index) % len(HOSTS)]
             item_seed = seed + record_index * 7919
             user, target, domain = _scenario(topic, local_index, host, item_seed)
             split = "train" if local_index < 14 else ("validation" if local_index < 16 else "test")
