@@ -30,10 +30,11 @@ class OperatorCurriculumTests(unittest.TestCase):
 
             self.assertEqual(manifest["curriculum_version"], VERSION)
             self.assertEqual(manifest["records"], {
-                "train": 20 * 14,
-                "validation": 20 * 2,
-                "test": 20 * 2,
+                "train": 315,
+                "validation": 50,
+                "test": 45,
             })
+            self.assertEqual(manifest["two_bedroom_examples"], 50)
             self.assertGreater(manifest["images"], manifest["records"]["train"])
             for split in ("train", "validation", "test"):
                 self.assertEqual(set(manifest["host_counts"][split]), set(HOSTS))
@@ -73,6 +74,7 @@ class OperatorCurriculumTests(unittest.TestCase):
                 "opening_schedule_detail",
                 "roof_form_coordination",
                 "cad_native_operations",
+                "two_bedroom_floorplan",
             }
             for topic in specialist_topics:
                 selected = [row for row in rows if row["topic"] == topic]
@@ -198,6 +200,61 @@ class OperatorCurriculumTests(unittest.TestCase):
                             rect["y_mm"] + rect["depth_mm"],
                         ) - max(stair_local["y_mm"], rect["y_mm"])
                         self.assertFalse(overlap_x > 0 and overlap_y > 0, "Stairwell overlaps another room box.")
+
+
+            # Fifty distinct two-bedroom plans are split 35/10/5 and
+            # each contains exactly two bedrooms, valid room boxes, hosted openings and a roof.
+            validation_rows = [
+                __import__("json").loads(line)
+                for line in (root / "validation.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            test_rows = [
+                __import__("json").loads(line)
+                for line in (root / "test.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            two_bedroom_rows = [
+                row for collection in (rows, validation_rows, test_rows)
+                for row in collection if row["topic"] == "two_bedroom_floorplan"
+            ]
+            self.assertEqual(len(two_bedroom_rows), 50)
+            self.assertEqual(sum(row["split"] == "train" for row in two_bedroom_rows), 35)
+            self.assertEqual(sum(row["split"] == "validation" for row in two_bedroom_rows), 10)
+            self.assertEqual(sum(row["split"] == "test" for row in two_bedroom_rows), 5)
+            self.assertEqual(len({row["record_id"] for row in two_bedroom_rows}), 50)
+            roof_types = set()
+            for row in two_bedroom_rows:
+                target = __import__("json").loads(row["messages"][-1]["content"])
+                plan = target["floor_plan"]
+                bedroom_rooms = [r for r in plan["rooms"] if r["space_type"] == "bedroom"]
+                self.assertEqual(len(bedroom_rooms), 2)
+                self.assertEqual(len(plan["openings"]), 9)
+                self.assertEqual(plan["roof"]["type"], target["brief_updates"]["roof_type"])
+                roof_types.add(plan["roof"]["type"])
+                self.assertTrue(row["images"])
+                plate = plan["envelope"]
+                rects = []
+                for room in plan["rooms"]:
+                    rect = room["rect"]
+                    self.assertGreater(rect["width_mm"], 0)
+                    self.assertGreater(rect["depth_mm"], 0)
+                    self.assertGreaterEqual(rect["x_mm"], 0)
+                    self.assertGreaterEqual(rect["y_mm"], 0)
+                    self.assertLessEqual(rect["x_mm"] + rect["width_mm"], plate["width_mm"])
+                    self.assertLessEqual(rect["y_mm"] + rect["depth_mm"], plate["depth_mm"])
+                    for prior in rects:
+                        ox = min(rect["x_mm"] + rect["width_mm"], prior[0] + prior[2]) - max(rect["x_mm"], prior[0])
+                        oy = min(rect["y_mm"] + rect["depth_mm"], prior[1] + prior[3]) - max(rect["y_mm"], prior[1])
+                        self.assertFalse(ox > 0 and oy > 0, "Two-bedroom room boxes overlap.")
+                    rects.append((rect["x_mm"], rect["y_mm"], rect["width_mm"], rect["depth_mm"]))
+                room_by_id = {r["id"]: r for r in plan["rooms"]}
+                for opening in plan["openings"]:
+                    host_room = room_by_id[opening["room_id"]]
+                    rect = host_room["rect"]
+                    wall_length = rect["width_mm"] if opening["wall"] in {"north", "south"} else rect["depth_mm"]
+                    self.assertLessEqual(opening["offset_mm"] + opening["width_mm"], wall_length)
+            self.assertEqual(roof_types, {"gable", "hip", "flat", "shed", "mansard"})
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
