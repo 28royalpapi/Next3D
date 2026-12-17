@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export opt-in local AutoCAD/Revit native operator captures as a private Kaggle dataset.
+"""Export opt-in local AutoCAD, Revit, FreeCAD and BIMCraft native operator captures as a private Kaggle dataset.
 
 This tool accepts only successful L2 traces produced by NextAI's native host
 recorder. It never synthesizes traces, screenshots, tool results or save/reopen
@@ -318,8 +318,9 @@ def export_native_operator_traces(capture_root: Path, output_dir: Path) -> dict[
     total = sum(len(rows) for rows in rows_by_host.values())
     if total == 0:
         raise TraceExportError(
-            "No native trace bundles were found. Run NextAI in AutoCAD/Revit with "
-            "NEXTAI_ENABLE_NATIVE_TRACE_CAPTURE=1 and execute approved native operations."
+            "No native trace bundles were found. Run NextAI with the per-operation "
+            "local training consent enabled in AutoCAD, Revit, FreeCAD or BIMCraft, "
+            "then execute approved native operations."
         )
 
     rows = [row for host in HOST_VERSIONS for row in rows_by_host[host]]
@@ -367,7 +368,7 @@ def export_native_operator_traces(capture_root: Path, output_dir: Path) -> dict[
         json.dumps({
             "title": "NextAI Genuine Native CAD-BIM Operator Traces",
             "id": "habeeblateef/nextai-native-operator-traces",
-            "subtitle": "Opt-in real AutoCAD/Revit native execution and viewport trajectories",
+            "subtitle": "Opt-in real AutoCAD, Revit, FreeCAD and BIMCraft native execution and viewport trajectories",
             "description": "L2 native execution traces captured from user-approved local NextAI operations. No authored or synthetic records are labelled as native execution.",
             "licenses": [{"name": "other"}],
         }, indent=2) + "\n",
