@@ -143,6 +143,13 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise FloorPlanError(f"Room '{name}' is below its requested minimum area.")
         if area_fields["max_area_m2"] is not None and area_m2 - 1e-6 > area_fields["max_area_m2"]:
             raise FloorPlanError(f"Room '{name}' exceeds its requested maximum area.")
+        if area_fields["target_area_m2"] is not None:
+            target = area_fields["target_area_m2"]
+            tolerance = max(0.25, target * 0.05)
+            if abs(area_m2 - target) > tolerance:
+                raise FloorPlanError(
+                    f"Room '{name}' area is outside its requested target area tolerance."
+                )
         if (area_fields["min_area_m2"] is not None and area_fields["max_area_m2"] is not None and
                 area_fields["min_area_m2"] > area_fields["max_area_m2"]):
             raise FloorPlanError(f"Room '{name}' has min_area_m2 greater than max_area_m2.")

@@ -318,6 +318,12 @@ try:
             "geometry": valid_native_object(doc, variant.Name),
         })
     report["roof_variants"] = roof_variants
+    expected_multi_presets = {
+        "ground-entry-door": "Simple door",
+        "ground-living-window": "Fixed",
+        "first-master-door": "Sliding door",
+        "first-bedroom-window": "Open 2-pane",
+    }
     for level in result["levels"]:
         level_report = {
             "level_id": level["level_id"],
@@ -345,6 +351,9 @@ try:
                     "Hosted opening is missing its actual native Arch preset: " + name)
             require(len(list(getattr(doc.getObject(name), "Hosts", []))) >= 1,
                     "Hosted opening has no native wall host: " + name)
+            opening_native = doc.getObject(name)
+            require(getattr(opening_native, "NextAIOpeningPreset", "") == expected_multi_presets[opening_native.NextAIOpeningId],
+                    "Multi-storey opening did not use its requested native Arch preset: " + name)
             report.setdefault("openings", []).append(opening_obj)
         for name in level.get("wall_objects", []):
             expected_names.add(name)
@@ -417,6 +426,8 @@ try:
                     "Hosted opening ID was not preserved after save/reopen: " + name)
             require(len(list(getattr(native_opening, "Hosts", []))) >= 1,
                     "Hosted wall relationship was not preserved after save/reopen: " + name)
+            require(getattr(native_opening, "NextAIOpeningPreset", "") == expected_multi_presets[native_opening.NextAIOpeningId],
+                    "Native door/window preset was not preserved after save/reopen: " + name)
     for name in result["stair_objects"]:
         valid_native_object(reopened, name)
     for name in result.get("roof_objects", []):

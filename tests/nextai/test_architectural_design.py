@@ -103,6 +103,18 @@ class ArchitecturalContractTests(unittest.TestCase):
         with self.assertRaisesRegex(FloorPlanError, "roof.type"):
             validate_floor_plan(invalid)
 
+    def test_room_target_area_is_enforced(self):
+        spec = plan([
+            {
+                "id": "living",
+                "name": "Living Room",
+                "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 3000},
+                "target_area_m2": 20.0,
+            }
+        ])
+        with self.assertRaisesRegex(FloorPlanError, "outside its requested target area"):
+            validate_floor_plan(spec)
+
     def test_overlapping_room_boxes_are_rejected(self):
         spec = plan([
             room("living", "Living Room", 0, 0, 4000, 3000),
