@@ -42,10 +42,8 @@ public static class NativeOperatorTraceRecorder
     public static void ArmForNextApprovedExecution(string hostId)
     {
         string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
-        if (host is not ("autocad" or "revit"))
-            throw new ArgumentException(
-                "Local native trace capture is currently supported only for AutoCAD and Revit.",
-                nameof(hostId));
+        if (host is not ("autocad" or "revit" or "freecad" or "bimcraft"))
+            throw new ArgumentException("Unsupported native operator trace host.", nameof(hostId));
         lock (CapturePermissionGate) _nextApprovedOperationHost = host;
     }
 
@@ -98,7 +96,7 @@ public static class NativeOperatorTraceRecorder
         try
         {
             string host = HostHandoffStore.ValidateHost(hostId);
-            if (host is not ("autocad" or "revit")) return null;
+            if (host is not ("autocad" or "revit" or "freecad" or "bimcraft")) return null;
             if (string.IsNullOrWhiteSpace(applicationVersion) ||
                 string.IsNullOrWhiteSpace(documentId) ||
                 string.IsNullOrWhiteSpace(approvedPlanJson) ||
@@ -187,8 +185,10 @@ public static class NativeOperatorTraceRecorder
                     ["schema_version"] = "nextai-native-operator-plan/1.0",
                     ["application"] = host,
                     ["application_version"] = expectedHostVersion,
-                    ["schema_source"] = "installed_native_adapter",
-                    ["validation_source"] = "installed NextAI typed native action contract; the exact host-specific operation and argument shape passed validation before the native transaction",
+                    ["schema_source"] = host is "autocad" or "revit" ? "installed_native_adapter" : "live_host",
+                    ["validation_source"] = host is "autocad" or "revit"
+                        ? "Installed NextAI typed native action contract; exact host-specific operation and argument shape passed validation before the native transaction."
+                        : "Exact operation was selected from the live native workspace catalogue and validated by the running host adapter before execution.",
                     ["additional_properties_allowed"] = false,
                     ["properties"] = properties
                 };
