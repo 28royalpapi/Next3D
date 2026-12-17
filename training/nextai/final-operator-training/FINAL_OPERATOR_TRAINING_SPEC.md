@@ -115,3 +115,6 @@ Before upload require: final candidate receipt and matched merged weights/adapte
 ## Training admission correction
 
 The detailed operator-training contract is maintained in [`docs/next-ai/ENGINEERING_OPERATOR_TRAINING_CONTRACT.md`](../../../docs/next-ai/ENGINEERING_OPERATOR_TRAINING_CONTRACT.md). The existing 832-record course is L0-only orientation material. The Kaggle notebook now calls the fail-closed admission gate before merging the course or loading the student for fine-tuning. It must remain blocked until each host has genuine workspace observations, schema-grounded tool-use episodes, native execution traces and save/reopen receipts. AutoCAD and Revit carry 80% of verified native-operator replay weight (40% each); FreeCAD and BIMCraft receive 10% each. This weighting is enforced by the training sampler, not only metadata. A passing corpus-preflight workflow is not permission to train or a claim of operator readiness.
+
+
+The native operator replay is capped at four exposures per distinct successful execution trace to prevent overfitting. Kaggle submission must be blocked when the audited training dataset does not publish the native evidence manifest; the notebook also validates every artifact hash and record link before model loading.
