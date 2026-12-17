@@ -482,20 +482,33 @@ _BRIEF_LIST_KEYS = {
 }
 
 
-def _merge_mapping(current: Mapping[str, Any], update: Mapping[str, Any], nested: Any = None) -> dict[str, Any]:
+def _merge_mapping(
+    current: Mapping[str, Any],
+    update: Mapping[str, Any],
+    nested: Any = None,
+) -> dict[str, Any]:
     result = deepcopy(dict(current))
+    nested_rules = nested if isinstance(nested, Mapping) else {}
     for key, value in update.items():
         if value is None:
             continue
-        rule = nested.get(key) if isinstance(nested, Mapping) else None
-        if rule and isinstance(value, list):
-            item_key, child = rule
-            result[key] = _merge_keyed_records(result.get(key, []), value, item_key, child)
-        elif rule and isinstance(value, Mapping) and item_key if False else False:
-            # Kept unreachable intentionally; mapping merges are handled below.
-            pass
+        rule = nested_rules.get(key)
+        if rule:
+            child_key, child_rules = rule
+            if child_key == "__mapping__" and isinstance(value, Mapping):
+                existing_child = result.get(key)
+                if isinstance(existing_child, Mapping):
+                    result[key] = _merge_mapping(existing_child, value, child_rules)
+                else:
+                    result[key] = deepcopy(dict(value))
+            elif isinstance(value, list):
+                result[key] = _merge_keyed_records(result.get(key, []), value, child_key, child_rules)
+            elif isinstance(value, Mapping) and isinstance(result.get(key), Mapping):
+                result[key] = _merge_mapping(result[key], value, child_rules)
+            else:
+                result[key] = deepcopy(value)
         elif isinstance(value, Mapping) and isinstance(result.get(key), Mapping):
-            result[key] = _merge_mapping(result[key], value, rule)
+            result[key] = _merge_mapping(result[key], value)
         else:
             result[key] = deepcopy(value)
     return result
