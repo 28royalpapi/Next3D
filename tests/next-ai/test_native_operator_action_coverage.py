@@ -13,6 +13,12 @@ AUTOCAD_APP = ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs"
 REVIT_APP = ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs"
 AUTOCAD_OBSERVER = ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs"
 REVIT_OBSERVER = ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs"
+FREECAD_REGISTRY = ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+FREECAD_TOOLS = ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py"
+FREECAD_UI = ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+FREECAD_OBSERVER = ROOT / "adapters/freecad/NextAIWorkbench/workspace_observer.py"
+FREECAD_PANEL = ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+BIMCRAFT_CLIENT = ROOT / "adapters/bimcraft/mcp_client.py"
 
 
 def source(path: Path) -> str:
@@ -37,6 +43,12 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         cls.revit_app = source(REVIT_APP)
         cls.autocad_observer = source(AUTOCAD_OBSERVER)
         cls.revit_observer = source(REVIT_OBSERVER)
+        cls.freecad_registry = source(FREECAD_REGISTRY)
+        cls.freecad_tools = source(FREECAD_TOOLS)
+        cls.freecad_ui = source(FREECAD_UI)
+        cls.freecad_observer = source(FREECAD_OBSERVER)
+        cls.freecad_panel = source(FREECAD_PANEL)
+        cls.bimcraft_client = source(BIMCRAFT_CLIENT)
         cls.tool_section = between(
             cls.designer,
             "private static string[] OperatorToolsForHost",
@@ -90,6 +102,39 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
             "transaction.RollBack()",
         ):
             self.assertIn(required, self.revit_executor)
+
+    def test_freecad_registered_write_tools_have_native_dispatch_implementations(self):
+        names = set(re.findall(r'"name": "([a-zA-Z0-9_]+)"', self.freecad_registry))
+        self.assertGreaterEqual(len(names), 30)
+        read_only = {"inspect_document", "discover_capabilities"}
+        write_tools = names - read_only
+        missing = sorted(name for name in write_tools if f'"{name}"' not in self.freecad_tools)
+        self.assertEqual(missing, [])
+        self.assertIn("execute_approved_plan", self.freecad_registry)
+        self.assertIn("allowed_tool_names", self.freecad_registry)
+        self.assertIn("Approve Native Plan", self.freecad_ui)
+        self.assertIn("execute_approved_plan", self.freecad_ui)
+
+    def test_freecad_live_observation_is_started_and_retried(self):
+        self.assertIn("FreeCADWorkspaceObserver", self.freecad_panel)
+        self.assertIn("observer.start()", self.freecad_panel)
+        self.assertIn("QTimer", self.freecad_observer)
+        self.assertIn("_next_registration_attempt", self.freecad_observer)
+        self.assertIn("publish_if_changed", self.freecad_observer)
+
+    def test_bimcraft_uses_live_catalogue_atomic_dry_run_and_continuous_observation(self):
+        for required in (
+            "list_commands()",
+            "_command_ids(catalogue)",
+            "build_atomic_command_script(steps, command_ids)",
+            '"dry_run": True',
+            '"dry_run": False',
+            "if not approved:",
+            "_workspace_observer_loop",
+            "_request_lock",
+            "document_identity_unavailable",
+        ):
+            self.assertIn(required, self.bimcraft_client)
 
     def test_observers_supply_the_live_catalogues_used_by_typed_operators(self):
         self.assertIn("block_definitions", self.autocad_observer)
