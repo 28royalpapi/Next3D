@@ -102,6 +102,32 @@ def _available_offset(edge_length:float, width:float, used:list[tuple[float,floa
             return round(start,2)
     return None
 
+def _available_shared_offset(edge_length:float, base:float, shared_length:float,
+                             width:float, used:list[tuple[float,float]])->float|None:
+    low=base
+    high=base+shared_length-width
+    if shared_length<width or low<0 or high>edge_length:
+        return None
+    candidates=[low+(high-low)/2,low,high]
+    candidates += [end+50 for _,end in used if low<=end+50<=high]
+    for start in candidates:
+        if all(min(start+width,b)-max(start,a)<=1e-6 for a,b in used):
+            return round(start,2)
+    return None
+
+def _area(rect:dict[str,int])->int:
+    return rect["w"]*rect["d"]
+
+def _touches_exterior(rect:dict[str,int],width:int,depth:int)->bool:
+    return rect["x"]==0 or rect["y"]==0 or rect["x"]+rect["w"]==width or rect["y"]+rect["d"]==depth)
+
+def _take_adjacent(anchor:dict[str,int], candidates:list[dict[str,int]])->dict[str,int]|None:
+    adjacent=[r for r in candidates if _shared_wall(anchor,r) is not None]
+    if not adjacent: return None
+    selected=max(adjacent,key=_area)
+    candidates.remove(selected)
+    return selected
+
 def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
                     *,core:tuple[int,int,int,int]|None=None,room_count:int|None=None,
                     level_name:str="Ground Floor")->dict[str,Any]:
@@ -116,12 +142,38 @@ def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
     if not south: raise ValueError("No room touches the south entry edge.")
     entry=min(south,key=lambda r:abs(r["x"]+r["w"]/2-width/2))
     remaining=[r for r in non_core if r is not entry]
-    remaining.sort(key=lambda r:(-(r["w"]*r["d"]),r["y"],r["x"]))
-    names=["Main Living / Dining","Kitchen","Master Bedroom"]
-    names += [f"Bedroom {i}" for i in range(2,bedrooms+1)]
-    names += ["Shared Bathroom","Master Ensuite","Laundry / Store","Family / Study","Circulation","Storage"]
-    while len(names)<len(remaining): names.append(f"Flexible Room {len(names)+1}")
-    assignments=[(entry,"Entrance Foyer")]+list(zip(remaining,names[:len(remaining)]))
+    exterior=sorted([r for r in remaining if _touches_exterior(r,width,depth)],key=_area,reverse=True)
+    if len(exterior)<bedrooms+1:
+        raise ValueError("The proposed partition does not provide exterior walls for the living room and every bedroom.")
+    assignments=[(entry,"Entrance Foyer")]
+    remaining_work=list(remaining)
+    living=exterior[0]
+    remaining_work.remove(living)
+    assignments.append((living,"Main Living / Dining"))
+    bedroom_rects=exterior[1:bedrooms+1]
+    bedroom_names=["Master Bedroom"]+[f"Bedroom {i}" for i in range(2,bedrooms+1)]
+    for rect,name in zip(bedroom_rects,bedroom_names):
+        remaining_work.remove(rect)
+        assignments.append((rect,name))
+    master_rect=bedroom_rects[0]
+    ensuite=_take_adjacent(master_rect,remaining_work)
+    if ensuite is None: ensuite=max(remaining_work,key=_area); remaining_work.remove(ensuite)
+    assignments.append((ensuite,"Master Ensuite"))
+    secondary_bedroom=bedroom_rects[1] if bedrooms>=2 else master_rect
+    shared_bath=_take_adjacent(secondary_bedroom,remaining_work)
+    if shared_bath is None: shared_bath=max(remaining_work,key=_area); remaining_work.remove(shared_bath)
+    assignments.append((shared_bath,"Shared Bathroom"))
+    kitchen=_take_adjacent(living,remaining_work)
+    if kitchen is None: kitchen=max(remaining_work,key=_area); remaining_work.remove(kitchen)
+    assignments.append((kitchen,"Kitchen"))
+    laundry=_take_adjacent(kitchen,remaining_work)
+    if laundry is None and remaining_work: laundry=max(remaining_work,key=_area); remaining_work.remove(laundry)
+    if laundry is not None: assignments.append((laundry,"Laundry / Store"))
+    extra_names=["Family / Study","Circulation","Storage"]
+    for rect,name in zip(sorted(remaining_work,key=_area,reverse=True),extra_names):
+        assignments.append((rect,name))
+    for rect in remaining_work[len(extra_names):]:
+        assignments.append((rect,f"Flexible Room {len(assignments)+1}"))
     if core_rect: assignments.append((core_rect,"Stair Core"))
     assignments.sort(key=lambda p:(p[0]["y"],p[0]["x"],p[1]))
     rooms=[]
@@ -147,12 +199,8 @@ def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
             vertical=wall in {"east","west"}
             axis_len=ra["d"] if vertical else ra["w"]
             used=wall_intervals.setdefault((a["id"],wall),[])
-            off=_available_offset(axis_len,900,used)
+            off=_available_shared_offset(axis_len,base,length,900,used)
             if off is None: continue
-            # Center the opening within the shared length while respecting other openings.
-            start=base+(length-900)/2
-            if all(min(start+900,u2)-max(start,u1)<=1e-6 for u1,u2 in used):
-                off=round(start,2)
             used.append((off,off+900))
             openings.append({"id":f"door-{len(openings)+1}","kind":"door","room_id":a["id"],
               "wall":wall,"offset_mm":off,"width_mm":900,"height_mm":2100,"sill_height_mm":0})
@@ -228,6 +276,24 @@ def _record(host:str,split:str,index:int,seed:int)->dict[str,Any]:
           "brief_updates":{"required_clarification":questions[discipline]},
           "floor_plan":None,"building_spec":None,"operator_plan":None}
         domain="cad_bim_design_intake_mep"
+    elif index%17==2:
+        brief="Design a three-bedroom house on my 18,000 by 20,000 mm plot. I have not said whether it is a bungalow or a multi-storey building."
+        target={"message":"Before I arrange the rooms, should this be a single-storey bungalow or a multi-storey residence? If multi-storey, how many floors are planned?",
+          "brief_updates":{"required_clarification":"Please confirm whether the house is a bungalow or multi-storey, and the number of floors if applicable."},
+          "floor_plan":None,"building_spec":None,"operator_plan":None}
+        domain="cad_bim_design_intake_residential"
+    elif index%17==3:
+        brief="Create three bedrooms on the ground floor and five bedrooms on the first floor of my 20,000 by 18,000 mm plot. I have not selected the staircase form or location."
+        target={"message":"The two floor programmes can be arranged independently. Before I coordinate the plans, which stair form do you prefer—straight, dog-leg or half-turn—and where should it be located?",
+          "brief_updates":{"required_clarification":"Please choose straight, dog-leg or half-turn stairs and confirm the preferred stair location. I can propose a suitable stairwell size after that."},
+          "floor_plan":None,"building_spec":None,"operator_plan":None}
+        domain="cad_bim_design_intake_residential"
+    elif index%23==7:
+        brief="Please design a two-bedroom home on my plot. I have not supplied the plot or permitted building-footprint dimensions."
+        target={"message":"I can prepare the design once the site dimensions are clear.",
+          "brief_updates":{"required_clarification":"What are the plot width and depth, and do you have required setbacks or a maximum building footprint?"},
+          "floor_plan":None,"building_spec":None,"operator_plan":None}
+        domain="cad_bim_design_intake_residential"
     elif index%5==4:
         brief="Design a two-storey house on a 20,000 by 18,000 mm plot. Ground floor: three bedrooms. First floor: five bedrooms, independently arranged. Use a dog-leg staircase, 1,000 mm clear width and 3,300 mm floor-to-floor height. Set the first-floor plate back 1,000 mm from each side. Return two separate floor plans."
         target={"message":"The ground and first floors have been designed separately. Their room programmes differ as requested and the stair core shares a coordinated vertical datum. Dimensions remain proposed until reviewed.",
