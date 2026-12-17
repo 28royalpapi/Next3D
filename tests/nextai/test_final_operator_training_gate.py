@@ -158,6 +158,12 @@ class OperatorTrainingGateTests(unittest.TestCase):
         with self.assertRaisesRegex(OperatorTrainingGateError, "autocad needs at least 3600"):
             validate_operator_training_manifest(manifest)
 
+    def test_execution_trace_must_share_record_with_observation_and_tool_use(self):
+        manifest = valid_manifest()
+        manifest["tool_use_episodes_by_host"]["autocad"][0]["record_id"] = "autocad-unmatched-tool-record"
+        with self.assertRaisesRegex(OperatorTrainingGateError, "without matching workspace observation"):
+            validate_operator_training_manifest(manifest)
+
     def test_fake_or_synthetic_trace_cannot_satisfy_admission(self):
         manifest = valid_manifest()
         manifest["native_execution_traces_by_host"]["revit"][0]["synthetic"] = True
