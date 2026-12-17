@@ -26,22 +26,50 @@ public static class NativeOperatorTraceRecorder
         string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "1", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "true", StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsCaptureEnabled =>
-        EnvironmentCaptureEnabled || Volatile.Read(ref _nextApprovedOperationArmed) == 1;
+    public static bool IsCaptureEnabled
+    {
+        get
+        {
+            if (EnvironmentCaptureEnabled) return true;
+            lock (CapturePermissionGate) return _nextApprovedOperationHost is not null;
+        }
+    }
 
     /// <summary>
-    /// Arms exactly one upcoming native execution from an explicit in-application
-    /// user consent control. The arm is consumed by the next successful/failed
-    /// native recorder invocation and is never stored across application restarts.
+    /// Arms exactly one native execution from the explicit in-application
+    /// consent control, scoped to the host whose plan was approved.
     /// </summary>
-    public static void ArmForNextApprovedExecution() =>
-        Interlocked.Exchange(ref _nextApprovedOperationArmed, 1);
+    public static void ArmForNextApprovedExecution(string hostId)
+    {
+        string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
+        if (host is not ("autocad" or "revit"))
+            throw new ArgumentException(
+                "Local native trace capture is currently supported only for AutoCAD and Revit.",
+                nameof(hostId));
+        lock (CapturePermissionGate) _nextApprovedOperationHost = host;
+    }
 
-    public static void DisarmPendingApproval() =>
-        Interlocked.Exchange(ref _nextApprovedOperationArmed, 0);
+    /// <summary>Discard an unused one-shot consent after a failed/unobserved operation.</summary>
+    public static void DiscardPendingOneShotCapture(string hostId)
+    {
+        string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
+        lock (CapturePermissionGate)
+            if (string.Equals(_nextApprovedOperationHost, host, StringComparison.Ordinal))
+                _nextApprovedOperationHost = null;
+    }
 
-    private static bool ConsumeCapturePermission() =>
-        EnvironmentCaptureEnabled || Interlocked.Exchange(ref _nextApprovedOperationArmed, 0) == 1;
+    private static bool ConsumeCapturePermission(string hostId)
+    {
+        if (EnvironmentCaptureEnabled) return true;
+        string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
+        lock (CapturePermissionGate)
+        {
+            if (!string.Equals(_nextApprovedOperationHost, host, StringComparison.Ordinal))
+                return false;
+            _nextApprovedOperationHost = null;
+            return true;
+        }
+    }
 
     public static string PendingRoot
     {
@@ -70,7 +98,7 @@ public static class NativeOperatorTraceRecorder
         try
         {
             string host = HostHandoffStore.ValidateHost(hostId);
-            if (host is not ("autocad" or "revit" or "freecad" or "bimcraft")) return null;
+            if (host is not ("autocad" or "revit")) return null;
             if (string.IsNullOrWhiteSpace(applicationVersion) ||
                 string.IsNullOrWhiteSpace(documentId) ||
                 string.IsNullOrWhiteSpace(approvedPlanJson) ||
@@ -321,7 +349,7 @@ public static class NativeOperatorTraceRecorder
                     ["tool_schema_sha256"] = Sha256(JsonSerializer.Serialize(toolSchemas)),
                     ["arguments_sha256"] = Sha256(JsonSerializer.Serialize(planActions)),
                     ["tool_result_sha256"] = resultHash,
-                    ["schema_source"] = "live_host",
+                    ["schema_source"] = host is "autocad" or "revit" ? "installed_native_adapter" : "live_host",
                     ["schema_validation_pass"] = true,
                     ["tool_name"] = string.Join(",", toolSchemas.Select(item => Convert.ToString(item["tool_name"]) ?? ""))
                 },
