@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
+import os
 import sys
 import types
 import unittest
@@ -162,6 +165,57 @@ class FreeCADWorkspaceObserverRetryTests(unittest.TestCase):
         observer._tick()
         self.assertEqual(published, [True, True])
         self.assertEqual(observer._last_view_signature[0], "orientation-2")
+
+    def test_native_document_delete_writes_shared_l3_close_marker(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            native_file = Path(temp) / "warehouse.FCStd"
+            native_file.write_bytes(b"saved FreeCAD project")
+            observer = make_observer()
+            observer.App.Version = lambda: (26, 3, 0)
+            observer._documents_by_name = {
+                "Warehouse": {
+                    "id": "freecad-persistent-uid-42",
+                    "name": "Warehouse",
+                    "path": str(native_file),
+                }
+            }
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": temp}):
+                observer.slotDeletedDocument("Warehouse")
+                project_hash = hashlib.sha256(
+                    b"freecad|freecad-persistent-uid-42"
+                ).hexdigest()
+                marker_path = (
+                    Path(temp) / "NextAI" / "operator-traces" / "lifecycle"
+                    / "closed" / "freecad" / (project_hash + ".json")
+                )
+                marker = json.loads(marker_path.read_text(encoding="utf-8"))
+
+            self.assertTrue(marker["close_confirmed"])
+            self.assertEqual(marker["application_version"], "26.3")
+            self.assertEqual(marker["source_type"], "native_host_close_event")
+            self.assertFalse(marker["synthetic"])
+            self.assertEqual(marker["close_event"], "FreeCAD.slotDeletedDocument")
+            self.assertEqual(observer._documents_by_name, {})
+
+    def test_unsaved_freecad_document_close_does_not_emit_l3_marker(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            observer = make_observer()
+            observer.App.Version = lambda: (26, 3, 0)
+            observer._documents_by_name = {
+                "Untitled": {
+                    "id": "freecad-unsaved-uid",
+                    "name": "Untitled",
+                    "path": "",
+                }
+            }
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": temp}):
+                observer.slotDeletedDocument("Untitled")
+                lifecycle = Path(temp) / "NextAI" / "operator-traces" / "lifecycle"
+            self.assertFalse(lifecycle.exists())
 
     def test_broker_unavailable_at_startup_is_retried_without_stopping_observer(self):
         observer = make_observer()
