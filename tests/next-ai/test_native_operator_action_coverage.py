@@ -93,6 +93,38 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         for tool in tools:
             self.assertIn(tool, self.designer)
 
+    def test_autocad_3d_sphere_torus_and_wedge_are_registered_validated_and_executed(self):
+        for tool, method in (
+            ("autocad.create_sphere", "CreateSphere(radius)"),
+            ("autocad.create_torus", "CreateTorus(majorRadius, minorRadius)"),
+            ("autocad.create_wedge", "CreateWedge(lengthX, lengthY, height)"),
+        ):
+            self.assertIn(f'"{tool}"', self.designer)
+            self.assertIn(f'case "{tool}"', self.autocad_executor)
+            self.assertIn(method, self.autocad_executor)
+            self.assertIn(f'id = "{tool}", access = "create", status = "implemented"', self.autocad_app)
+
+    def test_revit_native_ceiling_room_beam_and_column_operations_are_registered(self):
+        for tool in (
+            "revit.create_ceiling",
+            "revit.create_room",
+            "revit.create_beam",
+            "revit.create_column",
+        ):
+            self.assertIn(f'"{tool}"', self.designer)
+            self.assertIn(f'case "{tool}"', self.revit_executor)
+            self.assertIn(f'id = "{tool}", access = "create", status = "implemented"', self.revit_app)
+        self.assertIn("Ceiling.Create(doc,", self.revit_executor)
+        self.assertIn("doc.Create.NewRoom(level, new UV(", self.revit_executor)
+        self.assertIn("StructuralType.Beam", self.revit_executor)
+        self.assertIn("StructuralType.Column", self.revit_executor)
+
+    def test_revit_catalogue_publishes_ceiling_types_and_structural_families(self):
+        for key in ("ceiling_types", "structural_symbols"):
+            self.assertIn(key, self.revit_observer)
+        self.assertIn('"beam"', self.revit_observer)
+        self.assertIn('"column"', self.revit_observer)
+
     def test_autocad_3d_box_solid_is_registered_validated_and_executed_natively(self):
         self.assertIn('"autocad.create_box_solid"', self.designer)
         self.assertIn('case "autocad.create_box_solid"', self.autocad_executor)
