@@ -70,6 +70,12 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         for tool in tools:
             self.assertIn(tool, self.designer)
 
+    def test_revit_floor_profile_is_validated_and_placed_on_the_selected_level(self):
+        self.assertIn("BoundaryValidation.IsValidHorizontalBoundary(profile)", self.revit_executor)
+        self.assertIn("BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM", self.revit_executor)
+        self.assertIn("levelOffset.Set(0.0)", self.revit_executor)
+        self.assertIn("new XYZ(ToInternal(xMm), ToInternal(yMm), 0)", self.revit_executor)
+
     def test_revit_floor_creation_is_native_and_uses_live_level_and_floor_type_catalogues(self):
         self.assertIn('"revit.create_floor"', self.designer)
         self.assertIn('case "revit.create_floor"', self.revit_executor)
