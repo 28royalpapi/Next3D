@@ -39,6 +39,8 @@ public static class FloorPlanBuilder
         public string Id { get; set; } = "";
         public string Kind { get; set; } = "";
         public double WidthMm { get; set; }
+        public double HeightMm { get; set; }
+        public double SillHeightMm { get; set; }
         public string RoomId { get; set; } = "";
         public string? ConnectsTo { get; set; }
         public string Edge { get; set; } = "";
@@ -110,6 +112,13 @@ public static class FloorPlanBuilder
                 string kind = opening.GetProperty("kind").GetString() ?? "";
                 string roomId = opening.GetProperty("room_id").GetString() ?? "";
                 double openingWidth = opening.GetProperty("width_mm").GetDouble();
+                double openingHeight = opening.TryGetProperty("height_mm", out JsonElement heightNode) &&
+                    heightNode.ValueKind == JsonValueKind.Number ? heightNode.GetDouble() : 0;
+                double openingSillHeight = opening.TryGetProperty("sill_height_mm", out JsonElement sillNode) &&
+                    sillNode.ValueKind == JsonValueKind.Number ? sillNode.GetDouble() : 0;
+                if (double.IsNaN(openingHeight) || double.IsInfinity(openingHeight) || openingHeight < 0 ||
+                    double.IsNaN(openingSillHeight) || double.IsInfinity(openingSillHeight) || openingSillHeight < 0)
+                    throw new ArgumentException($"Opening '{id}' has invalid height or sill dimensions.");
                 string edge;
                 string orientation;
                 bool isExterior;
@@ -175,6 +184,8 @@ public static class FloorPlanBuilder
                     Id = id,
                     Kind = kind,
                     WidthMm = openingWidth,
+                    HeightMm = openingHeight,
+                    SillHeightMm = openingSillHeight,
                     RoomId = roomId,
                     ConnectsTo = connectsTo,
                     Edge = edge,
@@ -249,6 +260,8 @@ public static class FloorPlanBuilder
                 ObjectId dimensionLayer = EnsureLayer(db, tr, "NEXTAI-DIMENSIONS", 4);
                 ObjectId doorLayer = EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS", 1);
                 ObjectId windowLayer = EnsureLayer(db, tr, "NEXTAI-WINDOWS", 5);
+                ObjectId openingDimensionLayer = EnsureLayer(db, tr, "NEXTAI-OPENING-DIMENSIONS", 4);
+                ObjectId openingLabelLayer = EnsureLayer(db, tr, "NEXTAI-OPENING-LABELS", 6);
 
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
@@ -263,7 +276,8 @@ public static class FloorPlanBuilder
                 }
 
                 foreach (OpeningSpec opening in spec.Openings)
-                    AddOpeningSymbol(modelSpace, tr, spec, opening, doorLayer, windowLayer, created);
+                    AddOpeningSymbol(modelSpace, tr, spec, opening, doorLayer, windowLayer,
+                        openingDimensionLayer, openingLabelLayer, created);
 
                 foreach (RoomSpec room in spec.Rooms)
                 {
@@ -862,7 +876,8 @@ public static class FloorPlanBuilder
     }
 
     private static void AddOpeningSymbol(BlockTableRecord modelSpace, Transaction tr,
-        FloorPlanSpec spec, OpeningSpec opening, ObjectId doorLayer, ObjectId windowLayer, List<ObjectId> created)
+        FloorPlanSpec spec, OpeningSpec opening, ObjectId doorLayer, ObjectId windowLayer,
+        ObjectId openingDimensionLayer, ObjectId openingLabelLayer, List<ObjectId> created)
     {
         RoomSpec room = spec.Rooms.First(item =>
             string.Equals(item.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase));
@@ -888,6 +903,8 @@ public static class FloorPlanBuilder
                 AddLine(modelSpace, tr, created, new Point3d(x - half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x - half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
                 AddLine(modelSpace, tr, created, new Point3d(x + half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x + half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
             }
+            AddOpeningAnnotations(db: modelSpace.Database, tr, modelSpace, spec, opening,
+                openingDimensionLayer, openingLabelLayer, created);
             return;
         }
 
@@ -915,6 +932,62 @@ public static class FloorPlanBuilder
         AddLine(modelSpace, tr, created, hinge, leafEnd, doorLayer);
         var swing = new Arc(hinge, opening.WidthMm, arcStart, arcEnd) { LayerId = doorLayer };
         Append(modelSpace, tr, swing, created);
+        AddOpeningAnnotations(db: modelSpace.Database, tr, modelSpace, spec, opening,
+            openingDimensionLayer, openingLabelLayer, created);
+    }
+
+    private static void AddOpeningAnnotations(
+        Database db,
+        Transaction tr,
+        BlockTableRecord modelSpace,
+        FloorPlanSpec spec,
+        OpeningSpec opening,
+        ObjectId dimensionLayer,
+        ObjectId labelLayer,
+        List<ObjectId> created)
+    {
+        bool vertical = opening.Orientation == "vertical";
+        double half = opening.WidthMm / 2.0;
+        double wallOffset = spec.WallThicknessMm / 2.0;
+        Point3d measuredStart;
+        Point3d measuredEnd;
+        Point3d dimensionPoint;
+        Point3d labelPoint;
+
+        if (vertical)
+        {
+            double side = string.Equals(opening.Edge, "east", StringComparison.OrdinalIgnoreCase) ? 1.0 : -1.0;
+            measuredStart = new Point3d(opening.XMm, opening.YMm - half, 0);
+            measuredEnd = new Point3d(opening.XMm, opening.YMm + half, 0);
+            dimensionPoint = new Point3d(opening.XMm + side * (wallOffset + 300), opening.YMm, 0);
+            labelPoint = new Point3d(opening.XMm + side * (wallOffset + 650), opening.YMm, 0);
+        }
+        else
+        {
+            double side = string.Equals(opening.Edge, "north", StringComparison.OrdinalIgnoreCase) ? 1.0 : -1.0;
+            measuredStart = new Point3d(opening.XMm - half, opening.YMm, 0);
+            measuredEnd = new Point3d(opening.XMm + half, opening.YMm, 0);
+            dimensionPoint = new Point3d(opening.XMm, opening.YMm + side * (wallOffset + 300), 0);
+            labelPoint = new Point3d(opening.XMm, opening.YMm + side * (wallOffset + 650), 0);
+        }
+
+        AddDimension(db, tr, modelSpace, created, measuredStart, measuredEnd, dimensionPoint, dimensionLayer);
+        string openingKind = string.Equals(opening.Kind, "door", StringComparison.OrdinalIgnoreCase) ? "DOOR" : "WINDOW";
+        string size = opening.HeightMm > 0
+            ? $"{opening.WidthMm:0} × {opening.HeightMm:0} mm"
+            : $"{opening.WidthMm:0} mm wide";
+        if (openingKind == "WINDOW" && opening.SillHeightMm > 0)
+            size += $"  |  SILL {opening.SillHeightMm:0} mm";
+
+        var label = new MText
+        {
+            Contents = $"{openingKind} {opening.Id}\\P{size}",
+            Location = labelPoint,
+            TextHeight = Math.Max(70, spec.TextHeightMm * 0.55),
+            Attachment = AttachmentPoint.MiddleCenter,
+            LayerId = labelLayer
+        };
+        Append(modelSpace, tr, label, created);
     }
 
     private static void AddLine(BlockTableRecord modelSpace, Transaction tr, List<ObjectId> created,

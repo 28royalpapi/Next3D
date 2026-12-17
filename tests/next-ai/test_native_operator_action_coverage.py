@@ -72,6 +72,21 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         for tool in tools:
             self.assertIn(tool, self.designer)
 
+
+    def test_autocad_floorplan_preserves_and_dimensions_door_window_sizes(self):
+        floorplan = source(ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs")
+        self.assertIn("public double HeightMm { get; set; }", floorplan)
+        self.assertIn("public double SillHeightMm { get; set; }", floorplan)
+        self.assertIn("HeightMm = openingHeight", floorplan)
+        self.assertIn("SillHeightMm = openingSillHeight", floorplan)
+        self.assertIn('"NEXTAI-OPENING-DIMENSIONS"', floorplan)
+        self.assertIn('"NEXTAI-OPENING-LABELS"', floorplan)
+        self.assertIn("AddOpeningAnnotations", floorplan)
+        self.assertIn("AddDimension(db, tr, modelSpace, created, measuredStart, measuredEnd, dimensionPoint, dimensionLayer)", floorplan)
+        self.assertIn("opening.HeightMm", floorplan)
+        self.assertIn("opening.SillHeightMm", floorplan)
+        self.assertIn("new Arc(hinge, opening.WidthMm, arcStart, arcEnd)", floorplan)
+
     def test_revit_floor_profile_is_validated_and_placed_on_the_selected_level(self):
         self.assertIn("BoundaryValidation.IsValidHorizontalBoundary(profile)", self.revit_executor)
         self.assertIn("BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM", self.revit_executor)
