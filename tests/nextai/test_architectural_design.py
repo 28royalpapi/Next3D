@@ -12,6 +12,7 @@ for candidate in (str(UNIVERSAL), str(NEXTAI)):
     if candidate not in sys.path:
         sys.path.insert(0, candidate)
 
+import design_intake  # noqa: E402
 from floorplan_contract import (  # noqa: E402
     FloorPlanError,
     plan_metrics,

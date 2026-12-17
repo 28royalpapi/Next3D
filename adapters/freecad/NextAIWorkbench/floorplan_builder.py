@@ -166,9 +166,11 @@ def build_floor_plan(
                 ),
                 rotation,
             )
+            default_preset = "Simple door" if opening["kind"] == "door" else "Fixed"
+            preset = opening.get("preset", default_preset)
             if opening["kind"] == "door":
                 native_opening = Arch.makeWindowPreset(
-                    "Simple door",
+                    preset,
                     width=opening["width_mm"],
                     height=opening["height_mm"],
                     h1=50, h2=50, h3=50, w1=70, w2=40, o1=0, o2=0,
@@ -176,7 +178,7 @@ def build_floor_plan(
                 )
             else:
                 native_opening = Arch.makeWindowPreset(
-                    "Fixed",
+                    preset,
                     width=opening["width_mm"],
                     height=opening["height_mm"],
                     h1=50, h2=50, h3=50, w1=50, w2=25, o1=0, o2=0,
@@ -194,6 +196,7 @@ def build_floor_plan(
             for property_name, property_type, value, description in (
                 ("NextAIOpeningId", "App::PropertyString", opening["id"], "Stable NextAI opening identifier"),
                 ("NextAIOpeningKind", "App::PropertyString", opening["kind"], "Door or window"),
+                ("NextAIOpeningPreset", "App::PropertyString", preset, "Native Arch door/window preset used to model its style"),
                 ("NextAIRoomId", "App::PropertyString", opening["room_id"], "Room containing this opening"),
                 ("NextAIWallSide", "App::PropertyString", side, "Named room wall side"),
                 ("NextAIWidthMm", "App::PropertyLength", opening["width_mm"], "Requested opening width"),

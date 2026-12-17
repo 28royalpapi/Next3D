@@ -9,6 +9,10 @@ on:
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/provider.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/response_parser.py"
+      - "tests/nextai/test_design_intake.py"
       - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
       - "adapters/nextcad-ai/NextAI/next_ai/engineering_skills.py"
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
@@ -36,4 +40,6 @@ jobs:
           python-version: "3.12"
           cache: "pip"
       - name: Verify architectural reasoning contracts
-        run: python -m unittest discover -s tests/nextai -p "test_*.py" -v
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_*.py" -v
+          python -m unittest discover -s tests/next-ai -p "test_provider_schema_contract.py" -v

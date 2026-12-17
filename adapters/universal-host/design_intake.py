@@ -233,10 +233,16 @@ def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
         if x2 <= x1 or y2 <= y1:
             return False
         area = (x2 - x1) * (y2 - y1) / 1_000_000.0
+        scheduled_room = next(
+            (room for index, room in enumerate(schedule)
+             if str(room.get("id", f"room-{index + 1}")).strip() == canonical),
+            {},
+        )
         for key in ("min_area_m2", "max_area_m2"):
-            if item.get(key) is not None:
+            raw_bound = item.get(key, scheduled_room.get(key))
+            if raw_bound is not None:
                 try:
-                    bound = float(item[key])
+                    bound = float(raw_bound)
                 except (TypeError, ValueError):
                     return False
                 if not math.isfinite(bound) or bound <= 0:
@@ -245,6 +251,18 @@ def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
                     return False
                 if key == "max_area_m2" and area - 1e-6 > bound:
                     return False
+        target_raw = item.get("target_area_m2", scheduled_room.get("target_area_m2"))
+        if target_raw is not None:
+            try:
+                target = float(target_raw)
+            except (TypeError, ValueError):
+                return False
+            if not math.isfinite(target) or target <= 0:
+                return False
+            # Grid modules are discrete; a target area is accepted within 5%
+            # or 0.25 m², whichever tolerance is larger.
+            if abs(area - target) > max(0.25, target * 0.05):
+                return False
         adjacent = item.get("adjacent_to", [])
         if not isinstance(adjacent, list):
             return False
@@ -262,6 +280,18 @@ def _valid_custom_grid_allocations(brief: Mapping[str, Any]) -> bool:
     if set(by_id) != {str(item.get("id", f"room-{i + 1}")).strip()
                       for i, item in enumerate(schedule)}:
         return False
+
+    # Room boxes partition the floor area. Reject every positive-area
+    # intersection, even if neither room has declared adjacency.
+    room_ids = list(by_id)
+    for index, room_id in enumerate(room_ids):
+        a = by_id[room_id]
+        for other_id in room_ids[index + 1:]:
+            b = by_id[other_id]
+            overlap_x = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+            overlap_y = min(a["y"] + a["depth"], b["y"] + b["depth"]) - max(a["y"], b["y"])
+            if overlap_x > 1.0 and overlap_y > 1.0:
+                return False
 
     # Every explicitly requested adjacency must have a real shared wall of
     # at least 900 mm. A name-only adjacency promise is not sufficient.
@@ -510,25 +540,90 @@ def _valid_opening_schedule(brief: Mapping[str, Any], storeys: int) -> bool:
     schedule = brief.get("opening_schedule")
     if not isinstance(schedule, list):
         return False
+
+    expected_by_level: dict[str, dict[str, int]] = {}
     if storeys == 1:
         expected_doors = brief.get("door_count")
         expected_windows = brief.get("window_count")
-        if not isinstance(expected_doors, int) or not isinstance(expected_windows, int):
+        if (isinstance(expected_doors, bool) or not isinstance(expected_doors, int)
+                or expected_doors < 0 or isinstance(expected_windows, bool)
+                or not isinstance(expected_windows, int) or expected_windows < 0):
             return False
-        if expected_doors + expected_windows != len(schedule):
-            return False
+        level_id = "ground"
+        plates = brief.get("level_floor_plates")
+        if isinstance(plates, list) and plates:
+            level_id = str(plates[0].get("level_id", "ground"))
+        expected_by_level[level_id] = {
+            "door": expected_doors, "window": expected_windows
+        }
     else:
         counts = brief.get("level_opening_counts")
-        if not isinstance(counts, list):
+        if not isinstance(counts, list) or len(counts) != storeys:
             return False
-        expected_total = sum(
-            int(item.get("door_count", 0)) + int(item.get("window_count", 0))
-            for item in counts if isinstance(item, Mapping)
+        for item in counts:
+            if not isinstance(item, Mapping):
+                return False
+            level_id = str(item.get("level_id", "")).strip()
+            doors, windows = item.get("door_count"), item.get("window_count")
+            if (not level_id or level_id in expected_by_level
+                    or isinstance(doors, bool) or not isinstance(doors, int) or doors < 0
+                    or isinstance(windows, bool) or not isinstance(windows, int) or windows < 0):
+                return False
+            expected_by_level[level_id] = {"door": doors, "window": windows}
+        if len(expected_by_level) != storeys:
+            return False
+
+    expected_total = sum(values["door"] + values["window"] for values in expected_by_level.values())
+    if expected_total != len(schedule) or expected_total > 120:
+        return False
+
+    room_ids_by_level: dict[str, set[str]] = {}
+    if storeys == 1:
+        try:
+            rooms = expected_room_schedule(brief)
+        except (KeyError, TypeError, ValueError):
+            return False
+        level_id = next(iter(expected_by_level))
+        room_ids_by_level[level_id] = {
+            str(room.get("id", "")).strip()
+            for room in rooms if isinstance(room, Mapping) and str(room.get("id", "")).strip()
+        }
+        room_ids_by_level[level_id].update(
+            str(room.get("name", "")).strip()
+            for room in rooms if isinstance(room, Mapping) and str(room.get("name", "")).strip()
         )
-        if expected_total != len(schedule):
+    else:
+        level_programs = brief.get("level_room_programs")
+        if not isinstance(level_programs, list) or len(level_programs) != storeys:
             return False
+        for level in level_programs:
+            if not isinstance(level, Mapping):
+                return False
+            level_id = str(level.get("level_id", "")).strip()
+            spaces = level.get("spaces")
+            if level_id not in expected_by_level or not isinstance(spaces, list):
+                return False
+            room_ids = set()
+            for index, room in enumerate(spaces):
+                if not isinstance(room, Mapping):
+                    return False
+                room_id = str(room.get("id", f"{level_id}-space-{index + 1}")).strip()
+                room_name = str(room.get("name", "")).strip()
+                if not room_id or not room_name:
+                    return False
+                room_ids.update((room_id, room_name))
+            room_ids_by_level[level_id] = room_ids
+
+    door_presets = {"Simple door", "Glass door", "Sliding door"}
+    window_presets = {
+        "Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+        "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only",
+    }
+    actual_by_level = {
+        level_id: {"door": 0, "window": 0}
+        for level_id in expected_by_level
+    }
     seen_ids: set[str] = set()
-    actual_doors = actual_windows = 0
     for opening in schedule:
         if not isinstance(opening, Mapping):
             return False
@@ -537,13 +632,16 @@ def _valid_opening_schedule(brief: Mapping[str, Any], storeys: int) -> bool:
         if not opening_id or opening_id in seen_ids or kind not in {"door", "window"}:
             return False
         seen_ids.add(opening_id)
-        actual_doors += kind == "door"
-        actual_windows += kind == "window"
-        if storeys > 1 and not str(opening.get("level_id", "")).strip():
+        level_id = next(iter(expected_by_level)) if storeys == 1 else str(opening.get("level_id", "")).strip()
+        if level_id not in expected_by_level:
             return False
-        if not str(opening.get("room_id", "")).strip():
+        room_id = str(opening.get("room_id", "")).strip()
+        if not room_id or room_id not in room_ids_by_level.get(level_id, set()):
             return False
         if str(opening.get("wall", "")).casefold() not in {"north", "south", "east", "west"}:
+            return False
+        preset = str(opening.get("preset", "")).strip()
+        if preset not in (door_presets if kind == "door" else window_presets):
             return False
         try:
             offset = float(opening["offset_mm"])
@@ -554,15 +652,15 @@ def _valid_opening_schedule(brief: Mapping[str, Any], storeys: int) -> bool:
             return False
         if not all(math.isfinite(value) for value in (offset, width, height, sill)):
             return False
-        if offset < 0 or width <= 0 or height <= 0 or sill < 0:
+        if offset < 0 or width < 300 or width > 4000 or height < 300 or height > 10000 or sill < 0:
             return False
         if kind == "door" and sill != 0:
             return False
         if kind == "window" and "sill_height_mm" not in opening:
             return False
-    if storeys == 1:
-        return actual_doors == expected_doors and actual_windows == expected_windows
-    return True
+        actual_by_level[level_id][kind] += 1
+
+    return actual_by_level == expected_by_level
 
 
 _STOREY_NUMBERS = {

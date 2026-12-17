@@ -220,6 +220,18 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         kind = str(opening.get("kind", "")).casefold()
         if kind not in {"door", "window"}:
             raise FloorPlanError(f"openings[{index}].kind must be door or window.")
+        default_preset = "Simple door" if kind == "door" else "Fixed"
+        preset = str(opening.get("preset", default_preset)).strip()
+        allowed_presets = (
+            {"Simple door", "Glass door", "Sliding door"}
+            if kind == "door"
+            else {"Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                  "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"}
+        )
+        if preset not in allowed_presets:
+            raise FloorPlanError(
+                f"openings[{index}].preset '{preset}' is not a supported {kind} type."
+            )
         opening_id = str(opening.get("id", f"opening-{index + 1}")).strip()
         if not opening_id or opening_id in opening_ids:
             raise FloorPlanError(f"openings[{index}].id must be non-empty and unique.")
@@ -271,6 +283,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         cleaned_openings.append({
             "id": opening_id,
             "kind": kind,
+            "preset": preset,
             "width_mm": width_mm,
             "height_mm": height_mm,
             "sill_height_mm": sill_height_mm,

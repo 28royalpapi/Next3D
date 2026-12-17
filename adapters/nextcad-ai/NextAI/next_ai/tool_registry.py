@@ -137,6 +137,11 @@ TOOLS = [
                                 "properties": {
                                     "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "kind": {"enum": ["door", "window"]},
+                                        "preset": {"enum": [
+                                            "Simple door", "Glass door", "Sliding door",
+                                            "Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                                            "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"
+                                        ]},
                                     "room_id": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "wall": {"enum": ["north", "south", "east", "west"]},
                                     "offset_mm": {"type": "number", "minimum": 0},
@@ -288,6 +293,11 @@ TOOLS = [
                                                     "properties": {
                                                         "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                                         "kind": {"enum": ["door", "window"]},
+                                        "preset": {"enum": [
+                                            "Simple door", "Glass door", "Sliding door",
+                                            "Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                                            "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"
+                                        ]},
                                                         "room_id": {"type": "string", "minLength": 1, "maxLength": 100},
                                                         "wall": {"enum": ["north", "south", "east", "west"]},
                                                         "offset_mm": {"type": "number", "minimum": 0},
