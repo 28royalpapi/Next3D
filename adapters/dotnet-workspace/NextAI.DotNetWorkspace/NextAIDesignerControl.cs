@@ -1369,6 +1369,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             case "autocad":
                 return new[]
                 {
+                    "autocad.create_3d_wall_shell",
                     "autocad.create_line", "autocad.create_polyline", "autocad.create_circle",
                     "autocad.create_text", "autocad.create_box_solid", "autocad.create_sphere",
                     "autocad.create_torus", "autocad.create_wedge", "autocad.move_entity", "autocad.copy_entity",
@@ -1440,6 +1441,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 EXISTING-DRAWING OPERATOR MODE (AutoCAD):
 When the user asks to edit, add, move, label or remove geometry in the open DWG, return operator_plan and skip the architectural brief interview. You have the observed ModelSpace objects, handles, layers, extents, WCS coordinates, units, active view and selection. Refer to existing objects only by their exact observed hexadecimal handle. Never invent a handle.
 Allowed typed actions only:
+- autocad.create_3d_wall_shell: {""floor_plan"":{""schema_version"":""1.0.0"",""units"":""mm"",""envelope"":{""width_mm"":number,""depth_mm"":number},""wall_height_mm"":number,""wall_thickness_mm"":number,""rooms"":[...],""openings"":[...]}, ""base_elevation_mm"":number, ""slab_thickness_mm"":number}. Creates native 3D floor slab and wall solids, subtracting door/window openings using each opening's width, height and sill height. Requires positive opening heights. This is a 3D shell only; it does not create roof, stairs, elevations, furniture or MEP.
 - autocad.create_line arguments_json: {""start"":[x,y,z],""end"":[x,y,z],""layer"":""existing-or-new-layer""}
 - autocad.create_polyline: {""points"":[[x,y,z],...],""closed"":true-or-false,""layer"":""name""}
 - autocad.create_circle: {""center"":[x,y,z],""radius"":number,""layer"":""name""}
@@ -1604,7 +1606,24 @@ The shared operator panel does not expose a write API for this host. Continue us
                 throw new InvalidOperationException("The requested native target is not present in the latest observed document: " + id);
         }
 
-        if (tool == "autocad.create_line")
+        if (tool == "autocad.create_3d_wall_shell")
+        {
+            if (!args.TryGetProperty("floor_plan", out JsonElement floorPlan) || floorPlan.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("The AutoCAD 3D shell requires a floor_plan object.");
+            if (args.TryGetProperty("base_elevation_mm", out JsonElement baseElevation) &&
+                (baseElevation.ValueKind != JsonValueKind.Number || double.IsNaN(baseElevation.GetDouble()) ||
+                 double.IsInfinity(baseElevation.GetDouble()) || Math.Abs(baseElevation.GetDouble()) > 100_000))
+                throw new InvalidOperationException("The AutoCAD 3D shell base elevation must be finite and within ±100,000 mm.");
+            if (args.TryGetProperty("slab_thickness_mm", out JsonElement slabThickness) &&
+                (slabThickness.ValueKind != JsonValueKind.Number || double.IsNaN(slabThickness.GetDouble()) ||
+                 double.IsInfinity(slabThickness.GetDouble()) || slabThickness.GetDouble() < 75 || slabThickness.GetDouble() > 600))
+                throw new InvalidOperationException("The AutoCAD 3D shell slab thickness must be between 75 and 600 mm.");
+            FloorPlanBuilder.FloorPlanSpec parsed = FloorPlanBuilder.FromContractJson(floorPlan.GetRawText());
+            if (parsed.Openings.Any(opening => opening.HeightMm <= 0 ||
+                opening.SillHeightMm + opening.HeightMm > parsed.WallHeightMm + 0.5))
+                throw new InvalidOperationException("The AutoCAD 3D shell requires positive opening heights and sill/height dimensions below the wall head.");
+        }
+        else if (tool == "autocad.create_line")
         {
             NeedPoint(args, "start", 3); NeedPoint(args, "end", 3); NeedString(args, "layer");
         }

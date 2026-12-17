@@ -312,6 +312,7 @@ internal static class BrokerRegistration
             {
                 new { id = "autocad.inspect_drawing", access = "observe", status = "implemented" },
                 new { id = "autocad.create_dimensioned_floor_plan", access = "create", status = "implemented" },
+                new { id = "autocad.create_3d_wall_shell", access = "create", status = "implemented" },
                 new { id = "autocad.create_arc", access = "create", status = "implemented" },
                 new { id = "autocad.create_aligned_dimension", access = "create", status = "implemented" },
                 new { id = "autocad.create_line", access = "create", status = "implemented" },

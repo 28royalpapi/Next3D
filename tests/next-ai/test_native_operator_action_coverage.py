@@ -73,6 +73,19 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
             self.assertIn(tool, self.designer)
 
 
+
+    def test_autocad_operator_creates_native_3d_slab_wall_solids_and_openings(self):
+        floorplan = source(ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs")
+        self.assertIn("Build3DWallShell(", floorplan)
+        self.assertIn("slab.CreateBox(spec.WidthMm, spec.DepthMm, slabThicknessMm)", floorplan)
+        self.assertIn("wall.CreateBox(length, spec.WallThicknessMm, spec.WallHeightMm)", floorplan)
+        self.assertIn("BooleanOperationType.BoolSubtract", floorplan)
+        self.assertIn("opening.SillHeightMm + opening.HeightMm / 2.0", floorplan)
+        self.assertIn('firstTool == "autocad.create_3d_wall_shell"', self.autocad_executor)
+        self.assertIn("FloorPlanBuilder.Build3DWallShell(", self.autocad_executor)
+        self.assertIn('"autocad.create_3d_wall_shell"', self.designer)
+        self.assertIn('id = "autocad.create_3d_wall_shell"', self.autocad_app)
+
     def test_autocad_floorplan_preserves_and_dimensions_door_window_sizes(self):
         floorplan = source(ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs")
         self.assertIn("public double HeightMm { get; set; }", floorplan)

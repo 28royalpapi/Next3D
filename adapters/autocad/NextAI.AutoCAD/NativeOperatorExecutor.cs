@@ -62,6 +62,58 @@ internal static class NativeOperatorExecutor
 
         JsonElement firstAction = actions[0];
         string firstTool = firstAction.GetProperty("tool").GetString() ?? "";
+
+        if (firstTool == "autocad.create_3d_wall_shell")
+        {
+            if (actions.GetArrayLength() != 1)
+                throw new InvalidOperationException("3D building shell construction is one atomic native operation.");
+            JsonElement shellArguments = firstAction.GetProperty("arguments");
+            if (shellArguments.ValueKind != JsonValueKind.Object ||
+                !shellArguments.TryGetProperty("floor_plan", out JsonElement shellFloorPlan) ||
+                shellFloorPlan.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("autocad.create_3d_wall_shell requires a floor_plan object in millimetres.");
+            double baseElevation = shellArguments.TryGetProperty("base_elevation_mm", out JsonElement baseNode)
+                ? baseNode.GetDouble() : 0;
+            double slabThickness = shellArguments.TryGetProperty("slab_thickness_mm", out JsonElement slabNode)
+                ? slabNode.GetDouble() : 150;
+            FloorPlanBuilder.FloorPlanSpec shellSpec = FloorPlanBuilder.FromContractJson(shellFloorPlan.GetRawText());
+            IReadOnlyDictionary<string, object> shellReceipt = FloorPlanBuilder.Build3DWallShell(
+                document, shellSpec, userApproved: true, baseElevation, slabThickness);
+            var shellOperationReceipt = new Dictionary<string, object>
+            {
+                ["status"] = "executed",
+                ["host_id"] = "autocad",
+                ["document_id"] = currentDocumentId,
+                ["goal"] = root.GetProperty("goal").GetString() ?? "Create native 3D architectural wall shell.",
+                ["executed_tools"] = new[] { firstTool },
+                ["created_handles"] = shellReceipt["created_object_ids"],
+                ["modified_or_erased_handles"] = Array.Empty<string>(),
+                ["view_changes"] = Array.Empty<string>(),
+                ["transaction"] = "committed",
+                ["save_reopen"] = "not_performed",
+                ["model_revision_hash_before_execution"] = approvedModelRevision,
+                ["native_3d_shell_receipt"] = shellReceipt
+            };
+            string? afterShellWorkspace = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version())
+                .GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(afterShellWorkspace))
+            {
+                string? traceId = NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                    "autocad", HostInfo.Version(), currentDocumentId, planJson,
+                    latestWorkspaceJson, shellOperationReceipt, afterShellWorkspace);
+                if (!string.IsNullOrWhiteSpace(traceId))
+                    shellOperationReceipt["training_trace_capture_id"] = traceId;
+                else
+                    shellOperationReceipt["training_trace_capture_status"] = "not_captured_post_action_observation_or_validation_unavailable";
+            }
+            else
+            {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("autocad");
+                shellOperationReceipt["training_trace_capture_status"] = "not_captured_post_action_workspace_unavailable";
+            }
+            return shellOperationReceipt;
+        }
+
         if (firstTool == "autocad.create_dimensioned_floor_plan")
         {
             if (actions.GetArrayLength() != 1)
