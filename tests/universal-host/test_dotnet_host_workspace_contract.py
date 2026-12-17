@@ -368,7 +368,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("ControlledApplication.DocumentOpened += OnDocumentOpenedForOperatorEvidence", source)
         self.assertIn("args.Document?.PathName", source)
         self.assertIn("ClosingProjectPathsByDocumentId[args.DocumentId]", source)
-        self.assertIn("args.IsCancelled()", source)
+        self.assertIn("args.Status != RevitAPIEventStatus.Succeeded", source)
         self.assertIn("ClosedProjectPaths.Remove(fullPath)", source)
         self.assertIn('TryRecordPendingSaveReopen(\n                "revit"', source)
         self.assertIn("ControlledApplication.DocumentOpened -= OnDocumentOpenedForOperatorEvidence", source)
