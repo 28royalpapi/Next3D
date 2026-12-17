@@ -324,7 +324,8 @@ internal static class BrokerRegistration
                 new { id = "autocad.rotate_entity", access = "modify", status = "implemented" },
                 new { id = "autocad.insert_block_reference", access = "create", status = "implemented" },
                 new { id = "autocad.erase_entity", access = "modify", status = "implemented" },
-                new { id = "autocad.set_entity_layer", access = "modify", status = "implemented" }
+                new { id = "autocad.set_entity_layer", access = "modify", status = "implemented" },
+                new { id = "autocad.set_standard_view", access = "modify", status = "implemented" }
             }
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");

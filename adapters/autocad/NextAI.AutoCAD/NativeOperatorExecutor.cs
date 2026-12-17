@@ -62,6 +62,7 @@ internal static class NativeOperatorExecutor
 
         var createdHandles = new List<string>();
         var changedHandles = new List<string>();
+        var changedViews = new List<string>();
         var executedTools = new List<string>();
         using (document.LockDocument())
         using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
@@ -266,6 +267,44 @@ internal static class NativeOperatorExecutor
                         changedHandles.Add(entity.Handle.ToString());
                         break;
                     }
+                    case "autocad.set_standard_view":
+                    {
+                        string viewName = args.GetProperty("view_name").GetString()?.Trim().ToLowerInvariant() ?? "";
+                        Vector3d direction = viewName switch
+                        {
+                            "top" => Vector3d.ZAxis,
+                            "bottom" => -Vector3d.ZAxis,
+                            "front" => new Vector3d(0, -1, 0),
+                            "back" => new Vector3d(0, 1, 0),
+                            "left" => new Vector3d(-1, 0, 0),
+                            "right" => new Vector3d(1, 0, 0),
+                            "isometric" => new Vector3d(1, -1, 1).GetNormal(),
+                            _ => throw new InvalidOperationException(
+                                "AutoCAD standard view must be top, bottom, front, back, left, right or isometric.")
+                        };
+                        Point3d target = Point(args.GetProperty("target"));
+                        double viewHeight = args.GetProperty("view_height").GetDouble();
+                        if (double.IsNaN(viewHeight) || double.IsInfinity(viewHeight) ||
+                            viewHeight < 0.001 || viewHeight > 1_000_000_000)
+                            throw new InvalidOperationException("AutoCAD view_height must be finite and between 0.001 and 1,000,000,000 drawing units.");
+
+                        using (ViewTableRecord view = document.Editor.GetCurrentView())
+                        {
+                            double aspectRatio = view.Height > 1e-9 ? view.Width / view.Height : 1.0;
+                            if (double.IsNaN(aspectRatio) || double.IsInfinity(aspectRatio) ||
+                                aspectRatio < 0.1 || aspectRatio > 10.0)
+                                aspectRatio = 1.0;
+                            view.Target = target;
+                            view.ViewDirection = direction;
+                            view.ViewTwist = 0.0;
+                            view.PerspectiveEnabled = false;
+                            view.Height = viewHeight;
+                            view.Width = viewHeight * aspectRatio;
+                            document.Editor.SetCurrentView(view);
+                        }
+                        changedViews.Add(viewName);
+                        break;
+                    }
                     default:
                         throw new InvalidOperationException("AutoCAD does not implement the requested typed action: " + tool);
                 }
@@ -285,6 +324,7 @@ internal static class NativeOperatorExecutor
             ["executed_tools"] = executedTools,
             ["created_handles"] = createdHandles,
             ["modified_or_erased_handles"] = changedHandles,
+            ["view_changes"] = changedViews,
             ["transaction"] = "committed",
             ["save_reopen"] = "not_performed",
             ["model_revision_hash_before_execution"] = approvedModelRevision

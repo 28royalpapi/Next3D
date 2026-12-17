@@ -142,6 +142,19 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("NeedNumber(args, \"length_y\"", self.designer)
         self.assertIn("NeedNumber(args, \"height\"", self.designer)
 
+    def test_autocad_standard_view_navigation_is_a_registered_validated_native_operation(self):
+        tool = "autocad.set_standard_view"
+        self.assertIn(f'"{tool}"', self.designer)
+        self.assertIn(f'case "{tool}"', self.autocad_executor)
+        self.assertIn(f'id = "{tool}", access = "modify", status = "implemented"', self.autocad_app)
+        self.assertIn('Editor.SetCurrentView(view)', self.autocad_executor)
+        self.assertIn('view.ViewDirection = direction', self.autocad_executor)
+        self.assertIn('view.PerspectiveEnabled = false', self.autocad_executor)
+        self.assertIn('viewName is not ("top" or "bottom" or "front" or "back" or "left" or "right" or "isometric")', self.designer)
+        for view_name in ("top", "bottom", "front", "back", "left", "right", "isometric"):
+            self.assertIn(f'"{view_name}"', self.designer)
+            self.assertIn(f'"{view_name}"', self.autocad_executor)
+
     def test_autocad_executor_checks_the_approved_live_document_revision_before_writing(self):
         for required in (
             "PublishCurrentNow(document)",

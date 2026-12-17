@@ -1373,7 +1373,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     "autocad.create_text", "autocad.create_box_solid", "autocad.create_sphere",
                     "autocad.create_torus", "autocad.create_wedge", "autocad.move_entity", "autocad.copy_entity",
                     "autocad.rotate_entity", "autocad.insert_block_reference",
-                    "autocad.erase_entity", "autocad.set_entity_layer"
+                    "autocad.erase_entity", "autocad.set_entity_layer", "autocad.set_standard_view"
                 };
             case "revit":
                 return new[]
@@ -1454,6 +1454,7 @@ Allowed typed actions only:
 - autocad.insert_block_reference: {""block_name"":""exact name in native_catalogue.block_definitions"",""position"":[x,y,z],""scale"":[sx,sy,sz],""rotation_degrees"":number,""layer"":""name""}
 - autocad.erase_entity: {""handle"":""observed-handle""}
 - autocad.set_entity_layer: {""handle"":""observed-handle"",""layer"":""name""}
+- autocad.set_standard_view: {""view_name"":""top|bottom|front|back|left|right|isometric"",""target"":[x,y,z],""view_height"":number}. Changes the active model-space camera to a standard orthographic view centred on the supplied WCS target; view_height is in the active drawing's units.
 Block insertion is permitted only for an existing non-xref block definition listed in the live native catalogue. Never invent or import a block. Use the active drawing's units and WCS; do not assume millimetres if the snapshot says otherwise. For create_line/polyline/circle/text, layer creation is permitted. Use only geometry and dimensions that can be derived from the observed drawing or explicitly provided by the user. When placement is ambiguous, return operator_plan=null and ask one precise question. Never call a model-space polyline a semantic BIM wall or room.",
             "revit" => @"
 EXISTING-PROJECT OPERATOR MODE (Revit):
@@ -1688,6 +1689,15 @@ The shared operator panel does not expose a write API for this host. Continue us
         else if (tool == "autocad.set_entity_layer")
         {
             NeedObservedTarget("handle"); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.set_standard_view")
+        {
+            NeedString(args, "view_name");
+            string viewName = args.GetProperty("view_name").GetString()!.Trim().ToLowerInvariant();
+            if (viewName is not ("top" or "bottom" or "front" or "back" or "left" or "right" or "isometric"))
+                throw new InvalidOperationException("AutoCAD standard view must be top, bottom, front, back, left, right or isometric.");
+            NeedPoint(args, "target", 3);
+            NeedNumber(args, "view_height", 0.001, 1_000_000_000);
         }
         else if (tool == "revit.move_element")
         {
