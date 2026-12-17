@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: nextai-final-operator-preflight
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-test:
