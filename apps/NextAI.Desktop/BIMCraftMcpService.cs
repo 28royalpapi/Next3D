@@ -935,10 +935,28 @@ public sealed class BIMCraftMcpService : IDisposable
         if (string.IsNullOrWhiteSpace(afterRevision) || string.Equals(afterRevision, actualRevision, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft returned an execution response, but the observed model revision did not change. Treat the operation as unverified.");
 
+        var liveToolSchemas = plan.GetProperty("actions").EnumerateArray().Select(action =>
+        {
+            string toolName = action.GetProperty("tool").GetString() ?? "";
+            if (!toolName.StartsWith("bimcraft.", StringComparison.Ordinal))
+                throw new InvalidOperationException("Cannot capture a non-BIMCraft tool schema.");
+            string commandId = toolName.Substring("bimcraft.".Length);
+            if (!commands.TryGetValue(commandId, out JsonElement commandRecord))
+                throw new InvalidOperationException("BIMCraft live command schema disappeared for " + commandId);
+            return new
+            {
+                tool_name = toolName,
+                schema_version = _serverVersion,
+                schema_source = "live_host",
+                schema = commandRecord.Clone()
+            };
+        }).ToArray();
+
         HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
         {
             status = "executed_unverified",
             operation = "execute_operator_plan",
+            live_tool_schemas = liveToolSchemas,
             goal = plan.GetProperty("goal").GetString(),
             native_command_count = script.Split('\n').Length,
             native_command_ids = script.Split('\n').Select(line => line.Split(' ')[0]).ToArray(),
