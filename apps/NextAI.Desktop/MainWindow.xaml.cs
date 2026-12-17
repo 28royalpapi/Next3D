@@ -28,6 +28,9 @@ public partial class MainWindow : Window
     private string _assistantHostVersion = "";
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
+    private string? _pendingHandoffRequestId;
+    private string? _pendingHandoffHostId;
+    private NextAIDesignerControl? _pendingHandoffControl;
 
     public MainWindow()
     {
@@ -45,6 +48,7 @@ public partial class MainWindow : Window
             RefreshHost();
             if (SelectedHostId() == "bimcraft" && _bimCraft is { IsConnected: true })
                 await _bimCraft.PollApprovedQueueAsync();
+            RefreshPendingReceipt();
             RefreshHost();
         };
         _timer.Start();
@@ -127,6 +131,9 @@ public partial class MainWindow : Window
             try
             {
                 string id = HostHandoffStore.PublishApprovedFloorPlan(host.Id, args.FloorPlanJson);
+                _pendingHandoffRequestId = id;
+                _pendingHandoffHostId = host.Id;
+                _pendingHandoffControl = control;
                 control.ReportProgress("Approved proposal queued for " + host.Name + " (request " + id[..8] +
                     "). Waiting for native creation and validation receipt.");
                 HostState.Text = "Queued · awaiting host";
@@ -144,6 +151,9 @@ public partial class MainWindow : Window
                 if (host.Id != "bimcraft")
                     throw new InvalidOperationException("The standalone action queue is currently wired to the BIMCraft MCP executor. Use the embedded NextAI panel for direct AutoCAD or Revit operations.");
                 string id = HostHandoffStore.PublishApprovedOperatorPlan(host.Id, args.PlanJson);
+                _pendingHandoffRequestId = id;
+                _pendingHandoffHostId = host.Id;
+                _pendingHandoffControl = control;
                 control.ReportProgress("Approved BIMCraft actions queued (request " + id[..8] +
                     "). The MCP executor will check the live revision, dry-run, execute atomically and inspect the project.");
                 HostState.Text = "Operator actions queued · BIMCraft";
@@ -156,6 +166,38 @@ public partial class MainWindow : Window
         };
         _assistant = control;
         AssistantSurface.Content = control;
+    }
+
+    private void RefreshPendingReceipt()
+    {
+        if (string.IsNullOrWhiteSpace(_pendingHandoffRequestId) ||
+            string.IsNullOrWhiteSpace(_pendingHandoffHostId))
+            return;
+
+        using var receipt = HostHandoffStore.TryReadReceipt(
+            _pendingHandoffRequestId, _pendingHandoffHostId);
+        if (receipt is null) return;
+
+        var result = receipt.RootElement.GetProperty("result");
+        string status = result.TryGetProperty("status", out var state)
+            ? state.GetString() ?? "unknown" : "unknown";
+        string message = status switch
+        {
+            "executed_unverified" =>
+                "Native BIMCraft actions were executed and the updated model was re-inspected. Semantic geometry checks and save/reopen are still outstanding.",
+            "failed_or_unverified" or "failed" =>
+                "The native BIMCraft operation failed or could not be verified. Inspect the open model before retrying.",
+            "succeeded" =>
+                "The native host reported success. Review the model and confirm it before relying on the result.",
+            _ => "The native host returned a receipt with status: " + status + ". Review it before continuing."
+        };
+        _pendingHandoffControl?.CompleteNativeOperation(message, result.GetRawText());
+        HostState.Text = status == "executed_unverified"
+            ? "BIMCraft · executed, verification pending"
+            : "BIMCraft · " + status;
+        _pendingHandoffRequestId = null;
+        _pendingHandoffHostId = null;
+        _pendingHandoffControl = null;
     }
 
     private static UIElement StatusCard(string message)

@@ -151,6 +151,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         ):
             self.assertNotIn("double.IsFinite", path.read_text(encoding="utf-8"))
 
+    def test_native_handoff_receipts_return_to_the_desktop_operator_ui(self):
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn("TryReadReceipt", handoff)
+        self.assertIn("RefreshPendingReceipt", main)
+        self.assertIn("CompleteNativeOperation", main)
+        self.assertIn("_queuePollActive", service)
+        self.assertIn("Interlocked.Exchange", service)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

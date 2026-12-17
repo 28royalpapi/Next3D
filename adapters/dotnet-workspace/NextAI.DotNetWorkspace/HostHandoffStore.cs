@@ -194,6 +194,31 @@ public static class HostHandoffStore
         return null;
     }
 
+    public static JsonDocument? TryReadReceipt(string requestId, string hostId)
+    {
+        string host = ValidateHost(hostId);
+        if (requestId is null || requestId.Length != 32 || requestId.Any(c => !Uri.IsHexDigit(c)))
+            return null;
+        string path = Path.Combine(RootDirectory, "results", requestId + ".json");
+        try
+        {
+            using JsonDocument parsed = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            JsonElement root = parsed.RootElement;
+            if (root.GetProperty("schema_version").GetString() != SchemaVersion ||
+                root.GetProperty("request_id").GetString() != requestId ||
+                root.GetProperty("host_id").GetString() != host ||
+                !root.TryGetProperty("result", out JsonElement result) ||
+                result.ValueKind != JsonValueKind.Object)
+                return null;
+            return JsonDocument.Parse(root.GetRawText());
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+            ex is JsonException || ex is KeyNotFoundException || ex is ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public static void Complete(string requestId, string hostId, string processingPath, string resultJson)
     {
         string host = ValidateHost(hostId);

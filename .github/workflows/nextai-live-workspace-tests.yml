@@ -14,6 +14,8 @@ on:
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/dotnet-workspace/**"
       - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "apps/NextAI.Desktop/MainWindow.xaml.cs"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs"
       - "tests/universal-host/test_dotnet_host_workspace_contract.py"
       - "adapters/autocad/**"
       - "adapters/revit/**"

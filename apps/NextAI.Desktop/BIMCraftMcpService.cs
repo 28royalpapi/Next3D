@@ -37,6 +37,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private volatile bool _disposed;
     private bool _brokerRegistered;
     private DateTime _lastWorkspacePublishUtc = DateTime.MinValue;
+    private int _queuePollActive;
 
     public bool IsConnected { get; private set; }
     public string Message { get; private set; } = "BIMCraft is not connected.";
@@ -787,7 +788,15 @@ public sealed class BIMCraftMcpService : IDisposable
     public async Task PollApprovedQueueAsync()
     {
         if (!IsConnected || _disposed) return;
-        await Task.Run(() => PollApprovedQueueSync());
+        if (Interlocked.Exchange(ref _queuePollActive, 1) != 0) return;
+        try
+        {
+            await Task.Run(() => PollApprovedQueueSync());
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _queuePollActive, 0);
+        }
     }
 
     private void PollApprovedQueueSync()
