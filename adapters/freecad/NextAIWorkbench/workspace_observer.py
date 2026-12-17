@@ -6,6 +6,8 @@ structured state to the local NextAI broker. It does not execute model actions.
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import os
 import tempfile
 import time
@@ -156,6 +158,7 @@ class FreeCADWorkspaceObserver:
         self._last_attempt = 0.0
         self._last_warning = 0.0
         self._registered = False
+        self._documents_by_name = {}
 
     def start(self):
         identity = host_identity()
@@ -222,7 +225,66 @@ class FreeCADWorkspaceObserver:
     slotRedoDocument = _mark_dirty
     slotActivatedDocument = _mark_dirty
     slotRelabelDocument = _mark_dirty
-    slotDeletedDocument = _mark_dirty
+
+    @staticmethod
+    def _record_native_close_marker(host_id: str, version: str, document_id: str, native_path: str, close_event: str) -> bool:
+        """Write the shared local-only close marker consumed by the .NET L3 verifier."""
+        try:
+            if not document_id or not native_path or not os.path.isfile(native_path):
+                return False
+            host = str(host_id).strip().lower()
+            if host not in {"autocad", "revit", "freecad", "bimcraft"}:
+                return False
+            raw_version = str(version or "").strip()
+            if host == "freecad" and raw_version.startswith("26.3"):
+                raw_version = "26.3"
+            elif host == "bimcraft" and raw_version.startswith("0.12"):
+                raw_version = "0.12"
+            local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+            root = Path(local) / "NextAI" / "operator-traces" / "lifecycle" / "closed"
+            project_hash = hashlib.sha256((host + "|" + document_id).encode("utf-8")).hexdigest()
+            path_hash = hashlib.sha256(os.path.abspath(native_path).upper().encode("utf-8")).hexdigest()
+            marker = {
+                "schema_version": "nextai-native-document-close-marker.v1",
+                "host_id": host,
+                "application_version": raw_version,
+                "project_id_hash": project_hash,
+                "native_file_path_sha256": path_hash,
+                "close_confirmed": True,
+                "close_event": close_event,
+                "source_type": "native_host_close_event",
+                "synthetic": False,
+                "closed_at_utc": datetime.now(timezone.utc).isoformat(),
+            }
+            target = root / host / (project_hash + ".json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_suffix(".tmp")
+            temporary.write_text(json.dumps(marker, sort_keys=True), encoding="utf-8")
+            os.replace(str(temporary), str(target))
+            return True
+        except Exception:
+            return False
+
+    def slotDeletedDocument(self, document):
+        """FreeCAD's native document observer callback; not a broker disconnect."""
+        try:
+            name = str(getattr(document, "Name", document) or "")
+            previous = self._documents_by_name.pop(name, None)
+            if previous:
+                version_parts = self.App.Version()
+                version = ".".join(str(part) for part in version_parts[:3])
+                self._record_native_close_marker(
+                    self._host_id,
+                    version,
+                    previous.get("id", ""),
+                    previous.get("path", ""),
+                    "FreeCAD.slotDeletedDocument",
+                )
+        except Exception:
+            # Optional training evidence must never interrupt document close.
+            pass
+        self._dirty = True
+
     addSelection = _mark_dirty
     removeSelection = _mark_dirty
     setSelection = _mark_dirty
@@ -242,6 +304,7 @@ class FreeCADWorkspaceObserver:
                 "path": str(_safe(lambda: doc.FileName, "") or ""),
                 "dirty": bool(_safe(lambda: doc.Modified, False)),
             }
+            self._documents_by_name[str(doc.Name)] = dict(document)
             native_objects = list(doc.Objects)
             object_count = len(native_objects)
             objects = [_object_state(obj) for obj in native_objects[:2000]]
@@ -310,7 +373,8 @@ class FreeCADWorkspaceObserver:
                     self._registration_backoff = min(self._registration_backoff * 2.0, 30.0)
                     raise
 
-            receipt = self.publisher.publish(self.snapshot())
+            current_snapshot = self.snapshot()
+            receipt = self.publisher.publish(current_snapshot)
             self._dirty = False
             if receipt.get("status") == "changed":
                 self.App.Console.PrintMessage(
