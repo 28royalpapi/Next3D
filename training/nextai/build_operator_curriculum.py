@@ -427,7 +427,12 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         path = images_dir / f"{record_id}_{name}.png"
         image.save(path, format="PNG", optimize=True)
         paths.append(path.relative_to(root).as_posix())
-    if topic in {"bungalow_gate", "complete_bungalow"}:
+    if topic == "two_bedroom_floorplan":
+        roof_type = ("gable","hip","flat","shed","mansard")[seed % 5]
+        width_mm = 10000 + (seed % 5) * 500
+        depth_mm = 8500 + (seed % 4) * 500
+        save("two_bedroom_plan", draw_two_bedroom_plan(seed, width_mm, depth_mm, roof_type))
+    elif topic in {"bungalow_gate", "complete_bungalow"}:
         save("plan", draw_architecture(seed, kind="bungalow"))
     elif topic in {"custom_grid", "office_custom"}:
         save("grid", draw_architecture(seed, kind="grid"))
@@ -936,7 +941,7 @@ def _scenario(topic: str, index: int, host: str, seed: int):
     return user, answer, domain
 
 
-def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str, Any]:
+def build(output_dir: Path, per_topic: int = 18, seed: int = 350017, two_bedroom_cases: int = 50) -> dict[str, Any]:
     output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "images").mkdir(exist_ok=True)
@@ -945,7 +950,7 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
         "apartment_program", "door_window", "multistorey", "roof_elevations",
         "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations",
         "mep_intake", "mep_coordination", "host_interface", "recovery",
-        "office_custom", "complete_bungalow", "complete_multistorey",
+        "office_custom", "complete_bungalow", "complete_multistorey", "two_bedroom_floorplan",
     ]
     # Keep exactly balanced, source-independent variants across train/validation/test.
     splits = {"train": [], "validation": [], "test": []}
@@ -953,13 +958,19 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
     host_counts = {split: {host: 0 for host in HOSTS} for split in splits}
     domain_counts = {split: {} for split in splits}
     for topic_index, topic in enumerate(topics):
-        for local_index in range(per_topic):
-            record_index = topic_index * per_topic + local_index
-            record_id = f"operator-{topic_index+1:02d}-{local_index+1:02d}"
+        case_count = two_bedroom_cases if topic == "two_bedroom_floorplan" else per_topic
+        for local_index in range(case_count):
+            record_index = topic_index * 1000 + local_index
+            record_id = f"two-bedroom-{local_index+1:03d}" if topic == "two_bedroom_floorplan" else f"operator-{topic_index+1:02d}-{local_index+1:02d}"
             host = HOSTS[(topic_index + local_index) % len(HOSTS)]
             item_seed = seed + record_index * 7919
             user, target, domain = _scenario(topic, local_index, host, item_seed)
-            split = "train" if local_index < 14 else ("validation" if local_index < 16 else "test")
+            if topic == "two_bedroom_floorplan":
+                train_end = int(case_count * 0.70)
+                validation_end = int(case_count * 0.90)
+                split = "train" if local_index < train_end else ("validation" if local_index < validation_end else "test")
+            else:
+                split = "train" if local_index < 14 else ("validation" if local_index < 16 else "test")
             images = _save_images(output_dir, record_id, topic, item_seed, host)
             host_profile = {
                 "autocad": "AutoCAD desktop: Ribbon, command line, active DWG, Model Space/Paper Space, layers, Properties, UCS/WCS and object snaps. Use the C# AutoCAD .NET API and Database Transaction. Current adapter makes editable 2D wall strips, room labels, dimensions and door/window plan symbols; these are not semantic BIM Rooms. Current multi-storey operation places separate level plans side-by-side and draws 2D stair details only. It does not create a 3D building, 3D stairs, slabs, roof geometry or whole-building elevations. Report these limits; never imply a complete 3D BIM model.",
@@ -1043,6 +1054,8 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
         "optimizer_step_target": 500,
         "records": {split: len(rows) for split, rows in splits.items()},
         "images": sum(len(row["images"]) for rows in splits.values() for row in rows),
+        "unique_image_files": sum(1 for item in (output_dir / "images").glob("*") if item.is_file()),
+        "two_bedroom_examples": two_bedroom_cases,
         "host_counts": host_counts,
         "domain_counts": domain_counts,
         "files": files,
@@ -1076,10 +1089,13 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--per-topic", type=int, default=18)
     parser.add_argument("--seed", type=int, default=350017)
+    parser.add_argument("--two-bedroom-cases", type=int, default=50)
     args = parser.parse_args()
     if args.per_topic < 6:
         parser.error("--per-topic must be at least 6 so all data splits receive examples.")
-    manifest = build(args.output_dir, per_topic=args.per_topic, seed=args.seed)
+    if args.two_bedroom_cases < 0:
+        parser.error("--two-bedroom-cases cannot be negative.")
+    manifest = build(args.output_dir, per_topic=args.per_topic, seed=args.seed, two_bedroom_cases=args.two_bedroom_cases)
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
     return 0
 
