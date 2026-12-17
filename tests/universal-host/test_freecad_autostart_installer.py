@@ -16,6 +16,10 @@ SPEC.loader.exec_module(installer)
 class FreeCADStartupInstallerTests(unittest.TestCase):
     def test_installer_manifest_requires_deterministic_architectural_interview_and_skill(self):
         required = installer.required_package_files(ROOT)
+        self.assertFalse(
+            [str(path) for path in required if not path.is_file()],
+            "FreeCAD installer manifest refers to missing package files.",
+        )
         self.assertIn(ROOT / "adapters" / "universal-host" / "design_intake.py", required)
         self.assertIn(
             ROOT / "adapters" / "nextcad-ai" / "NextAI" / "knowledge_packs"
