@@ -30,9 +30,9 @@ class OperatorCurriculumTests(unittest.TestCase):
 
             self.assertEqual(manifest["curriculum_version"], VERSION)
             self.assertEqual(manifest["records"], {
-                "train": 15 * 14,
-                "validation": 15 * 2,
-                "test": 15 * 2,
+                "train": 16 * 14,
+                "validation": 16 * 2,
+                "test": 16 * 2,
             })
             self.assertGreater(manifest["images"], manifest["records"]["train"])
             for split in ("train", "validation", "test"):
@@ -55,6 +55,17 @@ class OperatorCurriculumTests(unittest.TestCase):
 
             with (root / "train.jsonl").open(encoding="utf-8") as handle:
                 rows = [__import__("json").loads(line) for line in handle if line.strip()]
+            storey_followups = [row for row in rows if row["topic"] == "storey_count_followup"]
+            self.assertTrue(storey_followups)
+            for row in storey_followups:
+                target = __import__("json").loads(row["messages"][-1]["content"])
+                updates = target["brief_updates"]
+                self.assertEqual(updates["storey_intent"], "multi")
+                self.assertNotIn("storeys", updates)
+                question = updates["required_clarification"].lower()
+                self.assertIn("how many storeys", question)
+                self.assertIn("ground floor", question)
+
             complete_bungalow = [row for row in rows if row["topic"] == "complete_bungalow"]
             complete_multi = [row for row in rows if row["topic"] == "complete_multistorey"]
             self.assertTrue(complete_bungalow)
