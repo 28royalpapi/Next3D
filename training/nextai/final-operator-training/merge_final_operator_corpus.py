@@ -131,7 +131,10 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
             raise ValueError(f"{split} source split cannot be empty.")
         if any(row.get("split") != split for row in operator_rows):
             raise ValueError(f"Operator records have incorrect declared split in {split}.")
-        rows = base_rows + operator_rows
+        # Put the newly held-out operator examples first in validation/test.
+        # The runner's bounded evaluation sample can then measure the new 3D,
+        # history and four-host skills instead of only older legacy records.
+        rows = operator_rows + base_rows if split in {"validation", "test"} else base_rows + operator_rows
         rows_by_split[split] = rows
         source_counts[split] = {
             "base_records": len(base_rows),
