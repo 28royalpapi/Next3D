@@ -79,6 +79,16 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         for tool in tools:
             self.assertIn(tool, self.designer)
 
+    def test_autocad_3d_box_solid_is_registered_validated_and_executed_natively(self):
+        self.assertIn('"autocad.create_box_solid"', self.designer)
+        self.assertIn('case "autocad.create_box_solid"', self.autocad_executor)
+        self.assertIn("CreateBox(lengthX, lengthY, height)", self.autocad_executor)
+        self.assertIn("solid.TransformBy(Matrix3d.Displacement", self.autocad_executor)
+        self.assertIn('new { id = "autocad.create_box_solid", access = "create", status = "implemented" }', self.autocad_app)
+        self.assertIn("NeedNumber(args, \"length_x\"", self.designer)
+        self.assertIn("NeedNumber(args, \"length_y\"", self.designer)
+        self.assertIn("NeedNumber(args, \"height\"", self.designer)
+
     def test_autocad_executor_checks_the_approved_live_document_revision_before_writing(self):
         for required in (
             "PublishCurrentNow(document)",
