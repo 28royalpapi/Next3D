@@ -886,5 +886,22 @@ class ModelScheduleTests(unittest.TestCase):
             freecad_tools._create_model_schedule(FakeDoc(), {"name": "ExistingSchedule"})
 
 
+
+class LiveManualEditToolTests(unittest.TestCase):
+    def test_native_existing_wall_opening_tool_is_available_for_manual_edit_request(self):
+        tool = next(item for item in tool_registry.TOOLS if item["name"] == "place_arch_openings")
+        self.assertFalse(tool["read_only"])
+        schema = tool["parameters"]
+        self.assertEqual(schema["required"], ["openings"])
+        opening = schema["properties"]["openings"]["items"]
+        required = set(opening["required"])
+        self.assertTrue({
+            "opening_id", "host_wall_name", "kind", "preset",
+            "offset_mm", "width_mm", "height_mm", "sill_height_mm"
+        }.issubset(required))
+        selected = tool_registry.select_tool_schemas("place doors and windows in the existing walls")
+        self.assertIn("place_arch_openings", {item["name"] for item in selected})
+
+
 if __name__ == "__main__":
     unittest.main()

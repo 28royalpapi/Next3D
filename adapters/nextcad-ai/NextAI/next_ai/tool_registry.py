@@ -46,6 +46,44 @@ _TOOL_SYNONYMS = {
 
 TOOLS = [
     {
+        "name": "place_arch_openings",
+        "description": "Place native Arch doors/windows into existing FreeCAD Arch::Wall objects. Use inspect_document first and exact wall names from the live project. Each opening specifies its native host wall, preset and offset along that wall's one straight baseline, width, height and sill. The operation checks host type, wall height, baseline ambiguity, fit, duplicate IDs and overlap with known hosted openings. It does not convert loose lines, polylines or generic solids into walls. Never invent native wall IDs or dimensions.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "openings": {
+                    "type": "array", "minItems": 1, "maxItems": 120,
+                    "items": {
+                        "type": "object", "additionalProperties": False,
+                        "properties": {
+                            "opening_id": {"type": "string", "minLength": 1, "maxLength": 100},
+                            "host_wall_name": {"type": "string", "minLength": 1, "maxLength": 120},
+                            "kind": {"type": "string", "enum": ["door", "window"]},
+                            "preset": {"type": "string", "enum": [
+                                "Simple door", "Glass door", "Sliding door", "Fixed",
+                                "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                                "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"
+                            ]},
+                            "offset_mm": {"type": "number", "minimum": 0},
+                            "width_mm": {"type": "number", "minimum": 300, "maximum": 4000},
+                            "height_mm": {"type": "number", "minimum": 300, "maximum": 10000},
+                            "sill_height_mm": {"type": "number", "minimum": 0, "maximum": 10000},
+                            "dimension_status": {"type": "string", "enum": ["proposed", "confirmed"], "default": "proposed"},
+                            "label": {"type": "string", "maxLength": 120}
+                        },
+                        "required": [
+                            "opening_id", "host_wall_name", "kind", "preset",
+                            "offset_mm", "width_mm", "height_mm", "sill_height_mm"
+                        ]
+                    }
+                }
+            },
+            "required": ["openings"],
+            "additionalProperties": False
+        },
+        "read_only": False
+    },
+    {
         "name": "create_model_schedule",
         "description": "Create a native Spreadsheet schedule from actual model objects. Reports native IDs/types, measured bounding-box spans, shape area/volume/topology and exposed dimension properties; blank fields remain blank when the native model does not expose them.",
         "parameters": {
@@ -1370,6 +1408,16 @@ def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
         "duplex", "apartment", "mansion", "office", "floorplan", "storey", "storeys",
         "plot", "setback", "elevation", "staircase",
     }
+    # Existing/manual drawing edits must not be routed into a new-building
+    # interview. The live document supplies exact Arch wall identities.
+    opening_terms = terms.intersection({"door", "doors", "window", "windows", "opening", "openings"})
+    existing_model_terms = terms.intersection({
+        "existing", "manual", "drawn", "selected", "current", "this", "these",
+        "all", "axis", "axes", "locations", "place", "insert", "add",
+    })
+    if opening_terms and existing_model_terms:
+        return [tool for tool in TOOLS if tool["name"] in required + ["place_arch_openings"]][:limit]
+
     is_building_brief = bool(terms.intersection(strong_building_terms)) or (
         len(terms.intersection(building_terms)) >= 2
     )

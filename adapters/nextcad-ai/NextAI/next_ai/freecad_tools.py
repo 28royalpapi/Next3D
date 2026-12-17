@@ -93,6 +93,36 @@ def _object_summary(obj):
     if parameters:
         result["parameters"] = parameters
 
+    if str(getattr(obj, "TypeId", "")).startswith("Arch::Wall"):
+        try:
+            base = getattr(obj, "Base", None)
+            base_shape = getattr(base, "Shape", None)
+            edges = list(getattr(base_shape, "Edges", []) or [])
+            if len(edges) == 1:
+                vertices = list(getattr(edges[0], "Vertexes", []) or [])
+                if len(vertices) >= 2:
+                    start, end = vertices[0].Point, vertices[-1].Point
+                    vector = end - start
+                    result["wall_baseline"] = {
+                        "start_mm": _summary_point(start),
+                        "end_mm": _summary_point(end),
+                        "length_mm": round(float(vector.Length), 4),
+                        "horizontal": abs(float(vector.z)) <= 1e-3,
+                        "offset_reference": "start_mm along the baseline direction",
+                    }
+            result["hosted_openings"] = [
+                {
+                    "name": str(getattr(child, "Name", "")),
+                    "label": str(getattr(child, "Label", "")),
+                    "ifc_type": str(getattr(child, "IfcType", "")),
+                    "opening_width_mm": round(float(getattr(getattr(child, "NextAIWidthMm", None), "Value", 0.0)), 4)
+                        if "NextAIWidthMm" in getattr(child, "PropertiesList", []) else None,
+                }
+                for child in list(getattr(obj, "Hosts", []) or [])[:40]
+            ]
+        except Exception as exc:
+            result["wall_inspection_error"] = str(exc)[:160]
+
     if obj.TypeId == "PartDesign::Body":
         tip = getattr(obj, "Tip", None)
         result["body_tip"] = getattr(tip, "Name", None)
@@ -174,12 +204,31 @@ def _object_summary(obj):
 def _doc_summary(doc):
     all_objects = list(doc.Objects)
     objects = [_object_summary(obj) for obj in all_objects[:60]]
+    selected = []
+    try:
+        _App, Gui = _apps()
+        if Gui is not None:
+            for entry in Gui.Selection.getSelectionEx()[:40]:
+                obj = getattr(entry, "Object", None)
+                if obj is None:
+                    continue
+                selected.append({
+                    "name": str(getattr(obj, "Name", "")),
+                    "label": str(getattr(obj, "Label", "")),
+                    "type": str(getattr(obj, "TypeId", "")),
+                    "subelements": [str(item) for item in list(getattr(entry, "SubElementNames", []) or [])[:80]],
+                })
+                if obj.Name not in {item.get("name") for item in objects}:
+                    objects.append(_object_summary(obj))
+    except Exception:
+        pass
     return {
         "name": str(doc.Name),
         "label": str(doc.Label),
         "file": str(getattr(doc, "FileName", "")),
         "object_count": len(all_objects),
         "objects": objects,
+        "selected_objects": selected,
         "objects_truncated": len(all_objects) > len(objects),
     }
 
@@ -736,6 +785,145 @@ def _create_partdesign_pattern(doc, args, pattern_kind):
     }
 
 
+def _place_arch_openings(doc, args):
+    """Place native Arch doors/windows into existing straight native Arch walls."""
+    App, _Gui = _apps()
+    import Arch
+
+    items = args.get("openings")
+    if not isinstance(items, list) or not 1 <= len(items) <= 120:
+        raise ValueError("openings must contain between 1 and 120 native opening requests.")
+    seen_ids, results = set(), []
+
+    def dimension(value, name):
+        if hasattr(value, "Value"):
+            value = value.Value
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(name + " is not an exposed numeric native dimension.")
+        value = float(value)
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(name + " must be a positive finite dimension.")
+        return value
+
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Every opening entry must be an object.")
+        opening_id = str(item.get("opening_id", "")).strip()
+        wall_name, kind, preset = item.get("host_wall_name"), item.get("kind"), item.get("preset")
+        if not opening_id or len(opening_id) > 100 or opening_id in seen_ids:
+            raise ValueError("Every opening needs a unique opening_id of at most 100 characters.")
+        seen_ids.add(opening_id)
+        if any(str(getattr(obj, "NextAIOpeningId", "")) == opening_id
+               for obj in doc.Objects if "NextAIOpeningId" in getattr(obj, "PropertiesList", [])):
+            raise ValueError("Opening ID already exists in the active project: " + opening_id)
+        wall = _document_object(doc, wall_name)
+        if not str(getattr(wall, "TypeId", "")).startswith("Arch::Wall"):
+            raise ValueError("'" + str(getattr(wall, "Label", wall_name)) +
+                             "' is not a native Arch wall; loose lines and generic solids are not valid hosts.")
+        if kind not in {"door", "window"}:
+            raise ValueError("kind must be door or window.")
+        allowed_presets = (
+            {"Simple door", "Glass door", "Sliding door"} if kind == "door" else
+            {"Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+             "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"}
+        )
+        if preset not in allowed_presets:
+            raise ValueError("Unsupported native Arch " + str(kind) + " preset.")
+
+        base = getattr(wall, "Base", None)
+        edges = list(getattr(getattr(base, "Shape", None), "Edges", []) or [])
+        if len(edges) != 1:
+            raise ValueError("Wall '" + wall.Label + "' must expose one straight baseline; split or select a straight wall segment first.")
+        vertices = list(getattr(edges[0], "Vertexes", []) or [])
+        if len(vertices) < 2:
+            raise ValueError("The host wall baseline has no two endpoints.")
+        start, end = vertices[0].Point, vertices[-1].Point
+        vector = end - start
+        if abs(float(vector.z)) > 1e-3 or vector.Length <= 1e-6:
+            raise ValueError("Only horizontal straight wall baselines are supported by this opening operation.")
+        wall_length = float(vector.Length)
+        direction = App.Vector(vector.x / wall_length, vector.y / wall_length, 0.0)
+
+        offset = _number(item.get("offset_mm"), "offset_mm", 0.0, wall_length)
+        width = _number(item.get("width_mm"), "width_mm", 300.0, min(4000.0, wall_length))
+        height = _number(item.get("height_mm"), "height_mm", 300.0, 10000.0)
+        sill = _number(item.get("sill_height_mm"), "sill_height_mm", 0.0, 10000.0)
+        if offset + width > wall_length + 1e-6:
+            raise ValueError("Opening '" + opening_id + "' extends beyond wall '" + wall.Label + "'.")
+        if kind == "door" and sill > 1e-6:
+            raise ValueError("A door must have a zero sill height.")
+        wall_height = dimension(getattr(wall, "Height", None), "Wall height")
+        if sill + height > wall_height + 1e-6:
+            raise ValueError("Opening '" + opening_id + "' exceeds the exposed height of wall '" + wall.Label + "'.")
+
+        for existing in doc.Objects:
+            if existing is wall or wall not in list(getattr(existing, "Hosts", []) or []):
+                continue
+            props = list(getattr(existing, "PropertiesList", []) or [])
+            existing_kind = str(getattr(existing, "NextAIOpeningKind", "") or getattr(existing, "IfcType", "")).casefold()
+            if existing_kind not in {"door", "window"}:
+                continue
+            if "NextAIWidthMm" not in props:
+                raise ValueError("Existing hosted " + existing_kind + " '" + str(existing.Label) +
+                                 "' has no verified NextAI width; inspect it before adding openings.")
+            old_width = dimension(getattr(existing, "NextAIWidthMm"), "Existing opening width")
+            old_placement = getattr(existing, "Placement", None)
+            if old_placement is None:
+                raise ValueError("Existing hosted opening '" + existing.Label + "' has no placement.")
+            old_offset = float((old_placement.Base - start).dot(direction))
+            if min(offset + width, old_offset + old_width) - max(offset, old_offset) > 1e-6:
+                raise ValueError("Opening '" + opening_id + "' overlaps existing hosted opening '" + existing.Label + "'.")
+
+        placement = App.Placement(
+            start + direction * offset + App.Vector(0, 0, sill),
+            App.Rotation(App.Vector(1, 0, 0), direction),
+        )
+        preset_args = (
+            {"h1": 50, "h2": 50, "h3": 50, "w1": 70, "w2": 40, "o1": 0, "o2": 0}
+            if kind == "door" else
+            {"h1": 50, "h2": 50, "h3": 50, "w1": 50, "w2": 25, "o1": 0, "o2": 0}
+        )
+        opening = Arch.makeWindowPreset(preset, width=width, height=height, placement=placement, **preset_args)
+        if opening is None:
+            raise RuntimeError("FreeCAD failed to create native Arch " + kind + " '" + opening_id + "'.")
+        opening.Label = str(item.get("label") or (kind.title() + " — " + opening_id))[:120]
+        opening.IfcType = "Door" if kind == "door" else "Window"
+        opening.HoleDepth = 0
+        opening.Hosts = [wall]
+        for prop_name, prop_type, prop_value in (
+            ("NextAIOpeningId", "App::PropertyString", opening_id),
+            ("NextAIOpeningKind", "App::PropertyString", kind),
+            ("NextAIHostWallName", "App::PropertyString", wall.Name),
+            ("NextAIOffsetMm", "App::PropertyLength", offset),
+            ("NextAIWidthMm", "App::PropertyLength", width),
+            ("NextAIHeightMm", "App::PropertyLength", height),
+            ("NextAISillHeightMm", "App::PropertyLength", sill),
+            ("NextAIPlacementStatus", "App::PropertyString", str(item.get("dimension_status", "proposed"))),
+        ):
+            if prop_name not in opening.PropertiesList:
+                opening.addProperty(prop_type, prop_name, "NextAI", "Native NextAI opening metadata")
+            setattr(opening, prop_name, prop_value)
+        doc.recompute()
+        shape = getattr(opening, "Shape", None)
+        if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+            raise RuntimeError("Native Arch " + kind + " '" + opening_id +
+                               "' did not produce valid solid geometry; transaction will roll back.")
+        results.append({
+            "opening_id": opening_id, "object_name": opening.Name, "label": opening.Label,
+            "native_type": opening.TypeId, "kind": kind,
+            "host_wall_name": wall.Name, "host_wall_label": wall.Label,
+            "offset_mm": offset, "width_mm": width, "height_mm": height, "sill_height_mm": sill,
+            "placement_mm": [round(start.x + direction.x * offset, 4),
+                             round(start.y + direction.y * offset, 4),
+                             round(start.z + sill, 4)],
+            "shape_valid": True, "volume_mm3": round(float(shape.Volume), 4),
+        })
+    return {
+        "created_count": len(results), "openings": results,
+        "host_semantics": "native Arch door/window objects hosted by existing Arch walls",
+    }
+
+
 def _create_step(doc, tool, args):
     App, Gui = _apps()
     if not isinstance(args, dict):
@@ -799,6 +987,9 @@ def _create_step(doc, tool, args):
                 "Wait for its native execution receipt before claiming these sheets were created."
             ),
         }
+
+    if tool == "place_arch_openings":
+        return _place_arch_openings(doc, args)
 
     if tool == "create_model_schedule":
         return _create_model_schedule(doc, args)

@@ -38,6 +38,9 @@ PLAN RULES:
 - Use schema defaults when the user has not overridden them. For create_draft_line_by_length, length is required; start defaults to origin and angle_degrees defaults to 0 (horizontal +X). If this is the only supplied line tool, ask for length only when absent; do not ask for an endpoint or direction.
 - Each plan item must contain exactly tool and args. Arguments must conform exactly to the supplied schema.
 - Keep plans to at most 20 operations. Label separate editable objects clearly. Use the actual requested geometry type.
+- For a request to edit something the user drew manually, inspect current native objects and selected elements first. Address existing objects by exact IDs/names from live context. Preserve unrelated objects and modify or host elements on existing native walls; do not regenerate the whole drawing.
+- Distinguish native Arch walls from loose Draft lines, polylines, meshes and generic solids. Never claim a door/window is hosted unless the host is a real native Arch wall and the operation receipt confirms that exact host.
+- If the requested edit cannot be performed on the current native object type, explain the required host/conversion and ask before replacing or rebuilding the user's geometry.
 - When the user supplies an explicit list of names for multiple text annotations, create exactly one annotation per listed name, preserve every name verbatim, and preserve the corresponding supplied position. Never substitute generic placeholder text such as 'Room zone name', 'Room', 'Label' or 'Text'.
 - For a 3D bedroom with complete dimensions, create four separate create_arch_wall operations and the supplied separate create_part_box furniture/floor operations. Never replace walls with labels, or furniture with a single grouped object.
 - For 2D room zoning, use closed Draft outlines and text labels; these are schematic zones, not semantic BIM Rooms.
@@ -197,13 +200,13 @@ class NextAIWidget(QtWidgets.QWidget):
         status_row.addWidget(self.check_model_button)
         layout.addLayout(status_row)
 
-        self.observe_manual_changes = QtWidgets.QCheckBox("Observe manual model changes")
+        self.observe_manual_changes = QtWidgets.QCheckBox("Observe live manual model changes")
         self.observe_manual_changes.setToolTip(
-            "When enabled, NextAI keeps a short local log of object types, commands and selections. "
-            "The log is included only with your next prompt."
+            "Enabled by default. NextAI observes native object creation, edits, deletion and selection locally. "
+            "The next task includes a summary of the actual open model and recent manual changes."
         )
-        self.observe_manual_changes.setChecked(False)
         self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
+        self.observe_manual_changes.setChecked(True)
         layout.addWidget(self.observe_manual_changes)
 
         self.transcript = QtWidgets.QTextEdit()

@@ -9,6 +9,10 @@ on:
       - "adapters/universal-host/workspace_publisher.py"
       - "adapters/freecad/NextAIWorkbench/workspace_observer.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/next-ai/test_nextai_adapter.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "tests/next-ai/test_live_workspace.py"
       - ".github/workflows/nextai-live-workspace-tests.yml"
@@ -36,5 +40,7 @@ jobs:
             adapters/universal-host/workspace_publisher.py \
             adapters/freecad/NextAIWorkbench/workspace_observer.py \
             adapters/freecad/NextAIWorkbench/adapter.py
-      - name: Test live workspace snapshots, diffs and broker host identity gates
-        run: python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
+      - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
+        run: |
+          python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
+          python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
