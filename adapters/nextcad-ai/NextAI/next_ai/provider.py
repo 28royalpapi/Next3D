@@ -158,9 +158,14 @@ def runtime_status() -> dict:
 NEXTAI_RESPONSE_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["message", "plan"],
+    "required": ["message", "plan", "brief_updates"],
     "properties": {
         "message": {"type": "string"},
+        "brief_updates": {
+            "type": "object",
+            "maxProperties": 64,
+            "additionalProperties": True,
+        },
         "plan": {
             "type": "array",
             "maxItems": 20,
@@ -276,9 +281,14 @@ def response_schema_for_tools(
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["message", "plan"],
+        "required": ["message", "plan", "brief_updates"],
         "properties": {
             "message": {"type": "string"},
+            "brief_updates": {
+                "type": "object",
+                "maxProperties": 64,
+                "additionalProperties": True,
+            },
             "plan": {
                 "type": "array",
                 "minItems": min_plan_items,
