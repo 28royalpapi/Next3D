@@ -171,7 +171,7 @@ public static class HostHandoffStore
                 bool floorPlanValid = operation == "create_floor_plan" &&
                     root.TryGetProperty("floor_plan", out JsonElement floorPlan) &&
                     floorPlan.ValueKind == JsonValueKind.Object;
-                bool operatorPlanValid = operation == "execute_operator_plan" && host == "bimcraft" &&
+                bool operatorPlanValid = operation == "execute_operator_plan" && (host == "bimcraft" || host == "freecad") &&
                     root.TryGetProperty("operator_plan", out JsonElement operatorPlan) &&
                     operatorPlan.ValueKind == JsonValueKind.Object &&
                     operatorPlan.TryGetProperty("schema_version", out JsonElement planSchema) &&
@@ -180,7 +180,8 @@ public static class HostHandoffStore
                     planHost.GetString() == host &&
                     operatorPlan.TryGetProperty("actions", out JsonElement planActions) &&
                     planActions.ValueKind == JsonValueKind.Array &&
-                    planActions.GetArrayLength() is >= 1 and <= 40;
+                    planActions.GetArrayLength() >= 1 &&
+                    planActions.GetArrayLength() <= (host == "freecad" ? 20 : 40);
                 bool valid = commonValid && (floorPlanValid || operatorPlanValid);
                 if (!valid) throw new InvalidDataException("Pending plan failed the native approval contract.");
                 return (envelope, target);

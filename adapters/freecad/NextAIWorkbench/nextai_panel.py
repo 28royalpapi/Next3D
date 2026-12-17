@@ -49,7 +49,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
 
     def poll():
         try:
-            version = ".".join(str(part) for part in App.Version())
+            version = ".".join(str(part) for part in App.Version()[:3])
             write_connector_status(
                 "freecad", "FreeCAD", version, "freecad-native-python-workbench", "0.1.0"
             )

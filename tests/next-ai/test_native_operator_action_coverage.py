@@ -130,6 +130,12 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("doc.abortTransaction", tools)
         self.assertIn("allowed_tool_names", registry)
 
+    def test_freecad_heartbeat_uses_the_same_three_part_version_as_workspace_snapshot(self):
+        panel = source(FREECAD_PANEL)
+        observer = source(FREECAD_OBSERVER)
+        self.assertIn("App.Version()[:3]", panel)
+        self.assertIn("self.App.Version()[:3]", observer)
+
     def test_freecad_live_observation_is_started_and_retried(self):
         self.assertIn("FreeCADWorkspaceObserver", self.freecad_panel)
         self.assertIn("observer.start()", self.freecad_panel)

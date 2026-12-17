@@ -1072,6 +1072,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             additionalProperties = false
         };
         string[] operatorTools = OperatorToolsForHost(_hostId, liveWorkspace);
+        int maxOperatorActions = string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase) ? 20 : 40;
         var operatorPlanSchema = new
         {
             type = "object",
@@ -1080,7 +1081,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 goal = new { type = "string", minLength = 1, maxLength = 500 },
                 actions = new
                 {
-                    type = "array", minItems = 1, maxItems = 40,
+                    type = "array", minItems = 1, maxItems = maxOperatorActions,
                     items = new
                     {
                         type = "object",
@@ -1389,6 +1390,7 @@ The shared operator panel does not expose a write API for this host. Continue us
 
     private string ValidateAndWrapOperatorPlan(JsonElement plan, JsonElement? liveWorkspace)
     {
+        int maxOperatorActions = string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase) ? 20 : 40;
         if (!liveWorkspace.HasValue || liveWorkspace.Value.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("NextAI cannot approve an edit because no live native workspace snapshot is available.");
         JsonElement workspace = liveWorkspace.Value;
@@ -1404,11 +1406,14 @@ The shared operator panel does not expose a write API for this host. Continue us
         if (!workspace.TryGetProperty("document", out JsonElement documentNode) ||
             documentNode.ValueKind != JsonValueKind.Object ||
             !documentNode.TryGetProperty("id", out JsonElement documentIdNode) ||
-            string.IsNullOrWhiteSpace(documentIdNode.GetString()))
-            throw new InvalidOperationException("The active native document has no stable identity.");
+            string.IsNullOrWhiteSpace(documentIdNode.GetString()) ||
+            (string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase) &&
+             string.Equals(documentIdNode.GetString(), "no-open-document", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Open a native project before asking NextAI to edit it; no active document identity is available.");
         if (!plan.TryGetProperty("actions", out JsonElement actions) ||
-            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
-            throw new InvalidOperationException("The native operator plan must contain between one and forty typed actions.");
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() < 1 ||
+            actions.GetArrayLength() > maxOperatorActions)
+            throw new InvalidOperationException("The " + _hostId + " native operator plan exceeds its supported per-transaction action limit of " + maxOperatorActions + ".");
 
         var tools = new HashSet<string>(OperatorToolsForHost(_hostId, liveWorkspace), StringComparer.Ordinal);
         var observedIds = new HashSet<string>(StringComparer.Ordinal);

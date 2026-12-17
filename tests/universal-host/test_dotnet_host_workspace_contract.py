@@ -182,6 +182,18 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('CollectNativeToolIds(commands, prefix, discovered)', designer)
         self.assertIn('tool.StartsWith("freecad."', designer)
 
+    def test_freecad_operator_handoff_is_version_matched_open_document_and_twenty_step_bounded(self):
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("App.Version()[:3]", panel)
+        self.assertIn('(host == "bimcraft" || host == "freecad")', handoff)
+        self.assertIn('(host == "freecad" ? 20 : 40)', handoff)
+        self.assertIn('string.Equals(documentIdNode.GetString(), "no-open-document"', designer)
+        self.assertIn('string.Equals(_hostId, "freecad"', designer)
+        self.assertIn("maxItems = maxOperatorActions", designer)
+        self.assertIn("actions.GetArrayLength() > maxOperatorActions", designer)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)
