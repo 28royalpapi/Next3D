@@ -240,7 +240,7 @@ jobs:
           print("FINAL_OPERATOR_CUMULATIVE_STEPS=14000")
           print("FINAL_OPERATOR_RELEASE_MODEL_MAX_BYTES=800000000")
           PY
-          kaggle kernels push -p training/nextai/final-operator-training/kaggle
+          kaggle kernels push -p training/nextai/final-operator-training/kaggle --timeout 43200
           echo "FINAL_OPERATOR_KERNEL_SUBMISSION=ACCEPTED"
           echo "FINAL_OPERATOR_SOURCE_COMMIT=$PINNED_COMMIT"
 
