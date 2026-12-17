@@ -1,22 +1,7 @@
 name: NextAI final operator curriculum integrity preflight
 
 on:
-  push:
-    branches: [nextai-final-operator-training]
-    paths:
-      - "training/nextai/final-operator-training/**"
-      - "tests/nextai/test_final_operator_curriculum.py"
-      - "tests/nextai/test_final_operator_training_gate.py"
-      - "tests/nextai/test_large_scale_training.py"
-      - "tests/nextai/test_nextai_initial_adapter_warm_start.py"
-      - "tests/nextai/test_final_operator_corpus_merge.py"
-      - "tests/nextai/test_prepare_nextai_parent_adapter.py"
-      - ".github/scripts/prepare_nextai_parent_adapter.py"
-      - "training/nextai/train_nextai.py"
-      - "training/nextai/run_large_scale_training.py"
-      - "training/nextai/final-operator-training/merge_final_operator_corpus.py"
-      - "training/nextai/final-operator-training/kaggle/**"
-      - ".github/workflows/nextai-final-operator-preflight.yml"
+  # Manual validation only; launch workflow runs exact L0/L1 preflight.
   workflow_dispatch:
 
 permissions:

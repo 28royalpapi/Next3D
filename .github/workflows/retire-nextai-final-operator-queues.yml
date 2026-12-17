@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for run_id in 50110918932 50118035956 50118036125; do
+          for run_id in 50110918932 50118035956 50118036125 50125223404 50125080345 50125418839 50125613330 50126477852 50126701054; do
             status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.status' 2>/dev/null || echo missing)"
             echo "RUN_ID=$run_id STATUS=$status"
             case "$status" in
