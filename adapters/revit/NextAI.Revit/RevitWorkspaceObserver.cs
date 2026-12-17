@@ -58,6 +58,32 @@ internal static class RevitWorkspaceObserver
         return published;
     }
 
+
+    private static object[] CapturePostableCommands(UIApplication uiapp)
+    {
+        return Enum.GetValues(typeof(PostableCommand)).Cast<PostableCommand>()
+            .Select(command =>
+            {
+                bool canPost = false;
+                try
+                {
+                    RevitCommandId? commandId = RevitCommandId.LookupPostableCommandId(command);
+                    canPost = commandId is not null && uiapp.CanPostCommand(commandId);
+                }
+                catch
+                {
+                    // Some API-postable commands are unavailable in the current project/UI state.
+                }
+                return new
+                {
+                    id = command.ToString(),
+                    can_post_in_current_context = canPost
+                };
+            })
+            .OrderBy(item => item.id, StringComparer.Ordinal)
+            .ToArray();
+    }
+
     private static object Capture(UIApplication uiapp, UIDocument uidoc, string version)
     {
         Document doc = uidoc.Document;
@@ -225,6 +251,13 @@ internal static class RevitWorkspaceObserver
             selection,
             active_command = "",
             objects,
+            native_command_catalogue = new
+            {
+                source = "Autodesk.Revit.UI.PostableCommand",
+                commands = CapturePostableCommands(uiapp),
+                command_count = Enum.GetValues(typeof(PostableCommand)).Length,
+                context_note = "can_post_in_current_context is an availability check, not permission to execute; commands requiring a selection, view, transaction or dialog may be unavailable until their context exists."
+            },
             native_catalogue = nativeCatalogue,
             object_count = reportedCount,
             objects_truncated = reportedCount > objects.Count,

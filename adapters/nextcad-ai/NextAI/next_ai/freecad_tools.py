@@ -378,8 +378,13 @@ def _gui_collection(Gui, method_name: str, fallback):
     return value if isinstance(value, (dict, list, tuple, set)) else fallback
 
 
-def discover_capabilities(query: str = ""):
-    """Discover optional GUI commands when available; native typed tools work headlessly."""
+def discover_capabilities(query: str = "", offset: int = 0, limit: int = 200):
+    """Return the complete live GUI command list in stable, explicitly paged slices."""
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("Command catalogue offset must be a non-negative integer.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("Command catalogue page size must be between 1 and 500.")
+
     App, Gui = _apps()
     workbenches = _gui_collection(Gui, "listWorkbenches", {})
     commands = _gui_collection(Gui, "listCommands", [])
@@ -388,17 +393,22 @@ def discover_capabilities(query: str = ""):
     else:
         workbench_ids = sorted(str(item) for item in workbenches)
     command_ids = sorted(set(str(item) for item in commands))
+
     terms = [part.lower() for part in re.findall(r"[a-zA-Z][a-zA-Z0-9_+-]{1,}", str(query))]
     if terms:
         ranked = [
             (sum(term in command.lower() for term in terms), command)
             for command in command_ids
         ]
-        relevant = [item for item in ranked if item[0] > 0]
-        relevant.sort(key=lambda item: (-item[0], item[1]))
-        selected_commands = [item[1] for item in relevant[:180]] or command_ids[:120]
+        matching = [item for item in ranked if item[0] > 0]
+        matching.sort(key=lambda item: (-item[0], item[1]))
+        catalogue = [item[1] for item in matching]
     else:
-        selected_commands = command_ids[:120]
+        catalogue = command_ids
+
+    total = len(catalogue)
+    selected_commands = catalogue[offset:offset + limit]
+    next_offset = offset + len(selected_commands)
     return {
         "application": "NextCAD (FreeCAD native engine)",
         "version": str(getattr(App, "Version", lambda: "unknown")()),
@@ -407,11 +417,17 @@ def discover_capabilities(query: str = ""):
         "gui_workbench_discovery_available": callable(getattr(Gui, "listWorkbenches", None)) if Gui is not None else False,
         "gui_command_discovery_available": callable(getattr(Gui, "listCommands", None)) if Gui is not None else False,
         "command_count": len(command_ids),
+        "matched_command_count": total,
+        "query": str(query),
+        "offset": offset,
+        "limit": limit,
         "commands": selected_commands,
-        "commands_truncated": len(command_ids) > len(selected_commands),
+        "next_offset": next_offset if next_offset < total else None,
+        "commands_truncated": next_offset < total,
         "native_formats": [
             "FCStd", "STEP", "IGES", "BREP", "STL", "OBJ", "DXF", "SVG", "IFC"
         ],
+        "discovery_note": "Command names are discovered from the running GUI session. A listed command is not proof that its workbench dependencies are installed or that execution is safe; write operations still require typed, reviewed adapters.",
     }
 
 

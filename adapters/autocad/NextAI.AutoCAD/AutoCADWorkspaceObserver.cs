@@ -46,6 +46,53 @@ internal static class AutoCADWorkspaceObserver
         return published;
     }
 
+
+    private static object CaptureCommandAliases()
+    {
+        var aliases = new List<object>();
+        string? sourcePath = null;
+        try
+        {
+            string searchPaths = Convert.ToString(AcApp.GetSystemVariable("ACAD")) ?? "";
+            foreach (string directory in searchPaths.Split(new[] { System.IO.Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string candidate = System.IO.Path.Combine(directory.Trim(), "acad.pgp");
+                if (System.IO.File.Exists(candidate))
+                {
+                    sourcePath = candidate;
+                    break;
+                }
+            }
+            if (sourcePath is not null)
+            {
+                foreach (string rawLine in System.IO.File.ReadLines(sourcePath))
+                {
+                    string line = rawLine.Split(';')[0].Trim();
+                    if (line.Length == 0) continue;
+                    int separator = line.IndexOf(',');
+                    if (separator <= 0 || separator == line.Length - 1) continue;
+                    string alias = line.Substring(0, separator).Trim();
+                    string command = line.Substring(separator + 1).Trim();
+                    if (command.StartsWith("*", StringComparison.Ordinal))
+                        command = command.Substring(1).Trim();
+                    if (alias.Length == 0 || command.Length == 0) continue;
+                    aliases.Add(new { alias, command });
+                }
+            }
+        }
+        catch
+        {
+            // Optional PGP inventory must never interrupt drawing observation.
+        }
+        return new
+        {
+            source = sourcePath ?? "acad.pgp_not_found_in_current_ACAD_support_paths",
+            alias_count = aliases.Count,
+            aliases,
+            scope_note = "PGP aliases are abbreviations, not the full built-in AutoCAD command list. Full commands and loaded plug-in commands require the release-specific Autodesk command reference and runtime plug-in inspection."
+        };
+    }
+
     private static object Capture(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
         var objects = new List<object>();
@@ -159,7 +206,13 @@ internal static class AutoCADWorkspaceObserver
             selection,
             active_command = Convert.ToString(AcApp.GetSystemVariable("CMDNAMES")) ?? "",
             objects,
-            native_catalogue = new { block_definitions = blockDefinitions },
+            native_catalogue = new
+            {
+                block_definitions = blockDefinitions,
+                command_aliases = CaptureCommandAliases(),
+                built_in_command_reference = "https://help.autodesk.com/view/ACD/2026/ENU/?page=commands&q=*",
+                plug_in_command_scope = "CommandMethod/ARX/LISP commands are release- and installation-specific; they must be discovered from the loaded add-ins and supported runtime registrations, not assumed from the built-in list."
+            },
             object_count = count,
             objects_truncated = count > objects.Count,
             viewport_image = NativeViewportCapture.CaptureWindow(

@@ -887,8 +887,16 @@ TOOLS = [
     },
     {
         "name": "discover_capabilities",
-        "description": "List the workbenches and native commands available in this NextCAD installation.",
-        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        "description": "List every workbench and native GUI command available in this NextCAD installation. Results are paged: request offset=0 then use the returned next_offset until it is null. A query can filter by command/workbench keywords.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "maxLength": 120},
+                "offset": {"type": "integer", "minimum": 0},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500}
+            },
+            "additionalProperties": False
+        },
         "read_only": True,
     },
     {

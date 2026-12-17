@@ -903,5 +903,39 @@ class LiveManualEditToolTests(unittest.TestCase):
         self.assertIn("place_arch_openings", {item["name"] for item in selected})
 
 
+
+    def test_freecad_command_discovery_is_complete_and_paged(self):
+        from types import SimpleNamespace
+        commands = [f"Command_{index:04d}" for index in range(317)]
+        gui = SimpleNamespace(
+            listWorkbenches=lambda: {"Draft": object(), "BIM": object()},
+            listCommands=lambda: commands,
+        )
+        app = SimpleNamespace(Version=lambda: "1.1.0")
+        with patch.object(freecad_tools, "_apps", return_value=(app, gui)):
+            first = freecad_tools.discover_capabilities(limit=200)
+            second = freecad_tools.discover_capabilities(offset=first["next_offset"], limit=200)
+        self.assertEqual(first["command_count"], 317)
+        self.assertEqual(len(first["commands"]), 200)
+        self.assertEqual(first["next_offset"], 200)
+        self.assertTrue(first["commands_truncated"])
+        self.assertEqual(len(second["commands"]), 117)
+        self.assertIsNone(second["next_offset"])
+        self.assertFalse(second["commands_truncated"])
+        self.assertEqual(first["commands"] + second["commands"], sorted(commands))
+
+    def test_freecad_command_discovery_rejects_invalid_paging(self):
+        with self.assertRaises(ValueError):
+            freecad_tools.discover_capabilities(offset=-1)
+        with self.assertRaises(ValueError):
+            freecad_tools.discover_capabilities(limit=501)
+
+    def test_freecad_discovery_tool_schema_exposes_complete_catalogue_paging(self):
+        tool = next(item for item in tool_registry.TOOLS if item["name"] == "discover_capabilities")
+        properties = tool["parameters"]["properties"]
+        self.assertEqual(set(properties), {"query", "offset", "limit"})
+        self.assertEqual(properties["limit"]["maximum"], 500)
+        self.assertTrue(tool["read_only"])
+
 if __name__ == "__main__":
     unittest.main()
