@@ -1,0 +1,95 @@
+# NextAI engineering-operator training contract
+
+**Purpose:** make NextAI learn to inspect a live CAD/BIM workspace, reason about the current model and task, use the active application's real operations, react to actual results, and verify the resulting project. The target is an engineering operator—not a conversational CAD reference that repeats stored answers.
+
+## Product behavior
+
+For each turn, the operator must be able to:
+
+1. **Observe:** identify the active application and exact version; inspect the current document, units, coordinate system, selection, active command, view, native objects and available capabilities. Use a real viewport image where available alongside structured native state.
+2. **Understand:** infer what the user is doing and what the current model contains. Distinguish native geometry, annotations, BIM semantics, feature history, constraints and external references. Do not infer geometry or requirements that are not observed.
+3. **Discover:** request the live callable operation list and exact parameter schemas from the active host. Static documentation teaches concepts; the installed host's live API/catalogue decides what can actually be called.
+4. **Plan:** choose a sequence of native operations, units, preconditions, dependencies, expected results and checks. Ask only for a missing requirement that blocks safe progress.
+5. **Act:** produce a typed operation call, obtain approval for consequential changes, and let the reviewed host adapter execute it inside the application's own transaction/undo boundary. Never execute model-generated shell, Python, C#, LISP, macros or arbitrary command strings.
+6. **Observe again:** consume the actual tool response and refreshed native workspace. Continue, revise or stop based on what really happened—not on an assumed success.
+7. **Verify and preserve:** inspect object IDs, geometry, relationships, feature dependencies and warnings; save, close and reopen; record a revision receipt and report unsupported operations honestly.
+
+This is a closed-loop perception–reasoning–tool-use system:
+
+`live workspace + viewport + request → plan → approved native tool call → real tool result → refreshed workspace → next decision`
+
+The model does not need to memorize every answer or every command. It needs to learn how to use the current context and tools. Software knowledge should be supplied by versioned local documentation, searchable references and live capability discovery; the application adapter performs the actual operation.
+
+## Host priority
+
+The initial four-host benchmark remains Windows-first and is pinned to:
+
+| Host | Initial benchmark version | Training emphasis |
+|---|---:|---:|
+| AutoCAD | 2025 | **35%** — primary CAD benchmark; DWG state, UCS/WCS, layers, entities, command context, 2D and 3D operation as implemented |
+| Revit | 2025 | **35%** — primary BIM benchmark; documents, levels, families, hosted elements, walls/floors/roofs, views, schedules and relationships |
+| FreeCAD | 26.3 | **15%** — parametric feature history, constraints, solids, architecture and native document round-trips |
+| BIMCraft | 0.12 | **15%** — live MCP command discovery, semantic BIM model and native command execution |
+
+AutoCAD and Revit together therefore receive 70% of the benchmark weight. They must be tested on real desktop installations, not merely source parsing or an SDK compile. The current AutoCAD typed executor is still a limited drawing-operation subset; Revit's typed operator is also a subset. Missing operations must be implemented in the host adapter before training examples can claim they can be executed. Civil 3D is a future host adapter and acceptance cohort, not a validated part of this four-host release.
+
+## What counts as training evidence
+
+| Level | Evidence | What it teaches / proves |
+|---|---|---|
+| L0 | Authored knowledge and schematic examples | Concepts and safe policies only; not application operation |
+| L1 | Task episodes with the exact live host tool schema and schema-valid tool calls | Tool selection, arguments, sequencing and plan formation |
+| L2 | Captured native execution episodes with before/after workspace state and real tool results | Closed-loop action, observation, correction and failure recovery |
+| L3 | Real native save/close/reopen receipts with object and geometry checks | Persistence and round-trip reliability |
+| L4 | Independent engineering/domain validation | Technical correctness within the stated scope; not implied by CAD execution |
+
+A generated drawing, synthetic screenshot, mocked tool result, CLI fixture or source-code inventory is never L2/L3 evidence. Failed native actions are valuable recovery examples, but remain labelled as failures.
+
+## Training record contract
+
+Each L1/L2/L3 episode must keep a complete, auditable trajectory, not just a question/answer pair:
+
+- exact application, version/update, document identity and schema/version identifiers;
+- genuine initial workspace observation: viewport image (where available), active view, selection, units, coordinate system, object summaries, native feature/relationship state and command/capability catalogue;
+- user request and confirmed brief values, with their provenance;
+- chosen tool name, exact schema and arguments; no guessed operation IDs or undocumented parameters;
+- actual tool response, including errors, created/changed object IDs, geometry or property evidence and transaction/undo receipt;
+- refreshed post-action observation, next decision and any corrective action;
+- split lineage at the project/skill-family level so related views or paraphrases do not leak across training, validation and test;
+- explicit permission, privacy and licence provenance for screenshots, models and documents.
+
+The model target is tool use and response to tool feedback. Do not fabricate a success response for a tool call. L0 lessons may be retained as background/replay material, but they must not be the main or sole evidence for final operator fine-tuning.
+
+## Minimum admission gate before final operator fine-tuning
+
+The final training manifest must contain, for **each** of AutoCAD, Revit, FreeCAD and BIMCraft, at least one independently traceable record in each category:
+
+- live workspace observations;
+- schema-grounded tool-use episodes;
+- real native execution traces;
+- native save/reopen receipts.
+
+This is a minimum gate, not a mastery claim. The benchmark must also assign at least 30% of training weight to AutoCAD and at least 30% to Revit, with at least 10% each to FreeCAD and BIMCraft. The weights must sum to 100%.
+
+The data split must prove zero cross-split project and skill-family leakage, and must never use held-out data for gradient updates or retrieval. The code gate is implemented in `training/nextai/final-operator-training/operator_training_gate.py`. The present 832-record course is L0-only and must fail this admission gate.
+
+## Evaluation and promotion
+
+Evaluate the parent and candidate on identical unseen tasks with the exact live host context. Measure separately:
+
+- workspace/application recognition and interpretation;
+- task intent and missing-information decisions;
+- live tool discovery and operation selection;
+- argument/schema correctness, units and coordinate systems;
+- multi-step order and dependency management;
+- response to actual success/error feedback and re-planning;
+- identity-preserving edits, undo/rollback and revision history;
+- 3D view navigation and derived 2D deliverables;
+- native save/close/reopen and geometry/relationship integrity;
+- latency, memory, model size and local/offline operation.
+
+Training loss and generated-example counts are not operator-quality metrics. A candidate is promoted only on measured improvement in the held-out operator suite without critical regressions. Each host/version is accepted separately.
+
+## Current safety and honesty rule
+
+Until native operations, observations and receipts exist for a host/version, show that host as **not yet accepted**. A model may reason about a capability from reference knowledge, but must not claim it can execute it. Never claim professional engineering approval or code compliance from generated CAD/BIM geometry alone.
