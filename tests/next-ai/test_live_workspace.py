@@ -106,6 +106,13 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         self.assertLessEqual(len(events["events"]), 8)
         self.assertTrue(events["history_gap"])
 
+    def test_operator_context_exposes_broker_observation_time_for_reopen_verification(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("freecad", snapshot())
+        context = journal.operator_context("freecad")
+        self.assertGreater(context["last_observed_at"], 0.0)
+        self.assertTrue(context["observation_is_live"])
+
     def test_operator_context_contains_current_geometry_selection_and_recent_changes(self):
         journal = LiveWorkspaceJournal()
         journal.publish("freecad", snapshot([
