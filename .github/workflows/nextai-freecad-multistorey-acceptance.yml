@@ -8,6 +8,7 @@ on:
       - "adapters/universal-host/building_level_stack.py"
       - "adapters/universal-host/staircase_design.py"
       - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/host_handoff.py"
       - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
