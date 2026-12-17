@@ -188,7 +188,7 @@ def generate_multistorey_mep_auto_layout(
                 },
                 "finished_floor_elevation_mm": z_datum,
                 "floor_to_floor_height_mm": float(level.get("floor_to_floor_height_mm", 0)),
-                "clear_ceiling_height_mm": float(level.get("clear_ceiling_height_mm", plan.get("wall_height_mm", 0))),
+                "clear_ceiling_height_mm": float(level.get("clear_ceiling_height_mm", floor_plan.get("wall_height_mm", 0))),
                 "slab_thickness_mm": float(level.get("slab_thickness_mm", 0)),
                 "ceiling_service_zone_mm": float(level.get("ceiling_service_zone_mm", 0)),
                 "architectural_plan": floor_plan,
