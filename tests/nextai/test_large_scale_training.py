@@ -1351,10 +1351,10 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
     def test_native_operator_replay_applies_40_40_10_10_to_real_execution_records(self):
         rows = []
         for host, count in (
-            ("autocad", 12),
-            ("revit", 12),
-            ("freecad", 8),
-            ("bimcraft", 8),
+            ("autocad", 100),
+            ("revit", 100),
+            ("freecad", 25),
+            ("bimcraft", 25),
         ):
             for index in range(count):
                 rows.append({
@@ -1382,11 +1382,46 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
         })
         self.assertEqual(report["host_exposures"], observed)
         self.assertEqual(report["source_records_by_host"], {
-            "autocad": 12,
-            "revit": 12,
-            "freecad": 8,
-            "bimcraft": 8,
+            "autocad": 100,
+            "revit": 100,
+            "freecad": 25,
+            "bimcraft": 25,
         })
+        self.assertFalse(report["was_capped_to_avoid_overfitting"])
+
+    def test_native_operator_replay_is_capped_at_four_exposures_per_source(self):
+        rows = []
+        for host, count in (
+            ("autocad", 10),
+            ("revit", 10),
+            ("freecad", 10),
+            ("bimcraft", 10),
+        ):
+            for index in range(count):
+                rows.append({
+                    "operator_training_evidence": {
+                        "host_id": host,
+                        "native_execution_trace": True,
+                    }
+                })
+        replay, report = build_native_operator_replay_indices(
+            rows,
+            host_weights=self.HOST_WEIGHTS,
+            replay_count=1000,
+            seed=711,
+        )
+        self.assertEqual(len(replay), 100)
+        self.assertEqual(report["host_exposures"], {
+            "autocad": 40,
+            "revit": 40,
+            "freecad": 10,
+            "bimcraft": 10,
+        })
+        self.assertTrue(report["was_capped_to_avoid_overfitting"])
+        counts = {}
+        for index in replay:
+            counts[index] = counts.get(index, 0) + 1
+        self.assertLessEqual(max(counts.values()), 4)
 
     def test_l0_host_labeled_lessons_are_not_native_operator_replay(self):
         rows = [
