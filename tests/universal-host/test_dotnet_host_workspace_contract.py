@@ -102,6 +102,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('autocad.move_entity', source)
         self.assertIn('autocad.create_box_solid', source)
         self.assertIn('revit.place_door', source)
+        self.assertIn('revit.create_floor', source)
         self.assertIn('observation_is_live', source)
 
     def test_autocad_operator_dispatch_uses_native_transaction_executor(self):
