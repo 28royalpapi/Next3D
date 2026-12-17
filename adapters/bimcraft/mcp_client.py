@@ -131,6 +131,9 @@ class BIMCraftMCPClient:
         self._workspace_publisher = None
         self._host_identity = None
         self._broker_error = ""
+        self._observation_stop = threading.Event()
+        self._observation_thread: threading.Thread | None = None
+        self._observation_interval = 1.5
 
     def start(self) -> dict[str, Any]:
         if self._process is not None:
@@ -183,6 +186,7 @@ class BIMCraftMCPClient:
             # Observation is auxiliary: never tear down the live BIMCraft MCP session
             # merely because a local broker is starting or temporarily unavailable.
             self._broker_error = str(exc)
+        self._start_workspace_observer()
         return {
             "status": "connected",
             "server": server,
@@ -428,13 +432,41 @@ class BIMCraftMCPClient:
             document_raw = desktop_map.get("document") or desktop_map.get("active_document") or desktop_map.get("project")
             if not isinstance(document_raw, dict):
                 document_raw = {}
+            document_id = next(
+                (
+                    str(document_raw.get(key)).strip()
+                    for key in ("id", "document_id", "uid", "uuid", "guid")
+                    if document_raw.get(key) is not None and str(document_raw.get(key)).strip()
+                ),
+                "",
+            )
+            document_name = next(
+                (
+                    str(document_raw.get(key)).strip()
+                    for key in ("name", "title", "label")
+                    if document_raw.get(key) is not None and str(document_raw.get(key)).strip()
+                ),
+                "",
+            )
             document = {}
-            for key in ("id", "uid", "uuid", "name", "label", "path", "file", "dirty", "modified"):
-                value = document_raw.get(key)
-                if value is not None:
-                    document[key] = value
-            if not document and isinstance(document_raw, str) and document_raw.strip():
-                document["name"] = document_raw.strip()
+            if document_id:
+                document["id"] = document_id
+            if document_name:
+                document["name"] = document_name
+            document_path = document_raw.get("path") or document_raw.get("file")
+            if document_path is not None:
+                document["path"] = str(document_path)
+            if document_raw.get("dirty") is not None:
+                document["dirty"] = bool(document_raw.get("dirty"))
+            elif document_raw.get("modified") is not None:
+                document["dirty"] = bool(document_raw.get("modified"))
+            if not document_id or not document_name:
+                self._broker_error = "BIMCraft desktop_context did not provide a stable active-document ID and name."
+                return {
+                    "status": "document_identity_unavailable",
+                    "native_object_count": 0,
+                    "reason": self._broker_error,
+                }
 
             raw_objects = model_map.get("objects")
             if not isinstance(raw_objects, list):
@@ -517,7 +549,47 @@ class BIMCraftMCPClient:
         finally:
             self._observing_workspace = False
 
+    def _start_workspace_observer(self) -> None:
+        """Continuously observe manual BIMCraft desktop edits while this MCP session is open."""
+        thread = getattr(self, "_observation_thread", None)
+        if thread is not None and thread.is_alive():
+            return
+        stop = getattr(self, "_observation_stop", None)
+        if stop is None:
+            self._observation_stop = threading.Event()
+            stop = self._observation_stop
+        stop.clear()
+        interval = max(0.75, min(float(getattr(self, "_observation_interval", 1.5)), 10.0))
+        self._observation_thread = threading.Thread(
+            target=self._workspace_observer_loop,
+            args=(interval,),
+            name="nextai-bimcraft-live-observer",
+            daemon=True,
+        )
+        self._observation_thread.start()
+
+    def _workspace_observer_loop(self, interval: float) -> None:
+        """Poll desktop context through the same serialized MCP request/response queue.
+
+        _request_lock is held for the complete JSON-RPC round-trip, so this background
+        observer can never consume a reply belonging to a user-triggered command.
+        """
+        stop = getattr(self, "_observation_stop", None)
+        if stop is None:
+            return
+        while not stop.wait(interval):
+            process = getattr(self, "_process", None)
+            if process is None or process.poll() is not None:
+                return
+            try:
+                self.observe_workspace()
+            except Exception as exc:
+                self._broker_error = str(exc)
+
     def close(self) -> None:
+        stop = getattr(self, "_observation_stop", None)
+        if stop is not None:
+            stop.set()
         process = self._process
         self._process = None
         if process is None:

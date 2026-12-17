@@ -15,10 +15,15 @@ from mcp_client import BIMCraftMCPClient
 class FakePublisher:
     def __init__(self):
         self.snapshot = None
+        self.publish_count = 0
 
     def publish(self, snapshot):
+        self.publish_count += 1
         self.snapshot = snapshot
-        return {"status": "changed", "sequence": 1}
+        document = snapshot.get("document") or {}
+        if not document.get("id") or not document.get("name"):
+            raise ValueError("A stable document ID and name are required.")
+        return {"status": "changed", "sequence": self.publish_count}
 
 
 class BIMCraftLiveWorkspaceTests(unittest.TestCase):
@@ -52,6 +57,49 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
         self.assertEqual(snapshot["selection"], [{"id": "wall-1"}])
         self.assertEqual(result["native_object_count"], 2)
 
+    def test_bimcraft_native_uid_is_normalized_as_the_document_id(self):
+        client = object.__new__(BIMCraftMCPClient)
+        client._tools = {}
+        client.compatibility = SimpleNamespace(detected_version="0.12.0")
+        client._workspace_publisher = FakePublisher()
+        client.desktop_context = lambda: {
+            "document": {"uid": "native-project-uid", "label": "Warehouse", "file": "/models/warehouse.bim"}
+        }
+        client.inspect_model = lambda: {"objects": []}
+        result = client.observe_workspace()
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(client._workspace_publisher.snapshot["document"]["id"], "native-project-uid")
+        self.assertEqual(client._workspace_publisher.snapshot["document"]["name"], "Warehouse")
+        self.assertEqual(client._workspace_publisher.snapshot["document"]["path"], "/models/warehouse.bim")
+
+    def test_background_observer_repeats_until_stopped(self):
+        import threading
+
+        client = object.__new__(BIMCraftMCPClient)
+        client._process = SimpleNamespace(poll=lambda: None)
+        client._observation_stop = threading.Event()
+        client._observation_interval = 0.01
+        client._broker_error = ""
+        observed = threading.Event()
+        calls = []
+
+        def observe():
+            calls.append(1)
+            if len(calls) >= 2:
+                observed.set()
+            return {"status": "observed"}
+
+        client.observe_workspace = observe
+        client._start_workspace_observer()
+        try:
+            self.assertTrue(observed.wait(1.0), "The live observer did not poll repeatedly.")
+            self.assertGreaterEqual(len(calls), 2)
+        finally:
+            client._observation_stop.set()
+            thread = client._observation_thread
+            if thread is not None:
+                thread.join(timeout=1.0)
+
     def test_missing_object_identity_is_not_invented(self):
         client = object.__new__(BIMCraftMCPClient)
         client._tools = {}
@@ -59,8 +107,9 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
         client._workspace_publisher = FakePublisher()
         client.desktop_context = lambda: {"document": {"name": "Unidentified model"}}
         client.inspect_model = lambda: {"objects": [{"name": "Unnamed object without stable identity"}]}
-        client.observe_workspace()
-        self.assertEqual(client._workspace_publisher.snapshot["objects"], [])
+        result = client.observe_workspace()
+        self.assertEqual(result["status"], "document_identity_unavailable")
+        self.assertEqual(client._workspace_publisher.publish_count, 0)
 
 
 if __name__ == "__main__":
