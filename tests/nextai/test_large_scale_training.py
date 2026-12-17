@@ -1361,6 +1361,8 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                     "application": host,
                     "operator_training_evidence": {
                         "host_id": host,
+                        "workspace_observation": True,
+                        "tool_use_episode": True,
                         "native_execution_trace": True,
                     },
                 })
@@ -1401,6 +1403,8 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                 rows.append({
                     "operator_training_evidence": {
                         "host_id": host,
+                        "workspace_observation": True,
+                        "tool_use_episode": True,
                         "native_execution_trace": True,
                     }
                 })
@@ -1456,6 +1460,8 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                     "domain": "cad_native_operation",
                     "operator_training_evidence": {
                         "host_id": host,
+                        "workspace_observation": True,
+                        "tool_use_episode": True,
                         "native_execution_trace": True,
                     },
                 })
@@ -1499,7 +1505,9 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                 "domain": "cad_native_operation",
                 "operator_training_evidence": {
                     "host_id": host,
-                    "native_execution_trace": True,
+                    "workspace_observation": True,
+                        "tool_use_episode": True,
+                        "native_execution_trace": True,
                 },
             })
         with self.assertRaisesRegex(RuntimeError, "NATIVE_OPERATOR_REPLAY_BUDGET_NOT_MET"):
@@ -1530,6 +1538,8 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                     "domain": "cad_native_operation",
                     "operator_training_evidence": {
                         "host_id": host,
+                        "workspace_observation": True,
+                        "tool_use_episode": True,
                         "native_execution_trace": True,
                     },
                 })
