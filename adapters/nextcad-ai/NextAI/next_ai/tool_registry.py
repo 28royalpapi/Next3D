@@ -151,7 +151,7 @@ TOOLS = [
                             "type": "array", "minItems": 1, "maxItems": 500,
                             "items": {
                                 "type": "object", "additionalProperties": True,
-                                "required": ["id", "name", "rect"],
+                                "required": ["id", "name"],
                                 "properties": {
                                     "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "name": {"type": "string", "minLength": 1, "maxLength": 100},
@@ -301,7 +301,7 @@ TOOLS = [
                                             "rooms": {
                                                 "type": "array", "minItems": 1, "maxItems": 500,
                                                 "items": {
-                                                    "type": "object", "required": ["id", "name", "rect"],
+                                                    "type": "object", "required": ["id", "name"],
                                                     "properties": {
                                                         "id": {"type": "string", "minLength": 1},
                                                         "name": {"type": "string", "minLength": 1, "maxLength": 80},
