@@ -716,17 +716,22 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     ? widthValue : 0;
                 int imageHeight = image.TryGetProperty("height", out JsonElement heightNode) && heightNode.TryGetInt32(out int heightValue)
                     ? heightValue : 0;
-                bool isBoundedJpeg = mime == "image/jpeg" &&
-                    imageData.StartsWith("/9j/", StringComparison.Ordinal) &&
-                    imageData.Length <= 300000 && imageWidth >= 160 && imageHeight >= 120;
-                if (isBoundedJpeg)
-                    viewportDataUrl = "data:image/jpeg;base64," + imageData;
+                bool isJpeg = mime == "image/jpeg" &&
+                    imageData.StartsWith("/9j/", StringComparison.Ordinal);
+                bool isPng = mime == "image/png" &&
+                    imageData.StartsWith("iVBORw0KGgo", StringComparison.Ordinal);
+                bool isBoundedViewportImage = (isJpeg || isPng) &&
+                    imageData.Length <= 300000 &&
+                    imageWidth >= 160 && imageWidth <= 1600 &&
+                    imageHeight >= 120 && imageHeight <= 1200;
+                if (isBoundedViewportImage)
+                    viewportDataUrl = "data:" + mime + ";base64," + imageData;
                 viewportImageMetadata = new
                 {
-                    available = isBoundedJpeg,
-                    mime_type = isBoundedJpeg ? mime : "",
-                    width = isBoundedJpeg ? imageWidth : 0,
-                    height = isBoundedJpeg ? imageHeight : 0,
+                    available = isBoundedViewportImage,
+                    mime_type = isBoundedViewportImage ? mime : "",
+                    width = isBoundedViewportImage ? imageWidth : 0,
+                    height = isBoundedViewportImage ? imageHeight : 0,
                     source = image.TryGetProperty("source", out JsonElement sourceNode) ? sourceNode.GetString() ?? "" : "",
                     captured_at = image.TryGetProperty("captured_at", out JsonElement capturedNode) ? capturedNode.GetString() ?? "" : ""
                 };
