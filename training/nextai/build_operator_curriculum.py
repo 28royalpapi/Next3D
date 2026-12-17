@@ -16,7 +16,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "nextai-cad-bim-operator-500-v2"
+VERSION = "nextai-cad-bim-operator-500-v3"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SIZE = (1200, 820)
 INK = (24, 39, 58)
@@ -316,6 +316,46 @@ def draw_roof_study(seed: int):
     _text(draw,(a+8,b+8),"One coordinated multi-storey source model.",12,PURPLE)
     return image
 
+
+def draw_two_bedroom_plan(seed: int, width_mm: int, depth_mm: int, roof_type: str):
+    image, draw = _base(
+        "Two-bedroom bungalow — measured room-box plan",
+        "SYNTHETIC ORIGINAL STUDY • proposed dimensions • not a surveyed or approved design",
+    )
+    panel = _panel(draw, (55, 140, 1145, 730), "GROUND FLOOR — TWO BEDROOMS / MASTER ENSUITE")
+    x0,y0,x1,y1=panel
+    left,top,right,bottom=x0+35,y0+35,x1-35,y1-35
+    sx=(right-left)/12000.0
+    sy=(bottom-top)/10000.0
+    def room(xa,ya,xb,yb,label,area):
+        box=(left+xa*sx,top+ya*sy,left+xb*sx,top+yb*sy)
+        draw.rectangle(box,outline=INK,width=4)
+        _text(draw,((box[0]+box[2])/2,(box[1]+box[3])/2-8),label,13,INK,anchor="mm")
+        _text(draw,((box[0]+box[2])/2,(box[1]+box[3])/2+12),f"{area:.1f} m²",10,MUTED,anchor="mm")
+    rooms=[
+        (0,0,7000,4000,"LIVING / DINING",28.0),
+        (7000,0,12000,4000,"KITCHEN",20.0),
+        (0,4000,4500,7500,"BEDROOM 2",15.75),
+        (4500,4000,8000,6000,"HALL",7.0),
+        (4500,6000,8000,8000,"SHARED BATH",7.0),
+        (0,7500,2500,10000,"STORE",6.25),
+        (2500,7500,4500,10000,"LAUNDRY",5.0),
+        (4500,8000,6000,10000,"W.I.C.",3.0),
+        (6000,8000,8000,10000,"STUDY NOOK",4.0),
+        (8000,4000,12000,8000,"MASTER BEDROOM",16.0),
+        (8000,8000,12000,10000,"MASTER ENSUITE",8.0),
+    ]
+    for item in rooms: room(*item)
+    for x in (left+900*sx,left+3500*sx,left+8900*sx):
+        draw.line((x,top,x+500*sx,top),fill=BLUE,width=8)
+    for y in (top+5200*sy,top+8800*sy):
+        draw.line((left,y,left,y+450*sy),fill=BLUE,width=8)
+    for dx,dy in ((left+1800*sx,bottom),(left+4500*sx,top+5000*sy),(left+8000*sx,top+5200*sy)):
+        draw.arc((dx-20,dy-40,dx+65,dy+45),0,90,fill=ORANGE,width=3)
+    _text(draw,(75,746),f"Footprint: {width_mm/1000:.1f} × {depth_mm/1000:.1f} m  |  Roof: {roof_type.upper()}  |  Blue = window / Orange = door",13,RED)
+    return image
+
+
 def draw_host_ui(seed: int, host: str):
     image, draw = _base(
         f"{host} operator interface map",
@@ -324,7 +364,7 @@ def draw_host_ui(seed: int, host: str):
     # Application window
     draw.rectangle((55, 140, 1145, 730), outline=INK, width=3, fill=(248, 250, 252))
     draw.rectangle((55, 140, 1145, 178), fill=(35, 52, 72))
-    _text(draw, (75, 151), f"{host.upper()}  |  Active project  |  NextAI assistant", 15, "white")
+    _text(draw, (75, 151), f"{host.upper()} 2025/1.0  |  Active project  |  NextAI assistant", 15, "white")
     draw.rectangle((55, 178, 1145, 255), fill=(230, 236, 242), outline=GRID)
     tool_names = {
         "autocad": ["Home", "Insert", "Annotate", "Layers", "Properties", "Model Space"],
