@@ -22,6 +22,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     from floorplan_builder import build_floor_plan, build_multistorey_building
     from mep_native_builder import build_native_mep_schematic, build_native_multistorey_mep_sheets
     from mep_discipline_validation import validate_mep_calculation_package
+    from next_ai import freecad_tools, tool_registry
     import FreeCAD as App
     import FreeCADGui as Gui
 
@@ -59,6 +60,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     "create_floor_plan",
                     "create_multistorey_building",
                     "create_multistorey_mep_sheets",
+                    "execute_operator_plan",
                 )
             )
             if claimed is None:
@@ -81,6 +83,100 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     raise PermissionError("Multi-storey MEP sheets require their own explicit user approval before native FreeCAD writes.")
 
                 operation = envelope.get("operation", "create_floor_plan")
+                if operation == "execute_operator_plan":
+                    doc = App.ActiveDocument
+                    if doc is None:
+                        raise RuntimeError("Open the FreeCAD project that NextAI observed before executing native actions.")
+                    operator_plan = envelope.get("operator_plan")
+                    if not isinstance(operator_plan, dict) or operator_plan.get("schema_version") != "nextai-native-operator-plan/1.0":
+                        raise ValueError("The approved FreeCAD native operator plan has an invalid schema version.")
+                    if operator_plan.get("host_id") != "freecad":
+                        raise ValueError("The approved native operator plan is addressed to a different CAD/BIM application.")
+                    expected_version = str(operator_plan.get("application_version", ""))
+                    actual_version = ".".join(str(part) for part in App.Version()[:3])
+                    if expected_version != actual_version:
+                        raise RuntimeError("FreeCAD version changed after the plan was prepared. Refresh the live workspace before editing.")
+
+                    observer = getattr(dock, "_nextai_workspace_observer", None)
+                    if observer is None or observer.publisher is None:
+                        raise RuntimeError("The FreeCAD live workspace observer is unavailable; no native action was executed.")
+                    publisher = observer.publisher
+                    publisher.publish(observer.snapshot())
+                    live = publisher.current()
+                    if live.get("application_version") != actual_version:
+                        raise RuntimeError("The live FreeCAD observation is not version-matched to the active application.")
+                    document = live.get("document") or {}
+                    expected_document_id = str(operator_plan.get("document_id", ""))
+                    if not expected_document_id or str(document.get("id", "")) != expected_document_id:
+                        raise RuntimeError("The active FreeCAD document changed after NextAI prepared the operation.")
+                    expected_revision = str(operator_plan.get("model_revision_hash", ""))
+                    actual_revision = str(live.get("model_revision_hash", ""))
+                    if not expected_revision or expected_revision != actual_revision:
+                        raise RuntimeError("The FreeCAD model changed after approval. NextAI stopped before writing; inspect the drawing again.")
+
+                    actions = operator_plan.get("actions")
+                    if not isinstance(actions, list) or not 1 <= len(actions) <= 20:
+                        raise ValueError("The FreeCAD operator plan must contain between one and twenty typed actions.")
+                    allowed_tools = {
+                        item["name"] for item in tool_registry.TOOLS
+                        if isinstance(item, dict) and item.get("read_only") is False
+                        and isinstance(item.get("name"), str)
+                    }
+                    steps = []
+                    for index, action in enumerate(actions, start=1):
+                        if not isinstance(action, dict):
+                            raise ValueError("FreeCAD operator action %s is not an object." % index)
+                        tool_name = str(action.get("tool", ""))
+                        if not tool_name.startswith("freecad."):
+                            raise ValueError("FreeCAD operator action %s has a non-FreeCAD tool ID." % index)
+                        native_name = tool_name[len("freecad."):]
+                        if native_name not in allowed_tools:
+                            raise ValueError("FreeCAD does not currently advertise the native edit tool '" + native_name + "'.")
+                        arguments = action.get("arguments")
+                        if not isinstance(arguments, dict):
+                            raise ValueError("FreeCAD native tool arguments must be a JSON object.")
+                        steps.append({"tool": native_name, "args": arguments})
+
+                    turn_token = freecad_tools.begin_turn()
+                    def operator_progress(step_index, step_total, tool_name, phase):
+                        progress(step_index, step_total, tool_name)
+                        App.Console.PrintMessage(
+                            "NextAI FreeCAD operator %s: %s/%s %s\\n"
+                            % (phase, step_index, step_total, tool_name)
+                        )
+                    operator_receipt = tool_registry.execute_approved_plan(
+                        turn_token,
+                        steps,
+                        progress_callback=operator_progress,
+                        allowed_tool_names=allowed_tools,
+                    )
+                    App.ActiveDocument.recompute()
+                    publisher.publish(observer.snapshot())
+                    updated_workspace = publisher.current()
+                    updated_revision = str(updated_workspace.get("model_revision_hash", ""))
+                    operator_receipt["status"] = "executed_unverified"
+                    operator_receipt["operation"] = "execute_operator_plan"
+                    operator_receipt["goal"] = str(operator_plan.get("goal", ""))
+                    operator_receipt["model_revision_hash_before"] = actual_revision
+                    operator_receipt["model_revision_hash_after"] = updated_revision
+                    operator_receipt["model_revision_changed"] = bool(updated_revision and updated_revision != actual_revision)
+                    operator_receipt["post_execution_document"] = freecad_tools.inspect_document()
+                    operator_receipt["save_reopen"] = "not_performed"
+                    operator_receipt["instruction"] = "Review and save the active FreeCAD project. Save/reopen acceptance has not yet been performed."
+                    complete_floor_plan(envelope, processing_path, operator_receipt)
+                    App.Console.PrintMessage(
+                        "NextAI: executed %s native FreeCAD actions; save/reopen verification remains outstanding.\\n"
+                        % len(steps)
+                    )
+                    try:
+                        workspace.report_handoff_result(
+                            "Executed %s approved native FreeCAD actions. Review and save the active document."
+                            % len(steps)
+                        )
+                    except Exception:
+                        pass
+                    return
+
                 if operation == "create_multistorey_mep_sheets":
                     doc = App.ActiveDocument
                     if doc is None:

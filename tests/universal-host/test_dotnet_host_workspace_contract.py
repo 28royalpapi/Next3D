@@ -172,6 +172,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("parameter.Value && !arguments.TryGetProperty", designer)
         self.assertIn("parameter.Value && !arguments.TryGetProperty", service)
 
+    def test_shared_desktop_routes_freecad_approved_native_operator_plans(self):
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('host != "freecad"', handoff)
+        self.assertIn('host.Id != "freecad"', main)
+        self.assertIn('case "freecad":', designer)
+        self.assertIn('CollectNativeToolIds(commands, prefix, discovered)', designer)
+        self.assertIn('tool.StartsWith("freecad."', designer)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

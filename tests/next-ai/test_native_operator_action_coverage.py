@@ -115,6 +115,21 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("Approve Native Plan", self.freecad_ui)
         self.assertIn("execute_approved_plan", self.freecad_ui)
 
+    def test_freecad_standalone_operator_uses_catalogue_and_revision_guarded_transaction(self):
+        observer = source(FREECAD_OBSERVER)
+        panel = source(FREECAD_PANEL)
+        registry = source(FREECAD_REGISTRY)
+        tools = source(FREECAD_TOOLS)
+        self.assertIn("_native_tool_catalogue", observer)
+        self.assertIn('"native_catalogue": _native_tool_catalogue()', observer)
+        self.assertIn('"execute_operator_plan"', panel)
+        self.assertIn("publisher.current()", panel)
+        self.assertIn("model_revision_hash", panel)
+        self.assertIn("tool_registry.execute_approved_plan", panel)
+        self.assertIn("doc.openTransaction", tools)
+        self.assertIn("doc.abortTransaction", tools)
+        self.assertIn("allowed_tool_names", registry)
+
     def test_freecad_live_observation_is_started_and_retried(self):
         self.assertIn("FreeCADWorkspaceObserver", self.freecad_panel)
         self.assertIn("observer.start()", self.freecad_panel)
