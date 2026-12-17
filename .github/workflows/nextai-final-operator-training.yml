@@ -8,6 +8,9 @@ on:
       - "training/nextai/final-operator-training/build_residential_design_curriculum.py"
       - "training/nextai/final-operator-training/merge_final_operator_corpus.py"
       - "training/nextai/final-operator-training/operator_training_profile.json"
+      - "training/nextai/evaluate_nextai.py"
+      - "training/nextai/final-operator-training/validate_residential_operator_evaluation.py"
+      - "tests/nextai/test_evaluate_nextai_selection.py"
       - ".github/workflows/nextai-final-operator-training.yml"
   workflow_dispatch:
 
