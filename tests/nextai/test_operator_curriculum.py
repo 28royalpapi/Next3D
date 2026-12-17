@@ -30,8 +30,8 @@ class OperatorCurriculumTests(unittest.TestCase):
 
             self.assertEqual(manifest["curriculum_version"], VERSION)
             self.assertEqual(manifest["records"], {
-                "train": 13 * 14,
-                "validation": 13 * 2,
+                "train": 15 * 14,
+                "validation": 15 * 2,
                 "test": 13 * 2,
             })
             self.assertGreater(manifest["images"], manifest["records"]["train"])
@@ -52,6 +52,31 @@ class OperatorCurriculumTests(unittest.TestCase):
             )
             self.assertEqual(training_integrity["status"], "PASS")
             self.assertFalse(training_integrity["test_used_for_gradient_updates"])
+
+            complete_bungalow = [row for row in rows if row["topic"] == "complete_bungalow"]
+            complete_multi = [row for row in rows if row["topic"] == "complete_multistorey"]
+            self.assertTrue(complete_bungalow)
+            self.assertTrue(complete_multi)
+            for row in complete_bungalow:
+                target = __import__("json").loads(row["messages"][-1]["content"])
+                plan = target["floor_plan"]
+                self.assertEqual(plan["roof"]["type"], target["brief_updates"]["roof_type"])
+                self.assertEqual(len(plan["rooms"]), len(target["brief_updates"]["room_program"]))
+                self.assertEqual(len(plan["openings"]), 6)
+            for row in complete_multi:
+                target = __import__("json").loads(row["messages"][-1]["content"])
+                building = target["building_spec"]
+                self.assertEqual(len(building["levels"]), 2)
+                self.assertEqual(building["roof"]["type"], target["brief_updates"]["roof_type"])
+                self.assertNotEqual(
+                    building["levels"][0]["floor_plate"],
+                    building["levels"][1]["floor_plate"],
+                )
+                self.assertEqual(len(building["staircases"]), 1)
+                self.assertEqual(
+                    [len(level["floor_plan"]["rooms"]) for level in building["levels"]],
+                    [len(schedule["rooms"]) for schedule in target["brief_updates"]["level_room_programs"]],
+                )
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
