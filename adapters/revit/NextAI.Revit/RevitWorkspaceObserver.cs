@@ -141,6 +141,30 @@ internal static class RevitWorkspaceObserver
                     name = type.Name,
                     is_foundation_slab = type.IsFoundationSlab
                 }).ToArray(),
+            ceiling_types = new FilteredElementCollector(doc).OfClass(typeof(CeilingType)).Cast<CeilingType>()
+                .Take(200)
+                .Select(type => new
+                {
+                    unique_id = type.UniqueId,
+                    name = type.Name
+                }).ToArray(),
+            structural_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
+                .Where(symbol => symbol.Category != null &&
+                    (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralFraming ||
+                     symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralColumns))
+                .Take(400)
+                .Select(symbol => new
+                {
+                    unique_id = symbol.UniqueId,
+                    name = symbol.Name,
+                    family_name = symbol.FamilyName,
+                    category = symbol.Category!.Name,
+                    category_kind = symbol.Category!.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralFraming
+                        ? "beam" : "column",
+                    category_id = symbol.Category!.Id.IntegerValue,
+                    placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
+                    is_active = symbol.IsActive
+                }).ToArray(),
             family_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&
                     (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ||
