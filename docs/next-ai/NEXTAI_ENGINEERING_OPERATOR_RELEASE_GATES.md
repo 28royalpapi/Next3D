@@ -32,6 +32,7 @@ Minimum release scenarios:
 5. User-selected repeated-floor duplication, preserving level identity and vertical offsets.
 6. Doors, windows, door swings, window placement and wall-hosted openings; missing openings are a failure, not a warning.
 7. Dimensions, room names, room areas, schedules, layers/categories, floor labels and readable plan sheets.
+8. A native roof matching the approved flat, gable, hip, shed or mansard specification; roof elevations/sections must visibly include that roof and be saved as native drawing views.
 
 For every scenario, the acceptance receipt must include the host/version, operation IDs, native object types and counts, room/unit/level counts, measured geometry, validation results, saved file hash, reopen result and any unsupported requirements.
 
@@ -111,7 +112,7 @@ Never convert COMPILE ONLY, a skipped workflow, a mocked host, a model-only diag
 - FreeCADCmd five-operation native operation and save/reopen acceptance: PASS on the tested CI FreeCAD environment (workflow run 49825474095). This is a focused native operation suite, not the complete architectural scenarios above.
 - AutoCAD API compile matrix: passing for the versioned jobs previously recorded; AutoCAD 2014 remains outstanding. Native in-application acceptance across every release remains NOT RUN.
 - Revit API compile matrix: passing for the versioned jobs previously recorded. Native in-application acceptance across every release remains NOT RUN.
-- FreeCAD full multi-storey / doors-windows / coordinated MEP release suite: NOT RUN as a complete suite.
+- FreeCAD multi-storey native roof, hosted door/window, setback, void and dog-leg staircase acceptance: implementation and expanded native acceptance are queued; no new PASS is claimed until the FCStd save/reopen artifact is inspected. Roof elevations/sections, roof coverings and complete MEP engineering remain separate release gates.
 - BIMCraft native command and startup/version matrix: NOT RUN as a complete suite.
 - The Kaggle 6,000-step checkpoint is a pilot. A continuation from that checkpoint was submitted targeting 12,000 cumulative steps. The last read-only audit at 19:20 UTC on 16 December reported the Kaggle worker RUNNING and GPU quota 14.26 hours used / 15.74 hours remaining. No training completion or 12,000-step checkpoint has been verified at that audit.
 - No further training step increase is authorized by this document. Stop at the current target, evaluate the checkpoint on the held-out operator suite, and decide based on measured performance.
