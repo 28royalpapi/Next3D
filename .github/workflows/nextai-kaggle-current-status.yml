@@ -1,5 +1,6 @@
 name: NextAI Kaggle live status and quota audit
 # Read-only final handoff refresh: verify the 6k-to-12k continuation before selecting the next training base.
+# 2026-12-17: Refresh exact version-5 status, quota, and historical 6k exposure/token receipts; never submit or mutate.
 # This audit never submits, restarts, cancels, or edits the remote Kaggle kernel.
 
 on:
