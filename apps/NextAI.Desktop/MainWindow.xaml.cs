@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private bool _changingHostProgrammatically;
     private static readonly string[] HostDetectionOrder = { "autocad", "revit", "freecad", "bimcraft" };
     private NextAIDesignerControl? _assistant;
+    private string _assistantHostId = "";
+    private string _assistantHostVersion = "";
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
 
@@ -106,11 +108,20 @@ public partial class MainWindow : Window
 
     private string? SelectedHostId() => (HostSelector.SelectedItem as HostOption)?.Id;
 
-    private void BuildAssistant()
+    private void BuildAssistant(string? detectedVersion = null)
     {
         if (HostSelector.SelectedItem is not HostOption host) return;
-        var control = new NextAIDesignerControl(host.Id, "detected by native connector",
+        string version = detectedVersion ?? "detected by native connector";
+        if (string.IsNullOrWhiteSpace(detectedVersion))
+        {
+            using var status = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 20);
+            if (status is not null)
+                version = status.RootElement.GetProperty("application_version").GetString() ?? version;
+        }
+        var control = new NextAIDesignerControl(host.Id, version,
             () => "Selected host: " + host.Name + ". Its active document remains the source of truth.");
+        _assistantHostId = host.Id;
+        _assistantHostVersion = version;
         control.PlanApproved += (_, args) =>
         {
             try
@@ -124,6 +135,23 @@ public partial class MainWindow : Window
             {
                 control.ReportProgress("Could not queue approved proposal: " + ex.Message);
                 MessageBox.Show(this, ex.Message, "NextAI handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        control.OperatorPlanApproved += (_, args) =>
+        {
+            try
+            {
+                if (host.Id != "bimcraft")
+                    throw new InvalidOperationException("The standalone action queue is currently wired to the BIMCraft MCP executor. Use the embedded NextAI panel for direct AutoCAD or Revit operations.");
+                string id = HostHandoffStore.PublishApprovedOperatorPlan(host.Id, args.PlanJson);
+                control.ReportProgress("Approved BIMCraft actions queued (request " + id[..8] +
+                    "). The MCP executor will check the live revision, dry-run, execute atomically and inspect the project.");
+                HostState.Text = "Operator actions queued · BIMCraft";
+            }
+            catch (Exception ex)
+            {
+                control.CompleteNativeOperation("The approved operator plan could not be queued; no changes were made.", ex.Message);
+                MessageBox.Show(this, ex.Message, "NextAI operator handoff", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         _assistant = control;
@@ -176,6 +204,13 @@ public partial class MainWindow : Window
             ? "Open the native application after installing its NextAI connector. The assistant automatically detects a live connector."
             : status.RootElement.GetProperty("product_name").GetString() + " " +
               status.RootElement.GetProperty("application_version").GetString();
+        if (_ready && status is not null)
+        {
+            string version = status.RootElement.GetProperty("application_version").GetString() ?? "";
+            if (!string.Equals(_assistantHostId, host.Id, StringComparison.Ordinal) ||
+                !string.Equals(_assistantHostVersion, version, StringComparison.Ordinal))
+                BuildAssistant(version);
+        }
     }
 
     private static bool IsHostConnected(string hostId)

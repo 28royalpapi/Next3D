@@ -100,6 +100,20 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('["objects"] = objects', source)
         self.assertIn("LiveWorkspaceClient.PublishWorkspaceAsync", source)
 
+    def test_bimcraft_operator_uses_live_catalogue_and_approved_atomic_handoff(self):
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn('case "bimcraft":', designer)
+        self.assertIn("CollectBimCraftToolIds", designer)
+        self.assertIn("ValidateBimCraftAction", designer)
+        self.assertIn("PublishApprovedOperatorPlan", handoff)
+        self.assertIn('operation = "execute_operator_plan"', handoff)
+        self.assertIn("PublishWorkspaceSnapshot", service)
+        self.assertIn("OperatorPlanApproved", main)
+        self.assertIn("ReadConnectorStatus", main)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)
