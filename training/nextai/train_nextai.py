@@ -107,10 +107,17 @@ def inspect_initial_adapter(
     config = json.loads(config_path.read_text(encoding="utf-8"))
     trainer_state = json.loads(state_path.read_text(encoding="utf-8"))
     base_model = str(config.get("base_model_name_or_path") or "").strip()
-    if not base_model or base_model != expected_base_model:
+    def model_family(value: str) -> str:
+        leaf = value.rstrip("/").split("/")[-1].lower()
+        for suffix in ("-bnb-4bit", "-instruct"):
+            if leaf.endswith(suffix):
+                leaf = leaf[:-len(suffix)]
+        return leaf
+    if not base_model or model_family(base_model) != model_family(expected_base_model):
         raise ValueError(
             "Initial adapter base model mismatch: "
-            f"expected {expected_base_model!r}, found {base_model!r}."
+            f"expected family {model_family(expected_base_model)!r}, found "
+            f"{model_family(base_model)!r} from {base_model!r}."
         )
     adapter_rank = config.get("r")
     if not isinstance(adapter_rank, int) or adapter_rank != expected_lora_rank:
@@ -131,6 +138,7 @@ def inspect_initial_adapter(
         "adapter_weights_bytes": weights_path.stat().st_size,
         "adapter_weights_sha256": digest.hexdigest(),
         "parent_base_model": base_model,
+        "requested_base_model": expected_base_model,
         "parent_optimizer_steps": parent_step,
         "lora_rank": adapter_rank,
         "warm_start_mode": "existing_lora_adapter_with_fresh_optimizer",
