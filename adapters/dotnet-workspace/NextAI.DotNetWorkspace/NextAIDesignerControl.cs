@@ -38,20 +38,10 @@ public sealed class NativeOperatorPlanApprovedEventArgs : EventArgs
 {
     public string PlanJson { get; }
     public bool CaptureTrainingEvidence { get; }
-    public string? UserRequest { get; }
-    public string? WorkspaceSnapshotJson { get; }
-    public string? EvidenceEpisodeId { get; set; }
-
-    public NativeOperatorPlanApprovedEventArgs(
-        string planJson,
-        bool captureTrainingEvidence = false,
-        string? userRequest = null,
-        string? workspaceSnapshotJson = null)
+    public NativeOperatorPlanApprovedEventArgs(string planJson, bool captureTrainingEvidence = false)
     {
         PlanJson = planJson;
         CaptureTrainingEvidence = captureTrainingEvidence;
-        UserRequest = captureTrainingEvidence ? userRequest : null;
-        WorkspaceSnapshotJson = captureTrainingEvidence ? workspaceSnapshotJson : null;
     }
 }
 
@@ -127,8 +117,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private string? _pendingFloorPlan;
     private string? _pendingOperatorPlan;
     private string? _pendingOperatorPlanSummary;
-    private string? _pendingOperatorUserRequest;
-    private string? _pendingOperatorWorkspaceJson;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeOperatorPlanApprovedEventArgs>? OperatorPlanApproved;
@@ -380,8 +368,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _pendingFloorPlan = null;
         _pendingOperatorPlan = null;
         _pendingOperatorPlanSummary = null;
-        _pendingOperatorUserRequest = null;
-        _pendingOperatorWorkspaceJson = null;
         _captureTrainingEvidence.IsChecked = false;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
@@ -1282,8 +1268,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             proposedOperatorPlan.ValueKind == JsonValueKind.Object)
         {
             string approvedPlan = ValidateAndWrapOperatorPlan(proposedOperatorPlan, liveWorkspace);
-            _pendingOperatorUserRequest = question;
-            _pendingOperatorWorkspaceJson = workspaceJson;
             _history.Add(("user", userMessage));
             _history.Add(("assistant", raw));
             TrimHistory();
@@ -3904,35 +3888,16 @@ The shared operator panel does not expose a write API for this host. Continue us
             }
             string approvedOperatorPlan = _pendingOperatorPlan;
             bool captureEvidence = _captureTrainingEvidence.IsChecked == true;
-            var approvedArgs = new NativeOperatorPlanApprovedEventArgs(
-                approvedOperatorPlan,
-                captureEvidence,
-                _pendingOperatorUserRequest,
-                _pendingOperatorWorkspaceJson);
+            var approvedArgs = new NativeOperatorPlanApprovedEventArgs(approvedOperatorPlan, captureEvidence);
             _pendingOperatorPlan = null;
             _pendingOperatorPlanSummary = null;
-            _pendingOperatorUserRequest = null;
-            _pendingOperatorWorkspaceJson = null;
             _captureTrainingEvidence.IsChecked = false;
             _approve.IsEnabled = false;
             SetBusy(true);
             if (captureEvidence)
             {
-                try
-                {
-                    approvedArgs.EvidenceEpisodeId = NativeOperatorEvidenceStore.Begin(
-                        _hostId,
-                        _hostVersion,
-                        approvedArgs.UserRequest ?? string.Empty,
-                        approvedArgs.WorkspaceSnapshotJson ?? string.Empty,
-                        approvedArgs.PlanJson);
-                    ReportProgress("Opt-in evidence capture enabled. The approved task will be stored locally; nothing is uploaded.");
-                }
-                catch (Exception captureError)
-                {
-                    ReportProgress("Local evidence capture could not start: " + captureError.Message +
-                        ". The approved native operation will continue without recording training evidence.");
-                }
+                NativeOperatorTraceRecorder.ArmForNextApprovedExecution();
+                ReportProgress("Opt-in native trace capture armed for this approved operation. The trace stays on this computer; nothing is uploaded.");
             }
             ReportProgress("Approved. Dispatching typed native operations to " + _hostId + "…");
             OperatorPlanApproved?.Invoke(this, approvedArgs);
