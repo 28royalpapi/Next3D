@@ -408,9 +408,9 @@ public partial class MainWindow : Window
             try
             {
                 using var status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 20);
-                if (status is null) continue;
-                string version = status.RootElement.GetProperty("application_version").GetString() ?? "";
-                if (string.IsNullOrWhiteSpace(version)) continue;
+                string? version = status?.RootElement.GetProperty("application_version").GetString();
+                // Python-hosted FreeCAD/BIMCraft can have a fresh broker workspace
+                // even when no .NET connector heartbeat file exists.
                 string? workspace = await LiveWorkspaceClient.ReadWorkspaceJsonAsync(hostId, version);
                 if (string.IsNullOrWhiteSpace(workspace)) continue;
                 int completed = NativeOperatorTraceRecorder.TryRecordPendingSaveReopen(hostId, workspace);
