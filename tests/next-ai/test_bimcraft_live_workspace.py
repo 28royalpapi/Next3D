@@ -57,6 +57,137 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
         self.assertEqual(snapshot["selection"], [{"id": "wall-1"}])
         self.assertEqual(result["native_object_count"], 2)
 
+    def test_live_render_image_is_attached_to_the_workspace_snapshot(self):
+        import base64
+        import struct
+
+        client = object.__new__(BIMCraftMCPClient)
+        client._tools = {
+            "render": {
+                "inputSchema": {"type": "object", "properties": {}, "required": []}
+            }
+        }
+        client.compatibility = SimpleNamespace(detected_version="0.12.0")
+        client._workspace_publisher = FakePublisher()
+        client.desktop_context = lambda: {
+            "document": {"id": "project-render", "name": "Rendered project"},
+            "active_view": {"name": "3D"},
+        }
+        client.inspect_model = lambda: {"objects": [], "object_count": 0}
+
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 320, 240)
+            + bytes((8, 2, 0, 0, 0))
+            + (b"\\x00" * 40)
+        )
+        encoded = base64.b64encode(png).decode("ascii")
+        calls = []
+
+        def request(method, params):
+            calls.append((method, params))
+            return {
+                "content": [
+                    {"type": "image", "mimeType": "image/png", "data": encoded}
+                ]
+            }
+
+        client._request = request
+        result = client.observe_workspace()
+        snapshot = client._workspace_publisher.snapshot
+
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(calls, [("tools/call", {"name": "render", "arguments": {}})])
+        self.assertEqual(snapshot["viewport_image"]["mime_type"], "image/png")
+        self.assertEqual(snapshot["viewport_image"]["width"], 320)
+        self.assertEqual(snapshot["viewport_image"]["height"], 240)
+        self.assertEqual(
+            snapshot["workspace_summary"]["viewport_capture_status"],
+            "captured",
+        )
+
+    def test_render_is_not_called_when_live_schema_requires_parameters(self):
+        client = object.__new__(BIMCraftMCPClient)
+        client._tools = {
+            "render": {
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["view_id"],
+                    "properties": {"view_id": {"type": "string"}},
+                }
+            }
+        }
+        client.compatibility = SimpleNamespace(detected_version="0.12.0")
+        client._workspace_publisher = FakePublisher()
+        client.desktop_context = lambda: {
+            "document": {"id": "project-no-guess", "name": "No guessed render args"}
+        }
+        client.inspect_model = lambda: {"objects": []}
+        client._request = lambda *_args, **_kwargs: self.fail(
+            "NextAI must not invent a required render argument."
+        )
+
+        result = client.observe_workspace()
+        snapshot = client._workspace_publisher.snapshot
+        self.assertEqual(result["status"], "observed")
+        self.assertNotIn("viewport_image", snapshot)
+        self.assertEqual(
+            snapshot["workspace_summary"]["viewport_capture_status"],
+            "render_requires_live_parameters",
+        )
+
+    def test_recent_bimcraft_viewport_image_is_reused_between_render_polls(self):
+        import base64
+        import struct
+
+        client = object.__new__(BIMCraftMCPClient)
+        client._tools = {
+            "render": {
+                "inputSchema": {"type": "object", "properties": {}, "required": []}
+            }
+        }
+        client.compatibility = SimpleNamespace(detected_version="0.12.0")
+        client._workspace_publisher = FakePublisher()
+        client.desktop_context = lambda: {
+            "document": {"id": "project-cache", "name": "Cached viewport"}
+        }
+        client.inspect_model = lambda: {"objects": []}
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 320, 240)
+            + bytes((8, 2, 0, 0, 0))
+            + (b"\\x00" * 40)
+        )
+        encoded = base64.b64encode(png).decode("ascii")
+        calls = []
+
+        def request(method, params):
+            calls.append((method, params))
+            return {
+                "content": [
+                    {"type": "image", "mimeType": "image/png", "data": encoded}
+                ]
+            }
+
+        client._request = request
+        first = client.observe_workspace()
+        first_image = client._workspace_publisher.snapshot["viewport_image"]
+        second = client.observe_workspace()
+        second_snapshot = client._workspace_publisher.snapshot
+
+        self.assertEqual(first["status"], "observed")
+        self.assertEqual(second["status"], "observed")
+        self.assertEqual(len(calls), 1, "Render polling should be rate limited.")
+        self.assertEqual(second_snapshot["viewport_image"], first_image)
+        self.assertEqual(
+            second_snapshot["workspace_summary"]["viewport_capture_status"],
+            "cached",
+        )
+
     def test_bimcraft_native_uid_is_normalized_as_the_document_id(self):
         client = object.__new__(BIMCraftMCPClient)
         client._tools = {}
