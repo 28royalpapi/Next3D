@@ -252,7 +252,10 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                 NextAIApplication.HandoffFinished();
             }
             if (request == RequestKind.ExecuteOperatorPlan)
+            {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("revit");
                 NextAIPage.CompleteNativeOperation("No active Revit project was available. No changes were made.");
+            }
             TaskDialog.Show("NextAI", "Open a Revit project first.");
             return;
         }
@@ -262,6 +265,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         {
             if (string.IsNullOrWhiteSpace(operatorPlanJson))
             {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("revit");
                 NextAIPage.CompleteNativeOperation("The approved Revit operator plan was unavailable. No changes were made.");
                 return;
             }
@@ -274,6 +278,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             }
             catch (Exception ex)
             {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("revit");
                 NextAIPage.CompleteNativeOperation(
                     "Revit did not execute the approved operator plan. Its transaction was rolled back or no transaction was started.",
                     ex.Message);
