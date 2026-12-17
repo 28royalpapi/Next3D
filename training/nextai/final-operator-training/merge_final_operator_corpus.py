@@ -161,11 +161,14 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     # Evidence receipts must point to actual training records and to hashed
     # artifacts physically present in the audited source corpus. Bare counts
     # or hashes without corresponding files are never admitted.
-    base_train_ids = {
-        str(row.get("record_id", "")).strip()
-        for row in read_rows(base_dir / "train.jsonl")
+    base_train_rows = read_rows(base_dir / "train.jsonl")
+    base_train_by_id = {
+        str(row.get("record_id", "")).strip(): row
+        for row in base_train_rows
         if str(row.get("record_id", "")).strip()
     }
+    base_train_ids = set(base_train_by_id)
+    evidence_by_record: dict[str, dict[str, Any]] = {}
     evidence_fields = (
         "workspace_observations_by_host",
         "tool_use_episodes_by_host",
@@ -190,6 +193,21 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
                         raise ValueError(
                             f"Evidence receipt {field}.{host}[{index}] does not reference a real base training record."
                         )
+                    if str(receipt_item.get("application", "")).strip().lower() != host:
+                        raise ValueError(
+                            f"Evidence receipt {field}.{host}[{index}] application does not match its host bucket."
+                        )
+                    source_row = base_train_by_id[record_id]
+                    row_host = str(
+                        source_row.get("application")
+                        or source_row.get("active_host")
+                        or ""
+                    ).strip().lower()
+                    if row_host != host:
+                        raise ValueError(
+                            f"Evidence receipt {field}.{host}[{index}] points to a training row "
+                            f"labelled {row_host or 'without an application'}, not {host}."
+                        )
                     relative_artifact = str(receipt_item.get("artifact_path", "")).strip()
                     if not relative_artifact:
                         raise ValueError(f"Evidence receipt {field}.{host}[{index}] needs artifact_path.")
@@ -203,8 +221,47 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
                         raise ValueError(
                             f"Evidence artifact hash mismatch for {field}.{host}[{index}]."
                         )
+                    entry = evidence_by_record.setdefault(
+                        record_id,
+                        {
+                            "host_id": host,
+                            "evidence_types": set(),
+                            "artifact_sha256s": set(),
+                        },
+                    )
+                    if entry["host_id"] != host:
+                        raise ValueError(
+                            f"Training record {record_id} is assigned to multiple native hosts."
+                        )
+                    evidence_kind = {
+                        "workspace_observations_by_host": "workspace_observation",
+                        "tool_use_episodes_by_host": "tool_use_episode",
+                        "native_execution_traces_by_host": "native_execution_trace",
+                        "save_reopen_receipts_by_host": "save_reopen_receipt",
+                    }[field]
+                    entry["evidence_types"].add(evidence_kind)
+                    entry["artifact_sha256s"].add(expected_digest)
     else:
         evidence_manifest = {}
+
+    # Tag only the real base-corpus training rows that have verified native
+    # receipts. Authored L0 lessons remain untagged and cannot enter operator
+    # replay sampling.
+    for row in rows_by_split["train"]:
+        record_id = str(row.get("record_id", "")).strip()
+        evidence = evidence_by_record.get(record_id)
+        if evidence is None:
+            continue
+        levels = set(evidence["evidence_types"])
+        row["operator_training_evidence"] = {
+            "host_id": evidence["host_id"],
+            "workspace_observation": "workspace_observation" in levels,
+            "tool_use_episode": "tool_use_episode" in levels,
+            "native_execution_trace": "native_execution_trace" in levels,
+            "save_reopen_receipt": "save_reopen_receipt" in levels,
+            "evidence_types": sorted(levels),
+            "verified_artifact_sha256s": sorted(evidence["artifact_sha256s"]),
+        }
 
     # Do not silently add duplicate records or accidentally sample away the
     # independent held-out skill families.
@@ -250,6 +307,19 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     manifest["native_execution_traces_by_host"] = evidence_manifest.get("native_execution_traces_by_host", {})
     manifest["save_reopen_receipts_by_host"] = evidence_manifest.get("save_reopen_receipts_by_host", {})
     manifest["host_training_weights"] = evidence_manifest.get("host_training_weights", {})
+    manifest["operator_training_evidence_records_by_host"] = {
+        host: {
+            "distinct_training_records": sum(
+                1 for item in evidence_by_record.values() if item["host_id"] == host
+            ),
+            "successful_native_execution_records": sum(
+                1 for item in evidence_by_record.values()
+                if item["host_id"] == host
+                and "native_execution_trace" in item["evidence_types"]
+            ),
+        }
+        for host in ("autocad", "revit", "freecad", "bimcraft")
+    }
     evidence_split_integrity = evidence_manifest.get("split_integrity", {})
     if not isinstance(evidence_split_integrity, dict):
         evidence_split_integrity = {}
