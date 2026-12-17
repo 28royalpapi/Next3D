@@ -64,7 +64,7 @@ def _common_receipt_errors(
     errors: list[str] = []
     if not isinstance(receipt, Mapping):
         return [f"{host} {expected_kind} receipt must be an object"]
-    for key in ("evidence_id", "project_id_hash", "artifact_sha256"):
+    for key in ("evidence_id", "record_id", "artifact_path", "project_id_hash", "artifact_sha256"):
         value = receipt.get(key)
         if not isinstance(value, str) or not value.strip():
             errors.append(f"{host} {expected_kind} needs {key}")
@@ -140,6 +140,8 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
         raise OperatorTrainingGateError("Operator corpus manifest must be an object.")
 
     errors: list[str] = []
+    if manifest.get("operator_evidence_artifacts_verified") is not True:
+        errors.append("operator_evidence_artifacts_verified must be true after base-corpus file/hash validation")
     versions = manifest.get("host_versions")
     if not isinstance(versions, Mapping):
         versions = {}
