@@ -167,6 +167,48 @@ class PrepareNativeSftTests(unittest.TestCase):
             self.assertEqual(target["steps"][0]["tool"], "wall")
             self.assertNotIn("tools", example)
 
+    def test_autocad_trace_uses_dwg_entity_semantics(self):
+        item = make_record("autocad-record", "train", "autocad-project")
+        item["application"] = "autocad"
+        item["native_states"]["after"]["format"] = "DWG"
+        item["operations"][0]["tool"] = "autocad.create_dimensioned_floor_plan"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "records.jsonl"
+            source.write_text(json.dumps(item) + "\\n", encoding="utf-8")
+            out = root / "out"
+            summary = module.prepare(source, out)
+            self.assertEqual(summary["train"], 1, summary)
+            example = json.loads((out / "train.jsonl").read_text(encoding="utf-8"))
+            system = example["messages"][0]["content"]
+            target = json.loads(example["messages"][2]["content"])
+            self.assertIn("DWG entities", system)
+            self.assertIn("not a hosted Revit family", system)
+            self.assertEqual(target["application"], "autocad")
+            self.assertEqual(target["steps"][0]["tool"], "autocad.create_dimensioned_floor_plan")
+            self.assertNotIn("tools", example)
+
+    def test_revit_trace_uses_semantic_bim_and_hosted_family_semantics(self):
+        item = make_record("revit-record", "train", "revit-project")
+        item["application"] = "revit"
+        item["native_states"]["after"]["format"] = "RVT"
+        item["operations"][0]["tool"] = "revit.place_door"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "records.jsonl"
+            source.write_text(json.dumps(item) + "\\n", encoding="utf-8")
+            out = root / "out"
+            summary = module.prepare(source, out)
+            self.assertEqual(summary["train"], 1, summary)
+            example = json.loads((out / "train.jsonl").read_text(encoding="utf-8"))
+            system = example["messages"][0]["content"]
+            target = json.loads(example["messages"][2]["content"])
+            self.assertIn("semantic BIM elements", system)
+            self.assertIn("hosted Door and Window FamilyInstances", system)
+            self.assertEqual(target["application"], "revit")
+            self.assertEqual(target["steps"][0]["tool"], "revit.place_door")
+            self.assertNotIn("tools", example)
+
     def test_failed_native_validation_is_quarantined(self):
         item = make_record()
         item["validation"]["overall"] = "failed"

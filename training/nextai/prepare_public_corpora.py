@@ -3768,6 +3768,8 @@ def sample_balanced(groups: dict[str, list[dict[str, Any]]], limit: int, seed: i
         "bim_execution_structural_coordination": 0.04,
         "nextcad_native": 0.05,
         "nextbim_native": 0.05,
+        "autocad_native": 0.05,
+        "revit_native": 0.05,
     }
     missing_analytic_weights = sorted(set(FAMILY_BUILDERS) - set(weights))
     if missing_analytic_weights:
@@ -3948,6 +3950,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         "design_execution_residential_floorplan": [], "design_execution_watchtower_concept": [],
         "design_execution_parametric_mechanical_part": [], "design_execution_edit_existing_model": [],
         "nextcad_native": [], "nextbim_native": [],
+        "autocad_native": [], "revit_native": [],
         "engineering_buildeng_reasoning": [],
     }
     for domain in (
@@ -4104,7 +4107,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     native_splits: dict[str, list[dict[str, Any]]] = {"train": [], "validation": [], "test": []}
     native_application_splits: dict[tuple[str, str], list[dict[str, Any]]] = {
         (application, split): []
-        for application in ("nextcad", "nextbim")
+        for application in ("autocad", "revit", "nextcad", "nextbim")
         for split in ("train", "validation", "test")
     }
     native_specs = (
@@ -4114,6 +4117,12 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         ("nextbim_native", "nextbim", "train", args.nextbim_native_train or args.nextbim_native),
         ("nextbim_native", "nextbim", "validation", args.nextbim_native_validation),
         ("nextbim_native", "nextbim", "test", args.nextbim_native_test),
+        ("autocad_native", "autocad", "train", args.autocad_native_train),
+        ("autocad_native", "autocad", "validation", args.autocad_native_validation),
+        ("autocad_native", "autocad", "test", args.autocad_native_test),
+        ("revit_native", "revit", "train", args.revit_native_train),
+        ("revit_native", "revit", "validation", args.revit_native_validation),
+        ("revit_native", "revit", "test", args.revit_native_test),
     )
     for domain, application, split, native_path in native_specs:
         rows = read_native(native_path, domain, application, split)
@@ -4384,7 +4393,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
                 split: len(native_application_splits[(application, split)])
                 for split in ("train", "validation", "test")
             }
-            for application in ("nextcad", "nextbim")
+            for application in ("autocad", "revit", "nextcad", "nextbim")
         },
         "native_execution_traces_retained_outside_public_sampling_caps": True,
         "test_not_used_for_training": True,
@@ -4407,7 +4416,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
             "The practical curriculum subtotal includes the 980-example v3 master baseline exactly once; use combined_analytic_plus_practical_curriculum for the current non-overlapping analytic-plus-practical count.",
         ],
     }
-    for application in ("nextcad", "nextbim"):
+    for application in ("autocad", "revit", "nextcad", "nextbim"):
         split_counts = {
             split: len(native_application_splits[(application, split)])
             for split in ("train", "validation", "test")
@@ -4472,6 +4481,12 @@ def main() -> int:
     parser.add_argument("--nextbim-native-train")
     parser.add_argument("--nextbim-native-validation")
     parser.add_argument("--nextbim-native-test")
+    parser.add_argument("--autocad-native-train")
+    parser.add_argument("--autocad-native-validation")
+    parser.add_argument("--autocad-native-test")
+    parser.add_argument("--revit-native-train")
+    parser.add_argument("--revit-native-validation")
+    parser.add_argument("--revit-native-test")
     parser.add_argument("--seed", type=int, default=3407)
     args = parser.parse_args()
     if any(value < 0 for value in (

@@ -24,6 +24,13 @@ on:
       - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
       - "tests/next-ai/test_nextai_adapter.py"
       - "tests/next-ai/test_reference_corpus_manifest.py"
+      - "tests/next-ai/test_prepare_native_sft.py"
+      - "tests/next-ai/test_public_corpus_preparation.py"
+      - "training/nextai/prepare_native_sft.py"
+      - "training/nextai/prepare_public_corpora.py"
+      - "training/nextai/prepare_large_scale_corpus.py"
+      - "training/nextai/schema_validation.py"
+      - "schemas/next-ai-training-record.v1.schema.json"
       - "training/nextai/reference-corpus/CURATED_CAD_BIM_DRAWINGS.v1.json"
       - "docs/next-ai/catalogs/FOUR_APPLICATION_COMMAND_INVENTORY.v1.json"
       - "docs/next-ai/COMMAND_INVENTORY_AND_DRAWING_CORPUS.md"
@@ -64,8 +71,14 @@ jobs:
             adapters/bimcraft/mcp_client.py \
             adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py \
             adapters/nextcad-ai/NextAI/next_ai/tool_registry.py \
-            scripts/download_nextai_reference_samples.py
-      - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
+            scripts/download_nextai_reference_samples.py \\
+            training/nextai/prepare_native_sft.py \\
+            training/nextai/prepare_public_corpora.py \\
+            training/nextai/prepare_large_scale_corpus.py \\
+            training/nextai/schema_validation.py \\
+            tests/next-ai/test_prepare_native_sft.py \\
+            tests/next-ai/test_public_corpus_preparation.py
+      - name: Test four-host native operator and training contracts
         run: |
           python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_native_operator_action_coverage.py -v
@@ -73,4 +86,6 @@ jobs:
           python -m unittest discover -s tests/next-ai -p test_freecad_workspace_observer_retry.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
           python -m unittest discover -s tests/next-ai -p test_reference_corpus_manifest.py -v
+          python -m unittest discover -s tests/next-ai -p test_prepare_native_sft.py -v
+          python -m unittest discover -s tests/next-ai -p test_public_corpus_preparation.py -v
           python -m unittest discover -s tests/universal-host -p test_dotnet_host_workspace_contract.py -v

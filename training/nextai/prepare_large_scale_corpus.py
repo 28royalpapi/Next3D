@@ -20,6 +20,12 @@ NATIVE_TRACE_INPUTS = (
     ("nextbim_native_train", "--nextbim-native-train", "nextbim", "train"),
     ("nextbim_native_validation", "--nextbim-native-validation", "nextbim", "validation"),
     ("nextbim_native_test", "--nextbim-native-test", "nextbim", "test"),
+    ("autocad_native_train", "--autocad-native-train", "autocad", "train"),
+    ("autocad_native_validation", "--autocad-native-validation", "autocad", "validation"),
+    ("autocad_native_test", "--autocad-native-test", "autocad", "test"),
+    ("revit_native_train", "--revit-native-train", "revit", "train"),
+    ("revit_native_validation", "--revit-native-validation", "revit", "validation"),
+    ("revit_native_test", "--revit-native-test", "revit", "test"),
 )
 
 NATIVE_COLLECTION_MANIFEST_SPECS = {
@@ -430,6 +436,12 @@ def main() -> int:
     parser.add_argument("--nextbim-native-validation", type=Path)
     parser.add_argument("--nextbim-native-test", type=Path)
     parser.add_argument("--nextbim-native-manifest", type=Path, help="Verify and ingest all Next BIM SFT splits from a collector manifest.")
+    parser.add_argument("--autocad-native-train", type=Path)
+    parser.add_argument("--autocad-native-validation", type=Path)
+    parser.add_argument("--autocad-native-test", type=Path)
+    parser.add_argument("--revit-native-train", type=Path)
+    parser.add_argument("--revit-native-validation", type=Path)
+    parser.add_argument("--revit-native-test", type=Path)
     parser.add_argument(
         "--require-native-manifests", action="store_true",
         help="Require both pinned native collector manifests and verify every artifact before corpus construction.",
@@ -437,6 +449,10 @@ def main() -> int:
     parser.add_argument(
         "--require-native-traces", action="store_true",
         help="Require non-empty validated NextCAD and Next BIM native traces in all train/validation/test splits.",
+    )
+    parser.add_argument(
+        "--require-four-host-native-traces", action="store_true",
+        help="Require non-empty validated AutoCAD, Revit, NextCAD and Next BIM traces in train, validation and test.",
     )
     parser.add_argument(
         "--nextcad-runtime-report", type=Path,
@@ -475,6 +491,12 @@ def main() -> int:
         "nextbim_native_train": args.nextbim_native_train,
         "nextbim_native_validation": args.nextbim_native_validation,
         "nextbim_native_test": args.nextbim_native_test,
+        "autocad_native_train": args.autocad_native_train,
+        "autocad_native_validation": args.autocad_native_validation,
+        "autocad_native_test": args.autocad_native_test,
+        "revit_native_train": args.revit_native_train,
+        "revit_native_validation": args.revit_native_validation,
+        "revit_native_test": args.revit_native_test,
     }
     native_collection_manifests: dict[str, dict[str, Any]] = {}
     for application, manifest_arg in (("nextcad", args.nextcad_native_manifest), ("nextbim", args.nextbim_native_manifest)):
@@ -492,6 +514,21 @@ def main() -> int:
         native_inputs,
         require_all=args.require_native_traces or args.require_native_manifests,
     )
+    if args.require_four_host_native_traces:
+        required_four_host_keys = {
+            f"{application}_native_{split}"
+            for application in ("autocad", "revit", "nextcad", "nextbim")
+            for split in ("train", "validation", "test")
+        }
+        missing_four_host = sorted(
+            key for key in required_four_host_keys
+            if native_trace_summary.get(key, {}).get("status") != "present"
+        )
+        if missing_four_host:
+            raise ValueError(
+                "--require-four-host-native-traces needs non-empty native traces for every "
+                "application and train/validation/test split. Missing: " + ", ".join(missing_four_host)
+            )
 
     out = args.output_dir.resolve()
     out.mkdir(parents=True, exist_ok=True)

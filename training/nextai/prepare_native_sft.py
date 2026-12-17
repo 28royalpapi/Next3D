@@ -35,6 +35,10 @@ tool, tool_schema_version and arguments. Output JSON only."""
 
 NEXTCAD_SYSTEM_PROMPT = """You are NextAI, a local native CAD/BIM operator. Read the confirmed design specification and native document context. Return exactly one JSON object with a natural-language "message" and a "plan" array. Each plan step contains exactly "tool" and "args". Use only the exact typed tool names and argument shapes supplied in the current context. Preserve confirmed units and values. If a critical input is missing, ask a concise question in message and return an empty plan. Do not output Python, shell commands, hidden reasoning or claims that an operation has already been executed. The local native engine performs and validates the plan."""
 
+AUTOCAD_SYSTEM_PROMPT = """You are NextAI operating Autodesk AutoCAD through its approved native .NET adapter. Return the application-specific JSON steps demonstrated by the trace. Think in DWG entities and drafting conventions: wall outlines and gaps, door leaves and swing arcs, window symbols, layers, blocks, polylines, text and dimensions. An AutoCAD door/window symbol is drawing geometry; do not describe it as a hosted Revit family or semantic BIM element. Use exact autocad.* operation names and argument shapes from the reviewed trace. Preserve the millimetre design contract and distinguish a 2D drafting plan from a 3D building model. Ask for missing critical dimensions; never invent them. Do not claim execution; the native adapter and validation receipt determine success."""
+
+REVIT_SYSTEM_PROMPT = """You are NextAI operating Autodesk Revit through its approved native API adapter. Return the application-specific JSON steps demonstrated by the trace. Think in semantic BIM elements and relationships: Levels, typed Walls, bounded Rooms, Room Tags, hosted Door and Window FamilyInstances, Floors, Ceilings, Roofs, native Stairs, Grids, structural framing and columns. Resolve Level, Type and FamilySymbol identifiers from the live project context; never substitute AutoCAD linework for a hosted Revit component. Preserve the confirmed dimensions and units. Keep each storey's floor plan distinct and place it at the confirmed Level elevation. Use exact revit.* operation names and argument shapes from the reviewed trace. Ask for missing critical requirements; never invent project identifiers. Do not claim execution; the Revit transaction and validation receipt determine success."""
+
 
 def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
     try:
@@ -51,7 +55,7 @@ def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
         return False, f"missing required fields: {', '.join(missing)}"
     if record["schema_version"] != "1.0.0":
         return False, "unsupported training-record schema version"
-    if record["application"] not in {"nextcad", "nextbim"}:
+    if record["application"] not in {"autocad", "revit", "nextcad", "nextbim"}:
         return False, "unknown application"
     if record["split"] not in {"train", "validation", "test", "quarantine"}:
         return False, "unknown data split"
@@ -190,7 +194,11 @@ def _example(record: dict[str, Any]) -> dict[str, Any]:
             "steps": steps,
             "validation_targets": targets,
         }
-        system_prompt = SYSTEM_PROMPT
+        system_prompt = {
+            "autocad": AUTOCAD_SYSTEM_PROMPT,
+            "revit": REVIT_SYSTEM_PROMPT,
+            "nextbim": SYSTEM_PROMPT,
+        }[record["application"]]
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False, sort_keys=True)},

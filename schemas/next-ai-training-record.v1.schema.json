@@ -30,6 +30,8 @@
     },
     "application": {
       "enum": [
+        "autocad",
+        "revit",
         "nextcad",
         "nextbim"
       ]
@@ -555,6 +557,10 @@
       "properties": {
         "format": {
           "enum": [
+            "DWG",
+            "DWT",
+            "RVT",
+            "RFA",
             "FCStd",
             "BIMC",
             "BIMT",

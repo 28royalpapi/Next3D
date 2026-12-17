@@ -192,7 +192,13 @@ Then pass the prepared folders to the main corpus builder using `--swiss-dwellin
 
 The [GNI-BIM dataset](https://github.com/ZijianWang-ZW/GNI-BIM-Dataset) includes 224 IFC models, but its authors explicitly disclaim correctness and completeness. It is used for IFC structure, relationships and property vocabulary, not as engineering truth. A separate 73,303-model IFC4 dataset is also documented in the source register as a later broad-coverage option; its generated residential scope should not be confused with diverse real project design examples.
 
-Validated native project traces from both applications can be added without mixing them into the wrong application or held-out split. First run `prepare_native_sft.py` over approved native records to produce separate `train.jsonl`, `validation.jsonl` and `test.jsonl`. Then pass the six corresponding paths:
+Validated native project traces are host-specific and must never be pooled under a generic CAD label. The record contract accepts AutoCAD DWG/DWT, Revit RVT/RFA, NextCAD FCStd and Next BIM BIMC/BIMT/IFC. Run `prepare_native_sft.py` only on actual host-execution records carrying reviewed source rights, privacy clearance, typed native operations, a validated after-state, recompute and save/close/reopen evidence. Failed or unverified operations do not become positive training targets.
+
+AutoCAD training explicitly teaches DWG entity drafting (wall outlines and gaps, door leaves and swing arcs, window symbols, layers, blocks, polylines, text and dimensions); it does not pretend these are hosted BIM families. Revit training explicitly teaches semantic BIM elements (Levels, typed Walls, bounded Rooms, Room Tags, hosted door/window FamilyInstances, Floors, Ceilings, Roofs, native Stairs and structural elements). The system prompts keep those application models distinct while training on exact native operation traces.
+
+The existing NextCAD and Next BIM collection manifests continue to verify their pinned collection artefacts. AutoCAD and Revit traces enter through separate reviewed JSONL files for each split; their desktop-host collectors still need to be implemented and run before positive Autodesk traces exist. Add `--require-four-host-native-traces` to `prepare_large_scale_corpus.py` when all four hosts must have non-empty train, validation and held-out test traces. This gate requires all twelve inputs. The current 18 drawing-reference manifest is not a native execution trace and cannot satisfy the gate.
+
+The NextCAD and Next BIM split flags remain:
 
     --nextcad-native-train /workspace/nextcad-sft/train.jsonl
     --nextcad-native-validation /workspace/nextcad-sft/validation.jsonl
@@ -200,6 +206,15 @@ Validated native project traces from both applications can be added without mixi
     --nextbim-native-train /workspace/nextbim-sft/train.jsonl
     --nextbim-native-validation /workspace/nextbim-sft/validation.jsonl
     --nextbim-native-test /workspace/nextbim-sft/test.jsonl
+
+AutoCAD and Revit use the same separated pattern:
+
+    --autocad-native-train /workspace/autocad-sft/train.jsonl
+    --autocad-native-validation /workspace/autocad-sft/validation.jsonl
+    --autocad-native-test /workspace/autocad-sft/test.jsonl
+    --revit-native-train /workspace/revit-sft/train.jsonl
+    --revit-native-validation /workspace/revit-sft/validation.jsonl
+    --revit-native-test /workspace/revit-sft/test.jsonl
 
 Each record retains the producing application, source licence, privacy status and source-group hash. The corpus builder rejects a native record assigned to the wrong application or split. The older `--nextcad-native` and `--nextbim-native` flags remain train-only compatibility aliases.
 
