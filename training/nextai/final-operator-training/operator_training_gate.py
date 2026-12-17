@@ -24,11 +24,23 @@ REQUIRED_RECEIPT_FIELDS = {
     "save_reopen_receipts_by_host": "native save/close/reopen receipt",
 }
 
-MINIMUM_HOST_WEIGHTS = {
-    "autocad": 0.30,
-    "revit": 0.30,
+TARGET_HOST_WEIGHTS = {
+    "autocad": 0.40,
+    "revit": 0.40,
     "freecad": 0.10,
     "bimcraft": 0.10,
+}
+MINIMUM_RECEIPTS_BY_HOST = {
+    "autocad": 500,
+    "revit": 500,
+    "freecad": 250,
+    "bimcraft": 250,
+}
+MINIMUM_SAVE_REOPEN_RECEIPTS_BY_HOST = {
+    "autocad": 100,
+    "revit": 100,
+    "freecad": 50,
+    "bimcraft": 50,
 }
 
 GATE_ID = "nextai-four-host-operator-training-admission-v2"
@@ -167,9 +179,26 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
         for host in EXPECTED_HOST_VERSIONS:
             receipts = _receipt_list(manifest, field, host)
             evidence_counts[field][host] = len(receipts)
-            if not receipts:
-                errors.append(f"{host} needs at least one {label} receipt")
+            minimum = (
+                MINIMUM_SAVE_REOPEN_RECEIPTS_BY_HOST[host]
+                if field == "save_reopen_receipts_by_host"
+                else MINIMUM_RECEIPTS_BY_HOST[host]
+            )
+            if len(receipts) < minimum:
+                errors.append(
+                    f"{host} needs at least {minimum} {label} receipts; found {len(receipts)}"
+                )
                 continue
+            record_ids = [
+                str(item.get("record_id", "")).strip()
+                for item in receipts
+                if isinstance(item, Mapping)
+            ]
+            if len(set(record_ids)) < minimum:
+                errors.append(
+                    f"{host} needs at least {minimum} distinct training records for {label}; "
+                    f"found {len(set(record_ids))}"
+                )
             for index, receipt in enumerate(receipts):
                 for error in _validate_receipt(
                     receipt,
@@ -183,16 +212,17 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
     if not isinstance(weights, Mapping):
         weights = {}
     normalized_weights: dict[str, float] = {}
-    for host, minimum in MINIMUM_HOST_WEIGHTS.items():
+    for host, target in TARGET_HOST_WEIGHTS.items():
         try:
             weight = float(weights.get(host, 0.0))
         except (TypeError, ValueError):
             weight = 0.0
-        if weight < minimum:
-            errors.append(f"{host} training weight must be at least {minimum:.2f}")
+        if abs(weight - target) > 1e-6:
+            errors.append(f"{host} training weight must equal {target:.2f}")
         normalized_weights[host] = weight
     if abs(sum(normalized_weights.values()) - 1.0) > 1e-6:
         errors.append("host_training_weights must sum to exactly 1.0")
+
 
     integrity = manifest.get("split_integrity")
     if not isinstance(integrity, Mapping):
