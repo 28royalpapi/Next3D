@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 
 namespace NextAI.DotNetWorkspace;
 
@@ -18,10 +19,25 @@ public static class NativeOperatorTraceRecorder
 {
     private const string EnableVariable = "NEXTAI_ENABLE_NATIVE_TRACE_CAPTURE";
     private const string RootFolder = "operator-traces";
+    private static int _nextApprovedOperationArmed;
 
-    public static bool IsCaptureEnabled =>
+    private static bool EnvironmentCaptureEnabled =>
         string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "1", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "true", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsCaptureEnabled =>
+        EnvironmentCaptureEnabled || Volatile.Read(ref _nextApprovedOperationArmed) == 1;
+
+    /// <summary>
+    /// Arms exactly one upcoming native execution from an explicit in-application
+    /// user consent control. The arm is consumed by the next successful/failed
+    /// native recorder invocation and is never stored across application restarts.
+    /// </summary>
+    public static void ArmForNextApprovedExecution() =>
+        Interlocked.Exchange(ref _nextApprovedOperationArmed, 1);
+
+    private static bool ConsumeCapturePermission() =>
+        EnvironmentCaptureEnabled || Interlocked.Exchange(ref _nextApprovedOperationArmed, 0) == 1;
 
     public static string PendingRoot
     {
@@ -45,7 +61,7 @@ public static class NativeOperatorTraceRecorder
         object nativeExecutionReceipt,
         string afterWorkspaceJson)
     {
-        if (!IsCaptureEnabled) return null;
+        if (!ConsumeCapturePermission()) return null;
 
         try
         {
@@ -332,7 +348,10 @@ public static class NativeOperatorTraceRecorder
         string savedNativeFilePath,
         string reopenedWorkspaceJson)
     {
-        if (!IsCaptureEnabled || string.IsNullOrWhiteSpace(savedNativeFilePath) ||
+        // A matching trace directory can only exist after the same episode was
+        // explicitly opted into. Save/close/reopen is the continuation of that
+        // user-approved evidence episode; it does not need a second consent.
+        if (string.IsNullOrWhiteSpace(savedNativeFilePath) ||
             string.IsNullOrWhiteSpace(reopenedWorkspaceJson))
             return false;
         try
