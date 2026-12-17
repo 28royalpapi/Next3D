@@ -16,7 +16,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "nextai-cad-bim-operator-500-v1"
+VERSION = "nextai-cad-bim-operator-500-v2"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SIZE = (1200, 820)
 INK = (24, 39, 58)
@@ -227,6 +227,95 @@ def draw_mep(seed: int, discipline: str):
     return image
 
 
+
+def draw_staircase(seed: int):
+    image, draw = _base("Dog-leg stair coordination study", "SYNTHETIC TECHNICAL STUDY • verify rise, going, headroom and local code")
+    p = _panel(draw, (55, 140, 585, 700), "PLAN — TWO FLIGHTS + HALF-TURN LANDING")
+    a,b,c,d = p
+    midx = (a+c)//2
+    draw.rectangle((a+35,b+45,midx-12,d-45), outline=INK, width=4)
+    draw.rectangle((midx+12,b+45,c-35,d-45), outline=INK, width=4)
+    for k in range(11):
+        yy=b+65+k*31
+        draw.line((a+48,yy,midx-24,yy),fill=BLUE,width=2)
+        draw.line((midx+24,yy,c-48,yy),fill=PURPLE,width=2)
+    draw.rectangle((midx-12,b+45,midx+12,d-45),fill=(235,240,246),outline=INK,width=2)
+    _text(draw,(midx,b+18),"LANDING",12,ORANGE,anchor="mm")
+    _text(draw,(a+90,d-28),"UP ↑",16,BLUE)
+    _text(draw,(midx+70,b+58),"↑ UP",16,PURPLE)
+    _text(draw,(a+10,d+6),"Stairwell opening must align through upper slab.",12,RED)
+    p2 = _panel(draw, (615, 140, 1145, 700), "SECTION — FLOOR-TO-FLOOR COORDINATION")
+    a,b,c,d=p2
+    base=d-75
+    draw.line((a+25,base,c-25,base),fill=INK,width=5)
+    draw.line((a+25,base-260,c-25,base-260),fill=INK,width=5)
+    draw.rectangle((a+25,base-275,c-25,base-260),outline=INK,width=2)
+    points=[]
+    for k in range(11):
+        points.extend([(a+65+k*27,base-k*22),(a+92+k*27,base-k*22)])
+    draw.line(points,fill=BLUE,width=5)
+    _text(draw,(a+20,base-305),"FIRST FLOOR / SLAB OPENING",12,RED)
+    _text(draw,(a+20,base+18),"GROUND FLOOR",12,INK)
+    _text(draw,(a+20,b+18),"Confirm total rise, riser count, going, width and headroom.",12,MUTED)
+    return image
+
+
+def draw_opening_schedule(seed: int):
+    image, draw = _base("Hosted door and window schedule", "SYNTHETIC TECHNICAL STUDY • every opening must be hosted by the correct native wall")
+    p=_panel(draw,(55,140,720,730),"PLAN — WALL HOSTS / ROOM REFERENCES")
+    a,b,c,d=p
+    draw.rectangle((a+35,b+30,c-35,d-30),outline=INK,width=7)
+    draw.line((a+35,b+245,c-35,b+245),fill=INK,width=5)
+    draw.line((a+300,b+30,a+300,d-30),fill=INK,width=5)
+    draw.line((a+35,b+425,c-35,b+425),fill=INK,width=5)
+    for x,y,label in [(a+115,b+100,"LIVING"),(a+400,b+100,"KITCHEN"),(a+115,b+300,"BEDROOM"),(a+400,b+500,"BATH")]:
+        _text(draw,(x,y),label,16,INK)
+    draw.line((a+110,b+30,a+190,b+30),fill=BLUE,width=9)
+    draw.line((a+400,b+245,a+490,b+245),fill=BLUE,width=9)
+    draw.line((a+300,b+300,a+300,b+385),fill=ORANGE,width=9)
+    draw.arc((a+300,b+300,a+390,b+390),180,270,fill=ORANGE,width=3)
+    _text(draw,(a+45,d-16),"Blue = window host • Orange = door host",12,MUTED)
+    p2=_panel(draw,(745,140,1145,730),"OPENING REGISTER")
+    a,b,c,d=p2
+    rows=[("ID","TYPE","SIZE mm"),("D-01","Door","900 × 2100"),("W-01","Window","1500 × 1200"),("D-02","Door","800 × 2100"),("W-02","Window","1200 × 1200")]
+    for ri,row in enumerate(rows):
+        yy=b+ri*58
+        draw.line((a+5,yy+38,c-5,yy+38),fill=GRID,width=1)
+        _text(draw,(a+8,yy),row[0],12,INK)
+        _text(draw,(a+100,yy),row[1],12,INK)
+        _text(draw,(a+195,yy),row[2],11,INK)
+    _text(draw,(a+8,b+320),"Also record: host wall, room ID,",12,MUTED)
+    _text(draw,(a+8,b+345),"offset, sill height and native preset.",12,MUTED)
+    _text(draw,(a+8,b+395),"Recheck host links after save/reopen.",12,RED)
+    return image
+
+
+def draw_roof_study(seed: int):
+    image, draw = _base("Roof forms and whole-building elevation", "SYNTHETIC TECHNICAL STUDY • roof belongs to the top storey and appears in all elevations")
+    panels=[(55,140,405,430,"GABLE"),(425,140,775,430,"HIP"),(795,140,1145,430,"FLAT")]
+    for idx,(x0,y0,x1,y1,label) in enumerate(panels):
+        p=_panel(draw,(x0,y0,x1,y1),label)
+        a,b,c,d=p
+        if idx==2:
+            draw.line((a+30,b+80,c-30,b+80),fill=RED,width=5)
+        else:
+            draw.line((a+30,d-45,(a+c)//2,b+35,c-30,d-45),fill=RED,width=5)
+            if idx==1:
+                draw.line((a+30,d-45,(a+c)//2,b+90),fill=ORANGE,width=3)
+        _text(draw,((x0+x1)//2,y1-25),["Pitch + ridge","Hip + ridge + hips","Drainage falls"][idx],11,MUTED,anchor="mm")
+    p=_panel(draw,(55,455,1145,735),"COMBINED BUILDING FRONT ELEVATION — GROUND + FIRST + ROOF")
+    a,b,c,d=p
+    base=d-35
+    mid=b+(d-b)*0.57
+    draw.rectangle((a+80,mid,c-80,base),outline=INK,width=4)
+    draw.rectangle((a+150,b+55,c-150,mid),outline=INK,width=4)
+    draw.line((a+125,b+55,(a+c)//2,b+8,c-125,b+55),fill=RED,width=5)
+    for xx in (a+145,a+300,c-330,c-175):
+        draw.rectangle((xx,mid+35,xx+55,mid+105),outline=BLUE,width=3)
+        draw.rectangle((xx,b+85,xx+55,b+145),outline=BLUE,width=3)
+    _text(draw,(a+8,b+8),"One coordinated multi-storey source model.",12,PURPLE)
+    return image
+
 def draw_host_ui(seed: int, host: str):
     image, draw = _base(
         f"{host} operator interface map",
@@ -308,6 +397,50 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         save("plans", draw_architecture(seed, kind="two_storey"))
         if topic not in {"apartment_program", "storey_count_followup"}:
             save("elevations", draw_elevations(seed))
+
+    elif topic == "staircase_coordination":
+        user = f"The building has a ground floor and first floor. Include a dog-leg staircase and coordinate the upper slab opening. Variation {index+1}."
+        question = "What is the confirmed floor-to-floor height, and do you have a required stair width or local stair standard?"
+        answer = _json_target("I will coordinate two flights, the half-turn landing, stairwell boundary and upper-slab opening as one vertical circulation system. I will not invent riser count, going, headroom or code compliance before the design basis is confirmed.", {"storeys": 2, "vertical_circulation": {"stairs": True, "stair_type": "dog_leg", "landing": "half_turn", "slab_opening_required": True}, "required_clarification": question})
+        domain = "cad_staircase_and_vertical_circulation"
+    elif topic == "opening_schedule_detail":
+        user = f"The architectural plan is approved. Add doors and windows as native hosted openings and show a schedule. Variation {index+1}."
+        question = "Please confirm the number of doors and windows on this floor. I will then confirm their types, widths, heights and window sill heights."
+        answer = _json_target("I will create a coordinated opening register with stable IDs, room references, host walls, offsets, dimensions and native types. Loose symbols are not sufficient; every opening must be hosted by its actual wall.", {"required_clarification": question, "opening_schedule_required": True, "native_wall_host_required": True})
+        domain = "cad_hosted_opening_schedule_reasoning"
+    elif topic == "roof_form_coordination":
+        user = f"The ground and upper floors are coordinated. Generate the roof and all four whole-building elevations. Variation {index+1}."
+        question = "Which roof form do you want—flat, gable, hip, shed or mansard—and what pitch or drainage direction should be used?"
+        answer = _json_target("The roof belongs above the top storey. Front, rear, left and right elevations must each show every storey and the roof; isolated floor elevations are not a substitute.", {"storeys": 2, "roof_required": True, "combined_elevations_required": ["front", "rear", "left", "right"], "required_clarification": question})
+        domain = "cad_roof_and_whole_building_elevation_reasoning"
+    elif topic == "cad_native_operations":
+        user = f"I want NextAI to operate the active {host} application, not just describe what to draw. Inspect the model, choose the correct native tool and create the approved wall/door/window workflow. Variation {index+1}."
+        question = {
+            "autocad": "Which AutoCAD release is active, and should I use the DWG database with a .NET API transaction?",
+            "revit": "Which Revit release and project template are active, and which native wall and door/window types are loaded?",
+            "freecad": "Which FreeCAD release and workbenches are active, and may I inspect the document and native capability registry before proposing writes?",
+            "bimcraft": "May I inspect the active BIMCraft version, model and live command catalogue before selecting an exact native command?",
+        }[host]
+        answer = _json_target({
+            "autocad": "I will inspect the active DWG database, layers, coordinate system and existing entities, then use a supported AutoCAD .NET transaction. Drafting polylines are not semantic BIM rooms.",
+            "revit": "I will inspect the active Document, levels, grids and loaded family types, then write only through a valid Revit API transaction in the supported application context.",
+            "freecad": "I will inspect the active App document and live workbench capabilities, then use native Arch, Draft, Part or TechDraw objects through reviewed typed tools.",
+            "bimcraft": "I will query the running application's live command catalogue and model state. I will not invent command IDs or assume unsupported capabilities.",
+        }[host], {"required_clarification": question, "native_inspection_required": True, "approval_before_writes": True})
+        domain = "cad_native_interface_and_api_operation"
+
+    elif topic == "staircase_coordination":
+        save("stair_plan_section", draw_staircase(seed))
+        save("building_plans", draw_architecture(seed, kind="two_storey"))
+    elif topic == "opening_schedule_detail":
+        save("opening_register", draw_opening_schedule(seed))
+        save("building_plans", draw_architecture(seed, kind="two_storey"))
+    elif topic == "roof_form_coordination":
+        save("roof_forms_elevations", draw_roof_study(seed))
+        save("building_elevations", draw_elevations(seed))
+    elif topic == "cad_native_operations":
+        save("host_interface", draw_host_ui(seed, host))
+        save("building_plans", draw_architecture(seed, kind="two_storey"))
     elif topic == "mep_intake":
         for discipline in ("electrical", "mechanical", "plumbing"):
             save(discipline, draw_mep(seed + len(paths), discipline))
@@ -689,6 +822,7 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
     topics = [
         "bungalow_gate", "storey_count_followup", "site_boundary", "custom_grid", "room_overlap",
         "apartment_program", "door_window", "multistorey", "roof_elevations",
+        "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations",
         "mep_intake", "mep_coordination", "host_interface", "recovery",
         "office_custom", "complete_bungalow", "complete_multistorey",
     ]
