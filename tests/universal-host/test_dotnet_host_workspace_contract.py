@@ -359,6 +359,39 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("ModelContentHash(reopenedRoot)", recorder)
         self.assertIn("TryRecordSaveReopen(host, recordId, savedNativeFilePath, reopenedWorkspaceJson)", recorder)
 
+    def test_shared_l3_verifier_requires_a_host_close_marker_and_all_four_hosts(self):
+        recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
+        self.assertIn("RecordNativeDocumentClosed(", recorder)
+        self.assertIn("nextai-native-document-close-marker.v1", recorder)
+        self.assertIn("native_file_path_sha256", recorder)
+        self.assertIn("HasMatchingNativeCloseMarker(host, expectedHostVersion, expectedProjectHash, savedNativeFilePath)", recorder)
+        self.assertIn('host is not ("autocad" or "revit" or "freecad" or "bimcraft")', recorder)
+        self.assertIn("ModelContentHash(reopenedRoot)", recorder)
+        self.assertIn("TryRecordPendingSaveReopen(string hostId, string reopenedWorkspaceJson)", recorder)
+
+    def test_desktop_polls_l3_markers_for_all_four_connected_hosts(self):
+        source = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn("await PollPendingNativeSaveReopenReceiptsAsync()", source)
+        self.assertIn("foreach (string hostId in HostDetectionOrder)", source)
+        self.assertIn("TryRecordPendingSaveReopen(hostId, workspace)", source)
+        self.assertIn("ReadWorkspaceJsonAsync(hostId, version)", source)
+
+    def test_freecad_native_document_close_emits_shared_lifecycle_marker(self):
+        source = (ROOT / "adapters/freecad/NextAIWorkbench/workspace_observer.py").read_text(encoding="utf-8")
+        self.assertIn("def slotDeletedDocument(self, document)", source)
+        self.assertIn("_record_native_close_marker(", source)
+        self.assertIn('"FreeCAD.slotDeletedDocument"', source)
+        self.assertIn('Path(local) / "NextAI" / "operator-traces" / "lifecycle" / "closed"', source)
+
+    def test_bimcraft_emits_close_marker_only_from_explicit_live_null_document(self):
+        source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
+        self.assertIn("explicit_null_document = False", source)
+        self.assertIn('if explicit_null_document and isinstance(previous, dict):', source)
+        self.assertIn('"BIMCraft.desktop_context.active_document_null"', source)
+        self.assertIn("def _record_native_close_marker(", source)
+        self.assertIn("self._last_observed_document = None", source)
+        self.assertNotIn("self._record_native_close_marker(\n                        \"bimcraft\",\n                        previous", source.split("def close(self)", 1)[-1])
+
     def test_revit_document_opened_lifecycle_records_native_save_reopen_evidence(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
         recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
