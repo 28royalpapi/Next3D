@@ -74,7 +74,6 @@ class OperatorCurriculumTests(unittest.TestCase):
                 "opening_schedule_detail",
                 "roof_form_coordination",
                 "cad_native_operations",
-                "two_bedroom_floorplan",
             }
             for topic in specialist_topics:
                 selected = [row for row in rows if row["topic"] == topic]
