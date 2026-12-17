@@ -77,6 +77,13 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
 
         single = by_name["queue_architectural_floor_plan"]["parameters"]["properties"]["floor_plan"]["properties"]
         multi = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]["levels"]["items"]["properties"]["floor_plan"]["properties"]
+        building_spec_schema = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]
+        self.assertIn("roof", building_spec_schema)
+        roof_schema = building_spec_schema["roof"]
+        self.assertEqual(
+            roof_schema["properties"]["type"]["enum"],
+            ["flat", "gable", "hip", "shed", "mansard"],
+        )
         for properties in (single, multi):
             self.assertIn("openings", properties)
             opening_schema = properties["openings"]
@@ -97,6 +104,16 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn('Arch.makeWindowPreset("Fixed"', builder)
         self.assertIn("native_opening.Hosts = [host]", builder)
         self.assertIn('"opening_objects": list(item.get("opening_objects", []))', builder)
+        for token in (
+            "def _create_native_roof(",
+            'roof_type not in {"flat", "gable", "hip", "shed", "mansard"}',
+            "Part.makeLoft([base, top], True, True)",
+            '"roof_objects": roof_objects',
+        ):
+            self.assertIn(token, builder)
+        macro = (ROOT / "scripts/accept_nextai_freecad_multistorey.FCMacro").read_text(encoding="utf-8")
+        self.assertIn('"type": "hip"', macro)
+        self.assertIn('report["checks"]["save_close_reopen_roof"] = "PASS"', macro)
 
     def test_shared_designer_collects_and_preserves_approved_opening_schedules(self):
         shared = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
