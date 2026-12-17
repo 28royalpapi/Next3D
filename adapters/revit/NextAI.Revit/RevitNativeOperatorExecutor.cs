@@ -47,7 +47,7 @@ internal static class RevitNativeOperatorExecutor
         int approvedSequence = root.GetProperty("workspace_sequence").GetInt32();
         int currentSequence = latest.GetProperty("sequence").GetInt32();
         string expectedRevision = root.TryGetProperty("model_revision_hash", out JsonElement rev) ? rev.GetString() ?? "" : "";
-        string latestRevision = latest.TryGetProperty("revision_hash", out JsonElement currentRevision)
+        string latestRevision = latest.TryGetProperty("model_revision_hash", out JsonElement currentRevision)
             ? currentRevision.GetString() ?? "" : "";
         if (approvedSequence != currentSequence || string.IsNullOrWhiteSpace(expectedRevision) ||
             !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
@@ -179,7 +179,7 @@ internal static class RevitNativeOperatorExecutor
                 transaction.RollBack();
             throw;
         }
-        try { RevitWorkspaceObserver.PublishAsync(uiapp, expectedVersion, force: true).GetAwaiter().GetResult(); } catch { }
+        try { RevitWorkspaceObserver.PublishCurrentNow(uiapp, expectedVersion); } catch { }
         return new Dictionary<string, object>
         {
             ["status"] = "executed",

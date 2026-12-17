@@ -50,17 +50,11 @@ internal static class NativeOperatorExecutor
         if (approvedSequence != currentSequence || string.IsNullOrWhiteSpace(approvedRevision) ||
             !string.Equals(approvedRevision, currentRevision, StringComparison.Ordinal))
             throw new InvalidOperationException("The DWG changed after approval. NextAI refreshed the drawing; review a new plan before editing.");
-
-        string expectedRevision = root.TryGetProperty("model_revision_hash", out JsonElement revisionNode) ? revisionNode.GetString() ?? "" : "";
-        string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version()).GetAwaiter().GetResult();
-        if (string.IsNullOrWhiteSpace(latestWorkspaceJson))
-            throw new InvalidOperationException("NextAI cannot verify the latest AutoCAD workspace revision. No operation was executed.");
-        using JsonDocument latestWorkspace = JsonDocument.Parse(latestWorkspaceJson);
-        string latestRevision = latestWorkspace.RootElement.TryGetProperty("model_revision_hash", out JsonElement currentRevision)
-            ? currentRevision.GetString() ?? ""
-            : "";
-        if (string.IsNullOrWhiteSpace(expectedRevision) || !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
-            throw new InvalidOperationException("The DWG changed after the operation was prepared. NextAI must inspect the drawing again before editing.");
+        string approvedModelRevision = root.GetProperty("model_revision_hash").GetString() ?? "";
+        string currentModelRevision = latest.GetProperty("model_revision_hash").GetString() ?? "";
+        if (string.IsNullOrWhiteSpace(approvedModelRevision) ||
+            !string.Equals(approvedModelRevision, currentModelRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The AutoCAD model geometry changed after approval. Review a fresh operation plan before editing.");
 
         JsonElement actions = root.GetProperty("actions");
         if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
@@ -169,7 +163,7 @@ internal static class NativeOperatorExecutor
         }
 
         // Re-observe the committed DWG so later turns see the changed native handles and geometry.
-        try { AutoCADWorkspaceObserver.PublishAsync(force: true).GetAwaiter().GetResult(); } catch { }
+        try { AutoCADWorkspaceObserver.PublishCurrentNow(document); } catch { }
         return new Dictionary<string, object>
         {
             ["status"] = "executed",
@@ -181,7 +175,7 @@ internal static class NativeOperatorExecutor
             ["modified_or_erased_handles"] = changedHandles,
             ["transaction"] = "committed",
             ["save_reopen"] = "not_performed",
-            ["model_revision_hash_before_execution"] = expectedRevision
+            ["model_revision_hash_before_execution"] = approvedModelRevision
         };
     }
 
