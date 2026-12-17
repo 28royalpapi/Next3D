@@ -100,6 +100,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('OperatorPlanApproved', source)
         self.assertIn('ValidateAndWrapOperatorPlan', source)
         self.assertIn('autocad.move_entity', source)
+        self.assertIn('autocad.create_box_solid', source)
         self.assertIn('revit.place_door', source)
         self.assertIn('observation_is_live', source)
 
@@ -112,6 +113,8 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("LockDocument()", executor)
         self.assertIn("revision_hash", executor)
         self.assertIn("autocad.erase_entity", executor)
+        self.assertIn('case "autocad.create_box_solid"', executor)
+        self.assertIn("solid.CreateBox(lengthX, lengthY, height)", executor)
 
     def test_revit_publishes_native_levels_wall_types_and_loaded_family_symbols(self):
         observer = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
