@@ -28,7 +28,7 @@ public sealed class NextAIApplication : IExternalApplication
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
     private static string _hostVersion = "unknown";
-    private static readonly Dictionary<int, string> ClosingProjectPathsByDocumentId = new();
+    private static readonly Dictionary<int, (string Path, string PersistentId)> ClosingProjectPathsByDocumentId = new();
     private static readonly HashSet<string> ClosedProjectPaths = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> PendingOpenedProjectPaths = new(StringComparer.OrdinalIgnoreCase);
 
@@ -92,9 +92,13 @@ public sealed class NextAIApplication : IExternalApplication
     {
         try
         {
-            string path = args.Document?.PathName ?? "";
+            Document? document = args.Document;
+            string path = document?.PathName ?? "";
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-                ClosingProjectPathsByDocumentId[args.DocumentId] = Path.GetFullPath(path);
+            {
+                string persistentId = document?.ProjectInformation?.UniqueId ?? document?.Title ?? "";
+                ClosingProjectPathsByDocumentId[args.DocumentId] = (Path.GetFullPath(path), persistentId);
+            }
         }
         catch
         {
@@ -107,9 +111,16 @@ public sealed class NextAIApplication : IExternalApplication
         try
         {
             if (args.Status != RevitAPIEventStatus.Succeeded) return;
-            if (ClosingProjectPathsByDocumentId.Remove(args.DocumentId, out string? path) &&
-                !string.IsNullOrWhiteSpace(path))
-                ClosedProjectPaths.Add(path);
+            if (ClosingProjectPathsByDocumentId.Remove(args.DocumentId, out var closed))
+            {
+                if (!string.IsNullOrWhiteSpace(closed.Path))
+                {
+                    NativeOperatorTraceRecorder.RecordNativeDocumentClosed(
+                        "revit", _hostVersion, closed.PersistentId, closed.Path,
+                        "Revit.DocumentClosed.Succeeded");
+                    ClosedProjectPaths.Add(closed.Path);
+                }
+            }
         }
         catch
         {
