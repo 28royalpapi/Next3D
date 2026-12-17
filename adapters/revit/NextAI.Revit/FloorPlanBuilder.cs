@@ -375,6 +375,10 @@ public static class FloorPlanBuilder
     private static void Validate(FloorPlanSpec spec)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
+        if (double.IsNaN(spec.OffsetXMm) || double.IsInfinity(spec.OffsetXMm) ||
+            double.IsNaN(spec.OffsetYMm) || double.IsInfinity(spec.OffsetYMm) ||
+            spec.OffsetXMm < 0 || spec.OffsetYMm < 0)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Revit floor-plate offsets must be finite non-negative millimetres.");
         if (spec.WidthMm < 1_500 || spec.WidthMm > 100_000 || spec.DepthMm < 1_500 || spec.DepthMm > 100_000)
             throw new ArgumentOutOfRangeException(nameof(spec), "Building width and depth must be 1,500–100,000 mm.");
         if (spec.WallThicknessMm < 50 || spec.WallThicknessMm > 1_000 || spec.WallHeightMm < 2_000 || spec.WallHeightMm > 10_000)
