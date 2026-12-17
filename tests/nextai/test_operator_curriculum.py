@@ -35,7 +35,8 @@ class OperatorCurriculumTests(unittest.TestCase):
                 "test": 45,
             })
             self.assertEqual(manifest["two_bedroom_examples"], 50)
-            self.assertGreater(manifest["images"], manifest["records"]["train"])
+            self.assertGreaterEqual(manifest["images"], 622)
+            self.assertEqual(manifest["unique_image_files"], manifest["images"])
             for split in ("train", "validation", "test"):
                 self.assertEqual(set(manifest["host_counts"][split]), set(HOSTS))
                 self.assertTrue(all(value > 0 for value in manifest["host_counts"][split].values()))
@@ -232,7 +233,9 @@ class OperatorCurriculumTests(unittest.TestCase):
                 self.assertEqual(len(plan["openings"]), 9)
                 self.assertEqual(plan["roof"]["type"], target["brief_updates"]["roof_type"])
                 roof_types.add(plan["roof"]["type"])
-                self.assertTrue(row["images"])
+                self.assertEqual(len(row["images"]), 2)
+                self.assertTrue(any("two_bedroom_plan" in name for name in row["images"]))
+                self.assertTrue(any("four_side_elevations" in name for name in row["images"]))
                 plate = plan["envelope"]
                 rects = []
                 normalized_signature = []
