@@ -253,7 +253,11 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     evidence_split_integrity = evidence_manifest.get("split_integrity", {})
     if not isinstance(evidence_split_integrity, dict):
         evidence_split_integrity = {}
-    manifest["split_integrity"] = evidence_split_integrity
+    manifest["split_integrity"] = (
+        evidence_split_integrity
+        if evidence_manifest
+        else base_manifest.get("split_integrity", {})
+    )
     manifest["native_execution_traces_retained_outside_public_sampling_caps"] = (
         base_manifest.get("native_execution_traces_retained_outside_public_sampling_caps") is True
     )
