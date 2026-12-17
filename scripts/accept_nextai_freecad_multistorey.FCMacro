@@ -480,6 +480,8 @@ try:
         "building_type": "residential",
         "storey_id": "ground",
         "storey_name": "Ground Floor",
+        "plot": {"width_mm": 10000, "depth_mm": 8000},
+        "floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 8000, "depth_mm": 6000},
         "envelope": {"width_mm": 8000, "depth_mm": 6000},
         "wall_height_mm": 3000,
         "wall_thickness_mm": 200,
@@ -538,6 +540,10 @@ try:
     bungalow = build_floor_plan(bungalow_spec, user_approved=True)
     require(bungalow.get("roof_status") == "native_solid_validated",
             "The bungalow did not generate a validated native gable roof.")
+    require(bungalow.get("floor_plate") == bungalow_spec["floor_plate"],
+            "The bungalow did not preserve its confirmed plot setbacks.")
+    require(bungalow.get("world_offset_mm") == {"x_mm": 1000.0, "y_mm": 1000.0},
+            "The bungalow's native objects were not placed at the approved plot offset.")
     require(bungalow.get("elevation_status") == "native_techdraw_views_created",
             "The bungalow did not generate native combined elevations.")
     require(len(bungalow.get("opening_objects", [])) == 3,
