@@ -61,6 +61,7 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
     def executor_cases(self, text: str, host: str) -> set[str]:
         cases = set(re.findall(r'case "(' + re.escape(host) + r'\.[a-z_]+)"', text))
         cases.update(re.findall(r'firstOperatorTool == "(' + re.escape(host) + r'\.[a-z_]+)"', text))
+        cases.update(re.findall(r'firstTool == "(' + re.escape(host) + r'\.[a-z_]+)"', text))
         return cases
 
     def test_every_autocad_chat_action_has_a_native_executor_and_advertised_capability(self):
