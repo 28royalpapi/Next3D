@@ -1337,7 +1337,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 return new[]
                 {
                     "autocad.create_line", "autocad.create_polyline", "autocad.create_circle",
-                    "autocad.create_text", "autocad.move_entity", "autocad.copy_entity",
+                    "autocad.create_text", "autocad.create_box_solid", "autocad.move_entity", "autocad.copy_entity",
                     "autocad.rotate_entity", "autocad.insert_block_reference",
                     "autocad.erase_entity", "autocad.set_entity_layer"
                 };
@@ -1408,6 +1408,7 @@ Allowed typed actions only:
 - autocad.create_line arguments_json: {""start"":[x,y,z],""end"":[x,y,z],""layer"":""existing-or-new-layer""}
 - autocad.create_polyline: {""points"":[[x,y,z],...],""closed"":true-or-false,""layer"":""name""}
 - autocad.create_circle: {""center"":[x,y,z],""radius"":number,""layer"":""name""}
+- autocad.create_box_solid: {""origin"":[x,y,z],""length_x"":number,""length_y"":number,""height"":number,""layer"":""name""}. Creates one axis-aligned editable Solid3d massing primitive in current DWG drawing units; this is not a semantic wall, floor or complete building component.
 - autocad.create_text: {""text"":""label"",""position"":[x,y,z],""height"":number,""layer"":""name""}
 - autocad.move_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
 - autocad.copy_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
@@ -1583,6 +1584,14 @@ The shared operator panel does not expose a write API for this host. Continue us
         else if (tool == "autocad.create_circle")
         {
             NeedPoint(args, "center", 3); NeedNumber(args, "radius", 0.000001, 1_000_000_000); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.create_box_solid")
+        {
+            NeedPoint(args, "origin", 3);
+            NeedNumber(args, "length_x", 0.001, 1_000_000);
+            NeedNumber(args, "length_y", 0.001, 1_000_000);
+            NeedNumber(args, "height", 0.001, 1_000_000);
+            NeedString(args, "layer");
         }
         else if (tool == "autocad.create_text")
         {
