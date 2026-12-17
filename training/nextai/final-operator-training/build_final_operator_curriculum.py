@@ -323,7 +323,22 @@ def create_example(skill: tuple[str, str, str, str], mode: tuple[str, str, str],
         "domain": "final_operator_" + category,
         "application": host_id,
         "application_version": host["version"],
-        "curriculum_stage": "cad_bim_fluency",
+        "curriculum_stage": (
+            "operator_methods"
+            if skill_id in {
+                "native-object-inspection",
+                "live-capability-discovery",
+                "in-place-revision",
+                "revision-history-diff-restore",
+                "undo-rollback-recovery",
+                "interoperability-ifc",
+                "project-phasing-collaboration",
+                "multi-host-workflow",
+            }
+            else "engineering_disciplines"
+            if category == "engineering_disciplines"
+            else "cad_bim_fluency"
+        ),
         "curriculum_skill_id": skill_id,
         "curriculum_skill": skill_label,
         "scenario_mode": mode_id,
@@ -338,10 +353,10 @@ def create_example(skill: tuple[str, str, str, str], mode: tuple[str, str, str],
             {"role": "user", "content": prompt},
             {"role": "assistant", "content": json.dumps(answer, sort_keys=True, ensure_ascii=False)}
         ],
-        "source": {
+        "source": VERSION,
+        "license": "project-authored",
+        "source_details": {
             "source_type": "project_authored",
-            "source_id": VERSION,
-            "license": "project-authored",
             "terms_reviewed": True,
             "permission_status": "not_required"
         },
