@@ -48,8 +48,9 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p test_final_operator_corpus_merge.py -v
       - name: Test verified parent bundle extraction
         run: python -m unittest discover -s tests/nextai -p test_prepare_nextai_parent_adapter.py -v
-      - name: Run final curriculum integrity tests
-        run: python -m unittest discover -s tests/nextai -p test_final_operator_curriculum.py -v
+      - name: Run final curriculum and operator admission tests
+        run: |
+          python -m unittest discover -s tests/nextai -p test_final_operator_curriculum.py -v
           python -m unittest discover -s tests/nextai -p test_final_operator_training_gate.py -v
       - name: Build and audit the exact final operator corpus
         run: |
