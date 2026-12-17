@@ -39,7 +39,7 @@ public static class LiveWorkspaceClient
         catch (IOException) { return false; }
     }
 
-    public static async Task<string?> ReadWorkspaceJsonAsync(string hostId, string expectedVersion)
+    public static async Task<string?> ReadWorkspaceJsonAsync(string hostId, string? expectedVersion = null)
     {
         string host = HostHandoffStore.ValidateHost(hostId);
         string tokenPath = Path.Combine(
@@ -62,7 +62,8 @@ public static class LiveWorkspaceClient
                 workspace.ValueKind != System.Text.Json.JsonValueKind.Object)
                 return null;
             if (!workspace.TryGetProperty("application_version", out var version) ||
-                !string.Equals(version.GetString(), expectedVersion, StringComparison.Ordinal))
+                (!string.IsNullOrWhiteSpace(expectedVersion) &&
+                 !string.Equals(version.GetString(), expectedVersion, StringComparison.Ordinal)))
                 return null;
             return workspace.GetRawText();
         }
