@@ -448,17 +448,22 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_room("dining-g", "Ground Dining", 5000, 4000, 3500, 3000, "dining"),
         _native_room("master-g", "Ground Master Bedroom", 8500, 0, 3500, 5000, "bedroom"),
         _native_room("bed1-g", "Ground Bedroom 1", 0, 5000, 4000, 4000, "bedroom"),
+        _native_room("hall-g", "Ground Hall", 4000, 5000, 3500, 2000, "circulation"),
         _native_room("bath-g", "Ground Bathroom", 4000, 7000, 2500, 3000, "bathroom"),
-        _native_room("hall-g", "Ground Hall", 6500, 7000, 5500, 5000, "circulation"),
+        _native_room("stair-core-g", "Ground Floor Dog-leg Stair Core", 7500, 5000, 2200, 4200, "stairwell"),
+        _native_room("utility-g", "Ground Utility Room", 9700, 5000, 2300, 4200, "utility"),
+        _native_room("rear-gallery-g", "Ground Rear Gallery", 6500, 9200, 5700, 2800, "circulation"),
     ]
     upper_rooms = [
         _native_room("master-1", "First Master Bedroom", 0, 0, 4500, 4000, "bedroom"),
         _native_room("lounge-1", "First Family Lounge", 4500, 0, 5500, 4000, "living"),
         _native_room("bed2-1", "First Bedroom 2", 0, 4000, 4000, 4000, "bedroom"),
-        _native_room("ensuite-1", "First En-suite Bathroom", 4000, 4000, 1800, 2500, "bathroom"),
-        _native_room("study-1", "First Study", 5800, 4000, 1700, 3000, "office"),
+        _native_room("ensuite-1", "First En-suite Bathroom", 4000, 4000, 2500, 2500, "bathroom"),
+        _native_room("study-1", "First Study", 4000, 6500, 2500, 3500, "office"),
         _native_room("bath-1", "First Shared Bathroom", 0, 8000, 4000, 2000, "bathroom"),
-        _native_room("hall-1", "First Floor Hall", 4000, 7000, 3500, 3000, "circulation"),
+        _native_room("stair-core-1", "First Floor Dog-leg Stair Core", 6500, 4000, 2200, 4200, "stairwell"),
+        _native_room("gallery-1", "First Stair Gallery", 8700, 4000, 1300, 4200, "circulation"),
+        _native_room("hall-1", "First Floor Hall", 6500, 8200, 3500, 1800, "circulation"),
     ]
     ground_openings = [
         _native_opening("ground-entry", "door", "living-g", "south", 1000, 900, 2100),
