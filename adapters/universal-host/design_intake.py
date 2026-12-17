@@ -906,22 +906,27 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
             return {"field": "site_dimensions_mm",
                     "question": "What building footprint should fit inside that plot (width × depth)? Give the units; I will normalise the values to millimetres and keep it separate from the land boundary."}
-    elif not _valid_dimensions(brief.get("site_dimensions_mm")):
-        return {"field": "site_dimensions_mm",
-                "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these dimensions will be labelled proposed, not surveyed."}
+    else:
+        if not _valid_dimensions(brief.get("plot_dimensions_mm")):
+            return {"field": "plot_dimensions_mm",
+                    "question": "What approximate land/plot width × depth should the schematic fit inside? Give metres or millimetres; these are provisional site dimensions, not a survey."}
+        if not _valid_dimensions(brief.get("site_dimensions_mm")):
+            return {"field": "site_dimensions_mm",
+                    "question": "What approximate building footprint width × depth should fit inside that plot? Give metres or millimetres; these are proposed, not surveyed."}
 
     try:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         layout_storeys = 1
-    if layout_storeys == 1 and mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
+    if layout_storeys == 1:
         if not _valid_single_floor_plate(brief):
             return {"field": "building_floor_plate",
                     "question": (
-                        "The plot and building footprint are separate. Position the confirmed building footprint "
-                        "inside the plot by giving its X/Y offset from the left/front plot boundaries in millimetres. "
-                        "The footprint width/depth must match the dimensions already supplied and must remain "
-                        "inside the plot. Give X=0/Y=0 only if the building is intentionally flush to those boundaries."
+                        "The plot and building footprint are separate. Position the building footprint "
+                        "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
+                        "building floor-plate width and depth in millimetres. The width/depth must match the "
+                        "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
+                        "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
                     )}
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
