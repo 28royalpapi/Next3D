@@ -137,7 +137,7 @@ TOOLS = [
     },
     {
         "name": "queue_multistorey_building",
-        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Each level's floor_plan can include native Arch-hosted door/window openings; the multi-storey builder passes them to that level's floor-plan builder. Multi-storey hosted-opening save/reopen acceptance is still pending. Roof construction and elevation drawing generation are not implemented in this native builder; do not claim them. Multi-storey MEP remains a separately approved operation per level.",
+        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Each level's floor_plan can include native Arch-hosted door/window openings; the multi-storey builder passes them to that level's floor-plan builder. Multi-storey hosted-opening save/reopen acceptance is pending. An optional roof specification creates a native FreeCAD roof solid in flat, gable, hip, shed or mansard form and attaches it to the top-storey BuildingPart; the receipt confirms its geometry. This does not yet create roof coverings, rafters, gutters, sections or elevation sheets. Multi-storey MEP remains a separately approved operation per level.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -255,6 +255,17 @@ TOOLS = [
                                         }
                                     }
                                 }
+                            }
+                        },
+                        "roof": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["type"],
+                            "properties": {
+                                "type": {"enum": ["flat", "gable", "hip", "shed", "mansard"]},
+                                "pitch_degrees": {"type": "number", "minimum": 0, "maximum": 60},
+                                "thickness_mm": {"type": "number", "minimum": 50, "maximum": 500, "default": 150},
+                                "overhang_mm": {"type": "number", "minimum": 0, "maximum": 1500, "default": 300},
+                                "ridge_direction": {"enum": ["x", "y"], "default": "x"}
                             }
                         },
                         "staircases": {
