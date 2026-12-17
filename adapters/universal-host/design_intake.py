@@ -890,8 +890,25 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         layout_storeys = 1
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
+        question = (
+            "How would you like to define the room arrangement: room-by-room dimensions, "
+            "or by allocating spaces between site grid lines (for example, axes A–B and 1–3)?"
+        )
+        if layout_storeys > 1:
+            question += (
+                " For a multi-storey building, each floor must have its own independent grid. "
+                "You may give room dimensions and I will derive that floor's grid coordinates, "
+                "but the final allocations will be validated as local non-overlapping boxes."
+            )
+        return {"field": "floor_layout_mode", "question": question}
+    if layout_storeys > 1 and layout_mode in {"room_by_room", "dimensions", "freeform"}:
         return {"field": "floor_layout_mode",
-                "question": "How would you like to define the room arrangement: room-by-room dimensions, or by allocating spaces between site grid lines (for example, axes A–B and 1–3)? I can use either method."}
+                "question": (
+                    "For this multi-storey design, choose grid-based allocation so the ground and upper floors "
+                    "each have their own independent X/Y axes and non-overlapping room boxes. You can still give "
+                    "room widths/depths in metres; NextAI will derive the grid axes from those dimensions. "
+                    "Do not reuse the ground-floor grid for a smaller/setback upper floor."
+                )}
     if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and layout_storeys == 1:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
