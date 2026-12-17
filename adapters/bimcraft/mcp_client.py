@@ -377,6 +377,8 @@ class BIMCraftMCPClient:
         A required render argument is never guessed. The structured native model
         observation remains available even when a viewport image cannot be read.
         """
+        if "render" not in READ_ONLY_TOOLS:
+            return None, "render_not_read_allowlisted"
         render_tool = self._tools.get("render") if isinstance(self._tools, dict) else None
         if not isinstance(render_tool, dict):
             return None, "render_tool_not_advertised"
