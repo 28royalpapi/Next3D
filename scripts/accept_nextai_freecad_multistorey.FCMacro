@@ -1,0 +1,658 @@
+# -*- coding: utf-8 -*-
+"""Real FreeCAD multi-storey native acceptance: setback plate, slab void and dog-leg stairs.
+
+The receipt is only promoted to PASS after save/close/reopen verifies every native object.
+"""
+from __future__ import print_function
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import FreeCAD as App
+
+ROOT = Path(os.environ.get("GITHUB_WORKSPACE", os.getcwd())).resolve()
+REPORT = Path(os.environ.get(
+    "NEXTAI_FREECAD_MULTI_REPORT",
+    str(ROOT / "artifacts" / "nextai-freecad-multistorey" / "acceptance.json")
+)).resolve()
+PROJECT = Path(os.environ.get(
+    "NEXTAI_FREECAD_MULTI_PROJECT",
+    str(REPORT.parent / "nextai-multistorey-acceptance.FCStd")
+)).resolve()
+os.environ["LOCALAPPDATA"] = str(REPORT.parent / "handoff-localappdata")
+ADAPTER = ROOT / "adapters" / "freecad" / "NextAIWorkbench"
+CORE = ROOT / "adapters" / "universal-host"
+for item in (str(CORE), str(ADAPTER)):
+    if item not in sys.path:
+        sys.path.insert(0, item)
+
+envelope = None
+processing_path = None
+report = {
+    "status": "FAIL",
+    "suite": "nextai_freecad_native_multistorey_setback_void_dogleg",
+    "host": "FreeCAD",
+    "host_version": ".".join(str(part) for part in App.Version()[:3]),
+    "mode": "real_freecad_native_arch_and_part",
+    "checks": {},
+    "levels": [],
+    "stair_objects": [],
+    "errors": [],
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def floor_plan(name, width, depth, wall_height, rooms, openings=None):
+    return {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "NextAI Setback Multi-storey Acceptance",
+        "building_type": "residential",
+        "storey_name": name,
+        "envelope": {"width_mm": width, "depth_mm": depth},
+        "wall_height_mm": wall_height,
+        "wall_thickness_mm": 200,
+        "rooms": rooms,
+        "openings": list(openings or []),
+    }
+
+
+def room(room_id, name, x, y, width, depth, space_type="room"):
+    return {
+        "id": room_id,
+        "name": name,
+        "space_type": space_type,
+        "rect": {"x_mm": x, "y_mm": y, "width_mm": width, "depth_mm": depth},
+    }
+
+
+def valid_native_object(doc, name, require_solid=True):
+    obj = doc.getObject(name)
+    require(obj is not None, "Native object is missing: " + name)
+    shape = getattr(obj, "Shape", None)
+    require(shape is not None and not shape.isNull() and shape.isValid(),
+            "Native object has null or invalid geometry: " + obj.Label)
+    if require_solid:
+        require(float(shape.Volume) > 0.0, "Native object has no positive volume: " + obj.Label)
+    return {
+        "name": obj.Name,
+        "label": obj.Label,
+        "type_id": obj.TypeId,
+        "volume_mm3": float(shape.Volume),
+        "bbox_mm": {
+            "x": float(shape.BoundBox.XLength),
+            "y": float(shape.BoundBox.YLength),
+            "z": float(shape.BoundBox.ZLength),
+        },
+    }
+
+
+try:
+    from floorplan_builder import build_multistorey_building, build_floor_plan, _create_native_roof
+    import Part
+    from host_handoff import (
+        publish_approved_multistorey_building,
+        claim_next_floor_plan,
+        complete_floor_plan,
+    )
+
+    ground = floor_plan("Ground Floor", 12000, 12000, 3000, [
+        room("foyer", "Entrance Foyer", 0, 0, 3000, 3000, "foyer"),
+        room("living", "Main Living Room", 3000, 0, 5000, 4000, "living"),
+        room("kitchen", "Kitchen", 0, 3000, 3000, 3000, "kitchen"),
+        room("study", "Ground Study", 3000, 5000, 4000, 3000),
+        room("stairwell", "Dog-leg Stair Core", 8000, 1000, 2500, 4000, "stairwell"),
+    ], openings=[
+        {
+            "id": "ground-entry-door", "kind": "door", "preset": "Simple door", "room_id": "foyer",
+            "wall": "south", "offset_mm": 900, "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
+        },
+        {
+            "id": "ground-living-window", "kind": "window", "preset": "Fixed", "room_id": "living",
+            "wall": "north", "offset_mm": 1200, "width_mm": 1500,
+            "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
+        },
+    ])
+    upper = floor_plan("First Floor", 11000, 11000, 2700, [
+        room("master", "Upper Master Bedroom", 0, 0, 3000, 4000, "bedroom"),
+        room("study-upper", "Upper Study", 3500, 0, 3000, 4000),
+        room("lounge-upper", "Upper Family Lounge", 0, 5000, 3000, 5000, "living"),
+        room("bedroom-upper", "Upper Bedroom 2", 6500, 5000, 4000, 4000, "bedroom"),
+    ], openings=[
+        {
+            "id": "first-master-door", "kind": "door", "preset": "Sliding door", "room_id": "master",
+            "wall": "south", "offset_mm": 900, "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
+        },
+        {
+            "id": "first-bedroom-window", "kind": "window", "preset": "Open 2-pane", "room_id": "bedroom-upper",
+            "wall": "north", "offset_mm": 1000, "width_mm": 1400,
+            "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
+        },
+    ])
+    specification = {
+        "plot": {"width_mm": 14000, "depth_mm": 14000},
+        "levels": [
+            {
+                "level_id": "ground",
+                "level_name": "Ground Floor",
+                "floor_to_floor_height_mm": 3600,
+                "clear_ceiling_height_mm": 3000,
+                "slab_thickness_mm": 200,
+                "ceiling_service_zone_mm": 200,
+                "floor_plate": {"x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 12000},
+                "floor_plan": ground,
+            },
+            {
+                "level_id": "first",
+                "level_name": "First Floor — Setback",
+                "floor_to_floor_height_mm": 3200,
+                "clear_ceiling_height_mm": 2700,
+                "slab_thickness_mm": 200,
+                "ceiling_service_zone_mm": 200,
+                "floor_plate": {"x_mm": 500, "y_mm": 500, "width_mm": 11000, "depth_mm": 11000},
+                "floor_plan": upper,
+            },
+        ],
+        "voids": [
+            {
+                "id": "double-height-living",
+                "source_level_id": "ground",
+                "upper_level_id": "first",
+                "rect": {"x_mm": 4000, "y_mm": 6000, "width_mm": 2000, "depth_mm": 3000},
+            }
+        ],
+        "roof": {
+            "type": "hip",
+            "pitch_degrees": 30,
+            "thickness_mm": 150,
+            "overhang_mm": 300,
+            "ridge_direction": "x",
+        },
+        "staircases": [
+            {
+                "type": "dog_leg",
+                "source_level_id": "ground",
+                "upper_level_id": "first",
+                "clear_width_mm": 900,
+                "tread_depth_mm": 280,
+                "landing_depth_mm": 900,
+                "dog_leg_newel_gap_mm": 150,
+                "stairwell_rect": {"x_mm": 8000, "y_mm": 1000, "width_mm": 2500, "depth_mm": 4000},
+            }
+        ],
+    }
+
+    queued = publish_approved_multistorey_building("freecad", specification)
+    require(queued.get("status") == "queued", "Approved multi-storey proposal was not queued.")
+    claimed = claim_next_floor_plan(
+        "freecad", operations=("create_floor_plan", "create_multistorey_building")
+    )
+    require(claimed is not None, "FreeCAD did not claim the approved multi-storey handoff.")
+    envelope, processing_path = claimed
+    require(envelope.get("operation") == "create_multistorey_building",
+            "FreeCAD claimed the wrong native operation.")
+    require(envelope.get("request_id") == queued.get("request_id"),
+            "FreeCAD claimed a different building request.")
+    report["checks"]["approved_native_handoff_queue"] = "PASS"
+    result = build_multistorey_building(
+        envelope["building_spec"], user_approved=True
+    )
+    require(result.get("status") == "succeeded", "Multi-storey builder did not report success.")
+    report["checks"]["native_handoff_claim_and_build"] = "PASS"
+    require(result.get("level_count") == 2, "Two storeys were not generated.")
+    require(len(result.get("slab_objects", [])) == 2, "Both native floor slabs were not created.")
+    require(len(result.get("stair_objects", [])) == 3,
+            "Dog-leg stair must create two flights and one half-turn landing.")
+    require(result.get("roof_status") == "native_solid_validated",
+            "Approved hip roof was not generated as a validated native solid.")
+    require(len(result.get("roof_objects", [])) == 1,
+            "The top storey must contain exactly one native roof object.")
+    require(len(result.get("voids", [])) == 1, "Double-height void schedule was not preserved.")
+    require(result["levels"][1]["floor_plate"]["x_mm"] == 500,
+            "The upper-floor setback X offset was not preserved.")
+    require(result["levels"][1]["floor_plate"]["y_mm"] == 500,
+            "The upper-floor setback Y offset was not preserved.")
+    require(result["levels"][1]["floor_elevation_mm"] == 3600,
+            "First-floor finished-floor elevation is incorrect.")
+
+    doc = App.ActiveDocument
+    require(doc is not None, "Multi-storey builder returned without an active document.")
+    doc.recompute()
+    expected_names = set()
+
+    elevation = result.get("elevation_receipt")
+    require(isinstance(elevation, dict), "The approved roof did not produce a combined TechDraw elevation receipt.")
+    require(elevation.get("drawing_type") == "native_combined_building_elevations",
+            "The elevation receipt is not a native combined building drawing.")
+    require(elevation.get("level_count") == 2 and set(elevation.get("level_ids", [])) == {"ground", "first"},
+            "Every independent storey must be included in the combined elevations.")
+    require(len(elevation.get("elevation_views", [])) == 4,
+            "The combined elevation sheet must contain front, rear, left and right views.")
+    elevation_page = doc.getObject(elevation.get("page", ""))
+    elevation_template = doc.getObject(elevation.get("template_object", ""))
+    require(elevation_page is not None and elevation_page.TypeId == "TechDraw::DrawPage",
+            "The combined elevation page is missing or not a native TechDraw page.")
+    require(elevation_template is not None and elevation_template.TypeId == "TechDraw::DrawSVGTemplate",
+            "The elevation sheet's native SVG template is missing.")
+    source_names = set(elevation.get("source_objects", []))
+    require(source_names and len(source_names) == elevation.get("source_object_count"),
+            "The elevation source inventory is empty or inconsistent.")
+    require(set(result.get("roof_objects", [])).issubset(source_names),
+            "The roof is not included in the combined elevation source set.")
+    require(set(result.get("stair_objects", [])).issubset(source_names),
+            "The stair flights/landing are not included in the combined elevation source set.")
+    require(set(result.get("slab_objects", [])).issubset(source_names),
+            "The storey slabs are not included in the combined elevation source set.")
+    expected_opening_names = {
+        name for level in result.get("levels", [])
+        for name in level.get("opening_objects", [])
+    }
+    require(expected_opening_names and expected_opening_names.issubset(source_names),
+            "Hosted doors/windows are missing from the combined elevation source set.")
+    expected_directions = {
+        "Front": (0.0, -1.0, 0.0),
+        "Rear": (0.0, 1.0, 0.0),
+        "Left": (-1.0, 0.0, 0.0),
+        "Right": (1.0, 0.0, 0.0),
+    }
+    for item in elevation["elevation_views"]:
+        view = doc.getObject(item["name"])
+        require(view is not None and view.TypeId == "TechDraw::DrawViewPart",
+                "Missing native TechDraw elevation view: " + item["name"])
+        linked_sources = {obj.Name for obj in list(view.Source)}
+        require(linked_sources == source_names,
+                item["label"] + " does not project the complete multi-storey building.")
+        direction = tuple(round(float(value), 6) for value in item["direction"])
+        require(direction == expected_directions[item["name"].replace("NextAI", "").replace("Elevation", "")],
+                "Incorrect orthographic direction for " + item["label"])
+        expected_names.add(view.Name)
+    require(elevation_page.Template == elevation_template,
+            "The TechDraw page does not reference its native template.")
+    expected_names.update([elevation_page.Name, elevation_template.Name])
+    report["elevations"] = elevation
+    report["checks"]["native_combined_four_side_elevations"] = "PASS"
+
+    # Verify every supported native roof form in this same real FreeCAD document.
+    # These are isolated geometry fixtures outside the mansion's plot, not extra
+    # elements added to the user's building.
+    roof_variants = []
+    roof_types = ["flat", "gable", "shed", "mansard"]
+    for index, roof_type in enumerate(roof_types):
+        variant_level = {
+            "level_id": "roof-fixture-" + roof_type,
+            "level_name": "Roof Geometry Fixture — " + roof_type.title(),
+            "finished_floor_elevation_mm": 0.0,
+            "clear_ceiling_height_mm": 3000.0,
+            "floor_plate": {
+                "x_mm": 25000.0 + index * 15000.0,
+                "y_mm": 0.0,
+                "width_mm": 6000.0,
+                "depth_mm": 5000.0,
+            },
+        }
+        variant = _create_native_roof(
+            App, Part, doc,
+            {
+                "type": roof_type,
+                "pitch_degrees": 0 if roof_type == "flat" else 25,
+                "thickness_mm": 150,
+                "overhang_mm": 250,
+                "ridge_direction": "x",
+            },
+            variant_level,
+        )
+        expected_names.add(variant.Name)
+        roof_variants.append({
+            "name": variant.Name,
+            "roof_type": roof_type,
+            "geometry": valid_native_object(doc, variant.Name),
+        })
+    report["roof_variants"] = roof_variants
+    expected_multi_presets = {
+        "ground-entry-door": "Simple door",
+        "ground-living-window": "Fixed",
+        "first-master-door": "Sliding door",
+        "first-bedroom-window": "Open 2-pane",
+    }
+    for level in result["levels"]:
+        level_report = {
+            "level_id": level["level_id"],
+            "level_name": level["level_name"],
+            "floor_elevation_mm": level["floor_elevation_mm"],
+            "floor_plate": level["floor_plate"],
+            "wall_count": level["wall_count"],
+            "space_count": level["space_count"],
+            "building_part": level["building_part"],
+            "floor_slab": level["floor_slab"],
+        }
+        expected_names.add(level["building_part"])
+        expected_names.add(level["floor_slab"])
+        require(level.get("opening_count") == 2,
+                level["level_name"] + " must return exactly one hosted door and one hosted window.")
+        for name in level.get("opening_objects", []):
+            expected_names.add(name)
+            opening_obj = valid_native_object(doc, name)
+            require(hasattr(doc.getObject(name), "NextAIOpeningId"),
+                    "Hosted opening is missing its stable NextAI opening ID.")
+            preset = getattr(doc.getObject(name), "NextAIOpeningPreset", "")
+            require(preset in {"Simple door", "Glass door", "Sliding door", "Fixed",
+                               "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                               "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"},
+                    "Hosted opening is missing its actual native Arch preset: " + name)
+            require(len(list(getattr(doc.getObject(name), "Hosts", []))) >= 1,
+                    "Hosted opening has no native wall host: " + name)
+            opening_native = doc.getObject(name)
+            require(getattr(opening_native, "NextAIOpeningPreset", "") == expected_multi_presets[opening_native.NextAIOpeningId],
+                    "Multi-storey opening did not use its requested native Arch preset: " + name)
+            report.setdefault("openings", []).append(opening_obj)
+        for name in level.get("wall_objects", []):
+            expected_names.add(name)
+        for name in level.get("space_objects", []):
+            expected_names.add(name)
+        report["levels"].append(level_report)
+        slab = valid_native_object(doc, level["floor_slab"])
+        report.setdefault("slabs", []).append(slab)
+        slab_obj = doc.getObject(level["floor_slab"])
+        require(hasattr(slab_obj, "NextAIOpeningCount"), "Slab did not preserve its opening count.")
+        if level["level_id"] == "first":
+            require(slab_obj.NextAIOpeningCount == 2,
+                    "First-floor slab must include stair opening and double-height living void.")
+
+    for name in result["stair_objects"]:
+        expected_names.add(name)
+        report["stair_objects"].append(valid_native_object(doc, name))
+    for name in result.get("roof_objects", []):
+        expected_names.add(name)
+        roof_object = doc.getObject(name)
+        require(getattr(roof_object, "NextAIRoofType", "") == "hip",
+                "Native roof object did not preserve the requested roof type.")
+        report.setdefault("roofs", []).append(valid_native_object(doc, name))
+
+    doc.recompute()
+    missing = sorted(name for name in expected_names if doc.getObject(name) is None)
+    require(not missing, "The active document is missing native objects: " + ", ".join(missing))
+    report["checks"]["two_independent_storey_plates"] = "PASS"
+    report["checks"]["separate_finished_floor_elevations"] = "PASS"
+    report["checks"]["native_floor_slabs"] = "PASS"
+    require(len(report.get("openings", [])) == 4,
+            "Expected four native hosted openings (two doors and two windows) across both storeys.")
+    report["checks"]["hosted_doors_and_windows_per_level"] = "PASS"
+    report["checks"]["upper_slab_double_height_and_stair_openings"] = "PASS"
+    report["checks"]["native_dog_leg_stair_flights_and_landing"] = "PASS"
+    require(len(report.get("roof_variants", [])) == 4,
+            "Flat, gable, shed and mansard roof geometry fixtures were not all validated.")
+    report["checks"]["all_five_native_roof_forms"] = "PASS"
+    report["checks"]["all_native_solids_valid"] = "PASS"
+    report["document_object_count_before_close"] = len(doc.Objects)
+
+    PROJECT.parent.mkdir(parents=True, exist_ok=True)
+    if PROJECT.exists():
+        PROJECT.unlink()
+    doc.recompute()
+    doc.saveAs(str(PROJECT))
+    require(PROJECT.is_file() and PROJECT.stat().st_size > 0,
+            "FreeCAD did not persist the multi-storey FCStd project.")
+    report["checks"]["native_save"] = "PASS"
+    expected_names.update(obj.Name for obj in doc.Objects)
+
+    App.closeDocument(doc.Name)
+    reopened = App.openDocument(str(PROJECT))
+    reopened.recompute()
+    reopened_names = {obj.Name for obj in reopened.Objects}
+    missing_after = sorted(expected_names - reopened_names)
+    require(not missing_after,
+            "Native multi-storey objects disappeared after save/reopen: " + ", ".join(missing_after))
+
+    for level in result["levels"]:
+        valid_native_object(reopened, level["floor_slab"])
+        for name in level.get("wall_objects", []):
+            valid_native_object(reopened, name)
+        for name in level.get("space_objects", []):
+            valid_native_object(reopened, name)
+        for name in level.get("opening_objects", []):
+            valid_native_object(reopened, name)
+            native_opening = reopened.getObject(name)
+            require(hasattr(native_opening, "NextAIOpeningId"),
+                    "Hosted opening ID was not preserved after save/reopen: " + name)
+            require(len(list(getattr(native_opening, "Hosts", []))) >= 1,
+                    "Hosted wall relationship was not preserved after save/reopen: " + name)
+            require(getattr(native_opening, "NextAIOpeningPreset", "") == expected_multi_presets[native_opening.NextAIOpeningId],
+                    "Native door/window preset was not preserved after save/reopen: " + name)
+    for name in result["stair_objects"]:
+        valid_native_object(reopened, name)
+    for name in result.get("roof_objects", []):
+        valid_native_object(reopened, name)
+        require(getattr(reopened.getObject(name), "NextAIRoofType", "") == "hip",
+                "Roof type was not preserved after save/reopen.")
+    reopened_page = reopened.getObject(elevation["page"])
+    require(reopened_page is not None and reopened_page.TypeId == "TechDraw::DrawPage",
+            "The combined elevation page did not survive save/reopen.")
+    require(reopened_page.Template is not None,
+            "The elevation page lost its native SVG template after save/reopen.")
+    for item in elevation["elevation_views"]:
+        reopened_view = reopened.getObject(item["name"])
+        require(reopened_view is not None and reopened_view.TypeId == "TechDraw::DrawViewPart",
+                "Native elevation view did not survive save/reopen: " + item["name"])
+        reopened_sources = {obj.Name for obj in list(reopened_view.Source)}
+        require(reopened_sources == set(elevation["source_objects"]),
+                "Elevation source links were lost after save/reopen: " + item["name"])
+        require(float(reopened_view.Scale) > 0,
+                "Elevation view scale was lost after save/reopen: " + item["name"])
+    report["checks"]["save_close_reopen_native_elevations"] = "PASS"
+    for variant in report.get("roof_variants", []):
+        name = variant["name"]
+        valid_native_object(reopened, name)
+        require(getattr(reopened.getObject(name), "NextAIRoofType", "") == variant["roof_type"],
+                "Native roof type was not preserved after save/reopen: " + variant["roof_type"])
+    report["checks"]["save_close_reopen_roof"] = "PASS"
+    report["checks"]["save_close_reopen_all_roof_forms"] = "PASS"
+    report["checks"]["save_close_reopen_inventory"] = "PASS"
+    report["checks"]["save_close_reopen_geometry"] = "PASS"
+    complete_floor_plan(envelope, processing_path, {
+        "status": "succeeded",
+        "native_receipt": result,
+        "save_reopen": "PASS",
+        "reopened_object_count": len(reopened_names),
+    })
+    report["checks"]["native_handoff_execution_receipt"] = "PASS"
+    report["reopened_object_count"] = len(reopened_names)
+    report["project_sha256"] = hashlib.sha256(PROJECT.read_bytes()).hexdigest()
+
+    # Separate bungalow acceptance: a true single-storey plan must attach its
+    # own roof and produce the same four-sided native elevation sheet.
+    App.closeDocument(reopened.Name)
+    bungalow_project = PROJECT.with_name("nextai-bungalow-acceptance.FCStd")
+    bungalow_doc = App.newDocument("NextAI_Bungalow_Acceptance")
+    bungalow_spec = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "NextAI Bungalow Acceptance",
+        "building_type": "residential",
+        "storey_id": "ground",
+        "storey_name": "Ground Floor",
+        "plot": {"width_mm": 10000, "depth_mm": 8000},
+        "floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 8000, "depth_mm": 6000},
+        "envelope": {"width_mm": 8000, "depth_mm": 6000},
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "grid": {
+            "x_axes": [
+                {"id": "A", "coordinate_mm": 0},
+                {"id": "B", "coordinate_mm": 4000},
+                {"id": "C", "coordinate_mm": 8000},
+            ],
+            "y_axes": [
+                {"id": "1", "coordinate_mm": 0},
+                {"id": "2", "coordinate_mm": 3000},
+                {"id": "3", "coordinate_mm": 6000},
+            ],
+        },
+        "rooms": [
+            {
+                "id": "living", "name": "Living Room",
+                "grid_ref": {"x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+            },
+            {
+                "id": "kitchen", "name": "Kitchen",
+                "grid_ref": {"x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+            },
+            {
+                "id": "bedroom", "name": "Bedroom",
+                "grid_ref": {"x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3"},
+            },
+            {
+                "id": "master", "name": "Master Bedroom",
+                "grid_ref": {"x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+            },
+        ],
+        "openings": [
+            {
+                "id": "bungalow-entry", "kind": "door", "preset": "Glass door", "room_id": "living",
+                "wall": "south", "offset_mm": 1200, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "confirmed",
+            },
+            {
+                "id": "bungalow-kitchen-window", "kind": "window", "preset": "Open 1-pane", "room_id": "kitchen",
+                "wall": "east", "offset_mm": 700, "width_mm": 1500,
+                "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
+            },
+            {
+                "id": "bungalow-master-window", "kind": "window", "preset": "Sliding 2-pane", "room_id": "master",
+                "wall": "north", "offset_mm": 800, "width_mm": 1500,
+                "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
+            },
+        ],
+        "roof": {
+            "type": "gable", "pitch_degrees": 30, "thickness_mm": 150,
+            "overhang_mm": 300, "ridge_direction": "x",
+        },
+    }
+    bungalow = build_floor_plan(bungalow_spec, user_approved=True)
+    require(bungalow.get("roof_status") == "native_solid_validated",
+            "The bungalow did not generate a validated native gable roof.")
+    require(bungalow.get("floor_plate") == bungalow_spec["floor_plate"],
+            "The bungalow did not preserve its confirmed plot setbacks.")
+    require(bungalow.get("world_offset_mm") == {"x_mm": 1000.0, "y_mm": 1000.0},
+            "The bungalow's native objects were not placed at the approved plot offset.")
+    require(bungalow.get("elevation_status") == "native_techdraw_views_created",
+            "The bungalow did not generate native combined elevations.")
+    require(len(bungalow.get("opening_objects", [])) == 3,
+            "The bungalow must contain its approved door and two windows.")
+    bungalow_elevation = bungalow.get("elevation_receipt")
+    require(isinstance(bungalow_elevation, dict) and len(bungalow_elevation.get("elevation_views", [])) == 4,
+            "The bungalow did not generate front, rear, left and right elevation views.")
+    bungalow_source_names = set(bungalow_elevation.get("source_objects", []))
+    require(set(bungalow.get("roof_objects", [])).issubset(bungalow_source_names),
+            "The bungalow roof is missing from the elevation projection source.")
+    for item in bungalow_elevation["elevation_views"]:
+        view = bungalow_doc.getObject(item["name"])
+        require(view is not None and view.TypeId == "TechDraw::DrawViewPart",
+                "Bungalow elevation view is missing: " + item["name"])
+        require({obj.Name for obj in list(view.Source)} == bungalow_source_names,
+                "Bungalow elevation does not reference the complete building source set.")
+    for name in bungalow.get("opening_objects", []):
+        opening_obj = valid_native_object(bungalow_doc, name)
+        native_opening = bungalow_doc.getObject(name)
+        require(len(list(getattr(native_opening, "Hosts", []))) == 1,
+                "Bungalow door/window is not hosted in exactly one native wall.")
+        require(hasattr(native_opening, "NextAIOpeningId"),
+                "Bungalow door/window lost its stable NextAI opening identifier.")
+        expected_presets = {
+            "bungalow-entry": "Glass door",
+            "bungalow-kitchen-window": "Open 1-pane",
+            "bungalow-master-window": "Sliding 2-pane",
+        }
+        require(getattr(native_opening, "NextAIOpeningPreset", "") == expected_presets[native_opening.NextAIOpeningId],
+                "Bungalow door/window did not preserve its requested native Arch preset.")
+    for name in bungalow.get("roof_objects", []):
+        valid_native_object(bungalow_doc, name)
+        require(getattr(bungalow_doc.getObject(name), "NextAIRoofType", "") == "gable",
+                "Bungalow roof type was not preserved.")
+    report["bungalow"] = {
+        "roof_type": "gable",
+        "opening_count": len(bungalow.get("opening_objects", [])),
+        "room_count": bungalow.get("room_count"),
+        "wall_count": bungalow.get("wall_count"),
+        "elevation_receipt": bungalow_elevation,
+    }
+    report["checks"]["grid_referenced_single_storey_room_boxes"] = "PASS"
+    report["checks"]["single_storey_gable_roof"] = "PASS"
+    report["checks"]["single_storey_hosted_doors_and_windows"] = "PASS"
+    report["checks"]["single_storey_combined_four_side_elevations"] = "PASS"
+
+    bungalow_doc.recompute()
+    if bungalow_project.exists():
+        bungalow_project.unlink()
+    bungalow_doc.saveAs(str(bungalow_project))
+    require(bungalow_project.is_file() and bungalow_project.stat().st_size > 0,
+            "The bungalow FCStd file was not saved.")
+    App.closeDocument(bungalow_doc.Name)
+    bungalow_reopened = App.openDocument(str(bungalow_project))
+    bungalow_reopened.recompute()
+    for key in ("building_part", "elevation_page", "elevation_template"):
+        name = bungalow.get(key)
+        require(name and bungalow_reopened.getObject(name) is not None,
+                "Bungalow native " + key + " did not survive save/reopen.")
+    for name in bungalow.get("wall_objects", []):
+        valid_native_object(bungalow_reopened, name)
+    for name in bungalow.get("opening_objects", []):
+        valid_native_object(bungalow_reopened, name)
+        require(len(list(getattr(bungalow_reopened.getObject(name), "Hosts", []))) == 1,
+                "Bungalow opening host relationship was not preserved after save/reopen.")
+        expected_presets = {
+            "bungalow-entry": "Glass door",
+            "bungalow-kitchen-window": "Open 1-pane",
+            "bungalow-master-window": "Sliding 2-pane",
+        }
+        reopened_opening = bungalow_reopened.getObject(name)
+        require(getattr(reopened_opening, "NextAIOpeningPreset", "") == expected_presets[reopened_opening.NextAIOpeningId],
+                "Bungalow native door/window preset was not preserved after save/reopen.")
+    for name in bungalow.get("roof_objects", []):
+        valid_native_object(bungalow_reopened, name)
+        require(getattr(bungalow_reopened.getObject(name), "NextAIRoofType", "") == "gable",
+                "Bungalow roof type was not preserved after save/reopen.")
+    bungalow_page = bungalow_reopened.getObject(bungalow["elevation_page"])
+    require(bungalow_page is not None and bungalow_page.TypeId == "TechDraw::DrawPage",
+            "Bungalow elevation page did not survive save/reopen.")
+    for item in bungalow_elevation["elevation_views"]:
+        reopened_view = bungalow_reopened.getObject(item["name"])
+        require(reopened_view is not None and reopened_view.TypeId == "TechDraw::DrawViewPart",
+                "Bungalow elevation view did not survive save/reopen: " + item["name"])
+        require({obj.Name for obj in list(reopened_view.Source)} == bungalow_source_names,
+                "Bungalow elevation source links were not preserved after save/reopen.")
+    report["checks"]["single_storey_save_close_reopen"] = "PASS"
+    report["bungalow_project_sha256"] = hashlib.sha256(bungalow_project.read_bytes()).hexdigest()
+    App.closeDocument(bungalow_reopened.Name)
+
+    report["status"] = "PASS"
+
+except Exception as exc:
+    if envelope is not None and processing_path is not None:
+        try:
+            complete_floor_plan(envelope, processing_path, {
+                "status": "failed", "error": str(exc), "save_reopen": "FAIL"
+            })
+        except Exception:
+            pass
+    report["errors"].append(str(exc))
+    report["traceback"] = traceback.format_exc()
+    try:
+        if App.ActiveDocument is not None:
+            App.closeDocument(App.ActiveDocument.Name)
+    except Exception:
+        pass
+finally:
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print("NEXTAI_FREECAD_NATIVE_MULTISTOREY_ACCEPTANCE=" + report["status"])
+    print(json.dumps(report, indent=2, sort_keys=True))

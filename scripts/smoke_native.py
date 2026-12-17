@@ -21,8 +21,16 @@ def main() -> int:
         raise SystemExit(f"Native application executable not found: {executable}")
 
     env = os.environ.copy()
-    env["NEXT3D_HOME"] = str(Path(__file__).resolve().parents[1])
+    repo = Path(__file__).resolve().parents[1]
+    env["NEXT3D_HOME"] = str(repo)
     env["BIMCRAFT_NO_UPDATE_CHECK"] = "1"
+    if os.name == "nt" and executable.name.lower() in {"freecad.exe", "nextcad.exe"}:
+        pixi_prefix = repo / "upstream" / "FreeCAD" / ".pixi" / "envs" / "default"
+        dll_dirs = [pixi_prefix, pixi_prefix / "Library" / "bin",
+                    pixi_prefix / "Scripts", pixi_prefix / "Library" / "usr" / "bin",
+                    executable.parent]
+        existing = env.get("PATH", "")
+        env["PATH"] = os.pathsep.join([*(str(p.resolve()) for p in dll_dirs if p.is_dir()), existing])
     app_args = args.arguments[1:] if args.arguments[:1] == ["--"] else args.arguments
     command = [str(executable), *app_args]
     log_path = Path.cwd() / f"{executable.stem}-smoke.log"

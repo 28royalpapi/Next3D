@@ -1,0 +1,10 @@
+<Application x:Class="NextAI.Desktop.App"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ StartupUri="MainWindow.xaml">
+ <Application.Resources>
+  <SolidColorBrush x:Key="Navy" Color="#10243A"/>
+  <SolidColorBrush x:Key="Blue" Color="#087B9D"/>
+  <SolidColorBrush x:Key="Pale" Color="#F4F8FB"/>
+ </Application.Resources>
+</Application>

@@ -1,0 +1,79 @@
+name: NextAI Kaggle checkpoint mount diagnosis (read-only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-checkpoint-mount-diagnosis.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-existing-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install Kaggle CLI
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+
+      - name: Inspect current kernel source, attached dataset inventory, status and quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-2300-20261214"
+          mkdir -p kaggle-diagnosis
+          PULL_DIR="$(mktemp -d)"
+          kaggle kernels pull "$REF" -p "$PULL_DIR" -m
+          python - "$PULL_DIR" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          notebook_files = list(root.glob("*.ipynb"))
+          metadata_path = root / "kernel-metadata.json"
+          print("PULLED_NOTEBOOKS=" + json.dumps([p.name for p in notebook_files]))
+          if metadata_path.is_file():
+              metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+              print("KAGGLE_KERNEL_ID=" + str(metadata.get("id")))
+              print("KAGGLE_GPU_ENABLED=" + str(metadata.get("enable_gpu")))
+              print("KAGGLE_MACHINE_SHAPE=" + str(metadata.get("machine_shape")))
+              print("KAGGLE_DATASET_SOURCES=" + json.dumps(metadata.get("dataset_sources") or []))
+          for path in notebook_files:
+              notebook = json.loads(path.read_text(encoding="utf-8"))
+              for index, cell in enumerate(notebook.get("cells") or []):
+                  source = "".join(cell.get("source") or [])
+                  if re.search(r"resume|checkpoint|2300|3000", source, re.I):
+                      safe_lines = [
+                          line.strip() for line in source.splitlines()
+                          if re.search(r"resume|checkpoint|2300|3000|/kaggle/input", line, re.I)
+                      ]
+                      print(f"RESUME_CELL_INDEX={index}")
+                      print("RESUME_CELL_KEY_LINES=" + json.dumps(safe_lines[:80]))
+          PY
+
+          echo "===== PUBLISHED RESUME DATASET FILES ====="
+          kaggle datasets files "$DATASET" --page-size 100 --csv | tee kaggle-diagnosis/resume-dataset-files.csv
+          echo "===== EXISTING KERNEL STATUS ====="
+          kaggle kernels status "$REF" 2>&1 | tee kaggle-diagnosis/kernel-status.txt
+          echo "===== EXISTING KERNEL LOG TAIL ====="
+          kaggle kernels logs "$REF" 2>&1 | tail -n 180 | tee kaggle-diagnosis/kernel-log-tail.txt
+          echo "===== GPU QUOTA ====="
+          kaggle quota 2>&1 | tee kaggle-diagnosis/quota.txt
+          echo "READ_ONLY_DIAGNOSIS_COMPLETE=PASS"
+
+      - name: Preserve diagnosis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-checkpoint-mount-diagnosis
+          path: kaggle-diagnosis/
+          if-no-files-found: warn
+          retention-days: 14
+
+# Read-only status recheck requested on 2026-12-14; this workflow never submits or restarts the kernel.
+
+# Read-only Kaggle kernel status recheck requested 2026-12-14 12:47 UTC; no kernel submission or restart.

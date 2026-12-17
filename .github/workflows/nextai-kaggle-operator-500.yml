@@ -1,0 +1,217 @@
+name: NextAI CAD-BIM operator 500-step Kaggle pilot
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "training/nextai/build_operator_curriculum.py"
+      - "training/nextai/kaggle-operator-500/**"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/run_large_scale_training.py"
+      - "training/nextai/evaluate_nextai.py"
+      - "training/nextai/audit_nextai_corpus.py"
+      - "tests/nextai/test_operator_curriculum.py"
+      - ".github/workflows/nextai-kaggle-operator-500.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-operator-500
+  cancel-in-progress: false
+
+jobs:
+  validate-and-submit:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-operator-500]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    steps:
+      - name: Check out the operator curriculum
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+          submodules: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install notebook validation and Kaggle CLI dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle pillow
+
+      - name: Validate the notebook and 500-step training contract
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${KAGGLE_API_TOKEN:-}" || { echo "KAGGLE_API_TOKEN secret is missing."; exit 1; }
+          python - <<'PY'
+          import ast, json
+          from pathlib import Path
+
+          root = Path("training/nextai/kaggle-operator-500")
+          notebook = json.loads((root / "nextai_operator_500.ipynb").read_text(encoding="utf-8"))
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4
+          code_cells = [c for c in notebook.get("cells", []) if c.get("cell_type") == "code"]
+          assert len(code_cells) == 5, f"Expected 5 code cells; found {len(code_cells)}"
+          compiled = 0
+          for index, cell in enumerate(code_cells):
+              source = cell.get("source", "")
+              source = "".join(source) if isinstance(source, list) else source
+              if source.lstrip().startswith("%"):
+                  continue
+              ast.parse(source, filename=f"operator-notebook-code-cell-{index}")
+              compiled += 1
+          assert compiled == 4, f"Expected 4 parseable Python cells; found {compiled}"
+          assert metadata["id"] == "habeeblateef/nextai-cad-bim-operator-500"
+          assert metadata["is_private"] == "true"
+          assert metadata["enable_gpu"] == "true"
+          assert metadata["enable_internet"] == "true"
+          train_source = "".join(code_cells[3]["source"])
+          assert "'--max-steps', '500'" in train_source
+          assert "'--gradient-accumulation', '2'" in train_source
+          assert "'--skip-upload'" in train_source and "'--skip-compact-export'" in train_source
+          assert "'--base-model', 'Qwen/Qwen3.5-0.8B'" in train_source
+          data_source = "".join(code_cells[2]["source"])
+          assert "'--per-topic','18'" in data_source
+          assert "'--two-bedroom-cases','50'" in data_source
+          eval_source = "".join(next(c["source"] for c in notebook["cells"] if c.get("id") == "run-500-step-adaptation"))
+          assert "'--evaluation-max-records', '45'" in eval_source
+          print("NEXTAI_OPERATOR_NOTEBOOK_VALIDATION=PASS")
+          print("NEXTAI_OPERATOR_OPTIMIZER_STEP_TARGET=500")
+          print("NEXTAI_OPERATOR_CURRICULUM_VERSION=nextai-cad-bim-operator-500-v2")
+          print("NEXTAI_OPERATOR_EFFECTIVE_BATCH=2")
+          print("NEXTAI_OPERATOR_DATASET=20 base domains × 18 cases + 50 dedicated two-bedroom plans (410 authored records), separate validation/test splits")
+          print("NEXTAI_OPERATOR_KAGGLE_KERNEL=" + metadata["id"])
+          PY
+
+      - name: Build and audit the exact image-grounded operator corpus
+        run: |
+          set -euo pipefail
+          python training/nextai/build_operator_curriculum.py --output-dir /tmp/nextai-operator-500-preflight --per-topic 18 --two-bedroom-cases 50 --seed 350017
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/nextai-operator-500-preflight")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          expected = {"train": 315, "validation": 50, "test": 45}
+          assert manifest.get("records") == expected, manifest.get("records")
+          assert manifest.get("images", 0) >= 622, manifest.get("images")
+          assert manifest.get("unique_image_files") == manifest.get("images")
+          assert manifest.get("two_bedroom_examples") == 50
+          assert manifest.get("native_execution_claimed") is False
+          assert set(manifest.get("host_counts", {})) == set(expected)
+          for split in expected:
+              assert set(manifest["host_counts"][split]) == {"autocad", "revit", "freecad", "bimcraft"}
+              assert all(value > 0 for value in manifest["host_counts"][split].values())
+              rows = [json.loads(line) for line in (root / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()]
+              assert len(rows) == expected[split]
+              assert all(row.get("images") for row in rows)
+              for row in rows:
+                  for rel in row["images"]:
+                      assert (root / rel).is_file(), f"Missing image asset: {rel}"
+          topics = {json.loads(line)["topic"] for line in (root / "train.jsonl").read_text(encoding="utf-8").splitlines()}
+          required = {"bungalow_gate", "custom_grid", "room_overlap", "multistorey", "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations", "mep_intake", "mep_coordination", "complete_bungalow", "complete_multistorey", "two_bedroom_floorplan"}
+          assert required <= topics, sorted(required - topics)
+          assert len(topics) == 21, sorted(topics)
+          print("NEXTAI_OPERATOR_CORPUS_PREFLIGHT=PASS")
+          print("NEXTAI_OPERATOR_RECORDS=" + json.dumps(manifest["records"], sort_keys=True))
+          print("NEXTAI_OPERATOR_IMAGE_COUNT=" + str(manifest["images"]))
+          print("NEXTAI_OPERATOR_TOPIC_COUNT=" + str(len(topics)))
+          PY
+
+      - name: Submit the private Kaggle T4 operator training kernel
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-operator-output
+          kaggle quota > kaggle-operator-output/quota-before.txt 2>&1 || true
+          kaggle kernels status habeeblateef/nextai-cad-bim-operator-500 > kaggle-operator-output/status-before.txt 2>&1 || true
+          kaggle kernels push -p training/nextai/kaggle-operator-500 --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee kaggle-operator-output/push.txt
+          echo "habeeblateef/nextai-cad-bim-operator-500" > kaggle-operator-output/kernel-ref.txt
+
+      - name: Monitor Kaggle allocation and the 500-step job
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, subprocess, time
+          from pathlib import Path
+
+          ref = "habeeblateef/nextai-cad-bim-operator-500"
+          out = Path("kaggle-operator-output")
+          state = "UNKNOWN"
+          for attempt in range(1, 211):
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              body = (result.stdout or "") + (result.stderr or "")
+              (out / "status-latest.txt").write_text(body, encoding="utf-8")
+              upper = body.upper()
+              if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper:
+                  state = "ERROR"
+              elif "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
+                  state = "COMPLETE"
+              elif "KERNELWORKERSTATUS.RUNNING" in upper:
+                  state = "RUNNING"
+              elif "KERNELWORKERSTATUS.QUEUED" in upper:
+                  state = "QUEUED"
+              elif result.returncode:
+                  state = "STATUS_API_ERROR"
+              else:
+                  state = "UNKNOWN"
+              print(f"[Kaggle operator poll {attempt}/210] {state}: {body.strip()}", flush=True)
+              (out / "monitor-state.json").write_text(json.dumps({
+                  "poll": attempt, "state": state, "status_text": body
+              }, indent=2) + "\n", encoding="utf-8")
+              if state in {"ERROR", "COMPLETE"}:
+                  break
+              time.sleep(60)
+
+          (out / "final-state.txt").write_text(state + "\n", encoding="utf-8")
+          for name, cmd in [
+              ("kernel-logs.txt", ["kaggle", "kernels", "logs", ref]),
+              ("quota-after.txt", ["kaggle", "quota"]),
+          ]:
+              result = subprocess.run(cmd, text=True, capture_output=True)
+              body = (result.stdout or "") + (result.stderr or "")
+              (out / name).write_text(body, encoding="utf-8")
+              print(f"===== {name} (exit={result.returncode}) =====", flush=True)
+              print(body[-25000:] if body else "(empty)", flush=True)
+
+          if state == "COMPLETE":
+              target = out / "downloaded-output"
+              target.mkdir(exist_ok=True)
+              result = subprocess.run(["kaggle", "kernels", "output", ref, "-p", str(target)],
+                                      text=True, capture_output=True)
+              body = (result.stdout or "") + (result.stderr or "")
+              (out / "output-download.txt").write_text(body, encoding="utf-8")
+              print(body[-15000:] if body else "(empty)", flush=True)
+              receipts = list(target.rglob("kaggle_execution_receipt.json"))
+              bundles = list(target.rglob("nextai-operator-500-bundle.tar.gz"))
+              print("NEXTAI_OPERATOR_RECEIPTS_FOUND=" + str(len(receipts)), flush=True)
+              print("NEXTAI_OPERATOR_BUNDLES_FOUND=" + str(len(bundles)), flush=True)
+              if not receipts:
+                  raise RuntimeError("Kaggle kernel completed without its execution receipt.")
+              receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+              if receipt.get("status") != "PASS" or receipt.get("actual_optimizer_steps") != 500:
+                  raise RuntimeError("Kaggle execution receipt failed the exact 500-step acceptance gate: " +
+                                     json.dumps({k: receipt.get(k) for k in ("status", "actual_optimizer_steps")}))
+              if not bundles:
+                  raise RuntimeError("Kaggle did not return the adapter/evaluation bundle.")
+              print("NEXTAI_OPERATOR_500_STEP_RECEIPT=PASS", flush=True)
+          else:
+              raise RuntimeError("Kaggle did not complete successfully within the monitor window; state=" + state)
+          PY
+
+      - name: Upload operator pilot logs, held-out evidence and adapter bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-cad-bim-operator-500-kaggle-run
+          path: kaggle-operator-output/
+          if-no-files-found: warn
+          retention-days: 30

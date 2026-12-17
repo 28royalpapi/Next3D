@@ -1,0 +1,194 @@
+name: NextAI building model and intake validation
+
+on:
+  push:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "scripts/generate_nextai_mep.ps1"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  pull_request:
+    paths:
+      - "adapters/universal-host/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - ".github/workflows/nextai-building-model-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run host-neutral intake and building-model tests
+        run: python -m unittest discover -s tests/universal-host -v
+      - name: Run NextAI host-surface regression tests
+        run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
+
+  shared-designer-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build all shared designer target frameworks
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release
+      - name: Build AutoCAD 2015 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2016 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net45 -p:AutoCADApiPackageVersion=20.1.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2017 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=21.0.2 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2018 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net46 -p:AutoCADApiPackageVersion=22.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2019 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.0.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2020 legacy connector API
+        run: dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net47 -p:AutoCADApiPackageVersion=23.1.0 -p:NextAIUseNuGetHostSdk=true
+      - name: Build AutoCAD 2021 API with its exact 2021 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2021 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2022 API with its exact 2022 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2022 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2023 API with its exact 2023 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2023 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2024 API with its exact 2024 SDK
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2024 -p:AutoCADRuntime=net48 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 base .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2025 Update 1.4+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 through Update 1.1 .NET 8 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2026 Update 1.2+ .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2026 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Build AutoCAD 2027 .NET 10 API
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+
+  autocad-2014-api-build:
+    name: AutoCAD 2014 ObjectARX SDK API compile
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Extract the Autodesk ObjectARX 2014 SDK with its supported SFX switches
+        id: sdk
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $destination = Join-Path $env:RUNNER_TEMP "ObjectARX2014"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP "Autodesk_ObjectARX_2014.sfx.exe"
+          $uri = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"
+          Invoke-WebRequest -Uri $uri -OutFile $archive
+          $length = (Get-Item $archive).Length
+          if ($length -lt 5000000) { throw "The Autodesk ObjectARX 2014 SDK download is unexpectedly small ($length bytes)." }
+          $signature = Get-AuthenticodeSignature -FilePath $archive
+          Write-Host "OBJECTARX_2014_DOWNLOAD_BYTES=$length"
+          Write-Host "OBJECTARX_2014_AUTHENTICODE_STATUS=$($signature.Status)"
+          # Autodesk SFX packages are extractors, not plain 7-Zip archives.
+          # Autodesk documents -suppresslaunch -d to extract without starting Setup.exe.
+          $extract = Start-Process -FilePath $archive -ArgumentList @("-suppresslaunch", "-d", "`"$destination`"") -Wait -PassThru
+          Write-Host "OBJECTARX_2014_SFX_EXIT_CODE=$($extract.ExitCode)"
+          $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse -File | Where-Object { $_.FullName -match "inc-x64" } | Select-Object -First 1
+          if ($null -eq $core) {
+            # Some SFX revisions ignore -d and use their documented C:\Autodesk default.
+            $defaultRoot = "C:\Autodesk"
+            if (Test-Path $defaultRoot) { $core = Get-ChildItem -Path $defaultRoot -Filter "AcCoreMgd.dll" -Recurse -File | Where-Object { $_.FullName -match "ObjectARX.*2014|2014.*ObjectARX" } | Select-Object -First 1 }
+          }
+          if ($null -eq $core) {
+            $sevenZip = Join-Path $env:ProgramFiles "7-Zip/7z.exe"
+            if (-not (Test-Path $sevenZip)) { choco install 7zip -y --no-progress }
+            if (Test-Path $sevenZip) { & $sevenZip x $archive "-o$destination" -y | Out-Host }
+            $core = Get-ChildItem -Path $destination -Filter "AcCoreMgd.dll" -Recurse -File | Select-Object -First 1
+          }
+          if ($null -eq $core) { throw "Autodesk SFX extraction completed without an AcCoreMgd.dll reference assembly." }
+          $sdk = $core.Directory.FullName
+          foreach ($dll in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) { if (-not (Test-Path (Join-Path $sdk $dll))) { throw "Missing ObjectARX 2014 reference: $dll" } }
+          "SDK_DIR=$sdk" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "AUTOCAD_2014_OBJECTARX_SDK=VERIFIED"
+          Write-Host "AUTOCAD_2014_OBJECTARX_INCLUDE_DIR=$sdk"
+
+      - name: Compile NextAI against the AutoCAD 2014 .NET API
+        shell: pwsh
+        run: |
+          dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release -p:LegacyTargetFramework=net40 -p:InstallDir="${{ steps.sdk.outputs.SDK_DIR }}" -p:NextAIUseNuGetHostSdk=false
+          if ($LASTEXITCODE -ne 0) { throw "AutoCAD 2014 .NET API compile failed." }
+          Write-Host "NEXTAI_AUTOCAD_2014_API_COMPILE=PASS"
+
+  revit-api-build:
+    name: Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - year: "2021"
+            runtime: net48
+            sdk: "2021.1.100"
+          - year: "2022"
+            runtime: net48
+            sdk: "2022.1.80"
+          - year: "2023"
+            runtime: net48
+            sdk: "2023.1.90"
+          - year: "2024"
+            runtime: net48
+            sdk: "2024.3.60"
+          - year: "2025"
+            runtime: net8
+            sdk: "2025.4.60"
+          - year: "2025"
+            runtime: net10
+            sdk: "2025.4.60"
+          - year: "2026"
+            runtime: net8
+            sdk: "2026.4.10"
+          - year: "2026"
+            runtime: net10
+            sdk: "2026.4.10"
+          - year: "2027"
+            runtime: net10
+            sdk: "2027.3.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore and compile Revit add-in against the pinned versioned API references
+        shell: pwsh
+        run: |
+          dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release `
+            -p:RevitYear=${{ matrix.year }} `
+            -p:RevitRuntime=${{ matrix.runtime }} `
+            -p:RevitSdkPackageVersion=${{ matrix.sdk }} `
+            -p:RevitUseNuGetSdk=true
+          if ($LASTEXITCODE -ne 0) {
+            throw "Revit ${{ matrix.year }} ${{ matrix.runtime }} API compile failed."
+          }
+          Write-Host "NEXTAI_REVIT_API_COMPILE=PASS"

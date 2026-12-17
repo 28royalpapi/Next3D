@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(LegacyTargetFramework)</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AssemblyName>NextAI.Revit.Legacy</AssemblyName>
+    <RootNamespace>NextAI.Revit.Legacy</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' != 'true'">
+    <Reference Include="RevitAPI">
+      <HintPath>$(InstallDir)\RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RevitAPIUI">
+      <HintPath>$(InstallDir)\RevitAPIUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' == 'true'">
+    <PackageReference Include="$(RevitApiPackageId)" Version="$(RevitApiPackageVersion)" />
+    <PackageReference Include="$(RevitApiUiPackageId)" Version="$(RevitApiPackageVersion)"
+                      Condition="'$(RevitApiUiPackageId)' != ''" />
+  </ItemGroup>
+  <Target Name="ValidateNextAILegacyRevitSdk" BeforeTargets="PrepareForBuild" Condition="'$(NextAIUseNuGetHostSdk)' != 'true'">
+    <Error Condition="!Exists('$(InstallDir)\RevitAPI.dll')" Text="Legacy RevitAPI.dll missing. Set InstallDir to the installed Revit 2014–2020 folder." />
+    <Error Condition="!Exists('$(InstallDir)\RevitAPIUI.dll')" Text="Legacy RevitAPIUI.dll missing. Set InstallDir to the installed Revit 2014–2020 folder." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
+</Project>

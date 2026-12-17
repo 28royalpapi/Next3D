@@ -1,0 +1,252 @@
+name: NextAI GPU continuation from saved checkpoint
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-gpu-continuation.yml"
+      - "training/nextai/kaggle-continuation/nextai_kaggle_training_continuation.ipynb"
+      - "training/nextai/train_nextai.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-gpu-continuation
+  cancel-in-progress: false
+
+jobs:
+  submit-checkpoint-continuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check out Next3D training code
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+
+      - name: Set up Python and Kaggle CLI
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check six
+          kaggle --version
+
+      - name: Validate continuation notebook and resume guards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("training/nextai/kaggle-continuation")
+          notebook = json.loads((root / "nextai_kaggle_training_continuation.ipynb").read_text(encoding="utf-8"))
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          if metadata.get("kernel_sources") != ["habeeblateef/nextai-qwen3-5-engineering-pilot"]:
+              raise SystemExit("The previous completed GPU kernel output must be attached as the checkpoint source.")
+          checked = 0
+          all_code = []
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", [])
+              source = source if isinstance(source, str) else "".join(source)
+              if source.lstrip().startswith("%"):
+                  continue
+              compile(source, f"nextai_continuation_cell_{index}", "exec")
+              checked += 1
+              all_code.append(source)
+          joined = "\n".join(all_code)
+          required = [
+              "STARTING_STEPS = 1000",
+              "MAX_STEPS = 3000",
+              "--resume-from-checkpoint",
+              "checkpoint-",
+              "PREVIOUS_GPU_CHECKPOINT_RESTORE=PASS",
+          ]
+          missing = [item for item in required if item not in joined and item != "kernel_sources"]
+          if missing:
+              raise SystemExit("Continuation contract missing: " + ", ".join(missing))
+          if checked < 4:
+              raise SystemExit(f"Expected at least four executable notebook cells, found {checked}")
+          print("CONTINUATION_NOTEBOOK_SYNTAX=PASS")
+          print("RESUME_STEP_1000_TO_3000=PASS")
+          print("GPU_ONLY_GUARD=PASS")
+          PY
+          python -m compileall -q training/nextai
+
+      - name: Wait for the previous pilot and verify its resumable checkpoint and GPU quota
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, subprocess, tarfile, time
+          from pathlib import Path
+          from kagglehub.auth import whoami
+
+          username = whoami()["username"]
+          if username != "habeeblateef":
+              raise SystemExit(f"Unexpected Kaggle identity: {username}")
+
+          pilot = "habeeblateef/nextai-qwen3-5-engineering-pilot"
+          state = "UNKNOWN"
+          for attempt in range(1, 181):
+              status = subprocess.run(
+                  ["kaggle", "kernels", "status", pilot],
+                  capture_output=True, text=True, timeout=90
+              )
+              body = (status.stdout or "") + (status.stderr or "")
+              print(f"[Previous pilot poll {attempt}/180] {body.strip()}", flush=True)
+              upper = body.upper()
+              if "KERNELWORKERSTATUS.COMPLETE" in upper:
+                  state = "COMPLETE"
+                  break
+              if any(token in upper for token in (
+                  "KERNELWORKERSTATUS.ERROR",
+                  "KERNELWORKERSTATUS.CANCEL",
+                  "KERNELWORKERSTATUS.FAILED",
+              )):
+                  state = "FAILED"
+                  break
+              if status.returncode:
+                  raise SystemExit("Kaggle status API failed; refusing overlapping GPU submission.")
+              time.sleep(60)
+
+          if state != "COMPLETE":
+              raise SystemExit(f"Previous pilot did not complete successfully within the wait window; state={state}")
+
+          output_dir = Path("previous-pilot-output")
+          output_dir.mkdir(parents=True, exist_ok=True)
+          download = subprocess.run(
+              ["kaggle", "kernels", "output", pilot, "-p", str(output_dir)],
+              capture_output=True, text=True, timeout=900
+          )
+          download_text = (download.stdout or "") + (download.stderr or "")
+          print("PREVIOUS_PILOT_OUTPUT_DOWNLOAD\n" + download_text[-8000:], flush=True)
+          if download.returncode:
+              raise SystemExit("Could not download the completed GPU pilot output bundle.")
+
+          bundles = sorted(output_dir.rglob("nextai-training-output.tar.gz"))
+          receipts = sorted(output_dir.rglob("kaggle_execution_receipt.json"))
+          if len(bundles) != 1 or len(receipts) != 1:
+              raise SystemExit(
+                  f"Expected exactly one checkpoint bundle and one receipt; "
+                  f"bundles={len(bundles)} receipts={len(receipts)}"
+              )
+
+          receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "TRAINED_1000_STEPS":
+              raise SystemExit(f"Unexpected previous pilot receipt: {receipt.get('status')}")
+          if int(receipt.get("actual_optimizer_steps", 0)) != 1000:
+              raise SystemExit(f"Previous pilot did not save 1,000 optimizer steps: {receipt}")
+          if receipt.get("base_model") != "Qwen/Qwen3.5-0.8B":
+              raise SystemExit("Previous pilot base model does not match the continuation model.")
+
+          with tarfile.open(bundles[0], "r:gz") as archive:
+              members = set(archive.getnames())
+              expected = {
+                  "nextai-training-output/checkpoints/checkpoint-1000/trainer_state.json",
+                  "nextai-training-output/checkpoints/checkpoint-1000/adapter_model.safetensors",
+                  "nextai-training-output/training_config.json",
+                  "nextai-training-output/training_result.json",
+                  "nextai-training-output/compute_manifest.json",
+              }
+              missing = sorted(expected - members)
+              if missing:
+                  raise SystemExit("Previous checkpoint archive is incomplete: " + ", ".join(missing))
+              import tempfile
+              with tempfile.TemporaryDirectory(prefix="nextai-pilot-check-") as temp:
+                  archive.extractall(temp, filter="data")
+                  root = Path(temp) / "nextai-training-output"
+                  state_data = json.loads((root / "checkpoints/checkpoint-1000/trainer_state.json").read_text(encoding="utf-8"))
+                  result_data = json.loads((root / "training_result.json").read_text(encoding="utf-8"))
+                  compute_data = json.loads((root / "compute_manifest.json").read_text(encoding="utf-8"))
+                  config_data = json.loads((root / "training_config.json").read_text(encoding="utf-8"))
+                  if int(state_data.get("global_step", 0)) != 1000 or int(result_data.get("global_step", 0)) != 1000:
+                      raise SystemExit("Checkpoint trainer state/result is not at optimizer step 1,000.")
+                  if not compute_data.get("cuda_available") or not compute_data.get("gpu_name"):
+                      raise SystemExit("Checkpoint does not prove real CUDA GPU execution.")
+                  if config_data.get("base_model") != "Qwen/Qwen3.5-0.8B":
+                      raise SystemExit("Checkpoint training configuration model mismatch.")
+                  print("SAVED_CHECKPOINT_STEP_1000=PASS")
+                  print("SAVED_CHECKPOINT_CUDA_PROVENANCE=PASS")
+
+          quota = subprocess.run(["kaggle", "quota"], capture_output=True, text=True, timeout=60)
+          quota_text = (quota.stdout or "") + (quota.stderr or "")
+          print("GPU_QUOTA_BEFORE_CONTINUATION\n" + quota_text, flush=True)
+          remaining_hours = None
+          for line in quota_text.splitlines():
+              fields = line.split()
+              if len(fields) >= 3 and fields[0] == "GPU" and fields[2].endswith("h"):
+                  try:
+                      remaining_hours = float(fields[2][:-1])
+                  except ValueError:
+                      pass
+          if remaining_hours is None:
+              raise SystemExit("Could not parse remaining GPU quota; refusing another session.")
+          print(f"GPU_QUOTA_REMAINING_HOURS={remaining_hours:.2f}")
+          if remaining_hours < 3.0:
+              raise SystemExit("Less than 3.0 GPU hours remain; checkpoint continuation not submitted.")
+          print("PREVIOUS_GPU_CHECKPOINT_VERIFIED=PASS")
+          print("KAGGLE_GPU_QUOTA_PREFLIGHT=PASS")
+          PY
+
+      - name: Create private continuation kernel metadata
+        run: |
+          mkdir -p training/nextai/kaggle-continuation
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("training/nextai/kaggle-continuation")
+          metadata = {
+            "id": "habeeblateef/nextai-qwen3-5-engineering-continuation",
+            "title": "NextAI Qwen3.5 Engineering Continuation",
+            "code_file": "nextai_kaggle_training_continuation.ipynb",
+            "language": "python",
+            "kernel_type": "notebook",
+            "is_private": "true",
+            "enable_gpu": "true",
+            "enable_internet": "true",
+            "machine_shape": "NvidiaTeslaT4",
+            "dataset_sources": ["habeeblateef/nextai-audited-training-corpus"],
+            "competition_sources": [],
+            "kernel_sources": ["habeeblateef/nextai-qwen3-5-engineering-pilot"],
+            "model_sources": []
+          }
+          (root / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          print("CONTINUATION_KERNEL_ID=" + metadata["id"])
+          print("ATTACHED_CHECKPOINT_SOURCE=" + metadata["kernel_sources"][0])
+          PY
+
+      - name: Submit continuation from optimizer step 1000 to 3000
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          kaggle kernels push -p training/nextai/kaggle-continuation --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee continuation-push.log
+          echo "KAGGLE_CHECKPOINT_CONTINUATION_SUBMITTED=PASS"
+
+      - name: Capture initial continuation status and logs
+        if: always()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p continuation-evidence
+          ref="habeeblateef/nextai-qwen3-5-engineering-continuation"
+          kaggle kernels status "$ref" > continuation-evidence/status.txt 2>&1 || true
+          kaggle kernels logs "$ref" > continuation-evidence/logs.txt 2>&1 || true
+          kaggle quota > continuation-evidence/quota.txt 2>&1 || true
+          cat continuation-evidence/status.txt || true
+      - name: Preserve continuation launch evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-gpu-continuation-launch-evidence
+          path: |
+            continuation-push.log
+            continuation-evidence/
+          if-no-files-found: warn
+          retention-days: 30

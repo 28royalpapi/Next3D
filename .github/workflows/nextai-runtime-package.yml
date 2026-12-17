@@ -1,0 +1,18 @@
+name: NextAI runtime packaging (manual diagnostics)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  instructions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the canonical 6,000-step release pipeline
+        run: |
+          echo "The canonical release pipeline is .github/workflows/nextai-posttraining-evaluation.yml."
+          echo "It performs held-out evaluation, Q4_K_M/Q8_0 export, Windows runtime packaging and native FreeCAD bedroom acceptance in one linked run."
+          echo "This manual compatibility workflow does not launch training or create a second model package."

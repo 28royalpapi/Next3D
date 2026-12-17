@@ -1,0 +1,209 @@
+name: NextAI Kaggle live status and quota audit
+# Read-only final handoff refresh: verify the 6k-to-12k continuation before selecting the next training base.
+# 2026-12-17: Refresh exact version-5 status, quota, and historical 6k exposure/token receipts; never submit or mutate.
+# This audit never submits, restarts, cancels, or edits the remote Kaggle kernel.
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-current-status.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  status-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Inspect remote kernel metadata and recovery dataset attachment
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "NEXTAI_KAGGLE_AUDIT_MODE=READ_ONLY" # Live verification after kernel version 5 continuation submission; this workflow does not submit or restart training.
+          echo "NEXTAI_KAGGLE_AUDIT_TIME_UTC=$(date -u +%FT%TZ)"
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          PULL_DIR="$(mktemp -d)"
+          kaggle kernels pull "$REF" -p "$PULL_DIR" -m
+          python - "$PULL_DIR/kernel-metadata.json" "$DATASET" <<'PY'
+          import json, sys
+          from pathlib import Path
+          metadata = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          sources = metadata.get("dataset_sources") or []
+          print("REMOTE_KERNEL_DATASET_SOURCES=" + json.dumps(sources))
+          print("REMOTE_RESUME_DATASET_ATTACHED=" + str(sys.argv[2] in sources).upper())
+          print("REMOTE_KERNEL_GPU_ENABLED=" + str(metadata.get("enable_gpu")).upper())
+          print("REMOTE_KERNEL_MACHINE_SHAPE=" + str(metadata.get("machine_shape")))
+          PY
+          echo "===== REMOTE KERNEL METADATA ====="
+          cat "$PULL_DIR/kernel-metadata.json"
+      - name: Read current priority kernel status and free quota (no submission)
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +e
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          echo "KAGGLE_KERNEL_REF=$REF"
+          kaggle kernels status "$REF" 2>&1
+          echo "KAGGLE_STATUS_EXIT=$?"
+          echo "===== CURRENT KAGGLE QUOTA ====="
+          kaggle quota 2>&1
+          echo "KAGGLE_QUOTA_EXIT=$?"
+          echo "===== EXISTING KERNEL LOG TAIL ====="
+          kaggle kernels logs "$REF" 2>&1 | tail -n 160
+          echo "KAGGLE_LOGS_PIPE_EXIT=${PIPESTATUS[0]}"
+          echo "===== NEXTAI POST-TRAINING EXPORT KERNEL STATUS (READ ONLY) ====="
+          POSTTRAINING_REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-posttraining-6000"
+          echo "KAGGLE_POSTTRAINING_KERNEL_REF=$POSTTRAINING_REF"
+          kaggle kernels status "$POSTTRAINING_REF" 2>&1
+          echo "KAGGLE_POSTTRAINING_STATUS_EXIT=$?"
+          echo "===== POST-TRAINING EXPORT LOG TAIL ====="
+          kaggle kernels logs "$POSTTRAINING_REF" 2>&1 | tail -n 120
+          echo "KAGGLE_POSTTRAINING_LOGS_EXIT=${PIPESTATUS[0]}"
+          echo "===== QUOTA RECHECK AFTER CURRENT KERNEL STATUS ====="
+          kaggle quota 2>&1
+      - name: Read the original completed 6,000-step training token audit (historical Kaggle kernel version 4)
+        continue-on-error: true
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
+          mkdir -p kaggle-step6000-metrics
+          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '(training_result|corpus_audit|large_scale_run_report)\.json$'
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("kaggle-step6000-metrics")
+          files = sorted(root.rglob("*.json"))
+          for path in files:
+              print("STEP6000_METRIC_FILE=" + str(path.relative_to(root)))
+          audits = [p for p in files if p.name == "corpus_audit.json"]
+          results = [p for p in files if p.name == "training_result.json"]
+          if audits:
+              audit = json.loads(audits[0].read_text(encoding="utf-8"))
+              for key in ("status", "train_text_tokens", "validation_text_tokens", "held_out_test_text_tokens", "train_records", "validation_records", "test_records"):
+                  if key in audit:
+                      print("STEP6000_CORPUS_" + key.upper() + "=" + str(audit[key]))
+          else:
+              print("STEP6000_CORPUS_TOKEN_AUDIT=NOT_IN_VERSION_4_OUTPUT")
+          if results:
+              result = json.loads(results[0].read_text(encoding="utf-8"))
+              for key in ("global_step", "measured_unique_train_text_tokens", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "max_steps_requested", "run_scope"):
+                  if key in result:
+                      print("STEP6000_TRAINING_" + key.upper() + "=" + str(result[key]))
+              metrics = result.get("training_metrics") or {}
+              for key in ("train_loss", "train_runtime", "train_samples_per_second", "train_steps_per_second"):
+                  if key in metrics:
+                      print("STEP6000_METRIC_" + key.upper() + "=" + str(metrics[key]))
+          else:
+              print("STEP6000_TRAINING_RESULT=NOT_IN_VERSION_4_OUTPUT")
+          configs = [p for p in files if p.name == "training_config.json"]
+          if configs:
+              config = json.loads(configs[0].read_text(encoding="utf-8"))
+              for key in ("global_step_at_start", "max_steps", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "effective_batch_size", "max_seq_length", "batch_size", "gradient_accumulation", "train_sampling_strategy"):
+                  if key in config:
+                      print("STEP6000_CONFIG_" + key.upper() + "=" + str(config[key]))
+              print("STEP6000_CONFIG_KEYS=" + json.dumps(sorted(config.keys())))
+          else:
+              print("STEP6000_TRAINING_CONFIG=NOT_IN_VERSION_4_OUTPUT")
+          PY
+      - name: Retrieve and verify the completed training receipt (download only; no Kaggle submission)
+        if: success()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          STATUS="$(kaggle kernels status "$REF" 2>&1)"
+          echo "$STATUS"
+          if ! echo "$STATUS" | grep -Eiq "COMPLETE"; then
+            echo "MODEL_OUTPUT_VERIFICATION=SKIPPED_KERNEL_NOT_COMPLETE"
+            exit 0
+          fi
+          mkdir -p kaggle-completed-output
+          kaggle kernels output "$REF" -p kaggle-completed-output
+          python - <<'PY'
+          import json, math, tarfile
+          from pathlib import Path
+
+          root = Path("kaggle-completed-output")
+          files = sorted(path for path in root.rglob("*") if path.is_file())
+          for path in files:
+              print(f"KAGGLE_OUTPUT_FILE={path.relative_to(root)} BYTES={path.stat().st_size}")
+          receipts = list(root.rglob("kaggle_execution_receipt.json"))
+          bundles = list(root.rglob("nextai-training-output.tar.gz"))
+          if len(receipts) != 1 or len(bundles) != 1:
+              raise SystemExit(
+                  "TRAINING_OUTPUT_NOT_VERIFIED: expected exactly one "
+                  f"kaggle_execution_receipt.json and one nextai-training-output.tar.gz; "
+                  f"found receipts={len(receipts)} bundles={len(bundles)}"
+              )
+          receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+          expected_steps_by_status = {"TRAINED_6000_STEPS": 6000, "TRAINED_12000_STEPS": 12000}
+          expected_steps = expected_steps_by_status.get(receipt.get("status"))
+          if expected_steps is None:
+              raise SystemExit(f"TRAINING_RECEIPT_STATUS_MISMATCH: {receipt.get('status')}")
+          if int(receipt.get("actual_optimizer_steps", 0)) != expected_steps:
+              raise SystemExit(f"TRAINING_STEP_COUNT_MISMATCH: expected={expected_steps} actual={receipt.get('actual_optimizer_steps')}")
+          loss = receipt.get("train_loss")
+          if not isinstance(loss, (int, float)) or not math.isfinite(float(loss)):
+              raise SystemExit(f"TRAINING_LOSS_INVALID: {loss}")
+          if not receipt.get("gpu_name") or receipt.get("hugging_face_upload") is not False:
+              raise SystemExit("GPU_EVIDENCE_MISSING_OR_REMOTE_UPLOAD_NOT_DISABLED")
+          bundle = bundles[0]
+          if bundle.stat().st_size < 100_000_000:
+              raise SystemExit(f"TRAINING_BUNDLE_TOO_SMALL: {bundle.stat().st_size}")
+          with tarfile.open(bundle, "r:gz") as archive:
+              members = archive.getmembers()
+              names = {item.name for item in members}
+              required = [
+                  "nextai-training-output/training_result.json",
+                  "nextai-training-output/compute_manifest.json",
+                  "nextai-training-output/training_config.json",
+              ]
+              for item in required:
+                  if item not in names:
+                      raise SystemExit(f"TRAINING_BUNDLE_MISSING={item}")
+              def read_json(name):
+                  stream = archive.extractfile(name)
+                  if stream is None:
+                      raise SystemExit(f"TRAINING_BUNDLE_CANNOT_READ={name}")
+                  return json.load(stream)
+              training = read_json("nextai-training-output/training_result.json")
+              compute = read_json("nextai-training-output/compute_manifest.json")
+              if int(training.get("global_step", 0)) != expected_steps:
+                  raise SystemExit(f"BUNDLE_GLOBAL_STEP_MISMATCH: {training.get('global_step')}")
+              if not compute.get("cuda_available") or not compute.get("gpu_name"):
+                  raise SystemExit("BUNDLE_GPU_MANIFEST_MISSING")
+              for folder in ("adapter/", "merged_16bit/", "checkpoints/"):
+                  if not any(name.startswith("nextai-training-output/" + folder) for name in names):
+                      raise SystemExit(f"TRAINING_BUNDLE_DIRECTORY_MISSING={folder}")
+              checkpoint_state = f"nextai-training-output/checkpoints/checkpoint-{expected_steps}/trainer_state.json"
+              if checkpoint_state not in names:
+                  raise SystemExit(f"TRAINING_BUNDLE_MISSING_LATEST_CHECKPOINT={checkpoint_state}")
+              state_data = read_json(checkpoint_state)
+              if int(state_data.get("global_step", 0)) != expected_steps:
+                  raise SystemExit(f"CHECKPOINT_GLOBAL_STEP_MISMATCH: {state_data.get('global_step')}")
+              metrics = training.get("training_metrics") or {}
+              if metrics.get("train_loss") is None or abs(float(metrics["train_loss"]) - float(loss)) > 1e-8:
+                  raise SystemExit("TRAINING_LOSS_RECEIPT_BUNDLE_MISMATCH")
+              print("VERIFIED_TRAINING_STATUS=" + str(receipt.get("status")))
+              print("VERIFIED_OPTIMIZER_STEPS=" + str(expected_steps))
+              print("VERIFIED_GPU=" + str(compute.get("gpu_name")))
+              print("VERIFIED_TRAIN_LOSS=" + str(metrics["train_loss"]))
+              print("VERIFIED_TRAIN_RUNTIME_SECONDS=" + str(metrics.get("train_runtime")))
+              print("VERIFIED_CORPUS_MANIFEST_SHA256=" + str(receipt.get("corpus_manifest_sha256")))
+              print("VERIFIED_ADAPTER_FILE_COUNT=" + str(sum(name.startswith("nextai-training-output/adapter/") and not name.endswith("/") for name in names)))
+              print("VERIFIED_MERGED_CHECKPOINT_FILE_COUNT=" + str(sum(name.startswith("nextai-training-output/merged_16bit/") and not name.endswith("/") for name in names)))
+              print("KAGGLE_MODEL_OUTPUT_VERIFICATION=PASS")
+          PY
+# This workflow only reads the existing kernel, quota, and output files. It never pushes, restarts, or schedules Kaggle training.
