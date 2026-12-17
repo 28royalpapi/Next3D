@@ -17,6 +17,7 @@ from design_intake import (
     _valid_level_opening_counts,
     _valid_opening_schedule,
     explicit_storey_updates,
+    merge_confirmed_answers,
     next_required_question,
 )
 from floorplan_contract import FloorPlanError, validate_floor_plan
@@ -78,6 +79,104 @@ class ArchitecturalInterviewTests(unittest.TestCase):
     def test_explicit_two_storeys_are_recognized(self):
         updates = explicit_storey_updates("Make it two storeys", {}, {})
         self.assertEqual(updates["storeys"], 2)
+
+    def test_partial_room_rename_preserves_untouched_rooms_and_grid_allocations(self):
+        current = {
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 20.0},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 12.0},
+                {"id": "bedroom", "name": "Bedroom", "target_area_m2": 14.0},
+            ],
+            "grid_room_allocations": [
+                {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                {"room_id": "kitchen", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+                {"room_id": "bedroom", "x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3"},
+            ],
+        }
+        merged = merge_confirmed_answers(current, {
+            "room_program": [{"id": "bedroom", "name": "Master Bedroom"}],
+        })
+        self.assertEqual(len(merged["room_program"]), 3)
+        self.assertEqual(
+            {item["id"]: item["name"] for item in merged["room_program"]}["bedroom"],
+            "Master Bedroom",
+        )
+        self.assertEqual(
+            next(item for item in merged["room_program"] if item["id"] == "bedroom")["target_area_m2"],
+            14.0,
+        )
+        self.assertEqual(len(merged["grid_room_allocations"]), 3)
+
+    def test_partial_room_move_preserves_other_allocations_and_updates_one_box(self):
+        current = {
+            "grid_room_allocations": [
+                {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                {"room_id": "kitchen", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+            ],
+        }
+        merged = merge_confirmed_answers(current, {
+            "grid_room_allocations": [
+                {"room_id": "kitchen", "x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+            ],
+        })
+        self.assertEqual(len(merged["grid_room_allocations"]), 2)
+        kitchen = next(item for item in merged["grid_room_allocations"] if item["room_id"] == "kitchen")
+        living = next(item for item in merged["grid_room_allocations"] if item["room_id"] == "living")
+        self.assertEqual(kitchen["y_start"], "2")
+        self.assertEqual(living["y_start"], "1")
+
+    def test_partial_upper_floor_room_and_grid_edit_preserves_other_level_content(self):
+        current = {
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [
+                    {"id": "living", "name": "Living Room"},
+                    {"id": "kitchen", "name": "Kitchen"},
+                ]},
+                {"level_id": "first", "spaces": [
+                    {"id": "master", "name": "Master Bedroom"},
+                    {"id": "study", "name": "Study"},
+                ]},
+            ],
+            "level_grid_layouts": [
+                {"level_id": "ground", "grid_definition": {
+                    "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 5000}],
+                    "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}],
+                }, "grid_room_allocations": [
+                    {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                    {"room_id": "kitchen", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                ]},
+                {"level_id": "first", "grid_definition": {
+                    "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 4000}],
+                    "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 4000}],
+                }, "grid_room_allocations": [
+                    {"room_id": "master", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                    {"room_id": "study", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                ]},
+            ],
+        }
+        merged = merge_confirmed_answers(current, {
+            "level_room_programs": [
+                {"level_id": "first", "spaces": [{"id": "master", "name": "Primary Suite"}]}
+            ],
+            "level_grid_layouts": [
+                {"level_id": "first", "grid_definition": {
+                    "x_axes": [{"id": "B", "coordinate_mm": 3500}],
+                }, "grid_room_allocations": [
+                    {"room_id": "master", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"}
+                ]},
+            ],
+        })
+        self.assertEqual(len(merged["level_room_programs"]), 2)
+        self.assertEqual(len(merged["level_room_programs"][0]["spaces"]), 2)
+        first = next(item for item in merged["level_room_programs"] if item["level_id"] == "first")
+        self.assertEqual(len(first["spaces"]), 2)
+        self.assertEqual(first["spaces"][0]["name"], "Primary Suite")
+        self.assertEqual(len(merged["level_grid_layouts"]), 2)
+        first_grid = next(item for item in merged["level_grid_layouts"] if item["level_id"] == "first")
+        self.assertEqual(len(first_grid["grid_definition"]["x_axes"]), 2)
+        self.assertEqual(len(first_grid["grid_room_allocations"]), 2)
+        ground = next(item for item in merged["level_grid_layouts"] if item["level_id"] == "ground")
+        self.assertEqual(len(ground["grid_room_allocations"]), 2)
 
     def test_custom_grid_boxes_reject_positive_area_overlap(self):
         brief = grid_brief(
