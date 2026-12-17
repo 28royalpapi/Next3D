@@ -75,7 +75,7 @@ internal static class NativeOperatorExecutor
             var floorPlanSpec = FloorPlanBuilder.FromContractJson(floorPlan.GetRawText());
             IReadOnlyDictionary<string, object> floorPlanReceipt =
                 FloorPlanBuilder.Build(document, floorPlanSpec, userApproved: true);
-            object createdIds = floorPlanReceipt.TryGetValue("created_object_ids", out object? ids)
+            object createdIds = floorPlanReceipt.TryGetValue("created_object_ids", out object? ids) && ids is not null
                 ? ids : Array.Empty<string>();
             var architecturalReceipt = new Dictionary<string, object>
             {
