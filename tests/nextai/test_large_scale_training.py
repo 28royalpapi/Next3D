@@ -47,6 +47,7 @@ from training.nextai.train_nextai import (
     conversation_row_for_collator,
     conversation_batch_for_collator,
     build_progressive_curriculum_order,
+    build_native_operator_replay_indices,
     curriculum_stage_for_record,
     validate_resume_compatibility,
 )
@@ -1340,6 +1341,111 @@ class MultimodalConversationCollatorTests(unittest.TestCase):
 
 
 class ProgressiveCurriculumScheduleTests(unittest.TestCase):
+    HOST_WEIGHTS = {
+        "autocad": 0.40,
+        "revit": 0.40,
+        "freecad": 0.10,
+        "bimcraft": 0.10,
+    }
+
+    def test_native_operator_replay_applies_40_40_10_10_to_real_execution_records(self):
+        rows = []
+        for host, count in (
+            ("autocad", 12),
+            ("revit", 12),
+            ("freecad", 8),
+            ("bimcraft", 8),
+        ):
+            for index in range(count):
+                rows.append({
+                    "application": host,
+                    "operator_training_evidence": {
+                        "host_id": host,
+                        "native_execution_trace": True,
+                    },
+                })
+        replay, report = build_native_operator_replay_indices(
+            rows,
+            host_weights=self.HOST_WEIGHTS,
+            replay_count=1000,
+            seed=71,
+        )
+        observed = {host: 0 for host in self.HOST_WEIGHTS}
+        for row_index in replay:
+            host = rows[row_index]["operator_training_evidence"]["host_id"]
+            observed[host] += 1
+        self.assertEqual(observed, {
+            "autocad": 400,
+            "revit": 400,
+            "freecad": 100,
+            "bimcraft": 100,
+        })
+        self.assertEqual(report["host_exposures"], observed)
+        self.assertEqual(report["source_records_by_host"], {
+            "autocad": 12,
+            "revit": 12,
+            "freecad": 8,
+            "bimcraft": 8,
+        })
+
+    def test_l0_host_labeled_lessons_are_not_native_operator_replay(self):
+        rows = [
+            {"application": host, "evidence_level": "L0_authored_learning_example"}
+            for host in self.HOST_WEIGHTS
+        ]
+        replay, report = build_native_operator_replay_indices(
+            rows,
+            host_weights=self.HOST_WEIGHTS,
+            replay_count=100,
+            seed=72,
+        )
+        self.assertEqual(replay, [])
+        self.assertEqual(report["exposures"], 0)
+        with self.assertRaisesRegex(RuntimeError, "missing for"):
+            build_native_operator_replay_indices(
+                rows,
+                host_weights=self.HOST_WEIGHTS,
+                replay_count=10,
+                seed=72,
+            )
+
+    def test_native_operator_replay_is_interleaved_and_manifested(self):
+        rows = [
+            {"domain": "cad_parametric_part"},
+            {"domain": "design_intake_residential"},
+            {"domain": "engineering_structural_axial"},
+            {"domain": "design_execution_residential"},
+        ]
+        for host in self.HOST_WEIGHTS:
+            for index in range(4):
+                rows.append({
+                    "application": host,
+                    "domain": "cad_native_operation",
+                    "operator_training_evidence": {
+                        "host_id": host,
+                        "native_execution_trace": True,
+                    },
+                })
+        order, manifest = build_progressive_curriculum_order(
+            rows,
+            seed=73,
+            replay_fraction=0,
+            replay_chunk_size=2,
+            operator_replay_fraction=0.5,
+            host_weights=self.HOST_WEIGHTS,
+        )
+        replay = manifest["native_operator_replay"]
+        self.assertEqual(replay["exposures"], 6)
+        self.assertEqual(replay["host_exposures"], {
+            "autocad": 2,
+            "revit": 2,
+            "freecad": 1,
+            "bimcraft": 1,
+        })
+        self.assertEqual(len(order), manifest["unique_training_records"] + 6)
+        self.assertEqual(manifest["operator_replay_host_weights"], self.HOST_WEIGHTS)
+
+
     def test_curriculum_orders_five_stages_with_spaced_rehearsal(self):
         rows = (
             [{"domain": "engineering_statics_beam_udl"} for _ in range(2)]
