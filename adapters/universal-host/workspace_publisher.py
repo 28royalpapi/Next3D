@@ -40,3 +40,23 @@ class WorkspacePublisher:
         if not isinstance(observation, dict):
             raise RuntimeError("NextAI workspace broker returned no observation receipt.")
         return observation
+
+    def current(self) -> dict:
+        """Return the latest normalized native workspace from the local broker."""
+        request = Request(
+            self.broker + "/v1/hosts/" + self.host_id + "/workspace",
+            headers={"Authorization": "Bearer " + self._token},
+            method="GET",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                result = json.loads(response.read(1_000_000).decode("utf-8"))
+        except HTTPError as exc:
+            detail = exc.read(4096).decode("utf-8", errors="replace")
+            raise RuntimeError("NextAI workspace broker rejected the read: " + detail) from exc
+        except (OSError, URLError) as exc:
+            raise RuntimeError("NextAI local workspace broker is unavailable: " + str(exc)) from exc
+        workspace = result.get("workspace")
+        if not isinstance(workspace, dict):
+            raise RuntimeError("NextAI has not observed an active " + self.host_id + " workspace.")
+        return workspace

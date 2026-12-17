@@ -25,6 +25,40 @@ def _vec(value):
     return [round(float(value.x), 4), round(float(value.y), 4), round(float(value.z), 4)]
 
 
+_NATIVE_CATALOGUE_CACHE = None
+
+
+def _native_tool_catalogue():
+    """Expose the reviewed FreeCAD typed tool schemas to the standalone operator."""
+    global _NATIVE_CATALOGUE_CACHE
+    if _NATIVE_CATALOGUE_CACHE is not None:
+        return _NATIVE_CATALOGUE_CACHE
+    try:
+        from next_ai import tool_registry
+        commands = []
+        for item in tool_registry.TOOLS:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            read_only = bool(item.get("read_only", False))
+            commands.append({
+                "id": item["name"],
+                "description": str(item.get("description", ""))[:2500],
+                "parameters": item.get("parameters") if isinstance(item.get("parameters"), dict) else {},
+                "registration_kind": "observe" if read_only else "edit",
+                # The FreeCAD dispatcher wraps an approved plan in one
+                # openTransaction/commitTransaction/abortTransaction boundary.
+                "undoable": not read_only,
+            })
+        _NATIVE_CATALOGUE_CACHE = {
+            "schema_version": str(getattr(tool_registry, "TOOL_SCHEMA_VERSION", "unknown")),
+            "commands": commands,
+        }
+    except Exception:
+        # Manual observation must continue even if the optional agent package is absent.
+        _NATIVE_CATALOGUE_CACHE = {"schema_version": "unavailable", "commands": []}
+    return _NATIVE_CATALOGUE_CACHE
+
+
 def _object_state(obj: Any) -> dict:
     item = {
         "id": str(getattr(obj, "Name", "")),
@@ -182,7 +216,8 @@ class FreeCADWorkspaceObserver:
             "active_command": "",
             "objects": objects,
             "object_count": object_count,
-            "workspace_summary": {"source": "FreeCAD native document observer", "observed_at": time.time()},
+            "native_catalogue": _native_tool_catalogue(),
+            "workspace_summary": {"source": "FreeCAD native document observer + reviewed NextAI tool registry", "observed_at": time.time()},
         }
 
     def publish_if_changed(self, force: bool = False):
