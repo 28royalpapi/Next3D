@@ -937,5 +937,18 @@ class LiveManualEditToolTests(unittest.TestCase):
         self.assertEqual(properties["limit"]["maximum"], 500)
         self.assertTrue(tool["read_only"])
 
+    def test_freecad_unmatched_natural_language_query_falls_back_to_full_catalogue(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        commands = ["Draft_Line", "Draft_Rectangle", "BIM_Wall", "Part_Box"]
+        gui = SimpleNamespace(listWorkbenches=lambda: {}, listCommands=lambda: commands)
+        app = SimpleNamespace(Version=lambda: "1.1.0")
+        with patch.object(freecad_tools, "_apps", return_value=(app, gui)):
+            result = freecad_tools.discover_capabilities(query="make an unusual 18 room duplex")
+        self.assertFalse(result["query_matched"])
+        self.assertEqual(result["matched_command_count"], len(commands))
+        self.assertEqual(result["commands"], sorted(commands))
+        self.assertIsNone(result["next_offset"])
+
 if __name__ == "__main__":
     unittest.main()
