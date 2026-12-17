@@ -229,6 +229,33 @@ def validate_operator_training_manifest(
                 ):
                     errors.append(f"{field}[{host}][{index}]: {error}")
 
+    # A successful host operation is replayable only as a complete decision
+    # episode: the same training record must also carry the live workspace
+    # observation and the live-schema tool-use episode that preceded it.
+    for host in EXPECTED_HOST_VERSIONS:
+        workspace_ids = {
+            str(item.get("record_id", "")).strip()
+            for item in _receipt_list(manifest, "workspace_observations_by_host", host)
+            if isinstance(item, Mapping)
+        }
+        tool_use_ids = {
+            str(item.get("record_id", "")).strip()
+            for item in _receipt_list(manifest, "tool_use_episodes_by_host", host)
+            if isinstance(item, Mapping)
+        }
+        execution_ids = {
+            str(item.get("record_id", "")).strip()
+            for item in _receipt_list(manifest, "native_execution_traces_by_host", host)
+            if isinstance(item, Mapping)
+        }
+        missing_context = execution_ids - (workspace_ids & tool_use_ids)
+        if missing_context:
+            errors.append(
+                f"{host} has {len(missing_context)} successful execution receipts "
+                "without matching workspace observation and live-schema tool-use receipts "
+                "on the same training record"
+            )
+
     weights = manifest.get("host_training_weights")
     if not isinstance(weights, Mapping):
         weights = {}
