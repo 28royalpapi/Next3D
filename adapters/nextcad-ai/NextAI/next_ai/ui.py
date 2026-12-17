@@ -562,6 +562,25 @@ class NextAIWidget(QtWidgets.QWidget):
                     "Waiting for one required architectural answer · no CAD changes were made."
                 )
                 return
+        if plan and self._architectural_interview_active:
+            try:
+                plan_check = design_intake.validate_architectural_plan_against_brief(
+                    self._design_brief, plan
+                )
+            except Exception as exc:
+                self.status.setText("Architectural plan validation failed; no CAD changes were made.")
+                self._append("NextAI", "The proposed building plan could not be checked against the confirmed brief: " + str(exc))
+                return
+            if not plan_check.get("valid"):
+                reason = str(plan_check.get("reason", "The plan did not match the confirmed design brief."))
+                self.status.setText("Proposed building differs from the confirmed brief — no CAD changes were made.")
+                self._append("NextAI", "I rejected this proposed native building plan before execution: " + reason)
+                self._messages.append({
+                    "role": "system",
+                    "content": "The proposed architectural plan failed deterministic confirmation checks and was NOT executed. Revise the plan so it matches the accumulated user-confirmed brief exactly. Validation issue: " + reason,
+                })
+                return
+
         if not plan:
             if self._verification_rounds > 0:
                 self.status.setText("Native result reviewed — no further operation was proposed.")
