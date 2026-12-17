@@ -30,9 +30,11 @@ class FinalOperatorMergeTests(unittest.TestCase):
             base.mkdir()
             evidence_dir = base / "evidence"
             evidence_dir.mkdir()
-            artifact = evidence_dir / "shared-trace.json"
-            artifact.write_text('{"native":"captured"}', encoding="utf-8")
-            artifact_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            artifact_hashes = {}
+            for host in EXPECTED_HOST_VERSIONS:
+                artifact = evidence_dir / f"{host}-trace.json"
+                artifact.write_text(json.dumps({"native": host}), encoding="utf-8")
+                artifact_hashes[host] = hashlib.sha256(artifact.read_bytes()).hexdigest()
 
             for split in ("train", "validation", "test"):
                 image_path = base / "images" / f"{split}.png"
@@ -50,17 +52,18 @@ class FinalOperatorMergeTests(unittest.TestCase):
                     ],
                 }]
                 if split == "train":
-                    rows.append({
-                        "record_id": "autocad-native-record",
-                        "split": "train",
-                        "source_group_sha256": "native-source-train",
-                        "split_group": "native-group-train",
-                        "images": [f"images/{split}.png"],
-                        "messages": [
-                            {"role": "user", "content": "Use a live AutoCAD native tool."},
-                            {"role": "assistant", "content": "Native result received."},
-                        ],
-                    })
+                    for host in EXPECTED_HOST_VERSIONS:
+                        rows.append({
+                            "record_id": f"{host}-native-record",
+                            "split": "train",
+                            "source_group_sha256": f"{host}-native-source",
+                            "split_group": f"{host}-native-group",
+                            "images": [f"images/{split}.png"],
+                            "messages": [
+                                {"role": "user", "content": f"Use a live {host} native tool."},
+                                {"role": "assistant", "content": "Native result received."},
+                            ],
+                        })
                 (base / f"{split}.jsonl").write_text(
                     "".join(json.dumps(row) + "\n" for row in rows),
                     encoding="utf-8",
@@ -70,9 +73,9 @@ class FinalOperatorMergeTests(unittest.TestCase):
             def make_receipt(host, version, kind):
                 common = {
                     "evidence_id": f"{host}-{kind}",
-                    "record_id": "autocad-native-record",
-                    "artifact_path": "evidence/shared-trace.json",
-                    "artifact_sha256": artifact_sha,
+                    "record_id": f"{host}-native-record",
+                    "artifact_path": f"evidence/{host}-trace.json",
+                    "artifact_sha256": artifact_hashes[host],
                     "project_id_hash": "a" * 64,
                     "application": host,
                     "application_version": version,
