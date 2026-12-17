@@ -114,13 +114,17 @@ internal static class RevitWorkspaceObserver
                     kind = type.Kind.ToString()
                 }).ToArray(),
             family_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
-                .Where(symbol => symbol.Category != null).Take(400)
+                .Where(symbol => symbol.Category != null &&
+                    (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ||
+                     symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Windows))
+                .Take(400)
                 .Select(symbol => new
                 {
                     unique_id = symbol.UniqueId,
                     name = symbol.Name,
                     family_name = symbol.FamilyName,
                     category = symbol.Category!.Name,
+                    category_id = symbol.Category!.Id.IntegerValue,
                     placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
                     is_active = symbol.IsActive
                 }).ToArray()

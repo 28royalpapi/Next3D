@@ -15,10 +15,10 @@ internal static class AutoCADWorkspaceObserver
 {
     private static DateTime _lastPublishUtc = DateTime.MinValue;
 
-    internal static async Task PublishAsync()
+    internal static async Task PublishAsync(bool force = false)
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
-        if (doc is null || (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 700) return;
+        if (doc is null || (!force && (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 700)) return;
         _lastPublishUtc = DateTime.UtcNow;
         try
         {

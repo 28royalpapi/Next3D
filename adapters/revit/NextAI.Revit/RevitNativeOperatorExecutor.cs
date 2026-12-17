@@ -169,8 +169,6 @@ internal static class RevitNativeOperatorExecutor
                 transaction.RollBack();
             throw;
         }
-        finally { transaction.Dispose(); }
-
         try { RevitWorkspaceObserver.PublishAsync(uiapp, expectedVersion, force: true).GetAwaiter().GetResult(); } catch { }
         return new Dictionary<string, object>
         {

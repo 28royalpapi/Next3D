@@ -251,6 +251,8 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                 handoffEnvelope.Dispose();
                 NextAIApplication.HandoffFinished();
             }
+            if (request == RequestKind.ExecuteOperatorPlan)
+                NextAIPage.CompleteNativeOperation("No active Revit project was available. No changes were made.");
             TaskDialog.Show("NextAI", "Open a Revit project first.");
             return;
         }
@@ -265,7 +267,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             }
             try
             {
-                var receipt = RevitNativeOperatorExecutor.Execute(uiapp, operatorPlanJson, _hostVersion);
+                var receipt = RevitNativeOperatorExecutor.Execute(uiapp, operatorPlanJson, uiapp.Application.VersionNumber);
                 NextAIPage.CompleteNativeOperation(
                     "Revit native operator transaction committed. Review the active model and save the RVT to persist the changes.",
                     JsonSerializer.Serialize(receipt));

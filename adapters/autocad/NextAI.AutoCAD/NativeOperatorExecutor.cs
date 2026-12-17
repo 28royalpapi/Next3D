@@ -6,6 +6,7 @@ using System.Text.Json;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
+using NextAI.DotNetWorkspace;
 
 namespace NextAI.AutoCAD;
 
@@ -29,6 +30,17 @@ internal static class NativeOperatorExecutor
         string currentDocumentId = document.Database.FingerprintGuid.ToString("D");
         if (!string.Equals(root.GetProperty("document_id").GetString(), currentDocumentId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The active DWG is not the document that NextAI observed when it prepared this plan.");
+
+        string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement revisionNode) ? revisionNode.GetString() ?? "" : "";
+        string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version()).GetAwaiter().GetResult();
+        if (string.IsNullOrWhiteSpace(latestWorkspaceJson))
+            throw new InvalidOperationException("NextAI cannot verify the latest AutoCAD workspace revision. No operation was executed.");
+        using JsonDocument latestWorkspace = JsonDocument.Parse(latestWorkspaceJson);
+        string latestRevision = latestWorkspace.RootElement.TryGetProperty("revision_hash", out JsonElement currentRevision)
+            ? currentRevision.GetString() ?? ""
+            : "";
+        if (string.IsNullOrWhiteSpace(expectedRevision) || !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The DWG changed after the operation was prepared. NextAI must inspect the drawing again before editing.");
 
         JsonElement actions = root.GetProperty("actions");
         if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
@@ -137,7 +149,7 @@ internal static class NativeOperatorExecutor
         }
 
         // Re-observe the committed DWG so later turns see the changed native handles and geometry.
-        try { AutoCADWorkspaceObserver.PublishAsync().GetAwaiter().GetResult(); } catch { }
+        try { AutoCADWorkspaceObserver.PublishAsync(force: true).GetAwaiter().GetResult(); } catch { }
         return new Dictionary<string, object>
         {
             ["status"] = "executed",

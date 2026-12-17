@@ -63,6 +63,14 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('"native_catalogue": _clean(snapshot.get("native_catalogue") or {})', journal)
         self.assertIn('"native_catalogue": snapshot["native_catalogue"]', journal)
 
+    def test_autoCAD_and_revit_executors_reject_a_stale_live_revision(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        self.assertIn("latestRevision", autocad)
+        self.assertIn("DWG changed after the operation was prepared", autocad)
+        self.assertIn("latestRevision", revit)
+        self.assertIn("Revit model changed after the plan was prepared", revit)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

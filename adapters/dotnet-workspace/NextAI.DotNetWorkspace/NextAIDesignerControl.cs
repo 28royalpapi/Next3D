@@ -109,6 +109,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
     private string? _pendingOperatorPlan;
+    private string? _pendingOperatorPlanSummary;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeOperatorPlanApprovedEventArgs>? OperatorPlanApproved;
@@ -344,6 +345,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
         _pendingOperatorPlan = null;
+        _pendingOperatorPlanSummary = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -356,6 +358,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             if (turn.OperatorPlanJson != null)
             {
                 _pendingOperatorPlan = turn.OperatorPlanJson;
+                _pendingOperatorPlanSummary = turn.Summary;
                 _approve.IsEnabled = true;
                 ReportProgress("Native operation plan ready. Review and approve before changing the open " + _hostId + " project.");
                 Append("Proposed native actions", turn.Summary);
@@ -1553,7 +1556,12 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
     private static string SummariseOperatorPlan(JsonElement plan)
     {
         var rows = plan.GetProperty("actions").EnumerateArray()
-            .Select((action, index) => $"{index + 1}. {action.GetProperty("tool").GetString()} — {action.GetProperty("purpose").GetString()}");
+            .Select((action, index) =>
+            {
+                string tool = action.GetProperty("tool").GetString() ?? "unknown";
+                string warning = tool is "autocad.erase_entity" or "revit.delete_element" ? " [DESTRUCTIVE]" : "";
+                return $"{index + 1}. {tool}{warning} — {action.GetProperty("purpose").GetString()}";
+            });
         return plan.GetProperty("goal").GetString() + Environment.NewLine + string.Join(Environment.NewLine, rows) +
             Environment.NewLine + "All targets were checked against the live native workspace. No changes have been made yet.";
     }
@@ -3421,17 +3429,19 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
         {
             MessageBoxResult operatorAnswer = MessageBox.Show(
                 "Execute the reviewed typed operations in the active " + _hostId + " project?\n\n" +
-                _pendingOperatorPlan,
+                (_pendingOperatorPlanSummary ?? _pendingOperatorPlan),
                 "Approve native operator actions", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (operatorAnswer != MessageBoxResult.Yes)
             {
                 _pendingOperatorPlan = null;
+                _pendingOperatorPlanSummary = null;
                 _approve.IsEnabled = false;
                 ReportProgress("Native operator plan declined. No model changes were made.");
                 return;
             }
             string approvedOperatorPlan = _pendingOperatorPlan;
             _pendingOperatorPlan = null;
+            _pendingOperatorPlanSummary = null;
             _approve.IsEnabled = false;
             SetBusy(true);
             ReportProgress("Approved. Dispatching typed native operations to " + _hostId + "…");
