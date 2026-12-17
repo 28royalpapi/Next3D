@@ -120,7 +120,10 @@ internal static class RevitNativeOperatorExecutor
                                 Math.Abs(xMm) > 100_000_000 || Math.Abs(yMm) > 100_000_000)
                                 throw new InvalidOperationException("Revit floor boundary contains an invalid coordinate.");
                             planar.Add((xMm, yMm));
-                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation));
+                            // Floor.Create profiles must be horizontal; their Z elevation is not
+                            // used to place the floor. The selected Level plus explicit offset below
+                            // is the authoritative vertical placement.
+                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), 0));
                         }
                         for (int i = 0; i < points.Count; i++)
                         {
@@ -134,12 +137,20 @@ internal static class RevitNativeOperatorExecutor
                             var next = planar[(i + 1) % planar.Count];
                             twiceArea += current.X * next.Y - next.X * current.Y;
                         }
-                        if (Math.Abs(twiceArea) < 20_000_000)
+                        if (Math.Abs(twiceArea) < 20_000)
                             throw new InvalidOperationException("Revit floor boundary area must exceed 0.01 square metres.");
                         var loop = new CurveLoop();
                         for (int i = 0; i < points.Count; i++)
                             loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
-                        Floor floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);
+                        var profile = new List<CurveLoop> { loop };
+                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
+                            throw new InvalidOperationException(
+                                "Revit rejected the floor boundary: it must form a valid, closed, non-intersecting horizontal profile.");
+                        Floor floor = Floor.Create(doc, profile, floorType.Id, level.Id);
+                        Parameter levelOffset = floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM)
+                            ?? throw new InvalidOperationException("Revit did not expose the floor's height-above-level parameter.");
+                        if (levelOffset.IsReadOnly || levelOffset.StorageType != StorageType.Double || !levelOffset.Set(0.0))
+                            throw new InvalidOperationException("Revit could not place the floor at the selected Level elevation.");
                         doc.Regenerate();
                         double area = floor.get_Parameter(BuiltInParameter.HOST_AREA_COMPUTED)?.AsDouble() ?? 0;
                         if (area <= 0)
