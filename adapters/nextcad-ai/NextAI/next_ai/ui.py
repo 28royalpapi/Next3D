@@ -566,7 +566,19 @@ class NextAIWidget(QtWidgets.QWidget):
                     "Waiting for one required architectural answer · no CAD changes were made."
                 )
                 return
-        if plan and self._architectural_interview_active:
+        building_operation_names = {
+            "queue_architectural_floor_plan",
+            "queue_multistorey_building",
+            # A complete building brief must not be decomposed into unrelated
+            # primitive geometry calls that bypass room/plot coordination.
+            "create_arch_wall", "create_part_box", "create_draft_rectangle",
+            "create_draft_wire",
+        }
+        contains_building_operation = any(
+            isinstance(item, dict) and item.get("tool") in building_operation_names
+            for item in plan
+        )
+        if plan and self._architectural_interview_active and contains_building_operation:
             try:
                 plan_check = design_intake.validate_architectural_plan_against_brief(
                     self._design_brief, plan
