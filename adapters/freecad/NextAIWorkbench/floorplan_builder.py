@@ -39,6 +39,7 @@ def build_floor_plan(
     world_offset_mm: Mapping[str, float] | None = None,
     base_elevation_mm: float = 0.0,
     manage_transaction: bool = True,
+    generate_elevations: bool = True,
 ) -> dict[str, Any]:
     if user_approved is not True:
         raise PermissionError("The proposed floor-plan layout must be approved before modelling.")
@@ -287,6 +288,11 @@ def build_floor_plan(
             roof_object = _create_native_roof(App, Part, doc, roof_spec, roof_level)
             building_part.addObject(roof_object)
             created_roofs.append(roof_object)
+        level_id = str(spec.get("storey_id", "ground"))
+        level_name = plan["storey_name"]
+        _add_level_property(building_part, level_id, level_name)
+        for native_object in created_walls + created_openings + created_roofs:
+            _add_level_property(native_object, level_id, level_name)
         doc.recompute()
 
         invalid = []
@@ -296,6 +302,15 @@ def build_floor_plan(
                 invalid.append(obj.Label)
         if invalid:
             raise RuntimeError("Native geometry validation failed for: " + ", ".join(invalid))
+
+        elevation_receipt = None
+        if generate_elevations and created_roofs:
+            from elevation_builder import build_building_elevation_sheets
+            elevation_receipt = build_building_elevation_sheets(
+                level_ids=[level_id],
+                user_approved=True,
+                doc=doc,
+            )
 
         if manage_transaction:
             doc.commitTransaction()
@@ -323,6 +338,10 @@ def build_floor_plan(
         "roof_objects": [obj.Name for obj in created_roofs],
         "roof_type": str(roof_spec.get("type")) if isinstance(roof_spec, Mapping) else None,
         "roof_status": "native_solid_validated" if created_roofs else "not_requested",
+        "elevation_page": (elevation_receipt or {}).get("page"),
+        "elevation_views": [item["name"] for item in (elevation_receipt or {}).get("elevation_views", [])],
+        "elevation_status": "native_techdraw_views_created" if elevation_receipt else "not_generated_no_approved_roof",
+        "elevation_receipt": elevation_receipt,
         "room_count": len(created_spaces),
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
@@ -797,6 +816,7 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                 world_offset_mm=level["floor_plate"],
                 base_elevation_mm=level["finished_floor_elevation_mm"],
                 manage_transaction=False,
+                generate_elevations=False,
             )
             slab = _create_checked_slab(
                 App, Part, doc, level_id=level["level_id"], level_name=level["level_name"],
@@ -876,6 +896,15 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                 },
             })
         doc.recompute()
+        elevation_receipt = None
+        if roof_objects:
+            from elevation_builder import build_building_elevation_sheets
+            elevation_receipt = build_building_elevation_sheets(
+                level_ids=level_ids,
+                user_approved=True,
+                doc=doc,
+            )
+        doc.recompute()
         doc.commitTransaction()
     except Exception:
         doc.abortTransaction()
@@ -902,6 +931,10 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
         "slab_objects": created_slabs, "roof_objects": roof_objects,
         "roof_type": str(roof_spec.get("type")) if isinstance(roof_spec, Mapping) else None,
         "roof_status": "native_solid_validated" if roof_objects else "not_requested",
+        "elevation_page": (elevation_receipt or {}).get("page"),
+        "elevation_views": [item["name"] for item in (elevation_receipt or {}).get("elevation_views", [])],
+        "elevation_status": "native_techdraw_views_created" if elevation_receipt else "not_generated_no_approved_roof",
+        "elevation_receipt": elevation_receipt,
         "native_solid_validation": "PASS",
         "save_reopen": "not_performed",
         "structural_design": "not_included", "code_compliance": "not_assessed",
