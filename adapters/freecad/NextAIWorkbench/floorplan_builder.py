@@ -54,6 +54,7 @@ def build_floor_plan(
         )
     plan = validate_floor_plan(spec)
     App, Draft, Arch = _freecad_modules()
+    import Part
     doc = App.ActiveDocument or App.newDocument("NextAI_FloorPlan")
 
     created_walls = []
@@ -264,10 +265,32 @@ def build_floor_plan(
                                               name=plan["storey_name"])
         if building_part is None:
             raise RuntimeError("FreeCAD could not create the native BuildingPart container.")
+
+        # A bungalow is a one-level building, but it still needs a roof. Build
+        # the approved native roof against this floor's world-space footprint
+        # and group it with the same BuildingPart used by the architectural plan.
+        created_roofs = []
+        roof_spec = spec.get("roof")
+        if roof_spec is not None:
+            roof_level = {
+                "level_id": str(spec.get("storey_id", "ground")),
+                "level_name": plan["storey_name"],
+                "finished_floor_elevation_mm": elevation,
+                "clear_ceiling_height_mm": plan["wall_height_mm"],
+                "floor_plate": {
+                    "x_mm": offset_x,
+                    "y_mm": offset_y,
+                    "width_mm": plan["envelope"]["width_mm"],
+                    "depth_mm": plan["envelope"]["depth_mm"],
+                },
+            }
+            roof_object = _create_native_roof(App, Part, doc, roof_spec, roof_level)
+            building_part.addObject(roof_object)
+            created_roofs.append(roof_object)
         doc.recompute()
 
         invalid = []
-        for obj in created_walls + created_spaces + created_openings:
+        for obj in created_walls + created_spaces + created_openings + created_roofs:
             shape = getattr(obj, "Shape", None)
             if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
                 invalid.append(obj.Label)
@@ -297,6 +320,9 @@ def build_floor_plan(
         "dimension_objects": [obj.Name for obj in created_dimensions],
         "opening_objects": [obj.Name for obj in created_openings],
         "opening_count": len(created_openings),
+        "roof_objects": [obj.Name for obj in created_roofs],
+        "roof_type": str(roof_spec.get("type")) if isinstance(roof_spec, Mapping) else None,
+        "roof_status": "native_solid_validated" if created_roofs else "not_requested",
         "room_count": len(created_spaces),
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
