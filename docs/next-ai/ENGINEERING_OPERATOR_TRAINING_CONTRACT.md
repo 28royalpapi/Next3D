@@ -69,7 +69,7 @@ The final training manifest must contain, for **each** of AutoCAD, Revit, FreeCA
 - real native execution traces;
 - native save/reopen receipts.
 
-This is a minimum gate, not a mastery claim. The benchmark must assign exactly 45% of native-operator replay weight to AutoCAD, 40% to Revit, 7.5% to FreeCAD and 7.5% to BIMCraft. The weights must sum to 100%. The weights must sum to 100%. Admission also requires at least 500 distinct training records per Autodesk host and 250 per other host for workspace observations, schema-grounded tool use and successful native execution, plus 100/100/50/50 save-close-reopen receipts respectively. These are minimum collection thresholds, not claims of mastery.
+This is a minimum gate, not a mastery claim. The benchmark must assign exactly 45% of native-operator replay weight to AutoCAD, 40% to Revit, 7.5% to FreeCAD and 7.5% to BIMCraft. The weights must sum to 100%. Admission also requires at least 500 distinct training records per Autodesk host and 250 per other host for workspace observations, schema-grounded tool use and successful native execution, plus 100/100/50/50 save-close-reopen receipts respectively. These are minimum collection thresholds, not claims of mastery.
 
 The data split must prove zero cross-split project and skill-family leakage, and must never use held-out data for gradient updates or retrieval. The code gate is implemented in `training/nextai/final-operator-training/operator_training_gate.py`. The present 832-record course is L0-only and must fail this admission gate.
 
