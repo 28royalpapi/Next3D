@@ -311,7 +311,7 @@ public partial class MainWindow : Window
                     ? observedRevisionNode.GetString() ?? "" : "";
                 bool liveSchemasPresent = hostResult.TryGetProperty("live_tool_schemas", out JsonElement freecadSchemas) &&
                     freecadSchemas.ValueKind == JsonValueKind.Array &&
-                    freecadSchemas.GetArrayLength() == hostResult.GetProperty("operations").GetArrayLength();
+                    freecadSchemas.GetArrayLength() == planRoot.GetProperty("actions").GetArrayLength();
                 nativeCommitted = success && transaction && operations && revisionChanged &&
                     liveSchemasPresent && !string.IsNullOrWhiteSpace(resultRevision) &&
                     string.Equals(resultRevision, observedRevision, StringComparison.Ordinal);
