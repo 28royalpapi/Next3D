@@ -16,7 +16,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = "nextai-cad-bim-operator-500-v4"
+VERSION = "nextai-cad-bim-operator-500-v5"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SIZE = (1200, 820)
 INK = (24, 39, 58)
