@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -31,6 +32,10 @@ public partial class MainWindow : Window
     private string? _pendingHandoffRequestId;
     private string? _pendingHandoffHostId;
     private NextAIDesignerControl? _pendingHandoffControl;
+    private string? _pendingOperatorTracePlanJson;
+    private string? _pendingOperatorTraceBeforeWorkspaceJson;
+    private string? _pendingOperatorTraceVersion;
+    private bool _pendingOperatorTraceConsent;
 
     public MainWindow()
     {
@@ -150,16 +155,62 @@ public partial class MainWindow : Window
             {
                 if (host.Id != "bimcraft" && host.Id != "freecad")
                     throw new InvalidOperationException("The standalone action queue routes native typed operations to FreeCAD and BIMCraft. AutoCAD and Revit use their embedded native panels.");
+
+                string? evidenceBefore = null;
+                string evidenceVersion = "";
+                bool evidenceConsent = args.CaptureTrainingEvidence;
+                if (evidenceConsent)
+                {
+                    try
+                    {
+                        using JsonDocument approvedPlan = JsonDocument.Parse(args.PlanJson);
+                        JsonElement planRoot = approvedPlan.RootElement;
+                        evidenceVersion = planRoot.GetProperty("application_version").GetString() ?? "";
+                        string expectedDocumentId = planRoot.GetProperty("document_id").GetString() ?? "";
+                        string expectedRevision = planRoot.GetProperty("model_revision_hash").GetString() ?? "";
+                        evidenceBefore = LiveWorkspaceClient.ReadWorkspaceJsonAsync(host.Id, evidenceVersion)
+                            .GetAwaiter().GetResult();
+                        if (string.IsNullOrWhiteSpace(evidenceBefore))
+                            throw new InvalidOperationException("The current live workspace snapshot is unavailable.");
+                        using JsonDocument beforeDocument = JsonDocument.Parse(evidenceBefore);
+                        JsonElement beforeRoot = beforeDocument.RootElement;
+                        string actualDocumentId = beforeRoot.GetProperty("document").GetProperty("id").GetString() ?? "";
+                        string actualRevision = beforeRoot.GetProperty("model_revision_hash").GetString() ?? "";
+                        if (beforeRoot.GetProperty("host_id").GetString() != host.Id ||
+                            beforeRoot.GetProperty("application_version").GetString() != evidenceVersion ||
+                            actualDocumentId != expectedDocumentId ||
+                            actualRevision != expectedRevision)
+                            throw new InvalidOperationException("The live workspace changed after the plan was prepared; no training trace was armed.");
+                    }
+                    catch (Exception captureError)
+                    {
+                        evidenceConsent = false;
+                        evidenceBefore = null;
+                        NativeOperatorTraceRecorder.DisarmPendingApproval();
+                        control.ReportProgress("Local training capture was skipped: " + captureError.Message +
+                            ". The approved operation can still continue.");
+                    }
+                }
+
                 string id = HostHandoffStore.PublishApprovedOperatorPlan(host.Id, args.PlanJson);
                 _pendingHandoffRequestId = id;
                 _pendingHandoffHostId = host.Id;
                 _pendingHandoffControl = control;
+                _pendingOperatorTracePlanJson = evidenceConsent ? args.PlanJson : null;
+                _pendingOperatorTraceBeforeWorkspaceJson = evidenceConsent ? evidenceBefore : null;
+                _pendingOperatorTraceVersion = evidenceConsent ? evidenceVersion : null;
+                _pendingOperatorTraceConsent = evidenceConsent;
                 control.ReportProgress("Approved " + host.Name + " native actions queued (request " + id[..8] +
                     "). The native adapter will check the live revision, execute the typed operations and inspect the project.");
                 HostState.Text = "Operator actions queued · " + host.Name;
             }
             catch (Exception ex)
             {
+                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                _pendingOperatorTracePlanJson = null;
+                _pendingOperatorTraceBeforeWorkspaceJson = null;
+                _pendingOperatorTraceVersion = null;
+                _pendingOperatorTraceConsent = false;
                 control.CompleteNativeOperation("The approved operator plan could not be queued; no changes were made.", ex.Message);
                 MessageBox.Show(this, ex.Message, "NextAI operator handoff", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
@@ -191,11 +242,124 @@ public partial class MainWindow : Window
                 "The native host reported success. Review the model and confirm it before relying on the result.",
             _ => "The native host returned a receipt with status: " + status + ". Review it before continuing."
         };
+        string? traceId = TryCapturePendingNativeOperatorTrace(result);
         _pendingHandoffControl?.CompleteNativeOperation(message, result.GetRawText());
+        if (!string.IsNullOrWhiteSpace(traceId))
+            _pendingHandoffControl?.ReportProgress("Opt-in native training trace saved locally (" + traceId[..Math.Min(12, traceId.Length)] + "). No upload was performed; save/reopen evidence is still separate.");
         HostState.Text = (_pendingHandoffHostId ?? "Native host") + " · " + status;
         _pendingHandoffRequestId = null;
         _pendingHandoffHostId = null;
         _pendingHandoffControl = null;
+    }
+
+    private string? TryCapturePendingNativeOperatorTrace(JsonElement hostResult)
+    {
+        string? planJson = _pendingOperatorTracePlanJson;
+        string? beforeJson = _pendingOperatorTraceBeforeWorkspaceJson;
+        string? version = _pendingOperatorTraceVersion;
+        string? host = _pendingHandoffHostId;
+        bool consent = _pendingOperatorTraceConsent;
+
+        _pendingOperatorTracePlanJson = null;
+        _pendingOperatorTraceBeforeWorkspaceJson = null;
+        _pendingOperatorTraceVersion = null;
+        _pendingOperatorTraceConsent = false;
+
+        if (!consent || string.IsNullOrWhiteSpace(planJson) ||
+            string.IsNullOrWhiteSpace(beforeJson) || string.IsNullOrWhiteSpace(version) ||
+            string.IsNullOrWhiteSpace(host))
+        {
+            NativeOperatorTraceRecorder.DisarmPendingApproval();
+            return null;
+        }
+
+        try
+        {
+            using JsonDocument planDocument = JsonDocument.Parse(planJson);
+            JsonElement planRoot = planDocument.RootElement;
+            string documentId = planRoot.GetProperty("document_id").GetString() ?? "";
+            string? afterJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync(host, version)
+                .GetAwaiter().GetResult();
+            if (string.IsNullOrWhiteSpace(afterJson))
+                throw new InvalidOperationException("The post-execution live workspace snapshot is unavailable.");
+
+            bool nativeCommitted = false;
+            object canonicalReceipt;
+            if (host == "freecad")
+            {
+                bool success = hostResult.TryGetProperty("success", out JsonElement successNode) &&
+                    successNode.ValueKind == JsonValueKind.True;
+                bool transaction = hostResult.TryGetProperty("transaction_id", out JsonElement transactionNode) &&
+                    transactionNode.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(transactionNode.GetString());
+                bool operations = hostResult.TryGetProperty("operations", out JsonElement operationsNode) &&
+                    operationsNode.ValueKind == JsonValueKind.Array && operationsNode.GetArrayLength() > 0;
+                bool revisionChanged = hostResult.TryGetProperty("model_revision_changed", out JsonElement changedNode) &&
+                    changedNode.ValueKind == JsonValueKind.True;
+                nativeCommitted = success && transaction && operations && revisionChanged;
+                canonicalReceipt = new
+                {
+                    status = "executed",
+                    transaction = "committed",
+                    host_id = host,
+                    transaction_id = transactionNode.ValueKind == JsonValueKind.String ? transactionNode.GetString() : "",
+                    operations = operationsNode.ValueKind == JsonValueKind.Array ? operationsNode.Clone() : default,
+                    native_result = hostResult.Clone()
+                };
+            }
+            else if (host == "bimcraft")
+            {
+                bool expectedStatus = hostResult.TryGetProperty("status", out JsonElement statusNode) &&
+                    statusNode.GetString() == "executed_unverified";
+                bool expectedOperation = hostResult.TryGetProperty("operation", out JsonElement operationNode) &&
+                    operationNode.GetString() == "execute_operator_plan";
+                bool beforeRevision = hostResult.TryGetProperty("model_revision_hash_before", out JsonElement beforeRevisionNode) &&
+                    beforeRevisionNode.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(beforeRevisionNode.GetString());
+                bool afterRevision = hostResult.TryGetProperty("model_revision_hash_after", out JsonElement afterRevisionNode) &&
+                    afterRevisionNode.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(afterRevisionNode.GetString());
+                bool changed = beforeRevision && afterRevision &&
+                    !string.Equals(beforeRevisionNode.GetString(), afterRevisionNode.GetString(), StringComparison.Ordinal);
+                bool execution = hostResult.TryGetProperty("execution", out JsonElement executionNode) &&
+                    executionNode.ValueKind == JsonValueKind.Object;
+                bool inspection = hostResult.TryGetProperty("post_execution_inspection", out JsonElement inspectionNode) &&
+                    inspectionNode.ValueKind == JsonValueKind.Object;
+                nativeCommitted = expectedStatus && expectedOperation && changed && execution && inspection;
+                canonicalReceipt = new
+                {
+                    status = "executed",
+                    transaction = "committed",
+                    host_id = host,
+                    model_revision_hash_before = beforeRevisionNode.ValueKind == JsonValueKind.String ? beforeRevisionNode.GetString() : "",
+                    model_revision_hash_after = afterRevisionNode.ValueKind == JsonValueKind.String ? afterRevisionNode.GetString() : "",
+                    execution = executionNode.ValueKind == JsonValueKind.Object ? executionNode.Clone() : default,
+                    post_execution_inspection = inspectionNode.ValueKind == JsonValueKind.Object ? inspectionNode.Clone() : default,
+                    native_result = hostResult.Clone()
+                };
+            }
+            else
+            {
+                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                return null;
+            }
+
+            if (!nativeCommitted)
+            {
+                NativeOperatorTraceRecorder.DisarmPendingApproval();
+                return null;
+            }
+
+            return NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                host, version, documentId, planJson, beforeJson, canonicalReceipt, afterJson);
+        }
+        catch (Exception ex)
+        {
+            NativeOperatorTraceRecorder.DisarmPendingApproval();
+            _pendingHandoffControl?.ReportProgress(
+                "The native operation completed, but its local training trace was not captured: " + ex.Message);
+            return null;
+        }
     }
 
     private static UIElement StatusCard(string message)
