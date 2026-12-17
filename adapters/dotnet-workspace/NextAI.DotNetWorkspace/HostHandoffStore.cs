@@ -107,6 +107,48 @@ public static class HostHandoffStore
         return requestId;
     }
 
+    public static string PublishApprovedOperatorPlan(string hostId, string operatorPlanJson)
+    {
+        string host = ValidateHost(hostId);
+        if (host != "bimcraft")
+            throw new InvalidOperationException("Standalone typed operator handoff is currently enabled only for the BIMCraft MCP executor.");
+        using JsonDocument plan = JsonDocument.Parse(operatorPlanJson);
+        JsonElement root = plan.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            root.GetProperty("schema_version").GetString() != "nextai-native-operator-plan/1.0" ||
+            root.GetProperty("host_id").GetString() != host ||
+            string.IsNullOrWhiteSpace(root.GetProperty("application_version").GetString()) ||
+            string.IsNullOrWhiteSpace(root.GetProperty("document_id").GetString()) ||
+            !root.TryGetProperty("actions", out JsonElement actions) ||
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
+            throw new InvalidDataException("The approved native operator plan does not meet the BIMCraft handoff contract.");
+
+        foreach (JsonElement action in actions.EnumerateArray())
+        {
+            if (action.ValueKind != JsonValueKind.Object ||
+                !action.TryGetProperty("tool", out JsonElement tool) || tool.ValueKind != JsonValueKind.String ||
+                !(tool.GetString() ?? "").StartsWith("bimcraft.", StringComparison.Ordinal) ||
+                !action.TryGetProperty("arguments", out JsonElement arguments) || arguments.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every BIMCraft operator action must contain an advertised typed command and an arguments object.");
+        }
+
+        string requestId = Guid.NewGuid().ToString("N");
+        var envelope = new
+        {
+            schema_version = SchemaVersion,
+            request_id = requestId,
+            host_id = host,
+            created_at_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            approved_by_user = true,
+            operation = "execute_operator_plan",
+            operator_plan = root,
+            state = "queued"
+        };
+        string path = Path.Combine(RootDirectory, "pending", host, requestId + ".json");
+        AtomicWrite(path, JsonSerializer.Serialize(envelope, new JsonSerializerOptions { WriteIndented = true }));
+        return requestId;
+    }
+
     public static (JsonDocument Envelope, string ProcessingPath)? TryClaimNext(string hostId)
     {
         string host = ValidateHost(hostId);
@@ -122,10 +164,24 @@ public static class HostHandoffStore
             {
                 JsonDocument envelope = JsonDocument.Parse(File.ReadAllText(target, Encoding.UTF8));
                 JsonElement root = envelope.RootElement;
-                bool valid = root.GetProperty("schema_version").GetString() == SchemaVersion &&
+                string operation = root.GetProperty("operation").GetString() ?? "";
+                bool commonValid = root.GetProperty("schema_version").GetString() == SchemaVersion &&
                     root.GetProperty("host_id").GetString() == host &&
-                    root.GetProperty("approved_by_user").GetBoolean() &&
-                    root.GetProperty("operation").GetString() == "create_floor_plan";
+                    root.GetProperty("approved_by_user").GetBoolean();
+                bool floorPlanValid = operation == "create_floor_plan" &&
+                    root.TryGetProperty("floor_plan", out JsonElement floorPlan) &&
+                    floorPlan.ValueKind == JsonValueKind.Object;
+                bool operatorPlanValid = operation == "execute_operator_plan" && host == "bimcraft" &&
+                    root.TryGetProperty("operator_plan", out JsonElement operatorPlan) &&
+                    operatorPlan.ValueKind == JsonValueKind.Object &&
+                    operatorPlan.TryGetProperty("schema_version", out JsonElement planSchema) &&
+                    planSchema.GetString() == "nextai-native-operator-plan/1.0" &&
+                    operatorPlan.TryGetProperty("host_id", out JsonElement planHost) &&
+                    planHost.GetString() == host &&
+                    operatorPlan.TryGetProperty("actions", out JsonElement planActions) &&
+                    planActions.ValueKind == JsonValueKind.Array &&
+                    planActions.GetArrayLength() is >= 1 and <= 40;
+                bool valid = commonValid && (floorPlanValid || operatorPlanValid);
                 if (!valid) throw new InvalidDataException("Pending plan failed the native approval contract.");
                 return (envelope, target);
             }

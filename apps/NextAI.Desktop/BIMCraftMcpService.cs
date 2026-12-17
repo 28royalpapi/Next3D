@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -21,7 +23,8 @@ namespace NextAI.Desktop;
 public sealed class BIMCraftMcpService : IDisposable
 {
     private const string ProtocolVersion = "2025-06-18";
-    private const string AdapterVersion = "0.1.0";
+    private const string AdapterVersion = "0.2.0";
+    private static readonly HttpClient BrokerHttp = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly BlockingCollection<string> _lines = new(new ConcurrentQueue<string>());
     private readonly object _writeGate = new();
     private readonly object _requestGate = new();
@@ -32,6 +35,8 @@ public sealed class BIMCraftMcpService : IDisposable
     private string _protocol = "";
     private Dictionary<string, JsonElement> _mcpTools = new(StringComparer.Ordinal);
     private volatile bool _disposed;
+    private bool _brokerRegistered;
+    private DateTime _lastWorkspacePublishUtc = DateTime.MinValue;
 
     public bool IsConnected { get; private set; }
     public string Message { get; private set; } = "BIMCraft is not connected.";
@@ -163,6 +168,15 @@ public sealed class BIMCraftMcpService : IDisposable
             Message = "Connected to the open BIMCraft project through local MCP " + _protocol +
                       " (server " + _serverVersion + ").";
             WriteHeartbeat(true);
+            try
+            {
+                RegisterBrokerHost();
+                PublishWorkspaceSnapshot(force: true);
+            }
+            catch (Exception ex)
+            {
+                Message += " The live-workspace broker is not ready: " + ex.Message;
+            }
         }
         catch
         {
@@ -286,6 +300,203 @@ public sealed class BIMCraftMcpService : IDisposable
             }
         }
         return result.Clone();
+    }
+
+    private void RegisterBrokerHost()
+    {
+        if (_brokerRegistered) return;
+        string tokenPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NextAI", "broker.token");
+        if (!File.Exists(tokenPath))
+            throw new FileNotFoundException("NextAI broker token is missing; BIMCraft MCP can connect, but live operator observation is unavailable.");
+        string token = File.ReadAllText(tokenPath).Trim();
+        if (token.Length < 32) throw new InvalidOperationException("NextAI broker token is invalid.");
+
+        var payload = new
+        {
+            host = new
+            {
+                host_id = "bimcraft",
+                product_name = "BIMCraft",
+                application_version = _serverVersion,
+                adapter_id = "bimcraft-local-mcp",
+                adapter_version = AdapterVersion,
+                api_version = _protocol,
+                operating_system = "windows",
+                capability_profile = "semantic-bim"
+            },
+            capabilities = new[]
+            {
+                new { id = "bimcraft.inspect_model", access = "observe", status = "implemented" },
+                new { id = "bimcraft.list_commands", access = "observe", status = "implemented" },
+                new { id = "bimcraft.query_elements", access = "observe", status = "implemented" },
+                new { id = "bimcraft.execute_atomic", access = "modify", status = "implemented" }
+            }
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent(JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = BrokerHttp.SendAsync(request).GetAwaiter().GetResult();
+        response.EnsureSuccessStatusCode();
+        _brokerRegistered = true;
+    }
+
+    private static JsonElement FindObject(JsonElement root, params string[] names)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            foreach (string name in names)
+                if (root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Object)
+                    return value;
+            foreach (JsonProperty property in root.EnumerateObject())
+            {
+                JsonElement found = FindObject(property.Value, names);
+                if (found.ValueKind == JsonValueKind.Object) return found;
+            }
+        }
+        else if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in root.EnumerateArray())
+            {
+                JsonElement found = FindObject(item, names);
+                if (found.ValueKind == JsonValueKind.Object) return found;
+            }
+        }
+        return default;
+    }
+
+    private static JsonElement FindArray(JsonElement root, params string[] names)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            foreach (string name in names)
+                if (root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Array)
+                    return value;
+            foreach (JsonProperty property in root.EnumerateObject())
+            {
+                JsonElement found = FindArray(property.Value, names);
+                if (found.ValueKind == JsonValueKind.Array) return found;
+            }
+        }
+        else if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in root.EnumerateArray())
+            {
+                JsonElement found = FindArray(item, names);
+                if (found.ValueKind == JsonValueKind.Array) return found;
+            }
+        }
+        return default;
+    }
+
+    private static string ReadFirstString(JsonElement root, params string[] names)
+    {
+        foreach (string name in names)
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty(name, out JsonElement value) &&
+                value.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(value.GetString()))
+                return value.GetString()!;
+        return "";
+    }
+
+    private static Dictionary<string, object?> NativeObject(JsonElement raw)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        string id = ReadFirstString(raw, "id", "uid", "element_id", "guid", "uuid");
+        if (string.IsNullOrWhiteSpace(id)) return result;
+        result["id"] = id;
+        foreach (string key in new[]
+        {
+            "name", "label", "type", "type_name", "category", "level", "level_id",
+            "host_id", "parent_id", "bounds", "bounding_box", "location", "position",
+            "parameters", "properties", "relationships"
+        })
+        {
+            if (raw.ValueKind == JsonValueKind.Object &&
+                raw.TryGetProperty(key, out JsonElement value) &&
+                value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                result[key == "type_name" ? "type" : key == "bounding_box" ? "bounds" :
+                       key == "position" ? "location" : key] = value.Clone();
+        }
+        return result;
+    }
+
+    private bool PublishWorkspaceSnapshot(bool force = false)
+    {
+        if (!IsConnected || _disposed) return false;
+        if (!force && (DateTime.UtcNow - _lastWorkspacePublishUtc).TotalSeconds < 3) return true;
+        try
+        {
+            RegisterBrokerHost();
+            JsonElement desktop = _mcpTools.ContainsKey("desktop_context")
+                ? CallTool("desktop_context", new { })
+                : default;
+            JsonElement inspected = CallTool("inspect_model", new { });
+            JsonElement commandCatalogue = CallTool("list_commands", new { });
+            JsonElement desktopMap = FindObject(desktop, "context", "desktop");
+            if (desktopMap.ValueKind != JsonValueKind.Object) desktopMap = desktop;
+            JsonElement modelMap = FindObject(inspected, "model", "project");
+            if (modelMap.ValueKind != JsonValueKind.Object) modelMap = inspected;
+
+            JsonElement rawDocument = FindObject(desktopMap, "document", "active_document", "project");
+            if (rawDocument.ValueKind != JsonValueKind.Object)
+                rawDocument = FindObject(modelMap, "document", "active_document", "project");
+            var document = new Dictionary<string, object?>(StringComparer.Ordinal);
+            if (rawDocument.ValueKind == JsonValueKind.Object)
+            {
+                string id = ReadFirstString(rawDocument, "id", "uid", "uuid", "guid");
+                if (!string.IsNullOrWhiteSpace(id)) document["id"] = id;
+                foreach (string key in new[] { "name", "label", "path", "file", "dirty", "modified" })
+                    if (rawDocument.TryGetProperty(key, out JsonElement value)) document[key] = value.Clone();
+            }
+
+            JsonElement rawObjects = FindArray(modelMap, "objects", "elements");
+            if (rawObjects.ValueKind != JsonValueKind.Array)
+                rawObjects = FindArray(inspected, "objects", "elements");
+            var objects = new List<Dictionary<string, object?>>();
+            int reportedCount = rawObjects.ValueKind == JsonValueKind.Array ? rawObjects.GetArrayLength() : 0;
+            if (rawObjects.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement raw in rawObjects.EnumerateArray().Take(3000))
+                {
+                    Dictionary<string, object?> item = NativeObject(raw);
+                    if (item.Count > 0) objects.Add(item);
+                }
+            }
+
+            JsonElement activeView = FindObject(desktopMap, "active_view", "view");
+            JsonElement selection = FindArray(desktopMap, "selection", "selected_elements");
+            JsonElement units = FindObject(desktopMap, "units");
+            if (units.ValueKind != JsonValueKind.Object) units = FindObject(modelMap, "units");
+            JsonElement coordinates = FindObject(desktopMap, "coordinate_system");
+            if (coordinates.ValueKind != JsonValueKind.Object) coordinates = FindObject(modelMap, "coordinate_system");
+            var snapshot = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["application_name"] = "BIMCraft",
+                ["application_version"] = _serverVersion,
+                ["document"] = document,
+                ["active_view"] = activeView.ValueKind == JsonValueKind.Object ? activeView.Clone() : new Dictionary<string, object?>(),
+                ["selection"] = selection.ValueKind == JsonValueKind.Array ? selection.Clone() : Array.Empty<object>(),
+                ["units"] = units.ValueKind == JsonValueKind.Object ? units.Clone() : new Dictionary<string, object?>(),
+                ["coordinate_system"] = coordinates.ValueKind == JsonValueKind.Object ? coordinates.Clone() : new Dictionary<string, object?>(),
+                ["active_command"] = ReadFirstString(desktopMap, "active_command"),
+                ["objects"] = objects,
+                ["object_count"] = Math.Max(reportedCount, objects.Count),
+                ["objects_truncated"] = reportedCount > objects.Count,
+                ["native_catalogue"] = new Dictionary<string, object?> { ["commands"] = commandCatalogue.Clone() },
+                ["workspace_summary"] = new { source = "BIMCraft live MCP desktop_context + inspect_model + list_commands", observed_at = DateTimeOffset.UtcNow }
+            };
+            bool published = LiveWorkspaceClient.PublishWorkspaceAsync("bimcraft", snapshot).GetAwaiter().GetResult();
+            _lastWorkspacePublishUtc = DateTime.UtcNow;
+            return published;
+        }
+        catch (Exception ex)
+        {
+            Message = "BIMCraft is connected, but live workspace observation failed: " + ex.Message;
+            return false;
+        }
     }
 
     private IReadOnlyCollection<string> DiscoverCommands()
@@ -579,6 +790,7 @@ public sealed class BIMCraftMcpService : IDisposable
         // The standalone UI polls every two seconds; refresh the native-host heartbeat
         // even when no proposal is pending so the assistant shows the live connection.
         WriteHeartbeat(true);
+        PublishWorkspaceSnapshot();
         var claimed = HostHandoffStore.TryClaimNext("bimcraft");
         if (claimed is null) return;
         JsonDocument envelope = claimed.Value.Envelope;

@@ -91,6 +91,15 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("categoryKind", designer)
         self.assertNotIn('category.Contains(door ? "door" : "window", StringComparison.OrdinalIgnoreCase)', designer)
 
+    def test_bimcraft_desktop_mcp_service_registers_and_publishes_live_workspace(self):
+        source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn('"/v1/hosts/register"', source)
+        self.assertIn("RegisterBrokerHost()", source)
+        self.assertIn("PublishWorkspaceSnapshot", source)
+        self.assertIn('["native_catalogue"]', source)
+        self.assertIn('["objects"] = objects', source)
+        self.assertIn("LiveWorkspaceClient.PublishWorkspaceAsync", source)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)
