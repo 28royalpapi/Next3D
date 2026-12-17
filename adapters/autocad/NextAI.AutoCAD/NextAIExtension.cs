@@ -28,6 +28,7 @@ public sealed class NextAIExtension : IExtensionApplication
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+        RegisterBrokerSafely();
         _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
         _handoffTimer.Start();
@@ -68,6 +69,12 @@ public sealed class NextAIExtension : IExtensionApplication
         _workspaceTimer = null;
         try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
             "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
+    }
+
+    private static async void RegisterBrokerSafely()
+    {
+        try { await BrokerRegistration.RegisterAsync(); }
+        catch { /* Keep AutoCAD fully usable when the local NextAI broker is unavailable. */ }
     }
 
     private static void PollApprovedHandoff()
