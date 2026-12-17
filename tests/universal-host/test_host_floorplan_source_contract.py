@@ -50,6 +50,43 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn("HostHandoffStore.cs", source)
 
+    def test_nextcad_tool_schemas_expose_native_openings_on_every_storey(self):
+        import ast
+
+        registry_path = ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+        registry_source = registry_path.read_text(encoding="utf-8")
+        module = ast.parse(registry_source, filename=str(registry_path))
+        assignment = next(
+            node for node in module.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "TOOLS" for target in node.targets)
+        )
+        tools = ast.literal_eval(assignment.value)
+        by_name = {tool["name"]: tool for tool in tools}
+
+        single = by_name["queue_architectural_floor_plan"]["parameters"]["properties"]["floor_plan"]["properties"]
+        multi = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]["levels"]["items"]["properties"]["floor_plan"]["properties"]
+        for properties in (single, multi):
+            self.assertIn("openings", properties)
+            opening_schema = properties["openings"]
+            self.assertEqual(opening_schema["type"], "array")
+            self.assertEqual(opening_schema["maxItems"], 120)
+            item = opening_schema["items"]
+            self.assertEqual(item["properties"]["kind"]["enum"], ["door", "window"])
+            self.assertEqual(item["properties"]["wall"]["enum"], ["north", "south", "east", "west"])
+            self.assertTrue({
+                "id", "kind", "room_id", "wall", "offset_mm",
+                "width_mm", "height_mm", "sill_height_mm",
+            }.issubset(set(item["required"])))
+
+        agent = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
+        self.assertIn("ask how many doors and how many windows", agent)
+        builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
+        self.assertIn('Arch.makeWindowPreset("Simple door"', builder)
+        self.assertIn('Arch.makeWindowPreset("Fixed"', builder)
+        self.assertIn("native_opening.Hosts = [host]", builder)
+        self.assertIn('"opening_objects": list(item.get("opening_objects", []))', builder)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",
