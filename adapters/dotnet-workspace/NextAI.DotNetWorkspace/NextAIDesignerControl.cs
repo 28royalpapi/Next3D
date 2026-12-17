@@ -1344,7 +1344,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             case "revit":
                 return new[]
                 {
-                    "revit.create_wall", "revit.create_level", "revit.create_grid",
+                    "revit.create_wall", "revit.create_floor", "revit.create_level", "revit.create_grid",
                     "revit.move_element", "revit.copy_element", "revit.delete_element",
                     "revit.set_parameter", "revit.place_door", "revit.place_window"
                 };
@@ -1422,6 +1422,7 @@ EXISTING-PROJECT OPERATOR MODE (Revit):
 For direct edits to the open RVT project, return operator_plan and do not initiate a new-building brief. Use stable Revit UniqueIds and exact type/level IDs from live_workspace.native_catalogue. Lengths in action arguments are millimetres and the native executor converts them to Revit internal units.
 Allowed typed actions only:
 - revit.create_wall: {""start_mm"":[x,y],""end_mm"":[x,y],""height_mm"":number,""level_unique_id"":""observed-level-UniqueId"",""wall_type_unique_id"":""observed-WallType-UniqueId""}
+- revit.create_floor: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""floor_type_unique_id"":""observed-floor-type-UniqueId""}. Creates a native Revit Floor on the selected level, using a closed polygon boundary in millimetres.
 - revit.create_level: {""name"":""new level name"",""elevation_mm"":number}
 - revit.create_grid: {""name"":""new grid name"",""start_mm"":[x,y],""end_mm"":[x,y]}
 - revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
@@ -1656,6 +1657,21 @@ The shared operator panel does not expose a write API for this host. Continue us
             NeedString(args, "level_unique_id"); NeedString(args, "wall_type_unique_id");
             ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
             ValidateRevitCatalogueReference(workspace, "wall_types", args.GetProperty("wall_type_unique_id").GetString()!);
+        }
+        else if (tool == "revit.create_floor")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "floor_type_unique_id");
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "floor_types", args.GetProperty("floor_type_unique_id").GetString()!);
+            if (!args.TryGetProperty("boundary_mm", out JsonElement boundary) ||
+                boundary.ValueKind != JsonValueKind.Array || boundary.GetArrayLength() is < 3 or > 200)
+                throw new InvalidOperationException("Revit floor boundary must contain between three and 200 millimetre vertices.");
+            foreach (JsonElement point in boundary.EnumerateArray())
+            {
+                if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                    throw new InvalidOperationException("Every Revit floor boundary vertex must be [x,y] millimetres.");
+                NeedNumber(point, "0", -100000000, 100000000);
+            }
         }
         else if (tool is "revit.place_door" or "revit.place_window")
         {
