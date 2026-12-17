@@ -67,6 +67,17 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertLess(auto_capture, auto_register)
         self.assertLess(revit_capture, revit_register)
 
+    def test_autodesk_native_window_capture_runs_off_the_host_ui_thread(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        helper = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeViewportCapture.cs").read_text(encoding="utf-8")
+        self.assertLess(autocad.index("object snapshot = Capture(doc);"), autocad.index("Task.Run(() => NativeViewportCapture.CaptureWindow"))
+        self.assertLess(revit.index("object snapshot = Capture(uiapp, uidoc, applicationVersion);"), revit.index("Task.Run(() => NativeViewportCapture.CaptureWindow"))
+        self.assertIn("AttachViewportImage(snapshot, image)", autocad)
+        self.assertIn("AttachViewportImage(snapshot, image)", revit)
+        self.assertIn("public static object AttachViewportImage", helper)
+        self.assertIn("PrintWindow(hwnd", helper)
+
     def test_all_dotnet_hosts_capture_their_own_native_application_window(self):
         helper = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeViewportCapture.cs").read_text(encoding="utf-8")
         autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs").read_text(encoding="utf-8")

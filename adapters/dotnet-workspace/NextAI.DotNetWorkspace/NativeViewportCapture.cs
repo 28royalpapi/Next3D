@@ -182,6 +182,17 @@ public static class NativeViewportCapture
         }
     }
 
+    public static object AttachViewportImage(object snapshot, Dictionary<string, object?>? image)
+    {
+        var fields = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object?>>(
+            System.Text.Json.JsonSerializer.Serialize(snapshot));
+        if (fields is null)
+            throw new InvalidOperationException("Could not serialize the native workspace snapshot.");
+        if (image is not null)
+            fields["viewport_image"] = image;
+        return fields;
+    }
+
     private static byte[]? Encode(BitmapSource source, int maxWidth, int maxHeight, int quality)
     {
         try

@@ -20,13 +20,17 @@ internal static class AutoCADWorkspaceObserver
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null || (!force && (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 700)) return;
         _lastPublishUtc = DateTime.UtcNow;
-        // AutoCAD database/editor APIs and the viewport HWND are captured on
-        // the AutoCAD UI thread before any asynchronous network continuation.
+        // Read AutoCAD's native database/editor state on its UI thread.
         object snapshot = Capture(doc);
+        IntPtr hostWindow = AcApp.MainWindow.Handle;
         try
         {
-            await BrokerRegistration.RegisterAsync();
-            await LiveWorkspaceClient.PublishWorkspaceAsync("autocad", snapshot);
+            // PrintWindow can block; run only the GDI/window capture on a worker.
+            var image = await Task.Run(() => NativeViewportCapture.CaptureWindow(
+                hostWindow, "AutoCAD main application window")).ConfigureAwait(false);
+            snapshot = NativeViewportCapture.AttachViewportImage(snapshot, image);
+            await BrokerRegistration.RegisterAsync().ConfigureAwait(false);
+            await LiveWorkspaceClient.PublishWorkspaceAsync("autocad", snapshot).ConfigureAwait(false);
         }
         catch { /* Never interrupt an active AutoCAD command for optional observation. */ }
     }
@@ -34,6 +38,8 @@ internal static class AutoCADWorkspaceObserver
     internal static bool PublishCurrentNow(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
         if (doc is null) return false;
+        // This synchronous command-context refresh is for model revision checks.
+        // Leave the potentially blocking window capture to the 1.2 s background timer.
         BrokerRegistration.RegisterAsync().GetAwaiter().GetResult();
         bool published = LiveWorkspaceClient.PublishWorkspaceAsync("autocad", Capture(doc)).GetAwaiter().GetResult();
         if (published) _lastPublishUtc = DateTime.UtcNow;

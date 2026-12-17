@@ -28,11 +28,15 @@ internal static class RevitWorkspaceObserver
         _lastPublishUtc = DateTime.UtcNow;
         try
         {
-            // Revit API reads, including document elements, active view and
-            // UIApplication.MainWindowHandle, must finish on the Idling thread.
+            // Revit API reads and the main HWND must be captured on the Idling thread.
             object snapshot = Capture(uiapp, uidoc, applicationVersion);
-            await BrokerRegistration.RegisterAsync(applicationVersion);
-            await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot);
+            IntPtr hostWindow = uiapp.MainWindowHandle;
+            // PrintWindow is synchronous; keep that work off Revit's UI thread.
+            var image = await Task.Run(() => NativeViewportCapture.CaptureWindow(
+                hostWindow, "Revit main application window")).ConfigureAwait(false);
+            snapshot = NativeViewportCapture.AttachViewportImage(snapshot, image);
+            await BrokerRegistration.RegisterAsync(applicationVersion).ConfigureAwait(false);
+            await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot).ConfigureAwait(false);
         }
         catch
         {
@@ -45,6 +49,8 @@ internal static class RevitWorkspaceObserver
     {
         UIDocument? uidoc = uiapp.ActiveUIDocument;
         if (uidoc?.Document is null) return false;
+        // Synchronous refresh is used during a native Revit transaction to check
+        // the model revision. Keep window capture on the regular Idling poll.
         BrokerRegistration.RegisterAsync(applicationVersion).GetAwaiter().GetResult();
         bool published = LiveWorkspaceClient.PublishWorkspaceAsync("revit", Capture(uiapp, uidoc, applicationVersion)).GetAwaiter().GetResult();
         if (published) _lastPublishUtc = DateTime.UtcNow;
