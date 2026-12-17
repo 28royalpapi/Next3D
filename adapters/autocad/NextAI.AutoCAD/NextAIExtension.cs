@@ -27,6 +27,7 @@ public sealed class NextAIExtension : IExtensionApplication
     private static System.Windows.Forms.Timer? _workspaceTimer;
     private static bool _handoffQueued;
     private static readonly object PendingReopenGate = new();
+    private static readonly HashSet<string> ClosedDrawingPaths = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> PendingOpenedDrawingPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public void Initialize()
@@ -43,6 +44,7 @@ public sealed class NextAIExtension : IExtensionApplication
             await TryRecordPendingSaveReopenForActiveDrawingAsync();
         };
         _workspaceTimer.Start();
+        AcApp.DocumentManager.DocumentToBeDestroyed += OnDocumentToBeDestroyed;
         AcApp.DocumentManager.DocumentCreated += OnDocumentCreated;
         try
         {
@@ -75,8 +77,13 @@ public sealed class NextAIExtension : IExtensionApplication
         _workspaceTimer?.Stop();
         _workspaceTimer?.Dispose();
         _workspaceTimer = null;
+        AcApp.DocumentManager.DocumentToBeDestroyed -= OnDocumentToBeDestroyed;
         AcApp.DocumentManager.DocumentCreated -= OnDocumentCreated;
-        lock (PendingReopenGate) PendingOpenedDrawingPaths.Clear();
+        lock (PendingReopenGate)
+        {
+            ClosedDrawingPaths.Clear();
+            PendingOpenedDrawingPaths.Clear();
+        }
         try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
             "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
     }
@@ -90,7 +97,14 @@ public sealed class NextAIExtension : IExtensionApplication
             // Only a file that already existed at open time can prove a reopen.
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
             {
-                lock (PendingReopenGate) PendingOpenedDrawingPaths.Add(Path.GetFullPath(path));
+                string fullPath = Path.GetFullPath(path);
+                lock (PendingReopenGate)
+                {
+                    // Opening a file is only a reopen candidate after AutoCAD
+                    // has reported destruction of that same drawing in this run.
+                    if (ClosedDrawingPaths.Remove(fullPath))
+                        PendingOpenedDrawingPaths.Add(fullPath);
+                }
             }
         }
         catch
@@ -98,6 +112,25 @@ public sealed class NextAIExtension : IExtensionApplication
             // Evidence reconciliation is optional; never interrupt AutoCAD document creation.
         }
         UpdatePanel();
+    }
+
+    private static void OnDocumentToBeDestroyed(
+        object sender,
+        Autodesk.AutoCAD.ApplicationServices.DocumentCollectionEventArgs args)
+    {
+        try
+        {
+            string path = args.Document?.Name ?? "";
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                string fullPath = Path.GetFullPath(path);
+                lock (PendingReopenGate) ClosedDrawingPaths.Add(fullPath);
+            }
+        }
+        catch
+        {
+            // Optional persistence evidence must not interrupt document close.
+        }
     }
 
     private static async Task TryRecordPendingSaveReopenForActiveDrawingAsync()
