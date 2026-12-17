@@ -593,6 +593,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=3407)
     parser.add_argument("--curriculum-replay-fraction", type=float, default=0.10)
     parser.add_argument("--curriculum-replay-chunk-size", type=int, default=32)
+    parser.add_argument("--operator-replay-fraction", type=float, default=0.0)
     parser.add_argument(
         "--target-text-tokens", type=int, default=None,
         help="Optional minimum Qwen-tokenizer train-token count. No project-wide minimum is imposed by default.",
@@ -677,6 +678,8 @@ def main() -> int:
         )
     if not 0.0 <= args.curriculum_replay_fraction <= 0.5 or args.curriculum_replay_chunk_size < 1:
         parser.error("Curriculum replay fraction must be in [0, 0.5] and chunk size must be positive.")
+    if not 0.0 <= args.operator_replay_fraction <= 1.0:
+        parser.error("Native operator replay fraction must be in [0, 1].")
 
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -812,6 +815,7 @@ def main() -> int:
         "--seed", str(args.seed),
         "--curriculum-replay-fraction", str(args.curriculum_replay_fraction),
         "--curriculum-replay-chunk-size", str(args.curriculum_replay_chunk_size),
+        "--operator-replay-fraction", str(args.operator_replay_fraction),
         "--save-merged-model",
     ]
     if args.resume_from_checkpoint:
