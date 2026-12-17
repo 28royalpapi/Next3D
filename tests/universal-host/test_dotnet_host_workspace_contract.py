@@ -26,6 +26,15 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("new Canvas", control)
         self.assertIn("Visibility.Collapsed", control)
 
+    def test_shared_dotnet_designer_includes_live_version_matched_workspace_each_turn(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        client = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/LiveWorkspaceClient.cs").read_text(encoding="utf-8")
+        self.assertIn("ReadWorkspaceJsonAsync(_hostId, _hostVersion)", source)
+        self.assertIn("live_workspace = liveWorkspace", source)
+        self.assertIn("workspace_observation", source)
+        self.assertIn("expectedVersion", client)
+        self.assertIn("application_version", client)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

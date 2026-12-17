@@ -661,10 +661,21 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private async Task<AgentTurn> AskLocalModelAsync(string question)
     {
         string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
+        string? workspaceJson = await LiveWorkspaceClient.ReadWorkspaceJsonAsync(_hostId, _hostVersion);
+        JsonElement? liveWorkspace = null;
+        if (!string.IsNullOrWhiteSpace(workspaceJson))
+        {
+            using JsonDocument workspaceDocument = JsonDocument.Parse(workspaceJson);
+            liveWorkspace = workspaceDocument.RootElement.Clone();
+        }
         Dictionary<string, JsonElement> explicitDimensions = CaptureKnownDimensions(question);
         var userMessage = JsonSerializer.Serialize(new
         {
             host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
+            live_workspace = liveWorkspace,
+            workspace_observation = liveWorkspace.HasValue
+                ? "A version-matched native workspace snapshot is attached. Use its stable object identities, geometry, selection and active view as the source of truth."
+                : "No current version-matched native workspace snapshot is available. Do not claim to see or modify objects that are not present in the project summary.",
             confirmed_brief = _brief.ToDictionary(item => item.Key, item => item.Value),
             user_message = question
         });
@@ -677,7 +688,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
             HostOperationProfile(_hostId) + Environment.NewLine + Environment.NewLine +
-            "LIVE WORKSPACE OPERATOR CONTRACT: Each user turn may include live_workspace, a version-matched snapshot of the active native CAD/BIM document. " +
+            "LIVE WORKSPACE OPERATOR CONTRACT: Each user turn includes live_workspace when the active native host has published a version-matched snapshot; otherwise live_workspace is null. " +
             "Use its object IDs, types, dimensions/bounds, selection, active view and recent_changes as observations of what the user has drawn or edited manually. " +
             "When the user asks to modify existing work, first identify the exact observed objects and relationships; never redraw over them or invent missing geometry. " +
             "If the snapshot is absent, stale, truncated, or does not contain the required geometry, say what cannot be observed and request a fresh inspection rather than pretending to see the workspace. " +
