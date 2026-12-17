@@ -282,6 +282,15 @@ public partial class MainWindow : Window
                 .GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(afterJson))
                 throw new InvalidOperationException("The post-execution live workspace snapshot is unavailable.");
+            using JsonDocument afterDocument = JsonDocument.Parse(afterJson);
+            JsonElement afterRoot = afterDocument.RootElement;
+            string expectedDocumentId = planRoot.GetProperty("document_id").GetString() ?? "";
+            string actualDocumentId = afterRoot.GetProperty("document").GetProperty("id").GetString() ?? "";
+            string afterObservedVersion = afterRoot.GetProperty("application_version").GetString() ?? "";
+            if (afterRoot.GetProperty("host_id").GetString() != host ||
+                afterObservedVersion != version ||
+                actualDocumentId != expectedDocumentId)
+                throw new InvalidOperationException("The post-action observation no longer matches the approved host, version and document.");
 
             bool nativeCommitted = false;
             object canonicalReceipt;
@@ -296,7 +305,13 @@ public partial class MainWindow : Window
                     operationsNode.ValueKind == JsonValueKind.Array && operationsNode.GetArrayLength() > 0;
                 bool revisionChanged = hostResult.TryGetProperty("model_revision_changed", out JsonElement changedNode) &&
                     changedNode.ValueKind == JsonValueKind.True;
-                nativeCommitted = success && transaction && operations && revisionChanged;
+                string resultRevision = hostResult.TryGetProperty("model_revision_hash_after", out JsonElement resultRevisionNode)
+                    ? resultRevisionNode.GetString() ?? "" : "";
+                string observedRevision = afterRoot.TryGetProperty("model_revision_hash", out JsonElement observedRevisionNode)
+                    ? observedRevisionNode.GetString() ?? "" : "";
+                nativeCommitted = success && transaction && operations && revisionChanged &&
+                    !string.IsNullOrWhiteSpace(resultRevision) &&
+                    string.Equals(resultRevision, observedRevision, StringComparison.Ordinal);
                 canonicalReceipt = new
                 {
                     status = "executed",
@@ -325,7 +340,10 @@ public partial class MainWindow : Window
                     executionNode.ValueKind == JsonValueKind.Object;
                 bool inspection = hostResult.TryGetProperty("post_execution_inspection", out JsonElement inspectionNode) &&
                     inspectionNode.ValueKind == JsonValueKind.Object;
-                nativeCommitted = expectedStatus && expectedOperation && changed && execution && inspection;
+                string observedRevision = afterRoot.TryGetProperty("model_revision_hash", out JsonElement observedRevisionNode)
+                    ? observedRevisionNode.GetString() ?? "" : "";
+                nativeCommitted = expectedStatus && expectedOperation && changed && execution && inspection &&
+                    string.Equals(afterRevisionNode.GetString(), observedRevision, StringComparison.Ordinal);
                 canonicalReceipt = new
                 {
                     status = "executed",
