@@ -198,7 +198,7 @@ public sealed class NextAINativeAcceptanceCommand : IExternalCommand
                     .OfClass(typeof(CurveElement)).Cast<CurveElement>()
                     .Where(curve => curve.GetType().Name == "DetailCurve" &&
                         (curve.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.AsString() ?? "")
-                            .Contains("NextAI stair detail", StringComparison.Ordinal))
+                            .IndexOf("NextAI stair detail", StringComparison.Ordinal) >= 0)
                     .ToList();
 
                 if (rooms.Count < 8)
