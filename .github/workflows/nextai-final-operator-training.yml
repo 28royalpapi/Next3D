@@ -27,6 +27,22 @@ jobs:
           ref: nextai-final-operator-training
           submodules: false
 
+      - name: Fail closed unless all four hosts have real operator evidence
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check pillow
+          python - <<'PY'
+          import sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "training/nextai/final-operator-training")
+          from build_final_operator_curriculum import build
+          from operator_training_gate import validate_operator_training_manifest
+          with tempfile.TemporaryDirectory(prefix="nextai-operator-admission-") as temp:
+              manifest = build(Path(temp) / "course", seed=350017, skip_images=True)
+              receipt = validate_operator_training_manifest(manifest)
+              print("FINAL_OPERATOR_TRAINING_ADMISSION=" + str(receipt))
+          PY
+
       - name: Install Kaggle CLI
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
