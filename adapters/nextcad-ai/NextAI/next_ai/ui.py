@@ -417,6 +417,10 @@ class NextAIWidget(QtWidgets.QWidget):
             user_text += (
                 "\n\nConfirmed architectural brief so far (JSON; retained user answers):\n"
                 + json.dumps(self._design_brief, ensure_ascii=False, sort_keys=True)
+                + "\n\nFor a bungalow, keep the plot and building footprint separate. Use brief_updates.plot_dimensions_mm "
+                "for plot width/depth, site_dimensions_mm for the building envelope, and "
+                "building_floor_plate {x_mm,y_mm,width_mm,depth_mm} for its site position and setbacks. "
+                "The native floor_plan must include matching plot, floor_plate and envelope dimensions. "
                 + "\n\nFor a multi-storey proposal, use brief_updates.level_room_programs as "
                 "[{level_id, spaces:[{id,name,target_area_m2,min_area_m2,max_area_m2}]}], "
                 "and brief_updates.level_grid_layouts as "
