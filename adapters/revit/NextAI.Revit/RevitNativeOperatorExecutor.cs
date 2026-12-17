@@ -180,7 +180,9 @@ internal static class RevitNativeOperatorExecutor
                                 Math.Abs(xMm) > 100_000_000 || Math.Abs(yMm) > 100_000_000)
                                 throw new InvalidOperationException("Revit ceiling boundary contains an invalid coordinate.");
                             planar.Add((xMm, yMm));
-                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation));
+                            // Ceiling profile must be a horizontal sketch; level placement
+                            // is controlled by the selected Level and explicit offset.
+                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), 0));
                         }
                         for (int i = 0; i < points.Count; i++)
                             if (points[i].DistanceTo(points[(i + 1) % points.Count]) < ToInternal(10))
@@ -192,22 +194,24 @@ internal static class RevitNativeOperatorExecutor
                             var next = planar[(i + 1) % planar.Count];
                             twiceArea += current.X * next.Y - next.X * current.Y;
                         }
-                        if (Math.Abs(twiceArea) < 20_000_000)
+                        if (Math.Abs(twiceArea) < 20_000)
                             throw new InvalidOperationException("Revit ceiling boundary area must exceed 0.01 square metres.");
                         var loop = new CurveLoop();
                         for (int i = 0; i < points.Count; i++)
                             loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
-                        Ceiling ceiling = Ceiling.Create(doc, new List<CurveLoop> { loop }, ceilingType.Id, level.Id);
-                        if (args.TryGetProperty("offset_mm", out JsonElement offsetNode))
-                        {
-                            double offset = offsetNode.GetDouble();
-                            if (double.IsNaN(offset) || double.IsInfinity(offset) || Math.Abs(offset) > 100_000)
-                                throw new InvalidOperationException("Ceiling offset must be finite and within +/-100,000 mm.");
-                            Parameter? offsetParameter = ceiling.get_Parameter(BuiltInParameter.CEILING_HEIGHTABOVELEVEL_PARAM);
-                            if (offsetParameter is null || offsetParameter.IsReadOnly ||
-                                !offsetParameter.Set(ToInternal(offset)))
-                                throw new InvalidOperationException("Revit could not set the requested ceiling height above level.");
-                        }
+                        var profile = new List<CurveLoop> { loop };
+                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
+                            throw new InvalidOperationException(
+                                "Revit rejected the ceiling boundary: it must form a valid, closed, non-intersecting horizontal profile.");
+                        Ceiling ceiling = Ceiling.Create(doc, profile, ceilingType.Id, level.Id);
+                        double offset = args.GetProperty("offset_mm").GetDouble();
+                        if (double.IsNaN(offset) || double.IsInfinity(offset) || Math.Abs(offset) > 100_000)
+                            throw new InvalidOperationException("Ceiling offset must be finite and within +/-100,000 mm.");
+                        Parameter? offsetParameter = ceiling.get_Parameter(BuiltInParameter.CEILING_HEIGHTABOVELEVEL_PARAM);
+                        if (offsetParameter is null || offsetParameter.IsReadOnly ||
+                            offsetParameter.StorageType != StorageType.Double ||
+                            !offsetParameter.Set(ToInternal(offset)))
+                            throw new InvalidOperationException("Revit could not set the requested ceiling height above level.");
                         doc.Regenerate();
                         double area = ceiling.get_Parameter(BuiltInParameter.HOST_AREA_COMPUTED)?.AsDouble() ?? 0;
                         if (area <= 0)
