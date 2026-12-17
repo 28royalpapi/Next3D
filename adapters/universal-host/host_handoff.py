@@ -88,6 +88,30 @@ def publish_approved_multistorey_building(host_id: str, building_spec: Mapping[s
     from building_level_stack import assemble_level_stack, BuildingLevelError
     from floorplan_contract import validate_floor_plan, FloorPlanError
 
+    roof = building_spec.get("roof")
+    if roof is not None:
+        if not isinstance(roof, Mapping):
+            raise HandoffError("The roof specification must be an object.")
+        roof_type = str(roof.get("type", "")).strip().casefold()
+        if roof_type not in {"flat", "gable", "hip", "shed", "mansard"}:
+            raise HandoffError("Roof type must be flat, gable, hip, shed or mansard.")
+        try:
+            pitch = float(roof.get("pitch_degrees", 0.0 if roof_type == "flat" else 30.0))
+            thickness = float(roof.get("thickness_mm", 150.0))
+            overhang = float(roof.get("overhang_mm", 300.0))
+        except (TypeError, ValueError):
+            raise HandoffError("Roof pitch, thickness and overhang must be numeric.")
+        if not all(isfinite(value) for value in (pitch, thickness, overhang)):
+            raise HandoffError("Roof pitch, thickness and overhang must be finite.")
+        if (roof_type == "flat" and not 0 <= pitch <= 10) or (
+            roof_type != "flat" and not 1 <= pitch <= 60
+        ):
+            raise HandoffError("Flat roof pitch must be 0–10 degrees; pitched roof angle must be 1–60 degrees.")
+        if not 50 <= thickness <= 500 or not 0 <= overhang <= 1500:
+            raise HandoffError("Roof thickness must be 50–500 mm and overhang 0–1,500 mm.")
+        if str(roof.get("ridge_direction", "x")).strip().casefold() not in {"x", "y"}:
+            raise HandoffError("Roof ridge_direction must be x or y.")
+
     plot = building_spec.get("plot")
     levels = building_spec.get("levels")
     voids = building_spec.get("voids", [])
