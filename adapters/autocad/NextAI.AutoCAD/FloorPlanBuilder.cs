@@ -487,12 +487,33 @@ public static class FloorPlanBuilder
             }
         }
 
+        // Fit the new solids into a useful 3D view immediately after creation.
+        double fittedViewHeight = Math.Max(spec.WidthMm, spec.DepthMm) * 1.35 + spec.WallHeightMm;
+        using (ViewTableRecord view = document.Editor.GetCurrentView())
+        {
+            double aspectRatio = view.Height > 1e-9 ? view.Width / view.Height : 1.0;
+            if (double.IsNaN(aspectRatio) || double.IsInfinity(aspectRatio) ||
+                aspectRatio < 0.1 || aspectRatio > 10.0)
+                aspectRatio = 1.0;
+            view.Target = new Point3d(
+                spec.WidthMm / 2.0,
+                spec.DepthMm / 2.0,
+                baseElevationMm + spec.WallHeightMm / 2.0);
+            view.ViewDirection = new Vector3d(1, -1, 1).GetNormal();
+            view.ViewTwist = 0.0;
+            view.PerspectiveEnabled = false;
+            view.Height = fittedViewHeight;
+            view.Width = fittedViewHeight * aspectRatio;
+            document.Editor.SetCurrentView(view);
+        }
+
         return new Dictionary<string, object>
         {
             ["status"] = "succeeded",
             ["host"] = "autocad",
             ["document"] = document.Name,
             ["units"] = "mm",
+            ["view_changes"] = new[] { "isometric_fit" },
             ["deliverable"] = "native 3D floor slab and wall solids with boolean-subtracted door/window openings",
             ["base_elevation_mm"] = baseElevationMm,
             ["wall_height_mm"] = spec.WallHeightMm,
