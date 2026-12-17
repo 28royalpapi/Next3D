@@ -117,6 +117,23 @@ internal static class NativeOperatorExecutor
                         Append(modelSpace, transaction, circle, createdHandles);
                         break;
                     }
+                    case "autocad.create_box_solid":
+                    {
+                        Point3d origin = Point(args.GetProperty("origin"));
+                        double lengthX = args.GetProperty("length_x").GetDouble();
+                        double lengthY = args.GetProperty("length_y").GetDouble();
+                        double height = args.GetProperty("height").GetDouble();
+                        if (new[] { lengthX, lengthY, height }.Any(value =>
+                            double.IsNaN(value) || double.IsInfinity(value) || value < 1e-3 || value > 1_000_000))
+                            throw new InvalidOperationException("A 3D box solid needs finite positive dimensions within 1,000,000 drawing units.");
+                        var solid = new Solid3d();
+                        solid.CreateBox(lengthX, lengthY, height);
+                        solid.TransformBy(Matrix3d.Displacement(
+                            new Vector3d(origin.X, origin.Y, origin.Z)));
+                        solid.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        Append(modelSpace, transaction, solid, createdHandles);
+                        break;
+                    }
                     case "autocad.create_text":
                     {
                         var text = new DBText
