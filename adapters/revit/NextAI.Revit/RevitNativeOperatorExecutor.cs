@@ -500,7 +500,7 @@ internal static class RevitNativeOperatorExecutor
             throw;
         }
         try { RevitWorkspaceObserver.PublishCurrentNow(uiapp, expectedVersion); } catch { }
-        return new Dictionary<string, object>
+        var receipt = new Dictionary<string, object>
         {
             ["status"] = "executed",
             ["host_id"] = "revit",
@@ -514,6 +514,21 @@ internal static class RevitNativeOperatorExecutor
             ["save_reopen"] = "not_performed",
             ["model_revision_hash_before_execution"] = expectedRevision
         };
+        try
+        {
+            string? afterWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("revit", expectedVersion)
+                .GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(afterWorkspaceJson))
+            {
+                string? traceId = NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                    "revit", expectedVersion, documentId, planJson,
+                    latestWorkspaceJson, receipt, afterWorkspaceJson);
+                if (!string.IsNullOrWhiteSpace(traceId))
+                    receipt["training_trace_capture_id"] = traceId;
+            }
+        }
+        catch { /* Optional local training capture must never break Revit. */ }
+        return receipt;
     }
 
     private static double ToInternal(double millimetres) =>
