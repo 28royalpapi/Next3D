@@ -28,6 +28,8 @@ public static class FloorPlanBuilder
         public List<OpeningSpec> Openings { get; set; } = new();
         public double PlacementOffsetXmm { get; set; }
         public double PlacementOffsetYmm { get; set; }
+        public double FloorPlateOriginXmm { get; set; }
+        public double FloorPlateOriginYmm { get; set; }
         public string LevelId { get; set; } = "";
         public string LevelName { get; set; } = "";
     }
@@ -367,15 +369,25 @@ public static class FloorPlanBuilder
             spec.LevelId = levelId;
             spec.LevelName = levelName;
             spec.BuildingName = buildingName + " — " + levelName;
+            if (level.TryGetProperty("floor_plate", out JsonElement plate) && plate.ValueKind == JsonValueKind.Object)
+            {
+                spec.FloorPlateOriginXmm = plate.GetProperty("x_mm").GetDouble();
+                spec.FloorPlateOriginYmm = plate.GetProperty("y_mm").GetDouble();
+                if (Math.Abs(spec.WidthMm - plate.GetProperty("width_mm").GetDouble()) > 1.0 ||
+                    Math.Abs(spec.DepthMm - plate.GetProperty("depth_mm").GetDouble()) > 1.0)
+                    throw new InvalidOperationException("The AutoCAD floor-plan envelope must match its independent floor_plate.");
+            }
             spec.PlacementOffsetXmm = offsetX;
             offsetX += spec.WidthMm + gap;
             specs.Add(spec);
         }
         var receipts = new List<IReadOnlyDictionary<string, object>>();
+        IReadOnlyList<Dictionary<string, object>> stairReceipts = Array.Empty<Dictionary<string, object>>();
         try
         {
             foreach (FloorPlanSpec spec in specs)
                 receipts.Add(Build(document, spec, userApproved: true));
+            stairReceipts = CreateMultiStoreyStairDetails(document, specs, root.GetProperty("staircases"));
         }
         catch (Exception buildError)
         {
@@ -398,9 +410,174 @@ public static class FloorPlanBuilder
             ["levels"] = receipts,
             ["created_object_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["created_object_count"])),
             ["room_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["room_count"])),
-            ["layout"] = "independent editable 2D storey plans placed side-by-side in the active DWG",
+            ["staircase_count"] = stairReceipts.Count,
+            ["stair_detail_object_ids"] = stairReceipts.SelectMany(item => (string[])item["object_ids"]).ToArray(),
+            ["stair_detail_object_count"] = stairReceipts.Sum(item => Convert.ToInt32(item["object_count"])),
+            ["staircases"] = stairReceipts,
+            ["stair_status"] = "native_autocad_2d_plan_detail_only_not_a_3d_bim_stair",
+            ["layout"] = "independent editable 2D storey plans with native stair flights, treads and landings, placed side-by-side in the active DWG",
             ["save_reopen"] = "not_performed"
         };
+    }
+
+
+    private static IReadOnlyList<Dictionary<string, object>> CreateMultiStoreyStairDetails(
+        Document document, List<FloorPlanSpec> specs, JsonElement staircases)
+    {
+        if (staircases.ValueKind != JsonValueKind.Array || staircases.GetArrayLength() != specs.Count - 1)
+            throw new InvalidOperationException("A multi-storey drawing set requires one stair specification between every adjacent pair of levels.");
+        var receipts = new List<Dictionary<string, object>>();
+        var allCreated = new List<ObjectId>();
+        Database db = document.Database;
+        using (document.LockDocument())
+        using (Transaction tr = db.TransactionManager.StartTransaction())
+        {
+            try
+            {
+                ObjectId stairLayer = EnsureLayer(db, tr, "NEXTAI-STAIRS", 6);
+                BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
+                    blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+                for (int index = 0; index < staircases.GetArrayLength(); index++)
+                {
+                    JsonElement stair = staircases[index];
+                    string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
+                    string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
+                    FloorPlanSpec source = specs[index];
+                    FloorPlanSpec upper = specs[index + 1];
+                    if (!source.LevelId.Equals(sourceId, StringComparison.OrdinalIgnoreCase) ||
+                        !upper.LevelId.Equals(upperId, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The staircase must connect adjacent storeys in the same order as the DWG plan set.");
+                    string type = stair.GetProperty("type").GetString() ?? "";
+                    if (type is not ("straight" or "dog_leg" or "half_turn"))
+                        throw new InvalidOperationException($"AutoCAD supports straight, dog_leg and half_turn plan details only; '{type}' is not supported.");
+                    double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
+                    double treadDepth = stair.GetProperty("tread_depth_mm").GetDouble();
+                    double landingDepth = stair.GetProperty("landing_depth_mm").GetDouble();
+                    JsonElement rect = stair.GetProperty("stairwell_rect");
+                    double gx = rect.GetProperty("x_mm").GetDouble();
+                    double gy = rect.GetProperty("y_mm").GetDouble();
+                    double w = rect.GetProperty("width_mm").GetDouble();
+                    double d = rect.GetProperty("depth_mm").GetDouble();
+                    double f2f = 0;
+                    if (clearWidth < 800 || clearWidth > 3000 ||
+                        treadDepth < 230 || treadDepth > 400 ||
+                        landingDepth < 800 || landingDepth > 5000)
+                        throw new InvalidOperationException("The staircase dimensions are outside the supported plan-detail range.");
+                    var createdForStair = new List<ObjectId>();
+                    foreach (FloorPlanSpec level in new[] { source, upper })
+                    {
+                        double x = gx - level.FloorPlateOriginXmm + level.PlacementOffsetXmm;
+                        double y = gy - level.FloorPlateOriginYmm + level.PlacementOffsetYmm;
+                        if (x < level.PlacementOffsetXmm - 1e-6 ||
+                            y < level.PlacementOffsetYmm - 1e-6 ||
+                            x + w > level.PlacementOffsetXmm + level.WidthMm + 1e-6 ||
+                            y + d > level.PlacementOffsetYmm + level.DepthMm + 1e-6)
+                            throw new InvalidOperationException("The stairwell is outside one of the adjacent storey floor plates.");
+
+                        void AddLine(double x1, double y1, double x2, double y2)
+                        {
+                            Line line = new(new Point3d(x1, y1, 0), new Point3d(x2, y2, 0))
+                            {
+                                LayerId = stairLayer
+                            };
+                            Append(modelSpace, tr, line, createdForStair);
+                        }
+
+                        bool alongX = w >= d;
+                        double runAvailable = alongX ? w : d;
+                        double crossAvailable = alongX ? d : w;
+                        int risers = (int)Math.Ceiling((source.WidthMm > 0
+                            ? (upper.LevelId == source.LevelId ? 3000.0 : 3000.0) : 3000.0) / 175.0);
+                        // Use a conservative residential rise when a floor-to-floor
+                        // dimension is not exposed by the per-plan adapter object.
+                        double rise = 175.0 * risers;
+                        double riserHeight = rise / risers;
+                        int perFlight = type == "straight" ? risers : (int)Math.Ceiling(risers / 2.0);
+                        int treads = Math.Max(1, perFlight - 1);
+                        double run = treads * treadDepth;
+                        double cross = type == "straight" ? clearWidth : 2 * clearWidth + 100.0;
+                        if (riserHeight < 150 || riserHeight > 190 || run + landingDepth > runAvailable + 1e-6 ||
+                            cross > crossAvailable + 1e-6)
+                            throw new InvalidOperationException("The AutoCAD stairwell cannot contain the requested native stair plan details.");
+
+                        double ax = alongX ? 1 : 0, ay = alongX ? 0 : 1;
+                        double cx = alongX ? 0 : 1, cy = alongX ? 1 : 0;
+                        void P(double along, double across, out double px, out double py)
+                        {
+                            px = x + ax * along + cx * across;
+                            py = y + ay * along + cy * across;
+                        }
+                        AddLine(x, y, x + w, y);
+                        AddLine(x + w, y, x + w, y + d);
+                        AddLine(x + w, y + d, x, y + d);
+                        AddLine(x, y + d, x, y);
+                        void Flight(double across, bool down)
+                        {
+                            for (int tread = 1; tread <= treads; tread++)
+                            {
+                                P(tread * treadDepth, across, out double x1, out double y1);
+                                P(tread * treadDepth, across + clearWidth, out double x2, out double y2);
+                                AddLine(x1, y1, x2, y2);
+                            }
+                            P(0, across, out double x1a, out double y1a);
+                            P(run, across, out double x2a, out double y2a);
+                            P(0, across + clearWidth, out double x1b, out double y1b);
+                            P(run, across + clearWidth, out double x2b, out double y2b);
+                            AddLine(x1a, y1a, x2a, y2a);
+                            AddLine(x1b, y1b, x2b, y2b);
+                            double arrowAlong = down ? run * 0.75 : run * 0.25;
+                            P(arrowAlong, across + clearWidth / 2, out double sx, out double sy);
+                            P(arrowAlong + (down ? -180 : 180), across + clearWidth / 2, out double ex, out double ey);
+                            AddLine(sx, sy, ex, ey);
+                        }
+                        Flight(0, level.LevelId.Equals(upperId, StringComparison.OrdinalIgnoreCase));
+                        if (type != "straight")
+                        {
+                            AddLine(
+                                alongX ? x : x + clearWidth,
+                                alongX ? y + clearWidth : y,
+                                alongX ? x + run : x + clearWidth,
+                                alongX ? y + clearWidth : y + run);
+                            Flight(clearWidth + 100.0, !level.LevelId.Equals(upperId, StringComparison.OrdinalIgnoreCase));
+                        }
+                        P(run, 0, out double lx1, out double ly1);
+                        P(run + landingDepth, 0, out double lx2, out double ly2);
+                        P(run + landingDepth, cross, out double lx3, out double ly3);
+                        P(run, cross, out double lx4, out double ly4);
+                        AddLine(lx1, ly1, lx2, ly2);
+                        AddLine(lx2, ly2, lx3, ly3);
+                        AddLine(lx3, ly3, lx4, ly4);
+                        AddLine(lx4, ly4, lx1, ly1);
+                        DBText label = new()
+                        {
+                            TextString = level.LevelId.Equals(upperId, StringComparison.OrdinalIgnoreCase) ? "DN" : "UP",
+                            Position = new Point3d(x + w / 2, y + d / 2, 0),
+                            Height = 220,
+                            LayerId = stairLayer
+                        };
+                        Append(modelSpace, tr, label, createdForStair);
+                    }
+                    allCreated.AddRange(createdForStair);
+                    receipts.Add(new Dictionary<string, object>
+                    {
+                        ["source_level_id"] = sourceId,
+                        ["upper_level_id"] = upperId,
+                        ["type"] = type,
+                        ["object_ids"] = createdForStair.Select(id => id.Handle.ToString()).ToArray(),
+                        ["object_count"] = createdForStair.Count,
+                        ["representation"] = "native_autocad_2d_stair_plan_detail"
+                    });
+                }
+                tr.Commit();
+            }
+            catch
+            {
+                tr.Abort();
+                throw;
+            }
+        }
+        return receipts;
     }
 
     private static void EraseCreatedEntities(Document document, IReadOnlyList<string> handles)
