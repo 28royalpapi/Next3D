@@ -139,6 +139,56 @@ internal static class NativeOperatorExecutor
                         changedHandles.Add(entity.Handle.ToString());
                         break;
                     }
+                    case "autocad.copy_entity":
+                    {
+                        Entity source = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
+                        Point3d displacement = Point(args.GetProperty("displacement"));
+                        if (source.Clone() is not Entity copy)
+                            throw new InvalidOperationException("The selected AutoCAD entity cannot be copied.");
+                        copy.TransformBy(Matrix3d.Displacement(new Vector3d(displacement.X, displacement.Y, displacement.Z)));
+                        Append(modelSpace, transaction, copy, createdHandles);
+                        break;
+                    }
+                    case "autocad.rotate_entity":
+                    {
+                        Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
+                        double angle = args.GetProperty("angle_degrees").GetDouble();
+                        Point3d pivot = Point(args.GetProperty("pivot"));
+                        if (!double.IsFinite(angle) || Math.Abs(angle) > 360000)
+                            throw new InvalidOperationException("The AutoCAD rotation angle is outside the supported range.");
+                        entity.TransformBy(Matrix3d.Rotation(angle * Math.PI / 180.0, Vector3d.ZAxis, pivot));
+                        changedHandles.Add(entity.Handle.ToString());
+                        break;
+                    }
+                    case "autocad.insert_block_reference":
+                    {
+                        string name = args.GetProperty("block_name").GetString() ?? "";
+                        if (!blockTable.Has(name))
+                            throw new InvalidOperationException("The requested block definition is not present in the active DWG: " + name);
+                        ObjectId definitionId = blockTable[name];
+                        BlockTableRecord definition = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForRead);
+                        if (definition.IsLayout || definition.IsAnonymous ||
+                            definition.IsFromExternalReference || definition.IsFromOverlayReference)
+                            throw new InvalidOperationException("Only an existing, named local block definition can be inserted.");
+                        Point3d position = Point(args.GetProperty("position"));
+                        JsonElement scaleNode = args.GetProperty("scale");
+                        if (scaleNode.ValueKind != JsonValueKind.Array || scaleNode.GetArrayLength() != 3)
+                            throw new InvalidOperationException("Block scale must contain three positive factors.");
+                        double[] scale = scaleNode.EnumerateArray().Select(value => value.GetDouble()).ToArray();
+                        if (scale.Any(value => !double.IsFinite(value) || value <= 0 || value > 100000))
+                            throw new InvalidOperationException("Block scale factors must be finite, positive and bounded.");
+                        double rotation = args.GetProperty("rotation_degrees").GetDouble();
+                        if (!double.IsFinite(rotation) || Math.Abs(rotation) > 360000)
+                            throw new InvalidOperationException("The block rotation angle is outside the supported range.");
+                        var reference = new BlockReference(position, definitionId)
+                        {
+                            ScaleFactors = new Scale3d(scale[0], scale[1], scale[2]),
+                            Rotation = rotation * Math.PI / 180.0,
+                            LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!)
+                        };
+                        Append(modelSpace, transaction, reference, createdHandles);
+                        break;
+                    }
                     case "autocad.erase_entity":
                     {
                         Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);

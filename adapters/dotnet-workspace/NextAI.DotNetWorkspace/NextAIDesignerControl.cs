@@ -1281,13 +1281,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "autocad" => new[]
             {
                 "autocad.create_line", "autocad.create_polyline", "autocad.create_circle",
-                "autocad.create_text", "autocad.move_entity", "autocad.erase_entity",
-                "autocad.set_entity_layer"
+                "autocad.create_text", "autocad.move_entity", "autocad.copy_entity",
+                "autocad.rotate_entity", "autocad.insert_block_reference",
+                "autocad.erase_entity", "autocad.set_entity_layer"
             },
             "revit" => new[]
             {
-                "revit.create_wall", "revit.move_element", "revit.delete_element",
-                "revit.place_door", "revit.place_window"
+                "revit.create_wall", "revit.create_level", "revit.create_grid",
+                "revit.move_element", "revit.copy_element", "revit.delete_element",
+                "revit.set_parameter", "revit.place_door", "revit.place_window"
             },
             _ => Array.Empty<string>()
         };
@@ -1305,16 +1307,23 @@ Allowed typed actions only:
 - autocad.create_circle: {""center"":[x,y,z],""radius"":number,""layer"":""name""}
 - autocad.create_text: {""text"":""label"",""position"":[x,y,z],""height"":number,""layer"":""name""}
 - autocad.move_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
+- autocad.copy_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
+- autocad.rotate_entity: {""handle"":""observed-handle"",""angle_degrees"":number,""pivot"":[x,y,z]}
+- autocad.insert_block_reference: {""block_name"":""exact name in native_catalogue.block_definitions"",""position"":[x,y,z],""scale"":[sx,sy,sz],""rotation_degrees"":number,""layer"":""name""}
 - autocad.erase_entity: {""handle"":""observed-handle""}
 - autocad.set_entity_layer: {""handle"":""observed-handle"",""layer"":""name""}
-Use the active drawing's units and WCS; do not assume millimetres if the snapshot says otherwise. For create_line/polyline/circle/text, layer creation is permitted. Use only geometry and dimensions that can be derived from the observed drawing or explicitly provided by the user. When placement is ambiguous, return operator_plan=null and ask one precise question. Never call a model-space polyline a semantic BIM wall or room.",
+Block insertion is permitted only for an existing non-xref block definition listed in the live native catalogue. Never invent or import a block. Use the active drawing's units and WCS; do not assume millimetres if the snapshot says otherwise. For create_line/polyline/circle/text, layer creation is permitted. Use only geometry and dimensions that can be derived from the observed drawing or explicitly provided by the user. When placement is ambiguous, return operator_plan=null and ask one precise question. Never call a model-space polyline a semantic BIM wall or room.",
             "revit" => @"
 EXISTING-PROJECT OPERATOR MODE (Revit):
 For direct edits to the open RVT project, return operator_plan and do not initiate a new-building brief. Use stable Revit UniqueIds and exact type/level IDs from live_workspace.native_catalogue. Lengths in action arguments are millimetres and the native executor converts them to Revit internal units.
 Allowed typed actions only:
 - revit.create_wall: {""start_mm"":[x,y],""end_mm"":[x,y],""height_mm"":number,""level_unique_id"":""observed-level-UniqueId"",""wall_type_unique_id"":""observed-WallType-UniqueId""}
+- revit.create_level: {""name"":""new level name"",""elevation_mm"":number}
+- revit.create_grid: {""name"":""new grid name"",""start_mm"":[x,y],""end_mm"":[x,y]}
 - revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
+- revit.copy_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
 - revit.delete_element: {""unique_id"":""observed-UniqueId""}
+- revit.set_parameter: {""unique_id"":""observed-UniqueId"",""parameter_name"":""exact unique instance parameter name"",""value_text"":""typed value with Revit units where required""}
 - revit.place_door: {""family_symbol_unique_id"":""observed-door-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
 - revit.place_window: {""family_symbol_unique_id"":""observed-window-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number,""sill_height_mm"":number}
 Doors and windows must use an actual loaded matching FamilySymbol and an observed native Wall host. Do not substitute generic geometry for missing families; ask the user to load a compatible family if none is available. Never infer unobserved levels, symbols or host walls. Deletion is destructive and must be shown separately in the approval summary. No arbitrary Revit API source code or macros.",
@@ -1469,6 +1478,22 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
         {
             NeedObservedTarget("handle"); NeedPoint(args, "displacement", 3);
         }
+        else if (tool == "autocad.copy_entity")
+        {
+            NeedObservedTarget("handle"); NeedPoint(args, "displacement", 3);
+        }
+        else if (tool == "autocad.rotate_entity")
+        {
+            NeedObservedTarget("handle"); NeedNumber(args, "angle_degrees", -360000, 360000); NeedPoint(args, "pivot", 3);
+        }
+        else if (tool == "autocad.insert_block_reference")
+        {
+            NeedString(args, "block_name"); NeedPoint(args, "position", 3);
+            NeedPoint(args, "scale", 3); NeedNumber(args, "rotation_degrees", -360000, 360000); NeedString(args, "layer");
+            ValidateAutoCADBlockReference(workspace, args.GetProperty("block_name").GetString()!);
+            foreach (JsonElement value in args.GetProperty("scale").EnumerateArray())
+                if (value.GetDouble() <= 0) throw new InvalidOperationException("AutoCAD block scale factors must be positive.");
+        }
         else if (tool == "autocad.erase_entity")
         {
             NeedObservedTarget("handle");
@@ -1481,9 +1506,25 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
         {
             NeedObservedTarget("unique_id"); NeedPoint(args, "displacement_mm", 3);
         }
+        else if (tool == "revit.create_level")
+        {
+            NeedString(args, "name"); NeedNumber(args, "elevation_mm", -100000, 100000);
+        }
+        else if (tool == "revit.create_grid")
+        {
+            NeedString(args, "name"); NeedPoint(args, "start_mm", 2); NeedPoint(args, "end_mm", 2);
+        }
+        else if (tool == "revit.copy_element")
+        {
+            NeedObservedTarget("unique_id"); NeedPoint(args, "displacement_mm", 3);
+        }
         else if (tool == "revit.delete_element")
         {
             NeedObservedTarget("unique_id");
+        }
+        else if (tool == "revit.set_parameter")
+        {
+            NeedObservedTarget("unique_id"); NeedString(args, "parameter_name"); NeedString(args, "value_text");
         }
         else if (tool == "revit.create_wall")
         {
@@ -1502,6 +1543,17 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
             ValidateRevitFamilyReference(workspace, args.GetProperty("family_symbol_unique_id").GetString()!, tool.EndsWith("door", StringComparison.Ordinal));
         }
         else throw new InvalidOperationException("The native operation is not supported by this adapter.");
+    }
+
+    private static void ValidateAutoCADBlockReference(JsonElement workspace, string blockName)
+    {
+        if (!workspace.TryGetProperty("native_catalogue", out JsonElement catalogue) ||
+            !catalogue.TryGetProperty("block_definitions", out JsonElement items) ||
+            items.ValueKind != JsonValueKind.Array ||
+            !items.EnumerateArray().Any(item =>
+                item.TryGetProperty("name", out JsonElement name) &&
+                string.Equals(name.GetString(), blockName, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("The requested AutoCAD block is not present in the live drawing's block-definition catalogue.");
     }
 
     private static void ValidateRevitCatalogueReference(JsonElement workspace, string catalogueName, string id)

@@ -98,6 +98,43 @@ internal static class RevitNativeOperatorExecutor
                         createdIds.Add(wall.UniqueId);
                         break;
                     }
+                    case "revit.create_level":
+                    {
+                        string name = args.GetProperty("name").GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
+                            throw new InvalidOperationException("A Revit Level name between 1 and 100 characters is required.");
+                        if (new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>()
+                            .Any(level => string.Equals(level.Name, name, StringComparison.OrdinalIgnoreCase)))
+                            throw new InvalidOperationException("A Revit Level with that name already exists.");
+                        double elevation = ToInternal(args.GetProperty("elevation_mm").GetDouble());
+                        Level level = Level.Create(doc, elevation);
+                        level.Name = name;
+                        doc.Regenerate();
+                        createdIds.Add(level.UniqueId);
+                        break;
+                    }
+                    case "revit.create_grid":
+                    {
+                        string name = args.GetProperty("name").GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(name) || name.Length > 100)
+                            throw new InvalidOperationException("A Revit Grid name between 1 and 100 characters is required.");
+                        if (new FilteredElementCollector(doc).OfClass(typeof(Grid)).Cast<Grid>()
+                            .Any(grid => string.Equals(grid.Name, name, StringComparison.OrdinalIgnoreCase)))
+                            throw new InvalidOperationException("A Revit Grid with that name already exists.");
+                        JsonElement startNode = args.GetProperty("start_mm");
+                        JsonElement endNode = args.GetProperty("end_mm");
+                        if (startNode.ValueKind != JsonValueKind.Array || startNode.GetArrayLength() != 2 ||
+                            endNode.ValueKind != JsonValueKind.Array || endNode.GetArrayLength() != 2)
+                            throw new InvalidOperationException("Revit Grid baselines must contain [x,y] millimetre points.");
+                        XYZ start = new(ToInternal(startNode[0].GetDouble()), ToInternal(startNode[1].GetDouble()), 0);
+                        XYZ end = new(ToInternal(endNode[0].GetDouble()), ToInternal(endNode[1].GetDouble()), 0);
+                        if (start.DistanceTo(end) < ToInternal(10))
+                            throw new InvalidOperationException("A Revit Grid baseline must be at least 10 mm long.");
+                        Grid grid = Grid.Create(doc, Line.CreateBound(start, end));
+                        grid.Name = name;
+                        createdIds.Add(grid.UniqueId);
+                        break;
+                    }
                     case "revit.move_element":
                     {
                         string uniqueId = args.GetProperty("unique_id").GetString()!;
@@ -109,6 +146,26 @@ internal static class RevitNativeOperatorExecutor
                         modifiedIds.Add(uniqueId);
                         break;
                     }
+                    case "revit.copy_element":
+                    {
+                        string uniqueId = args.GetProperty("unique_id").GetString()!;
+                        Element source = doc.GetElement(uniqueId)
+                            ?? throw new InvalidOperationException("The Revit element no longer exists: " + uniqueId);
+                        JsonElement delta = args.GetProperty("displacement_mm");
+                        if (delta.ValueKind != JsonValueKind.Array || delta.GetArrayLength() != 3)
+                            throw new InvalidOperationException("Revit copy displacement must contain [x,y,z] millimetres.");
+                        XYZ move = new(ToInternal(delta[0].GetDouble()), ToInternal(delta[1].GetDouble()), ToInternal(delta[2].GetDouble()));
+                        ICollection<ElementId> copied = ElementTransformUtils.CopyElement(doc, source.Id, move);
+                        if (copied.Count == 0)
+                            throw new InvalidOperationException("Revit returned no elements for the copy operation.");
+                        foreach (ElementId id in copied)
+                        {
+                            Element? copy = doc.GetElement(id);
+                            if (copy == null) throw new InvalidOperationException("A copied Revit element could not be resolved.");
+                            createdIds.Add(copy.UniqueId);
+                        }
+                        break;
+                    }
                     case "revit.delete_element":
                     {
                         string uniqueId = args.GetProperty("unique_id").GetString()!;
@@ -116,6 +173,58 @@ internal static class RevitNativeOperatorExecutor
                             ?? throw new InvalidOperationException("The Revit element no longer exists: " + uniqueId);
                         doc.Delete(element.Id);
                         deletedIds.Add(uniqueId);
+                        break;
+                    }
+                    case "revit.set_parameter":
+                    {
+                        string uniqueId = args.GetProperty("unique_id").GetString()!;
+                        Element element = doc.GetElement(uniqueId)
+                            ?? throw new InvalidOperationException("The Revit element no longer exists: " + uniqueId);
+                        if (element is ElementType)
+                            throw new InvalidOperationException("This operation changes instance parameters only; type-wide edits require a separate explicit request.");
+                        string parameterName = args.GetProperty("parameter_name").GetString() ?? "";
+                        string valueText = args.GetProperty("value_text").GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(parameterName) || parameterName.Length > 160 ||
+                            valueText.Length > 1000)
+                            throw new InvalidOperationException("The parameter name or value is invalid.");
+                        IList<Parameter> matches = element.GetParameters(parameterName);
+                        if (matches.Count != 1)
+                            throw new InvalidOperationException(matches.Count == 0
+                                ? "The element has no instance parameter named '" + parameterName + "'."
+                                : "The instance parameter name is ambiguous; NextAI needs a unique parameter identity.");
+                        Parameter parameter = matches[0];
+                        if (parameter.IsReadOnly)
+                            throw new InvalidOperationException("The requested Revit parameter is read-only.");
+                        bool success;
+                        switch (parameter.StorageType)
+                        {
+                            case StorageType.String:
+                                success = parameter.Set(valueText);
+                                break;
+                            case StorageType.Integer:
+                                if (bool.TryParse(valueText, out bool booleanValue))
+                                    success = parameter.Set(booleanValue ? 1 : 0);
+                                else if (int.TryParse(valueText, System.Globalization.NumberStyles.Integer,
+                                    System.Globalization.CultureInfo.InvariantCulture, out int integerValue))
+                                    success = parameter.Set(integerValue);
+                                else
+                                    throw new InvalidOperationException("This Revit integer parameter requires a whole number or true/false.");
+                                break;
+                            case StorageType.Double:
+                                success = parameter.SetValueString(valueText);
+                                break;
+                            case StorageType.ElementId:
+                                Element? referenced = doc.GetElement(valueText);
+                                if (referenced == null)
+                                    throw new InvalidOperationException("The ElementId parameter value must identify an existing Revit element by UniqueId.");
+                                success = parameter.Set(referenced.Id);
+                                break;
+                            default:
+                                throw new InvalidOperationException("The requested Revit parameter has an unsupported storage type.");
+                        }
+                        if (!success)
+                            throw new InvalidOperationException("Revit rejected the value for parameter '" + parameterName + "'.");
+                        modifiedIds.Add(uniqueId);
                         break;
                     }
                     case "revit.place_door":

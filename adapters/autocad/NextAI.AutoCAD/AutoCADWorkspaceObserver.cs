@@ -40,11 +40,26 @@ internal static class AutoCADWorkspaceObserver
     private static object Capture(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
         var objects = new List<object>();
+        var blockDefinitions = new List<object>();
         int count = 0;
         using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
         {
             var bt = (BlockTable)tr.GetObject(doc.Database.BlockTableId, OpenMode.ForRead);
             var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            foreach (ObjectId blockId in bt)
+            {
+                if (tr.GetObject(blockId, OpenMode.ForRead, false) is not BlockTableRecord definition)
+                    continue;
+                if (definition.IsLayout || definition.IsAnonymous ||
+                    definition.IsFromExternalReference || definition.IsFromOverlayReference)
+                    continue;
+                blockDefinitions.Add(new
+                {
+                    name = definition.Name,
+                    handle = definition.Handle.ToString(),
+                    is_dynamic = definition.IsDynamicBlock
+                });
+            }
             foreach (ObjectId id in ms)
             {
                 count++;
@@ -135,6 +150,7 @@ internal static class AutoCADWorkspaceObserver
             selection,
             active_command = Convert.ToString(AcApp.GetSystemVariable("CMDNAMES")) ?? "",
             objects,
+            native_catalogue = new { block_definitions = blockDefinitions },
             object_count = count,
             objects_truncated = count > objects.Count,
             workspace_summary = new { source = "AutoCAD native DWG database observer" }
