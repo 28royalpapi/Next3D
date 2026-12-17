@@ -50,7 +50,7 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def floor_plan(name, width, depth, wall_height, rooms):
+def floor_plan(name, width, depth, wall_height, rooms, openings=None):
     return {
         "schema_version": "1.0.0",
         "units": "mm",
@@ -61,7 +61,7 @@ def floor_plan(name, width, depth, wall_height, rooms):
         "wall_height_mm": wall_height,
         "wall_thickness_mm": 200,
         "rooms": rooms,
-        "openings": [],
+        "openings": list(openings or []),
     }
 
 
@@ -109,12 +109,34 @@ try:
         room("kitchen", "Kitchen", 0, 3000, 3000, 3000, "kitchen"),
         room("study", "Ground Study", 3000, 5000, 4000, 3000),
         room("stairwell", "Dog-leg Stair Core", 8000, 1000, 2500, 4000, "stairwell"),
+    ], openings=[
+        {
+            "id": "ground-entry-door", "kind": "door", "room_id": "foyer",
+            "wall": "south", "offset_mm": 900, "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
+        },
+        {
+            "id": "ground-living-window", "kind": "window", "room_id": "living",
+            "wall": "north", "offset_mm": 1200, "width_mm": 1500,
+            "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
+        },
     ])
     upper = floor_plan("First Floor", 11000, 11000, 2700, [
         room("master", "Upper Master Bedroom", 0, 0, 3000, 4000, "bedroom"),
         room("study-upper", "Upper Study", 3500, 0, 3000, 4000),
         room("lounge-upper", "Upper Family Lounge", 0, 5000, 3000, 5000, "living"),
         room("bedroom-upper", "Upper Bedroom 2", 6500, 5000, 4000, 4000, "bedroom"),
+    ], openings=[
+        {
+            "id": "first-master-door", "kind": "door", "room_id": "master",
+            "wall": "south", "offset_mm": 900, "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
+        },
+        {
+            "id": "first-bedroom-window", "kind": "window", "room_id": "bedroom-upper",
+            "wall": "north", "offset_mm": 1000, "width_mm": 1400,
+            "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
+        },
     ])
     specification = {
         "plot": {"width_mm": 14000, "depth_mm": 14000},
@@ -208,6 +230,16 @@ try:
         }
         expected_names.add(level["building_part"])
         expected_names.add(level["floor_slab"])
+        require(level.get("opening_count") == 2,
+                level["level_name"] + " must return exactly one hosted door and one hosted window.")
+        for name in level.get("opening_objects", []):
+            expected_names.add(name)
+            opening_obj = valid_native_object(doc, name)
+            require(hasattr(doc.getObject(name), "NextAIOpeningId"),
+                    "Hosted opening is missing its stable NextAI opening ID.")
+            require(len(list(getattr(doc.getObject(name), "Hosts", []))) >= 1,
+                    "Hosted opening has no native wall host: " + name)
+            report.setdefault("openings", []).append(opening_obj)
         for name in level.get("wall_objects", []):
             expected_names.add(name)
         for name in level.get("space_objects", []):
@@ -231,6 +263,9 @@ try:
     report["checks"]["two_independent_storey_plates"] = "PASS"
     report["checks"]["separate_finished_floor_elevations"] = "PASS"
     report["checks"]["native_floor_slabs"] = "PASS"
+    require(len(report.get("openings", [])) == 4,
+            "Expected four native hosted openings (two doors and two windows) across both storeys.")
+    report["checks"]["hosted_doors_and_windows_per_level"] = "PASS"
     report["checks"]["upper_slab_double_height_and_stair_openings"] = "PASS"
     report["checks"]["native_dog_leg_stair_flights_and_landing"] = "PASS"
     report["checks"]["all_native_solids_valid"] = "PASS"
@@ -260,6 +295,13 @@ try:
             valid_native_object(reopened, name)
         for name in level.get("space_objects", []):
             valid_native_object(reopened, name)
+        for name in level.get("opening_objects", []):
+            valid_native_object(reopened, name)
+            native_opening = reopened.getObject(name)
+            require(hasattr(native_opening, "NextAIOpeningId"),
+                    "Hosted opening ID was not preserved after save/reopen: " + name)
+            require(len(list(getattr(native_opening, "Hosts", []))) >= 1,
+                    "Hosted wall relationship was not preserved after save/reopen: " + name)
     for name in result["stair_objects"]:
         valid_native_object(reopened, name)
     report["checks"]["save_close_reopen_inventory"] = "PASS"
