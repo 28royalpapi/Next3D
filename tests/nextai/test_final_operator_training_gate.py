@@ -42,7 +42,7 @@ def make_receipt(host, version, kind, index):
             "tool_schema_sha256": "d" * 64,
             "arguments_sha256": "e" * 64,
             "tool_result_sha256": "f" * 64,
-            "schema_source": "live_host",
+            "schema_source": "installed_native_adapter" if host in {"autocad", "revit"} else "live_host",
             "schema_validation_pass": True,
             "tool_name": f"{host}.native_operation",
         })
