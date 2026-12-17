@@ -2165,9 +2165,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (plan.TryGetProperty("openings", out JsonElement openings) &&
             openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0 &&
             !string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_hostId, "revit", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "This opening operation is currently enabled only for AutoCAD 2D plan symbols and the FreeCAD Arch hosted-opening path. Revit and BIMCraft remain gated until their own native opening tests pass.");
+                "This opening operation is currently enabled for AutoCAD 2D plan symbols, FreeCAD Arch hosted objects and Revit hosted family instances. BIMCraft remains gated until its live native door/window command path passes acceptance.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 500)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 500 named spaces.");
