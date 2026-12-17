@@ -170,6 +170,13 @@ try:
                 "rect": {"x_mm": 4000, "y_mm": 6000, "width_mm": 2000, "depth_mm": 3000},
             }
         ],
+        "roof": {
+            "type": "hip",
+            "pitch_degrees": 30,
+            "thickness_mm": 150,
+            "overhang_mm": 300,
+            "ridge_direction": "x",
+        },
         "staircases": [
             {
                 "type": "dog_leg",
@@ -205,6 +212,10 @@ try:
     require(len(result.get("slab_objects", [])) == 2, "Both native floor slabs were not created.")
     require(len(result.get("stair_objects", [])) == 3,
             "Dog-leg stair must create two flights and one half-turn landing.")
+    require(result.get("roof_status") == "native_solid_validated",
+            "Approved hip roof was not generated as a validated native solid.")
+    require(len(result.get("roof_objects", [])) == 1,
+            "The top storey must contain exactly one native roof object.")
     require(len(result.get("voids", [])) == 1, "Double-height void schedule was not preserved.")
     require(result["levels"][1]["floor_plate"]["x_mm"] == 500,
             "The upper-floor setback X offset was not preserved.")
@@ -256,6 +267,12 @@ try:
     for name in result["stair_objects"]:
         expected_names.add(name)
         report["stair_objects"].append(valid_native_object(doc, name))
+    for name in result.get("roof_objects", []):
+        expected_names.add(name)
+        roof_object = doc.getObject(name)
+        require(getattr(roof_object, "NextAIRoofType", "") == "hip",
+                "Native roof object did not preserve the requested roof type.")
+        report.setdefault("roofs", []).append(valid_native_object(doc, name))
 
     doc.recompute()
     missing = sorted(name for name in expected_names if doc.getObject(name) is None)
@@ -304,6 +321,11 @@ try:
                     "Hosted wall relationship was not preserved after save/reopen: " + name)
     for name in result["stair_objects"]:
         valid_native_object(reopened, name)
+    for name in result.get("roof_objects", []):
+        valid_native_object(reopened, name)
+        require(getattr(reopened.getObject(name), "NextAIRoofType", "") == "hip",
+                "Roof type was not preserved after save/reopen.")
+    report["checks"]["save_close_reopen_roof"] = "PASS"
     report["checks"]["save_close_reopen_inventory"] = "PASS"
     report["checks"]["save_close_reopen_geometry"] = "PASS"
     complete_floor_plan(envelope, processing_path, {
