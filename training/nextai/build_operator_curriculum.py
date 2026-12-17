@@ -317,7 +317,7 @@ def draw_roof_study(seed: int):
     return image
 
 
-def draw_two_bedroom_plan(seed: int, width_mm: int, depth_mm: int, roof_type: str):
+def draw_two_bedroom_plan(seed: int, width_mm: int, depth_mm: int, roof_type: str, layout_index: int = 0):
     image, draw = _base(
         "Two-bedroom bungalow — measured room-box plan",
         "SYNTHETIC ORIGINAL STUDY • proposed dimensions • not a surveyed or approved design",
@@ -333,20 +333,9 @@ def draw_two_bedroom_plan(seed: int, width_mm: int, depth_mm: int, roof_type: st
         area_m2 = ((xb-xa) * width_mm / 12000.0) * ((yb-ya) * depth_mm / 10000.0) / 1_000_000.0
         _text(draw,((box[0]+box[2])/2,(box[1]+box[3])/2-8),label,13,INK,anchor="mm")
         _text(draw,((box[0]+box[2])/2,(box[1]+box[3])/2+12),f"{area_m2:.1f} m²",10,MUTED,anchor="mm")
-    rooms=[
-        (0,0,7000,4000,"LIVING / DINING"),
-        (7000,0,12000,4000,"KITCHEN"),
-        (0,4000,4500,7500,"BEDROOM 2"),
-        (4500,4000,8000,6000,"HALL"),
-        (4500,6000,8000,8000,"SHARED BATH"),
-        (0,7500,2500,10000,"STORE"),
-        (2500,7500,4500,10000,"LAUNDRY"),
-        (4500,8000,6000,10000,"W.I.C."),
-        (6000,8000,8000,10000,"STUDY NOOK"),
-        (8000,4000,12000,8000,"MASTER BEDROOM"),
-        (8000,8000,12000,10000,"MASTER ENSUITE"),
-    ]
-    for item in rooms: room(*item)
+    for room_id,name,bounds,space_type in _two_bedroom_layout(layout_index):
+        xa,ya,xb,yb=bounds
+        room(xa,ya,xb,yb,name.upper())
     for x in (left+900*sx,left+3500*sx,left+8900*sx):
         draw.line((x,top,x+500*sx,top),fill=BLUE,width=8)
     for y in (top+5200*sy,top+8800*sy):
@@ -433,7 +422,7 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         roof_type = ("gable","hip","flat","shed","mansard")[variant % 5]
         width_mm = 10000 + (variant % 5) * 500
         depth_mm = 8500 + (variant % 4) * 500
-        save("two_bedroom_plan", draw_two_bedroom_plan(seed, width_mm, depth_mm, roof_type))
+        save("two_bedroom_plan", draw_two_bedroom_plan(seed, width_mm, depth_mm, roof_type, variant))
     elif topic in {"bungalow_gate", "complete_bungalow"}:
         save("plan", draw_architecture(seed, kind="bungalow"))
     elif topic in {"custom_grid", "office_custom"}:
