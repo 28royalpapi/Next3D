@@ -87,6 +87,30 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn("native_opening.Hosts = [host]", builder)
         self.assertIn('"opening_objects": list(item.get("opening_objects", []))', builder)
 
+    def test_shared_designer_collects_and_preserves_approved_opening_schedules(self):
+        shared = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        for token in (
+            '"door_count"', '"window_count"', '"opening_schedule"',
+            'How many doors should this floor plan contain?',
+            'How many windows should this floor plan contain?',
+            "ValidateOpeningSchedule(plan, rooms",
+            'solved["openings"] = requestedOpenings',
+            'suppliedOpenings.DeepClone().AsArray()',
+        ):
+            self.assertIn(token, shared)
+        self.assertNotIn('solved.Remove("openings")', shared)
+
+    def test_autocad_maps_shared_wall_offsets_to_native_opening_symbols(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        for token in (
+            'opening.TryGetProperty("wall", out JsonElement wallNode)',
+            'opening.GetProperty("offset_mm").GetDouble()',
+            "FindConnectingRoom(",
+            "IsExterior = isExterior",
+            "AddOpeningSymbol(modelSpace",
+        ):
+            self.assertIn(token, source)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",
