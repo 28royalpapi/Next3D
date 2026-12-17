@@ -1,0 +1,208 @@
+"""Regression tests for NextAI's boundary-first architectural brief workflow."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+UNIVERSAL = ROOT / "adapters" / "universal-host"
+NEXTAI = ROOT / "adapters" / "nextcad-ai" / "NextAI"
+for candidate in (str(UNIVERSAL), str(NEXTAI)):
+    if candidate not in sys.path:
+        sys.path.insert(0, candidate)
+
+from floorplan_contract import (  # noqa: E402
+    FloorPlanError,
+    plan_metrics,
+    validate_floor_plan,
+    wall_segments,
+)
+from next_ai import engineering_skills, tool_registry  # noqa: E402
+
+
+def plan(rooms, *, width=8000, depth=6000, grid=None):
+    value = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "Acceptance House",
+        "building_type": "residential",
+        "storey_name": "Ground Floor",
+        "envelope": {"width_mm": width, "depth_mm": depth},
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "rooms": rooms,
+    }
+    if grid is not None:
+        value["grid"] = grid
+    return value
+
+
+def room(room_id, name, x, y, width, depth, **extra):
+    return {
+        "id": room_id,
+        "name": name,
+        "rect": {
+            "x_mm": x,
+            "y_mm": y,
+            "width_mm": width,
+            "depth_mm": depth,
+        },
+        **extra,
+    }
+
+
+class ArchitecturalContractTests(unittest.TestCase):
+    def test_grid_reference_resolves_room_and_area_in_square_metres(self):
+        spec = plan(
+            [{
+                "id": "living",
+                "name": "Living Room",
+                "grid_ref": {
+                    "x_start": "A", "x_end": "B",
+                    "y_start": "1", "y_end": "2",
+                },
+                "target_area_m2": 12.0,
+                "min_area_m2": 11.0,
+                "max_area_m2": 13.0,
+            }],
+            width=6000,
+            depth=4000,
+            grid={
+                "x_axes": [
+                    {"id": "A", "coordinate_mm": 0},
+                    {"id": "B", "coordinate_mm": 3000},
+                    {"id": "C", "coordinate_mm": 6000},
+                ],
+                "y_axes": [
+                    {"id": "1", "coordinate_mm": 0},
+                    {"id": "2", "coordinate_mm": 4000},
+                ],
+            },
+        )
+        validated = validate_floor_plan(spec)
+        self.assertEqual(validated["rooms"][0]["rect"], {
+            "x_mm": 0.0, "y_mm": 0.0,
+            "width_mm": 3000.0, "depth_mm": 4000.0,
+        })
+        self.assertEqual(plan_metrics(validated)["room_areas_m2"]["living"], 12.0)
+
+    def test_overlapping_room_boxes_are_rejected(self):
+        spec = plan([
+            room("living", "Living Room", 0, 0, 4000, 3000),
+            room("dining", "Dining Room", 3500, 2500, 3000, 2500),
+        ])
+        with self.assertRaisesRegex(FloorPlanError, "overlap"):
+            validate_floor_plan(spec)
+
+    def test_room_box_outside_the_building_boundary_is_rejected(self):
+        spec = plan([room("bedroom", "Bedroom", 7000, 0, 1500, 3000)])
+        with self.assertRaisesRegex(FloorPlanError, "outside the building envelope"):
+            validate_floor_plan(spec)
+
+    def test_adjacency_requires_a_real_shared_wall(self):
+        valid = plan([
+            room("living", "Living Room", 0, 0, 4000, 4000, adjacent_to=["kitchen"]),
+            room("kitchen", "Kitchen", 4000, 0, 4000, 4000, adjacent_to=["living"]),
+        ])
+        validate_floor_plan(valid)
+
+        invalid = plan([
+            room("living", "Living Room", 0, 0, 3000, 3000, adjacent_to=["bedroom"]),
+            room("bedroom", "Bedroom", 3000, 3000, 3000, 3000),
+        ])
+        with self.assertRaisesRegex(FloorPlanError, "do not share a wall boundary"):
+            validate_floor_plan(invalid)
+
+    def test_exterior_envelope_is_created_once_without_a_second_inner_wall(self):
+        spec = plan([room("open-space", "Open Space", 0, 0, 8000, 6000)])
+        segments = wall_segments(spec)
+        self.assertEqual(len(segments), 4)
+        self.assertTrue(all(item["kind"] == "exterior" for item in segments))
+
+    def test_two_rooms_share_one_internal_partition(self):
+        spec = plan([
+            room("left", "Living Room", 0, 0, 4000, 6000),
+            room("right", "Kitchen", 4000, 0, 4000, 6000),
+        ])
+        segments = wall_segments(spec)
+        self.assertEqual(len(segments), 5)
+        partition = [item for item in segments if item["kind"] == "partition"]
+        self.assertEqual(len(partition), 1)
+        self.assertEqual(partition[0]["start_mm"], [4000.0, 0.0])
+        self.assertEqual(partition[0]["end_mm"], [4000.0, 6000.0])
+
+    def test_partial_shared_wall_is_merged_instead_of_duplicated(self):
+        spec = plan([
+            room("large", "Large Room", 0, 0, 4000, 4000),
+            room("small", "Small Room", 4000, 1000, 2000, 2000),
+        ])
+        segments = wall_segments(spec)
+        shared_line = [
+            item for item in segments
+            if item["kind"] == "partition"
+            and item["start_mm"][0] == 4000.0
+            and item["end_mm"][0] == 4000.0
+        ]
+        self.assertEqual(len(shared_line), 1)
+        self.assertEqual(shared_line[0]["start_mm"], [4000.0, 0.0])
+        self.assertEqual(shared_line[0]["end_mm"], [4000.0, 4000.0])
+
+
+class ModelFacingWorkflowTests(unittest.TestCase):
+    def test_building_briefs_select_semantic_architecture_tools_not_primitive_walls(self):
+        names = {
+            item["name"]
+            for item in tool_registry.select_tool_schemas(
+                "three bedroom floor plan for a bungalow on a 30m by 20m plot"
+            )
+        }
+        self.assertIn("queue_architectural_floor_plan", names)
+        self.assertIn("queue_multistorey_building", names)
+        self.assertNotIn("create_arch_wall", names)
+        self.assertNotIn("create_part_box", names)
+
+    def test_architecture_schema_exposes_grid_room_areas_and_bungalow_roof(self):
+        tools = {item["name"]: item for item in tool_registry.TOOLS}
+        floor = tools["queue_architectural_floor_plan"]["parameters"]["properties"]["floor_plan"]
+        properties = floor["properties"]
+        self.assertIn("grid", properties)
+        self.assertIn("roof", properties)
+        room_properties = properties["rooms"]["items"]["properties"]
+        self.assertIn("grid_ref", room_properties)
+        self.assertIn("target_area_m2", room_properties)
+        self.assertIn("min_area_m2", room_properties)
+        self.assertIn("max_area_m2", room_properties)
+        self.assertIn("adjacent_to", room_properties)
+        self.assertEqual(
+            set(properties["roof"]["properties"]["type"]["enum"]),
+            {"flat", "gable", "hip", "shed", "mansard"},
+        )
+
+    def test_multistorey_schema_exposes_room_grid_and_independent_floor_tools(self):
+        tools = {item["name"]: item for item in tool_registry.TOOLS}
+        building = tools["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]
+        level = building["properties"]["levels"]["items"]
+        floor = level["properties"]["floor_plan"]["properties"]
+        self.assertIn("floor_plate", level["properties"])
+        self.assertIn("grid", floor)
+        self.assertIn("grid_ref", floor["rooms"]["items"]["properties"])
+        self.assertIn("roof", building["properties"])
+
+    def test_architectural_skill_is_retrieved_for_apartment_and_bungalow_briefs(self):
+        registry = engineering_skills.EngineeringSkillRegistry()
+        context = registry.retrieve(
+            "two two-bedroom apartments on the ground floor, bungalow or multi-storey, "
+            "room grid, office spaces, floor areas, setbacks and roof"
+        )
+        selected = {item["name"]: item for item in context["selected"]}
+        self.assertIn("architectural-design", selected)
+        instructions = selected["architectural-design"]["instructions"].casefold()
+        self.assertIn("two-bedroom apartments", instructions)
+        self.assertIn("bungalow", instructions)
+        self.assertIn("room-box", instructions)
+        self.assertIn("elevations", instructions)
+
+
+if __name__ == "__main__":
+    unittest.main()
