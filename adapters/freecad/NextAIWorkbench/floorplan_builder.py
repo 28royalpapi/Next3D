@@ -351,6 +351,8 @@ def build_floor_plan(
         "room_areas_m2": metrics["room_areas_m2"],
         "units": "mm",
         "world_offset_mm": {"x_mm": offset_x, "y_mm": offset_y},
+        "plot": plan.get("plot"),
+        "floor_plate": plan.get("floor_plate"),
         "base_elevation_mm": elevation,
         "deliverable": "editable Arch walls, Arch spaces and FreeCAD BuildingPart"
     }
