@@ -136,6 +136,7 @@ internal static class RevitWorkspaceObserver
                     name = symbol.Name,
                     family_name = symbol.FamilyName,
                     category = symbol.Category!.Name,
+                    category_kind = symbol.Category!.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ? "door" : "window",
                     category_id = symbol.Category!.Id.IntegerValue,
                     placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
                     is_active = symbol.IsActive

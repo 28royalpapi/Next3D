@@ -1524,7 +1524,7 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
         {
             if (!item.TryGetProperty("unique_id", out JsonElement value) || value.GetString() != id) return false;
             string category = item.TryGetProperty("category", out JsonElement cat) ? cat.GetString() ?? "" : "";
-            return category.Contains(door ? "door" : "window", StringComparison.OrdinalIgnoreCase);
+            return category.IndexOf(door ? "door" : "window", StringComparison.OrdinalIgnoreCase) >= 0;
         });
         if (!found)
             throw new InvalidOperationException("The requested Revit family type is not a loaded " + (door ? "door" : "window") + " type.");
@@ -1533,9 +1533,9 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
     private static void ValidateObservedTargetCategory(JsonElement item, string expected)
     {
         string type = item.TryGetProperty("type", out JsonElement typeNode) ? typeNode.GetString() ?? "" : "";
-        string category = item.TryGetProperty("category", out JsonElement categoryNode) ? categoryNode.GetString() ?? "" : "";
-        if (!type.Contains(expected, StringComparison.OrdinalIgnoreCase) &&
-            !category.Contains(expected, StringComparison.OrdinalIgnoreCase))
+        string categoryKind = item.TryGetProperty("category_kind", out JsonElement kindNode) ? kindNode.GetString() ?? "" : "";
+        if (type.IndexOf(expected, StringComparison.OrdinalIgnoreCase) < 0 &&
+            !string.Equals(categoryKind, expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The observed target is not a " + expected + ".");
     }
 
@@ -1561,7 +1561,9 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
             {
                 string tool = action.GetProperty("tool").GetString() ?? "unknown";
                 string warning = tool is "autocad.erase_entity" or "revit.delete_element" ? " [DESTRUCTIVE]" : "";
-                return $"{index + 1}. {tool}{warning} — {action.GetProperty("purpose").GetString()}";
+                string purpose = action.GetProperty("purpose").GetString() ?? "";
+                string arguments = action.GetProperty("arguments_json").GetString() ?? "{}";
+                return $"{index + 1}. {tool}{warning} — {purpose}" + Environment.NewLine + "   Arguments: " + arguments;
             });
         return plan.GetProperty("goal").GetString() + Environment.NewLine + string.Join(Environment.NewLine, rows) +
             Environment.NewLine + "All targets were checked against the live native workspace. No changes have been made yet.";

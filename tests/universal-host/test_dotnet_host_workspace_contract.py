@@ -81,6 +81,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertNotIn("double.IsFinite", source)
         self.assertNotIn("double.IsFinite", autocad)
 
+    def test_revit_hosted_family_category_is_stable_and_localization_independent(self):
+        observer = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        executor = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('category_kind = symbol.Category!.Id.IntegerValue', observer)
+        self.assertIn("BuiltInCategory.OST_Doors", executor)
+        self.assertIn("BuiltInCategory.OST_Windows", executor)
+        self.assertIn("categoryKind", designer)
+        self.assertNotIn('category.Contains(door ? "door" : "window", StringComparison.OrdinalIgnoreCase)', designer)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

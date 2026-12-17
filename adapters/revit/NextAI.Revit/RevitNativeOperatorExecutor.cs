@@ -128,9 +128,9 @@ internal static class RevitNativeOperatorExecutor
                         Wall host = doc.GetElement(wallId) as Wall
                             ?? throw new InvalidOperationException("The requested host is no longer a Revit Wall.");
                         bool isDoor = tool == "revit.place_door";
-                        string category = symbol.Category?.Name ?? "";
-                        if (!category.Contains(isDoor ? "door" : "window", StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException("The selected FamilySymbol is not in the required " + (isDoor ? "Doors" : "Windows") + " category.");
+                        int expectedCategory = (int)(isDoor ? BuiltInCategory.OST_Doors : BuiltInCategory.OST_Windows);
+                        if (symbol.Category == null || symbol.Category.Id.IntegerValue != expectedCategory)
+                            throw new InvalidOperationException("The selected FamilySymbol is not in the required native " + (isDoor ? "door" : "window") + " category.");
                         if (host.Location is not LocationCurve hostLocation)
                             throw new InvalidOperationException("The selected host wall has no editable location curve.");
                         double length = hostLocation.Curve.Length;
