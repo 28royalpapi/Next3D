@@ -304,9 +304,9 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         save("grid", draw_architecture(seed, kind="grid"))
     elif topic == "room_overlap":
         save("overlap", draw_overlap(seed))
-    elif topic in {"multistorey", "roof_elevations", "apartment_program", "complete_multistorey"}:
+    elif topic in {"multistorey", "roof_elevations", "apartment_program", "complete_multistorey", "storey_count_followup"}:
         save("plans", draw_architecture(seed, kind="two_storey"))
-        if topic != "apartment_program":
+        if topic not in {"apartment_program", "storey_count_followup"}:
             save("elevations", draw_elevations(seed))
     elif topic == "mep_intake":
         for discipline in ("electrical", "mechanical", "plumbing"):
@@ -589,6 +589,14 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         user, target, domain = _complete_bungalow_proposal(seed, index, host)
     elif topic == "complete_multistorey":
         user, target, domain = _complete_multistorey_proposal(seed, index, host)
+    elif topic == "storey_count_followup":
+        user = "It is not a bungalow. There will be upper floors. Please continue with the design brief."
+        question = "How many storeys should the complete building have in total, including the ground floor? Please give a whole number."
+        answer = _json_target(
+            "Understood: this is a multi-storey building. I will not assume the number of levels or duplicate the ground-floor layout.",
+            {"storey_intent": "multi", "required_clarification": question},
+        )
+        domain = "cad_architectural_brief_intake"
     elif topic == "bungalow_gate":
         user = f"I have a 22 m by 30 m plot. I want two separate 2-bedroom apartments on the ground floor, each with its own kitchen and bathroom. Create the layout variant {index+1}."
         question = "Is the complete building a bungalow (ground floor only), or will it have upper floors? Two apartments on the ground floor do not by themselves imply another storey."
@@ -674,7 +682,7 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "images").mkdir(exist_ok=True)
     topics = [
-        "bungalow_gate", "site_boundary", "custom_grid", "room_overlap",
+        "bungalow_gate", "storey_count_followup", "site_boundary", "custom_grid", "room_overlap",
         "apartment_program", "door_window", "multistorey", "roof_elevations",
         "mep_intake", "mep_coordination", "host_interface", "recovery",
         "office_custom", "complete_bungalow", "complete_multistorey",
