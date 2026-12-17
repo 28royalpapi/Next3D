@@ -1431,7 +1431,7 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             seed=73,
             replay_fraction=0,
             replay_chunk_size=2,
-            operator_replay_fraction=0.5,
+            operator_replay_fraction=0.3,
             host_weights=self.HOST_WEIGHTS,
         )
         replay = manifest["native_operator_replay"]
