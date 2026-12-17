@@ -346,6 +346,60 @@ def draw_two_bedroom_plan(seed: int, width_mm: int, depth_mm: int, roof_type: st
     return image
 
 
+
+
+def draw_bungalow_elevations(seed: int, roof_type: str):
+    image, draw = _base(
+        "Two-bedroom bungalow — four whole-building elevations",
+        "SYNTHETIC ORIGINAL STUDY • one occupied storey plus roof • dimensions illustrative",
+    )
+    panels = [
+        (55,140,585,425,"FRONT"),
+        (615,140,1145,425,"REAR"),
+        (55,455,585,740,"LEFT"),
+        (615,455,1145,740,"RIGHT"),
+    ]
+    for index,(x0,y0,x1,y1,label) in enumerate(panels):
+        p=_panel(draw,(x0,y0,x1,y1),label+" ELEVATION")
+        a,b,c,d=p
+        wall_left=a+55
+        wall_right=c-55
+        wall_top=b+100
+        wall_bottom=d-25
+        draw.rectangle((wall_left,wall_top,wall_right,wall_bottom),outline=INK,width=4)
+        draw.line((wall_left,wall_bottom,wall_right,wall_bottom),fill=INK,width=5)
+        # Main entrance is on the front elevation; other views show window openings.
+        if index == 0:
+            door_x=(wall_left+wall_right)//2
+            draw.rectangle((door_x-24,wall_bottom-95,door_x+24,wall_bottom),outline=ORANGE,width=3)
+        for wx in (wall_left+(wall_right-wall_left)*0.23,wall_left+(wall_right-wall_left)*0.68):
+            draw.rectangle((wx,wall_top+38,wx+43,wall_top+92),outline=BLUE,width=3)
+        roof_base=wall_top
+        roof_peak=wall_top-58
+        if roof_type in {"gable","hip"}:
+            if roof_type=="gable" and index in {0,1}:
+                draw.line((wall_left-14,roof_base,(wall_left+wall_right)//2,roof_peak,wall_right+14,roof_base),fill=RED,width=5)
+            elif roof_type=="hip":
+                draw.line((wall_left-10,roof_base,(wall_left+wall_right)//2,roof_peak,wall_right+10,roof_base),fill=RED,width=5)
+                draw.line((wall_left-10,roof_base,(wall_left+wall_right)//2,roof_base-24),fill=ORANGE,width=2)
+            else:
+                draw.line((wall_left-12,roof_base,wall_right+12,roof_base),fill=RED,width=5)
+        elif roof_type=="flat":
+            draw.rectangle((wall_left-12,roof_base-12,wall_right+12,roof_base+2),outline=RED,width=3)
+        elif roof_type=="shed":
+            if index in {0,1}:
+                draw.line((wall_left-12,roof_base-8,wall_right+12,roof_base-42),fill=RED,width=5)
+            else:
+                draw.line((wall_left-12,roof_base-18,wall_right+12,roof_base-18),fill=RED,width=5)
+        else:  # mansard
+            draw.line((wall_left-14,roof_base-2,wall_left+48,roof_base-50,wall_right-48,roof_base-50,wall_right+14,roof_base-2),fill=RED,width=5)
+            draw.line((wall_left+48,roof_base-50,wall_right-48,roof_base-50),fill=RED,width=3)
+        _text(draw,((x0+x1)//2,y1-18),f"GROUND FLOOR + {roof_type.upper()} ROOF",10,MUTED,anchor="mm")
+    _text(draw,(75,758),"All four views come from one bungalow model; do not show separate floor-by-floor facades.",13,RED)
+    return image
+
+
+
 def draw_host_ui(seed: int, host: str):
     image, draw = _base(
         f"{host} operator interface map",
@@ -423,6 +477,7 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         width_mm = 10000 + (variant % 5) * 500
         depth_mm = 8500 + (variant % 4) * 500
         save("two_bedroom_plan", draw_two_bedroom_plan(seed, width_mm, depth_mm, roof_type, variant))
+        save("two_bedroom_four_side_elevations", draw_bungalow_elevations(seed + 17, roof_type))
     elif topic in {"bungalow_gate", "complete_bungalow"}:
         save("plan", draw_architecture(seed, kind="bungalow"))
     elif topic in {"custom_grid", "office_custom"}:
