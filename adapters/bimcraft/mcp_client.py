@@ -7,6 +7,7 @@ BIMCraft's live command catalogue, are dry-run first, and require explicit appro
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import struct
 from datetime import datetime, timezone
@@ -141,6 +142,7 @@ class BIMCraftMCPClient:
         self._render_interval_seconds = 3.0
         self._last_viewport_image = None
         self._last_viewport_image_monotonic = 0.0
+        self._last_observed_document: dict[str, str] | None = None
 
     def start(self) -> dict[str, Any]:
         if self._process is not None:
@@ -532,6 +534,51 @@ class BIMCraftMCPClient:
             return False
 
     @staticmethod
+    def _record_native_close_marker(
+        host_id: str,
+        application_version: str,
+        document_id: str,
+        native_file_path: str,
+        close_event: str,
+    ) -> bool:
+        """Write the shared local-only close marker consumed by the .NET L3 verifier."""
+        try:
+            host = str(host_id).strip().lower()
+            if host not in {"autocad", "revit", "freecad", "bimcraft"}:
+                return False
+            if not document_id or not native_file_path or not os.path.isfile(native_file_path):
+                return False
+            version = str(application_version or "").strip()
+            if host == "freecad" and version.startswith("26.3"):
+                version = "26.3"
+            elif host == "bimcraft" and version.startswith("0.12"):
+                version = "0.12"
+            local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+            root = Path(local) / "NextAI" / "operator-traces" / "lifecycle" / "closed"
+            project_hash = hashlib.sha256((host + "|" + document_id).encode("utf-8")).hexdigest()
+            path_hash = hashlib.sha256(os.path.abspath(native_file_path).upper().encode("utf-8")).hexdigest()
+            marker = {
+                "schema_version": "nextai-native-document-close-marker.v1",
+                "host_id": host,
+                "application_version": version,
+                "project_id_hash": project_hash,
+                "native_file_path_sha256": path_hash,
+                "close_confirmed": True,
+                "close_event": close_event,
+                "source_type": "native_host_close_event",
+                "synthetic": False,
+                "closed_at_utc": datetime.now(timezone.utc).isoformat(),
+            }
+            target = root / host / (project_hash + ".json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_suffix(".tmp")
+            temporary.write_text(json.dumps(marker, sort_keys=True), encoding="utf-8")
+            os.replace(str(temporary), str(target))
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
     def _first_mapping(value: Any, *keys: str) -> dict[str, Any]:
         if isinstance(value, dict):
             for key in keys:
@@ -560,12 +607,48 @@ class BIMCraftMCPClient:
         self._observing_workspace = True
         try:
             desktop = self.desktop_context()
-            inspected = self.inspect_model()
             desktop_map = self._first_mapping(desktop, "context", "desktop")
-            model_map = self._first_mapping(inspected, "model", "project")
-            document_raw = desktop_map.get("document") or desktop_map.get("active_document") or desktop_map.get("project")
+
+            # A close marker is emitted only when the live desktop context
+            # explicitly reports a null active project while the MCP connection
+            # is still healthy. Connector exit/reconnect is not a document close.
+            document_raw = None
+            explicit_null_document = False
+            for key in ("document", "active_document", "project"):
+                if key not in desktop_map:
+                    continue
+                candidate = desktop_map[key]
+                if isinstance(candidate, dict):
+                    document_raw = candidate
+                    break
+                if candidate is None:
+                    explicit_null_document = True
+
             if not isinstance(document_raw, dict):
-                document_raw = {}
+                previous = getattr(self, "_last_observed_document", None)
+                if explicit_null_document and isinstance(previous, dict):
+                    self._record_native_close_marker(
+                        "bimcraft",
+                        previous.get("application_version", ""),
+                        previous.get("id", ""),
+                        previous.get("path", ""),
+                        "BIMCraft.desktop_context.active_document_null",
+                    )
+                    self._last_observed_document = None
+                    return {
+                        "status": "document_closed",
+                        "native_object_count": 0,
+                        "close_event": "desktop_context.active_document_null",
+                    }
+                self._broker_error = "BIMCraft desktop_context did not provide a stable active-document ID and name."
+                return {
+                    "status": "document_identity_unavailable",
+                    "native_object_count": 0,
+                    "reason": self._broker_error,
+                }
+
+            inspected = self.inspect_model()
+            model_map = self._first_mapping(inspected, "model", "project")
             document_id = next(
                 (
                     str(document_raw.get(key)).strip()
@@ -677,6 +760,12 @@ class BIMCraftMCPClient:
                     "reason": getattr(self, "_broker_error", "The local workspace broker is unavailable."),
                 }
             receipt = publisher.publish(snapshot)
+            self._last_observed_document = {
+                "id": document_id,
+                "name": document_name,
+                "path": str(document.get("path") or ""),
+                "application_version": version,
+            }
             self._broker_error = ""
             return {
                 "status": "observed",
