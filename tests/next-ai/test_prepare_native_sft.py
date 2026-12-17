@@ -184,8 +184,12 @@ class PrepareNativeSftTests(unittest.TestCase):
             target = json.loads(example["messages"][2]["content"])
             self.assertIn("DWG entities", system)
             self.assertIn("not a hosted Revit family", system)
-            self.assertEqual(target["application"], "autocad")
-            self.assertEqual(target["steps"][0]["tool"], "autocad.create_dimensioned_floor_plan")
+            self.assertEqual(target["floor_plan"], None)
+            self.assertEqual(target["building_spec"], None)
+            action = target["operator_plan"]["actions"][0]
+            self.assertEqual(action["tool"], "autocad.create_dimensioned_floor_plan")
+            self.assertEqual(json.loads(action["arguments_json"])["length"], 100)
+            self.assertNotIn("steps", target)
             self.assertNotIn("tools", example)
 
     def test_revit_trace_uses_semantic_bim_and_hosted_family_semantics(self):
@@ -205,8 +209,12 @@ class PrepareNativeSftTests(unittest.TestCase):
             target = json.loads(example["messages"][2]["content"])
             self.assertIn("semantic BIM elements", system)
             self.assertIn("hosted Door and Window FamilyInstances", system)
-            self.assertEqual(target["application"], "revit")
-            self.assertEqual(target["steps"][0]["tool"], "revit.place_door")
+            self.assertEqual(target["floor_plan"], None)
+            self.assertEqual(target["building_spec"], None)
+            action = target["operator_plan"]["actions"][0]
+            self.assertEqual(action["tool"], "revit.place_door")
+            self.assertEqual(json.loads(action["arguments_json"])["length"], 100)
+            self.assertNotIn("steps", target)
             self.assertNotIn("tools", example)
 
     def test_failed_native_validation_is_quarantined(self):

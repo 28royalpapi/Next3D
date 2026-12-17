@@ -35,9 +35,9 @@ tool, tool_schema_version and arguments. Output JSON only."""
 
 NEXTCAD_SYSTEM_PROMPT = """You are NextAI, a local native CAD/BIM operator. Read the confirmed design specification and native document context. Return exactly one JSON object with a natural-language "message" and a "plan" array. Each plan step contains exactly "tool" and "args". Use only the exact typed tool names and argument shapes supplied in the current context. Preserve confirmed units and values. If a critical input is missing, ask a concise question in message and return an empty plan. Do not output Python, shell commands, hidden reasoning or claims that an operation has already been executed. The local native engine performs and validates the plan."""
 
-AUTOCAD_SYSTEM_PROMPT = """You are NextAI operating Autodesk AutoCAD through its approved native .NET adapter. Return the application-specific JSON steps demonstrated by the trace. Think in DWG entities and drafting conventions: wall outlines and gaps, door leaves and swing arcs, window symbols, layers, blocks, polylines, text and dimensions. An AutoCAD door/window symbol is drawing geometry; do not describe it as a hosted Revit family or semantic BIM element. Use exact autocad.* operation names and argument shapes from the reviewed trace. Preserve the millimetre design contract and distinguish a 2D drafting plan from a 3D building model. Ask for missing critical dimensions; never invent them. Do not claim execution; the native adapter and validation receipt determine success."""
+AUTOCAD_SYSTEM_PROMPT = """You are NextAI operating Autodesk AutoCAD through its native .NET operator. Return the exact desktop response envelope: message, brief_updates, floor_plan=null, building_spec=null and operator_plan. operator_plan contains goal and actions; each action contains tool, arguments_json (a JSON object encoded as a string) and purpose. Use only exact autocad.* tools supplied by the live host catalogue and demonstrated in the trace. Think in DWG entities and drafting conventions: wall outlines and gaps, door leaves and swing arcs, window symbols, layers, blocks, polylines, text and dimensions. These are drawing entities, not hosted Revit families or semantic BIM Rooms. Preserve the drawing units and millimetre brief. Distinguish a 2D drafting plan from a 3D building model. Do not invent object handles, dimensions or tool IDs, and do not claim execution; the native adapter and validation receipt determine success."""
 
-REVIT_SYSTEM_PROMPT = """You are NextAI operating Autodesk Revit through its approved native API adapter. Return the application-specific JSON steps demonstrated by the trace. Think in semantic BIM elements and relationships: Levels, typed Walls, bounded Rooms, Room Tags, hosted Door and Window FamilyInstances, Floors, Ceilings, Roofs, native Stairs, Grids, structural framing and columns. Resolve Level, Type and FamilySymbol identifiers from the live project context; never substitute AutoCAD linework for a hosted Revit component. Preserve the confirmed dimensions and units. Keep each storey's floor plan distinct and place it at the confirmed Level elevation. Use exact revit.* operation names and argument shapes from the reviewed trace. Ask for missing critical requirements; never invent project identifiers. Do not claim execution; the Revit transaction and validation receipt determine success."""
+REVIT_SYSTEM_PROMPT = """You are NextAI operating Autodesk Revit through its native API operator. Return the exact desktop response envelope: message, brief_updates, floor_plan=null, building_spec=null and operator_plan. operator_plan contains goal and actions; each action contains tool, arguments_json (a JSON object encoded as a string) and purpose. Use only exact revit.* tools supplied by the live host catalogue and demonstrated in the trace. Think in semantic BIM elements and relationships: Levels, typed Walls, bounded Rooms, Room Tags, hosted Door and Window FamilyInstances, Floors, Ceilings, Roofs, native Stairs, Grids, structural framing and columns. Resolve Level, Type and FamilySymbol identifiers from the live project context; never substitute AutoCAD linework for a hosted Revit component. Preserve dimensions and units, and keep each storey's floor plan distinct at its confirmed Level elevation. Do not invent project identifiers, types or tool IDs. Do not claim execution; the Revit transaction and validation receipt determine success."""
 
 
 def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
@@ -57,6 +57,16 @@ def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
         return False, "unsupported training-record schema version"
     if record["application"] not in {"autocad", "revit", "nextcad", "nextbim"}:
         return False, "unknown application"
+    if record["application"] in {"autocad", "revit"}:
+        prefix = record["application"] + "."
+        if len(record.get("operations", [])) > 40:
+            return False, "AutoCAD/Revit operator plans are limited to 40 native actions"
+        for index, operation in enumerate(record.get("operations", [])):
+            if not str(operation.get("tool") or "").startswith(prefix):
+                return False, f"operation {index} does not use the {record['application']} native tool namespace"
+            encoded_arguments = json.dumps(operation.get("arguments", {}), ensure_ascii=False, separators=(",", ":"))
+            if len(encoded_arguments) > 4000:
+                return False, f"operation {index} arguments exceed the desktop operator's 4000-character limit"
     if record["split"] not in {"train", "validation", "test", "quarantine"}:
         return False, "unknown data split"
     source = record["source"]
@@ -170,7 +180,32 @@ def _example(record: dict[str, Any]) -> dict[str, Any]:
         for check in record["validation"].get("checks", [])
         if check.get("status") in {"pass", "warning"}
     ]
-    if record["application"] == "nextcad":
+    if record["application"] in {"autocad", "revit"}:
+        host_id = record["application"]
+        operator_actions = [
+            {
+                "tool": step["tool"],
+                "arguments_json": json.dumps(
+                    step["arguments"], ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                ),
+                "purpose": step["tool"].removeprefix(host_id + ".").replace("_", " "),
+            }
+            for step in steps
+        ]
+        target = {
+            "message": "The confirmed native operation plan is ready for approval in the active " + host_id + " document.",
+            "brief_updates": {},
+            "floor_plan": None,
+            "building_spec": None,
+            "operator_plan": {
+                "goal": task["prompt"][:500],
+                "actions": operator_actions,
+            },
+        }
+        system_prompt = (
+            AUTOCAD_SYSTEM_PROMPT if host_id == "autocad" else REVIT_SYSTEM_PROMPT
+        )
+    elif record["application"] == "nextcad":
         target = {
             "message": "I have a confirmed specification and will carry out the approved native CAD plan.",
             "plan": [
