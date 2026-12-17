@@ -107,12 +107,55 @@ class OperatorCurriculumTests(unittest.TestCase):
                             overlap_y = min(rect["y_mm"] + rect["depth_mm"], prior[1] + prior[3]) - max(rect["y_mm"], prior[1])
                             self.assertFalse(overlap_x > 0 and overlap_y > 0, "Room rectangles overlap.")
                         rects.append((rect["x_mm"], rect["y_mm"], rect["width_mm"], rect["depth_mm"]))
-                    self.assertEqual(
-                        sum(1 for op in level["floor_plan"]["openings"] if op["kind"] == "door"),
-                        target["brief_updates"]["level_opening_counts"][
-                            0 if level["level_id"] == "ground" else 1
-                        ]["door_count"],
-                    )
+                    counts = target["brief_updates"]["level_opening_counts"][
+                        0 if level["level_id"] == "ground" else 1
+                    ]
+                    openings = level["floor_plan"]["openings"]
+                    self.assertEqual(sum(1 for op in openings if op["kind"] == "door"), counts["door_count"])
+                    self.assertEqual(sum(1 for op in openings if op["kind"] == "window"), counts["window_count"])
+
+                    # Every opening must fit its identified room wall, not merely
+                    # have a syntactically valid width and offset.
+                    room_by_id = {room["id"]: room for room in level["floor_plan"]["rooms"]}
+                    for opening in openings:
+                        host_room = room_by_id[opening["room_id"]]
+                        rect = host_room["rect"]
+                        wall_length = rect["width_mm"] if opening["wall"] in {"north", "south"} else rect["depth_mm"]
+                        self.assertLessEqual(
+                            opening["offset_mm"] + opening["width_mm"],
+                            wall_length,
+                            f"Opening {opening['id']} extends past its host room wall.",
+                        )
+
+                    # The stairwell rectangle must be represented as a dedicated
+                    # room box on both levels and must not overlap adjacent rooms.
+                    stair = building["staircases"][0]["stairwell_rect"]
+                    plate = level["floor_plate"]
+                    stair_local = {
+                        "x_mm": stair["x_mm"] - plate["x_mm"],
+                        "y_mm": stair["y_mm"] - plate["y_mm"],
+                        "width_mm": stair["width_mm"],
+                        "depth_mm": stair["depth_mm"],
+                    }
+                    stair_rooms = [
+                        room for room in level["floor_plan"]["rooms"]
+                        if room["space_type"] == "stairwell"
+                    ]
+                    self.assertEqual(len(stair_rooms), 1)
+                    self.assertEqual(stair_rooms[0]["rect"], stair_local)
+                    for room in level["floor_plan"]["rooms"]:
+                        if room["id"] == stair_rooms[0]["id"]:
+                            continue
+                        rect = room["rect"]
+                        overlap_x = min(
+                            stair_local["x_mm"] + stair_local["width_mm"],
+                            rect["x_mm"] + rect["width_mm"],
+                        ) - max(stair_local["x_mm"], rect["x_mm"])
+                        overlap_y = min(
+                            stair_local["y_mm"] + stair_local["depth_mm"],
+                            rect["y_mm"] + rect["depth_mm"],
+                        ) - max(stair_local["y_mm"], rect["y_mm"])
+                        self.assertFalse(overlap_x > 0 and overlap_y > 0, "Stairwell overlaps another room box.")
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
