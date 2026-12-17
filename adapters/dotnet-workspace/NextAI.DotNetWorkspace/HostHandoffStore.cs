@@ -110,8 +110,10 @@ public static class HostHandoffStore
     public static string PublishApprovedOperatorPlan(string hostId, string operatorPlanJson)
     {
         string host = ValidateHost(hostId);
-        if (host != "bimcraft" && host != "freecad")
-            throw new InvalidOperationException("Standalone typed operator handoff is currently available for FreeCAD and BIMCraft.");
+        // All four native adapters consume the same typed, user-approved local handoff.
+        // Host-specific executors remain responsible for validating each command.
+        if (!Hosts.Contains(host, StringComparer.Ordinal))
+            throw new InvalidOperationException("No native operator handoff is registered for this host.");
         using JsonDocument plan = JsonDocument.Parse(operatorPlanJson);
         JsonElement root = plan.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
@@ -171,7 +173,7 @@ public static class HostHandoffStore
                 bool floorPlanValid = operation == "create_floor_plan" &&
                     root.TryGetProperty("floor_plan", out JsonElement floorPlan) &&
                     floorPlan.ValueKind == JsonValueKind.Object;
-                bool operatorPlanValid = operation == "execute_operator_plan" && (host == "bimcraft" || host == "freecad") &&
+                bool operatorPlanValid = operation == "execute_operator_plan" &&
                     root.TryGetProperty("operator_plan", out JsonElement operatorPlan) &&
                     operatorPlan.ValueKind == JsonValueKind.Object &&
                     operatorPlan.TryGetProperty("schema_version", out JsonElement planSchema) &&
