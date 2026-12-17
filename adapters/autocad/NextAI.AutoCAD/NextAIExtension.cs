@@ -311,6 +311,9 @@ internal static class BrokerRegistration
             capabilities = new[]
             {
                 new { id = "autocad.inspect_drawing", access = "observe", status = "implemented" },
+                new { id = "autocad.create_dimensioned_floor_plan", access = "create", status = "implemented" },
+                new { id = "autocad.create_arc", access = "create", status = "implemented" },
+                new { id = "autocad.create_aligned_dimension", access = "create", status = "implemented" },
                 new { id = "autocad.create_line", access = "create", status = "implemented" },
                 new { id = "autocad.create_polyline", access = "create", status = "implemented" },
                 new { id = "autocad.create_circle", access = "create", status = "implemented" },

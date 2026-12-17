@@ -199,6 +199,29 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         ):
             self.assertIn(token, revit)
 
+    def test_autocad_operator_dispatches_dimensioned_floor_plans_and_native_drafting_primitives(self):
+        executor = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        extension = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+
+        self.assertIn('firstTool == "autocad.create_dimensioned_floor_plan"', executor)
+        self.assertIn("FloorPlanBuilder.FromContractJson(floorPlan.GetRawText())", executor)
+        self.assertIn("FloorPlanBuilder.Build(document, floorPlanSpec, userApproved: true)", executor)
+        self.assertIn('case "autocad.create_arc":', executor)
+        self.assertIn('case "autocad.create_aligned_dimension":', executor)
+        for capability in (
+            "autocad.create_dimensioned_floor_plan",
+            "autocad.create_arc",
+            "autocad.create_aligned_dimension",
+        ):
+            self.assertIn(capability, extension)
+
+        # AutoCAD's architectural drawing method uses native door arcs,
+        # window linework and dimension entities rather than semantic BIM objects.
+        for native_entity in ("new Arc(", "new AlignedDimension(", "NEXTAI-DOOR-SWINGS",
+                             "NEXTAI-WINDOWS", "NEXTAI-DIMENSIONS"):
+            self.assertIn(native_entity, builder)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",

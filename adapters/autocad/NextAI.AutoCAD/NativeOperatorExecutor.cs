@@ -60,6 +60,62 @@ internal static class NativeOperatorExecutor
         if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
             throw new InvalidOperationException("The approved plan must contain between one and forty native actions.");
 
+        JsonElement firstAction = actions[0];
+        string firstTool = firstAction.GetProperty("tool").GetString() ?? "";
+        if (firstTool == "autocad.create_dimensioned_floor_plan")
+        {
+            if (actions.GetArrayLength() != 1)
+                throw new InvalidOperationException("A dimensioned architectural floor plan is one atomic native operation; do not mix it with primitive actions.");
+            JsonElement floorPlanArguments = firstAction.GetProperty("arguments");
+            if (floorPlanArguments.ValueKind != JsonValueKind.Object ||
+                !floorPlanArguments.TryGetProperty("floor_plan", out JsonElement floorPlan) ||
+                floorPlan.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("autocad.create_dimensioned_floor_plan requires a validated floor_plan object in millimetres.");
+
+            var floorPlanSpec = FloorPlanBuilder.FromContractJson(floorPlan.GetRawText());
+            IReadOnlyDictionary<string, object> floorPlanReceipt =
+                FloorPlanBuilder.Build(document, floorPlanSpec, userApproved: true);
+            object createdIds = floorPlanReceipt.TryGetValue("created_object_ids", out object? ids)
+                ? ids : Array.Empty<string>();
+            var architecturalReceipt = new Dictionary<string, object>
+            {
+                ["status"] = "executed",
+                ["host_id"] = "autocad",
+                ["document_id"] = currentDocumentId,
+                ["goal"] = root.GetProperty("goal").GetString() ?? "Create a dimensioned architectural floor plan.",
+                ["executed_tools"] = new[] { firstTool },
+                ["created_handles"] = createdIds,
+                ["modified_or_erased_handles"] = Array.Empty<string>(),
+                ["view_changes"] = Array.Empty<string>(),
+                ["transaction"] = "committed",
+                ["save_reopen"] = "not_performed",
+                ["model_revision_hash_before_execution"] = approvedModelRevision,
+                ["native_floor_plan_receipt"] = floorPlanReceipt
+            };
+            string? afterFloorPlanWorkspace = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version())
+                .GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(afterFloorPlanWorkspace))
+            {
+                string? traceId = NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                    "autocad", HostInfo.Version(), currentDocumentId, planJson,
+                    latestWorkspaceJson, architecturalReceipt, afterFloorPlanWorkspace);
+                if (!string.IsNullOrWhiteSpace(traceId))
+                    architecturalReceipt["training_trace_capture_id"] = traceId;
+                else
+                    architecturalReceipt["training_trace_capture_status"] = "not_captured_post_action_observation_or_validation_unavailable";
+            }
+            else
+            {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("autocad");
+                architecturalReceipt["training_trace_capture_status"] = "not_captured_post_action_workspace_unavailable";
+            }
+            return architecturalReceipt;
+        }
+
+        if (actions.EnumerateArray().Any(action =>
+            string.Equals(action.GetProperty("tool").GetString(), "autocad.create_dimensioned_floor_plan", StringComparison.Ordinal)))
+            throw new InvalidOperationException("A dimensioned architectural floor plan must be the only action in its approved operation plan.");
+
         var createdHandles = new List<string>();
         var changedHandles = new List<string>();
         var changedViews = new List<string>();
@@ -81,6 +137,40 @@ internal static class NativeOperatorExecutor
                 executedTools.Add(tool);
                 switch (tool)
                 {
+                    case "autocad.create_arc":
+                    {
+                        Point3d center = Point(args.GetProperty("center"));
+                        double radius = args.GetProperty("radius").GetDouble();
+                        double startAngle = args.GetProperty("start_angle_rad").GetDouble();
+                        double endAngle = args.GetProperty("end_angle_rad").GetDouble();
+                        if (double.IsNaN(radius) || double.IsInfinity(radius) || radius < 1e-3 || radius > 1_000_000 ||
+                            double.IsNaN(startAngle) || double.IsInfinity(startAngle) ||
+                            double.IsNaN(endAngle) || double.IsInfinity(endAngle) ||
+                            Math.Abs(endAngle - startAngle) <= 1e-8 ||
+                            Math.Abs(endAngle - startAngle) > (2.0 * Math.PI + 1e-8))
+                            throw new InvalidOperationException("An AutoCAD arc requires a finite positive radius and distinct finite start/end angles no more than one revolution apart.");
+                        var arc = new Arc(center, Vector3d.ZAxis, radius, startAngle, endAngle)
+                        {
+                            LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!)
+                        };
+                        Append(modelSpace, transaction, arc, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_aligned_dimension":
+                    {
+                        Point3d start = Point(args.GetProperty("start"));
+                        Point3d end = Point(args.GetProperty("end"));
+                        Point3d dimensionLinePoint = Point(args.GetProperty("dimension_line_point"));
+                        if (start.DistanceTo(end) <= 1e-8)
+                            throw new InvalidOperationException("An aligned dimension requires two distinct measured points.");
+                        var dimension = new AlignedDimension(
+                            start, end, dimensionLinePoint, "", database.Dimstyle)
+                        {
+                            LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!)
+                        };
+                        Append(modelSpace, transaction, dimension, createdHandles);
+                        break;
+                    }
                     case "autocad.create_line":
                     {
                         Point3d start = Point(args.GetProperty("start"));
