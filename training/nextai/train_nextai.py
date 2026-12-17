@@ -506,6 +506,57 @@ def build_native_operator_replay_indices(
     }
 
 
+def _spread_order_to_budget(indices: list[int], target_count: int) -> list[int]:
+    """Choose a deterministic, evenly spread subset without duplicating records."""
+    if target_count < 0:
+        raise ValueError("Training exposure target cannot be negative.")
+    if target_count > len(indices):
+        raise RuntimeError(
+            f"Training budget needs {target_count} base exposures, but only "
+            f"{len(indices)} progressive base exposures are available."
+        )
+    if target_count == len(indices):
+        return list(indices)
+    if target_count == 0:
+        return []
+    count = len(indices)
+    return [
+        indices[min(count - 1, ((2 * position + 1) * count) // (2 * target_count))]
+        for position in range(target_count)
+    ]
+
+
+def _interleave_operator_replay(
+    base_order: list[int],
+    replay_order: list[int],
+    *,
+    chunk_size: int,
+) -> list[int]:
+    """Spread native execution replay evenly through the bounded training window."""
+    if not replay_order:
+        return list(base_order)
+    if not base_order:
+        raise ValueError("Native operator replay requires base curriculum exposures.")
+    result: list[int] = []
+    cursor = 0
+    previous_target = 0
+    total_base = len(base_order)
+    total_replay = len(replay_order)
+    for offset in range(0, total_base, chunk_size):
+        chunk = base_order[offset:offset + chunk_size]
+        result.extend(chunk)
+        cumulative_base = offset + len(chunk)
+        cumulative_target = int(round(cumulative_base * total_replay / total_base))
+        insert_count = cumulative_target - previous_target
+        if insert_count:
+            result.extend(replay_order[cursor:cursor + insert_count])
+            cursor += insert_count
+        previous_target = cumulative_target
+    if cursor != total_replay:
+        raise RuntimeError("Native operator replay interleave did not consume its exact exposure budget.")
+    return result
+
+
 def build_progressive_curriculum_order(
     rows: Iterable[dict[str, Any]],
     *,
@@ -514,12 +565,15 @@ def build_progressive_curriculum_order(
     replay_chunk_size: int = 32,
     operator_replay_fraction: float = 0.0,
     host_weights: dict[str, float] | None = None,
+    training_exposure_limit: int | None = None,
 ) -> tuple[list[int], dict[str, Any]]:
-    """Order one epoch as a progressive course with spaced rehearsal.
+    """Build a progressive course and, for bounded runs, an exact exposure budget.
 
-    Every unique record is used once in its assigned stage. At each later stage,
-    a small random sample of earlier stages is inserted after each new-data chunk.
-    This introduces spaced rehearsal without materializing record contents.
+    When training_exposure_limit is provided, the returned index list has that
+    exact length. It samples base-corpus examples across the complete progressive
+    order, then interleaves the requested share of genuine native execution traces
+    throughout the actual training window. A 50% operator setting therefore means
+    50% of examples the optimizer will see, not 50% of an unconsumed full epoch.
     """
     if not 0.0 <= replay_fraction <= 0.5:
         raise ValueError("replay_fraction must be between 0 and 0.5.")
@@ -529,6 +583,10 @@ def build_progressive_curriculum_order(
         raise ValueError("operator_replay_fraction must be between 0 and 1.")
     if operator_replay_fraction > 0 and not host_weights:
         raise ValueError("Verified native operator replay requires host weights.")
+    if training_exposure_limit is not None and (
+        isinstance(training_exposure_limit, bool) or training_exposure_limit < 1
+    ):
+        raise ValueError("training_exposure_limit must be a positive integer.")
 
     stage_indices: dict[str, list[int]] = {
         stage: [] for stage in CURRICULUM_STAGE_ORDER
@@ -591,15 +649,52 @@ def build_progressive_curriculum_order(
     if len(ordered_indices) < unique_row_count:
         raise RuntimeError("Progressive curriculum ordering dropped one or more training records.")
 
-    # Interleave a separate stream of real, successful native operator traces.
-    # This makes the requested host weighting affect examples actually seen by
-    # the trainer; it is not a metadata-only percentage.
-    native_operator_manifest = {
+    # A bounded run must distribute native operator examples across the
+    # exact records the optimiser will consume. Do not spread a small replay
+    # pool over an unconsumed 300k+ record epoch.
+    native_operator_manifest: dict[str, Any] = {
+        "requested_exposures": 0,
         "exposures": 0,
         "host_exposures": {host: 0 for host in (host_weights or {})},
         "source_records_by_host": {host: 0 for host in (host_weights or {})},
+        "max_replays_per_source": 4,
     }
-    if operator_replay_fraction > 0:
+    base_exposures_selected = len(ordered_indices)
+    if training_exposure_limit is not None:
+        total_budget = int(training_exposure_limit)
+        target_operator_exposures = int(round(total_budget * operator_replay_fraction))
+        target_base_exposures = total_budget - target_operator_exposures
+        base_order = _spread_order_to_budget(ordered_indices, target_base_exposures)
+        base_exposures_selected = len(base_order)
+
+        native_replay: list[int] = []
+        if target_operator_exposures > 0:
+            native_replay, native_operator_manifest = build_native_operator_replay_indices(
+                rows,
+                host_weights=host_weights or {},
+                replay_count=target_operator_exposures,
+                seed=seed + 7919,
+            )
+            if len(native_replay) != target_operator_exposures:
+                raise RuntimeError(
+                    "NATIVE_OPERATOR_REPLAY_BUDGET_NOT_MET: "
+                    f"requested {target_operator_exposures} distinct-trace-capped exposures, "
+                    f"available {len(native_replay)}. Increase real host trace volume; "
+                    "do not raise the per-trace replay cap."
+                )
+        ordered_indices = _interleave_operator_replay(
+            base_order, native_replay, chunk_size=replay_chunk_size
+        )
+        native_operator_manifest["target_fraction_of_training_budget"] = operator_replay_fraction
+        native_operator_manifest["effective_fraction_of_training_budget"] = (
+            len(native_replay) / len(ordered_indices) if ordered_indices else 0.0
+        )
+        native_operator_manifest["training_exposure_limit"] = total_budget
+        native_operator_manifest["base_exposures_selected"] = base_exposures_selected
+        native_operator_manifest["replay_exposures_inserted"] = len(native_replay)
+    elif operator_replay_fraction > 0:
+        # Full-epoch compatibility mode. This mode reports the achieved share,
+        # which may be much lower than requested when real trace volume is small.
         requested_replay_count = int(round(len(ordered_indices) * operator_replay_fraction))
         native_replay, native_operator_manifest = build_native_operator_replay_indices(
             rows,
@@ -611,26 +706,9 @@ def build_progressive_curriculum_order(
             len(native_replay) / len(ordered_indices) if ordered_indices else 0.0
         )
         native_operator_manifest["effective_fraction_of_base_order"] = effective_replay_fraction
-        base_order = ordered_indices
-        interleaved: list[int] = []
-        replay_cursor = 0
-        previous_target = 0
-        for offset in range(0, len(base_order), replay_chunk_size):
-            chunk = base_order[offset:offset + replay_chunk_size]
-            interleaved.extend(chunk)
-            cumulative_base = offset + len(chunk)
-            cumulative_target = int(round(cumulative_base * effective_replay_fraction))
-            chunk_replay_count = cumulative_target - previous_target
-            if chunk_replay_count:
-                interleaved.extend(
-                    native_replay[replay_cursor:replay_cursor + chunk_replay_count]
-                )
-                replay_cursor += chunk_replay_count
-            previous_target = cumulative_target
-        if replay_cursor != len(native_replay):
-            raise RuntimeError("Native operator replay interleave did not consume its exact sample budget.")
-        ordered_indices = interleaved
-
+        ordered_indices = _interleave_operator_replay(
+            ordered_indices, native_replay, chunk_size=replay_chunk_size
+        )
     order_digest = hashlib.sha256()
     for index in ordered_indices:
         order_digest.update(str(index).encode("ascii"))
@@ -643,6 +721,8 @@ def build_progressive_curriculum_order(
         "unique_training_records": len(rows),
         "training_records_sha256": record_fingerprint.hexdigest(),
         "ordered_training_exposures": len(ordered_indices),
+        "training_exposure_limit": training_exposure_limit,
+        "base_exposures_selected_for_budget": base_exposures_selected,
         "spaced_replay_exposures": replay_total,
         "replay_fraction_per_chunk": replay_fraction,
         "replay_chunk_size": replay_chunk_size,
@@ -897,6 +977,10 @@ def main() -> int:
             )
         if not isinstance(operator_host_weights, dict) or not operator_host_weights:
             raise RuntimeError("Verified native operator replay requires audited per-host weights.")
+    training_exposure_limit = (
+        args.max_steps * args.batch_size * args.gradient_accumulation
+        if args.max_steps > 0 else None
+    )
     training_indices, curriculum_manifest = build_progressive_curriculum_order(
         train_rows,
         seed=args.seed,
@@ -904,7 +988,13 @@ def main() -> int:
         replay_chunk_size=args.curriculum_replay_chunk_size,
         operator_replay_fraction=args.operator_replay_fraction,
         host_weights=operator_host_weights if args.operator_replay_fraction > 0 else None,
+        training_exposure_limit=training_exposure_limit,
     )
+    if training_exposure_limit is not None and len(training_indices) != training_exposure_limit:
+        raise RuntimeError(
+            f"Training sampler produced {len(training_indices)} exposures; "
+            f"expected the complete bounded budget {training_exposure_limit}."
+        )
     print("NEXTAI PROGRESSIVE CURRICULUM: " + json.dumps(curriculum_manifest, ensure_ascii=False))
 
     # Fail before downloading the model if no CUDA device is available.
@@ -1059,9 +1149,11 @@ def main() -> int:
         "curriculum_schedule": curriculum_manifest,
         "unique_training_records": len(train_rows),
         "ordered_training_exposures": len(training_indices),
+        "training_exposure_limit": training_exposure_limit,
         "spaced_replay_exposures": curriculum_manifest["spaced_replay_exposures"],
         "train_sampling_strategy": "sequential_with_interleaved_native_operator_replay",
         "operator_replay_fraction": args.operator_replay_fraction,
+        "operator_replay_achieved_fraction": (curriculum_manifest.get("native_operator_replay") or {}).get("effective_fraction_of_training_budget", (curriculum_manifest.get("native_operator_replay") or {}).get("effective_fraction_of_base_order", 0.0)),
         "operator_host_weights": operator_host_weights if args.operator_replay_fraction > 0 else {},
         "data_integrity": integrity,
         "data_loading_strategy": "Indexed JSONL byte offsets with on-demand record parsing",
@@ -1180,6 +1272,8 @@ def main() -> int:
         "training_exposures": len(training_indices),
         "spaced_replay_exposures": curriculum_manifest["spaced_replay_exposures"],
         "operator_replay_fraction_requested": args.operator_replay_fraction,
+        "operator_replay_achieved_fraction": (curriculum_manifest.get("native_operator_replay") or {}).get("effective_fraction_of_training_budget", (curriculum_manifest.get("native_operator_replay") or {}).get("effective_fraction_of_base_order", 0.0)),
+        "training_exposure_limit": training_exposure_limit,
         "operator_host_weights": operator_host_weights if args.operator_replay_fraction > 0 else {},
         "native_operator_replay": curriculum_manifest["native_operator_replay"],
         "curriculum_schedule": str(output / "curriculum_schedule.json"),
