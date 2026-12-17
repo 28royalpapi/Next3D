@@ -107,3 +107,16 @@ Official baseline references:
 - [Autodesk: Autodesk Assistant in Revit 2027](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-68D8FE6D-C5B0-4503-AE27-02C715BAC25B.htm)
 
 The differentiator to prove is not natural-language chat alone. It is reliable, multi-step, native model creation and revision; live perception of the active workspace; exact host-tool discovery; response to actual execution feedback; robust save/reopen and rollback; broad version compatibility; and operation across Autodesk and non-Autodesk tools. Any acquisition or valuation thesis must follow demonstrated performance, customer usage and defensible integration—not substitute for them.
+
+## Evidence bundle consumed by the training pipeline
+
+The audited base corpus must include `operator_evidence_manifest.json`. The merge step consumes its four per-host receipt arrays:
+
+- `workspace_observations_by_host`
+- `tool_use_episodes_by_host`
+- `native_execution_traces_by_host`
+- `save_reopen_receipts_by_host`
+
+Each receipt must identify its `record_id` in the base corpus training split, an `artifact_path` relative to that corpus, and the SHA-256 of the actual file. The merge rejects missing files, path traversal outside the corpus, hash mismatches and receipts that do not point to a real training record. The operator gate then checks the receipt's host, pinned version, evidence type, split, live/native provenance, schema validation, execution result and persistence checks.
+
+A count-only manifest, a hash string with no corresponding file, or a synthetic/mock result is insufficient. The notebook runs this gate **after** merging the audited base corpus and the L0 reference course, and **before** loading the model or performing gradient updates. The L0 course itself is expected to fail the operator evidence gate.
