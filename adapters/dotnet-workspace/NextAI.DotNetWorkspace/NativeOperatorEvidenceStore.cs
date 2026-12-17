@@ -212,6 +212,62 @@ public static class NativeOperatorEvidenceStore
         AtomicWrite(path + ".sha256", digest + Environment.NewLine);
     }
 
+    public static void MarkIncomplete(
+        string episodeId,
+        string hostId,
+        string applicationVersion,
+        string executionResultJson,
+        string reason)
+    {
+        string path = EpisodePath(episodeId);
+        using JsonDocument before = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+        JsonElement prior = before.RootElement;
+        if (prior.GetProperty("schema_version").GetString() != SchemaVersion ||
+            prior.GetProperty("evidence_id").GetString() != episodeId ||
+            prior.GetProperty("user_consent").GetString() != "explicit_opt_in_before_execution")
+            throw new InvalidDataException("The evidence episode is not a valid explicitly approved capture.");
+
+        string host = (hostId ?? string.Empty).Trim().ToLowerInvariant();
+        if (prior.GetProperty("application").GetString() != host ||
+            prior.GetProperty("application_version").GetString() != applicationVersion)
+            throw new InvalidDataException("The incomplete result does not match the approved evidence episode host/version.");
+
+        using JsonDocument result = JsonDocument.Parse(executionResultJson);
+        string resultJson = result.RootElement.GetRawText();
+        var incomplete = new
+        {
+            schema_version = SchemaVersion,
+            evidence_id = episodeId,
+            record_id = episodeId,
+            application = host,
+            application_version = applicationVersion,
+            source_type = "native_host_capture",
+            synthetic = false,
+            user_consent = "explicit_opt_in_before_execution",
+            captured_at_utc = prior.GetProperty("captured_at_utc").GetString(),
+            completed_at_utc = DateTimeOffset.UtcNow.ToString("O"),
+            state = "native_execution_missing_post_observation",
+            execution_status = "unverified",
+            native_execution_confirmed = false,
+            failure_reason = reason,
+            user_request = prior.GetProperty("user_request").GetString(),
+            workspace_before_json = prior.GetProperty("workspace_before_json").GetString(),
+            workspace_before_sha256 = prior.GetProperty("workspace_before_sha256").GetString(),
+            approved_plan_json = prior.GetProperty("approved_plan_json").GetString(),
+            approved_plan_sha256 = prior.GetProperty("approved_plan_sha256").GetString(),
+            tool_schema_source = prior.GetProperty("tool_schema_source").GetString(),
+            tool_actions = prior.GetProperty("tool_actions").GetInt32(),
+            execution_result_json = resultJson,
+            execution_result_sha256 = Sha256(resultJson),
+            workspace_after_json = (string?)null,
+            workspace_after_sha256 = (string?)null,
+            save_reopen = "not_performed",
+            upload_status = "local_only_not_uploaded"
+        };
+        AtomicWrite(path, JsonSerializer.Serialize(incomplete, new JsonSerializerOptions { WriteIndented = true }));
+        AtomicWrite(path + ".sha256", Sha256(File.ReadAllText(path, Encoding.UTF8)) + Environment.NewLine);
+    }
+
     private static string ReadDocumentId(string workspaceJson)
     {
         using JsonDocument document = JsonDocument.Parse(workspaceJson);
