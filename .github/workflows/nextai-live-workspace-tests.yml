@@ -1,0 +1,40 @@
+name: NextAI live native workspace contract tests
+
+on:
+  push:
+    branches: [nextai-final-operator-training]
+    paths:
+      - "adapters/universal-host/broker.py"
+      - "adapters/universal-host/live_workspace.py"
+      - "adapters/universal-host/workspace_publisher.py"
+      - "adapters/freecad/NextAIWorkbench/workspace_observer.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "scripts/install-nextai-freecad-workbench.py"
+      - "tests/next-ai/test_live_workspace.py"
+      - ".github/workflows/nextai-live-workspace-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-final-operator-training
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile live observer and broker modules
+        run: |
+          python -m py_compile \
+            adapters/universal-host/broker.py \
+            adapters/universal-host/live_workspace.py \
+            adapters/universal-host/workspace_publisher.py \
+            adapters/freecad/NextAIWorkbench/workspace_observer.py \
+            adapters/freecad/NextAIWorkbench/adapter.py
+      - name: Test live workspace snapshots, diffs and broker host identity gates
+        run: python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v

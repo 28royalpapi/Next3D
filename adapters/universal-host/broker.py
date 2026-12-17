@@ -17,9 +17,10 @@ import secrets
 import threading
 import time
 import uuid
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from nextai_host_core import HostContractError, HostSessionRegistry, validate_action_plan
+from live_workspace import LiveWorkspaceError, LiveWorkspaceJournal
 
 MAX_BODY = 1_000_000
 MAX_QUEUE_PER_HOST = 100
@@ -31,6 +32,7 @@ class BrokerState:
         self.lock = threading.RLock()
         self.queues: dict[str, deque] = defaultdict(deque)
         self.results: dict[str, dict] = {}
+        self.workspace = LiveWorkspaceJournal()
 
     def submit(self, plan: dict) -> dict:
         host_id = str((plan.get("host") or {}).get("host_id", ""))
@@ -68,9 +70,29 @@ class BrokerState:
             self.results[action_id] = {"action_id": action_id, **result, "completed_at": time.time()}
             return dict(self.results[action_id])
 
+    def publish_workspace(self, host_id: str, snapshot: dict) -> dict:
+        session = self.registry.get(host_id)
+        if session is None:
+            raise HostContractError(f"No registered native {host_id} application is connected.")
+        identity = session.get("host") or {}
+        supplied_version = str(snapshot.get("application_version") or "")
+        if supplied_version != str(identity.get("application_version") or ""):
+            raise HostContractError("Workspace observation version does not match the registered native host.")
+        return self.workspace.publish(host_id, snapshot)
+
+    def current_workspace(self, host_id: str) -> dict | None:
+        if self.registry.get(host_id) is None:
+            raise HostContractError(f"No registered native {host_id} application is connected.")
+        return self.workspace.operator_context(host_id)
+
+    def workspace_events(self, host_id: str, after_sequence: int, limit: int) -> dict:
+        if self.registry.get(host_id) is None:
+            raise HostContractError(f"No registered native {host_id} application is connected.")
+        return self.workspace.events_since(host_id, after_sequence, limit)
+
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NextAI-Local-Broker/0.1"
+    server_version = "NextAI-Local-Broker/0.2"
 
     @property
     def state(self) -> BrokerState:
@@ -85,7 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         print("NextAI broker:", fmt % args)
 
     def _json(self, status: int, payload: dict) -> None:
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
@@ -108,9 +130,10 @@ class Handler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self) -> None:  # noqa: N802
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/health":
-            self._json(200, {"status": "ok", "service": "nextai-local-broker", "version": "0.1"})
+            self._json(200, {"status": "ok", "service": "nextai-local-broker", "version": "0.2"})
             return
         if not self._authorized():
             self._json(401, {"error": "unauthorized"})
@@ -118,14 +141,32 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/hosts":
             self._json(200, {"hosts": self.state.registry.list()})
             return
+        match = re.fullmatch(r"/v1/hosts/([a-z][a-z0-9-]{1,63})/workspace", path)
+        if match:
+            try:
+                workspace = self.state.current_workspace(match.group(1))
+                self._json(200 if workspace is not None else 404,
+                           {"workspace": workspace} if workspace is not None else {"error": "not_observed"})
+            except HostContractError as exc:
+                self._json(404, {"error": str(exc)})
+            return
+        match = re.fullmatch(r"/v1/hosts/([a-z][a-z0-9-]{1,63})/workspace/events", path)
+        if match:
+            try:
+                query = parse_qs(parsed.query)
+                after = int(query.get("after", ["0"])[0])
+                limit = int(query.get("limit", ["100"])[0])
+                self._json(200, self.state.workspace_events(match.group(1), after, limit))
+            except (HostContractError, ValueError) as exc:
+                self._json(400, {"error": str(exc)})
+            return
         match = re.fullmatch(r"/v1/hosts/([a-z][a-z0-9-]{1,63})/actions/next", path)
         if match:
             try:
                 action = self.state.next_action(match.group(1))
+                self._json(200, {"action": action})
             except HostContractError as exc:
                 self._json(404, {"error": str(exc)})
-                return
-            self._json(200, {"action": action})
             return
         match = re.fullmatch(r"/v1/actions/([a-f0-9]{32})", path)
         if match:
@@ -145,6 +186,12 @@ class Handler(BaseHTTPRequestHandler):
                 session = self.state.registry.register(body)
                 self._json(200, {"session": session})
                 return
+            match = re.fullmatch(r"/v1/hosts/([a-z][a-z0-9-]{1,63})/workspace", path)
+            if match:
+                host_id = match.group(1)
+                result = self.state.publish_workspace(host_id, body.get("snapshot") or {})
+                self._json(200, {"observation": result})
+                return
             if path == "/v1/actions/submit":
                 self._json(202, self.state.submit(body.get("plan") or {}))
                 return
@@ -153,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, self.state.complete(match.group(1), body))
                 return
             self._json(404, {"error": "not_found"})
-        except (HostContractError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        except (HostContractError, LiveWorkspaceError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             self._json(400, {"error": str(exc)})
 
 

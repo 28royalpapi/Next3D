@@ -23,6 +23,21 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     from mep_native_builder import build_native_mep_schematic, build_native_multistorey_mep_sheets
     from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
+    import FreeCADGui as Gui
+
+    # Observe the real native workspace independently of model generation. The
+    # observer watches document edits, object changes, selection and active view.
+    if getattr(dock, "_nextai_workspace_observer", None) is None:
+        try:
+            from workspace_observer import FreeCADWorkspaceObserver
+            observer = FreeCADWorkspaceObserver(App, Gui, QtCore, interval_ms=900)
+            observer.start()
+            dock._nextai_workspace_observer = observer
+            App.Console.PrintMessage("NextAI live workspace observer started.\n")
+        except Exception as observer_error:
+            App.Console.PrintWarning(
+                "NextAI live workspace observer is unavailable: %s\\n" % observer_error
+            )
 
     state = {"busy": False}
 

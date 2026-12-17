@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters/universal-host"))
+
+from live_workspace import LiveWorkspaceError, LiveWorkspaceJournal
+from broker import BrokerState
+from nextai_host_core import HostContractError
+
+
+def snapshot(objects=None, *, selection=None, view=None, document_id="doc-1", version="2025.1"):
+    return {
+        "application_name": "Test CAD",
+        "application_version": version,
+        "document": {"id": document_id, "name": "model.dwg"},
+        "units": {"linear": "mm"},
+        "coordinate_system": {"name": "WCS"},
+        "active_view": view or {"name": "Model", "projection": "orthographic"},
+        "selection": selection or [],
+        "active_command": "",
+        "objects": objects or [],
+        "object_count": len(objects or []),
+    }
+
+
+class LiveWorkspaceJournalTests(unittest.TestCase):
+    def test_first_snapshot_opens_workspace_and_reports_objects(self):
+        journal = LiveWorkspaceJournal()
+        result = journal.publish("autocad", snapshot([
+            {"id": "A1", "label": "Exterior wall", "type": "Polyline"}
+        ]))
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(result["sequence"], 1)
+        self.assertEqual(result["changes"][0]["kind"], "workspace_opened")
+        current = journal.current("autocad")
+        self.assertEqual(current["snapshot"]["objects"][0]["id"], "A1")
+
+    def test_manually_added_modified_and_deleted_objects_are_observed(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("revit", snapshot([
+            {"uid": "wall-1", "label": "Wall A", "type_id": "Wall"}
+        ]))
+        added = journal.publish("revit", snapshot([
+            {"uid": "wall-1", "label": "Wall A", "type_id": "Wall"},
+            {"uid": "door-1", "label": "Door A", "type_id": "FamilyInstance"}
+        ]))
+        self.assertIn("objects_added", [item["kind"] for item in added["changes"]])
+        changed = journal.publish("revit", snapshot([
+            {"uid": "wall-1", "label": "Wall A edited", "type_id": "Wall"},
+            {"uid": "door-1", "label": "Door A", "type_id": "FamilyInstance"}
+        ]))
+        self.assertIn("objects_modified", [item["kind"] for item in changed["changes"]])
+        removed = journal.publish("revit", snapshot([
+            {"uid": "door-1", "label": "Door A", "type_id": "FamilyInstance"}
+        ]))
+        self.assertIn("objects_deleted", [item["kind"] for item in removed["changes"]])
+
+    def test_selection_and_view_changes_are_distinct_from_geometry_changes(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("freecad", snapshot())
+        result = journal.publish("freecad", snapshot(
+            selection=[{"id": "Body"}],
+            view={"name": "Isometric", "projection": "perspective"},
+        ))
+        kinds = {item["kind"] for item in result["changes"]}
+        self.assertIn("selection_changed", kinds)
+        self.assertIn("view_changed", kinds)
+        self.assertNotIn("objects_added", kinds)
+
+    def test_identical_snapshot_does_not_create_noise_events(self):
+        journal = LiveWorkspaceJournal()
+        sample = snapshot([{"id": "box", "type": "Part::Box"}])
+        first = journal.publish("freecad", sample)
+        second = journal.publish("freecad", sample)
+        self.assertEqual(first["sequence"], second["sequence"])
+        self.assertEqual(second["status"], "unchanged")
+
+    def test_document_switch_is_explicit(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("autocad", snapshot())
+        result = journal.publish("autocad", snapshot(document_id="doc-2"))
+        self.assertIn("document_switched", [item["kind"] for item in result["changes"]])
+
+    def test_rejects_missing_stable_identity_duplicate_ids_and_unsupported_host(self):
+        journal = LiveWorkspaceJournal()
+        with self.assertRaises(LiveWorkspaceError):
+            journal.publish("autocad", {"application_version": "2025", "document": {}})
+        with self.assertRaises(LiveWorkspaceError):
+            journal.publish("autocad", snapshot([{"label": "No durable ID"}]))
+        with self.assertRaises(LiveWorkspaceError):
+            journal.publish("autocad", snapshot([{"id": "same"}, {"id": "same"}]))
+        with self.assertRaises(LiveWorkspaceError):
+            journal.publish("unknown-cad", snapshot())
+
+    def test_journal_is_bounded_and_reports_history_gaps(self):
+        journal = LiveWorkspaceJournal(max_events=8)
+        journal.publish("bimcraft", snapshot())
+        for index in range(12):
+            journal.publish("bimcraft", snapshot(selection=[{"id": str(index)}]))
+        events = journal.events_since("bimcraft", after_sequence=0)
+        self.assertLessEqual(len(events["events"]), 8)
+        self.assertTrue(events["history_gap"])
+
+    def test_operator_context_contains_current_geometry_selection_and_recent_changes(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("freecad", snapshot([
+            {"id": "Body", "type": "PartDesign::Body", "bounds_mm": [0, 0, 0, 100, 80, 40]}
+        ]))
+        journal.publish("freecad", snapshot(
+            [{"id": "Body", "type": "PartDesign::Body", "bounds_mm": [0, 0, 0, 120, 80, 40]}],
+            selection=[{"id": "Body"}],
+        ))
+        context = journal.operator_context("freecad")
+        self.assertTrue(context["observation_is_live"])
+        self.assertEqual(context["objects"][0]["id"], "Body")
+        self.assertEqual(context["selection"][0]["id"], "Body")
+        self.assertTrue(context["recent_changes"])
+
+    def test_rejects_non_finite_geometry_values(self):
+        journal = LiveWorkspaceJournal()
+        with self.assertRaises(LiveWorkspaceError):
+            journal.publish("freecad", snapshot([{"id": "bad", "volume": float("nan")}]))
+
+    def test_broker_requires_registered_host_and_matching_version_for_live_observation(self):
+        state = BrokerState()
+        with self.assertRaises(HostContractError):
+            state.publish_workspace("autocad", snapshot())
+        state.registry.register({
+            "host": {
+                "host_id": "autocad",
+                "product_name": "AutoCAD",
+                "application_version": "2025.1",
+                "adapter_id": "autocad-test",
+                "adapter_version": "0.1",
+                "operating_system": "windows",
+            },
+            "capabilities": [{"id": "autocad.inspect", "access": "observe", "status": "implemented"}],
+        })
+        with self.assertRaises(HostContractError):
+            state.publish_workspace("autocad", snapshot(version="2026.0"))
+        receipt = state.publish_workspace("autocad", snapshot([
+            {"id": "H1", "type": "Line", "label": "Wall axis"}
+        ]))
+        self.assertEqual(receipt["status"], "changed")
+        context = state.current_workspace("autocad")
+        self.assertTrue(context["observation_is_live"])
+        self.assertEqual(context["objects"][0]["id"], "H1")
+
+
+if __name__ == "__main__":
+    unittest.main()

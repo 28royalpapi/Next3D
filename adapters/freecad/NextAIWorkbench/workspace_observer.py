@@ -1,0 +1,207 @@
+"""Live observer for the active FreeCAD desktop document.
+
+Watches native document/object and selection changes, then publishes bounded
+structured state to the local NextAI broker. It does not execute model actions.
+"""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from adapter import host_identity, register_with_broker
+from workspace_publisher import WorkspacePublisher
+
+
+def _safe(callable_value, fallback=None):
+    try:
+        return callable_value()
+    except Exception:
+        return fallback
+
+
+def _vec(value):
+    if value is None:
+        return None
+    return [round(float(value.x), 4), round(float(value.y), 4), round(float(value.z), 4)]
+
+
+def _object_state(obj: Any) -> dict:
+    item = {
+        "id": str(getattr(obj, "Name", "")),
+        "name": str(getattr(obj, "Name", "")),
+        "label": str(getattr(obj, "Label", "")),
+        "type": str(getattr(obj, "TypeId", "unknown")),
+        "properties": {},
+    }
+    for prop in ("Length", "Width", "Height", "Radius", "Diameter", "Angle", "Thickness", "Material"):
+        if prop not in getattr(obj, "PropertiesList", []):
+            continue
+        value = _safe(lambda: getattr(obj, prop))
+        if isinstance(value, (str, bool, int, float)):
+            item["properties"][prop] = value
+    placement = _safe(lambda: obj.Placement)
+    if placement is not None:
+        item["placement"] = {
+            "position_mm": _vec(_safe(lambda: placement.Base)),
+            "rotation_axis": _vec(_safe(lambda: placement.Rotation.Axis)),
+            "rotation_degrees": round(float(_safe(lambda: placement.Rotation.Angle, 0.0)) * 180.0 / 3.141592653589793, 4),
+        }
+    shape = _safe(lambda: obj.Shape)
+    if shape is not None:
+        box = _safe(lambda: shape.BoundBox)
+        if box is not None:
+            item["bounds_mm"] = {
+                "min": [round(float(box.XMin), 4), round(float(box.YMin), 4), round(float(box.ZMin), 4)],
+                "max": [round(float(box.XMax), 4), round(float(box.YMax), 4), round(float(box.ZMax), 4)],
+                "size": [round(float(box.XLength), 4), round(float(box.YLength), 4), round(float(box.ZLength), 4)],
+            }
+        item["geometry"] = {
+            "valid": bool(_safe(lambda: not shape.isNull() and shape.isValid(), False)),
+            "solid_count": int(_safe(lambda: len(shape.Solids), 0)),
+            "face_count": int(_safe(lambda: len(shape.Faces), 0)),
+            "edge_count": int(_safe(lambda: len(shape.Edges), 0)),
+            "volume_mm3": round(float(_safe(lambda: shape.Volume, 0.0)), 4),
+        }
+    parents = _safe(lambda: list(obj.InList), [])
+    item["parents"] = [str(getattr(parent, "Name", "")) for parent in parents[:40]]
+    return item
+
+
+class FreeCADWorkspaceObserver:
+    def __init__(self, App, Gui, QtCore, interval_ms: int = 900):
+        self.App, self.Gui, self.QtCore = App, Gui, QtCore
+        self.interval_ms = max(500, min(int(interval_ms), 5000))
+        self.publisher = None
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(self.interval_ms)
+        self.timer.timeout.connect(self.publish_if_changed)
+        self._dirty = True
+        self._last_attempt = 0.0
+        self._last_warning = 0.0
+        self._registered = False
+
+    def start(self):
+        identity = host_identity()
+        register_with_broker()
+        self.publisher = WorkspacePublisher(identity.host_id)
+        if hasattr(self.App, "addDocumentObserver"):
+            self.App.addDocumentObserver(self)
+            self._registered = True
+        if hasattr(self.Gui, "Selection") and hasattr(self.Gui.Selection, "addObserver"):
+            self.Gui.Selection.addObserver(self)
+        self.timer.start()
+        self.publish_if_changed(force=True)
+        return self
+
+    def stop(self):
+        self.timer.stop()
+        try:
+            if self._registered and hasattr(self.App, "removeDocumentObserver"):
+                self.App.removeDocumentObserver(self)
+        except Exception:
+            pass
+        try:
+            if hasattr(self.Gui, "Selection") and hasattr(self.Gui.Selection, "removeObserver"):
+                self.Gui.Selection.removeObserver(self)
+        except Exception:
+            pass
+
+    def _mark_dirty(self, *args):
+        self._dirty = True
+
+    slotCreatedObject = _mark_dirty
+    slotDeletedObject = _mark_dirty
+    slotChangedObject = _mark_dirty
+    slotChangedDocument = _mark_dirty
+    slotRecomputedDocument = _mark_dirty
+    slotUndoDocument = _mark_dirty
+    slotRedoDocument = _mark_dirty
+    slotActivatedDocument = _mark_dirty
+    slotRelabelDocument = _mark_dirty
+    slotDeletedDocument = _mark_dirty
+    addSelection = _mark_dirty
+    removeSelection = _mark_dirty
+    setSelection = _mark_dirty
+    clearSelection = _mark_dirty
+
+    def snapshot(self) -> dict:
+        doc = self.App.ActiveDocument
+        if doc is None:
+            document = {"id": "no-open-document", "name": "No document open", "dirty": False}
+            objects = []
+            object_count = 0
+        else:
+            uid = str(_safe(lambda: doc.Uid, "") or doc.Name)
+            document = {
+                "id": uid,
+                "name": str(doc.Label or doc.Name),
+                "path": str(_safe(lambda: doc.FileName, "") or ""),
+                "dirty": bool(_safe(lambda: doc.Modified, False)),
+            }
+            native_objects = list(doc.Objects)
+            object_count = len(native_objects)
+            objects = [_object_state(obj) for obj in native_objects[:2000]]
+
+        selected = []
+        selection = _safe(lambda: self.Gui.Selection.getSelectionEx(), [])
+        for entry in selection or []:
+            selected.append({
+                "id": str(_safe(lambda: entry.Object.Name, "")),
+                "label": str(_safe(lambda: entry.Object.Label, "")),
+                "subelements": [str(value) for value in (_safe(lambda: entry.SubElementNames, []) or [])[:80]],
+            })
+        gui_document = _safe(lambda: self.Gui.activeDocument())
+        view = _safe(lambda: gui_document.activeView()) if gui_document else None
+        workbench = _safe(lambda: self.Gui.activeWorkbench())
+        orientation = _safe(lambda: view.getCameraOrientation()) if view else None
+        camera = _safe(lambda: view.getCamera()) if view else None
+        camera_type = _safe(lambda: view.getCameraType()) if view and hasattr(view, "getCameraType") else None
+        version_parts = self.App.Version()
+        version = ".".join(str(part) for part in version_parts[:3])
+        unit_schema = _safe(
+            lambda: self.App.ParamGet("User parameter:BaseApp/Preferences/Units").GetInt("UserSchema"),
+            None,
+        )
+        return {
+            "application_name": "FreeCAD",
+            "application_version": version,
+            "document": document,
+            "units": {"native_unit_schema": unit_schema, "coordinate_length": "FreeCAD document units"},
+            "coordinate_system": {"name": "document global coordinates", "origin_mm": [0, 0, 0]},
+            "active_view": {
+                "workbench": str(_safe(lambda: workbench.name(), workbench)),
+                "camera_type": str(camera_type or ""),
+                "orientation": str(orientation or ""),
+                "camera_state": str(camera or "")[:3500],
+            },
+            "selection": selected,
+            "active_command": "",
+            "objects": objects,
+            "object_count": object_count,
+            "workspace_summary": {"source": "FreeCAD native document observer", "observed_at": time.time()},
+        }
+
+    def publish_if_changed(self, force: bool = False):
+        if self.publisher is None or (not self._dirty and not force):
+            return
+        now = time.monotonic()
+        if now - self._last_attempt < 0.5:
+            return
+        self._last_attempt = now
+        try:
+            receipt = self.publisher.publish(self.snapshot())
+            self._dirty = False
+            if receipt.get("status") == "changed":
+                self.App.Console.PrintMessage(
+                    "NextAI live workspace observed: sequence %s; %s\n"
+                    % (receipt.get("sequence"), ", ".join(
+                        item.get("kind", "change") for item in receipt.get("changes", [])
+                    ))
+                )
+        except Exception as exc:
+            self._dirty = True
+            if now - self._last_warning > 30:
+                self.App.Console.PrintWarning(
+                    "NextAI live observation is waiting for the local broker: %s\n" % exc
+                )
+                self._last_warning = now
