@@ -148,15 +148,15 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (host.Id != "bimcraft")
-                    throw new InvalidOperationException("The standalone action queue is currently wired to the BIMCraft MCP executor. Use the embedded NextAI panel for direct AutoCAD or Revit operations.");
+                if (host.Id != "bimcraft" && host.Id != "freecad")
+                    throw new InvalidOperationException("The standalone action queue routes native typed operations to FreeCAD and BIMCraft. AutoCAD and Revit use their embedded native panels.");
                 string id = HostHandoffStore.PublishApprovedOperatorPlan(host.Id, args.PlanJson);
                 _pendingHandoffRequestId = id;
                 _pendingHandoffHostId = host.Id;
                 _pendingHandoffControl = control;
-                control.ReportProgress("Approved BIMCraft actions queued (request " + id[..8] +
-                    "). The MCP executor will check the live revision, dry-run, execute atomically and inspect the project.");
-                HostState.Text = "Operator actions queued · BIMCraft";
+                control.ReportProgress("Approved " + host.Name + " native actions queued (request " + id[..8] +
+                    "). The native adapter will check the live revision, execute the typed operations and inspect the project.");
+                HostState.Text = "Operator actions queued · " + host.Name;
             }
             catch (Exception ex)
             {
@@ -184,7 +184,7 @@ public partial class MainWindow : Window
         string message = status switch
         {
             "executed_unverified" =>
-                "Native BIMCraft actions were executed and the updated model was re-inspected. Semantic geometry checks and save/reopen are still outstanding.",
+                "Native " + (_pendingHandoffHostId ?? "host") + " actions were executed and the updated model was re-inspected. Save/reopen validation is still outstanding.",
             "failed_or_unverified" or "failed" =>
                 "The native BIMCraft operation failed or could not be verified. Inspect the open model before retrying.",
             "succeeded" =>
@@ -192,9 +192,7 @@ public partial class MainWindow : Window
             _ => "The native host returned a receipt with status: " + status + ". Review it before continuing."
         };
         _pendingHandoffControl?.CompleteNativeOperation(message, result.GetRawText());
-        HostState.Text = status == "executed_unverified"
-            ? "BIMCraft · executed, verification pending"
-            : "BIMCraft · " + status;
+        HostState.Text = (_pendingHandoffHostId ?? "Native host") + " · " + status;
         _pendingHandoffRequestId = null;
         _pendingHandoffHostId = null;
         _pendingHandoffControl = null;
