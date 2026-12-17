@@ -8,9 +8,9 @@ Use the newest checkpoint with an independently verified receipt.
 
 | Parent candidate | Status | Rule |
 |---|---|---|
-| Qwen3.5-0.8B NextAI, cumulative 6,000 steps | Verified checkpoint and private Kaggle recovery dataset exist | Fallback if 12,000-step continuation is not proven |
-| Qwen3.5-0.8B NextAI, cumulative 12,000 steps | Continuation was submitted from step 6,000; latest receipt/bundle has not yet been read from the live status workflow | Preferred only after receipt, CUDA manifest, merged weights and checkpoint-12000 all pass |
-| Independent 500-step operator pilot | Separate base-model run; queued/pending when last checked | Not a parent and not the final training |
+| Qwen3.5-0.8B NextAI, cumulative 6,000 steps | Original checkpoint and private Kaggle recovery dataset independently verified | **The only permitted parent** for this final run |
+| Superseded 6,000-to-12,000 continuation | Must be cancelled and terminal cancellation confirmed before the new GPU run | Never select its 12,000-step output as the parent |
+| Independent 500-step operator pilot | Separate base-model run | Not a parent and not the final training |
 
 Private 6,000-step recovery dataset:
 habeeblateef/nextai-qwen-priority-resume-6000-20261216
@@ -18,7 +18,7 @@ habeeblateef/nextai-qwen-priority-resume-6000-20261216
 6,000→12,000 continuation kernel:
 habeeblateef/nextai-qwen3-5-cad-bim-priority-training
 
-A Kaggle submission accepted as RUNNING does not prove it finished. Read current kernel state, download actual output and verify receipt/bundle before selecting it.
+The original 6,000-step checkpoint is the only allowed parent. The superseded 6,000-to-12,000 continuation must be stopped and terminal cancellation confirmed before the final kernel is submitted.
 
 ## Why final training should warm-start, not resume the old optimizer
 
@@ -26,10 +26,10 @@ The final operator curriculum changes the training corpus and its train/validati
 
 Correct final-stage procedure:
 
-1. Extract the chosen parent's verified merged_16bit model as the new local base.
+1. Extract the original 6,000-step parent's verified merged_16bit model as the new local base.
 2. Verify config, tokenizer/processor, language weights and vision pathway/projector are present. Record file sizes and SHA-256.
 3. Initialize new LoRA/optimizer training from that merged model using a fresh optimizer. Do not pass --resume-from-checkpoint when corpus/schedule fingerprints change.
-4. Keep audited general engineering/CAD/BIM corpus as replay; add final operator lessons and genuine native traces passing provenance checks.
+4. Keep the audited general engineering/CAD/BIM corpus and add the 8,000-record host-labelled L1 residential-design curriculum (AutoCAD 45%, Revit 40%, FreeCAD 7.5%, BIMCraft 7.5%). This run does not claim these L1 proposals are real native execution traces.
 5. Save a new merged model, adapter, optimizer checkpoint, training result and lineage receipt. Record parent checkpoint SHA, corpus SHA, exact Git commit, GPU, steps and config.
 6. Run held-out tests against both parent and final candidate using identical record fingerprints.
 

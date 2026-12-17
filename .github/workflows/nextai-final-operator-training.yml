@@ -115,22 +115,26 @@ jobs:
           error_message = str(payload.get("error_message") or "").strip() if isinstance(payload, dict) else ""
           if response.status_code not in (200, 202, 204) or error_message:
               raise SystemExit("KAGGLE_CANCEL_NOT_CONFIRMED: " + (error_message or response.text[:1000]))
-          for attempt in range(1, 7):
+          confirmed = False
+          for attempt in range(1, 21):
               result = subprocess.run(
                   ["kaggle", "kernels", "status", "habeeblateef/nextai-qwen3-5-cad-bim-priority-training"],
                   text=True, capture_output=True, check=False,
               )
               status = (result.stdout + "\n" + result.stderr).strip()
+              upper = status.upper()
               print(f"SUPERSEDED_KERNEL_STATUS_AFTER_CANCEL[{attempt}]={status}")
-              if any(value in status.upper() for value in (
-                  "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED", "COMPLETE", "ERROR", "CANCELLED", "CANCELED"
+              if any(value in upper for value in (
+                  "CANCEL_ACKNOWLEDGED", "COMPLETE", "ERROR", "CANCELLED", "CANCELED"
               )):
+                  confirmed = True
                   break
-              time.sleep(10)
-          else:
-              raise SystemExit("KAGGLE_CANCEL_STATUS_NOT_TERMINAL; no new kernel will be submitted.")
+              # CANCEL_REQUESTED is not terminal; wait and never overlap GPU jobs.
+              time.sleep(15)
+          if not confirmed:
+              raise SystemExit("KAGGLE_CANCEL_NOT_TERMINALLY_CONFIRMED; no new kernel will be submitted.")
           PY
-          echo "SUPERSEDED_KERNEL_CANCELLATION_REQUESTED=true"
+          echo "SUPERSEDED_KERNEL_CANCELLATION_CONFIRMED=true"
           echo "stop_verified=true" >> "$GITHUB_OUTPUT"
 
       - name: Download and verify only the original 6,000-step checkpoint
