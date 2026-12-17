@@ -11,18 +11,25 @@ permissions:
   contents: read
 
 jobs:
-  cancel-pre-change-runs:
-    name: Cancel obsolete FreeCAD, stale runtime and native build jobs
+  cancel-obsolete-nextai-runs:
+    name: Cancel superseded NextAI validation runs only
     runs-on: ubuntu-24.04
     steps:
-      - name: Cancel obsolete FreeCAD and duplicate build runs
+      - name: Cancel stale CAD, BIM and model-contract runs for older commits
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          set +e
-          for run_id in 49501793042 49504486407 49506856913 49507883054 49507900719 49508209212; do
-            echo "Requesting cancellation of obsolete NextAI run $run_id"
-            gh api --method POST "/repos/${{ github.repository }}/actions/runs/$run_id/cancel"
-            result=$?
-            echo "CANCEL_REQUEST_EXIT_CODE=$result RUN_ID=$run_id"
+          set -euo pipefail
+          echo "Current branch commit: $GITHUB_SHA"
+          echo "Current workflow run: $GITHUB_RUN_ID"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?branch=$GITHUB_REF_NAME&per_page=100" \
+            --jq '.workflow_runs[] | select(.id < ('"$GITHUB_RUN_ID"')) | select(.status == "queued" or .status == "pending" or .status == "in_progress") | select((.name | test("NextAI|Native application builds"; "i")) and (.name | test("Kaggle"; "i") | not)) | [.id, .name, .head_sha, .status] | @tsv' |
+          while IFS=$'\t' read -r run_id run_name head_sha status; do
+            if [[ "$head_sha" == "$GITHUB_SHA" ]]; then
+              echo "KEEP current-commit run $run_id ($run_name)"
+              continue
+            fi
+            echo "CANCEL superseded $status run $run_id ($run_name), commit $head_sha"
+            gh api --method POST "/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
           done
