@@ -29,13 +29,13 @@ jobs:
 
       - name: Install Kaggle CLI
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
 
       - name: Inspect the existing 6,000-to-12,000-step continuation and prepare its best verified parent
         id: parent
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
@@ -135,7 +135,7 @@ jobs:
       - name: Push the final 3D CAD-BIM operator kernel
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -156,7 +156,7 @@ jobs:
       - name: Confirm Kaggle accepted the final operator kernel
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-final-cad-bim-operator-training"
@@ -169,4 +169,4 @@ jobs:
             sleep 30
           done
           echo "FINAL_OPERATOR_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-final-cad-bim-operator-training"
-          echo "FINAL_OPERATOR_PARENT_STEPS=\${{ steps.parent.outputs.parent_steps }}"
+          echo "FINAL_OPERATOR_PARENT_STEPS=${{ steps.parent.outputs.parent_steps }}"
