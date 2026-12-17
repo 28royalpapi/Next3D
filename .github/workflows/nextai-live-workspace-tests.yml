@@ -21,6 +21,7 @@ on:
       - "tests/next-ai/test_nextai_adapter.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "tests/next-ai/test_live_workspace.py"
+      - "tests/next-ai/test_native_operator_action_coverage.py"
       - ".github/workflows/nextai-live-workspace-tests.yml"
   workflow_dispatch:
 
@@ -50,6 +51,7 @@ jobs:
       - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
         run: |
           python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
+          python -m unittest discover -s tests/next-ai -p test_native_operator_action_coverage.py -v
           python -m unittest discover -s tests/next-ai -p test_bimcraft_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_freecad_workspace_observer_retry.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
