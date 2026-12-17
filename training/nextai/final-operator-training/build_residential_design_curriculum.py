@@ -138,38 +138,91 @@ def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
         cx,cy,cw,ch=core
         core_rect={"x":cx,"y":cy,"w":cw,"d":ch}
     non_core=[r for r in rects if not (core_rect and r==core_rect)]
-    south=[r for r in non_core if r["y"]==0]
+    south=sorted([r for r in non_core if r["y"]==0],
+                 key=lambda r:abs(r["x"]+r["w"]/2-width/2))
     if not south: raise ValueError("No room touches the south entry edge.")
-    entry=min(south,key=lambda r:abs(r["x"]+r["w"]/2-width/2))
-    remaining=[r for r in non_core if r is not entry]
-    exterior=sorted([r for r in remaining if _touches_exterior(r,width,depth)],key=_area,reverse=True)
-    if len(exterior)<bedrooms+1:
-        raise ValueError("The proposed partition does not provide exterior walls for the living room and every bedroom.")
+    entry=None
+    for candidate in south:
+        neighbours=[r for r in non_core if r is not candidate and _shared_wall(candidate,r)]
+        if any(_touches_exterior(r,width,depth) for r in neighbours):
+            entry=candidate
+            break
+    if entry is None:
+        raise ValueError("No entry foyer position connects to an exterior living-space candidate.")
+
     assignments=[(entry,"Entrance Foyer")]
-    remaining_work=list(remaining)
-    living=exterior[0]
-    remaining_work.remove(living)
+    remaining_work=[r for r in non_core if r is not entry]
+
+    # Reserve a real room cell beside the stairwell for circulation before
+    # allocating bedrooms and service rooms.
+    if core_rect:
+        stair_neighbours=[r for r in remaining_work if _shared_wall(core_rect,r)]
+        if not stair_neighbours:
+            raise ValueError("The stair core has no adjacent room for access.")
+        circulation=max(stair_neighbours,key=_area)
+        assignments.append((circulation,"Circulation"))
+        remaining_work.remove(circulation)
+
+    living_candidates=[
+        r for r in remaining_work
+        if _shared_wall(entry,r) and _touches_exterior(r,width,depth)
+    ]
+    if not living_candidates:
+        raise ValueError("The entry foyer has no adjacent exterior room for the living/dining space.")
+    living=max(living_candidates,key=_area)
     assignments.append((living,"Main Living / Dining"))
-    bedroom_rects=exterior[1:bedrooms+1]
-    bedroom_names=["Master Bedroom"]+[f"Bedroom {i}" for i in range(2,bedrooms+1)]
-    for rect,name in zip(bedroom_rects,bedroom_names):
-        remaining_work.remove(rect)
-        assignments.append((rect,name))
-    master_rect=bedroom_rects[0]
-    ensuite=_take_adjacent(master_rect,remaining_work)
-    if ensuite is None: ensuite=max(remaining_work,key=_area); remaining_work.remove(ensuite)
-    assignments.append((ensuite,"Master Ensuite"))
-    secondary_bedroom=bedroom_rects[1] if bedrooms>=2 else master_rect
-    shared_bath=_take_adjacent(secondary_bedroom,remaining_work)
-    if shared_bath is None: shared_bath=max(remaining_work,key=_area); remaining_work.remove(shared_bath)
-    assignments.append((shared_bath,"Shared Bathroom"))
+    remaining_work.remove(living)
+
+    # Reserve kitchen beside living and laundry/store beside kitchen. This
+    # prevents later bedroom assignment from consuming their only neighbours.
     kitchen=_take_adjacent(living,remaining_work)
-    if kitchen is None: kitchen=max(remaining_work,key=_area); remaining_work.remove(kitchen)
+    if kitchen is None:
+        raise ValueError("The living/dining room has no adjacent cell for the kitchen.")
     assignments.append((kitchen,"Kitchen"))
     laundry=_take_adjacent(kitchen,remaining_work)
-    if laundry is None and remaining_work: laundry=max(remaining_work,key=_area); remaining_work.remove(laundry)
-    if laundry is not None: assignments.append((laundry,"Laundry / Store"))
-    extra_names=["Family / Study","Circulation","Storage"]
+    if laundry is None:
+        raise ValueError("The kitchen has no adjacent cell for laundry/store.")
+    assignments.append((laundry,"Laundry / Store"))
+
+    # Find two disjoint bedroom/service pairs. Every bedroom must touch an
+    # exterior wall; the master ensuite and shared bathroom must each share an
+    # actual wall with their respective bedroom.
+    exterior=lambda cells: sorted(
+        [r for r in cells if _touches_exterior(r,width,depth)],
+        key=_area,reverse=True
+    )
+    pair=None
+    for master in exterior(remaining_work):
+        after_master=[r for r in remaining_work if r is not master]
+        for ensuite in sorted([r for r in after_master if _shared_wall(master,r)],
+                              key=_area,reverse=True):
+            after_ensuite=[r for r in after_master if r is not ensuite]
+            for second in exterior(after_ensuite):
+                after_second=[r for r in after_ensuite if r is not second]
+                for bathroom in sorted([r for r in after_second if _shared_wall(second,r)],
+                                        key=_area,reverse=True):
+                    leftover=[r for r in after_second if r is not bathroom]
+                    if len(exterior(leftover)) >= bedrooms-2:
+                        pair=(master,ensuite,second,bathroom,leftover)
+                        break
+                if pair: break
+            if pair: break
+        if pair: break
+    if pair is None:
+        raise ValueError("Could not place exterior bedrooms with adjoining ensuite and shared bathroom.")
+    master,ensuite,second,bathroom,leftover=pair
+    assignments.extend([(master,"Master Bedroom"),(ensuite,"Master Ensuite"),
+                         (second,"Bedroom 2"),(bathroom,"Shared Bathroom")])
+    used={id(item) for item,_ in assignments}
+    remaining_work=[r for r in remaining_work if id(r) not in used]
+    extra_bedrooms=exterior(remaining_work)[:bedrooms-2]
+    if len(extra_bedrooms)!=bedrooms-2:
+        raise ValueError("Not enough exterior wall cells for every requested bedroom.")
+    for i,rect in enumerate(extra_bedrooms,3):
+        assignments.append((rect,f"Bedroom {i}"))
+        remaining_work.remove(rect)
+
+    extra_names=["Family / Study","Storage","Flexible Space"]
     for rect,name in zip(sorted(remaining_work,key=_area,reverse=True),extra_names):
         assignments.append((rect,name))
     for rect in remaining_work[len(extra_names):]:
