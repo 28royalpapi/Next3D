@@ -5,6 +5,8 @@ on:
     branches: [nextai-deep-training, nextai-building-intelligence-hardening]
     paths:
       - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/freecad/NextAIWorkbench/elevation_builder.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/universal-host/building_level_stack.py"
       - "adapters/universal-host/staircase_design.py"
       - "adapters/universal-host/floorplan_contract.py"
