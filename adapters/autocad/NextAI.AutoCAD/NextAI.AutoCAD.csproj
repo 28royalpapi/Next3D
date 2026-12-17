@@ -46,6 +46,8 @@
     <Reference Include="AcDbMgd" Condition="'$(AutoCADUseNuGetSdk)' != 'true'"><HintPath>$(AutoCADInstallDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AcMgd" Condition="'$(AutoCADUseNuGetSdk)' != 'true'"><HintPath>$(AutoCADInstallDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/LiveWorkspaceClient.cs" Link="LiveWorkspaceClient.cs" />
+    <Compile Include="AutoCADWorkspaceObserver.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />

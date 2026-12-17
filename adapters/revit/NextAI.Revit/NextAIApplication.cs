@@ -25,10 +25,12 @@ public sealed class NextAIApplication : IExternalApplication
     private static int _startupPaneAttempts;
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
+    private static string _hostVersion = "unknown";
 
     public Result OnStartup(UIControlledApplication application)
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit");
+        _hostVersion = application.ControlledApplication.VersionNumber;
         _handler = new NextAIEventHandler();
         _externalEvent = ExternalEvent.Create(_handler);
         _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
@@ -40,6 +42,7 @@ public sealed class NextAIApplication : IExternalApplication
         _startupApplication = application;
         _startupPaneAttempts = 0;
         application.Idling += ShowNextAIOnFirstIdle;
+        application.Idling += ObserveWorkspaceOnIdling;
         _handoffTimer = new System.Windows.Threading.DispatcherTimer(
             System.Windows.Threading.DispatcherPriority.Background)
         {
@@ -53,6 +56,12 @@ public sealed class NextAIApplication : IExternalApplication
             catch { /* Revit startup must remain usable when the optional local broker is absent. */ }
         };
         return Result.Succeeded;
+    }
+
+    private static async void ObserveWorkspaceOnIdling(object? sender, IdlingEventArgs args)
+    {
+        if (sender is UIApplication uiapp)
+            await RevitWorkspaceObserver.PublishAsync(uiapp, _hostVersion);
     }
 
     private static void ShowNextAIOnFirstIdle(object? sender, IdlingEventArgs args)
@@ -126,7 +135,10 @@ public sealed class NextAIApplication : IExternalApplication
     public Result OnShutdown(UIControlledApplication application)
     {
         if (_startupApplication is not null)
+        {
             _startupApplication.Idling -= ShowNextAIOnFirstIdle;
+            _startupApplication.Idling -= ObserveWorkspaceOnIdling;
+        }
         _startupApplication = null;
         _startupPaneAttempts = 0;
         _externalEvent?.Dispose();

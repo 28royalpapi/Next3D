@@ -22,6 +22,7 @@ public sealed class NextAIExtension : IExtensionApplication
     internal static PaletteSet? Palette;
     private static bool _shownOnFirstDrawing;
     private static System.Windows.Forms.Timer? _handoffTimer;
+    private static System.Windows.Forms.Timer? _workspaceTimer;
     private static bool _handoffQueued;
 
     public void Initialize()
@@ -30,6 +31,9 @@ public sealed class NextAIExtension : IExtensionApplication
         _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
         _handoffTimer.Start();
+        _workspaceTimer = new System.Windows.Forms.Timer { Interval = 1200 };
+        _workspaceTimer.Tick += async (_, _) => await AutoCADWorkspaceObserver.PublishAsync();
+        _workspaceTimer.Start();
         AcApp.DocumentManager.DocumentCreated += (_, _) => UpdatePanel();
         try
         {
@@ -59,6 +63,9 @@ public sealed class NextAIExtension : IExtensionApplication
         _handoffTimer?.Stop();
         _handoffTimer?.Dispose();
         _handoffTimer = null;
+        _workspaceTimer?.Stop();
+        _workspaceTimer?.Dispose();
+        _workspaceTimer = null;
         try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
             "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
     }

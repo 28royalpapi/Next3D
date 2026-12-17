@@ -15,6 +15,30 @@ public static class LiveWorkspaceClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
 
+    public static async Task<bool> PublishWorkspaceAsync(string hostId, object snapshot)
+    {
+        string host = HostHandoffStore.ValidateHost(hostId);
+        string tokenPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NextAI", "broker.token");
+        if (!File.Exists(tokenPath)) return false;
+        string token = File.ReadAllText(tokenPath).Trim();
+        if (token.Length < 32) return false;
+        string json = System.Text.Json.JsonSerializer.Serialize(new { snapshot });
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/" + host + "/workspace");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        try
+        {
+            using HttpResponseMessage response = await Http.SendAsync(request).ConfigureAwait(false);
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException) { return false; }
+        catch (TaskCanceledException) { return false; }
+        catch (IOException) { return false; }
+    }
+
     public static async Task<string?> ReadWorkspaceJsonAsync(string hostId, string expectedVersion)
     {
         string host = HostHandoffStore.ValidateHost(hostId);

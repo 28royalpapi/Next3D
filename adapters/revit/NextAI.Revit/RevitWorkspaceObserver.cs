@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using NextAI.DotNetWorkspace;
+
+namespace NextAI.Revit;
+
+/// <summary>
+/// Observes Revit's active document on its supported Idling callback and
+/// publishes element identities, categories, bounds, selection and view state.
+/// No Revit API object is accessed after the snapshot is serialised.
+/// </summary>
+internal static class RevitWorkspaceObserver
+{
+    private static DateTime _lastPublishUtc = DateTime.MinValue;
+    private static bool _publishing;
+
+    internal static async Task PublishAsync(UIApplication uiapp, string applicationVersion)
+    {
+        if (_publishing || (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 1200) return;
+        UIDocument? uidoc = uiapp.ActiveUIDocument;
+        Document? doc = uidoc?.Document;
+        if (doc is null) return;
+        _publishing = true;
+        _lastPublishUtc = DateTime.UtcNow;
+        try
+        {
+            object snapshot = Capture(uidoc, applicationVersion);
+            await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot);
+        }
+        catch
+        {
+            // A failed observation must never interrupt Revit's Idling cycle.
+        }
+        finally { _publishing = false; }
+    }
+
+    private static object Capture(UIDocument uidoc, string version)
+    {
+        Document doc = uidoc.Document;
+        View view = doc.ActiveView;
+        var objects = new List<object>();
+        int reportedCount = 0;
+        foreach (Element element in new FilteredElementCollector(doc).WhereElementIsNotElementType())
+        {
+            reportedCount++;
+            if (objects.Count >= 1500) continue;
+            var item = new Dictionary<string, object?>
+            {
+                ["id"] = element.UniqueId,
+                ["label"] = element.Name,
+                ["type"] = element.GetType().Name,
+                ["category"] = element.Category?.Name ?? "uncategorized",
+                ["element_id"] = element.Id.IntegerValue
+            };
+            try
+            {
+                BoundingBoxXYZ? bounds = element.get_BoundingBox(view) ?? element.get_BoundingBox(null);
+                if (bounds is not null)
+                {
+                    item["bounds_internal_feet"] = new
+                    {
+                        min = new[] { bounds.Min.X, bounds.Min.Y, bounds.Min.Z },
+                        max = new[] { bounds.Max.X, bounds.Max.Y, bounds.Max.Z }
+                    };
+                }
+            }
+            catch { item["bounds_unavailable"] = true; }
+
+            if (element is FamilyInstance family)
+            {
+                item["family"] = family.Symbol?.FamilyName ?? "";
+                item["type_name"] = family.Symbol?.Name ?? "";
+                item["level"] = family.LevelId == ElementId.InvalidElementId
+                    ? ""
+                    : doc.GetElement(family.LevelId)?.Name ?? "";
+            }
+            if (element.Location is LocationPoint point)
+                item["location_internal_feet"] = new[] { point.Point.X, point.Point.Y, point.Point.Z };
+            else if (element.Location is LocationCurve curve)
+                item["curve_endpoints_internal_feet"] = new[]
+                {
+                    new[] { curve.Curve.GetEndPoint(0).X, curve.Curve.GetEndPoint(0).Y, curve.Curve.GetEndPoint(0).Z },
+                    new[] { curve.Curve.GetEndPoint(1).X, curve.Curve.GetEndPoint(1).Y, curve.Curve.GetEndPoint(1).Z }
+                };
+            objects.Add(item);
+        }
+
+        var selection = uidoc.Selection.GetElementIds()
+            .Take(200)
+            .Select(id => new { id = doc.GetElement(id)?.UniqueId ?? id.IntegerValue.ToString() })
+            .ToArray();
+        return new
+        {
+            application_name = "Autodesk Revit",
+            application_version = version,
+            document = new
+            {
+                id = string.IsNullOrWhiteSpace(doc.PathName) ? doc.Title : doc.PathName,
+                name = doc.Title,
+                path = doc.PathName,
+                is_workshared = doc.IsWorkshared
+            },
+            units = new { length = "internal feet", area = "internal square feet" },
+            coordinate_system = new { name = "Revit internal project coordinates" },
+            active_view = new
+            {
+                id = view.UniqueId,
+                name = view.Name,
+                type = view.ViewType.ToString(),
+                scale = view.Scale,
+                detail_level = view.DetailLevel.ToString()
+            },
+            selection,
+            active_command = "",
+            objects,
+            object_count = reportedCount,
+            objects_truncated = reportedCount > objects.Count,
+            workspace_summary = new { source = "Revit native DB/API observer" }
+        };
+    }
+}
