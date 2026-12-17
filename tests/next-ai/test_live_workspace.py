@@ -228,6 +228,26 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         journal.publish("freecad", state)
         self.assertEqual(journal.operator_context("freecad")["model_revision_hash"], first_hash)
 
+    def test_oversized_combined_snapshot_drops_image_but_keeps_native_geometry(self):
+        journal = LiveWorkspaceJournal()
+        large_properties = {f"property_{index}": "x" * 4096 for index in range(100)}
+        objects = [
+            {"id": "wall-a", "type": "Wall", "properties": large_properties},
+            {"id": "wall-b", "type": "Wall", "properties": large_properties},
+        ]
+        state = snapshot(objects)
+        state["viewport_image"] = {
+            "mime_type": "image/jpeg",
+            "data_base64": "/9j/" + ("A" * 100_000),
+            "width": 768,
+            "height": 576,
+        }
+        journal.publish("freecad", state)
+        context = journal.operator_context("freecad")
+        self.assertEqual(len(context["objects"]), 2)
+        self.assertEqual(context["objects"][0]["type"], "Wall")
+        self.assertIsNone(context["viewport_image"])
+
     def test_rejects_non_finite_geometry_values(self):
         journal = LiveWorkspaceJournal()
         with self.assertRaises(LiveWorkspaceError):

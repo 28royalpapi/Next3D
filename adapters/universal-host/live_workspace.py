@@ -172,6 +172,11 @@ class LiveWorkspaceJournal:
         }
         normalised["model_revision_hash"] = _digest(model_revision_payload)
         size = len(_canonical(normalised).encode("utf-8"))
+        if size > MAX_SNAPSHOT_BYTES and "viewport_image" in normalised:
+            # A screenshot is optional evidence. Preserve the native geometry and
+            # identities even when a large drawing leaves insufficient room for pixels.
+            normalised.pop("viewport_image", None)
+            size = len(_canonical(normalised).encode("utf-8"))
         if size > MAX_SNAPSHOT_BYTES:
             raise LiveWorkspaceError(
                 f"Workspace snapshot is {size} bytes; maximum is {MAX_SNAPSHOT_BYTES}."
