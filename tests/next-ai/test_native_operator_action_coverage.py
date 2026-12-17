@@ -76,10 +76,17 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("levelOffset.Set(0.0)", self.revit_executor)
         self.assertIn("new XYZ(ToInternal(xMm), ToInternal(yMm), 0)", self.revit_executor)
 
+    def test_revit_ceiling_profile_is_validated_and_offset_from_the_selected_level(self):
+        self.assertIn("BoundaryValidation.IsValidHorizontalBoundary(profile)", self.revit_executor)
+        self.assertIn("Ceiling.Create(doc, profile, ceilingType.Id, level.Id)", self.revit_executor)
+        self.assertIn("BuiltInParameter.CEILING_HEIGHTABOVELEVEL_PARAM", self.revit_executor)
+        self.assertIn("offsetParameter.Set(ToInternal(offset))", self.revit_executor)
+        self.assertIn("new XYZ(ToInternal(xMm), ToInternal(yMm), 0)", self.revit_executor)
+
     def test_revit_floor_creation_is_native_and_uses_live_level_and_floor_type_catalogues(self):
         self.assertIn('"revit.create_floor"', self.designer)
         self.assertIn('case "revit.create_floor"', self.revit_executor)
-        self.assertIn("Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id)", self.revit_executor)
+        self.assertIn("Floor.Create(doc, profile, floorType.Id, level.Id)", self.revit_executor)
         self.assertIn('floor_types = new FilteredElementCollector(doc).OfClass(typeof(FloorType))', self.revit_observer)
         self.assertIn('"floor_types"', self.designer)
         self.assertIn('new { id = "revit.create_floor", access = "create", status = "implemented" }', self.revit_app)
