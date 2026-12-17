@@ -741,6 +741,79 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
 
 
 
+
+def _two_bedroom_layout(index: int):
+    """Five non-overlapping room-box strategies, all in a normalized 12 x 10 m grid."""
+    variants = [
+        [
+            ("living","Living / Dining",(0,0,7000,4000),"living"),
+            ("kitchen","Kitchen",(7000,0,12000,4000),"kitchen"),
+            ("bed2","Bedroom 2",(0,4000,4500,7500),"bedroom"),
+            ("hall","Hall / Circulation",(4500,4000,8000,6000),"circulation"),
+            ("shared-bath","Shared Bathroom",(4500,6000,8000,8000),"bathroom"),
+            ("store","Store",(0,7500,2500,10000),"store"),
+            ("laundry","Laundry",(2500,7500,4500,10000),"utility"),
+            ("wic","Walk-in Closet",(4500,8000,6000,10000),"closet"),
+            ("study-nook","Study Nook",(6000,8000,8000,10000),"office"),
+            ("master","Master Bedroom",(8000,4000,12000,8000),"bedroom"),
+            ("ensuite","Master En-suite",(8000,8000,12000,10000),"bathroom"),
+        ],
+        [
+            ("living","Living / Dining",(0,0,6000,4000),"living"),
+            ("kitchen","Kitchen",(6000,0,12000,4000),"kitchen"),
+            ("bed2","Bedroom 2",(0,4000,4000,7000),"bedroom"),
+            ("hall","Hall / Circulation",(4000,4000,7000,6000),"circulation"),
+            ("shared-bath","Shared Bathroom",(4000,6000,7000,8000),"bathroom"),
+            ("store","Store",(0,7000,2000,10000),"store"),
+            ("laundry","Laundry",(2000,7000,4000,10000),"utility"),
+            ("wic","Walk-in Closet",(4000,8000,6000,10000),"closet"),
+            ("study-nook","Study Nook",(6000,8000,8000,10000),"office"),
+            ("master","Master Bedroom",(7000,4000,12000,8000),"bedroom"),
+            ("ensuite","Master En-suite",(8000,8000,12000,10000),"bathroom"),
+        ],
+        [
+            ("living","Living / Dining",(0,0,8000,4000),"living"),
+            ("kitchen","Kitchen",(8000,0,12000,4000),"kitchen"),
+            ("bed2","Bedroom 2",(0,4000,4500,7500),"bedroom"),
+            ("hall","Hall / Circulation",(4500,4000,7500,6000),"circulation"),
+            ("shared-bath","Shared Bathroom",(4500,6000,7500,8000),"bathroom"),
+            ("store","Store",(0,7500,2500,10000),"store"),
+            ("laundry","Laundry",(2500,7500,4500,10000),"utility"),
+            ("wic","Walk-in Closet",(4500,8000,6000,10000),"closet"),
+            ("study-nook","Study Nook",(6000,8000,7500,10000),"office"),
+            ("master","Master Bedroom",(7500,4000,12000,8000),"bedroom"),
+            ("ensuite","Master En-suite",(7500,8000,12000,10000),"bathroom"),
+        ],
+        [
+            ("living","Living / Dining",(0,0,6500,4000),"living"),
+            ("kitchen","Kitchen",(6500,0,12000,4000),"kitchen"),
+            ("bed2","Bedroom 2",(0,4000,4500,7500),"bedroom"),
+            ("hall","Hall / Circulation",(4500,4000,7000,6000),"circulation"),
+            ("shared-bath","Shared Bathroom",(4500,6000,7000,8000),"bathroom"),
+            ("store","Store",(0,7500,2500,10000),"store"),
+            ("laundry","Laundry",(2500,7500,4500,10000),"utility"),
+            ("wic","Walk-in Closet",(4500,8000,6000,10000),"closet"),
+            ("study-nook","Study Nook",(6000,8000,8000,10000),"office"),
+            ("master","Master Bedroom",(7000,4000,12000,8000),"bedroom"),
+            ("ensuite","Master En-suite",(8000,8000,12000,10000),"bathroom"),
+        ],
+        [
+            ("living","Living / Dining",(0,0,8000,4200),"living"),
+            ("kitchen","Kitchen",(8000,0,12000,4200),"kitchen"),
+            ("bed2","Bedroom 2",(0,4200,4500,7600),"bedroom"),
+            ("hall","Hall / Circulation",(4500,4200,7500,6200),"circulation"),
+            ("shared-bath","Shared Bathroom",(4500,6200,7500,8000),"bathroom"),
+            ("store","Store",(0,7600,2500,10000),"store"),
+            ("laundry","Laundry",(2500,7600,4500,10000),"utility"),
+            ("wic","Walk-in Closet",(4500,8000,6500,10000),"closet"),
+            ("study-nook","Study Nook",(6500,8000,7500,10000),"office"),
+            ("master","Master Bedroom",(7500,4200,12000,8000),"bedroom"),
+            ("ensuite","Master En-suite",(7500,8000,12000,10000),"bathroom"),
+        ],
+    ]
+    return variants[int(index) % len(variants)]
+
+
 def _two_bedroom_proposal(index: int, host: str):
     width = 10000 + (index % 5) * 500
     depth = 8500 + (index % 4) * 500
@@ -750,19 +823,8 @@ def _two_bedroom_proposal(index: int, host: str):
     def room(room_id, name, bounds, space_type):
         xa,ya,xb,yb=bounds
         return _native_room(room_id,name,X(xa),Y(ya),X(xb)-X(xa),Y(yb)-Y(ya),space_type)
-    rooms = [
-        room("living","Living / Dining",(0,0,7000,4000),"living"),
-        room("kitchen","Kitchen",(7000,0,12000,4000),"kitchen"),
-        room("bed2","Bedroom 2",(0,4000,4500,7500),"bedroom"),
-        room("hall","Hall / Circulation",(4500,4000,8000,6000),"circulation"),
-        room("shared-bath","Shared Bathroom",(4500,6000,8000,8000),"bathroom"),
-        room("store","Store",(0,7500,2500,10000),"store"),
-        room("laundry","Laundry",(2500,7500,4500,10000),"utility"),
-        room("wic","Walk-in Closet",(4500,8000,6000,10000),"closet"),
-        room("study-nook","Study Nook",(6000,8000,8000,10000),"office"),
-        room("master","Master Bedroom",(8000,4000,12000,8000),"bedroom"),
-        room("ensuite","Master En-suite",(8000,8000,12000,10000),"bathroom"),
-    ]
+    layout = _two_bedroom_layout(index)
+    rooms = [room(room_id,name,bounds,space_type) for room_id,name,bounds,space_type in layout]
     roof_type = ("gable","hip","flat","shed","mansard")[index % 5]
     doors = [
         _native_opening("D-01-entry","door","living","south",X(1400),X(900),2100),
