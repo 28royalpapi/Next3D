@@ -253,6 +253,12 @@ try:
             "The stair flights/landing are not included in the combined elevation source set.")
     require(set(result.get("slab_objects", [])).issubset(source_names),
             "The storey slabs are not included in the combined elevation source set.")
+    expected_opening_names = {
+        name for level in result.get("levels", [])
+        for name in level.get("opening_objects", [])
+    }
+    require(expected_opening_names and expected_opening_names.issubset(source_names),
+            "Hosted doors/windows are missing from the combined elevation source set.")
     expected_directions = {
         "Front": (0.0, -1.0, 0.0),
         "Rear": (0.0, 1.0, 0.0),
