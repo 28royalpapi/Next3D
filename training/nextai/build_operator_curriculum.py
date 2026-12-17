@@ -473,7 +473,7 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_opening("first-master-window", "window", "master-1", "west", 1000, 1500, 1200, 900),
         _native_opening("first-lounge-window", "window", "lounge-1", "east", 1000, 1500, 1200, 900),
         _native_opening("first-bedroom-window", "window", "bed2-1", "west", 1200, 1400, 1200, 900),
-        _native_opening("first-study-window", "window", "study-1", "north", 800, 1200, 1200, 900),
+        _native_opening("first-study-window", "window", "study-1", "north", 500, 900, 1200, 900),
     ]
     roof_type = ("hip", "gable", "flat")[index % 3]
     ground_schedule = [{"id": r["id"], "name": r["name"], "space_type": r["space_type"]} for r in ground_rooms]
@@ -554,11 +554,11 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         ],
         "upper_floor_strategy": "independent_layout",
         "level_opening_counts": [
-            {"level_id": "ground", "door_count": 2, "window_count": 2},
-            {"level_id": "first", "door_count": 2, "window_count": 2},
+            {"level_id": "ground", "door_count": 2, "window_count": 4},
+            {"level_id": "first", "door_count": 2, "window_count": 4},
         ],
         "door_count": 4,
-        "window_count": 4,
+        "window_count": 8,
         "roof_type": roof_type,
         "upper_floor_voids": [],
         "upper_floor_voids_confirmed": True,
