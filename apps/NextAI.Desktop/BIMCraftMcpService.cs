@@ -37,6 +37,8 @@ public sealed class BIMCraftMcpService : IDisposable
     private volatile bool _disposed;
     private bool _brokerRegistered;
     private DateTime _lastWorkspacePublishUtc = DateTime.MinValue;
+    private string? _lastObservedDocumentId;
+    private string? _lastObservedDocumentPath;
     private int _queuePollActive;
 
     public bool IsConnected { get; private set; }
@@ -343,6 +345,19 @@ public sealed class BIMCraftMcpService : IDisposable
         _brokerRegistered = true;
     }
 
+    private static bool HasExplicitNullActiveDocument(JsonElement desktopMap)
+    {
+        if (desktopMap.ValueKind != JsonValueKind.Object) return false;
+        bool sawNull = false;
+        foreach (string key in new[] { "document", "active_document", "project" })
+        {
+            if (!desktopMap.TryGetProperty(key, out JsonElement value)) continue;
+            if (value.ValueKind == JsonValueKind.Object) return false;
+            if (value.ValueKind == JsonValueKind.Null) sawNull = true;
+        }
+        return sawNull;
+    }
+
     private static JsonElement FindObject(JsonElement root, params string[] names)
     {
         if (root.ValueKind == JsonValueKind.Object)
@@ -439,10 +454,28 @@ public sealed class BIMCraftMcpService : IDisposable
             JsonElement desktop = _mcpTools.ContainsKey("desktop_context")
                 ? CallTool("desktop_context", new { })
                 : default;
-            JsonElement inspected = CallTool("inspect_model", new { });
-            JsonElement commandCatalogue = CallTool("list_commands", new { });
             JsonElement desktopMap = FindObject(desktop, "context", "desktop");
             if (desktopMap.ValueKind != JsonValueKind.Object) desktopMap = desktop;
+
+            // Only an explicit null active document from a still-connected
+            // desktop MCP service is a BIMCraft close event. MCP disconnection
+            // and service shutdown never create a persistence marker.
+            if (HasExplicitNullActiveDocument(desktopMap))
+            {
+                string previousId = _lastObservedDocumentId ?? "";
+                string previousPath = _lastObservedDocumentPath ?? "";
+                if (!string.IsNullOrWhiteSpace(previousId) && !string.IsNullOrWhiteSpace(previousPath))
+                    NativeOperatorTraceRecorder.RecordNativeDocumentClosed(
+                        "bimcraft", _serverVersion, previousId, previousPath,
+                        "BIMCraft.desktop_context.active_document_null");
+                _lastObservedDocumentId = null;
+                _lastObservedDocumentPath = null;
+                _lastWorkspacePublishUtc = DateTime.UtcNow;
+                return true;
+            }
+
+            JsonElement inspected = CallTool("inspect_model", new { });
+            JsonElement commandCatalogue = CallTool("list_commands", new { });
             JsonElement modelMap = FindObject(inspected, "model", "project");
             if (modelMap.ValueKind != JsonValueKind.Object) modelMap = inspected;
 
@@ -456,6 +489,12 @@ public sealed class BIMCraftMcpService : IDisposable
                 if (!string.IsNullOrWhiteSpace(id)) document["id"] = id;
                 foreach (string key in new[] { "name", "label", "path", "file", "dirty", "modified" })
                     if (rawDocument.TryGetProperty(key, out JsonElement value)) document[key] = value.Clone();
+                string path = ReadFirstString(rawDocument, "path", "file");
+                if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(path))
+                {
+                    _lastObservedDocumentId = id;
+                    _lastObservedDocumentPath = path;
+                }
             }
 
             JsonElement rawObjects = FindArray(modelMap, "objects", "elements");
