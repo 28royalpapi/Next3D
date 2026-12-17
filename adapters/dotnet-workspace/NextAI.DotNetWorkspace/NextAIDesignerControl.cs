@@ -314,6 +314,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     /// <summary>Append a visible, timestamped step to the compact in-host activity log.</summary>
     public void CompleteNativeOperation(string message, string? receipt = null)
     {
+        // A failed/unreported host operation must not leave a one-shot capture
+        // consent armed for a later, unrelated operation.
+        NativeOperatorTraceRecorder.DisarmPendingApproval();
         SetBusy(false);
         _send.IsEnabled = true;
         ReportProgress(message);
