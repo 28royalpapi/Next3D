@@ -1288,6 +1288,18 @@ def validate_architectural_plan_against_brief(
         for key in ("width_mm", "depth_mm"):
             if not _same_number(envelope.get(key), expected_envelope.get(key)):
                 return {"valid": False, "reason": "The proposed bungalow footprint differs from the confirmed building footprint."}
+        expected_plot = brief.get("plot_dimensions_mm")
+        expected_plate = brief.get("building_floor_plate")
+        actual_plot = floor.get("plot")
+        actual_plate = floor.get("floor_plate")
+        if not all(isinstance(value, Mapping) for value in (expected_plot, expected_plate, actual_plot, actual_plate)):
+            return {"valid": False, "reason": "The bungalow plan is missing the separate plot boundary or positioned building floor plate."}
+        for key in ("width_mm", "depth_mm"):
+            if not _same_number(actual_plot.get(key), expected_plot.get(key)):
+                return {"valid": False, "reason": "The bungalow plan changed the confirmed plot dimensions."}
+        for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
+            if not _same_number(actual_plate.get(key), expected_plate.get(key)):
+                return {"valid": False, "reason": "The bungalow plan changed the confirmed building position/setbacks or floor-plate dimensions."}
         expected_rooms = expected_room_schedule(brief)
         expected_rectangles = None
         if str(brief.get("floor_layout_mode", "")).casefold() in {"grid", "grid_based", "site_grid", "grid_allocation"}:
