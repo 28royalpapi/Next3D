@@ -556,13 +556,13 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     # Do not silently add duplicate records or accidentally sample away the
     # independent held-out skill families.
     operator_record_ids = {
-        row["record_id"]
-        for rows in rows_by_split.values()
-        for row in rows
-        if str(row.get("record_id", "")).startswith("finalop-")
+        str(row.get("record_id") or "").strip()
+        for split in SPLITS
+        for row in read_rows(operator_dir / f"{split}.jsonl")
+        if str(row.get("record_id") or "").strip()
     }
     if len(operator_record_ids) != sum(added_counts.values()):
-        raise ValueError("Final operator record IDs are not globally unique.")
+        raise ValueError("Final authored operator record IDs are not globally unique.")
 
     for split, rows in rows_by_split.items():
         write_jsonl(output_dir / f"{split}.jsonl", rows)
