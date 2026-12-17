@@ -4,6 +4,10 @@ on:
   push:
     branches: [nextai-deep-training]
     paths:
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/freecad/NextAIWorkbench/elevation_builder.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
       - "adapters/nextcad-ai/NextAI/next_ai/engineering_skills.py"
