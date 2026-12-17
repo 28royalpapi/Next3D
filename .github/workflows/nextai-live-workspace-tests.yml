@@ -10,6 +10,7 @@ on:
       - "adapters/freecad/NextAIWorkbench/workspace_observer.py"
       - "adapters/bimcraft/mcp_client.py"
       - "tests/next-ai/test_bimcraft_live_workspace.py"
+      - "tests/next-ai/test_freecad_workspace_observer_retry.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/dotnet-workspace/**"
       - "adapters/autocad/**"
@@ -50,4 +51,5 @@ jobs:
         run: |
           python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_bimcraft_live_workspace.py -v
+          python -m unittest discover -s tests/next-ai -p test_freecad_workspace_observer_retry.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
