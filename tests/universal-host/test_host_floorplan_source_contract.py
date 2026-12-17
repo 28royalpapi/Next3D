@@ -61,8 +61,19 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             if isinstance(node, ast.Assign)
             and any(isinstance(target, ast.Name) and target.id == "TOOLS" for target in node.targets)
         )
-        tools = ast.literal_eval(assignment.value)
-        by_name = {tool["name"]: tool for tool in tools}
+        by_name = {}
+        for node in assignment.value.elts:
+            if not isinstance(node, ast.Dict):
+                continue
+            name_node = next(
+                (value for key, value in zip(node.keys, node.values)
+                 if isinstance(key, ast.Constant) and key.value == "name"),
+                None,
+            )
+            if isinstance(name_node, ast.Constant) and name_node.value in {
+                "queue_architectural_floor_plan", "queue_multistorey_building",
+            }:
+                by_name[name_node.value] = ast.literal_eval(node)
 
         single = by_name["queue_architectural_floor_plan"]["parameters"]["properties"]["floor_plan"]["properties"]
         multi = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]["levels"]["items"]["properties"]["floor_plan"]["properties"]
