@@ -114,6 +114,19 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("OperatorPlanApproved", main)
         self.assertIn("ReadConnectorStatus", main)
 
+    def test_bimcraft_operator_queue_executes_native_command_plan_with_revision_guard(self):
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn('operation == "execute_operator_plan"', service)
+        self.assertIn("ExecuteApprovedOperatorPlan", service)
+        self.assertIn("BuildOperatorScript", service)
+        self.assertIn("model_revision_hash", service)
+        self.assertIn("dry_run = true", service)
+        self.assertIn("dry_run = false", service)
+        self.assertIn('CallTool("inspect_model"', service)
+        self.assertIn("PublishWorkspaceSnapshot(force: true)", service)
+        self.assertIn("ValidateBIMCraftCommandArguments", service)
+        self.assertIn("JsonTypeMatches", service)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

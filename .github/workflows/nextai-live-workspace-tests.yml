@@ -13,6 +13,8 @@ on:
       - "tests/next-ai/test_freecad_workspace_observer_retry.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/dotnet-workspace/**"
+      - "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      - "tests/universal-host/test_dotnet_host_workspace_contract.py"
       - "adapters/autocad/**"
       - "adapters/revit/**"
       - "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py"

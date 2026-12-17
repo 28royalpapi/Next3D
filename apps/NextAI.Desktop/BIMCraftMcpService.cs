@@ -787,8 +787,6 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private void PollApprovedQueueSync()
     {
-        // The standalone UI polls every two seconds; refresh the native-host heartbeat
-        // even when no proposal is pending so the assistant shows the live connection.
         WriteHeartbeat(true);
         PublishWorkspaceSnapshot();
         var claimed = HostHandoffStore.TryClaimNext("bimcraft");
@@ -800,34 +798,43 @@ public sealed class BIMCraftMcpService : IDisposable
         {
             if (envelope.RootElement.GetProperty("approved_by_user").ValueKind != JsonValueKind.True)
                 throw new InvalidOperationException("BIMCraft plan has not been explicitly approved by the user.");
-            if (!envelope.RootElement.TryGetProperty("floor_plan", out JsonElement plan))
-                throw new InvalidDataException("The approved BIMCraft request has no floor_plan object.");
+
+            string operation = envelope.RootElement.GetProperty("operation").GetString() ?? "";
+            if (operation == "execute_operator_plan")
+            {
+                ExecuteApprovedOperatorPlan(envelope.RootElement.GetProperty("operator_plan"), requestId, processingPath);
+                return;
+            }
+
+            if (operation != "create_floor_plan" ||
+                !envelope.RootElement.TryGetProperty("floor_plan", out JsonElement plan))
+                throw new InvalidDataException("The approved BIMCraft handoff contains an unsupported operation.");
 
             Dictionary<string, JsonElement> commands = LoadCommandRecords();
             string script = BuildScript(plan, commands, requestId);
-
             JsonElement preview = CallTool("script", new { text = script, atomic = true, dry_run = true });
             if (IndicatesFailure(preview))
                 throw new InvalidOperationException("BIMCraft native script dry-run failed: " + preview.GetRawText());
-
             JsonElement execution = CallTool("script", new { text = script, atomic = true, dry_run = false });
             if (IndicatesFailure(execution))
                 throw new InvalidOperationException("BIMCraft atomic native script failed: " + execution.GetRawText());
-
             JsonElement inspection = CallTool("inspect_model", new { });
+            if (IndicatesFailure(inspection))
+                throw new InvalidOperationException("BIMCraft post-execution inspection failed.");
+            PublishWorkspaceSnapshot(force: true);
             HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
             {
-                status = "succeeded",
+                status = "executed_unverified",
                 native_command_count = script.Split('\n').Length,
                 native_command_ids = script.Split('\n').Select(line => line.Split(' ')[0]).ToArray(),
                 dry_run = preview,
                 execution,
                 post_execution_inspection = inspection,
-                geometry_validation = "BIMCraft inspection captured; per-element geometry/room boundary checks still required",
+                geometry_validation = "Model inspection returned; save/reopen and detailed geometry checks were not performed.",
                 save_reopen = "not_performed",
-                instruction = "Review the native BIMCraft project and save it to persist the accepted model changes."
+                instruction = "Review the native BIMCraft project and save it to persist the changes."
             }));
-            Message = "Approved floor plan was applied through BIMCraft's live native command catalogue.";
+            Message = "Approved BIMCraft floor plan executed. The model was re-inspected; full validation remains outstanding.";
         }
         catch (Exception ex)
         {
@@ -835,14 +842,14 @@ public sealed class BIMCraftMcpService : IDisposable
             {
                 HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
                 {
-                    status = "failed",
+                    status = "failed_or_unverified",
                     error = ex.Message,
                     partial_state_unknown = true,
-                    instruction = "Inspect the active BIMCraft project before retrying; the user must confirm no partial elements remain."
+                    instruction = "Inspect the active BIMCraft project before retrying; confirm the resulting native model."
                 }));
             }
             catch { }
-            Message = "BIMCraft handoff failed: " + ex.Message;
+            Message = "BIMCraft handoff failed or could not be verified: " + ex.Message;
         }
         finally
         {
@@ -850,6 +857,164 @@ public sealed class BIMCraftMcpService : IDisposable
             try { WriteHeartbeat(IsConnected); } catch { }
         }
     }
+
+    private void ExecuteApprovedOperatorPlan(JsonElement plan, string requestId, string processingPath)
+    {
+        if (!PublishWorkspaceSnapshot(force: true))
+            throw new InvalidOperationException("NextAI could not refresh the current BIMCraft document. No action was sent.");
+        string? liveJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("bimcraft", _serverVersion).GetAwaiter().GetResult();
+        if (string.IsNullOrWhiteSpace(liveJson))
+            throw new InvalidOperationException("The live BIMCraft workspace snapshot is unavailable. No action was sent.");
+        using JsonDocument liveDocument = JsonDocument.Parse(liveJson);
+        JsonElement live = liveDocument.RootElement;
+
+        if (plan.GetProperty("schema_version").GetString() != "nextai-native-operator-plan/1.0" ||
+            plan.GetProperty("host_id").GetString() != "bimcraft" ||
+            plan.GetProperty("application_version").GetString() != _serverVersion)
+            throw new InvalidOperationException("The approved plan does not match this BIMCraft adapter version.");
+
+        string expectedDocumentId = plan.GetProperty("document_id").GetString() ?? "";
+        string actualDocumentId = live.TryGetProperty("document", out JsonElement doc) &&
+                                  doc.TryGetProperty("id", out JsonElement docId)
+            ? docId.ToString() : "";
+        if (string.IsNullOrWhiteSpace(expectedDocumentId) ||
+            !string.Equals(expectedDocumentId, actualDocumentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active BIMCraft document changed after the action plan was prepared.");
+
+        string expectedRevision = plan.TryGetProperty("model_revision_hash", out JsonElement expectedHash)
+            ? expectedHash.GetString() ?? "" : "";
+        string actualRevision = live.TryGetProperty("model_revision_hash", out JsonElement currentHash)
+            ? currentHash.GetString() ?? "" : "";
+        if (string.IsNullOrWhiteSpace(expectedRevision) ||
+            !string.Equals(expectedRevision, actualRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The BIMCraft model changed after approval. NextAI stopped before writing; observe the model again.");
+
+        Dictionary<string, JsonElement> commands = LoadCommandRecords();
+        string script = BuildOperatorScript(plan, commands);
+        JsonElement preview = CallTool("script", new { text = script, atomic = true, dry_run = true });
+        if (IndicatesFailure(preview))
+            throw new InvalidOperationException("BIMCraft native operator dry-run failed. No write was executed: " + preview.GetRawText());
+
+        JsonElement execution = CallTool("script", new { text = script, atomic = true, dry_run = false });
+        if (IndicatesFailure(execution))
+            throw new InvalidOperationException("BIMCraft native atomic execution failed: " + execution.GetRawText());
+
+        JsonElement inspection = CallTool("inspect_model", new { });
+        if (IndicatesFailure(inspection))
+            throw new InvalidOperationException("BIMCraft accepted the commands but post-execution model inspection failed.");
+        if (!PublishWorkspaceSnapshot(force: true))
+            throw new InvalidOperationException("BIMCraft commands were sent but the updated native model could not be published for verification.");
+
+        string? afterJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("bimcraft", _serverVersion).GetAwaiter().GetResult();
+        string afterRevision = "";
+        if (!string.IsNullOrWhiteSpace(afterJson))
+        {
+            using JsonDocument after = JsonDocument.Parse(afterJson);
+            if (after.RootElement.TryGetProperty("model_revision_hash", out JsonElement hash))
+                afterRevision = hash.GetString() ?? "";
+        }
+        if (string.IsNullOrWhiteSpace(afterRevision) || string.Equals(afterRevision, actualRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft returned an execution response, but the observed model revision did not change. Treat the operation as unverified.");
+
+        HostHandoffStore.Complete(requestId, "bimcraft", processingPath, JsonSerializer.Serialize(new
+        {
+            status = "executed_unverified",
+            operation = "execute_operator_plan",
+            goal = plan.GetProperty("goal").GetString(),
+            native_command_count = script.Split('\n').Length,
+            native_command_ids = script.Split('\n').Select(line => line.Split(' ')[0]).ToArray(),
+            dry_run = preview,
+            execution,
+            post_execution_inspection = inspection,
+            model_revision_hash_before = actualRevision,
+            model_revision_hash_after = afterRevision,
+            geometry_validation = "Native model re-inspected and model revision changed; semantic geometry validation and save/reopen remain outstanding.",
+            save_reopen = "not_performed",
+            instruction = "Review the native BIMCraft project and save it to persist the accepted changes."
+        }));
+        Message = "Approved BIMCraft operator actions executed atomically and the native model revision changed. Save/reopen validation remains outstanding.";
+    }
+
+    private static string BuildOperatorScript(JsonElement plan, Dictionary<string, JsonElement> records)
+    {
+        if (!plan.TryGetProperty("actions", out JsonElement actions) ||
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
+            throw new InvalidDataException("BIMCraft operator plans require between one and forty typed actions.");
+
+        var lines = new List<string>();
+        foreach (JsonElement action in actions.EnumerateArray())
+        {
+            string tool = action.GetProperty("tool").GetString() ?? "";
+            if (!tool.StartsWith("bimcraft.", StringComparison.Ordinal))
+                throw new InvalidOperationException("The BIMCraft executor received an action for another native host.");
+            string commandId = tool.Substring("bimcraft.".Length);
+            if (!records.TryGetValue(commandId, out JsonElement record))
+                throw new InvalidOperationException("BIMCraft no longer advertises native command '" + commandId + "'.");
+            if (record.TryGetProperty("undoable", out JsonElement undoable) && undoable.ValueKind == JsonValueKind.False)
+                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not undoable.");
+            if (record.TryGetProperty("registration_kind", out JsonElement kind) &&
+                kind.ValueKind == JsonValueKind.String &&
+                !string.Equals(kind.GetString(), "edit", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not registered as an edit command.");
+
+            JsonElement arguments = action.GetProperty("arguments");
+            if (arguments.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("BIMCraft command arguments must be a JSON object.");
+            ValidateBIMCraftCommandArguments(commandId, record, arguments);
+            lines.Add(commandId + " " + arguments.GetRawText());
+        }
+        return string.Join("\n", lines);
+    }
+
+    private static void ValidateBIMCraftCommandArguments(string commandId, JsonElement record, JsonElement arguments)
+    {
+        JsonElement descriptor = default;
+        foreach (string key in new[] { "parameters", "params", "params_doc" })
+            if (record.TryGetProperty(key, out descriptor)) break;
+
+        if (descriptor.ValueKind == JsonValueKind.Object)
+        {
+            JsonElement properties = descriptor.TryGetProperty("properties", out JsonElement props) &&
+                                     props.ValueKind == JsonValueKind.Object ? props : descriptor;
+            foreach (JsonProperty argument in arguments.EnumerateObject())
+            {
+                if (!properties.TryGetProperty(argument.Name, out JsonElement schema))
+                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' does not advertise parameter '" + argument.Name + "'.");
+                if (schema.ValueKind == JsonValueKind.Object &&
+                    schema.TryGetProperty("type", out JsonElement type) &&
+                    type.ValueKind == JsonValueKind.String &&
+                    !JsonTypeMatches(argument.Value, type.GetString() ?? ""))
+                    throw new InvalidOperationException("BIMCraft parameter '" + argument.Name + "' has the wrong JSON type.");
+            }
+            if (descriptor.TryGetProperty("required", out JsonElement required) && required.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement name in required.EnumerateArray())
+                    if (name.ValueKind == JsonValueKind.String && !arguments.TryGetProperty(name.GetString()!, out _))
+                        throw new InvalidOperationException("BIMCraft command '" + commandId + "' requires parameter '" + name.GetString() + "'.");
+        }
+        else if (descriptor.ValueKind == JsonValueKind.String)
+        {
+            string description = descriptor.GetString() ?? "";
+            foreach (JsonProperty argument in arguments.EnumerateObject())
+                if (!Regex.IsMatch(description, @"\b" + Regex.Escape(argument.Name) + @"\b", RegexOptions.IgnoreCase))
+                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' does not document argument '" + argument.Name + "'.");
+        }
+        else if (arguments.EnumerateObject().Any())
+        {
+            throw new InvalidOperationException("BIMCraft command '" + commandId + "' has no parameter schema; arguments were rejected.");
+        }
+    }
+
+    private static bool JsonTypeMatches(JsonElement value, string type) =>
+        type.ToLowerInvariant() switch
+        {
+            "string" => value.ValueKind == JsonValueKind.String,
+            "number" => value.ValueKind == JsonValueKind.Number,
+            "integer" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _),
+            "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "array" => value.ValueKind == JsonValueKind.Array,
+            "object" => value.ValueKind == JsonValueKind.Object,
+            _ => true
+        };
 
     private static bool IndicatesFailure(JsonElement result)
     {
