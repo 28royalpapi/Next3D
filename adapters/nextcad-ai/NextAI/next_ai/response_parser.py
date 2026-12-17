@@ -113,4 +113,11 @@ def parse_response(raw: str) -> dict[str, Any]:
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("NextAI returned an empty response. No native operation was executed.")
     value = _json_object(raw)
-    return {"message": _message(value), "plan": _plan(value)}
+    updates = value.get("brief_updates", {})
+    if not isinstance(updates, dict):
+        updates = {}
+    return {
+        "message": _message(value),
+        "plan": _plan(value),
+        "brief_updates": updates,
+    }
