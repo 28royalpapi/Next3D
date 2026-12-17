@@ -58,14 +58,15 @@ def _panel(draw, box, title: str):
 
 
 def _room_plan(draw, box, labels, *, seed: int, offset=(0, 0), scale=1.0, annotate=True):
+    rng = random.Random(seed)
     x0, y0, x1, y1 = box
     pad = 20
     left, top, right, bottom = x0 + pad, y0 + pad, x1 - pad, y1 - pad
     width, height = right - left, bottom - top
     draw.rectangle((left, top, right, bottom), outline=INK, width=7)
     # A deliberately asymmetric, non-grid-template spatial arrangement.
-    cuts_x = [left, left + width * 0.30, left + width * 0.57, left + width * 0.77, right]
-    cuts_y = [top, top + height * 0.38, top + height * 0.70, bottom]
+    cuts_x = [left, left + width * (0.27 + rng.random() * 0.06), left + width * (0.51 + rng.random() * 0.06), left + width * (0.73 + rng.random() * 0.06), right]
+    cuts_y = [top, top + height * (0.34 + rng.random() * 0.08), top + height * (0.65 + rng.random() * 0.08), bottom]
     lines = [
         (cuts_x[1], top, cuts_x[1], bottom),
         (cuts_x[2], top, cuts_x[2], cuts_y[2]),
@@ -139,6 +140,7 @@ def draw_elevations(seed: int):
         "Whole-building elevation sheet",
         "ONE COORDINATED MULTI-STOREY MODEL • every view includes both floors and the roof",
     )
+    rng = random.Random(seed)
     panels = [
         (55, 140, 585, 425, "FRONT ELEVATION"),
         (615, 140, 1145, 425, "REAR ELEVATION"),
@@ -151,7 +153,7 @@ def draw_elevations(seed: int):
         mid = top + (bottom - top) * .49
         # ground floor is wider; the upper level visibly sets back
         draw.rectangle((left, mid, right, bottom), outline=INK, width=4)
-        inset = 35 + (idx * 9)
+        inset = 24 + (idx * 7) + rng.randint(0, 18)
         draw.rectangle((left + inset, top + 28, right - inset, mid), outline=INK, width=4)
         roof_style = idx % 3
         if roof_style == 0:
@@ -175,6 +177,7 @@ def draw_mep(seed: int, discipline: str):
         f"{discipline} coordinated floor plan",
         "SEPARATE DISCIPLINE SHEET • aligned with architectural room IDs • SCHEMATIC ONLY / NOT SIZED",
     )
+    rng = random.Random(seed)
     p = _panel(draw, (55, 140, 870, 735), "GROUND FLOOR SERVICE ROUTING")
     _room_plan(draw, p, ["Living", "Kitchen", "Bedroom 1", "Bedroom 2", "Master", "Bath"], seed=seed, annotate=False)
     x0, y0, x1, y1 = p
@@ -184,7 +187,7 @@ def draw_mep(seed: int, discipline: str):
         db = (x0 + 45, y0 + 55)
         draw.rectangle((db[0]-15, db[1]-12, db[0]+15, db[1]+12), outline=RED, width=4)
         _text(draw, (db[0]+22, db[1]-5), "DB", 12, RED)
-        route = [(db[0], db[1]), (x0 + 250, db[1]), (x0 + 250, y0 + 250), (x1 - 70, y0 + 250)]
+        route = [(db[0], db[1]), (x0 + 220 + rng.randint(0, 80), db[1]), (x0 + 220 + rng.randint(0, 80), y0 + 220 + rng.randint(0, 60)), (x1 - 70, y0 + 220 + rng.randint(0, 60))]
         draw.line(route, fill=color, width=5)
         for px, py in [route[0], route[1], route[2], route[3], (x0 + 450, y0 + 100)]:
             draw.ellipse((px-11, py-11, px+11, py+11), outline=RED, width=3)
@@ -193,7 +196,7 @@ def draw_mep(seed: int, discipline: str):
             draw.rectangle((px-9,py-9,px+9,py+9),outline=RED,width=3)
     elif discipline == "mechanical":
         # Supply and return ducts with terminal/diffuser symbols
-        route = [(x0 + 50, y0 + 75), (x0 + 340, y0 + 75), (x0 + 340, y0 + 380), (x1 - 65, y0 + 380)]
+        route = [(x0 + 50, y0 + 75 + rng.randint(0, 35)), (x0 + 300 + rng.randint(0, 70), y0 + 75 + rng.randint(0, 35)), (x0 + 300 + rng.randint(0, 70), y0 + 350 + rng.randint(0, 45)), (x1 - 65, y0 + 350 + rng.randint(0, 45))]
         draw.line(route, fill=GREEN, width=12)
         draw.line((x0+340,y0+75,x0+340,y0+200),fill=(160,210,180),width=5)
         for px, py in [(x0+170,y0+75),(x0+340,y0+220),(x1-130,y0+380)]:
@@ -334,12 +337,12 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         domain = "cad_architectural_brief_intake"
     elif topic == "site_boundary":
         user = f"The land is 24 m by 36 m and I want a three-bedroom house. Please start the floor plan. Design variation {index+1}."
-        question = "What building footprint width and depth should I use inside the 24 m by 36 m plot, and what setbacks must be kept? The land boundary is not automatically the building footprint."
+        question = "What building footprint width and depth should I use inside the 24 m by 36 m plot? I will keep this separate from the land boundary; we can confirm setbacks next."
         answer = _json_target("I have the plot dimensions, but not the permitted building footprint or setbacks. I will keep those separate and will not fill the entire site by assumption.", {"required_clarification": question, "building_type": "residential", "building_form": "detached house"})
         domain = "cad_site_and_footprint_reasoning"
     elif topic == "custom_grid":
         user = f"I am designing a mansion or custom office. Use the plot dimensions and let me create named room boxes on grid lines. Variation {index+1}."
-        question = "What are the measured X-axis and Y-axis grid coordinates you want to use, and what is the exact building footprint inside the plot?"
+        question = "What is the exact building footprint width and depth inside the plot? After that, we can establish the X- and Y-axis grid coordinates."
         answer = _json_target("We can use editable named room boxes rather than a fixed house template. First I need the measured grid and the separate building footprint; I will not invent grid spacing.", {"required_clarification": question, "floor_layout_mode": "grid"})
         domain = "cad_custom_grid_room_box_planning"
     elif topic == "room_overlap":
@@ -349,7 +352,7 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         domain = "cad_spatial_constraint_validation"
     elif topic == "apartment_program":
         user = f"I need a three-bedroom home with a master bedroom, en-suite bathroom, shared bathroom, living room and kitchen. Variation {index+1}."
-        question = "Is this a bungalow or will it have upper floors? Also, should the three bedrooms include one master suite with its own en-suite?"
+        question = "Is this a bungalow (one storey), or will it have upper floors? I will confirm the master-bedroom and en-suite split separately."
         answer = _json_target("I have the room list, but I must confirm the storey arrangement before deciding whether a staircase and upper-floor plan are needed.", {"required_clarification": question, "building_type": "residential", "residential_unit_count": 1})
         domain = "cad_residential_program_reasoning"
     elif topic == "door_window":
@@ -359,8 +362,8 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         domain = "cad_hosted_doors_windows"
     elif topic == "multistorey":
         user = f"Design a two-storey residence. The ground floor footprint is 12 m by 14 m; the first floor is 10 m by 12 m and shifted inward. Include a dog-leg staircase. Variation {index+1}."
-        question = "What independent room schedule should the first floor contain, and what are the floor-to-floor height, clear ceiling height and slab thickness for each level?"
-        answer = _json_target("I will retain separate floor plates for both storeys and preserve the upper-floor setback. The ground-floor rooms will not be copied to the first floor without your instruction. Stair flights, landings and the upper-slab opening must be coordinated.", {"required_clarification": question, "building_type": "residential", "building_form": "duplex", "storeys": 2, "vertical_circulation": {"stairs": True, "elevator": False, "stair_type": "dog_leg", "stair_location": "To be confirmed", "stair_width_mm": 900}})
+        question = "What rooms should the first floor contain? I will keep its schedule independent from the ground floor, then confirm the vertical dimensions separately."
+        answer = _json_target("I will retain separate floor plates for both storeys and preserve the upper-floor setback. The ground-floor rooms will not be copied to the first floor without your instruction. Stair flights, landings and the upper-slab opening must be coordinated.", {"required_clarification": question, "building_type": "residential", "building_form": "duplex", "storeys": 2, "level_floor_plates": [{"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 14000}, {"level_id": "first", "x_mm": 1000, "y_mm": 1000, "width_mm": 10000, "depth_mm": 12000}], "vertical_circulation": {"stairs": True, "elevator": False, "stair_type": "dog_leg", "stair_location": "To be confirmed", "stair_width_mm": 900}})
         domain = "cad_multistorey_setback_and_stairs"
     elif topic == "roof_elevations":
         user = f"The ground floor and first floor are ready. Generate the roof and elevation drawings for this building. Variation {index+1}."
@@ -375,7 +378,7 @@ def _scenario(topic: str, index: int, host: str, seed: int):
     elif topic == "mep_coordination":
         user = f"The building has two floors and the service design basis is confirmed. Prepare coordinated MEP sheets. Variation {index+1}."
         question = "Do you have the confirmed equipment schedules and design loads for each discipline, or should the drawings remain clearly labelled preliminary schematics until those inputs are provided?"
-        answer = _json_target("I will prepare separate electrical, mechanical and plumbing packages for each floor and coordinate risers/routes with the same architectural room and level references. Without verified loads and sizing criteria, I will label them schematics rather than certified engineering design.", {"required_clarification": question, "storeys": 2, "services_requested": ["architectural", "electrical", "mechanical", "plumbing"], "jurisdiction": "Confirmed by user; detailed design basis pending"})
+        answer = _json_target("I will prepare separate electrical, mechanical and plumbing packages for each floor and coordinate risers/routes with the same architectural room and level references. Without verified loads and sizing criteria, I will label them schematics rather than certified engineering design.", {"required_clarification": question, "storeys": 2, "services_requested": ["architectural", "electrical", "mechanical", "plumbing"]})
         domain = "cad_mep_discipline_coordination"
     elif topic == "host_interface":
         user = f"The active CAD/BIM application is {host}. Inspect the drawing/model and create the approved architectural workflow. Variation {index+1}."
