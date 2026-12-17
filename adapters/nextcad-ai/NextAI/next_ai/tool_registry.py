@@ -66,7 +66,7 @@ TOOLS = [
     },
     {
         "name": "queue_architectural_floor_plan",
-        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Preserve the user's named spaces and millimetre rectangles; support 1 to 500 spaces on this level. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. Current limitation: hosted doors/windows are not yet implemented by this FreeCAD floor-plan builder. If the user requests glazing or hosted openings, explain that this deliverable is not supported yet; never silently omit it.",
+        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Preserve the user's named spaces and millimetre rectangles; support 1 to 500 spaces on this level. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. Native Arch door/window presets are implemented by the FreeCAD floor-plan builder using wall hosts. Include the opening schedule when supplied; the workbench validates each host and native solid. End-to-end hosted-opening save/reopen acceptance is still pending.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -88,6 +88,24 @@ TOOLS = [
                         },
                         "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
                         "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+                        "openings": {
+                            "type": "array", "maxItems": 120,
+                            "items": {
+                                "type": "object", "additionalProperties": False,
+                                "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
+                                "properties": {
+                                    "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "kind": {"enum": ["door", "window"]},
+                                    "room_id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "wall": {"enum": ["north", "south", "east", "west"]},
+                                    "offset_mm": {"type": "number", "minimum": 0},
+                                    "width_mm": {"type": "number", "minimum": 300, "maximum": 4000},
+                                    "height_mm": {"type": "number", "minimum": 300, "maximum": 10000},
+                                    "sill_height_mm": {"type": "number", "minimum": 0, "maximum": 10000},
+                                    "dimension_status": {"enum": ["proposed", "confirmed"]}
+                                }
+                            }
+                        },
                         "rooms": {
                             "type": "array", "minItems": 1, "maxItems": 500,
                             "items": {
@@ -119,7 +137,7 @@ TOOLS = [
     },
     {
         "name": "queue_multistorey_building",
-        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Important current limitations: hosted door/window openings, roof construction and elevation drawing generation are not yet implemented in this multi-storey native builder; do not silently omit requested glazing or claim those deliverables. Multi-storey MEP must be submitted separately per level.",
+        "description": "Submit a complete, user-approved multi-storey architectural building to the active FreeCAD native workbench. Use only after the user has confirmed the plot, a separate floor plate and room schedule for every level, floor-to-floor and clear ceiling dimensions, voids, and one real staircase transition between every adjacent pair of levels. FreeCAD will create native Arch walls/spaces/building parts, slabs and native stair solids, then validate the objects. Supports straight, Nigerian dog-leg and open-well half-turn stairs. This tool queues the native operation; it does not claim success until the FreeCAD workbench returns its execution receipt. Each level's floor_plan can include native Arch-hosted door/window openings; the multi-storey builder passes them to that level's floor-plan builder. Multi-storey hosted-opening save/reopen acceptance is still pending. Roof construction and elevation drawing generation are not implemented in this native builder; do not claim them. Multi-storey MEP remains a separately approved operation per level.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -176,6 +194,24 @@ TOOLS = [
                                             },
                                             "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
                                             "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+                                            "openings": {
+                                                "type": "array", "maxItems": 120,
+                                                "items": {
+                                                    "type": "object", "additionalProperties": False,
+                                                    "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
+                                                    "properties": {
+                                                        "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                                        "kind": {"enum": ["door", "window"]},
+                                                        "room_id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                                        "wall": {"enum": ["north", "south", "east", "west"]},
+                                                        "offset_mm": {"type": "number", "minimum": 0},
+                                                        "width_mm": {"type": "number", "minimum": 300, "maximum": 4000},
+                                                        "height_mm": {"type": "number", "minimum": 300, "maximum": 10000},
+                                                        "sill_height_mm": {"type": "number", "minimum": 0, "maximum": 10000},
+                                                        "dimension_status": {"enum": ["proposed", "confirmed"]}
+                                                    }
+                                                }
+                                            },
                                             "rooms": {
                                                 "type": "array", "minItems": 1, "maxItems": 500,
                                                 "items": {
