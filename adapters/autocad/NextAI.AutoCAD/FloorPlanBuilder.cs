@@ -276,7 +276,7 @@ public static class FloorPlanBuilder
                 }
 
                 foreach (OpeningSpec opening in spec.Openings)
-                    AddOpeningSymbol(modelSpace, tr, spec, opening, doorLayer, windowLayer,
+                    AddOpeningSymbol(db, modelSpace, tr, spec, opening, doorLayer, windowLayer,
                         openingDimensionLayer, openingLabelLayer, created);
 
                 foreach (RoomSpec room in spec.Rooms)
@@ -875,7 +875,7 @@ public static class FloorPlanBuilder
         return horizontal ? new Point2d(along, segment.A.Y) : new Point2d(segment.A.X, along);
     }
 
-    private static void AddOpeningSymbol(BlockTableRecord modelSpace, Transaction tr,
+    private static void AddOpeningSymbol(Database db, BlockTableRecord modelSpace, Transaction tr,
         FloorPlanSpec spec, OpeningSpec opening, ObjectId doorLayer, ObjectId windowLayer,
         ObjectId openingDimensionLayer, ObjectId openingLabelLayer, List<ObjectId> created)
     {
@@ -903,7 +903,7 @@ public static class FloorPlanBuilder
                 AddLine(modelSpace, tr, created, new Point3d(x - half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x - half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
                 AddLine(modelSpace, tr, created, new Point3d(x + half, y - spec.WallThicknessMm / 2.0, 0), new Point3d(x + half, y + spec.WallThicknessMm / 2.0, 0), windowLayer);
             }
-            AddOpeningAnnotations(db: modelSpace.Database, tr, modelSpace, spec, opening,
+            AddOpeningAnnotations(db, tr, modelSpace, spec, opening,
                 openingDimensionLayer, openingLabelLayer, created);
             return;
         }
