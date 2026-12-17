@@ -364,7 +364,7 @@ public partial class MainWindow : Window
 
             if (!nativeCommitted)
             {
-                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host);
                 return null;
             }
 
@@ -373,7 +373,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host.Id);
+            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(host ?? string.Empty);
             _pendingHandoffControl?.ReportProgress(
                 "The native operation completed, but its local training trace was not captured: " + ex.Message);
             return null;
