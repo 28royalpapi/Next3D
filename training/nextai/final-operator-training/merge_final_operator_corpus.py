@@ -212,7 +212,11 @@ def merge_native_operator_trace_corpus(
         for flag in ("workspace_observation", "tool_use_episode", "native_execution_trace"):
             if evidence.get(flag) is not True:
                 raise ValueError(f"Native trace row {record_id} is missing {flag}.")
-        if not str(row.get("source_group_sha256") or "").strip() or not str(row.get("split_group") or "").strip():
+        project_hash = str(row.get("source_group_sha256") or "").strip()
+        if not project_hash or project_hash != str(row.get("split_group") or "").strip():
+            raise ValueError(f"Native trace row {record_id} has missing or inconsistent project/skill lineage.")
+        if not re.fullmatch(r"[0-9a-f]{64}", project_hash):
+            raise ValueError(f"Native trace row {record_id} source_group_sha256 must be lowercase SHA-256.")
             raise ValueError(f"Native trace row {record_id} is missing project/skill split lineage.")
         trace_rows_by_id[record_id] = row
         normalized_trace_rows.append(row)
@@ -238,6 +242,11 @@ def merge_native_operator_trace_corpus(
                     raise ValueError(f"Native evidence receipt {field}.{host}[{index}] has a version mismatch.")
                 if receipt.get("split") != "train" or receipt.get("source_type") != "native_host_capture" or receipt.get("synthetic") is not False:
                     raise ValueError(f"Native evidence receipt {field}.{host}[{index}] has invalid provenance.")
+                row_project_hash = str(row.get("source_group_sha256") or "").strip()
+                if receipt.get("project_id_hash") != row_project_hash:
+                    raise ValueError(
+                        f"Native evidence receipt {field}.{host}[{index}] project hash does not match its training row."
+                    )
                 relative = str(receipt.get("artifact_path") or "").strip()
                 relative_path = Path(relative)
                 if not relative or relative_path.is_absolute() or ".." in relative_path.parts:
