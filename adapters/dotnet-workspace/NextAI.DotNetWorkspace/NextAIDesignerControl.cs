@@ -691,19 +691,60 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
         string? workspaceJson = await LiveWorkspaceClient.ReadWorkspaceJsonAsync(_hostId, _hostVersion);
         JsonElement? liveWorkspace = null;
+        string? viewportDataUrl = null;
+        object? viewportImageMetadata = null;
+        object? liveWorkspaceForPrompt = null;
         if (!string.IsNullOrWhiteSpace(workspaceJson))
         {
             using JsonDocument workspaceDocument = JsonDocument.Parse(workspaceJson);
             liveWorkspace = workspaceDocument.RootElement.Clone();
+            var promptWorkspace = new Dictionary<string, object?>();
+            foreach (JsonProperty property in liveWorkspace.Value.EnumerateObject())
+            {
+                if (!string.Equals(property.Name, "viewport_image", StringComparison.Ordinal))
+                {
+                    promptWorkspace[property.Name] = property.Value.Clone();
+                    continue;
+                }
+
+                JsonElement image = property.Value;
+                string mime = image.TryGetProperty("mime_type", out JsonElement mimeNode)
+                    ? mimeNode.GetString() ?? "" : "";
+                string imageData = image.TryGetProperty("data_base64", out JsonElement dataNode)
+                    ? dataNode.GetString() ?? "" : "";
+                int imageWidth = image.TryGetProperty("width", out JsonElement widthNode) && widthNode.TryGetInt32(out int widthValue)
+                    ? widthValue : 0;
+                int imageHeight = image.TryGetProperty("height", out JsonElement heightNode) && heightNode.TryGetInt32(out int heightValue)
+                    ? heightValue : 0;
+                bool isBoundedJpeg = mime == "image/jpeg" &&
+                    imageData.StartsWith("/9j/", StringComparison.Ordinal) &&
+                    imageData.Length <= 300000 && imageWidth >= 160 && imageHeight >= 120;
+                if (isBoundedJpeg)
+                    viewportDataUrl = "data:image/jpeg;base64," + imageData;
+                viewportImageMetadata = new
+                {
+                    available = isBoundedJpeg,
+                    mime_type = isBoundedJpeg ? mime : "",
+                    width = isBoundedJpeg ? imageWidth : 0,
+                    height = isBoundedJpeg ? imageHeight : 0,
+                    source = image.TryGetProperty("source", out JsonElement sourceNode) ? sourceNode.GetString() ?? "" : "",
+                    captured_at = image.TryGetProperty("captured_at", out JsonElement capturedNode) ? capturedNode.GetString() ?? "" : ""
+                };
+                promptWorkspace["viewport_image"] = viewportImageMetadata;
+            }
+            liveWorkspaceForPrompt = promptWorkspace;
         }
         Dictionary<string, JsonElement> explicitDimensions = CaptureKnownDimensions(question);
         var userMessage = JsonSerializer.Serialize(new
         {
             host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
-            live_workspace = liveWorkspace,
+            live_workspace = liveWorkspaceForPrompt,
             workspace_observation = liveWorkspace.HasValue
-                ? "A version-matched native workspace snapshot is attached. Use its stable object identities, geometry, selection and active view as the source of truth."
+                ? (viewportDataUrl is not null
+                    ? "A version-matched native workspace snapshot and its current viewport image are attached. Use the image for visible appearance and the structured object identities/geometry for exact targets and dimensions."
+                    : "A version-matched structured native workspace snapshot is attached, but no viewport image is available. Do not claim to see screen details that are not in the snapshot.")
                 : "No current version-matched native workspace snapshot is available. Do not claim to see or modify objects that are not present in the project summary.",
+            viewport_image_available = viewportDataUrl is not null,
             confirmed_brief = _brief.ToDictionary(item => item.Key, item => item.Value),
             user_message = question
         });
@@ -718,6 +759,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             HostOperationProfile(_hostId) + Environment.NewLine + Environment.NewLine +
             "LIVE WORKSPACE OPERATOR CONTRACT: Each user turn includes live_workspace when the active native host has published a version-matched snapshot; otherwise live_workspace is null. " +
             "Use its object IDs, types, dimensions/bounds, selection, active view and recent_changes as observations of what the user has drawn or edited manually. " +
+            "When viewport_image_available is true, inspect the attached native viewport image for visible appearance, arrangement, annotations and screen context; use structured objects for exact IDs and dimensions, and do not infer hidden or occluded geometry from pixels. " +
             "When the user asks to modify existing work, first identify the exact observed objects and relationships; never redraw over them or invent missing geometry. " +
             "If the snapshot is absent, stale, truncated, or does not contain the required geometry, say what cannot be observed and request a fresh inspection rather than pretending to see the workspace. " +
             "A live snapshot is read-only evidence, not permission to modify. Native writes still require a validated host operation and explicit approval where destructive or consequential." +
@@ -738,7 +780,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         foreach (var item in _history.Skip(Math.Max(0, _history.Count - 10)))
             messages.Add(new { role = item.Role, content = item.Content });
-        messages.Add(new { role = "user", content = userMessage });
+        object userContent = userMessage;
+        if (viewportDataUrl is not null)
+        {
+            // llama.cpp's OpenAI-compatible multimodal interface accepts a typed
+            // image_url part with a base64 data URI when the Q8 vision projector is loaded.
+            userContent = new object[]
+            {
+                new { type = "text", text = userMessage },
+                new { type = "image_url", image_url = new { url = viewportDataUrl } }
+            };
+        }
+        messages.Add(new { role = "user", content = userContent });
 
         int requestedRoomCount = 1;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
