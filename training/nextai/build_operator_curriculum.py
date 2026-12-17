@@ -298,13 +298,13 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         path = images_dir / f"{record_id}_{name}.png"
         image.save(path, format="PNG", optimize=True)
         paths.append(path.relative_to(root).as_posix())
-    if topic == "bungalow_gate":
+    if topic in {"bungalow_gate", "complete_bungalow"}:
         save("plan", draw_architecture(seed, kind="bungalow"))
     elif topic in {"custom_grid", "office_custom"}:
         save("grid", draw_architecture(seed, kind="grid"))
     elif topic == "room_overlap":
         save("overlap", draw_overlap(seed))
-    elif topic in {"multistorey", "roof_elevations", "apartment_program"}:
+    elif topic in {"multistorey", "roof_elevations", "apartment_program", "complete_multistorey"}:
         save("plans", draw_architecture(seed, kind="two_storey"))
         if topic != "apartment_program":
             save("elevations", draw_elevations(seed))
@@ -334,8 +334,256 @@ def _json_target(message: str, updates: dict[str, Any] | None = None, floor_plan
     }
 
 
+def _native_room(room_id: str, name: str, x: int, y: int, width: int, depth: int, kind: str = "room"):
+    return {
+        "id": room_id,
+        "name": name,
+        "rect": {"x_mm": x, "y_mm": y, "width_mm": width, "depth_mm": depth},
+        "grid_ref": None,
+        "dimension_status": "proposed",
+        "space_type": kind,
+    }
+
+
+def _native_opening(opening_id: str, kind: str, room_id: str, wall: str,
+                    offset: int, width: int, height: int, sill: int = 0):
+    return {
+        "id": opening_id, "kind": kind, "room_id": room_id, "wall": wall,
+        "offset_mm": offset, "width_mm": width, "height_mm": height,
+        "sill_height_mm": sill, "dimension_status": "proposed",
+    }
+
+
+def _roof(kind: str):
+    return {
+        "type": kind,
+        "pitch_degrees": 0 if kind == "flat" else 25,
+        "thickness_mm": 150,
+        "overhang_mm": 300,
+        "ridge_direction": "x",
+    }
+
+
+def _complete_bungalow_proposal(seed: int, index: int, host: str):
+    rooms = [
+        _native_room("living", "Living / Dining", 0, 0, 6000, 5000, "living"),
+        _native_room("kitchen", "Kitchen", 6000, 0, 6000, 5000, "kitchen"),
+        _native_room("bed2", "Bedroom 2", 0, 5000, 4000, 4000, "bedroom"),
+        _native_room("bed3", "Bedroom 3", 4000, 5000, 4000, 4000, "bedroom"),
+        _native_room("master", "Master Bedroom", 8000, 5000, 4000, 4000, "bedroom"),
+        _native_room("bath", "Shared Bathroom", 0, 9000, 2500, 3000, "bathroom"),
+        _native_room("ensuite", "En-suite Bathroom", 2500, 9000, 2000, 3000, "bathroom"),
+        _native_room("hall", "Hall / Circulation", 4500, 9000, 7500, 3000, "circulation"),
+    ]
+    openings = [
+        _native_opening("main-entry", "door", "living", "south", 1000, 900, 2100),
+        _native_opening("kitchen-door", "door", "kitchen", "north", 1000, 900, 2100),
+        _native_opening("master-door", "door", "master", "south", 1000, 900, 2100),
+        _native_opening("living-window", "window", "living", "west", 1200, 1500, 1200, 900),
+        _native_opening("kitchen-window", "window", "kitchen", "east", 1000, 1500, 1200, 900),
+        _native_opening("master-window", "window", "master", "north", 1000, 1500, 1200, 900),
+    ]
+    roof_type = ("gable", "hip", "flat")[index % 3]
+    room_program = [
+        {"id": r["id"], "name": r["name"], "space_type": r["space_type"]}
+        for r in rooms
+    ]
+    plan = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "envelope": {"width_mm": 12000, "depth_mm": 12000},
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "grid": None,
+        "rooms": rooms,
+        "openings": openings,
+        "roof": _roof(roof_type),
+    }
+    updates = {
+        "building_type": "residential",
+        "building_form": "bungalow",
+        "storeys": 1,
+        "space_program_mode": "custom",
+        "room_program": room_program,
+        "scale_mode": "scaled",
+        "plot_dimensions_mm": {"width_mm": 25000, "depth_mm": 30000},
+        "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 12000},
+        "floor_layout_mode": "room_by_room",
+        "level_vertical_dimensions": [{
+            "level_id": "ground", "level_name": "Ground Floor",
+            "floor_to_floor_height_mm": 3300, "clear_ceiling_height_mm": 3000,
+            "slab_thickness_mm": 200, "ceiling_service_zone_mm": 100,
+        }],
+        "door_count": 3,
+        "window_count": 3,
+        "roof_type": roof_type,
+        "floor_to_ceiling_openings": [],
+        "floor_to_ceiling_openings_confirmed": True,
+        "services_requested": ["architectural"],
+    }
+    # Keep the schematic target internally consistent: the opening schedule
+    # contains the exact requested three doors and three windows.
+    user = (
+        f"I confirm this is a bungalow on a 25 m by 30 m plot with a 12 m by 12 m "
+        f"building footprint. Create the complete three-bedroom plan with a master "
+        f"en-suite, shared bathroom, living/dining and kitchen. Use {roof_type} roof. "
+        f"Variation {index + 1}."
+    )
+    message = (
+        "The brief confirms a single-storey bungalow. I have kept the land boundary "
+        "separate from the 12 m by 12 m building footprint, placed eight named spaces "
+        "inside that footprint without overlap, scheduled three hosted doors and three "
+        "windows, and included the confirmed roof form. Room dimensions are proposed "
+        "until approved; this is a native-model proposal, not an execution receipt."
+    )
+    target = _json_target(message, updates, floor_plan=plan, building_spec=None)
+    return user, target, "cad_complete_bungalow_floor_plan"
+
+
+def _complete_multistorey_proposal(seed: int, index: int, host: str):
+    ground_rooms = [
+        _native_room("living-g", "Ground Living Room", 0, 0, 5000, 5000, "living"),
+        _native_room("kitchen-g", "Ground Kitchen", 5000, 0, 3500, 4000, "kitchen"),
+        _native_room("dining-g", "Ground Dining", 5000, 4000, 3500, 3000, "dining"),
+        _native_room("master-g", "Ground Master Bedroom", 8500, 0, 3500, 5000, "bedroom"),
+        _native_room("bed1-g", "Ground Bedroom 1", 0, 5000, 4000, 4000, "bedroom"),
+        _native_room("bath-g", "Ground Bathroom", 4000, 7000, 2500, 3000, "bathroom"),
+        _native_room("hall-g", "Ground Hall", 6500, 7000, 5500, 5000, "circulation"),
+    ]
+    upper_rooms = [
+        _native_room("master-1", "First Master Bedroom", 0, 0, 4500, 4000, "bedroom"),
+        _native_room("lounge-1", "First Family Lounge", 4500, 0, 5500, 4000, "living"),
+        _native_room("bed2-1", "First Bedroom 2", 0, 4000, 4000, 4000, "bedroom"),
+        _native_room("ensuite-1", "First En-suite Bathroom", 4000, 4000, 1800, 2500, "bathroom"),
+        _native_room("study-1", "First Study", 5800, 4000, 1700, 3000, "office"),
+        _native_room("bath-1", "First Shared Bathroom", 0, 8000, 4000, 2000, "bathroom"),
+        _native_room("hall-1", "First Floor Hall", 4000, 7000, 3500, 3000, "circulation"),
+    ]
+    ground_openings = [
+        _native_opening("ground-entry", "door", "living-g", "south", 1000, 900, 2100),
+        _native_opening("ground-bedroom-door", "door", "bed1-g", "east", 2200, 900, 2100),
+        _native_opening("ground-living-window", "window", "living-g", "west", 1200, 1500, 1200, 900),
+        _native_opening("ground-kitchen-window", "window", "kitchen-g", "south", 1000, 1500, 1200, 900),
+    ]
+    upper_openings = [
+        _native_opening("first-master-door", "door", "master-1", "south", 1000, 900, 2100),
+        _native_opening("first-bedroom-door", "door", "bed2-1", "north", 1000, 900, 2100),
+        _native_opening("first-master-window", "window", "master-1", "west", 1000, 1500, 1200, 900),
+        _native_opening("first-lounge-window", "window", "lounge-1", "east", 1000, 1500, 1200, 900),
+    ]
+    roof_type = ("hip", "gable", "flat")[index % 3]
+    ground_schedule = [{"id": r["id"], "name": r["name"], "space_type": r["space_type"]} for r in ground_rooms]
+    upper_schedule = [{"id": r["id"], "name": r["name"], "space_type": r["space_type"]} for r in upper_rooms]
+
+    def level_plan(width, depth, height, rooms, openings):
+        return {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "envelope": {"width_mm": width, "depth_mm": depth},
+            "wall_height_mm": height,
+            "wall_thickness_mm": 200,
+            "grid": None,
+            "rooms": rooms,
+            "openings": openings,
+        }
+
+    building = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": f"NextAI Two-Storey Residence {index + 1}",
+        "plot": {"width_mm": 18000, "depth_mm": 18000},
+        "levels": [
+            {
+                "level_id": "ground", "level_name": "Ground Floor",
+                "floor_to_floor_height_mm": 3600, "clear_ceiling_height_mm": 3000,
+                "slab_thickness_mm": 200, "ceiling_service_zone_mm": 400,
+                "floor_plate": {"x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 12000},
+                "floor_plan": level_plan(12000, 12000, 3000, ground_rooms, ground_openings),
+            },
+            {
+                "level_id": "first", "level_name": "First Floor — Setback",
+                "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2700,
+                "slab_thickness_mm": 200, "ceiling_service_zone_mm": 300,
+                "floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 10000, "depth_mm": 10000},
+                "floor_plan": level_plan(10000, 10000, 2700, upper_rooms, upper_openings),
+            },
+        ],
+        "staircases": [{
+            "type": "dog_leg", "source_level_id": "ground", "upper_level_id": "first",
+            "clear_width_mm": 900, "tread_depth_mm": 280, "landing_depth_mm": 900,
+            "stairwell_rect": {"x_mm": 7500, "y_mm": 5000, "width_mm": 2200, "depth_mm": 4200},
+        }],
+        "voids": [],
+        "roof": _roof(roof_type),
+    }
+    updates = {
+        "building_type": "residential",
+        "building_form": "duplex",
+        "storeys": 2,
+        "space_program_mode": "custom",
+        "room_program": ground_schedule,
+        "level_room_programs": [
+            {"level_id": "ground", "rooms": ground_schedule},
+            {"level_id": "first", "rooms": upper_schedule},
+        ],
+        "scale_mode": "scaled",
+        "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 18000},
+        "site_dimensions_mm": {"width_mm": 14000, "depth_mm": 14000},
+        "floor_layout_mode": "room_by_room",
+        "vertical_circulation": {
+            "stairs": True, "elevator": False, "stair_type": "dog_leg",
+            "stair_location": "East-side stair core", "stair_preference": "dog_leg",
+            "stair_width_mm": 900,
+        },
+        "floor_to_floor_height_mm": 3600,
+        "level_vertical_dimensions": [
+            {"level_id": "ground", "level_name": "Ground Floor",
+             "floor_to_floor_height_mm": 3600, "clear_ceiling_height_mm": 3000,
+             "slab_thickness_mm": 200, "ceiling_service_zone_mm": 400},
+            {"level_id": "first", "level_name": "First Floor",
+             "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2700,
+             "slab_thickness_mm": 200, "ceiling_service_zone_mm": 300},
+        ],
+        "level_floor_plates": [
+            {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 12000},
+            {"level_id": "first", "x_mm": 1000, "y_mm": 1000, "width_mm": 10000, "depth_mm": 10000},
+        ],
+        "upper_floor_strategy": "independent_layout",
+        "level_opening_counts": [
+            {"level_id": "ground", "door_count": 2, "window_count": 2},
+            {"level_id": "first", "door_count": 2, "window_count": 2},
+        ],
+        "door_count": 4,
+        "window_count": 4,
+        "roof_type": roof_type,
+        "upper_floor_voids": [],
+        "upper_floor_voids_confirmed": True,
+        "floor_to_ceiling_openings": [],
+        "floor_to_ceiling_openings_confirmed": True,
+        "services_requested": ["architectural"],
+    }
+    user = (
+        "Build a two-storey house. The ground-floor footprint is 12 m by 12 m. "
+        "The first floor is 10 m by 10 m and set back 1 m on both axes. "
+        "Use a separate room schedule for each floor, a dog-leg stair, and a "
+        f"{roof_type} roof. Do not copy the ground-floor layout upstairs. Variation {index + 1}."
+    )
+    message = (
+        "I have produced two distinct floor plans in one coordinated building proposal. "
+        "The first-floor plate is 1,000 mm inset in X and Y and has its own rooms and "
+        "hosted openings. The dog-leg stairwell fits the two storeys and its upper slab "
+        "opening is coordinated. The roof is assigned to the top of the full building. "
+        "All room boxes are within their own floor plate and have no positive-area overlaps. "
+        "Native operation still depends on the active host adapter's supported capabilities."
+    )
+    return user, _json_target(message, updates, floor_plan=None, building_spec=building), "cad_complete_multistorey_proposal"
+
 def _scenario(topic: str, index: int, host: str, seed: int):
-    if topic == "bungalow_gate":
+    if topic == "complete_bungalow":
+        user, target, domain = _complete_bungalow_proposal(seed, index, host)
+    elif topic == "complete_multistorey":
+        user, target, domain = _complete_multistorey_proposal(seed, index, host)
+    elif topic == "bungalow_gate":
         user = f"I have a 22 m by 30 m plot. I want two separate 2-bedroom apartments on the ground floor, each with its own kitchen and bathroom. Create the layout variant {index+1}."
         question = "Is the complete building a bungalow (ground floor only), or will it have upper floors? Two apartments on the ground floor do not by themselves imply another storey."
         answer = _json_target("I understand that you want two independent two-bedroom apartments on the ground floor. I need to establish the number of storeys before planning stairs, slabs, roofs and elevations.", {"required_clarification": question, "building_type": "residential", "residential_unit_count": 2})
@@ -423,7 +671,7 @@ def build(output_dir: Path, per_topic: int = 18, seed: int = 350017) -> dict[str
         "bungalow_gate", "site_boundary", "custom_grid", "room_overlap",
         "apartment_program", "door_window", "multistorey", "roof_elevations",
         "mep_intake", "mep_coordination", "host_interface", "recovery",
-        "office_custom",
+        "office_custom", "complete_bungalow", "complete_multistorey",
     ]
     # Keep exactly balanced, source-independent variants across train/validation/test.
     splits = {"train": [], "validation": [], "test": []}
