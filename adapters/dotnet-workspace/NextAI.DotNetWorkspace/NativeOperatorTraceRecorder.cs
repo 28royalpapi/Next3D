@@ -217,26 +217,24 @@ public static class NativeOperatorTraceRecorder
                 else
                 {
                     var properties = new List<Dictionary<string, string>>();
-                foreach (JsonProperty property in arguments.EnumerateObject())
-                    properties.Add(new Dictionary<string, string>
-                    {
-                        ["name"] = property.Name,
-                        ["type"] = JsonKindName(property.Value.ValueKind)
-                    });
+                    foreach (JsonProperty property in arguments.EnumerateObject())
+                        properties.Add(new Dictionary<string, string>
+                        {
+                            ["name"] = property.Name,
+                            ["type"] = JsonKindName(property.Value.ValueKind)
+                        });
 
-                var schema = new Dictionary<string, object?>
-                {
-                    ["tool_name"] = toolName,
-                    ["schema_version"] = "nextai-native-operator-plan/1.0",
-                    ["application"] = host,
-                    ["application_version"] = expectedHostVersion,
-                    ["schema_source"] = host is "autocad" or "revit" ? "installed_native_adapter" : "live_host",
-                    ["validation_source"] = host is "autocad" or "revit"
-                        ? "Installed NextAI typed native action contract; exact host-specific operation and argument shape passed validation before the native transaction."
-                        : "Exact operation was selected from the live native workspace catalogue and validated by the running host adapter before execution.",
-                    ["additional_properties_allowed"] = false,
-                    ["properties"] = properties
-                };
+                    var schema = new Dictionary<string, object?>
+                    {
+                        ["tool_name"] = toolName,
+                        ["schema_version"] = "nextai-native-operator-plan/1.0",
+                        ["application"] = host,
+                        ["application_version"] = expectedHostVersion,
+                        ["schema_source"] = "installed_native_adapter",
+                        ["validation_source"] = "Installed NextAI typed native action contract; exact host-specific operation and argument shape passed validation before the native transaction.",
+                        ["additional_properties_allowed"] = false,
+                        ["properties"] = properties
+                    };
                     string schemaJson = JsonSerializer.Serialize(schema);
                     toolSchemas.Add(new Dictionary<string, object?>(schema)
                     {
