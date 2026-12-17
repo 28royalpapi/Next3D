@@ -1,5 +1,6 @@
 name: NextAI Kaggle live status and quota audit
-# Read-only refresh: report live worker state, quota, and whether the 6k-to-12k continuation has produced a verified checkpoint.
+# Read-only final handoff refresh: verify the 6k-to-12k continuation before selecting the next training base.
+# This audit never submits, restarts, cancels, or edits the remote Kaggle kernel.
 
 on:
   push:
