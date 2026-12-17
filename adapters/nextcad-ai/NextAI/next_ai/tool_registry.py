@@ -66,7 +66,7 @@ TOOLS = [
     },
     {
         "name": "queue_architectural_floor_plan",
-        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Preserve the user's named spaces and millimetre rectangles; support 1 to 500 spaces on this level. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. Native Arch door/window presets are implemented by the FreeCAD floor-plan builder using wall hosts. Include the opening schedule when supplied; the workbench validates each host and native solid. End-to-end hosted-opening save/reopen acceptance is still pending.",
+        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Use for a confirmed bungalow or a separately approved single level. Accepts plot/building envelope dimensions, labelled X/Y grid axes, grid-referenced named room boxes, room areas and adjacency, and a per-floor hosted door/window schedule. The native floor-plan contract rejects rooms outside the envelope and overlapping rooms, computes each room area in m², and derives one exterior wall loop plus deduplicated internal partitions; it must not create a second external wall just inside the perimeter. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. An optional roof object creates a native flat/gable/hip/shed/mansard solid and attaches it to this bungalow's BuildingPart. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. Hosted-opening save/reopen acceptance and elevation-sheet generation remain separate release gates.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -88,6 +88,47 @@ TOOLS = [
                         },
                         "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
                         "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
+                        "grid": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["x_axes", "y_axes"],
+                            "properties": {
+                                "x_axes": {
+                                    "type": "array", "minItems": 2,
+                                    "items": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["id", "coordinate_mm"],
+                                        "properties": {
+                                            "id": {"type": "string", "minLength": 1, "maxLength": 40},
+                                            "coordinate_mm": {"type": "number", "minimum": 0, "maximum": 100000}
+                                        }
+                                    }
+                                },
+                                "y_axes": {
+                                    "type": "array", "minItems": 2,
+                                    "items": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["id", "coordinate_mm"],
+                                        "properties": {
+                                            "id": {"type": "string", "minLength": 1, "maxLength": 40},
+                                            "coordinate_mm": {"type": "number", "minimum": 0, "maximum": 100000}
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "design_status": {"enum": ["proposed", "confirmed"]},
+
+                        "roof": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["type"],
+                            "properties": {
+                                "type": {"enum": ["flat", "gable", "hip", "shed", "mansard"]},
+                                "pitch_degrees": {"type": "number", "minimum": 0, "maximum": 60},
+                                "thickness_mm": {"type": "number", "minimum": 50, "maximum": 500, "default": 150},
+                                "overhang_mm": {"type": "number", "minimum": 0, "maximum": 1500, "default": 300},
+                                "ridge_direction": {"enum": ["x", "y"], "default": "x"}
+                            }
+                        },
                         "openings": {
                             "type": "array", "maxItems": 120,
                             "items": {
@@ -115,6 +156,22 @@ TOOLS = [
                                     "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "name": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "space_type": {"type": "string", "maxLength": 40},
+                                    "target_area_m2": {"type": "number", "minimum": 0.01},
+                                    "min_area_m2": {"type": "number", "minimum": 0.01},
+                                    "max_area_m2": {"type": "number", "minimum": 0.01},
+                                    "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                                    "is_entry": {"type": "boolean"},
+                                    "dimension_status": {"enum": ["proposed", "confirmed"]},
+                                    "grid_ref": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["x_start", "x_end", "y_start", "y_end"],
+                                        "properties": {
+                                            "x_start": {"type": "string", "minLength": 1},
+                                            "x_end": {"type": "string", "minLength": 1},
+                                            "y_start": {"type": "string", "minLength": 1},
+                                            "y_end": {"type": "string", "minLength": 1}
+                                        }
+                                    },
                                     "rect": {
                                         "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
                                         "properties": {
@@ -194,7 +251,36 @@ TOOLS = [
                                             },
                                             "wall_height_mm": {"type": "number", "minimum": 2000, "maximum": 10000},
                                             "wall_thickness_mm": {"type": "number", "minimum": 50, "maximum": 1000},
-                                            "openings": {
+                                            "grid": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["x_axes", "y_axes"],
+                            "properties": {
+                                "x_axes": {
+                                    "type": "array", "minItems": 2,
+                                    "items": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["id", "coordinate_mm"],
+                                        "properties": {
+                                            "id": {"type": "string", "minLength": 1, "maxLength": 40},
+                                            "coordinate_mm": {"type": "number", "minimum": 0, "maximum": 100000}
+                                        }
+                                    }
+                                },
+                                "y_axes": {
+                                    "type": "array", "minItems": 2,
+                                    "items": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["id", "coordinate_mm"],
+                                        "properties": {
+                                            "id": {"type": "string", "minLength": 1, "maxLength": 40},
+                                            "coordinate_mm": {"type": "number", "minimum": 0, "maximum": 100000}
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "design_status": {"enum": ["proposed", "confirmed"]},
+                        "openings": {
                                                 "type": "array", "maxItems": 120,
                                                 "items": {
                                                     "type": "object", "additionalProperties": False,
@@ -220,6 +306,22 @@ TOOLS = [
                                                         "id": {"type": "string", "minLength": 1},
                                                         "name": {"type": "string", "minLength": 1, "maxLength": 80},
                                                         "space_type": {"type": "string"},
+                                    "target_area_m2": {"type": "number", "minimum": 0.01},
+                                    "min_area_m2": {"type": "number", "minimum": 0.01},
+                                    "max_area_m2": {"type": "number", "minimum": 0.01},
+                                    "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                                    "is_entry": {"type": "boolean"},
+                                    "dimension_status": {"enum": ["proposed", "confirmed"]},
+                                    "grid_ref": {
+                                        "type": "object", "additionalProperties": False,
+                                        "required": ["x_start", "x_end", "y_start", "y_end"],
+                                        "properties": {
+                                            "x_start": {"type": "string", "minLength": 1},
+                                            "x_end": {"type": "string", "minLength": 1},
+                                            "y_start": {"type": "string", "minLength": 1},
+                                            "y_end": {"type": "string", "minLength": 1}
+                                        }
+                                    },
                                                         "rect": {
                                                             "type": "object", "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
                                                             "properties": {
@@ -1185,25 +1287,50 @@ def rank_tools(query: str, limit: int = 12) -> list[dict]:
 
 
 def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
-    """Return only the most relevant reviewed tool schemas for this local turn.
+    """Select semantic building operations before generic geometry primitives.
 
-    Read-only inspect/discovery are always retained. A task-specific schedule
-    request reserves a schema slot for the native Spreadsheet tool even when
-    the user expresses the requirement indirectly.
+    Building briefs must use the reviewed architectural contracts. Primitive
+    wall/box tools remain available for explicit low-level CAD requests, not as
+    a substitute for a coordinated room schedule or building model.
     """
     limit = max(3, min(int(limit), len(TOOLS)))
     ranked = rank_tools(query, limit=len(TOOLS))
     required = ["inspect_document", "discover_capabilities"]
     terms = _terms(query)
-    if terms.intersection({"bedroom", "bed", "wardrobe", "furniture"}):
-        required.extend(["create_arch_wall", "create_part_box"])
+
+    building_terms = {
+        "building", "architecture", "architectural", "house", "home", "bungalow",
+        "duplex", "apartment", "mansion", "office", "floor", "floorplan", "plan",
+        "bedroom", "room", "rooms", "plot", "site", "setback", "storey", "storeys",
+        "stairs", "staircase", "roof", "elevation", "door", "doors", "window",
+        "windows", "grid", "space", "spaces",
+    }
+    strong_building_terms = {
+        "building", "architecture", "architectural", "house", "home", "bungalow",
+        "duplex", "apartment", "mansion", "office", "floorplan", "storey", "storeys",
+        "plot", "setback", "elevation", "staircase",
+    }
+    is_building_brief = bool(terms.intersection(strong_building_terms)) or (
+        len(terms.intersection(building_terms)) >= 2
+    )
+
+    blocked = set()
+    if is_building_brief:
+        required.extend(["queue_architectural_floor_plan", "queue_multistorey_building"])
+        # Do not let a building-design brief degrade into disconnected primitive
+        # walls/boxes. The semantic building tools own the room/wall schedule.
+        blocked.update({
+            "create_arch_wall", "create_part_box", "create_draft_rectangle",
+            "create_draft_wire",
+        })
+
     if terms.intersection({"schedule", "schedules", "table", "tables", "bom", "bill", "quantities", "quantity", "component"}):
         required.append("create_model_schedule")
 
-    selected_names = list(required)
+    selected_names = list(dict.fromkeys(required))
     for item in ranked:
         name = item["name"]
-        if name not in selected_names and len(selected_names) < limit:
+        if name not in blocked and name not in selected_names and len(selected_names) < limit:
             selected_names.append(name)
 
     selected = [tool for tool in TOOLS if tool["name"] in selected_names]
