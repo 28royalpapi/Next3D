@@ -516,8 +516,10 @@ public static class FloorPlanBuilder
                         {
                             for (int tread = 1; tread <= treads; tread++)
                             {
-                                P(tread * treadDepth, across, out double x1, out double y1);
-                                P(tread * treadDepth, across + clearWidth, out double x2, out double y2);
+                                // The return flight of a dog-leg/half-turn stair runs opposite the first.
+                                double station = down ? run - tread * treadDepth : tread * treadDepth;
+                                P(station, across, out double x1, out double y1);
+                                P(station, across + clearWidth, out double x2, out double y2);
                                 AddLine(x1, y1, x2, y2);
                             }
                             P(0, across, out double x1a, out double y1a);
