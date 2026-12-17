@@ -18,9 +18,9 @@ internal static class RevitWorkspaceObserver
     private static DateTime _lastPublishUtc = DateTime.MinValue;
     private static bool _publishing;
 
-    internal static async Task PublishAsync(UIApplication uiapp, string applicationVersion)
+    internal static async Task PublishAsync(UIApplication uiapp, string applicationVersion, bool force = false)
     {
-        if (_publishing || (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 1200) return;
+        if (_publishing || (!force && (DateTime.UtcNow - _lastPublishUtc).TotalMilliseconds < 1200)) return;
         UIDocument? uidoc = uiapp.ActiveUIDocument;
         Document? doc = uidoc?.Document;
         if (doc is null) return;
@@ -94,6 +94,37 @@ internal static class RevitWorkspaceObserver
             .Take(200)
             .Select(id => new { id = doc.GetElement(id)?.UniqueId ?? id.ToString() })
             .ToArray();
+        var nativeCatalogue = new
+        {
+            levels = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>()
+                .OrderBy(level => level.Elevation).Take(200)
+                .Select(level => new
+                {
+                    unique_id = level.UniqueId,
+                    name = level.Name,
+                    elevation_internal_feet = level.Elevation
+                }).ToArray(),
+            wall_types = new FilteredElementCollector(doc).OfClass(typeof(WallType)).Cast<WallType>()
+                .Where(type => type.Kind == WallKind.Basic).Take(200)
+                .Select(type => new
+                {
+                    unique_id = type.UniqueId,
+                    name = type.Name,
+                    width_internal_feet = type.Width,
+                    kind = type.Kind.ToString()
+                }).ToArray(),
+            family_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
+                .Where(symbol => symbol.Category != null).Take(400)
+                .Select(symbol => new
+                {
+                    unique_id = symbol.UniqueId,
+                    name = symbol.Name,
+                    family_name = symbol.FamilyName,
+                    category = symbol.Category!.Name,
+                    placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
+                    is_active = symbol.IsActive
+                }).ToArray()
+        };
         return new
         {
             application_name = "Autodesk Revit",
@@ -118,6 +149,7 @@ internal static class RevitWorkspaceObserver
             selection,
             active_command = "",
             objects,
+            native_catalogue = nativeCatalogue,
             object_count = reportedCount,
             objects_truncated = reportedCount > objects.Count,
             workspace_summary = new { source = "Revit native DB/API observer" }

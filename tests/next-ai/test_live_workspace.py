@@ -12,7 +12,7 @@ from broker import BrokerState
 from nextai_host_core import HostContractError
 
 
-def snapshot(objects=None, *, selection=None, view=None, document_id="doc-1", version="2025.1"):
+def snapshot(objects=None, *, selection=None, view=None, document_id="doc-1", version="2025.1", native_catalogue=None):
     return {
         "application_name": "Test CAD",
         "application_version": version,
@@ -23,6 +23,7 @@ def snapshot(objects=None, *, selection=None, view=None, document_id="doc-1", ve
         "selection": selection or [],
         "active_command": "",
         "objects": objects or [],
+        "native_catalogue": native_catalogue or {},
         "object_count": len(objects or []),
     }
 
@@ -119,6 +120,19 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         self.assertEqual(context["objects"][0]["id"], "Body")
         self.assertEqual(context["selection"][0]["id"], "Body")
         self.assertTrue(context["recent_changes"])
+
+    def test_native_host_catalogue_survives_normalisation_and_is_available_to_the_operator(self):
+        catalogue = {
+            "levels": [{"unique_id": "level-1", "name": "Level 1"}],
+            "wall_types": [{"unique_id": "wall-type-1", "name": "Generic - 200mm"}],
+            "family_symbols": [{"unique_id": "door-type-1", "name": "Single-Flush", "category": "Doors"}],
+        }
+        journal = LiveWorkspaceJournal()
+        journal.publish("revit", snapshot(native_catalogue=catalogue))
+        context = journal.operator_context("revit")
+        self.assertEqual(context["native_catalogue"]["levels"][0]["unique_id"], "level-1")
+        self.assertEqual(context["native_catalogue"]["wall_types"][0]["unique_id"], "wall-type-1")
+        self.assertEqual(context["native_catalogue"]["family_symbols"][0]["category"], "Doors")
 
     def test_rejects_non_finite_geometry_values(self):
         journal = LiveWorkspaceJournal()

@@ -54,6 +54,15 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("revision_hash", executor)
         self.assertIn("autocad.erase_entity", executor)
 
+    def test_revit_publishes_native_levels_wall_types_and_loaded_family_symbols(self):
+        observer = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        journal = (ROOT / "adapters/universal-host/live_workspace.py").read_text(encoding="utf-8")
+        self.assertIn("nativeCatalogue", observer)
+        self.assertIn("family_symbols", observer)
+        self.assertIn("WallKind.Basic", observer)
+        self.assertIn('"native_catalogue": _clean(snapshot.get("native_catalogue") or {})', journal)
+        self.assertIn('"native_catalogue": snapshot["native_catalogue"]', journal)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

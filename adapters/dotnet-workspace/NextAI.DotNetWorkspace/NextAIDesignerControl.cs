@@ -1313,7 +1313,7 @@ Allowed typed actions only:
 - revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
 - revit.delete_element: {""unique_id"":""observed-UniqueId""}
 - revit.place_door: {""family_symbol_unique_id"":""observed-door-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
-- revit.place_window: {""family_symbol_unique_id"":""observed-window-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
+- revit.place_window: {""family_symbol_unique_id"":""observed-window-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number,""sill_height_mm"":number}
 Doors and windows must use an actual loaded matching FamilySymbol and an observed native Wall host. Do not substitute generic geometry for missing families; ask the user to load a compatible family if none is available. Never infer unobserved levels, symbols or host walls. Deletion is destructive and must be shown separately in the approval summary. No arbitrary Revit API source code or macros.",
             _ => @"
 The shared AutoCAD/Revit operator panel does not expose a generic write API for this host. Continue using the host's own typed tools and do not invent operations."
@@ -1493,6 +1493,7 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
         {
             NeedString(args, "family_symbol_unique_id"); NeedString(args, "host_wall_unique_id");
             NeedNumber(args, "offset_mm", 0, 1_000_000);
+            if (tool == "revit.place_window") NeedNumber(args, "sill_height_mm", 0, 20_000);
             NeedObservedObjectCategory(workspace, args.GetProperty("host_wall_unique_id").GetString()!, "wall");
             ValidateRevitFamilyReference(workspace, args.GetProperty("family_symbol_unique_id").GetString()!, tool.EndsWith("door", StringComparison.Ordinal));
         }

@@ -171,13 +171,14 @@ internal sealed class NextAIPaneProvider : IDockablePaneProvider
     }
 }
 
-internal enum RequestKind { None, InspectProject, CreateSampleWall, CreateFloorPlan }
+internal enum RequestKind { None, InspectProject, CreateSampleWall, CreateFloorPlan, ExecuteOperatorPlan }
 
 internal sealed class NextAIEventHandler : IExternalEventHandler
 {
     private readonly object _gate = new();
     private RequestKind _request;
     private string? _pendingFloorPlanJson;
+    private string? _pendingOperatorPlanJson;
     private JsonDocument? _pendingEnvelope;
     private string? _processingPath;
 
@@ -207,12 +208,23 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         }
     }
 
+    internal void QueueOperatorPlan(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) throw new ArgumentException("The approved native operator plan is empty.", nameof(json));
+        lock (_gate)
+        {
+            _pendingOperatorPlanJson = json;
+            _request = RequestKind.ExecuteOperatorPlan;
+        }
+    }
+
     public string GetName() => "NextAI native Revit operation dispatcher";
 
     public void Execute(UIApplication uiapp)
     {
         RequestKind request;
         string? floorPlanJson;
+        string? operatorPlanJson;
         JsonDocument? handoffEnvelope;
         string? processingPath;
         lock (_gate)
@@ -221,6 +233,8 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             _request = RequestKind.None;
             floorPlanJson = _pendingFloorPlanJson;
             _pendingFloorPlanJson = null;
+            operatorPlanJson = _pendingOperatorPlanJson;
+            _pendingOperatorPlanJson = null;
             handoffEnvelope = _pendingEnvelope;
             _pendingEnvelope = null;
             processingPath = _processingPath;
@@ -238,6 +252,31 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                 NextAIApplication.HandoffFinished();
             }
             TaskDialog.Show("NextAI", "Open a Revit project first.");
+            return;
+        }
+
+
+        if (request == RequestKind.ExecuteOperatorPlan)
+        {
+            if (string.IsNullOrWhiteSpace(operatorPlanJson))
+            {
+                NextAIPage.CompleteNativeOperation("The approved Revit operator plan was unavailable. No changes were made.");
+                return;
+            }
+            try
+            {
+                var receipt = RevitNativeOperatorExecutor.Execute(uiapp, operatorPlanJson, _hostVersion);
+                NextAIPage.CompleteNativeOperation(
+                    "Revit native operator transaction committed. Review the active model and save the RVT to persist the changes.",
+                    JsonSerializer.Serialize(receipt));
+            }
+            catch (Exception ex)
+            {
+                NextAIPage.CompleteNativeOperation(
+                    "Revit did not execute the approved operator plan. Its transaction was rolled back or no transaction was started.",
+                    ex.Message);
+                TaskDialog.Show("NextAI native operator", ex.Message);
+            }
             return;
         }
 
@@ -361,6 +400,8 @@ internal sealed class NextAIPage : UserControl
     private static NextAIDesignerControl? _designer;
 
     internal static void ReportProgress(string message) => _designer?.ReportProgress(message);
+    internal static void CompleteNativeOperation(string message, string? receipt = null) =>
+        _designer?.CompleteNativeOperation(message, receipt);
 
     internal NextAIPage(NextAIEventHandler handler, ExternalEvent externalEvent, string applicationVersion)
     {
@@ -381,6 +422,20 @@ internal sealed class NextAIPage : UserControl
             {
                 designer.ReportProgress("Could not queue the Revit operation. No model changes were made.");
                 TaskDialog.Show("NextAI", "Could not queue the approved Revit floor plan: " + ex.Message);
+            }
+        };
+        designer.OperatorPlanApproved += (_, args) =>
+        {
+            try
+            {
+                designer.ReportProgress("Approved. Dispatching typed native actions through Revit ExternalEvent…");
+                handler.QueueOperatorPlan(args.PlanJson);
+                externalEvent.Raise();
+            }
+            catch (Exception ex)
+            {
+                designer.CompleteNativeOperation("Could not queue the approved Revit operator plan. No model changes were made.", ex.Message);
+                TaskDialog.Show("NextAI", "Could not queue the approved Revit operator plan: " + ex.Message);
             }
         };
         Content = designer;
