@@ -81,6 +81,63 @@ class IndexedJSONL:
             pass
 
 
+def inspect_initial_adapter(
+    adapter_dir: Path,
+    expected_base_model: str,
+    expected_lora_rank: int,
+) -> dict[str, Any]:
+    """Verify an earlier trained LoRA adapter for a fresh-optimizer warm start."""
+    adapter_dir = Path(adapter_dir).resolve()
+    config_path = adapter_dir / "adapter_config.json"
+    state_path = adapter_dir / "trainer_state.json"
+    if not adapter_dir.is_dir() or not config_path.is_file() or not state_path.is_file():
+        raise FileNotFoundError(
+            "Initial adapter must be a Trainer checkpoint directory containing "
+            "adapter_config.json and trainer_state.json."
+        )
+    weights_path = next(
+        (candidate for candidate in (
+            adapter_dir / "adapter_model.safetensors",
+            adapter_dir / "adapter_model.bin",
+        ) if candidate.is_file()),
+        None,
+    )
+    if weights_path is None or weights_path.stat().st_size <= 0:
+        raise FileNotFoundError("Initial adapter checkpoint weights are missing or empty.")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    trainer_state = json.loads(state_path.read_text(encoding="utf-8"))
+    base_model = str(config.get("base_model_name_or_path") or "").strip()
+    if not base_model or base_model != expected_base_model:
+        raise ValueError(
+            "Initial adapter base model mismatch: "
+            f"expected {expected_base_model!r}, found {base_model!r}."
+        )
+    adapter_rank = config.get("r")
+    if not isinstance(adapter_rank, int) or adapter_rank != expected_lora_rank:
+        raise ValueError(
+            "Initial adapter LoRA rank mismatch: "
+            f"expected {expected_lora_rank}, found {adapter_rank!r}."
+        )
+    parent_step = int(trainer_state.get("global_step", 0))
+    if parent_step < 1:
+        raise ValueError("Initial adapter trainer_state.json has no positive global_step.")
+    digest = hashlib.sha256()
+    with weights_path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return {
+        "adapter_dir": str(adapter_dir),
+        "adapter_weights_file": weights_path.name,
+        "adapter_weights_bytes": weights_path.stat().st_size,
+        "adapter_weights_sha256": digest.hexdigest(),
+        "parent_base_model": base_model,
+        "parent_optimizer_steps": parent_step,
+        "lora_rank": adapter_rank,
+        "warm_start_mode": "existing_lora_adapter_with_fresh_optimizer",
+        "optimizer_state_reused": False,
+    }
+
+
 def validate_training_splits(
     train_rows: Iterable[dict[str, Any]],
     validation_rows: Iterable[dict[str, Any]],
@@ -614,6 +671,7 @@ def main() -> int:
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--base-model", default="Qwen/Qwen3.5-0.8B")
+    parser.add_argument("--initial-adapter", type=Path, help="Warm-start from an existing LoRA Trainer checkpoint while creating a fresh optimizer.")
     parser.add_argument("--max-steps", type=int, default=-1,
                         help="Set -1 to train for complete epochs; a positive value runs a bounded smoke/debug pass.")
     parser.add_argument("--num-train-epochs", type=float, default=1.0)
@@ -643,6 +701,17 @@ def main() -> int:
         parser.error("max-steps must be -1 or positive, and epochs must be positive")
     if args.batch_size < 1 or args.gradient_accumulation < 1:
         parser.error("batch size and gradient accumulation must be positive")
+
+    if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
+        parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+    initial_adapter_info = None
+    if args.initial_adapter is not None:
+        try:
+            initial_adapter_info = inspect_initial_adapter(
+                args.initial_adapter, args.base_model, args.lora_rank
+            )
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(f"Initial adapter validation failed: {exc}")
 
     train_rows = IndexedJSONL(args.data_dir / "train.jsonl")
     validation_rows = IndexedJSONL(args.data_dir / "validation.jsonl")
@@ -737,27 +806,40 @@ def main() -> int:
             return dataset
 
 
+    # Unsloth recognizes a PEFT adapter directory and restores its exact base
+    # model plus trainable adapter weights. This warm-start path deliberately
+    # does not restore the old Trainer optimizer/scheduler state.
+    model_source = (
+        str(args.initial_adapter.resolve())
+        if args.initial_adapter is not None else args.base_model
+    )
     model, tokenizer = FastVisionModel.from_pretrained(
-        model_name=args.base_model,
+        model_name=model_source,
         max_seq_length=args.max_seq_length,
         load_in_4bit=False,
         use_gradient_checkpointing="unsloth",
     )
-    model = FastVisionModel.get_peft_model(
-        model,
-        # CAD is visual as well as parametric. Adapt the vision pathway with
-        # LoRA too, while preserving the frozen base weights and compact export.
-        finetune_vision_layers=True,
-        finetune_language_layers=True,
-        finetune_attention_modules=True,
-        finetune_mlp_modules=True,
-        r=args.lora_rank,
-        lora_alpha=args.lora_rank,
-        lora_dropout=0,
-        bias="none",
-        random_state=args.seed,
-        use_rslora=False,
-    )
+    if args.initial_adapter is None:
+        model = FastVisionModel.get_peft_model(
+            model,
+            # CAD is visual as well as parametric. Adapt the vision pathway with
+            # LoRA too, while preserving the frozen base weights and compact export.
+            finetune_vision_layers=True,
+            finetune_language_layers=True,
+            finetune_attention_modules=True,
+            finetune_mlp_modules=True,
+            r=args.lora_rank,
+            lora_alpha=args.lora_rank,
+            lora_dropout=0,
+            bias="none",
+            random_state=args.seed,
+            use_rslora=False,
+        )
+    elif not getattr(model, "peft_config", None):
+        raise RuntimeError(
+            "Unsloth did not attach the verified initial adapter. "
+            "Refusing to create a new adapter on untouched base weights."
+        )
     FastVisionModel.for_training(model)
 
     output = args.output_dir.resolve()
@@ -778,6 +860,8 @@ def main() -> int:
             starting_global_step = int(state_data.get("global_step", 0))
     run_config = {
         "base_model": args.base_model,
+        "model_source": model_source,
+        "warm_start": initial_adapter_info,
         "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
         "global_step_at_start": starting_global_step,
@@ -905,6 +989,7 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
+        "warm_start": initial_adapter_info,
         "global_step": int(trainer.state.global_step),
         "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",
