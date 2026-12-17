@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -87,6 +88,284 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def merge_native_operator_trace_corpus(
+    base_dir: Path,
+    trace_dir: Path,
+    output_dir: Path,
+) -> dict[str, Any]:
+    """Join a separately exported native-trace Kaggle dataset to the audited base corpus.
+
+    The native trace dataset remains a separate, user-reviewed private upload.
+    This function verifies its inventory, train rows, record-linked evidence
+    receipts and artifact hashes before making an enriched working corpus.
+    Validation/test rows are preserved from the audited base corpus only.
+    """
+    from operator_training_gate import EXPECTED_HOST_VERSIONS, TARGET_HOST_WEIGHTS
+
+    base_dir = base_dir.resolve()
+    trace_dir = trace_dir.resolve()
+    output_dir = output_dir.resolve()
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise FileExistsError(f"Native-trace merge output directory must be empty: {output_dir}")
+    for required in ("manifest.json", "corpus_audit.json", "train.jsonl", "validation.jsonl", "test.jsonl"):
+        if not (base_dir / required).is_file():
+            raise FileNotFoundError(f"Audited base corpus is missing {required}: {base_dir}")
+    for required in ("manifest.json", "operator_evidence_manifest.json", "train.jsonl"):
+        if not (trace_dir / required).is_file():
+            raise FileNotFoundError(f"Native trace dataset is missing {required}: {trace_dir}")
+
+    base_manifest = json.loads((base_dir / "manifest.json").read_text(encoding="utf-8"))
+    base_audit = json.loads((base_dir / "corpus_audit.json").read_text(encoding="utf-8"))
+    trace_manifest_path = trace_dir / "manifest.json"
+    trace_manifest = json.loads(trace_manifest_path.read_text(encoding="utf-8"))
+    evidence_path = trace_dir / "operator_evidence_manifest.json"
+    evidence_manifest = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+    if base_audit.get("status") != "PASS":
+        raise ValueError("The original engineering corpus audit must pass before native traces are merged.")
+    if trace_manifest.get("status") != "PASS" or trace_manifest.get("evidence_level") != "L2_native_execution_trace":
+        raise ValueError("The separate native trace dataset must carry a PASS L2 native-execution manifest.")
+    if trace_manifest.get("source_type") != "native_host_capture" or trace_manifest.get("synthetic") is not False:
+        raise ValueError("Only genuine non-synthetic native host captures can be merged.")
+    if evidence_manifest.get("schema_version") != "nextai-operator-evidence-bundle.v1":
+        raise ValueError("Unsupported native operator evidence manifest schema.")
+
+    trace_weights = evidence_manifest.get("host_training_weights")
+    if not isinstance(trace_weights, Mapping) or any(
+        abs(float(trace_weights.get(host, 0.0)) - float(TARGET_HOST_WEIGHTS[host])) > 1e-8
+        for host in EXPECTED_HOST_VERSIONS
+    ):
+        raise ValueError("Native trace dataset weights do not match the committed 45/40/7.5/7.5 profile.")
+
+    trace_versions = evidence_manifest.get("host_versions")
+    if not isinstance(trace_versions, Mapping):
+        raise ValueError("Native evidence manifest has no host_versions object.")
+    for host, expected_version in EXPECTED_HOST_VERSIONS.items():
+        value = trace_versions.get(host)
+        actual = value.get("version") if isinstance(value, Mapping) else value
+        if str(actual or "").strip() != expected_version:
+            raise ValueError(f"Native trace version mismatch for {host}: expected {expected_version}.")
+
+    # Verify the exported dataset inventory before trusting a single record.
+    inventory = trace_manifest.get("files")
+    if not isinstance(inventory, list) or not inventory:
+        raise ValueError("Native trace dataset must include a file inventory.")
+    inventory_by_path: dict[str, Mapping[str, Any]] = {}
+    for item in inventory:
+        if not isinstance(item, Mapping):
+            raise ValueError("Native trace manifest contains a malformed file inventory entry.")
+        relative = str(item.get("path") or "").strip()
+        relative_path = Path(relative)
+        if not relative or relative_path.is_absolute() or ".." in relative_path.parts:
+            raise ValueError(f"Unsafe native trace inventory path: {relative!r}")
+        artifact = (trace_dir / relative_path).resolve()
+        if not artifact.is_relative_to(trace_dir) or not artifact.is_file():
+            raise FileNotFoundError(f"Native trace inventory file is missing or escapes its dataset: {relative}")
+        if int(item.get("bytes", -1)) != artifact.stat().st_size:
+            raise ValueError(f"Native trace inventory size mismatch: {relative}")
+        digest = str(item.get("sha256") or "").lower()
+        if not digest or sha256(artifact) != digest:
+            raise ValueError(f"Native trace inventory SHA-256 mismatch: {relative}")
+        if relative in inventory_by_path:
+            raise ValueError(f"Duplicate native trace inventory path: {relative}")
+        inventory_by_path[relative] = item
+    for required in ("train.jsonl", "operator_evidence_manifest.json"):
+        if required not in inventory_by_path:
+            raise ValueError(f"Native trace inventory does not cover {required}.")
+
+    evidence_fields = (
+        "workspace_observations_by_host",
+        "tool_use_episodes_by_host",
+        "native_execution_traces_by_host",
+        "save_reopen_receipts_by_host",
+    )
+    for field in evidence_fields:
+        per_host = evidence_manifest.get(field)
+        if not isinstance(per_host, Mapping):
+            raise ValueError(f"Native evidence field {field} must be a host-to-receipts object.")
+        for host in EXPECTED_HOST_VERSIONS:
+            if not isinstance(per_host.get(host), list):
+                raise ValueError(f"Native evidence field {field}.{host} must be a receipt list.")
+
+    rows = read_rows(trace_dir / "train.jsonl")
+    if not rows:
+        raise ValueError("Native trace dataset contains no training rows.")
+    trace_rows_by_id: dict[str, dict[str, Any]] = {}
+    normalized_trace_rows: list[dict[str, Any]] = []
+    for source_row in rows:
+        row = normalize_images(source_row, trace_dir)
+        record_id = str(row.get("record_id") or "").strip()
+        host = str(row.get("application") or "").strip().lower()
+        evidence = row.get("operator_training_evidence")
+        if not record_id or record_id in trace_rows_by_id:
+            raise ValueError(f"Native trace dataset has a missing or duplicate record ID: {record_id!r}")
+        if host not in EXPECTED_HOST_VERSIONS:
+            raise ValueError(f"Native trace row {record_id} has an unsupported application: {host!r}")
+        if row.get("split") != "train" or row.get("application_version") != EXPECTED_HOST_VERSIONS[host]:
+            raise ValueError(f"Native trace row {record_id} has an invalid split or application version.")
+        if row.get("source_type") != "native_host_capture" or row.get("synthetic") is not False:
+            raise ValueError(f"Native trace row {record_id} is not genuine host-captured evidence.")
+        if not isinstance(evidence, Mapping) or evidence.get("host_id") != host:
+            raise ValueError(f"Native trace row {record_id} is missing host-matched operator evidence.")
+        for flag in ("workspace_observation", "tool_use_episode", "native_execution_trace"):
+            if evidence.get(flag) is not True:
+                raise ValueError(f"Native trace row {record_id} is missing {flag}.")
+        if not str(row.get("source_group_sha256") or "").strip() or not str(row.get("split_group") or "").strip():
+            raise ValueError(f"Native trace row {record_id} is missing project/skill split lineage.")
+        trace_rows_by_id[record_id] = row
+        normalized_trace_rows.append(row)
+
+    # Every exported record must have all three L2 receipts on that same row.
+    required_receipt_ids: dict[str, set[str]] = {
+        field: set()
+        for field in evidence_fields
+    }
+    artifact_references: dict[str, str] = {}
+    for field in evidence_fields:
+        for host in EXPECTED_HOST_VERSIONS:
+            for index, receipt in enumerate(evidence_manifest[field][host]):
+                if not isinstance(receipt, Mapping):
+                    raise ValueError(f"Malformed native receipt {field}.{host}[{index}].")
+                record_id = str(receipt.get("record_id") or "").strip()
+                row = trace_rows_by_id.get(record_id)
+                if row is None:
+                    raise ValueError(f"Native evidence receipt {field}.{host}[{index}] references no training record.")
+                if str(receipt.get("application") or "").lower() != host or row.get("application") != host:
+                    raise ValueError(f"Native evidence receipt {field}.{host}[{index}] has a host mismatch.")
+                if receipt.get("application_version") != EXPECTED_HOST_VERSIONS[host] or row.get("application_version") != EXPECTED_HOST_VERSIONS[host]:
+                    raise ValueError(f"Native evidence receipt {field}.{host}[{index}] has a version mismatch.")
+                if receipt.get("split") != "train" or receipt.get("source_type") != "native_host_capture" or receipt.get("synthetic") is not False:
+                    raise ValueError(f"Native evidence receipt {field}.{host}[{index}] has invalid provenance.")
+                relative = str(receipt.get("artifact_path") or "").strip()
+                relative_path = Path(relative)
+                if not relative or relative_path.is_absolute() or ".." in relative_path.parts:
+                    raise ValueError(f"Unsafe native evidence artifact path: {relative!r}")
+                artifact = (trace_dir / relative_path).resolve()
+                if not artifact.is_relative_to(trace_dir) or not artifact.is_file():
+                    raise FileNotFoundError(f"Native evidence artifact is missing: {relative}")
+                expected = str(receipt.get("artifact_sha256") or "").lower()
+                if not expected or sha256(artifact) != expected:
+                    raise ValueError(f"Native evidence artifact hash mismatch: {relative}")
+                if relative not in inventory_by_path:
+                    raise ValueError(f"Native evidence artifact is not included in the dataset inventory: {relative}")
+                required_receipt_ids[field].add(record_id)
+                artifact_references[relative] = expected
+
+    native_record_ids = set(trace_rows_by_id)
+    for field in evidence_fields[:3]:
+        if required_receipt_ids[field] != native_record_ids:
+            missing = len(native_record_ids - required_receipt_ids[field])
+            extra = len(required_receipt_ids[field] - native_record_ids)
+            raise ValueError(
+                f"Every native trace needs matching workspace, tool-use and execution receipts; "
+                f"{field} missing={missing}, unknown={extra}."
+            )
+    if required_receipt_ids["save_reopen_receipts_by_host"] - native_record_ids:
+        raise ValueError("A save/reopen receipt references a record outside the native trace dataset.")
+
+    base_rows_by_split = {
+        split: [
+            normalize_images(row, base_dir)
+            for row in read_rows(base_dir / f"{split}.jsonl")
+        ]
+        for split in SPLITS
+    }
+    base_ids = {
+        str(row.get("record_id") or "").strip()
+        for split_rows in base_rows_by_split.values()
+        for row in split_rows
+    }
+    overlap = base_ids.intersection(native_record_ids)
+    if overlap:
+        raise ValueError("Native trace records duplicate existing corpus IDs: " + ", ".join(sorted(overlap)[:10]))
+    base_rows_by_split["train"].extend(normalized_trace_rows)
+    validate_disjoint(base_rows_by_split)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for relative, expected in artifact_references.items():
+        source = (trace_dir / relative).resolve()
+        destination = (output_dir / relative).resolve()
+        if not destination.is_relative_to(output_dir):
+            raise ValueError(f"Native artifact destination escapes the merged corpus: {relative}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+        if sha256(destination) != expected:
+            raise ValueError(f"Copied native evidence artifact failed SHA-256 verification: {relative}")
+
+    shutil.copy2(evidence_path, output_dir / "operator_evidence_manifest.json")
+    for split, split_rows in base_rows_by_split.items():
+        write_jsonl(output_dir / f"{split}.jsonl", split_rows)
+
+    enriched_manifest = dict(base_manifest)
+    enriched_manifest["schema_version"] = "nextai-audited-plus-native-operator-corpus.v1"
+    enriched_manifest["source_native_trace_manifest_sha256"] = sha256(trace_manifest_path)
+    enriched_manifest["source_operator_evidence_manifest_sha256"] = sha256(evidence_path)
+    enriched_manifest["native_operator_trace_bundle_sha256"] = sha256(trace_manifest_path)
+    enriched_manifest["native_operator_trace_records"] = len(normalized_trace_rows)
+    enriched_manifest["native_operator_trace_records_by_host"] = {
+        host: sum(1 for row in normalized_trace_rows if row["application"] == host)
+        for host in EXPECTED_HOST_VERSIONS
+    }
+    enriched_manifest["records_by_split"] = {
+        split: len(split_rows) for split, split_rows in base_rows_by_split.items()
+    }
+    enriched_manifest["total_records"] = sum(enriched_manifest["records_by_split"].values())
+    enriched_manifest["host_versions"] = evidence_manifest["host_versions"]
+    enriched_manifest["workspace_observations_by_host"] = evidence_manifest["workspace_observations_by_host"]
+    enriched_manifest["tool_use_episodes_by_host"] = evidence_manifest["tool_use_episodes_by_host"]
+    enriched_manifest["native_execution_traces_by_host"] = evidence_manifest["native_execution_traces_by_host"]
+    enriched_manifest["save_reopen_receipts_by_host"] = evidence_manifest["save_reopen_receipts_by_host"]
+    enriched_manifest["host_training_weights"] = evidence_manifest["host_training_weights"]
+    enriched_manifest["split_integrity"] = evidence_manifest.get("split_integrity", {})
+    enriched_manifest["operator_evidence_artifacts_verified"] = True
+    enriched_manifest["operator_training_evidence_records_by_host"] = {
+        host: {
+            "distinct_training_records": sum(1 for row in normalized_trace_rows if row["application"] == host),
+            "successful_native_execution_records": sum(
+                1 for row in normalized_trace_rows
+                if row["application"] == host and row["operator_training_evidence"].get("native_execution_trace") is True
+            ),
+        }
+        for host in EXPECTED_HOST_VERSIONS
+    }
+    enriched_manifest["merged_files"] = {}
+    for split in SPLITS:
+        file_path = output_dir / f"{split}.jsonl"
+        enriched_manifest["merged_files"][file_path.name] = {
+            "bytes": file_path.stat().st_size,
+            "sha256": sha256(file_path),
+        }
+    (output_dir / "manifest.json").write_text(
+        json.dumps(enriched_manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+    audit = {
+        "schema_version": "nextai-enriched-native-operator-audit.v1",
+        "status": "PASS",
+        "base_corpus_audit_sha256": sha256(base_dir / "corpus_audit.json"),
+        "native_trace_manifest_sha256": sha256(trace_manifest_path),
+        "native_trace_evidence_manifest_sha256": sha256(evidence_path),
+        "native_trace_records": len(normalized_trace_rows),
+        "native_trace_records_by_host": enriched_manifest["native_operator_trace_records_by_host"],
+        "split_integrity": "PASS",
+        "evidence_artifacts_hashed_and_copied": len(artifact_references),
+    }
+    (output_dir / "corpus_audit.json").write_text(
+        json.dumps(audit, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "status": "PASS",
+        "native_trace_records": len(normalized_trace_rows),
+        "native_trace_records_by_host": enriched_manifest["native_operator_trace_records_by_host"],
+        "base_records_by_split": {split: len(rows) for split, rows in read_back_rows(output_dir).items()},
+        "verified_artifacts": len(artifact_references),
+        "manifest_sha256": sha256(output_dir / "manifest.json"),
+        "evidence_manifest_sha256": sha256(output_dir / "operator_evidence_manifest.json"),
+    }
 
 
 def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any]:
