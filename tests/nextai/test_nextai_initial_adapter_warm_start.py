@@ -50,6 +50,13 @@ class InitialAdapterWarmStartTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "base model mismatch"):
             inspect_initial_adapter(adapter, "Qwen/Qwen3.5-0.8B", 16)
 
+    def test_equivalent_qwen_base_repository_alias_is_accepted(self):
+        temp, adapter = self.make_adapter(base="unsloth/Qwen3.5-0.8B")
+        self.addCleanup(temp.cleanup)
+        result = inspect_initial_adapter(adapter, "Qwen/Qwen3.5-0.8B", 16)
+        self.assertEqual(result["parent_base_model"], "unsloth/Qwen3.5-0.8B")
+        self.assertEqual(result["requested_base_model"], "Qwen/Qwen3.5-0.8B")
+
     def test_wrong_lora_rank_is_rejected(self):
         temp, adapter = self.make_adapter(rank=8)
         self.addCleanup(temp.cleanup)
