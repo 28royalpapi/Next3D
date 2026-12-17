@@ -432,6 +432,10 @@ class NextAIWidget(QtWidgets.QWidget):
                 "Do not infer that two apartments on the ground floor mean a bungalow or a multi-storey building. "
                 "Do not infer storeys from building type; wait for explicit confirmation. "
                 "Do not repeat confirmed values. The application will ask one deterministic next question. "
+                "When the user edits one existing room, use its existing stable room ID and return only that changed room record "
+                "in brief_updates.room_program or the relevant level's spaces array; do not omit other rooms. "
+                "When moving/swapping a room box, return only the changed grid_room_allocations record(s) using existing room_id values. "
+                "For a multi-storey edit, include the affected level_id. The host merges partial records by stable IDs and preserves untouched rooms, grids and storeys. "
                 "Return plan: [] while the interview still has a required question."
             )
         content = [{"type": "text", "text": user_text}]
