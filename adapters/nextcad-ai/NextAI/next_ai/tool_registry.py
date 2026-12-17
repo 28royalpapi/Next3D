@@ -66,19 +66,37 @@ TOOLS = [
     },
     {
         "name": "queue_architectural_floor_plan",
-        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Use for a confirmed bungalow or a separately approved single level. Accepts plot/building envelope dimensions, labelled X/Y grid axes, grid-referenced named room boxes, room areas and adjacency, and a per-floor hosted door/window schedule. The native floor-plan contract rejects rooms outside the envelope and overlapping rooms, computes each room area in m², and derives one exterior wall loop plus deduplicated internal partitions; it must not create a second external wall just inside the perimeter. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. An optional roof object creates a native flat/gable/hip/shed/mansard solid and attaches it to this bungalow's BuildingPart. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. When a roof is supplied, the native builder also creates one combined TechDraw sheet with the complete building's front, rear, left and right elevations; each view references the full building source set including the roof. Elevation save/reopen acceptance remains a release gate; roof coverings, rafters, gutters, drainage and sections are not generated.",
+        "description": "Submit one complete, user-approved single-storey architectural floor plan to the active FreeCAD native workbench. Use for a confirmed bungalow or a separately approved single level. Requires a separate measured plot boundary and a building floor plate positioned within it, then accepts labelled X/Y grid axes, grid-referenced named room boxes, room areas and adjacency, and a per-floor hosted door/window schedule. The native floor-plan contract rejects rooms outside the envelope and overlapping rooms, computes each room area in m², and derives one exterior wall loop plus deduplicated internal partitions; it must not create a second external wall just inside the perimeter. FreeCAD creates native Arch walls, Arch Spaces, a BuildingPart, room labels and dimensions. An optional roof object creates a native flat/gable/hip/shed/mansard solid and attaches it to this bungalow's BuildingPart. This tool queues the native operation and does not claim success until the workbench returns its execution receipt. When a roof is supplied, the native builder also creates one combined TechDraw sheet with the complete building's front, rear, left and right elevations; each view references the full building source set including the roof. Elevation save/reopen acceptance remains a release gate; roof coverings, rafters, gutters, drainage and sections are not generated.",
         "parameters": {
             "type": "object",
             "properties": {
                 "floor_plan": {
                     "type": "object", "additionalProperties": False,
-                    "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms", "roof"],
+                    "required": ["schema_version", "units", "plot", "floor_plate", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms", "roof"],
                     "properties": {
                         "schema_version": {"const": "1.0.0"},
                         "units": {"const": "mm"},
                         "building_name": {"type": "string", "maxLength": 120},
                         "building_type": {"type": "string", "maxLength": 80},
                         "storey_name": {"type": "string", "maxLength": 100},
+                        "plot": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["width_mm", "depth_mm"],
+                            "properties": {
+                                "width_mm": {"type": "number", "minimum": 1500, "maximum": 100000},
+                                "depth_mm": {"type": "number", "minimum": 1500, "maximum": 100000}
+                            }
+                        },
+                        "floor_plate": {
+                            "type": "object", "additionalProperties": False,
+                            "required": ["x_mm", "y_mm", "width_mm", "depth_mm"],
+                            "properties": {
+                                "x_mm": {"type": "number", "minimum": 0, "maximum": 100000},
+                                "y_mm": {"type": "number", "minimum": 0, "maximum": 100000},
+                                "width_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                                "depth_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000}
+                            }
+                        },
                         "envelope": {
                             "type": "object", "required": ["width_mm", "depth_mm"],
                             "properties": {
