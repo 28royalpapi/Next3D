@@ -207,8 +207,11 @@ def export_native_operator_traces(capture_root: Path, output_dir: Path) -> dict[
         if not isinstance(schemas, list) or not schemas:
             raise TraceExportError(f"{record_id}: runtime-validated tool schemas are missing.")
         for schema in schemas:
-            if not isinstance(schema, dict) or schema.get("schema_source") != "live_host":
-                raise TraceExportError(f"{record_id}: tool schema did not originate from the host adapter.")
+            expected_schema_source = "installed_native_adapter" if host in {"autocad", "revit"} else "live_host"
+            if not isinstance(schema, dict) or schema.get("schema_source") != expected_schema_source:
+                raise TraceExportError(
+                    f"{record_id}: tool schema provenance must be {expected_schema_source!r} for {host}."
+                )
             if not isinstance(schema.get("tool_schema_sha256"), str) or len(schema["tool_schema_sha256"]) != 64:
                 raise TraceExportError(f"{record_id}: tool schema hash is missing or invalid.")
 
