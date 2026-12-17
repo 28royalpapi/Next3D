@@ -1303,7 +1303,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 CollectBimCraftToolIds(commands, discovered);
                 return discovered.Count == 0
                     ? new[] { "bimcraft.__no_live_commands__" }
-                    : discovered.OrderBy(value => value, StringComparer.Ordinal).Take(80).ToArray();
+                    : discovered.OrderBy(value => value, StringComparer.Ordinal).Take(256).ToArray();
             default:
                 return Array.Empty<string>();
         }
@@ -1318,10 +1318,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 bool described = value.TryGetProperty("parameters", out _) ||
                                  value.TryGetProperty("params", out _) ||
                                  value.TryGetProperty("params_doc", out _);
-                bool undoable = !value.TryGetProperty("undoable", out JsonElement undo) ||
-                                undo.ValueKind != JsonValueKind.False;
-                bool editable = !value.TryGetProperty("registration_kind", out JsonElement kind) ||
-                                kind.ValueKind != JsonValueKind.String ||
+                bool undoable = value.TryGetProperty("undoable", out JsonElement undo) &&
+                                undo.ValueKind == JsonValueKind.True;
+                bool editable = value.TryGetProperty("registration_kind", out JsonElement kind) &&
+                                kind.ValueKind == JsonValueKind.String &&
                                 string.Equals(kind.GetString(), "edit", StringComparison.OrdinalIgnoreCase);
                 string commandId = id.GetString() ?? "";
                 if (described && undoable && editable &&
@@ -1605,12 +1605,12 @@ The shared operator panel does not expose a write API for this host. Continue us
         JsonElement command = FindBimCraftCommand(catalogue, commandId);
         if (command.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("BIMCraft does not currently advertise native command '" + commandId + "'.");
-        if (command.TryGetProperty("undoable", out JsonElement undoable) && undoable.ValueKind == JsonValueKind.False)
-            throw new InvalidOperationException("The BIMCraft command is not undoable and cannot be used for this model edit.");
-        if (command.TryGetProperty("registration_kind", out JsonElement kind) &&
-            kind.ValueKind == JsonValueKind.String &&
+        if (!command.TryGetProperty("undoable", out JsonElement undoable) || undoable.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("The BIMCraft command is not explicitly marked undoable.");
+        if (!command.TryGetProperty("registration_kind", out JsonElement kind) ||
+            kind.ValueKind != JsonValueKind.String ||
             !string.Equals(kind.GetString(), "edit", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The BIMCraft command is not registered as a native edit command.");
+            throw new InvalidOperationException("The BIMCraft command is not explicitly registered as a native edit command.");
 
         JsonElement descriptor = default;
         foreach (string key in new[] { "parameters", "params", "params_doc" })
@@ -1637,15 +1637,55 @@ The shared operator panel does not expose a write API for this host. Continue us
         }
         else if (descriptor.ValueKind == JsonValueKind.String)
         {
-            string text = descriptor.GetString() ?? "";
+            Dictionary<string, bool> parameters = ReadBimCraftTextParameters(descriptor.GetString() ?? "");
             foreach (JsonProperty argument in arguments.EnumerateObject())
-                if (!Regex.IsMatch(text, @"\b" + Regex.Escape(argument.Name) + @"\b", RegexOptions.IgnoreCase))
-                    throw new InvalidOperationException("BIMCraft's live command descriptor does not document parameter '" + argument.Name + "'.");
+                if (!parameters.ContainsKey(argument.Name))
+                    throw new InvalidOperationException("BIMCraft's live command descriptor does not define parameter '" + argument.Name + "'.");
+            foreach (KeyValuePair<string, bool> parameter in parameters)
+                if (!parameter.Value && !arguments.TryGetProperty(parameter.Key, out _))
+                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' requires parameter '" + parameter.Key + "'.");
         }
         else if (arguments.EnumerateObject().Any())
         {
-            throw new InvalidOperationException("BIMCraft's live command catalogue did not publish parameter definitions for this operation.");
+            throw new InvalidOperationException("The live BIMCraft command catalogue did not publish a parameter schema for this operation.");
         }
+    }
+
+    private static Dictionary<string, bool> ReadBimCraftTextParameters(string descriptorText)
+    {
+        var parameters = new Dictionary<string, bool>(StringComparer.Ordinal);
+        int start = descriptorText.IndexOf('{');
+        if (start < 0) return parameters;
+        int depth = 0;
+        int segmentStart = start + 1;
+        for (int i = start + 1; i < descriptorText.Length; i++)
+        {
+            char current = descriptorText[i];
+            if (current is '{' or '[' or '(') depth++;
+            else if (current is '}' or ']' or ')')
+            {
+                if (depth == 0 && current == '}')
+                {
+                    AddBimCraftParameterSegment(descriptorText.Substring(segmentStart, i - segmentStart), parameters);
+                    return parameters;
+                }
+                if (depth > 0) depth--;
+            }
+            else if (depth == 0 && (current == ',' || current == '|'))
+            {
+                AddBimCraftParameterSegment(descriptorText.Substring(segmentStart, i - segmentStart), parameters);
+                segmentStart = i + 1;
+            }
+        }
+        return parameters;
+    }
+
+    private static void AddBimCraftParameterSegment(string segment, Dictionary<string, bool> parameters)
+    {
+        Match match = Regex.Match(segment,
+            @"^\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?<optional>\?)?\s*(?=:|$)");
+        if (match.Success)
+            parameters[match.Groups["name"].Value] = match.Groups["optional"].Success;
     }
 
     private static bool BimCraftJsonTypeMatches(JsonElement value, string type) =>

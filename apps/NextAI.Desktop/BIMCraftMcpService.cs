@@ -964,12 +964,12 @@ public sealed class BIMCraftMcpService : IDisposable
             string commandId = tool.Substring("bimcraft.".Length);
             if (!records.TryGetValue(commandId, out JsonElement record))
                 throw new InvalidOperationException("BIMCraft no longer advertises native command '" + commandId + "'.");
-            if (record.TryGetProperty("undoable", out JsonElement undoable) && undoable.ValueKind == JsonValueKind.False)
-                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not undoable.");
-            if (record.TryGetProperty("registration_kind", out JsonElement kind) &&
-                kind.ValueKind == JsonValueKind.String &&
+            if (!record.TryGetProperty("undoable", out JsonElement undoable) || undoable.ValueKind != JsonValueKind.True)
+                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not explicitly marked undoable.");
+            if (!record.TryGetProperty("registration_kind", out JsonElement kind) ||
+                kind.ValueKind != JsonValueKind.String ||
                 !string.Equals(kind.GetString(), "edit", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not registered as an edit command.");
+                throw new InvalidOperationException("BIMCraft command '" + commandId + "' is not explicitly registered as an edit command.");
 
             JsonElement arguments = action.GetProperty("arguments");
             if (arguments.ValueKind != JsonValueKind.Object)
@@ -1007,15 +1007,55 @@ public sealed class BIMCraftMcpService : IDisposable
         }
         else if (descriptor.ValueKind == JsonValueKind.String)
         {
-            string description = descriptor.GetString() ?? "";
+            Dictionary<string, bool> parameters = ReadBimCraftTextParameters(descriptor.GetString() ?? "");
             foreach (JsonProperty argument in arguments.EnumerateObject())
-                if (!Regex.IsMatch(description, @"\b" + Regex.Escape(argument.Name) + @"\b", RegexOptions.IgnoreCase))
-                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' does not document argument '" + argument.Name + "'.");
+                if (!parameters.ContainsKey(argument.Name))
+                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' does not define argument '" + argument.Name + "'.");
+            foreach (KeyValuePair<string, bool> parameter in parameters)
+                if (!parameter.Value && !arguments.TryGetProperty(parameter.Key, out _))
+                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' requires argument '" + parameter.Key + "'.");
         }
         else if (arguments.EnumerateObject().Any())
         {
             throw new InvalidOperationException("BIMCraft command '" + commandId + "' has no parameter schema; arguments were rejected.");
         }
+    }
+
+    private static Dictionary<string, bool> ReadBimCraftTextParameters(string descriptorText)
+    {
+        var parameters = new Dictionary<string, bool>(StringComparer.Ordinal);
+        int start = descriptorText.IndexOf('{');
+        if (start < 0) return parameters;
+        int depth = 0;
+        int segmentStart = start + 1;
+        for (int i = start + 1; i < descriptorText.Length; i++)
+        {
+            char current = descriptorText[i];
+            if (current is '{' or '[' or '(') depth++;
+            else if (current is '}' or ']' or ')')
+            {
+                if (depth == 0 && current == '}')
+                {
+                    AddBimCraftParameterSegment(descriptorText.Substring(segmentStart, i - segmentStart), parameters);
+                    return parameters;
+                }
+                if (depth > 0) depth--;
+            }
+            else if (depth == 0 && (current == ',' || current == '|'))
+            {
+                AddBimCraftParameterSegment(descriptorText.Substring(segmentStart, i - segmentStart), parameters);
+                segmentStart = i + 1;
+            }
+        }
+        return parameters;
+    }
+
+    private static void AddBimCraftParameterSegment(string segment, Dictionary<string, bool> parameters)
+    {
+        Match match = Regex.Match(segment,
+            @"^\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*(?<optional>\?)?\s*(?=:|$)");
+        if (match.Success)
+            parameters[match.Groups["name"].Value] = match.Groups["optional"].Success;
     }
 
     private static bool JsonTypeMatches(JsonElement value, string type) =>

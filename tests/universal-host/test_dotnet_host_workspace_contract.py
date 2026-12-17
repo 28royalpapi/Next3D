@@ -161,6 +161,17 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("_queuePollActive", service)
         self.assertIn("Interlocked.Exchange", service)
 
+    def test_bimcraft_operator_exposes_full_undoable_edit_catalogue_and_checks_required_args(self):
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn("Take(256)", designer)
+        self.assertIn("undo.ValueKind == JsonValueKind.True", designer)
+        self.assertIn('string.Equals(kind.GetString(), "edit"', designer)
+        self.assertIn("ReadBimCraftTextParameters", designer)
+        self.assertIn("ReadBimCraftTextParameters", service)
+        self.assertIn("parameter.Value && !arguments.TryGetProperty", designer)
+        self.assertIn("parameter.Value && !arguments.TryGetProperty", service)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)
