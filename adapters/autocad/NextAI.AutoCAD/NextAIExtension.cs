@@ -13,6 +13,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 [assembly: ExtensionApplication(typeof(NextAI.AutoCAD.NextAIExtension))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.NextAICommands))]
+[assembly: CommandClass(typeof(NextAI.AutoCAD.NextAIHostAcceptanceCommands))]
 
 namespace NextAI.AutoCAD;
 
