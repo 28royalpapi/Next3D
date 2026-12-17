@@ -368,12 +368,18 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('host is not ("autocad" or "revit" or "freecad" or "bimcraft")', recorder)
         self.assertIn("ModelContentHash(reopenedRoot)", recorder)
         self.assertIn("TryRecordPendingSaveReopen(string hostId, string reopenedWorkspaceJson)", recorder)
+        self.assertIn("TryReadObservationTime(reopenedRoot", recorder)
+        self.assertIn("reopenedObservedAt > closedAt", recorder)
+        journal = (ROOT / "adapters/universal-host/live_workspace.py").read_text(encoding="utf-8")
+        self.assertIn('"last_observed_at": current["last_observed_at"]', journal)
 
     def test_desktop_polls_l3_markers_for_all_four_connected_hosts(self):
         source = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
         self.assertIn("await PollPendingNativeSaveReopenReceiptsAsync()", source)
         self.assertIn("foreach (string hostId in HostDetectionOrder)", source)
+        self.assertIn("ReadConnectorStatus(hostId, maxAgeSeconds: 20)", source)
         self.assertIn("TryRecordPendingSaveReopen(hostId, workspace)", source)
+        self.assertIn("ReadWorkspaceJsonAsync(hostId, version)", source)
         self.assertIn("ReadWorkspaceJsonAsync(hostId, version)", source)
 
     def test_freecad_native_document_close_emits_shared_lifecycle_marker(self):
