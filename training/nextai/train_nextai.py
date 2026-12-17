@@ -461,6 +461,13 @@ def build_native_operator_replay_indices(
             continue
         if evidence.get("native_execution_trace") is not True:
             continue
+        # Replay only the complete closed-loop episode. A successful write
+        # without its live workspace observation and schema-grounded tool-use
+        # context is not a useful operator trajectory.
+        if evidence.get("workspace_observation") is not True:
+            continue
+        if evidence.get("tool_use_episode") is not True:
+            continue
         host = str(evidence.get("host_id") or "").strip().lower()
         if host in buckets:
             buckets[host].append(index)
