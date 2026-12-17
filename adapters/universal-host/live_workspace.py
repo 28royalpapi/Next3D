@@ -325,6 +325,7 @@ class LiveWorkspaceJournal:
             "viewport_image": snapshot.get("viewport_image"),
             "recent_changes": events["events"],
             "sequence": current["sequence"],
+            "last_observed_at": current["last_observed_at"],
             "revision_hash": events["events"][-1]["revision_hash"] if events["events"] else None,
             "model_revision_hash": snapshot["model_revision_hash"],
             "observation_is_live": True,
