@@ -79,7 +79,7 @@ def _capture_viewport_image(view):
                 return None
             # 225 KB of raw image bytes keeps the base64 payload within the
             # local broker's 900 KB snapshot contract, including model geometry.
-            if len(image) < 4 or image[:2] != b"\\xff\\xd8" or image[-2:] != b"\\xff\\xd9":
+            if len(image) < 4 or image[:2] != b"\xff\xd8" or image[-2:] != b"\xff\xd9":
                 return None
             if len(image) <= 225_000:
                 return {

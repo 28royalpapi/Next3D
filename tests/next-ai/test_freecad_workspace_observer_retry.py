@@ -115,7 +115,7 @@ class FreeCADWorkspaceObserverRetryTests(unittest.TestCase):
     def test_native_viewport_capture_returns_bounded_jpeg_payload(self):
         class FakeView:
             def saveImage(self, filename, width, height, background):
-                Path(filename).write_bytes(b"\\xff\\xd8" + b"viewport-image" * 3 + b"\\xff\\xd9")
+                Path(filename).write_bytes(b"\xff\xd8" + b"viewport-image" * 3 + b"\xff\xd9")
 
         image = OBSERVER._capture_viewport_image(FakeView())
         self.assertEqual(image["mime_type"], "image/jpeg")
@@ -131,7 +131,7 @@ class FreeCADWorkspaceObserverRetryTests(unittest.TestCase):
             def saveImage(self, filename, width, height, background):
                 self.widths.append(width)
                 size = 260_000 if width == 768 else 120_000
-                Path(filename).write_bytes(b"\\xff\\xd8" + (b"x" * (size - 4)) + b"\\xff\\xd9")
+                Path(filename).write_bytes(b"\xff\xd8" + (b"x" * (size - 4)) + b"\xff\xd9")
 
         view = FakeView()
         image = OBSERVER._capture_viewport_image(view)

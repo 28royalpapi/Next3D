@@ -59,3 +59,4 @@ jobs:
           python -m unittest discover -s tests/next-ai -p test_bimcraft_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_freecad_workspace_observer_retry.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
+          python -m unittest discover -s tests/universal-host -p test_dotnet_host_workspace_contract.py -v
