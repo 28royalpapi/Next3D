@@ -676,7 +676,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         bool confirmedGridMode = GetText("floor_layout_mode").Trim().ToLowerInvariant() is
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
-            HostOperationProfile(_hostId);
+            HostOperationProfile(_hostId) + Environment.NewLine + Environment.NewLine +
+            "LIVE WORKSPACE OPERATOR CONTRACT: Each user turn may include live_workspace, a version-matched snapshot of the active native CAD/BIM document. " +
+            "Use its object IDs, types, dimensions/bounds, selection, active view and recent_changes as observations of what the user has drawn or edited manually. " +
+            "When the user asks to modify existing work, first identify the exact observed objects and relationships; never redraw over them or invent missing geometry. " +
+            "If the snapshot is absent, stale, truncated, or does not contain the required geometry, say what cannot be observed and request a fresh inspection rather than pretending to see the workspace. " +
+            "A live snapshot is read-only evidence, not permission to modify. Native writes still require a validated host operation and explicit approval where destructive or consequential.";
         if (confirmedGridMode)
         {
             activeSystemPrompt += Environment.NewLine +
