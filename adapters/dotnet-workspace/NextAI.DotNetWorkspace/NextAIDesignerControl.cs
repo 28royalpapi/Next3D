@@ -1303,8 +1303,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             JsonElement stair = stairs[i];
             string stairType = stair.GetProperty("type").GetString() ?? "";
-            string requestedStairType = GetText("vertical_circulation").Length == 0 ? "" :
+            string requestedStairType =
                 (_brief.TryGetValue("vertical_circulation", out JsonElement stairBrief) &&
+                 stairBrief.ValueKind == JsonValueKind.Object &&
                  stairBrief.TryGetProperty("stair_preference", out JsonElement selectedStair)
                     ? selectedStair.GetString() ?? "" : "");
             if (!stairType.Equals(requestedStairType, StringComparison.OrdinalIgnoreCase))
