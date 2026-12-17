@@ -50,7 +50,7 @@ public sealed class NextAIDesignerControl : UserControl
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
 Your first job is to understand the brief, not to guess room coordinates from a vague sentence. Ask ONE missing requirement question at a time. Preserve every confirmed answer in CONFIRMED_BRIEF and never ask the user to repeat a confirmed value.
-Collect building_type and building_form first. Explicitly resolve storey intent before planning: ask whether the building is a bungalow (one occupied storey) or has upper floors. A ground floor containing several apartments can still be a bungalow; apartment count never determines storey count. If the user confirms bungalow, record storeys=1. If the user says it is not a bungalow, ask how many storeys in total and record that confirmed integer. Never infer an upper floor or staircase merely from multiple apartments on the ground floor. Then ask once whether the user wants space_program_mode guided or custom. Guided mode uses bedroom/unit/office counts. Custom mode bypasses all count templates: accept 1–500 user-named spaces per floor, including rooms, halls, corridors, stair cores, shafts, voids, patios, terraces and services. Never infer a bedroom count in custom mode. Preserve each user name and optional area constraint. For custom grid layouts, require one X/Y grid rectangle per named space, and preserve any user-requested adjacent_to relationships. A requested stair-to-room connection is valid only when the boxes physically share a sufficient boundary.
+Collect building_type and building_form first. Then ask ONE separate storey-intent question: is the building a bungalow (ground floor only), or will it have upper floors? State that several apartments on the ground floor can still be a bungalow. Record storey_intent=single and storeys=1 only when the user confirms bungalow. If the user says it has upper floors, record storey_intent=multi and ask the total storey count in the NEXT turn; do not combine the two questions. Never infer an upper floor or staircase from apartment count. Only after storey intent/count are confirmed, ask whether the user wants space_program_mode guided or custom. Guided mode uses bedroom/unit/office counts. Custom mode bypasses all count templates: accept 1–500 user-named spaces per floor, including rooms, halls, corridors, stair cores, shafts, voids, patios, terraces and services. Never infer a bedroom count in custom mode. Preserve each user name and optional area constraint. For custom grid layouts, require one X/Y grid rectangle per named space, and preserve any user-requested adjacent_to relationships. A requested stair-to-room connection is valid only when the boxes physically share a sufficient boundary.
 For residential or mixed-use projects in guided mode only, collect residential_unit_count and residential_unit_mix. For every unit type, record quantity, bedrooms, master_bedrooms, bathrooms, ensuite_bathrooms, separate_toilets, living_areas and kitchens per dwelling. Ask for the master-bedroom and en-suite split explicitly; master_bedrooms cannot exceed bedrooms and ensuite_bathrooms cannot exceed bathrooms. Three two-bedroom apartments means three separate units, six bedrooms in total, and the specified bathrooms and separate WCs for each unit. Do not collapse several apartments into one dwelling.
 For commercial or mixed-use projects in guided mode only, collect commercial_office_count, then ask whether all offices are equal size or individually sized. For individually sized offices collect one positive area in square metres for every office. Capture additional_spaces separately.
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
@@ -62,7 +62,7 @@ Use millimetres. Keep every room within the building footprint, with positive di
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
 Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
-Return exactly one JSON object: {message:string, brief_updates:object, floor_plan:object|null}. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
+Return exactly one strict JSON object with these four properties: message (string), brief_updates (object), floor_plan (object or null), and building_spec (object or null). For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private static string HostOperationProfile(string hostId)
     {
@@ -374,6 +374,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "required_clarification": { "type": "string", "minLength": 1, "maxLength": 500 },
             "building_type": { "enum": ["residential", "commercial", "industrial", "mixed_use", "other"] },
             "building_form": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "storey_intent": { "enum": ["single", "multi"] },
             "storeys": { "type": "integer", "minimum": 1, "maximum": 100 },
             "space_program_mode": { "enum": ["guided", "custom"] },
             "residential_unit_count": { "type": "integer", "minimum": 1, "maximum": 100 },
@@ -2125,7 +2126,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private static readonly HashSet<string> AllowedBriefFields = new(StringComparer.Ordinal)
     {
-        "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
+        "schema_version", "building_type", "building_form", "storey_intent", "storeys", "space_program_mode",
         "residential_unit_count", "residential_unit_mix",
         "commercial_office_count", "commercial_office_size_mode",
         "commercial_office_sizes_m2", "additional_spaces", "door_count", "window_count", "opening_schedule",
@@ -2148,7 +2149,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (!HasText("building_form"))
             return "What form should it take: detached house, apartment block, office block, shop, warehouse or another form?";
         if (!TryGetStoreyCount(out int storeyCount))
-            return "Is this a bungalow (one storey), or does it have upper floors? A ground floor with several apartments can still be a bungalow. If it is not a bungalow, how many storeys should the complete building have?";
+        {
+            string storeyIntent = GetText("storey_intent").Trim().ToLowerInvariant();
+            if (storeyIntent is "multi" or "upper_floors")
+                return "How many storeys should the complete building have in total, including the ground floor? Give a whole number.";
+            return "Is this a bungalow (ground floor only), or will it have upper floors? Several separate apartments on the ground floor can still be a bungalow.";
+        }
 
         if (!HasText("space_program_mode"))
             return "Would you prefer guided room counts, or a custom layout where you name every space and assign each one to grid lines? Custom mode supports any mix of rooms, halls, stair cores, voids, offices and service spaces, without a fixed bedroom template. Answer guided or custom.";
@@ -2718,8 +2724,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         count = 0;
         if (!_brief.TryGetValue("storeys", out JsonElement value))
         {
-            // A confirmed bungalow is exactly one occupied storey. Apartment
-            // count is intentionally not consulted here.
+            // Storey intent is confirmed separately from the total storey count.
+            // Apartment count is intentionally never used to infer this value.
+            string intent = GetText("storey_intent").Trim().ToLowerInvariant();
+            if (intent is "single" or "bungalow")
+            {
+                count = 1;
+                return true;
+            }
+            if (intent is "multi" or "upper_floors")
+                return false;
             string form = GetText("building_form").Trim();
             if (form.Contains("bungalow", StringComparison.OrdinalIgnoreCase))
             {
