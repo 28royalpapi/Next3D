@@ -1337,14 +1337,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 return new[]
                 {
                     "autocad.create_line", "autocad.create_polyline", "autocad.create_circle",
-                    "autocad.create_text", "autocad.create_box_solid", "autocad.move_entity", "autocad.copy_entity",
+                    "autocad.create_text", "autocad.create_box_solid", "autocad.create_sphere",
+                    "autocad.create_torus", "autocad.create_wedge", "autocad.move_entity", "autocad.copy_entity",
                     "autocad.rotate_entity", "autocad.insert_block_reference",
                     "autocad.erase_entity", "autocad.set_entity_layer"
                 };
             case "revit":
                 return new[]
                 {
-                    "revit.create_wall", "revit.create_floor", "revit.create_level", "revit.create_grid",
+                    "revit.create_wall", "revit.create_floor", "revit.create_ceiling", "revit.create_room",
+                    "revit.create_beam", "revit.create_column", "revit.create_level", "revit.create_grid",
                     "revit.move_element", "revit.copy_element", "revit.delete_element",
                     "revit.set_parameter", "revit.place_door", "revit.place_window"
                 };
@@ -1409,6 +1411,9 @@ Allowed typed actions only:
 - autocad.create_polyline: {""points"":[[x,y,z],...],""closed"":true-or-false,""layer"":""name""}
 - autocad.create_circle: {""center"":[x,y,z],""radius"":number,""layer"":""name""}
 - autocad.create_box_solid: {""origin"":[x,y,z],""length_x"":number,""length_y"":number,""height"":number,""layer"":""name""}. Creates one axis-aligned editable Solid3d massing primitive in current DWG drawing units; this is not a semantic wall, floor or complete building component.
+- autocad.create_sphere: {""center"":[x,y,z],""radius"":number,""layer"":""name""}. Creates a native editable Solid3d sphere.
+- autocad.create_torus: {""center"":[x,y,z],""major_radius"":number,""minor_radius"":number,""layer"":""name""}. Creates a native editable Solid3d torus; minor_radius must be smaller than major_radius.
+- autocad.create_wedge: {""origin"":[x,y,z],""length_x"":number,""length_y"":number,""height"":number,""layer"":""name""}. Creates a native editable Solid3d wedge.
 - autocad.create_text: {""text"":""label"",""position"":[x,y,z],""height"":number,""layer"":""name""}
 - autocad.move_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
 - autocad.copy_entity: {""handle"":""observed-handle"",""displacement"":[dx,dy,dz]}
@@ -1423,6 +1428,10 @@ For direct edits to the open RVT project, return operator_plan and do not initia
 Allowed typed actions only:
 - revit.create_wall: {""start_mm"":[x,y],""end_mm"":[x,y],""height_mm"":number,""level_unique_id"":""observed-level-UniqueId"",""wall_type_unique_id"":""observed-WallType-UniqueId""}
 - revit.create_floor: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""floor_type_unique_id"":""observed-floor-type-UniqueId""}. Creates a native Revit Floor on the selected level, using a closed polygon boundary in millimetres.
+- revit.create_ceiling: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""ceiling_type_unique_id"":""observed-CeilingType-UniqueId"",""offset_mm"":number}. Creates a native Revit Ceiling from a closed horizontal boundary.
+- revit.create_room: {""level_unique_id"":""observed-level-UniqueId"",""location_mm"":[x,y],""name"":""room name"",""number"":""room number""}. Places a semantic native Room only when the point is enclosed by room-bounding elements.
+- revit.create_beam: {""start_mm"":[x,y],""end_mm"":[x,y],""level_unique_id"":""observed-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralFraming-symbol-UniqueId""}. Creates a native Structural Framing FamilyInstance from a loaded live type.
+- revit.create_column: {""location_mm"":[x,y],""level_unique_id"":""observed-base-level-UniqueId"",""top_level_unique_id"":""observed-top-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralColumns-symbol-UniqueId""}. Creates a native level-constrained structural column from a loaded live type.
 - revit.create_level: {""name"":""new level name"",""elevation_mm"":number}
 - revit.create_grid: {""name"":""new grid name"",""start_mm"":[x,y],""end_mm"":[x,y]}
 - revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
@@ -1598,6 +1607,27 @@ The shared operator panel does not expose a write API for this host. Continue us
         {
             NeedString(args, "text"); NeedPoint(args, "position", 3); NeedNumber(args, "height", 0.000001, 1_000_000); NeedString(args, "layer");
         }
+        else if (tool == "autocad.create_sphere")
+        {
+            NeedPoint(args, "center", 3); NeedNumber(args, "radius", 0.001, 1_000_000); NeedString(args, "layer");
+        }
+        else if (tool == "autocad.create_torus")
+        {
+            NeedPoint(args, "center", 3);
+            double majorRadius = NeedNumber(args, "major_radius", 0.001, 1_000_000);
+            double minorRadius = NeedNumber(args, "minor_radius", 0.001, 1_000_000);
+            if (minorRadius >= majorRadius)
+                throw new InvalidOperationException("AutoCAD torus minor_radius must be smaller than major_radius.");
+            NeedString(args, "layer");
+        }
+        else if (tool == "autocad.create_wedge")
+        {
+            NeedPoint(args, "origin", 3);
+            NeedNumber(args, "length_x", 0.001, 1_000_000);
+            NeedNumber(args, "length_y", 0.001, 1_000_000);
+            NeedNumber(args, "height", 0.001, 1_000_000);
+            NeedString(args, "layer");
+        }
         else if (tool == "autocad.move_entity")
         {
             NeedObservedTarget("handle"); NeedPoint(args, "displacement", 3);
@@ -1676,6 +1706,49 @@ The shared operator panel does not expose a write API for this host. Continue us
                         Math.Abs(coordinate.GetDouble()) > 100_000_000)
                         throw new InvalidOperationException("Revit floor boundary contains an invalid millimetre coordinate.");
             }
+        }
+        else if (tool == "revit.create_ceiling")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "ceiling_type_unique_id");
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "ceiling_types", args.GetProperty("ceiling_type_unique_id").GetString()!);
+            NeedNumber(args, "offset_mm", -100_000, 100_000);
+            if (!args.TryGetProperty("boundary_mm", out JsonElement boundary) ||
+                boundary.ValueKind != JsonValueKind.Array || boundary.GetArrayLength() is < 3 or > 200)
+                throw new InvalidOperationException("Revit ceiling boundary must contain between three and 200 millimetre vertices.");
+            foreach (JsonElement point in boundary.EnumerateArray())
+            {
+                if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                    throw new InvalidOperationException("Every Revit ceiling boundary vertex must be [x,y] millimetres.");
+                foreach (JsonElement coordinate in point.EnumerateArray())
+                    if (coordinate.ValueKind != JsonValueKind.Number ||
+                        double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble()) ||
+                        Math.Abs(coordinate.GetDouble()) > 100_000_000)
+                        throw new InvalidOperationException("Revit ceiling boundary contains an invalid millimetre coordinate.");
+            }
+        }
+        else if (tool == "revit.create_room")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "name"); NeedString(args, "number");
+            NeedPoint(args, "location_mm", 2);
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+        }
+        else if (tool == "revit.create_beam")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "family_symbol_unique_id");
+            NeedPoint(args, "start_mm", 2); NeedPoint(args, "end_mm", 2);
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "structural_symbols", args.GetProperty("family_symbol_unique_id").GetString()!);
+            ValidateRevitStructuralFamilyReference(workspace, args.GetProperty("family_symbol_unique_id").GetString()!, "beam");
+        }
+        else if (tool == "revit.create_column")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "top_level_unique_id"); NeedString(args, "family_symbol_unique_id");
+            NeedPoint(args, "location_mm", 2);
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("top_level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "structural_symbols", args.GetProperty("family_symbol_unique_id").GetString()!);
+            ValidateRevitStructuralFamilyReference(workspace, args.GetProperty("family_symbol_unique_id").GetString()!, "column");
         }
         else if (tool is "revit.place_door" or "revit.place_window")
         {
@@ -1832,6 +1905,19 @@ The shared operator panel does not expose a write API for this host. Continue us
                 item.TryGetProperty("name", out JsonElement name) &&
                 string.Equals(name.GetString(), blockName, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("The requested AutoCAD block is not present in the live drawing's block-definition catalogue.");
+    }
+
+    private static void ValidateRevitStructuralFamilyReference(JsonElement workspace, string uniqueId, string expectedKind)
+    {
+        if (!workspace.TryGetProperty("native_catalogue", out JsonElement catalogue) ||
+            !catalogue.TryGetProperty("structural_symbols", out JsonElement symbols) ||
+            symbols.ValueKind != JsonValueKind.Array ||
+            !symbols.EnumerateArray().Any(item =>
+                item.TryGetProperty("unique_id", out JsonElement id) &&
+                string.Equals(id.GetString(), uniqueId, StringComparison.Ordinal) &&
+                item.TryGetProperty("category_kind", out JsonElement kind) &&
+                string.Equals(kind.GetString(), expectedKind, StringComparison.Ordinal)))
+            throw new InvalidOperationException("The selected Revit symbol is not an observed " + expectedKind + " structural family type.");
     }
 
     private static void ValidateRevitCatalogueReference(JsonElement workspace, string catalogueName, string id)
