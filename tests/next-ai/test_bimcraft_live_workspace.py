@@ -188,6 +188,74 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
             "cached",
         )
 
+    def test_explicit_live_null_document_writes_shared_l3_close_marker(self):
+        import hashlib
+        import json
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            native_file = Path(temp) / "clinic.bim"
+            native_file.write_bytes(b"saved BIMCraft project")
+            client = object.__new__(BIMCraftMCPClient)
+            client._observing_workspace = False
+            client._broker_error = ""
+            client._last_observed_document = {
+                "id": "bimcraft-project-uid-81",
+                "name": "Clinic",
+                "path": str(native_file),
+                "application_version": "0.12.0",
+            }
+            client.desktop_context = lambda: {"document": None}
+            client.inspect_model = lambda: self.fail(
+                "An explicit native no-document state should be handled before inspecting model elements."
+            )
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": temp}):
+                result = client.observe_workspace()
+                project_hash = hashlib.sha256(
+                    b"bimcraft|bimcraft-project-uid-81"
+                ).hexdigest()
+                marker_path = (
+                    Path(temp) / "NextAI" / "operator-traces" / "lifecycle"
+                    / "closed" / "bimcraft" / (project_hash + ".json")
+                )
+                marker = json.loads(marker_path.read_text(encoding="utf-8"))
+
+            self.assertEqual(result["status"], "document_closed")
+            self.assertTrue(marker["close_confirmed"])
+            self.assertEqual(marker["application_version"], "0.12")
+            self.assertEqual(marker["source_type"], "native_host_close_event")
+            self.assertFalse(marker["synthetic"])
+            self.assertEqual(
+                marker["close_event"],
+                "BIMCraft.desktop_context.active_document_null",
+            )
+            self.assertIsNone(client._last_observed_document)
+
+    def test_missing_document_field_is_not_misclassified_as_native_close(self):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            client = object.__new__(BIMCraftMCPClient)
+            client._observing_workspace = False
+            client._broker_error = ""
+            client._last_observed_document = {
+                "id": "bimcraft-project-uid-82",
+                "name": "Warehouse",
+                "path": str(Path(temp) / "warehouse.bim"),
+                "application_version": "0.12.0",
+            }
+            client.desktop_context = lambda: {"active_view": {"name": "3D"}}
+            client.inspect_model = lambda: {"objects": []}
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": temp}):
+                result = client.observe_workspace()
+                lifecycle = Path(temp) / "NextAI" / "operator-traces" / "lifecycle"
+
+            self.assertEqual(result["status"], "document_identity_unavailable")
+            self.assertTrue(client._last_observed_document)
+            self.assertFalse(lifecycle.exists())
+
     def test_bimcraft_native_uid_is_normalized_as_the_document_id(self):
         client = object.__new__(BIMCraftMCPClient)
         client._tools = {}
