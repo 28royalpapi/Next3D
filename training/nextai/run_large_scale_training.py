@@ -764,13 +764,22 @@ def main() -> int:
     heldout_comparison_path = output_dir / "heldout_evaluation_comparison.json"
     baseline_benchmark = output_dir / "base_engineering_benchmark.json"
 
+    # When the candidate is warm-started from an existing NextAI adapter,
+    # evaluate that exact parent adapter as the baseline. Never compare the
+    # final run against the untouched foundation model by mistake.
+    baseline_model = (
+        str(args.initial_adapter.resolve())
+        if args.initial_adapter is not None
+        else args.base_model
+    )
+
     # Validation may be inspected before/during training. The held-out test
     # split is never evaluated until the candidate has finished training.
     if not args.skip_baseline_evaluation:
         execute(
             [
                 sys.executable, str(TRAINING / "evaluate_nextai.py"),
-                "--model", args.base_model,
+                "--model", baseline_model,
                 "--test-jsonl", str(validation_file),
                 "--output", str(baseline_validation_eval),
                 "--max-records", str(args.evaluation_max_records),
@@ -828,6 +837,7 @@ def main() -> int:
     run_scope = training_run_scope(args.max_steps, token_target_met)
     training_result["run_scope"] = run_scope
     training_result["max_steps_requested"] = args.max_steps
+    training_result["baseline_model"] = baseline_model
     training_result["token_target_gate"] = token_gate
     training_result["measured_unique_train_text_tokens"] = train_tokens
     training_result_path.write_text(
