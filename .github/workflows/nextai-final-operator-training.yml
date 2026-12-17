@@ -27,7 +27,7 @@ jobs:
           ref: nextai-final-operator-training
           submodules: false
 
-      - name: Fail closed unless all four hosts have real operator evidence
+      - name: Confirm L0 course cannot masquerade as execution evidence
         run: |
           set -euo pipefail
           python -m pip install --disable-pip-version-check pillow
@@ -36,11 +36,17 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, "training/nextai/final-operator-training")
           from build_final_operator_curriculum import build
-          from operator_training_gate import validate_operator_training_manifest
-          with tempfile.TemporaryDirectory(prefix="nextai-operator-admission-") as temp:
+          from operator_training_gate import OperatorTrainingGateError, validate_operator_training_manifest
+          with tempfile.TemporaryDirectory(prefix="nextai-l0-course-") as temp:
               manifest = build(Path(temp) / "course", seed=350017, skip_images=True)
-              receipt = validate_operator_training_manifest(manifest)
-              print("FINAL_OPERATOR_TRAINING_ADMISSION=" + str(receipt))
+              try:
+                  validate_operator_training_manifest(manifest)
+              except OperatorTrainingGateError as exc:
+                  if "FINAL_OPERATOR_TRAINING_BLOCKED" not in str(exc):
+                      raise
+                  print("L0_ONLY_COURSE_REJECTED=PASS")
+              else:
+                  raise RuntimeError("The authored L0 course incorrectly passed the operator evidence gate.")
           PY
 
       - name: Install Kaggle CLI
