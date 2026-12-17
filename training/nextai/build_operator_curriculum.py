@@ -398,36 +398,6 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         if topic not in {"apartment_program", "storey_count_followup"}:
             save("elevations", draw_elevations(seed))
 
-    elif topic == "staircase_coordination":
-        user = f"The building has a ground floor and first floor. Include a dog-leg staircase and coordinate the upper slab opening. Variation {index+1}."
-        question = "What is the confirmed floor-to-floor height, and do you have a required stair width or local stair standard?"
-        answer = _json_target("I will coordinate two flights, the half-turn landing, stairwell boundary and upper-slab opening as one vertical circulation system. I will not invent riser count, going, headroom or code compliance before the design basis is confirmed.", {"storeys": 2, "vertical_circulation": {"stairs": True, "stair_type": "dog_leg", "landing": "half_turn", "slab_opening_required": True}, "required_clarification": question})
-        domain = "cad_staircase_and_vertical_circulation"
-    elif topic == "opening_schedule_detail":
-        user = f"The architectural plan is approved. Add doors and windows as native hosted openings and show a schedule. Variation {index+1}."
-        question = "Please confirm the number of doors and windows on this floor. I will then confirm their types, widths, heights and window sill heights."
-        answer = _json_target("I will create a coordinated opening register with stable IDs, room references, host walls, offsets, dimensions and native types. Loose symbols are not sufficient; every opening must be hosted by its actual wall.", {"required_clarification": question, "opening_schedule_required": True, "native_wall_host_required": True})
-        domain = "cad_hosted_opening_schedule_reasoning"
-    elif topic == "roof_form_coordination":
-        user = f"The ground and upper floors are coordinated. Generate the roof and all four whole-building elevations. Variation {index+1}."
-        question = "Which roof form do you want—flat, gable, hip, shed or mansard—and what pitch or drainage direction should be used?"
-        answer = _json_target("The roof belongs above the top storey. Front, rear, left and right elevations must each show every storey and the roof; isolated floor elevations are not a substitute.", {"storeys": 2, "roof_required": True, "combined_elevations_required": ["front", "rear", "left", "right"], "required_clarification": question})
-        domain = "cad_roof_and_whole_building_elevation_reasoning"
-    elif topic == "cad_native_operations":
-        user = f"I want NextAI to operate the active {host} application, not just describe what to draw. Inspect the model, choose the correct native tool and create the approved wall/door/window workflow. Variation {index+1}."
-        question = {
-            "autocad": "Which AutoCAD release is active, and should I use the DWG database with a .NET API transaction?",
-            "revit": "Which Revit release and project template are active, and which native wall and door/window types are loaded?",
-            "freecad": "Which FreeCAD release and workbenches are active, and may I inspect the document and native capability registry before proposing writes?",
-            "bimcraft": "May I inspect the active BIMCraft version, model and live command catalogue before selecting an exact native command?",
-        }[host]
-        answer = _json_target({
-            "autocad": "I will inspect the active DWG database, layers, coordinate system and existing entities, then use a supported AutoCAD .NET transaction. Drafting polylines are not semantic BIM rooms.",
-            "revit": "I will inspect the active Document, levels, grids and loaded family types, then write only through a valid Revit API transaction in the supported application context.",
-            "freecad": "I will inspect the active App document and live workbench capabilities, then use native Arch, Draft, Part or TechDraw objects through reviewed typed tools.",
-            "bimcraft": "I will query the running application's live command catalogue and model state. I will not invent command IDs or assume unsupported capabilities.",
-        }[host], {"required_clarification": question, "native_inspection_required": True, "approval_before_writes": True})
-        domain = "cad_native_interface_and_api_operation"
 
     elif topic == "staircase_coordination":
         save("stair_plan_section", draw_staircase(seed))
@@ -775,6 +745,36 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         question = "Which roof form should I use: flat, gable, hip, shed, mansard or another design? I will project all storeys and the roof together into the front, rear, left and right elevations."
         answer = _json_target("The elevations must be generated from the complete building source set. They will show the ground floor, upper floor and top roof together, not separate single-storey facade sheets.", {"required_clarification": question, "storeys": 2})
         domain = "cad_roof_and_whole_building_elevations"
+    elif topic == "staircase_coordination":
+        user = f"The building has a ground floor and first floor. Include a dog-leg staircase and coordinate the upper slab opening. Variation {index+1}."
+        question = "What is the confirmed floor-to-floor height, and do you have a required stair width or local stair standard?"
+        answer = _json_target("I will coordinate two flights, the half-turn landing, stairwell boundary and upper-slab opening as one vertical circulation system. I will not invent riser count, going, headroom or code compliance before the design basis is confirmed.", {"storeys": 2, "vertical_circulation": {"stairs": True, "stair_type": "dog_leg", "landing": "half_turn", "slab_opening_required": True}, "required_clarification": question})
+        domain = "cad_staircase_and_vertical_circulation"
+    elif topic == "opening_schedule_detail":
+        user = f"The architectural plan is approved. Add doors and windows as native hosted openings and show a schedule. Variation {index+1}."
+        question = "Please confirm the number of doors and windows on this floor. I will then confirm their types, widths, heights and window sill heights."
+        answer = _json_target("I will create a coordinated opening register with stable IDs, room references, host walls, offsets, dimensions and native types. Loose symbols are not sufficient; every opening must be hosted by its actual wall.", {"required_clarification": question, "opening_schedule_required": True, "native_wall_host_required": True})
+        domain = "cad_hosted_opening_schedule_reasoning"
+    elif topic == "roof_form_coordination":
+        user = f"The ground and upper floors are coordinated. Generate the roof and all four whole-building elevations. Variation {index+1}."
+        question = "Which roof form do you want—flat, gable, hip, shed or mansard—and what pitch or drainage direction should be used?"
+        answer = _json_target("The roof belongs above the top storey. Front, rear, left and right elevations must each show every storey and the roof; isolated floor elevations are not a substitute.", {"storeys": 2, "roof_required": True, "combined_elevations_required": ["front", "rear", "left", "right"], "required_clarification": question})
+        domain = "cad_roof_and_whole_building_elevation_reasoning"
+    elif topic == "cad_native_operations":
+        user = f"I want NextAI to operate the active {host} application, not just describe what to draw. Inspect the model, choose the correct native tool and create the approved wall/door/window workflow. Variation {index+1}."
+        question = {
+            "autocad": "Which AutoCAD release is active, and should I use the DWG database with a .NET API transaction?",
+            "revit": "Which Revit release and project template are active, and which native wall and door/window types are loaded?",
+            "freecad": "Which FreeCAD release and workbenches are active, and may I inspect the document and native capability registry before proposing writes?",
+            "bimcraft": "May I inspect the active BIMCraft version, model and live command catalogue before selecting an exact native command?",
+        }[host]
+        answer = _json_target({
+            "autocad": "I will inspect the active DWG database, layers, coordinate system and existing entities, then use a supported AutoCAD .NET transaction. Drafting polylines are not semantic BIM rooms.",
+            "revit": "I will inspect the active Document, levels, grids and loaded family types, then write only through a valid Revit API transaction in the supported application context.",
+            "freecad": "I will inspect the active App document and live workbench capabilities, then use native Arch, Draft, Part or TechDraw objects through reviewed typed tools.",
+            "bimcraft": "I will query the running application's live command catalogue and model state. I will not invent command IDs or assume unsupported capabilities.",
+        }[host], {"required_clarification": question, "native_inspection_required": True, "approval_before_writes": True})
+        domain = "cad_native_interface_and_api_operation"
     elif topic == "mep_intake":
         user = f"After the architecture, create electrical, mechanical and plumbing drawings for every storey. Variation {index+1}."
         question = "Which country/state and building-services standards or design basis should govern the electrical, mechanical and plumbing packages?"
