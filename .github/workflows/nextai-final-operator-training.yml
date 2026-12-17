@@ -54,6 +54,25 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
 
+      - name: Verify the audited corpus publishes native operator evidence before Kaggle submission
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-audited-training-corpus"
+          FILES="$(kaggle datasets files "$DATASET" 2>&1)" || {
+            echo "$FILES"
+            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_AUDITED_CORPUS_UNAVAILABLE"
+            exit 1
+          }
+          echo "$FILES"
+          if ! printf '%s\n' "$FILES" | grep -Eq '(^|[[:space:]/])operator_evidence_manifest\.json([[:space:]]|$)'; then
+            echo "FINAL_TRAINING_SUBMISSION=BLOCKED_NATIVE_OPERATOR_EVIDENCE_MANIFEST_MISSING"
+            echo "The audited Kaggle corpus must be updated with operator_evidence_manifest.json and its real hashed artifacts before any GPU run."
+            exit 1
+          fi
+          echo "AUDITED_NATIVE_OPERATOR_EVIDENCE_MANIFEST=PRESENT"
+
       - name: Inspect the existing 6,000-to-12,000-step continuation and prepare its best verified parent
         id: parent
         env:
