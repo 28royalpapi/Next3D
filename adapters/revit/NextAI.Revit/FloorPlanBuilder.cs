@@ -188,10 +188,8 @@ public static class FloorPlanBuilder
                     FamilySymbol symbol = CreateOpeningFamilySymbol(
                         doc, opening.Kind, opening.WidthMm, opening.HeightMm);
                     if (!symbol.IsActive)
-                    {
                         symbol.Activate();
-                        doc.Regenerate();
-                    }
+                    doc.Regenerate();
                     double xMm = spec.OffsetXMm + room.XMm;
                     double yMm = spec.OffsetYMm + room.YMm;
                     if (opening.Wall is "north" or "south")
@@ -403,6 +401,7 @@ public static class FloorPlanBuilder
             }
         }
         var openingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var openingIntervals = new List<(string RoomId, string Wall, double Start, double End, string Id)>();
         foreach (OpeningSpec opening in spec.Openings)
         {
             if (opening == null || string.IsNullOrWhiteSpace(opening.Id) || !openingIds.Add(opening.Id))
@@ -412,13 +411,30 @@ public static class FloorPlanBuilder
             RoomSpec room = spec.Rooms.FirstOrDefault(item =>
                 string.Equals(item.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase))
                 ?? throw new ArgumentException($"Opening '{opening.Id}' references an unknown room ID.");
+            if (opening.Wall is not ("north" or "south" or "east" or "west"))
+                throw new ArgumentException($"Opening '{opening.Id}' has an invalid room wall side.");
             double wallLength = opening.Wall is "north" or "south" ? room.WidthMm : room.DepthMm;
-            if (opening.Wall is not ("north" or "south" or "east" or "west") ||
-                opening.OffsetMm < 0 || opening.WidthMm < 300 || opening.HeightMm < 300 ||
+            if (double.IsNaN(opening.OffsetMm) || double.IsInfinity(opening.OffsetMm) ||
+                double.IsNaN(opening.WidthMm) || double.IsInfinity(opening.WidthMm) ||
+                double.IsNaN(opening.HeightMm) || double.IsInfinity(opening.HeightMm) ||
+                double.IsNaN(opening.SillHeightMm) || double.IsInfinity(opening.SillHeightMm) ||
+                opening.OffsetMm < 0 || opening.WidthMm < 300 || opening.WidthMm > 4000 ||
+                opening.HeightMm < 300 || opening.HeightMm > 10000 ||
                 opening.SillHeightMm < 0 || opening.OffsetMm + opening.WidthMm > wallLength + 1e-6 ||
                 opening.SillHeightMm + opening.HeightMm > spec.WallHeightMm + 1e-6 ||
                 (opening.Kind == "door" && Math.Abs(opening.SillHeightMm) > 1e-6))
                 throw new ArgumentException($"Opening '{opening.Id}' does not fit its selected room wall or wall height.");
+            foreach (var previous in openingIntervals)
+            {
+                if (previous.RoomId.Equals(opening.RoomId, StringComparison.OrdinalIgnoreCase) &&
+                    previous.Wall == opening.Wall &&
+                    Math.Min(previous.End, opening.OffsetMm + opening.WidthMm) -
+                    Math.Max(previous.Start, opening.OffsetMm) > 1e-6)
+                    throw new ArgumentException(
+                        $"Revit openings '{previous.Id}' and '{opening.Id}' overlap on the same room wall.");
+            }
+            openingIntervals.Add((opening.RoomId, opening.Wall, opening.OffsetMm,
+                opening.OffsetMm + opening.WidthMm, opening.Id));
         }
     }
 
@@ -509,10 +525,13 @@ public static class FloorPlanBuilder
         FamilySymbol symbol, BuiltInParameter builtIn, string fallbackName, double millimetres, string kind)
     {
         Parameter parameter = symbol.get_Parameter(builtIn) ?? symbol.LookupParameter(fallbackName);
-        if (parameter == null || parameter.IsReadOnly)
+        if (parameter == null || parameter.IsReadOnly || parameter.StorageType != StorageType.Double)
             throw new InvalidOperationException(
-                $"The selected Revit {kind} family does not expose an editable {fallbackName} type parameter.");
-        parameter.Set(ToInternal(millimetres));
+                $"The selected Revit {kind} family does not expose an editable length-based {fallbackName} type parameter.");
+        double target = ToInternal(millimetres);
+        if (!parameter.Set(target) || Math.Abs(parameter.AsDouble() - target) > ToInternal(1.0))
+            throw new InvalidOperationException(
+                $"The selected Revit {kind} family could not accept the requested {fallbackName} within 1 mm.");
     }
 
     private static double ToInternal(double millimetres) =>
