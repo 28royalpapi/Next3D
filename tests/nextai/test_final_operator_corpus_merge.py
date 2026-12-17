@@ -228,6 +228,20 @@ class FinalOperatorMergeTests(unittest.TestCase):
             self.assertEqual(len(trace_rows_out), 4)
             self.assertTrue(all(Path(row["images"][0]).is_absolute() for row in trace_rows_out))
 
+            # A valid file inventory is not sufficient if the receipt's project
+            # identity does not match the project lineage on the training row.
+            evidence_manifest["native_execution_traces_by_host"]["autocad"][0]["project_id_hash"] = "f" * 64
+            evidence_path.write_text(json.dumps(evidence_manifest, indent=2), encoding="utf-8")
+            for item in trace_manifest["files"]:
+                if item["path"] == "operator_evidence_manifest.json":
+                    item["bytes"] = evidence_path.stat().st_size
+                    item["sha256"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+            (traces / "manifest.json").write_text(
+                json.dumps(trace_manifest, indent=2), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "project hash does not match"):
+                merge_native_operator_trace_corpus(base, traces, root / "bad-project-out")
+
     def test_native_trace_merge_rejects_inventory_hash_mismatch(self):
         with tempfile.TemporaryDirectory(prefix="nextai-native-trace-bad-hash-") as temp:
             root = Path(temp)
