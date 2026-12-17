@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import platform
 import queue
 import shutil
 import subprocess
@@ -16,11 +17,14 @@ import threading
 import time
 from typing import Any, Mapping
 import sys
+from urllib.request import Request, urlopen
 
 _UNIVERSAL_HOST = Path(__file__).resolve().parents[1] / "universal-host"
 if str(_UNIVERSAL_HOST) not in sys.path:
     sys.path.insert(0, str(_UNIVERSAL_HOST))
 from host_version_support import HostVersionError, resolve_bimcraft
+from nextai_host_core import HostIdentity, broker_token
+from workspace_publisher import WorkspacePublisher
 
 
 class BIMCraftMCPError(RuntimeError):
@@ -31,6 +35,11 @@ READ_ONLY_TOOLS = {"desktop_context", "inspect_model", "list_commands", "query_e
 MUTATING_TOOLS = {"execute", "script", "save"}
 FORBIDDEN_COMMANDS = {"new_model", "open", "save", "undo", "redo", "script", "pyaddin_save", "pyaddin_run", "pyaddin_button"}
 MCP_PROTOCOL_VERSION = "2025-06-18"
+BROKER_URL = "http://127.0.0.1:8020"
+BROKER_CAPABILITIES = [
+    {"id": "bimcraft.observe_workspace", "access": "observe", "status": "implemented"},
+    {"id": "bimcraft.execute_atomic", "access": "modify", "status": "implemented"},
+]
 
 
 def _structured_content(result: Mapping[str, Any]) -> Any:
@@ -113,8 +122,15 @@ class BIMCraftMCPClient:
         self._lines: queue.Queue[str | None] = queue.Queue()
         self._reader: threading.Thread | None = None
         self._write_lock = threading.Lock()
+        # MCP uses one ordered stdout stream. Serialize the complete request/response
+        # exchange so concurrent callers cannot consume one another's JSON-RPC replies.
+        self._request_lock = threading.RLock()
         self._request_id = 0
         self._tools: dict[str, dict[str, Any]] = {}
+        self._observing_workspace = False
+        self._workspace_publisher = None
+        self._host_identity = None
+        self._broker_error = ""
 
     def start(self) -> dict[str, Any]:
         if self._process is not None:
@@ -160,6 +176,13 @@ class BIMCraftMCPClient:
         except HostVersionError as exc:
             self.close()
             raise BIMCraftMCPError(f"This BIMCraft release is not compatible with the current NextAI adapter: {exc}") from exc
+        self._register_with_broker(server_version, negotiated_protocol)
+        try:
+            self.observe_workspace()
+        except Exception as exc:
+            # Observation is auxiliary: never tear down the live BIMCraft MCP session
+            # merely because a local broker is starting or temporarily unavailable.
+            self._broker_error = str(exc)
         return {
             "status": "connected",
             "server": server,
@@ -186,41 +209,44 @@ class BIMCraftMCPClient:
             self._process.stdin.flush()
 
     def _request(self, method: str, params: Mapping[str, Any]) -> dict[str, Any]:
-        self._request_id += 1
-        request_id = self._request_id
-        self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": dict(params)})
-        deadline = time.monotonic() + self.timeout
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.")
-            try:
-                line = self._lines.get(timeout=remaining)
-            except queue.Empty as exc:
-                raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.") from exc
-            if line is None:
-                code = self._process.poll() if self._process else "closed"
-                raise BIMCraftMCPError(f"BIMCraft MCP connection closed (exit={code}) during {method}.")
-            try:
-                message = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise BIMCraftMCPError("BIMCraft MCP emitted a non-JSON stdout line; refusing to continue.") from exc
-            if not isinstance(message, dict):
-                continue
-            if message.get("id") != request_id:
-                if "method" in message and "id" in message:
-                    self._send({
-                        "jsonrpc": "2.0",
-                        "id": message["id"],
-                        "error": {"code": -32601, "message": "NextAI does not expose server-side methods."},
-                    })
-                continue
-            if "error" in message:
-                raise BIMCraftMCPError(f"BIMCraft MCP {method} error: {message['error']}")
-            result = message.get("result")
-            if not isinstance(result, dict):
-                raise BIMCraftMCPError(f"BIMCraft MCP {method} returned an invalid result.")
-            return result
+        # A single JSON-RPC response queue cannot safely be read by concurrent callers.
+        # Hold this lock through the matching response, not just while writing stdin.
+        with self._request_lock:
+            self._request_id += 1
+            request_id = self._request_id
+            self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": dict(params)})
+            deadline = time.monotonic() + self.timeout
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.")
+                try:
+                    line = self._lines.get(timeout=remaining)
+                except queue.Empty as exc:
+                    raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.") from exc
+                if line is None:
+                    code = self._process.poll() if self._process else "closed"
+                    raise BIMCraftMCPError(f"BIMCraft MCP connection closed (exit={code}) during {method}.")
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise BIMCraftMCPError("BIMCraft MCP emitted a non-JSON stdout line; refusing to continue.") from exc
+                if not isinstance(message, dict):
+                    continue
+                if message.get("id") != request_id:
+                    if "method" in message and "id" in message:
+                        self._send({
+                            "jsonrpc": "2.0",
+                            "id": message["id"],
+                            "error": {"code": -32601, "message": "NextAI does not expose server-side methods."},
+                        })
+                    continue
+                if "error" in message:
+                    raise BIMCraftMCPError(f"BIMCraft MCP {method} error: {message['error']}")
+                result = message.get("result")
+                if not isinstance(result, dict):
+                    raise BIMCraftMCPError(f"BIMCraft MCP {method} returned an invalid result.")
+                return result
 
     def _notify(self, method: str, params: Mapping[str, Any]) -> None:
         self._send({"jsonrpc": "2.0", "method": method, "params": dict(params)})
@@ -261,8 +287,13 @@ class BIMCraftMCPClient:
             raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
         if name not in READ_ONLY_TOOLS:
             raise BIMCraftMCPError(f"MCP tool {name!r} is not in NextAI's reviewed read allow-list.")
-        result = self._request("tools/call", {"name": name, "arguments": dict(arguments or {})})
-        return _structured_content(result)
+        result = _structured_content(self._request("tools/call", {"name": name, "arguments": dict(arguments or {})}))
+        if not getattr(self, "_observing_workspace", False) and name in {"desktop_context", "inspect_model", "query_elements", "render", "schedule"}:
+            try:
+                self.observe_workspace()
+            except Exception as exc:
+                self._broker_error = str(exc)
+        return result
 
     def inspect_model(self) -> Any:
         return self.call_tool("inspect_model")
@@ -276,8 +307,13 @@ class BIMCraftMCPClient:
             raise BIMCraftMCPError(f"BIMCraft did not advertise reviewed mutation tool {name!r}.")
         if self.read_only:
             raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
-        result = self._request("tools/call", {"name": name, "arguments": dict(arguments)})
-        return _structured_content(result)
+        result = _structured_content(self._request("tools/call", {"name": name, "arguments": dict(arguments)}))
+        if name == "script" and arguments.get("dry_run") is False and not getattr(self, "_observing_workspace", False):
+            try:
+                self.observe_workspace()
+            except Exception as exc:
+                self._broker_error = str(exc)
+        return result
 
     def desktop_context(self) -> Any:
         return self.call_tool("desktop_context")
@@ -301,6 +337,185 @@ class BIMCraftMCPClient:
         if self.read_only:
             raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
         return self._call_mutating_tool("script", {"text": script, "atomic": True, "dry_run": False})
+
+    @staticmethod
+    def _operating_system() -> str:
+        raw = platform.system().casefold()
+        if raw.startswith("win"):
+            return "windows"
+        if raw == "darwin":
+            return "macos"
+        if raw == "linux":
+            return "linux"
+        raise BIMCraftMCPError(f"Unsupported operating system for the native broker: {raw or 'unknown'}")
+
+    def _register_with_broker(self, server_version: str | None = None, protocol: str | None = None) -> bool:
+        version = str(server_version or getattr(getattr(self, "compatibility", None), "detected_version", "") or "")
+        if not version:
+            self._broker_error = "BIMCraft server version is not available."
+            return False
+        try:
+            identity = HostIdentity(
+                host_id="bimcraft",
+                product_name="BIMCraft",
+                application_version=version,
+                adapter_id="nextai-bimcraft-mcp",
+                adapter_version="0.1.0",
+                operating_system=self._operating_system(),
+                api_version=str(protocol or MCP_PROTOCOL_VERSION),
+                capability_profile="bimcraft-mcp",
+            )
+            payload = json.dumps(
+                {"host": identity.to_dict(), "capabilities": BROKER_CAPABILITIES},
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode("utf-8")
+            request = Request(
+                BROKER_URL + "/v1/hosts/register",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + broker_token(),
+                },
+                method="POST",
+            )
+            with urlopen(request, timeout=1.5) as response:
+                receipt = json.loads(response.read(128_000).decode("utf-8"))
+            if not isinstance(receipt, dict) or not isinstance(receipt.get("session"), dict):
+                raise BIMCraftMCPError("The local broker did not return a BIMCraft host-registration receipt.")
+            self._host_identity = identity
+            self._workspace_publisher = WorkspacePublisher("bimcraft", broker=BROKER_URL)
+            self._broker_error = ""
+            return True
+        except Exception as exc:
+            self._workspace_publisher = None
+            self._broker_error = str(exc)
+            return False
+
+    @staticmethod
+    def _first_mapping(value: Any, *keys: str) -> dict[str, Any]:
+        if isinstance(value, dict):
+            for key in keys:
+                nested = value.get(key)
+                if isinstance(nested, dict):
+                    return nested
+            return value
+        return {}
+
+    @staticmethod
+    def _stable_object_id(item: Mapping[str, Any]) -> str:
+        for key in ("uid", "id", "element_id", "elementId", "uuid", "guid", "handle"):
+            value = item.get(key)
+            if isinstance(value, (str, int)) and str(value).strip():
+                return str(value).strip()
+        return ""
+
+    def observe_workspace(self) -> dict[str, Any]:
+        """Publish the already-open BIMCraft document after every meaningful MCP interaction.
+
+        This reads the active desktop document; it never opens, replaces, saves or creates a
+        project. Stable native object identity is mandatory—names alone are not IDs.
+        """
+        if getattr(self, "_observing_workspace", False):
+            return {"status": "observation_in_progress"}
+        self._observing_workspace = True
+        try:
+            desktop = self.desktop_context()
+            inspected = self.inspect_model()
+            desktop_map = self._first_mapping(desktop, "context", "desktop")
+            model_map = self._first_mapping(inspected, "model", "project")
+            document_raw = desktop_map.get("document") or desktop_map.get("active_document") or desktop_map.get("project")
+            if not isinstance(document_raw, dict):
+                document_raw = {}
+            document = {}
+            for key in ("id", "uid", "uuid", "name", "label", "path", "file", "dirty", "modified"):
+                value = document_raw.get(key)
+                if value is not None:
+                    document[key] = value
+            if not document and isinstance(document_raw, str) and document_raw.strip():
+                document["name"] = document_raw.strip()
+
+            raw_objects = model_map.get("objects")
+            if not isinstance(raw_objects, list):
+                raw_objects = model_map.get("elements")
+            if not isinstance(raw_objects, list) and isinstance(inspected, list):
+                raw_objects = inspected
+            if not isinstance(raw_objects, list):
+                raw_objects = []
+            objects = []
+            for raw in raw_objects[:3000]:
+                if not isinstance(raw, dict):
+                    continue
+                object_id = self._stable_object_id(raw)
+                if not object_id:
+                    continue
+                item = {"id": object_id}
+                for source_key, target_key in (
+                    ("name", "name"), ("label", "label"), ("type", "type"),
+                    ("type_name", "type"), ("category", "category"), ("level", "level"),
+                    ("level_id", "level_id"), ("host_id", "host_id"), ("parent_id", "parent_id"),
+                    ("bounds", "bounds"), ("bounding_box", "bounds"), ("location", "location"),
+                    ("position", "location"), ("parameters", "parameters"), ("properties", "properties"),
+                    ("relationships", "relationships"),
+                ):
+                    value = raw.get(source_key)
+                    if value is not None and target_key not in item:
+                        item[target_key] = value
+                objects.append(item)
+
+            active_view = desktop_map.get("active_view") or desktop_map.get("view") or model_map.get("active_view") or {}
+            selection = desktop_map.get("selection") or desktop_map.get("selected_elements") or []
+            units = desktop_map.get("units") or model_map.get("units") or {}
+            coordinate_system = desktop_map.get("coordinate_system") or model_map.get("coordinate_system") or {}
+            object_count = model_map.get("object_count", model_map.get("element_count", len(objects)))
+            try:
+                object_count = max(int(object_count), len(objects))
+            except (TypeError, ValueError):
+                object_count = len(objects)
+
+            version = str(
+                getattr(getattr(self, "compatibility", None), "detected_version", "")
+                or getattr(getattr(self, "_host_identity", None), "application_version", "")
+                or "unknown"
+            )
+            snapshot = {
+                "application_name": "BIMCraft",
+                "application_version": version,
+                "document": document,
+                "active_view": active_view if isinstance(active_view, dict) else {},
+                "selection": selection if isinstance(selection, list) else [],
+                "units": units if isinstance(units, dict) else {},
+                "coordinate_system": coordinate_system if isinstance(coordinate_system, dict) else {},
+                "active_command": str(desktop_map.get("active_command") or ""),
+                "objects": objects,
+                "object_count": object_count,
+                "workspace_summary": {
+                    "source": "BIMCraft live MCP desktop_context + inspect_model",
+                    "observed_at": time.time(),
+                    "stable_native_objects": len(objects),
+                },
+            }
+            publisher = getattr(self, "_workspace_publisher", None)
+            if publisher is None:
+                registered = self._register_with_broker(version, MCP_PROTOCOL_VERSION)
+                publisher = getattr(self, "_workspace_publisher", None) if registered else None
+            if publisher is None:
+                return {
+                    "status": "broker_unavailable",
+                    "native_object_count": len(objects),
+                    "reason": getattr(self, "_broker_error", "The local workspace broker is unavailable."),
+                }
+            receipt = publisher.publish(snapshot)
+            self._broker_error = ""
+            return {
+                "status": "observed",
+                "native_object_count": len(objects),
+                "reported_object_count": object_count,
+                "observation": receipt,
+            }
+        finally:
+            self._observing_workspace = False
 
     def close(self) -> None:
         process = self._process

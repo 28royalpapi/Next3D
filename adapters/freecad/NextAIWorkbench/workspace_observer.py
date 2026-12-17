@@ -72,6 +72,9 @@ class FreeCADWorkspaceObserver:
         self.App, self.Gui, self.QtCore = App, Gui, QtCore
         self.interval_ms = max(500, min(int(interval_ms), 5000))
         self.publisher = None
+        self._host_id = ""
+        self._next_registration_attempt = 0.0
+        self._registration_backoff = 3.0
         self.timer = QtCore.QTimer()
         self.timer.setInterval(self.interval_ms)
         self.timer.timeout.connect(self.publish_if_changed)
@@ -82,8 +85,9 @@ class FreeCADWorkspaceObserver:
 
     def start(self):
         identity = host_identity()
-        register_with_broker()
-        self.publisher = WorkspacePublisher(identity.host_id)
+        self._host_id = identity.host_id
+        # Start observing even when the broker is not ready. Registration and
+        # publication are retried by the GUI timer, without blocking the host UI.
         if hasattr(self.App, "addDocumentObserver"):
             self.App.addDocumentObserver(self)
             self._registered = True
