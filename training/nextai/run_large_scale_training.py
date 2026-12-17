@@ -611,6 +611,7 @@ def main() -> int:
         help="Allow a bounded pilot below an explicitly configured --target-text-tokens value.",
     )
     parser.add_argument("--resume-from-checkpoint", type=Path)
+    parser.add_argument("--initial-adapter", type=Path, help="Warm-start from a verified LoRA adapter with a fresh optimizer; incompatible with --resume-from-checkpoint.")
     parser.add_argument("--llama-cpp-dir", type=Path)
     parser.add_argument("--skip-baseline-evaluation", action="store_true")
     parser.add_argument(
@@ -637,6 +638,10 @@ def main() -> int:
         parser.error(str(exc))
     if args.max_seq_length < 256 or args.batch_size < 1:
         parser.error("sequence length and batch size are outside supported ranges.")
+    if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
+        parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+    if args.initial_adapter is not None and not args.initial_adapter.is_dir():
+        parser.error("Initial adapter directory does not exist: " + str(args.initial_adapter))
     if args.gradient_accumulation < 1 or args.lora_rank < 1 or (args.target_text_tokens is not None and args.target_text_tokens < 1):
         parser.error("gradient accumulation, LoRA rank and token target must be positive.")
     if args.model_budget_bytes < 1 or args.evaluation_max_records < 0 or args.engineering_max_cases < 0:
@@ -802,6 +807,8 @@ def main() -> int:
     ]
     if args.resume_from_checkpoint:
         training_command += ["--resume-from-checkpoint", str(args.resume_from_checkpoint.resolve())]
+    if args.initial_adapter:
+        training_command += ["--initial-adapter", str(args.initial_adapter.resolve())]
     if args.skip_in_training_evaluation:
         training_command.append("--skip-evaluation")
     # The bounded pilot preserves the LoRA adapter and merged checkpoint.
