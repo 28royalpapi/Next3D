@@ -799,6 +799,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 },
                 wall_height_mm = new { type = "number", minimum = 2000, maximum = 10000 },
                 wall_thickness_mm = new { type = "number", minimum = 50, maximum = 1000 },
+                roof = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        type = new { @enum = new[] { "flat", "gable", "hip", "shed", "mansard" } },
+                        pitch_degrees = new { type = "number", minimum = 0, maximum = 60 },
+                        thickness_mm = new { type = "number", minimum = 50, maximum = 500 },
+                        overhang_mm = new { type = "number", minimum = 0, maximum = 1500 },
+                        ridge_direction = new { @enum = new[] { "x", "y" } }
+                    },
+                    required = new[] { "type" },
+                    additionalProperties = false
+                },
                 openings = new
                 {
                     type = "array", maxItems = 120,
@@ -833,7 +847,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[]
             {
                 "schema_version", "units", "envelope", "wall_height_mm",
-                "wall_thickness_mm", "grid", "rooms"
+                "wall_thickness_mm", "grid", "rooms", "roof"
             },
             additionalProperties = false
         };
@@ -889,6 +903,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 schema_version = new { type = "string", @enum = new[] { "1.0.0" } },
                 units = new { type = "string", @enum = new[] { "mm" } },
                 building_name = new { type = "string", minLength = 1, maxLength = 120 },
+                roof = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        type = new { @enum = new[] { "flat", "gable", "hip", "shed", "mansard" } },
+                        pitch_degrees = new { type = "number", minimum = 0, maximum = 60 },
+                        thickness_mm = new { type = "number", minimum = 50, maximum = 500 },
+                        overhang_mm = new { type = "number", minimum = 0, maximum = 1500 },
+                        ridge_direction = new { @enum = new[] { "x", "y" } }
+                    },
+                    required = new[] { "type" },
+                    additionalProperties = false
+                },
                 plot = new
                 {
                     type = "object",
@@ -991,7 +1019,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     }
                 }
             },
-            required = new[] { "schema_version", "units", "building_name", "plot", "levels", "staircases", "voids" },
+            required = new[] { "schema_version", "units", "building_name", "plot", "levels", "staircases", "voids", "roof" },
             additionalProperties = false
         };
         var floorPlanSchema = new
@@ -1152,6 +1180,37 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     }
 
 
+    private void ValidateRoofSpec(JsonElement roof, string confirmedRoofType)
+    {
+        if (roof.ValueKind != JsonValueKind.Object ||
+            !roof.TryGetProperty("type", out JsonElement typeNode) ||
+            typeNode.ValueKind != JsonValueKind.String)
+            throw new InvalidOperationException("The approved building proposal must include an explicit roof form.");
+        string type = typeNode.GetString() ?? "";
+        if (type is not ("flat" or "gable" or "hip" or "shed" or "mansard"))
+            throw new InvalidOperationException("Unsupported native roof form. Choose flat, gable, hip, shed or mansard.");
+        if (!type.Equals(confirmedRoofType, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The proposed roof form differs from the roof type confirmed in the brief.");
+        if (roof.TryGetProperty("pitch_degrees", out JsonElement pitch))
+        {
+            if (!pitch.TryGetDouble(out double value) || !IsFiniteNumber(value) || value < 0 || value > 60)
+                throw new InvalidOperationException("Roof pitch must be between 0 and 60 degrees.");
+        }
+        if (roof.TryGetProperty("thickness_mm", out JsonElement thickness))
+        {
+            if (!thickness.TryGetDouble(out double value) || !IsFiniteNumber(value) || value < 50 || value > 500)
+                throw new InvalidOperationException("Roof thickness must be between 50 and 500 mm.");
+        }
+        if (roof.TryGetProperty("overhang_mm", out JsonElement overhang))
+        {
+            if (!overhang.TryGetDouble(out double value) || !IsFiniteNumber(value) || value < 0 || value > 1500)
+                throw new InvalidOperationException("Roof overhang must be between 0 and 1,500 mm.");
+        }
+        if (roof.TryGetProperty("ridge_direction", out JsonElement ridge) &&
+            (ridge.ValueKind != JsonValueKind.String || ridge.GetString() is not ("x" or "y")))
+            throw new InvalidOperationException("Roof ridge direction must be x or y.");
+    }
+
     private void ValidateBuildingSpec(JsonElement building)
     {
         if (building.GetProperty("schema_version").GetString() != "1.0.0" ||
@@ -1162,6 +1221,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         JsonElement levels = building.GetProperty("levels");
         if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() != expectedCount)
             throw new InvalidOperationException("The proposal does not contain exactly one independent floor plan per confirmed storey.");
+
+        ValidateRoofSpec(building.GetProperty("roof"), GetText("roof_type"));
 
         JsonElement vertical = _brief["level_vertical_dimensions"];
         JsonElement plates = _brief["level_floor_plates"];
@@ -2699,6 +2760,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             throw new InvalidOperationException("The model-generated envelope does not match the building footprint you confirmed. No native model changes were made.");
         _ = ReadNumber(plan, "wall_height_mm", 2000, 10000);
         _ = ReadNumber(plan, "wall_thickness_mm", 50, 1000);
+        ValidateRoofSpec(plan.GetProperty("roof"), GetText("roof_type"));
         if (HasNonEmptyArray("floor_to_ceiling_openings"))
             throw new InvalidOperationException(
                 "This native floor-plan slice does not yet author verified floor-to-ceiling glazing in the active CAD/BIM host. " +
