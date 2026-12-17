@@ -53,27 +53,30 @@ class FinalOperatorMergeTests(unittest.TestCase):
                 }]
                 if split == "train":
                     for host in EXPECTED_HOST_VERSIONS:
-                        rows.append({
-                            "record_id": f"{host}-native-record",
-                            "split": "train",
-                            "source_group_sha256": f"{host}-native-source",
-                            "split_group": f"{host}-native-group",
-                            "images": [f"images/{split}.png"],
-                            "messages": [
-                                {"role": "user", "content": f"Use a live {host} native tool."},
-                                {"role": "assistant", "content": "Native result received."},
-                            ],
-                        })
+                        count = 500 if host in {"autocad", "revit"} else 250
+                        for index in range(count):
+                            rows.append({
+                                "record_id": f"{host}-native-record-{index:04d}",
+                                "application": host,
+                                "split": "train",
+                                "source_group_sha256": f"{host}-native-source-{index:04d}",
+                                "split_group": f"{host}-native-group-{index:04d}",
+                                "images": [f"images/{split}.png"],
+                                "messages": [
+                                    {"role": "user", "content": f"Use a live {host} native tool."},
+                                    {"role": "assistant", "content": "Native result received."},
+                                ],
+                            })
                 (base / f"{split}.jsonl").write_text(
                     "".join(json.dumps(row) + "\n" for row in rows),
                     encoding="utf-8",
                 )
 
             hosts = tuple(EXPECTED_HOST_VERSIONS)
-            def make_receipt(host, version, kind):
+            def make_receipt(host, version, kind, index):
                 common = {
-                    "evidence_id": f"{host}-{kind}",
-                    "record_id": f"{host}-native-record",
+                    "evidence_id": f"{host}-{kind}-{index:04d}",
+                    "record_id": f"{host}-native-record-{index:04d}",
                     "artifact_path": f"evidence/{host}-trace.json",
                     "artifact_sha256": artifact_hashes[host],
                     "project_id_hash": "a" * 64,
@@ -122,24 +125,37 @@ class FinalOperatorMergeTests(unittest.TestCase):
                     host: {"version": version}
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
+                "operator_evidence_artifacts_verified": True,
                 "workspace_observations_by_host": {
-                    host: [make_receipt(host, version, "workspace")]
+                    host: [
+                        make_receipt(host, version, "workspace", index)
+                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                    ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "tool_use_episodes_by_host": {
-                    host: [make_receipt(host, version, "tool_use")]
+                    host: [
+                        make_receipt(host, version, "tool_use", index)
+                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                    ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "native_execution_traces_by_host": {
-                    host: [make_receipt(host, version, "native_execution")]
+                    host: [
+                        make_receipt(host, version, "native_execution", index)
+                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                    ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "save_reopen_receipts_by_host": {
-                    host: [make_receipt(host, version, "save_reopen")]
+                    host: [
+                        make_receipt(host, version, "save_reopen", index)
+                        for index in range(100 if host in {"autocad", "revit"} else 50)
+                    ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "host_training_weights": {
-                    "autocad": 0.35, "revit": 0.35, "freecad": 0.15, "bimcraft": 0.15,
+                    "autocad": 0.40, "revit": 0.40, "freecad": 0.10, "bimcraft": 0.10,
                 },
                 "split_integrity": {
                     "cross_split_project_leakage": 0,
@@ -160,7 +176,18 @@ class FinalOperatorMergeTests(unittest.TestCase):
             self.assertTrue(combined["operator_evidence_artifacts_verified"])
             gate_receipt = validate_operator_training_manifest(combined)
             self.assertTrue(gate_receipt["record_level_artifact_hashes_verified"])
-            self.assertEqual(gate_receipt["evidence_counts"]["native_execution_traces_by_host"]["autocad"], 1)
+            self.assertEqual(gate_receipt["evidence_counts"]["native_execution_traces_by_host"]["autocad"], 500)
+            tagged = [
+                json.loads(line)
+                for line in (output / "train.jsonl").read_text(encoding="utf-8").splitlines()
+                if json.loads(line).get("operator_training_evidence")
+            ]
+            self.assertEqual(len(tagged), 1500)
+            self.assertTrue(all(row["operator_training_evidence"]["native_execution_trace"] for row in tagged))
+            self.assertEqual(
+                combined["operator_training_evidence_records_by_host"]["revit"]["successful_native_execution_records"],
+                500,
+            )
 
     def test_merge_rejects_evidence_artifact_hash_mismatch(self):
         with tempfile.TemporaryDirectory(prefix="nextai-operator-evidence-hash-") as temp:
@@ -174,7 +201,7 @@ class FinalOperatorMergeTests(unittest.TestCase):
             image = base / "tiny.png"
             Image.new("RGB", (32, 32), (220, 220, 220)).save(image)
             for split in ("train", "validation", "test"):
-                row = {
+                rows = [{
                     "record_id": f"record-{split}",
                     "split": split,
                     "source_group_sha256": f"source-{split}",
@@ -184,15 +211,38 @@ class FinalOperatorMergeTests(unittest.TestCase):
                         {"role": "user", "content": "Task"},
                         {"role": "assistant", "content": "Result"},
                     ],
+                }]
+                if split == "train":
+                    for host in EXPECTED_HOST_VERSIONS:
+                        rows.append({
+                            "record_id": f"{host}-record",
+                            "application": host,
+                            "split": "train",
+                            "source_group_sha256": f"{host}-source",
+                            "split_group": f"{host}-group",
+                            "images": ["tiny.png"],
+                            "messages": [
+                                {"role": "user", "content": f"{host} native task"},
+                                {"role": "assistant", "content": "Result"},
+                            ],
+                        })
+                (base / f"{split}.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+                )
+            def bad_receipt(host):
+                version = EXPECTED_HOST_VERSIONS[host]
+                return {
+                    "record_id": f"{host}-record",
+                    "artifact_path": "evidence/trace.json",
+                    "artifact_sha256": "0" * 64,
+                    "application": host,
+                    "application_version": version,
+                    "split": "train",
+                    "source_type": "native_host_capture",
+                    "synthetic": False,
                 }
-                (base / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
-            bad_receipt = {
-                "record_id": "record-train",
-                "artifact_path": "evidence/trace.json",
-                "artifact_sha256": "0" * 64,
-            }
             evidence = {
-                field: {host: [bad_receipt] for host in EXPECTED_HOST_VERSIONS}
+                field: {host: [bad_receipt(host)] for host in EXPECTED_HOST_VERSIONS}
                 for field in (
                     "workspace_observations_by_host",
                     "tool_use_episodes_by_host",
