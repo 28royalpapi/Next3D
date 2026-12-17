@@ -407,12 +407,97 @@ def curriculum_stage_for_record(row: dict[str, Any]) -> str:
     return "engineering_disciplines"
 
 
+def _allocate_weighted_counts(total: int, weights: dict[str, float]) -> dict[str, int]:
+    """Allocate an exact integer total using deterministic largest remainders."""
+    if total < 0:
+        raise ValueError("Weighted exposure total cannot be negative.")
+    weight_sum = sum(float(value) for value in weights.values())
+    if not weights or abs(weight_sum - 1.0) > 1e-6:
+        raise ValueError("Native operator host weights must sum to exactly 1.0.")
+    raw = {host: total * float(weight) for host, weight in weights.items()}
+    counts = {host: int(value) for host, value in raw.items()}
+    remainder = total - sum(counts.values())
+    order = sorted(
+        weights,
+        key=lambda host: (raw[host] - counts[host], -list(weights).index(host)),
+        reverse=True,
+    )
+    for host in order[:remainder]:
+        counts[host] += 1
+    return counts
+
+
+def build_native_operator_replay_indices(
+    rows: Iterable[dict[str, Any]],
+    *,
+    host_weights: dict[str, float],
+    replay_count: int,
+    seed: int,
+) -> tuple[list[int], dict[str, Any]]:
+    """Sample only verified successful native execution records by host target.
+
+    The source examples remain present once in the main progressive course.
+    This separate replay stream deliberately reinforces real native operations,
+    not L0 schematic lessons or ordinary answer-only engineering records.
+    """
+    if replay_count < 0:
+        raise ValueError("Native operator replay count cannot be negative.")
+    if replay_count == 0:
+        return [], {
+            "exposures": 0,
+            "host_exposures": {host: 0 for host in host_weights},
+            "source_records_by_host": {host: 0 for host in host_weights},
+        }
+
+    buckets: dict[str, list[int]] = {host: [] for host in host_weights}
+    for index, row in enumerate(rows):
+        evidence = row.get("operator_training_evidence")
+        if not isinstance(evidence, dict):
+            continue
+        if evidence.get("native_execution_trace") is not True:
+            continue
+        host = str(evidence.get("host_id") or "").strip().lower()
+        if host in buckets:
+            buckets[host].append(index)
+
+    missing = [host for host, indices in buckets.items() if not indices]
+    if missing:
+        raise RuntimeError(
+            "Native operator replay is enabled but verified successful execution "
+            "records are missing for: " + ", ".join(missing)
+        )
+
+    target_counts = _allocate_weighted_counts(replay_count, host_weights)
+    rng = random.Random(seed)
+    replay: list[int] = []
+    for host, target in target_counts.items():
+        source = buckets[host]
+        if target <= len(source):
+            selected = rng.sample(source, target)
+        else:
+            selected = []
+            while len(selected) < target:
+                cycle = list(source)
+                rng.shuffle(cycle)
+                selected.extend(cycle[: min(len(cycle), target - len(selected))])
+        replay.extend(selected)
+    rng.shuffle(replay)
+
+    return replay, {
+        "exposures": len(replay),
+        "host_exposures": target_counts,
+        "source_records_by_host": {host: len(indices) for host, indices in buckets.items()},
+    }
+
+
 def build_progressive_curriculum_order(
     rows: Iterable[dict[str, Any]],
     *,
     seed: int = 3407,
     replay_fraction: float = 0.10,
     replay_chunk_size: int = 32,
+    operator_replay_fraction: float = 0.0,
+    host_weights: dict[str, float] | None = None,
 ) -> tuple[list[int], dict[str, Any]]:
     """Order one epoch as a progressive course with spaced rehearsal.
 
@@ -424,6 +509,10 @@ def build_progressive_curriculum_order(
         raise ValueError("replay_fraction must be between 0 and 0.5.")
     if replay_chunk_size < 1:
         raise ValueError("replay_chunk_size must be positive.")
+    if not 0.0 <= operator_replay_fraction <= 1.0:
+        raise ValueError("operator_replay_fraction must be between 0 and 1.")
+    if operator_replay_fraction > 0 and not host_weights:
+        raise ValueError("Verified native operator replay requires host weights.")
 
     stage_indices: dict[str, list[int]] = {
         stage: [] for stage in CURRICULUM_STAGE_ORDER
@@ -486,6 +575,42 @@ def build_progressive_curriculum_order(
     if len(ordered_indices) < unique_row_count:
         raise RuntimeError("Progressive curriculum ordering dropped one or more training records.")
 
+    # Interleave a separate stream of real, successful native operator traces.
+    # This makes the requested host weighting affect examples actually seen by
+    # the trainer; it is not a metadata-only percentage.
+    native_operator_manifest = {
+        "exposures": 0,
+        "host_exposures": {host: 0 for host in (host_weights or {})},
+        "source_records_by_host": {host: 0 for host in (host_weights or {})},
+    }
+    if operator_replay_fraction > 0:
+        replay_count = int(round(len(ordered_indices) * operator_replay_fraction))
+        native_replay, native_operator_manifest = build_native_operator_replay_indices(
+            rows,
+            host_weights=host_weights or {},
+            replay_count=replay_count,
+            seed=seed + 7919,
+        )
+        base_order = ordered_indices
+        interleaved: list[int] = []
+        replay_cursor = 0
+        previous_target = 0
+        for offset in range(0, len(base_order), replay_chunk_size):
+            chunk = base_order[offset:offset + replay_chunk_size]
+            interleaved.extend(chunk)
+            cumulative_base = offset + len(chunk)
+            cumulative_target = int(round(cumulative_base * operator_replay_fraction))
+            chunk_replay_count = cumulative_target - previous_target
+            if chunk_replay_count:
+                interleaved.extend(
+                    native_replay[replay_cursor:replay_cursor + chunk_replay_count]
+                )
+                replay_cursor += chunk_replay_count
+            previous_target = cumulative_target
+        if replay_cursor != len(native_replay):
+            raise RuntimeError("Native operator replay interleave did not consume its exact sample budget.")
+        ordered_indices = interleaved
+
     order_digest = hashlib.sha256()
     for index in ordered_indices:
         order_digest.update(str(index).encode("ascii"))
@@ -501,7 +626,10 @@ def build_progressive_curriculum_order(
         "spaced_replay_exposures": replay_total,
         "replay_fraction_per_chunk": replay_fraction,
         "replay_chunk_size": replay_chunk_size,
-        "sampler": "sequential",
+        "operator_replay_fraction_of_base_order": operator_replay_fraction,
+        "operator_replay_host_weights": dict(host_weights or {}),
+        "native_operator_replay": native_operator_manifest,
+        "sampler": "sequential_with_interleaved_native_operator_replay",
         "seed": seed,
         "ordered_index_sha256": order_digest.hexdigest(),
         "method": "Progressive stage blocks with deterministic spaced rehearsal of prior stages",
@@ -550,6 +678,9 @@ def validate_resume_compatibility(
         "ordered_index_sha256",
         "replay_fraction_per_chunk",
         "replay_chunk_size",
+        "operator_replay_fraction_of_base_order",
+        "operator_replay_host_weights",
+        "native_operator_replay",
         "seed",
     )
     differences.extend(
@@ -691,6 +822,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=3407)
     parser.add_argument("--curriculum-replay-fraction", type=float, default=0.10)
     parser.add_argument("--curriculum-replay-chunk-size", type=int, default=32)
+    parser.add_argument("--operator-replay-fraction", type=float, default=0.0,
+                        help="Additional interleaved replay ratio drawn only from verified native execution traces, stratified by the audited corpus host_training_weights.")
     parser.add_argument("--skip-gguf", action="store_true")
     parser.add_argument(
         "--skip-evaluation",
@@ -709,6 +842,8 @@ def main() -> int:
         parser.error("max-steps must be -1 or positive, and epochs must be positive")
     if args.batch_size < 1 or args.gradient_accumulation < 1:
         parser.error("batch size and gradient accumulation must be positive")
+    if not 0.0 <= args.operator_replay_fraction <= 1.0:
+        parser.error("--operator-replay-fraction must be between 0 and 1")
 
     if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
         parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
@@ -729,11 +864,26 @@ def main() -> int:
         raise RuntimeError("Training and validation JSONL must both be non-empty.")
     integrity = validate_training_splits(train_rows, validation_rows, test_rows)
     print("NEXTAI DATA INTEGRITY PASS: " + json.dumps(integrity, ensure_ascii=False))
+    corpus_manifest_path = args.data_dir / "manifest.json"
+    corpus_manifest = (
+        json.loads(corpus_manifest_path.read_text(encoding="utf-8"))
+        if corpus_manifest_path.is_file() else {}
+    )
+    operator_host_weights = corpus_manifest.get("host_training_weights") or {}
+    if args.operator_replay_fraction > 0:
+        if corpus_manifest.get("operator_evidence_artifacts_verified") is not True:
+            raise RuntimeError(
+                "Verified native operator replay requires file/hash-verified evidence receipts in manifest.json."
+            )
+        if not isinstance(operator_host_weights, dict) or not operator_host_weights:
+            raise RuntimeError("Verified native operator replay requires audited per-host weights.")
     training_indices, curriculum_manifest = build_progressive_curriculum_order(
         train_rows,
         seed=args.seed,
         replay_fraction=args.curriculum_replay_fraction,
         replay_chunk_size=args.curriculum_replay_chunk_size,
+        operator_replay_fraction=args.operator_replay_fraction,
+        host_weights=operator_host_weights if args.operator_replay_fraction > 0 else None,
     )
     print("NEXTAI PROGRESSIVE CURRICULUM: " + json.dumps(curriculum_manifest, ensure_ascii=False))
 
@@ -890,7 +1040,9 @@ def main() -> int:
         "unique_training_records": len(train_rows),
         "ordered_training_exposures": len(training_indices),
         "spaced_replay_exposures": curriculum_manifest["spaced_replay_exposures"],
-        "train_sampling_strategy": "sequential",
+        "train_sampling_strategy": "sequential_with_interleaved_native_operator_replay",
+        "operator_replay_fraction": args.operator_replay_fraction,
+        "operator_host_weights": operator_host_weights if args.operator_replay_fraction > 0 else {},
         "data_integrity": integrity,
         "data_loading_strategy": "Indexed JSONL byte offsets with on-demand record parsing",
         "training_record_count": len(train_rows),
