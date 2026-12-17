@@ -669,7 +669,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             user_message = question
         });
 
-        int storeyCount = TryGetStoreyCount(out int knownStoreyCount) ? knownStoreyCount : 1;
+        string requestedStoreyIntent = GetText("storey_intent").Trim().ToLowerInvariant();
+        int storeyCount = TryGetStoreyCount(out int knownStoreyCount)
+            ? knownStoreyCount
+            : requestedStoreyIntent is "multi" or "upper_floors" ? 2 : 1;
         bool confirmedGridMode = GetText("floor_layout_mode").Trim().ToLowerInvariant() is
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
