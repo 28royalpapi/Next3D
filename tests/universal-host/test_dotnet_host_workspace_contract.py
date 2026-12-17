@@ -94,6 +94,15 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("uiapp.MainWindowHandle", revit)
         self.assertIn('FindProcessWindow("bimcraft", "nextbim")', bimcraft)
 
+    def test_multimodal_host_panel_accepts_bounded_png_and_jpeg_viewports(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('imageData.StartsWith("/9j/"', source)
+        self.assertIn('imageData.StartsWith("iVBORw0KGgo"', source)
+        self.assertIn('viewportDataUrl = "data:" + mime + ";base64," + imageData', source)
+        self.assertIn("imageData.Length <= 300000", source)
+        self.assertIn("imageWidth <= 1600", source)
+        self.assertIn("imageHeight <= 1200", source)
+
     def test_dotnet_designer_exposes_approved_host_specific_operator_plans(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('operator_plan = new', source)
