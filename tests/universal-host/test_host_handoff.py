@@ -89,6 +89,7 @@ class HostHandoffTests(unittest.TestCase):
             }
         return {
             "plot": {"width_mm": 7000, "depth_mm": 7000},
+            "roof": {"type": "hip", "pitch_degrees": 30, "thickness_mm": 150, "overhang_mm": 300},
             "levels": [
                 {"level_id": "ground", "level_name": "Ground Floor",
                  "floor_to_floor_height_mm": 3600, "clear_ceiling_height_mm": 3000,
@@ -168,6 +169,22 @@ class HostHandoffTests(unittest.TestCase):
         })
         self.assertEqual(receipt["result"]["level_count"], 2)
         self.assertFalse(processing.exists())
+
+    def test_multistorey_roof_specification_is_validated_before_queueing(self):
+        spec = self.multistorey_spec()
+        spec["roof"]["type"] = "unsupported"
+        with self.assertRaises(HandoffError):
+            publish_approved_multistorey_building("freecad", spec)
+
+        spec = self.multistorey_spec()
+        spec["roof"]["pitch_degrees"] = 75
+        with self.assertRaises(HandoffError):
+            publish_approved_multistorey_building("freecad", spec)
+
+        spec = self.multistorey_spec()
+        queued = publish_approved_multistorey_building("freecad", spec)
+        pending = json.loads(Path(queued["path"]).read_text(encoding="utf-8"))
+        self.assertEqual(pending["building_spec"]["roof"]["type"], "hip")
 
     def test_multistorey_building_requires_freecad_and_every_stair_transition(self):
         spec = self.multistorey_spec()
