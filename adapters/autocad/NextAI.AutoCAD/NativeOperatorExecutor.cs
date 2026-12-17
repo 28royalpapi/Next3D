@@ -276,7 +276,7 @@ internal static class NativeOperatorExecutor
 
         // Re-observe the committed DWG so later turns see the changed native handles and geometry.
         try { AutoCADWorkspaceObserver.PublishCurrentNow(document); } catch { }
-        return new Dictionary<string, object>
+        var receipt = new Dictionary<string, object>
         {
             ["status"] = "executed",
             ["host_id"] = "autocad",
@@ -289,6 +289,21 @@ internal static class NativeOperatorExecutor
             ["save_reopen"] = "not_performed",
             ["model_revision_hash_before_execution"] = approvedModelRevision
         };
+        try
+        {
+            string? afterWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version())
+                .GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(afterWorkspaceJson))
+            {
+                string? traceId = NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                    "autocad", HostInfo.Version(), currentDocumentId, planJson,
+                    latestWorkspaceJson, receipt, afterWorkspaceJson);
+                if (!string.IsNullOrWhiteSpace(traceId))
+                    receipt["training_trace_capture_id"] = traceId;
+            }
+        }
+        catch { /* Optional local training capture must never break AutoCAD. */ }
+        return receipt;
     }
 
     private static void Append(BlockTableRecord modelSpace, Transaction transaction, Entity entity, List<string> handles)
