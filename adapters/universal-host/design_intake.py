@@ -25,6 +25,7 @@ ALLOWED_BRIEF_FIELDS = {
     "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
     "door_count", "window_count", "level_opening_counts", "opening_placement_mode", "opening_schedule",
+    "building_floor_plate",
     "level_room_programs", "level_grid_layouts",
 }
 
@@ -378,6 +379,31 @@ def _valid_level_vertical_dimensions(brief: Mapping[str, Any]) -> bool:
         except (TypeError, ValueError):
             return False
     return True
+
+
+def _valid_single_floor_plate(brief: Mapping[str, Any]) -> bool:
+    """Check a bungalow footprint's position within its separately measured plot."""
+    plot = brief.get("plot_dimensions_mm")
+    footprint = brief.get("site_dimensions_mm")
+    plate = brief.get("building_floor_plate")
+    if not all(isinstance(item, Mapping) for item in (plot, footprint, plate)):
+        return False
+    try:
+        plot_width, plot_depth = float(plot["width_mm"]), float(plot["depth_mm"])
+        width, depth = float(footprint["width_mm"]), float(footprint["depth_mm"])
+        x, y = float(plate["x_mm"]), float(plate["y_mm"])
+        plate_width = float(plate.get("width_mm", width))
+        plate_depth = float(plate.get("depth_mm", depth))
+    except (KeyError, TypeError, ValueError):
+        return False
+    values = (plot_width, plot_depth, width, depth, x, y, plate_width, plate_depth)
+    if not all(math.isfinite(value) for value in values):
+        return False
+    if min(plot_width, plot_depth, width, depth, plate_width, plate_depth) <= 0 or min(x, y) < 0:
+        return False
+    if abs(width - plate_width) > 1.0 or abs(depth - plate_depth) > 1.0:
+        return False
+    return x + width <= plot_width + 1.0 and y + depth <= plot_depth + 1.0
 
 
 def _valid_level_floor_plates(brief: Mapping[str, Any]) -> bool:
@@ -888,6 +914,15 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         layout_storeys = 1
+    if layout_storeys == 1 and mode in {"scaled", "to_scale", "site_fitted", "dimensioned"}:
+        if not _valid_single_floor_plate(brief):
+            return {"field": "building_floor_plate",
+                    "question": (
+                        "The plot and building footprint are separate. Position the confirmed building footprint "
+                        "inside the plot by giving its X/Y offset from the left/front plot boundaries in millimetres. "
+                        "The footprint width/depth must match the dimensions already supplied and must remain "
+                        "inside the plot. Give X=0/Y=0 only if the building is intentionally flush to those boundaries."
+                    )}
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
         question = (
