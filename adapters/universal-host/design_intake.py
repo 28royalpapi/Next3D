@@ -1081,6 +1081,273 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     return None
 
 
+def _rect_from_grid_reference(room: Mapping[str, Any], grid: Mapping[str, Any]) -> dict[str, float] | None:
+    reference = room.get("grid_ref")
+    if not isinstance(reference, Mapping):
+        rect = room.get("rect")
+        if not isinstance(rect, Mapping):
+            return None
+        try:
+            return {
+                "x_mm": float(rect["x_mm"]),
+                "y_mm": float(rect["y_mm"]),
+                "width_mm": float(rect["width_mm"]),
+                "depth_mm": float(rect["depth_mm"]),
+            }
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    try:
+        x_axes = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["x_axes"]}
+        y_axes = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["y_axes"]}
+        x1, x2 = x_axes[str(reference["x_start"])], x_axes[str(reference["x_end"])]
+        y1, y2 = y_axes[str(reference["y_start"])], y_axes[str(reference["y_end"])]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {"x_mm": x1, "y_mm": y1, "width_mm": x2 - x1, "depth_mm": y2 - y1}
+
+
+def _same_number(actual: Any, expected: Any, tolerance: float = 1.0) -> bool:
+    try:
+        a, b = float(actual), float(expected)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(a) and math.isfinite(b) and abs(a - b) <= tolerance
+
+
+def _compare_rooms_to_schedule(
+    floor_plan: Mapping[str, Any],
+    expected_rooms: list[Mapping[str, Any]],
+    expected_rectangles: Mapping[str, Mapping[str, float]] | None = None,
+) -> str | None:
+    rooms = floor_plan.get("rooms")
+    if not isinstance(rooms, list) or len(rooms) != len(expected_rooms):
+        return "The proposed native floor plan does not contain exactly the confirmed room/space count."
+    expected_by_id = {
+        str(room.get("id", "")).strip(): room
+        for room in expected_rooms
+        if isinstance(room, Mapping)
+    }
+    if len(expected_by_id) != len(expected_rooms) or "" in expected_by_id:
+        return "The confirmed room schedule contains a missing or duplicate stable room ID."
+
+    actual_by_id = {}
+    for room in rooms:
+        if not isinstance(room, Mapping):
+            return "The proposed floor plan contains a malformed room entry."
+        room_id = str(room.get("id", "")).strip()
+        if not room_id or room_id in actual_by_id:
+            return "The proposed floor plan contains a missing or duplicate room ID."
+        actual_by_id[room_id] = room
+    if set(actual_by_id) != set(expected_by_id):
+        return "The proposed floor plan changed or omitted one or more confirmed room IDs."
+
+    grid = floor_plan.get("grid", {})
+    if not isinstance(grid, Mapping):
+        return "The proposed floor plan grid is malformed."
+    for room_id, expected in expected_by_id.items():
+        actual = actual_by_id[room_id]
+        expected_name = str(expected.get("name", "")).strip()
+        if str(actual.get("name", "")).strip() != expected_name:
+            return f"Room '{room_id}' was renamed without the user's instruction."
+        if expected_rectangles is not None:
+            expected_rect = expected_rectangles.get(room_id)
+            actual_rect = _rect_from_grid_reference(actual, grid)
+            if expected_rect is None or actual_rect is None:
+                return f"Room '{expected_name}' is missing its confirmed grid box."
+            for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
+                if not _same_number(actual_rect.get(key), expected_rect.get(key)):
+                    return f"Room '{expected_name}' does not occupy its confirmed grid box."
+    return None
+
+
+def _rectangles_from_allocations(
+    rooms: list[Mapping[str, Any]],
+    grid: Mapping[str, Any],
+    allocations: list[Mapping[str, Any]],
+) -> dict[str, dict[str, float]] | None:
+    aliases = {}
+    for index, room in enumerate(rooms):
+        room_id = str(room.get("id", f"room-{index + 1}")).strip()
+        room_name = str(room.get("name", "")).strip()
+        aliases[room_id.casefold()] = room_id
+        aliases[room_name.casefold()] = room_id
+    try:
+        x_axes = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["x_axes"]}
+        y_axes = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["y_axes"]}
+    except (KeyError, TypeError, ValueError):
+        return None
+    result = {}
+    for item in allocations:
+        if not isinstance(item, Mapping):
+            return None
+        room_id = aliases.get(str(item.get("room_id", item.get("room_name", ""))).strip().casefold())
+        if not room_id or room_id in result:
+            return None
+        try:
+            x1, x2 = x_axes[str(item["x_start"])], x_axes[str(item["x_end"])]
+            y1, y2 = y_axes[str(item["y_start"])], y_axes[str(item["y_end"])]
+        except (KeyError, TypeError):
+            return None
+        if x2 <= x1 or y2 <= y1:
+            return None
+        result[room_id] = {
+            "x_mm": x1, "y_mm": y1,
+            "width_mm": x2 - x1, "depth_mm": y2 - y1,
+        }
+    return result
+
+
+def validate_architectural_plan_against_brief(
+    brief: Mapping[str, Any],
+    proposed_plan: Any,
+) -> dict[str, Any]:
+    """Refuse a native building plan that contradicts confirmed interview answers."""
+    try:
+        storeys = int(brief.get("storeys", 0))
+    except (TypeError, ValueError):
+        return {"valid": False, "reason": "The confirmed brief has no valid storey count."}
+    if storeys < 1:
+        return {"valid": False, "reason": "The bungalow/multi-storey decision is not confirmed."}
+    if not isinstance(proposed_plan, list) or len(proposed_plan) != 1:
+        return {"valid": False, "reason": "A complete building request must be one semantic native building operation, not disconnected primitive edits."}
+
+    step = proposed_plan[0]
+    if not isinstance(step, Mapping) or not isinstance(step.get("args"), Mapping):
+        return {"valid": False, "reason": "The proposed native building operation is malformed."}
+    args = step["args"]
+    expected_tool = "queue_architectural_floor_plan" if storeys == 1 else "queue_multistorey_building"
+    if step.get("tool") != expected_tool:
+        return {"valid": False, "reason": f"This brief requires {expected_tool} because it has {storeys} storey/stories."}
+
+    if storeys == 1:
+        floor = args.get("floor_plan")
+        if not isinstance(floor, Mapping):
+            return {"valid": False, "reason": "The bungalow operation is missing its floor_plan."}
+        expected_envelope = brief.get("site_dimensions_mm")
+        envelope = floor.get("envelope")
+        if not isinstance(expected_envelope, Mapping) or not isinstance(envelope, Mapping):
+            return {"valid": False, "reason": "The bungalow building footprint has not been preserved."}
+        for key in ("width_mm", "depth_mm"):
+            if not _same_number(envelope.get(key), expected_envelope.get(key)):
+                return {"valid": False, "reason": "The proposed bungalow footprint differs from the confirmed building footprint."}
+        expected_rooms = expected_room_schedule(brief)
+        expected_rectangles = None
+        if str(brief.get("floor_layout_mode", "")).casefold() in {"grid", "grid_based", "site_grid", "grid_allocation"}:
+            grid = brief.get("grid_definition")
+            allocations = brief.get("grid_room_allocations")
+            if not isinstance(grid, Mapping) or not isinstance(allocations, list):
+                return {"valid": False, "reason": "The confirmed room grid is missing from the brief."}
+            expected_rectangles = _rectangles_from_allocations(expected_rooms, grid, allocations)
+            if expected_rectangles is None:
+                return {"valid": False, "reason": "The confirmed room grid cannot be resolved into rectangles."}
+            if floor.get("grid") != grid:
+                return {"valid": False, "reason": "The bungalow plan changed the confirmed X/Y grid axes."}
+        error = _compare_rooms_to_schedule(floor, expected_rooms, expected_rectangles)
+        if error:
+            return {"valid": False, "reason": error}
+        roof = floor.get("roof")
+        if not isinstance(roof, Mapping) or str(roof.get("type", "")).casefold() != str(brief.get("roof_type", "")).casefold():
+            return {"valid": False, "reason": "The proposed bungalow roof type differs from the confirmed roof selection."}
+        counts = {
+            "door": sum(1 for item in floor.get("openings", []) if isinstance(item, Mapping) and item.get("kind") == "door"),
+            "window": sum(1 for item in floor.get("openings", []) if isinstance(item, Mapping) and item.get("kind") == "window"),
+        }
+        if counts != {"door": brief.get("door_count"), "window": brief.get("window_count")}:
+            return {"valid": False, "reason": "The proposed bungalow door/window counts differ from the confirmed counts."}
+        if str(brief.get("opening_placement_mode", "")).casefold() == "specified":
+            schedule = brief.get("opening_schedule", [])
+            actual = floor.get("openings", [])
+            by_id = {str(item.get("id", "")): item for item in actual if isinstance(item, Mapping)}
+            if len(by_id) != len(schedule):
+                return {"valid": False, "reason": "The proposed bungalow opening schedule omitted a confirmed door or window."}
+            for expected in schedule:
+                item = by_id.get(str(expected.get("id", "")))
+                if item is None:
+                    return {"valid": False, "reason": "The proposed bungalow opening schedule changed a confirmed opening ID."}
+                for key in ("kind", "preset", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"):
+                    if key in {"kind", "preset", "room_id", "wall"}:
+                        if str(item.get(key, "")).casefold() != str(expected.get(key, "")).casefold():
+                            return {"valid": False, "reason": f"The proposed opening '{expected.get('id')}' differs from its confirmed {key}."}
+                    elif not _same_number(item.get(key), expected.get(key), tolerance=0.1):
+                        return {"valid": False, "reason": f"The proposed opening '{expected.get('id')}' differs from its confirmed {key}."}
+    else:
+        building = args.get("building_spec")
+        if not isinstance(building, Mapping):
+            return {"valid": False, "reason": "The multi-storey operation is missing building_spec."}
+        levels = building.get("levels")
+        plates = brief.get("level_floor_plates")
+        programs = brief.get("level_room_programs")
+        layouts = brief.get("level_grid_layouts")
+        if not all(isinstance(value, list) and len(value) == storeys for value in (levels, plates, programs)):
+            return {"valid": False, "reason": "The multi-storey plan does not preserve every confirmed floor."}
+        level_by_id = {str(item.get("level_id", "")): item for item in levels if isinstance(item, Mapping)}
+        plate_by_id = {str(item.get("level_id", "")): item for item in plates if isinstance(item, Mapping)}
+        program_by_id = {str(item.get("level_id", "")): item for item in programs if isinstance(item, Mapping)}
+        if set(level_by_id) != set(plate_by_id) or set(level_by_id) != set(program_by_id):
+            return {"valid": False, "reason": "The proposed plan changed the confirmed floor IDs."}
+        if len(level_by_id) != storeys:
+            return {"valid": False, "reason": "The proposed plan contains duplicate storey IDs."}
+        for level_id, source in level_by_id.items():
+            plate = plate_by_id[level_id]
+            planned_plate = source.get("floor_plate")
+            if not isinstance(planned_plate, Mapping):
+                return {"valid": False, "reason": f"Storey '{level_id}' is missing its independent floor plate."}
+            for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
+                if not _same_number(planned_plate.get(key), plate.get(key)):
+                    return {"valid": False, "reason": f"Storey '{level_id}' differs from its confirmed floor-plate/setback dimensions."}
+            floor = source.get("floor_plan")
+            if not isinstance(floor, Mapping):
+                return {"valid": False, "reason": f"Storey '{level_id}' is missing its native floor plan."}
+            envelope = floor.get("envelope")
+            if not isinstance(envelope, Mapping) or not _same_number(envelope.get("width_mm"), plate.get("width_mm")) or not _same_number(envelope.get("depth_mm"), plate.get("depth_mm")):
+                return {"valid": False, "reason": f"Storey '{level_id}' room grid does not fit its own floor plate."}
+            if isinstance(layouts, list):
+                layout = next((item for item in layouts if isinstance(item, Mapping) and str(item.get("level_id", "")) == level_id), None)
+            else:
+                layout = None
+            expected_rooms = program_by_id[level_id].get("spaces", [])
+            expected_rectangles = None
+            if layout is not None:
+                grid = layout.get("grid_definition")
+                allocations = layout.get("grid_room_allocations")
+                if not isinstance(grid, Mapping) or not isinstance(allocations, list):
+                    return {"valid": False, "reason": f"Storey '{level_id}' has an incomplete independent room grid."}
+                expected_rectangles = _rectangles_from_allocations(expected_rooms, grid, allocations)
+                if expected_rectangles is None or floor.get("grid") != grid:
+                    return {"valid": False, "reason": f"Storey '{level_id}' changed or omitted its confirmed local grid."}
+            error = _compare_rooms_to_schedule(floor, expected_rooms, expected_rectangles)
+            if error:
+                return {"valid": False, "reason": f"Storey '{level_id}': {error}"}
+
+        roof = building.get("roof")
+        if not isinstance(roof, Mapping) or str(roof.get("type", "")).casefold() != str(brief.get("roof_type", "")).casefold():
+            return {"valid": False, "reason": "The multi-storey roof differs from the confirmed roof type."}
+        staircases = building.get("staircases")
+        if not isinstance(staircases, list) or len(staircases) != storeys - 1:
+            return {"valid": False, "reason": "The native building plan needs one staircase connecting each adjacent storey."}
+        vertical = brief.get("vertical_circulation", {})
+        selected_type = str(vertical.get("stair_type", "")).casefold() if isinstance(vertical, Mapping) else ""
+        type_aliases = {"dog-leg": "dog_leg", "dogleg": "dog_leg", "u": "dog_leg", "u-shaped": "dog_leg",
+                        "half-turn": "half_turn", "half_turn": "half_turn", "open-well half-turn": "half_turn",
+                        "l-shaped": "straight", "l": "straight"}
+        selected_type = type_aliases.get(selected_type, selected_type)
+        for stair in staircases:
+            if selected_type and str(stair.get("type", "")).casefold() != selected_type:
+                return {"valid": False, "reason": "The proposed staircase type differs from the confirmed staircase choice."}
+        counts_by_level = {
+            str(item.get("level_id", "")): (int(item.get("door_count", 0)), int(item.get("window_count", 0)))
+            for item in brief.get("level_opening_counts", []) if isinstance(item, Mapping)
+        }
+        for level_id, source in level_by_id.items():
+            openings = source.get("floor_plan", {}).get("openings", [])
+            actual = (
+                sum(1 for item in openings if isinstance(item, Mapping) and item.get("kind") == "door"),
+                sum(1 for item in openings if isinstance(item, Mapping) and item.get("kind") == "window"),
+            )
+            if actual != counts_by_level.get(level_id):
+                return {"valid": False, "reason": f"Storey '{level_id}' does not have its confirmed door/window counts."}
+    return {"valid": True, "reason": ""}
 def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Expand guided counts or preserve a custom named-space schedule."""
     schedule: list[dict[str, Any]] = []
