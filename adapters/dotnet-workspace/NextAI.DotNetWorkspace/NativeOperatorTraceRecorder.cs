@@ -82,6 +82,107 @@ public static class NativeOperatorTraceRecorder
         }
     }
 
+    public static string LifecycleRoot
+    {
+        get
+        {
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(local))
+                local = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "AppData", "Local");
+            return Path.Combine(local, "NextAI", RootFolder, "lifecycle", "closed");
+        }
+    }
+
+    /// <summary>
+    /// Records a native host's explicit document-close/destruction event.
+    /// Python adapters use the same JSON format and SHA-256 identity rules.
+    /// </summary>
+    public static bool RecordNativeDocumentClosed(
+        string hostId,
+        string applicationVersion,
+        string documentId,
+        string nativeFilePath,
+        string closeEvent)
+    {
+        if (string.IsNullOrWhiteSpace(applicationVersion) ||
+            string.IsNullOrWhiteSpace(documentId) ||
+            string.IsNullOrWhiteSpace(nativeFilePath) ||
+            string.IsNullOrWhiteSpace(closeEvent) ||
+            !File.Exists(nativeFilePath))
+            return false;
+        try
+        {
+            string host = HostHandoffStore.ValidateHost(hostId);
+            if (host is not ("autocad" or "revit" or "freecad" or "bimcraft"))
+                return false;
+            string version = CanonicalReleaseVersion(host, applicationVersion);
+            string projectHash = Sha256(host + "|" + documentId);
+            string filePathHash = NativeFilePathHash(nativeFilePath);
+            string markerPath = Path.Combine(LifecycleRoot, host, projectHash + ".json");
+            WriteJson(markerPath, new Dictionary<string, object?>
+            {
+                ["schema_version"] = "nextai-native-document-close-marker.v1",
+                ["host_id"] = host,
+                ["application_version"] = version,
+                ["project_id_hash"] = projectHash,
+                ["native_file_path_sha256"] = filePathHash,
+                ["close_confirmed"] = true,
+                ["close_event"] = closeEvent,
+                ["source_type"] = "native_host_close_event",
+                ["synthetic"] = false,
+                ["closed_at_utc"] = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+            });
+            return true;
+        }
+        catch
+        {
+            // Optional lifecycle evidence must never interrupt the native host.
+            return false;
+        }
+    }
+
+    private static string NativeFilePathHash(string nativeFilePath) =>
+        Sha256(Path.GetFullPath(nativeFilePath).ToUpperInvariant());
+
+    private static bool HasMatchingNativeCloseMarker(
+        string host,
+        string expectedVersion,
+        string projectHash,
+        string nativeFilePath)
+    {
+        try
+        {
+            string markerPath = Path.Combine(LifecycleRoot, host, projectHash + ".json");
+            if (!File.Exists(markerPath)) return false;
+            using JsonDocument marker = JsonDocument.Parse(File.ReadAllText(markerPath, Encoding.UTF8));
+            JsonElement root = marker.RootElement;
+            return root.GetProperty("schema_version").GetString() == "nextai-native-document-close-marker.v1" &&
+                root.GetProperty("host_id").GetString() == host &&
+                root.GetProperty("application_version").GetString() == expectedVersion &&
+                root.GetProperty("project_id_hash").GetString() == projectHash &&
+                root.GetProperty("native_file_path_sha256").GetString() == NativeFilePathHash(nativeFilePath) &&
+                root.GetProperty("close_confirmed").ValueKind == JsonValueKind.True &&
+                root.GetProperty("source_type").GetString() == "native_host_close_event" &&
+                root.GetProperty("synthetic").ValueKind == JsonValueKind.False;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void DeleteNativeCloseMarker(string host, string projectHash)
+    {
+        try
+        {
+            string markerPath = Path.Combine(LifecycleRoot, host, projectHash + ".json");
+            if (File.Exists(markerPath)) File.Delete(markerPath);
+        }
+        catch { }
+    }
+
     public static string? TryRecordSuccessfulExecution(
         string hostId,
         string applicationVersion,
@@ -444,6 +545,8 @@ public static class NativeOperatorTraceRecorder
             using JsonDocument reopened = JsonDocument.Parse(reopenedWorkspaceJson);
             string expectedProjectHash = evidence.RootElement.GetProperty("project_id_hash").GetString() ?? "";
             string expectedHostVersion = evidence.RootElement.GetProperty("application_version").GetString() ?? "";
+            if (!HasMatchingNativeCloseMarker(host, expectedHostVersion, expectedProjectHash, savedNativeFilePath))
+                return false;
             JsonElement reopenedRoot = reopened.RootElement;
             JsonElement reopenedDocument = reopenedRoot.GetProperty("document");
             string reopenedDocId = reopenedDocument.TryGetProperty("persistent_id", out JsonElement reopenedPersistentId)
@@ -530,10 +633,27 @@ public static class NativeOperatorTraceRecorder
         try
         {
             string host = HostHandoffStore.ValidateHost(hostId);
-            if (host is not ("autocad" or "revit")) return 0;
+            if (host is not ("autocad" or "revit" or "freecad" or "bimcraft")) return 0;
             string hostRoot = Path.Combine(PendingRoot, host);
             if (!Directory.Exists(hostRoot)) return 0;
             int completed = 0;
+            string? projectId = null;
+            string? applicationVersion = null;
+            using (JsonDocument reopened = JsonDocument.Parse(reopenedWorkspaceJson))
+            {
+                JsonElement root = reopened.RootElement;
+                JsonElement document = root.GetProperty("document");
+                projectId = document.TryGetProperty("persistent_id", out JsonElement persistentId)
+                    ? persistentId.GetString() : document.GetProperty("id").GetString();
+                applicationVersion = root.GetProperty("application_version").GetString();
+            }
+            if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(applicationVersion))
+                return 0;
+            string projectHash = Sha256(host + "|" + projectId);
+            if (!HasMatchingNativeCloseMarker(
+                host, CanonicalReleaseVersion(host, applicationVersion), projectHash, savedNativeFilePath))
+                return 0;
+
             foreach (string recordDirectory in Directory.EnumerateDirectories(hostRoot))
             {
                 string recordId = Path.GetFileName(recordDirectory);
@@ -543,11 +663,27 @@ public static class NativeOperatorTraceRecorder
                 if (TryRecordSaveReopen(host, recordId, savedNativeFilePath, reopenedWorkspaceJson))
                     completed++;
             }
+            if (completed > 0) DeleteNativeCloseMarker(host, projectHash);
             return completed;
         }
         catch
         {
             // Optional evidence must not interrupt document-open or UI events.
+            return 0;
+        }
+    }
+
+    public static int TryRecordPendingSaveReopen(string hostId, string reopenedWorkspaceJson)
+    {
+        if (string.IsNullOrWhiteSpace(reopenedWorkspaceJson)) return 0;
+        try
+        {
+            using JsonDocument reopened = JsonDocument.Parse(reopenedWorkspaceJson);
+            string path = reopened.RootElement.GetProperty("document").GetProperty("path").GetString() ?? "";
+            return TryRecordPendingSaveReopen(hostId, path, reopenedWorkspaceJson);
+        }
+        catch
+        {
             return 0;
         }
     }
