@@ -1,0 +1,36 @@
+name: Retire superseded NextAI final-operator GitHub checks
+
+on:
+  push:
+    branches: [nextai-final-operator-training]
+    paths:
+      - ".github/workflows/retire-nextai-final-operator-queues.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-superseded-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel only the unnecessary queued final-operator audit and preflight runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run_id in 50110918932 50118035956 50118036125; do
+            status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.status' 2>/dev/null || echo missing)"
+            echo "RUN_ID=$run_id STATUS=$status"
+            case "$status" in
+              queued|in_progress|waiting|pending)
+                gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel"
+                echo "CANCEL_REQUESTED=$run_id"
+                ;;
+              *)
+                echo "NO_CANCELLATION_NEEDED=$run_id"
+                ;;
+            esac
+          done
+          echo "Scope is GitHub Actions only. This workflow does not cancel, edit, or delete any Kaggle notebook."
