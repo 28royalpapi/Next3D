@@ -1314,14 +1314,46 @@ def rank_tools(query: str, limit: int = 12) -> list[dict]:
     ]
 
 
-def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
-    """Select semantic building operations before generic geometry primitives.
+def _explicit_storey_mode(query: str) -> str | None:
+    """Return single/multi only when the brief explicitly resolves storey count.
 
-    Building briefs must use the reviewed architectural contracts. Primitive
-    wall/box tools remain available for explicit low-level CAD requests, not as
-    a substitute for a coordinated room schedule or building model.
+    A request for multiple apartments on a ground floor is deliberately
+    ambiguous: it may still be a bungalow. Never infer storeys from unit count.
     """
-    limit = max(3, min(int(limit), len(TOOLS)))
+    text = re.sub(r"[_-]+", " ", str(query).lower())
+    multi_patterns = (
+        r"\\b(?:two|2|three|3|four|4|five|5|six|6|seven|7|eight|8)\\s+(?:storey|story|floor)s?\\b",
+        r"\\b(?:multi storey|multi story|duplex|triplex|not (?:a )?bungalow)\\b",
+        r"\\b(?:first|second|third|upper|uppermost)\\s+floor\\b",
+        r"\\bground\\s+and\\s+(?:first|upper)\\s+floor\\b",
+        r"\\bg\\s*\\+\\s*[1-9]\\b",
+        r"\\b(?:two|2|three|3|four|4)\\s+levels?\\b",
+    )
+    single_patterns = (
+        r"\\bbungalow\\b",
+        r"\\bsingle storey\\b",
+        r"\\bsingle story\\b",
+        r"\\bone storey\\b",
+        r"\\bone story\\b",
+        r"\\bsingle floor\\b",
+        r"\\bground floor only\\b",
+        r"\\bone level\\b",
+    )
+    if any(re.search(pattern, text) for pattern in multi_patterns):
+        return "multi"
+    if any(re.search(pattern, text) for pattern in single_patterns):
+        return "single"
+    return None
+
+
+def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
+    """Select reviewed tools, gating building mutations on explicit storey intent.
+
+    If a building brief has not established bungalow vs multi-storey, expose
+    read-only discovery tools only. This forces the model to ask the user before
+    it can submit a floor-plan or multi-storey build operation.
+    """
+    limit = max(1, min(int(limit), len(TOOLS)))
     ranked = rank_tools(query, limit=len(TOOLS))
     required = ["inspect_document", "discover_capabilities"]
     terms = _terms(query)
@@ -1342,25 +1374,41 @@ def select_tool_schemas(query: str, limit: int = 14) -> list[dict]:
         len(terms.intersection(building_terms)) >= 2
     )
 
-    blocked = set()
     if is_building_brief:
-        required.extend(["queue_architectural_floor_plan", "queue_multistorey_building"])
-        # Do not let a building-design brief degrade into disconnected primitive
-        # walls/boxes. The semantic building tools own the room/wall schedule.
-        blocked.update({
+        storey_mode = _explicit_storey_mode(query)
+        if storey_mode is None:
+            # In particular, "two apartments on the ground floor" is not proof
+            # of a multi-storey building. Ask the bungalow question first.
+            return [tool for tool in TOOLS if tool["name"] in required]
+
+        if storey_mode == "single":
+            required.append("queue_architectural_floor_plan")
+        else:
+            required.append("queue_multistorey_building")
+
+        # Keep building briefs on the semantic, coordinated building contracts.
+        # Primitive boxes/walls cannot bypass the site/room validation workflow.
+        blocked = {
             "create_arch_wall", "create_part_box", "create_draft_rectangle",
             "create_draft_wire",
-        })
+        }
+        selected_names = list(dict.fromkeys(required))
+        for item in ranked:
+            name = item["name"]
+            if name not in blocked and name not in selected_names and len(selected_names) < limit:
+                selected_names.append(name)
+        selected = [tool for tool in TOOLS if tool["name"] in selected_names]
+        order = {name: index for index, name in enumerate(selected_names)}
+        selected.sort(key=lambda tool: order.get(tool["name"], len(order)))
+        return selected
 
     if terms.intersection({"schedule", "schedules", "table", "tables", "bom", "bill", "quantities", "quantity", "component"}):
         required.append("create_model_schedule")
-
     selected_names = list(dict.fromkeys(required))
     for item in ranked:
         name = item["name"]
-        if name not in blocked and name not in selected_names and len(selected_names) < limit:
+        if name not in selected_names and len(selected_names) < limit:
             selected_names.append(name)
-
     selected = [tool for tool in TOOLS if tool["name"] in selected_names]
     order = {name: index for index, name in enumerate(selected_names)}
     selected.sort(key=lambda tool: order.get(tool["name"], len(order)))
