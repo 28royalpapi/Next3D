@@ -110,8 +110,8 @@ public static class HostHandoffStore
     public static string PublishApprovedOperatorPlan(string hostId, string operatorPlanJson)
     {
         string host = ValidateHost(hostId);
-        if (host != "bimcraft")
-            throw new InvalidOperationException("Standalone typed operator handoff is currently enabled only for the BIMCraft MCP executor.");
+        if (host != "bimcraft" && host != "freecad")
+            throw new InvalidOperationException("Standalone typed operator handoff is currently available for FreeCAD and BIMCraft.");
         using JsonDocument plan = JsonDocument.Parse(operatorPlanJson);
         JsonElement root = plan.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
@@ -127,9 +127,9 @@ public static class HostHandoffStore
         {
             if (action.ValueKind != JsonValueKind.Object ||
                 !action.TryGetProperty("tool", out JsonElement tool) || tool.ValueKind != JsonValueKind.String ||
-                !(tool.GetString() ?? "").StartsWith("bimcraft.", StringComparison.Ordinal) ||
+                !(tool.GetString() ?? "").StartsWith(host + ".", StringComparison.Ordinal) ||
                 !action.TryGetProperty("arguments", out JsonElement arguments) || arguments.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Every BIMCraft operator action must contain an advertised typed command and an arguments object.");
+                throw new InvalidDataException("Every native operator action must use the selected host's typed command prefix and an arguments object.");
         }
 
         string requestId = Guid.NewGuid().ToString("N");

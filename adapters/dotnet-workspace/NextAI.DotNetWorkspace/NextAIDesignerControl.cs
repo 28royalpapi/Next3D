@@ -1295,21 +1295,26 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     "revit.set_parameter", "revit.place_door", "revit.place_window"
                 };
             case "bimcraft":
+            case "freecad":
+            {
+                string prefix = hostId.Equals("freecad", StringComparison.OrdinalIgnoreCase) ? "freecad." : "bimcraft.";
+                string unavailable = prefix + "__no_live_commands__";
                 if (!workspace.HasValue ||
                     !workspace.Value.TryGetProperty("native_catalogue", out JsonElement nativeCatalogue) ||
                     !nativeCatalogue.TryGetProperty("commands", out JsonElement commands))
-                    return new[] { "bimcraft.__no_live_commands__" };
+                    return new[] { unavailable };
                 var discovered = new HashSet<string>(StringComparer.Ordinal);
-                CollectBimCraftToolIds(commands, discovered);
+                CollectNativeToolIds(commands, prefix, discovered);
                 return discovered.Count == 0
-                    ? new[] { "bimcraft.__no_live_commands__" }
+                    ? new[] { unavailable }
                     : discovered.OrderBy(value => value, StringComparer.Ordinal).Take(256).ToArray();
+            }
             default:
                 return Array.Empty<string>();
         }
     }
 
-    private static void CollectBimCraftToolIds(JsonElement value, HashSet<string> discovered)
+    private static void CollectNativeToolIds(JsonElement value, string prefix, HashSet<string> discovered)
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -1326,15 +1331,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 string commandId = id.GetString() ?? "";
                 if (described && undoable && editable &&
                     Regex.IsMatch(commandId, @"^[a-zA-Z][a-zA-Z0-9_.-]{0,100}$"))
-                    discovered.Add("bimcraft." + commandId);
+                    discovered.Add(prefix + commandId);
             }
             foreach (JsonProperty property in value.EnumerateObject())
-                CollectBimCraftToolIds(property.Value, discovered);
+                CollectNativeToolIds(property.Value, prefix, discovered);
         }
         else if (value.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement item in value.EnumerateArray())
-                CollectBimCraftToolIds(item, discovered);
+                CollectNativeToolIds(item, prefix, discovered);
         }
     }
 
@@ -1371,6 +1376,9 @@ Allowed typed actions only:
 - revit.place_door: {""family_symbol_unique_id"":""observed-door-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number}
 - revit.place_window: {""family_symbol_unique_id"":""observed-window-symbol-UniqueId"",""host_wall_unique_id"":""observed-wall-UniqueId"",""offset_mm"":number,""sill_height_mm"":number}
 Doors and windows must use an actual loaded matching FamilySymbol and an observed native Wall host. Do not substitute generic geometry for missing families; ask the user to load a compatible family if none is available. Never infer unobserved levels, symbols or host walls. Deletion is destructive and must be shown separately in the approval summary. No arbitrary Revit API source code or macros.",
+            "freecad" => @"
+EXISTING-PROJECT OPERATOR MODE (FreeCAD / NextCAD):
+Use the current FreeCAD native document snapshot and native_catalogue.commands list. For direct edits to the open model, return operator_plan and skip the new-building interview. Each tool ID must be exactly freecad.<id> from the live registry. Use only the documented arguments and stable object names in the observation. FreeCAD executes the approved plan through its typed native dispatcher as one undo transaction; on failure it aborts the transaction. Do not output Python, macros, console commands, arbitrary scripts or guessed tool IDs. The workbench re-inspects and republishes the project afterward. If a target, required workbench or parameter is not present, ask one precise question and make no changes.",
             "bimcraft" => @"
 EXISTING-PROJECT OPERATOR MODE (BIMCraft):
 Use the current live desktop_context, inspect_model objects and native_catalogue.commands as the source of truth. Return operator_plan only when a stable open document and the command catalogue are present. Each tool must be exactly bimcraft.<id> from that catalogue; the native command ID and parameter descriptor are authoritative. Only use registered edit commands that are undoable. arguments_json must contain only documented parameters and the correct JSON types. No arbitrary scripts, code, terminal commands or Revit/AutoCAD/FreeCAD API calls. BIMCraft will preview the operation with its native MCP dry-run and execute the approved actions as one atomic batch, then inspect the model again. If the required command, element identity, parameter or placement is not advertised by the live BIMCraft project, ask one clear question and make no changes.",
@@ -1592,25 +1600,29 @@ The shared operator panel does not expose a write API for this host. Continue us
         }
         else if (tool.StartsWith("bimcraft.", StringComparison.Ordinal))
         {
-            ValidateBimCraftAction(workspace, tool.Substring("bimcraft.".Length), args);
+            ValidateNativeCatalogueAction(workspace, "bimcraft", tool.Substring("bimcraft.".Length), args);
+        }
+        else if (tool.StartsWith("freecad.", StringComparison.Ordinal))
+        {
+            ValidateNativeCatalogueAction(workspace, "freecad", tool.Substring("freecad.".Length), args);
         }
         else throw new InvalidOperationException("The native operation is not supported by this adapter.");
     }
 
-    private static void ValidateBimCraftAction(JsonElement workspace, string commandId, JsonElement arguments)
+    private static void ValidateNativeCatalogueAction(JsonElement workspace, string hostId, string commandId, JsonElement arguments)
     {
         if (!workspace.TryGetProperty("native_catalogue", out JsonElement nativeCatalogue) ||
             !nativeCatalogue.TryGetProperty("commands", out JsonElement catalogue))
-            throw new InvalidOperationException("The live BIMCraft workspace did not publish its native command catalogue.");
-        JsonElement command = FindBimCraftCommand(catalogue, commandId);
+            throw new InvalidOperationException("The live " + hostId + " workspace did not publish its native command catalogue.");
+        JsonElement command = FindNativeCommand(catalogue, commandId);
         if (command.ValueKind != JsonValueKind.Object)
-            throw new InvalidOperationException("BIMCraft does not currently advertise native command '" + commandId + "'.");
+            throw new InvalidOperationException("The live '" + hostId + "' catalogue does not advertise native command '" + commandId + "'.");
         if (!command.TryGetProperty("undoable", out JsonElement undoable) || undoable.ValueKind != JsonValueKind.True)
-            throw new InvalidOperationException("The BIMCraft command is not explicitly marked undoable.");
+            throw new InvalidOperationException("The " + hostId + " command is not explicitly marked undoable.");
         if (!command.TryGetProperty("registration_kind", out JsonElement kind) ||
             kind.ValueKind != JsonValueKind.String ||
             !string.Equals(kind.GetString(), "edit", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The BIMCraft command is not explicitly registered as a native edit command.");
+            throw new InvalidOperationException("The " + hostId + " command is not explicitly registered as a native edit command.");
 
         JsonElement descriptor = default;
         foreach (string key in new[] { "parameters", "params", "params_doc" })
@@ -1622,25 +1634,25 @@ The shared operator panel does not expose a write API for this host. Continue us
             foreach (JsonProperty argument in arguments.EnumerateObject())
             {
                 if (!properties.TryGetProperty(argument.Name, out JsonElement propertySchema))
-                    throw new InvalidOperationException("BIMCraft command '" + commandId + "' does not advertise parameter '" + argument.Name + "'.");
+                    throw new InvalidOperationException("Native command '" + commandId + "' does not advertise parameter '" + argument.Name + "'.");
                 if (propertySchema.ValueKind == JsonValueKind.Object &&
                     propertySchema.TryGetProperty("type", out JsonElement type) &&
                     type.ValueKind == JsonValueKind.String &&
                     !BimCraftJsonTypeMatches(argument.Value, type.GetString() ?? ""))
-                    throw new InvalidOperationException("BIMCraft parameter '" + argument.Name + "' has the wrong JSON type.");
+                    throw new InvalidOperationException("Native command parameter '" + argument.Name + "' has the wrong JSON type.");
             }
             if (descriptor.TryGetProperty("required", out JsonElement required) && required.ValueKind == JsonValueKind.Array)
                 foreach (JsonElement requiredName in required.EnumerateArray())
                     if (requiredName.ValueKind == JsonValueKind.String &&
                         !arguments.TryGetProperty(requiredName.GetString()!, out _))
-                        throw new InvalidOperationException("BIMCraft command '" + commandId + "' requires parameter '" + requiredName.GetString() + "'.");
+                        throw new InvalidOperationException("Native command '" + commandId + "' requires parameter '" + requiredName.GetString() + "'.");
         }
         else if (descriptor.ValueKind == JsonValueKind.String)
         {
             Dictionary<string, bool> parameters = ReadBimCraftTextParameters(descriptor.GetString() ?? "");
             foreach (JsonProperty argument in arguments.EnumerateObject())
                 if (!parameters.ContainsKey(argument.Name))
-                    throw new InvalidOperationException("BIMCraft's live command descriptor does not define parameter '" + argument.Name + "'.");
+                    throw new InvalidOperationException("The live native command descriptor does not define parameter '" + argument.Name + "'.");
             foreach (KeyValuePair<string, bool> parameter in parameters)
                 if (!parameter.Value && !arguments.TryGetProperty(parameter.Key, out _))
                     throw new InvalidOperationException("BIMCraft command '" + commandId + "' requires parameter '" + parameter.Key + "'.");
@@ -1700,7 +1712,7 @@ The shared operator panel does not expose a write API for this host. Continue us
             _ => true
         };
 
-    private static JsonElement FindBimCraftCommand(JsonElement value, string commandId)
+    private static JsonElement FindNativeCommand(JsonElement value, string commandId)
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -1709,7 +1721,7 @@ The shared operator panel does not expose a write API for this host. Continue us
                 return value.Clone();
             foreach (JsonProperty property in value.EnumerateObject())
             {
-                JsonElement found = FindBimCraftCommand(property.Value, commandId);
+                JsonElement found = FindNativeCommand(property.Value, commandId);
                 if (found.ValueKind == JsonValueKind.Object) return found;
             }
         }
@@ -1717,7 +1729,7 @@ The shared operator panel does not expose a write API for this host. Continue us
         {
             foreach (JsonElement item in value.EnumerateArray())
             {
-                JsonElement found = FindBimCraftCommand(item, commandId);
+                JsonElement found = FindNativeCommand(item, commandId);
                 if (found.ValueKind == JsonValueKind.Object) return found;
             }
         }
