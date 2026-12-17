@@ -76,11 +76,13 @@ def main() -> int:
         )
     repo = Path(__file__).resolve().parents[1]
     mod_root = Path(sys.argv[1]).expanduser().resolve()
+def required_package_files(repo: Path) -> tuple[Path, ...]:
+    """Return every source file required for a usable installed FreeCAD assistant."""
     workbench_source = repo / "adapters" / "freecad" / "NextAIWorkbench"
     shared_ai_source = repo / "adapters" / "nextcad-ai" / "NextAI" / "next_ai"
     knowledge_source = repo / "adapters" / "nextcad-ai" / "NextAI" / "knowledge_packs"
     universal_host_source = repo / "adapters" / "universal-host"
-    required = (
+    return (
         workbench_source / "Init.py",
         workbench_source / "InitGui.py",
         workbench_source / "nextai_panel.py",
@@ -95,7 +97,12 @@ def main() -> int:
         universal_host_source / "nextai_host_core.py",
         universal_host_source / "host_version_support.py",
         universal_host_source / "floorplan_contract.py",
+        universal_host_source / "design_intake.py",
+        knowledge_source / "skills" / "architectural-design" / "SKILL.md",
     )
+
+    required = required_package_files(repo)
+
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise SystemExit("NextAI FreeCAD package is incomplete: " + ", ".join(missing))

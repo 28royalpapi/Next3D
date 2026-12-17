@@ -14,6 +14,15 @@ SPEC.loader.exec_module(installer)
 
 
 class FreeCADStartupInstallerTests(unittest.TestCase):
+    def test_installer_manifest_requires_deterministic_architectural_interview_and_skill(self):
+        required = installer.required_package_files(ROOT)
+        self.assertIn(ROOT / "adapters" / "universal-host" / "design_intake.py", required)
+        self.assertIn(
+            ROOT / "adapters" / "nextcad-ai" / "NextAI" / "knowledge_packs"
+            / "skills" / "architectural-design" / "SKILL.md",
+            required,
+        )
+
     def test_sets_nextai_as_startup_workbench_without_removing_other_preferences(self):
         with tempfile.TemporaryDirectory() as temp:
             config = Path(temp) / "user.cfg"
