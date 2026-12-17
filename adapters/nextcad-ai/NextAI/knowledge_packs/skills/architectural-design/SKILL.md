@@ -67,7 +67,7 @@ Ask for one roof type: flat, gable, hip, shed or mansard. Collect pitch, thickne
 
 The roof must be coordinated with the top floor footprint and eaves elevation. A validated roof solid is not the same as complete roof construction: do not claim roof covering, rafters, gutters, downpipes, drainage, sections or weathering details exist unless those native objects are separately generated and checked.
 
-When producing architectural elevations, show the entire building in one combined building view per side, not one disconnected elevation per floor. Generate front, rear, left and right elevations from the complete multi-storey model, including all storeys, upper-floor setbacks, roof and major projections. The roof must appear in each elevation where geometrically visible. Never describe a floor plan as an elevation; never call elevations complete until native drawing views/sheets are created and verified.
+When the approved roof is supplied, the FreeCAD builder creates one native TechDraw page with four orthographic views: front, rear, left and right. Every view must reference the complete set of building solids across all storeys, including upper-floor setbacks, slabs, stairs, openings and roof; do not create one disconnected elevation per floor. The roof must appear wherever geometrically visible. The native builder verifies that all four views reference the same complete source-object set. A geometry receipt is not save/reopen acceptance; keep the file round-trip gate separate. Never describe a floor plan as an elevation.
 
 ## Native plan generation and validation
 
