@@ -56,7 +56,7 @@ For commercial or mixed-use projects in guided mode only, collect commercial_off
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
 Ask whether dimensions are scaled or schematic. A total plot area alone does not define its shape: when only plot_area_m2 is supplied, offer a clearly labelled provisional rectangular boundary, defaulting to a square unless the user supplies a width/depth aspect ratio, and require explicit approval before using that assumed shape; never present it as surveyed geometry. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, quarter-turn L, Nigerian dog-leg, open-well half-turn, or spiral), preferred location, clear width and the ground-to-first finished floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Then collect level_vertical_dimensions for EVERY storey: unique level_id, floor_to_floor_height_mm, clear_ceiling_height_mm, slab_thickness_mm and ceiling_service_zone_mm. These are separate measurements: floor-to-floor is not clear floor-to-ceiling height. Validate clear height + service zone + slab does not exceed the level's floor-to-floor interval. Collect level_floor_plates for EVERY storey with x_mm/y_mm offsets, width_mm and depth_mm relative to the site/building bounding envelope. Never assume upper-floor footprint equals the ground floor. Ask the user whether the upper-floor layout should be derived-and-edited or independently designed. Each floor requires its own room schedule and grid allocations; double-height spaces must be represented as explicit upper-floor open-to-below voids, not normal rooms. Do not claim the stair connects floors until a native stair, landing and slab opening have been created and verified in the host.
-Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
+Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). For a one-storey floor plan, ask how many doors and windows are required; zero is a valid explicit answer. Preserve each requested opening in the opening schedule. If exact positions or sizes were not supplied, propose them on valid room walls, mark dimensions as proposed, and show the schedule in the approval preview. Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Never claim compliance with a code that is not identified and validated.
 Once the required one-storey architectural brief is complete, create a floor_plan proposal with one uniquely named zone for every requested space, up to 500 distinct spaces per floor. In custom mode, preserve the confirmed named schedule exactly, including space_type, entry marker, optional area constraints and requested adjacency metadata. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
 Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. Use sensible room proportions and connected circulation. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
@@ -400,6 +400,27 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "commercial_office_size_mode": { "enum": ["equal", "individual"] },
             "commercial_office_sizes_m2": { "type": "array", "maxItems": 500, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
             "additional_spaces": { "type": "array", "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+            "door_count": { "type": "integer", "minimum": 0, "maximum": 120 },
+            "window_count": { "type": "integer", "minimum": 0, "maximum": 120 },
+            "opening_schedule": {
+              "type": "array", "maxItems": 120,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "kind": { "enum": ["door", "window"] },
+                  "room_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "wall": { "enum": ["north", "south", "east", "west"] },
+                  "offset_mm": { "type": "number", "minimum": 0 },
+                  "width_mm": { "type": "number", "minimum": 300, "maximum": 4000 },
+                  "height_mm": { "type": "number", "minimum": 300, "maximum": 10000 },
+                  "sill_height_mm": { "type": "number", "minimum": 0, "maximum": 10000 },
+                  "dimension_status": { "enum": ["proposed", "confirmed"] }
+                },
+                "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
+                "additionalProperties": false
+              }
+            },
             "room_program": {
               "type": "array", "minItems": 1, "maxItems": 500,
               "items": {
@@ -611,7 +632,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "GRID-ALLOCATION EXECUTION CONTRACT: The host application deterministically expands the confirmed room_program and grid_room_allocations. " +
                 "Return floor_plan as null in grid mode; do not repeat the room schedule as hundreds of generated room objects. " +
                 "Do not invent rooms, alter room IDs, change axis coordinates, or emit additional properties. " +
-                "Only return brief_updates for fields the user explicitly confirmed in this turn.";
+                "Because door_count and window_count are confirmed, also provide opening_schedule in brief_updates with exactly those counts. " +
+                "Use only confirmed room IDs and wall sides; place each opening wholly on its room wall, use millimetres, door sill 0, and proposed dimensions unless measured values were supplied. " +
+                "Only return brief_updates for fields the user explicitly confirmed or opening_schedule derived as a clearly marked proposal.";
         }
         var messages = new List<object>
         {
@@ -729,6 +752,28 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 },
                 wall_height_mm = new { type = "number", minimum = 2000, maximum = 10000 },
                 wall_thickness_mm = new { type = "number", minimum = 50, maximum = 1000 },
+                openings = new
+                {
+                    type = "array", maxItems = 120,
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            id = new { type = "string", minLength = 1, maxLength = 100 },
+                            kind = new { @enum = new[] { "door", "window" } },
+                            room_id = new { type = "string", minLength = 1, maxLength = 100 },
+                            wall = new { @enum = new[] { "north", "south", "east", "west" } },
+                            offset_mm = new { type = "number", minimum = 0 },
+                            width_mm = new { type = "number", minimum = 300, maximum = 4000 },
+                            height_mm = new { type = "number", minimum = 300, maximum = 10000 },
+                            sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
+                        },
+                        required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
+                        additionalProperties = false
+                    }
+                },
                 grid = new { anyOf = new object[] { gridSchema, new { type = "null" } } },
                 rooms = new
                 {
@@ -1185,7 +1230,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ["wall_thickness_mm"] = 200,
             ["grid"] = gridNode.DeepClone(),
             ["rooms"] = rooms,
-            ["openings"] = new JsonArray(),
+            ["openings"] = _brief.TryGetValue("opening_schedule", out JsonElement confirmedOpeningSchedule) &&
+                confirmedOpeningSchedule.ValueKind == JsonValueKind.Array
+                    ? JsonNode.Parse(confirmedOpeningSchedule.GetRawText()) as JsonArray ?? new JsonArray()
+                    : new JsonArray(),
             ["warnings"] = new JsonArray(
                 JsonValue.Create("Default wall height 3000 mm and wall thickness 200 mm are proposed assumptions; review them before native authoring.")
             )
@@ -1468,10 +1516,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         JsonObject solved = JsonNode.Parse(stdout) as JsonObject
             ?? throw new InvalidOperationException("PlanScript returned an invalid JSON floor-plan result.");
-        int solverOpeningCandidates = solved["openings"] is JsonArray openingArray ? openingArray.Count : 0;
-        solved.Remove("openings");
-        solved["solver_opening_candidate_count"] = solverOpeningCandidates;
-        solved["native_openings_status"] = "not_created_by_current_shared_host_builder";
+        JsonObject requested = JsonNode.Parse(floorPlanJson) as JsonObject
+            ?? throw new InvalidOperationException("The approved model floor plan is not a valid JSON object.");
+        // The geometry solver is responsible for room arrangement only. It must
+        // not silently discard the model's explicit, approval-bound opening plan.
+        // Never substitute solver-invented opening candidates for the requested schedule.
+        JsonArray requestedOpenings = requested["openings"] is JsonArray suppliedOpenings
+            ? suppliedOpenings.DeepClone().AsArray()
+            : new JsonArray();
+        solved["openings"] = requestedOpenings;
+        solved["native_openings_status"] = "proposed_for_native_host_validation";
         if (solved["solver_access"] is JsonObject access)
             access["native_doors_created"] = false;
         return solved.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
@@ -1553,7 +1607,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
         "residential_unit_count", "residential_unit_mix",
         "commercial_office_count", "commercial_office_size_mode",
-        "commercial_office_sizes_m2", "additional_spaces",
+        "commercial_office_sizes_m2", "additional_spaces", "door_count", "window_count", "opening_schedule",
         "room_program", "scale_mode", "plot_dimensions_mm", "site_dimensions_mm",
         "vertical_circulation", "floor_to_floor_height_mm", "roof_type", "services_requested",
         "road_edge", "north_rotation_degrees", "jurisdiction", "preferred_layout",
@@ -1722,6 +1776,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return "Are there double-height or open-to-below spaces? List each void by the storeys it spans and its position/dimensions. If there are none, explicitly confirm an empty upper_floor_voids list.";
         if (!HasConfirmedArray("floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed"))
             return "Are any floor-to-ceiling windows, glazed doors or curtain-wall sections required? Specify storey, wall, width, sill height and opening height. If none are required, explicitly confirm an empty floor_to_ceiling_openings list.";
+        if (!TryGetBriefInt("door_count", out int requestedDoors) || requestedDoors < 0 || requestedDoors > 120)
+            return "How many doors should this floor plan contain? Give the total number, including entrance and internal doors.";
+        if (!TryGetBriefInt("window_count", out int requestedWindows) || requestedWindows < 0 || requestedWindows > 120)
+            return "How many windows should this floor plan contain? Give the total number; I will propose wall positions and dimensions for approval unless you provide them.";
         if (!HasNonEmptyArray("services_requested"))
             return "Which drawing packages should follow the layout: architectural only, or also electrical, mechanical and plumbing? You can request any combination.";
         if (RequestsEngineeringServices() && !HasText("jurisdiction"))
@@ -2106,10 +2164,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "The confirmed glazing schedule is preserved, but no drawing will be generated until native window/curtain-wall placement is implemented and validated.");
         if (plan.TryGetProperty("openings", out JsonElement openings) &&
             openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0 &&
-            !string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_hostId, "freecad", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                "The active native host does not yet create verified door/window objects from the proposed opening schedule. " +
-                "The current AutoCAD 2D drafting path supports plan-view wall gaps and symbols only; Revit, FreeCAD and BIMCraft remain gated until their hosted opening implementations pass native tests.");
+                "This opening operation is currently enabled only for AutoCAD 2D plan symbols and the FreeCAD Arch hosted-opening path. Revit and BIMCraft remain gated until their own native opening tests pass.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() is < 1 or > 500)
             throw new InvalidOperationException("The proposed plan must contain between 1 and 500 named spaces.");
@@ -2150,6 +2208,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             rectangles.Add((name, x, y, w, d));
         }
 
+        ValidateOpeningSchedule(plan, rooms, ReadNumber(plan, "wall_height_mm", 2000, 10000));
+
         if (_brief.TryGetValue("room_program", out JsonElement exactRoomProgram) &&
             exactRoomProgram.ValueKind == JsonValueKind.Array)
         {
@@ -2170,6 +2230,68 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 throw new InvalidOperationException("The plan must contain every requested custom space name exactly once.");
         }
 
+    }
+
+
+    private void ValidateOpeningSchedule(JsonElement plan, JsonElement rooms, double wallHeightMm)
+    {
+        JsonElement openings = plan.TryGetProperty("openings", out JsonElement source) &&
+            source.ValueKind == JsonValueKind.Array ? source : default;
+        int requestedDoors = _brief.TryGetValue("door_count", out JsonElement doorsNode) &&
+            doorsNode.TryGetInt32(out int doors) ? doors : 0;
+        int requestedWindows = _brief.TryGetValue("window_count", out JsonElement windowsNode) &&
+            windowsNode.TryGetInt32(out int windows) ? windows : 0;
+        int actualDoors = 0, actualWindows = 0;
+        if (openings.ValueKind == JsonValueKind.Array)
+        {
+            if (openings.GetArrayLength() > 120)
+                throw new InvalidOperationException("The opening schedule exceeds 120 entries.");
+            var roomRects = new Dictionary<string, (double Width, double Depth)>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonElement room in rooms.EnumerateArray())
+            {
+                string roomId = room.GetProperty("id").GetString() ?? "";
+                JsonElement rect = room.GetProperty("rect");
+                roomRects[roomId] = (
+                    ReadNumber(rect, "width_mm", 900, 100000),
+                    ReadNumber(rect, "depth_mm", 900, 100000));
+            }
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var intervals = new List<(string Room, string Wall, double Start, double End, string Id)>();
+            foreach (JsonElement opening in openings.EnumerateArray())
+            {
+                string id = opening.GetProperty("id").GetString() ?? "";
+                string kind = opening.GetProperty("kind").GetString() ?? "";
+                string roomId = opening.GetProperty("room_id").GetString() ?? "";
+                string wall = opening.GetProperty("wall").GetString() ?? "";
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                    throw new InvalidOperationException("Every door/window needs a unique non-empty ID.");
+                if (kind == "door") actualDoors++;
+                else if (kind == "window") actualWindows++;
+                else throw new InvalidOperationException($"Opening '{id}' must be a door or window.");
+                if (!roomRects.TryGetValue(roomId, out var roomSize))
+                    throw new InvalidOperationException($"Opening '{id}' references an unknown room ID.");
+                if (wall is not ("north" or "south" or "east" or "west"))
+                    throw new InvalidOperationException($"Opening '{id}' has an invalid wall side.");
+                double wallLength = wall is "north" or "south" ? roomSize.Width : roomSize.Depth;
+                double offset = ReadNumber(opening, "offset_mm", 0, wallLength);
+                double width = ReadNumber(opening, "width_mm", 300, 4000);
+                double height = ReadNumber(opening, "height_mm", 300, wallHeightMm);
+                double sill = ReadNumber(opening, "sill_height_mm", 0, wallHeightMm);
+                if (offset + width > wallLength + 1e-6 || sill + height > wallHeightMm + 1e-6)
+                    throw new InvalidOperationException($"Opening '{id}' does not fit its selected room wall or wall height.");
+                if (kind == "door" && sill > 1e-6)
+                    throw new InvalidOperationException($"Door '{id}' must have a zero sill height.");
+                foreach (var previous in intervals)
+                    if (previous.Room.Equals(roomId, StringComparison.OrdinalIgnoreCase) &&
+                        previous.Wall == wall &&
+                        Math.Min(previous.End, offset + width) - Math.Max(previous.Start, offset) > 1e-6)
+                        throw new InvalidOperationException($"Openings '{previous.Id}' and '{id}' overlap on the same room wall.");
+                intervals.Add((roomId, wall, offset, offset + width, id));
+            }
+        }
+        if (actualDoors != requestedDoors || actualWindows != requestedWindows)
+            throw new InvalidOperationException(
+                $"The proposed plan contains {actualDoors} doors and {actualWindows} windows, but the confirmed brief requires {requestedDoors} doors and {requestedWindows} windows.");
     }
 
     private static double ReadNumber(JsonElement element, string property, double minimum, double maximum)
