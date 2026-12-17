@@ -274,3 +274,15 @@ corpus and not a native execution-trace dataset. The full corpus builder also in
 rows outside the mixed-source sampling caps. Rebuild the merged corpus and repeat the exact
 Qwen tokenizer/leakage audit after other sources, skills, capability lessons and native traces
 are merged before fine-tuning.
+
+## NextAI CAD/BIM Operator 500-step multimodal pilot
+
+The private Kaggle pilot is a separate candidate experiment; it does not overwrite the existing 6,000-step checkpoint. It starts from Qwen3.5-0.8B and requests exactly 500 optimizer steps with effective batch 2, LoRA rank 8, a T4 GPU, no Hugging Face upload and no GGUF export. It must be promoted only after the same held-out evaluation is run on the baseline and candidate.
+
+The v4 authored corpus has 21 operator topics (20 general topics × 18 examples, plus 50 dedicated two-bedroom bungalow cases): 315 training, 50 validation and 45 held-out test records before adding the one real multi-level visual reference. The two-bedroom set contains five distinct non-overlapping room-box layouts, 35 train / 10 validation / 5 test records, with plot-vs-footprint dimensions, stable room IDs, two bedrooms, master ensuite, shared bathroom, room area, five hosted door entries, four hosted window entries and five roof forms. The generated plan images calculate room areas from the scaled geometry.
+
+The notebook additionally fetches two annotated floor-plan images from the same Swiss Dwellings building (ground at 0.0 m and an upper plan at 5.8 m), with distinct plan IDs, room geometry, room types, access relationships and elevation metadata. The dataset is published under CC BY 4.0; the notebook records source and attribution. This is a floor-plan visual reference, not a screenshot of the AutoCAD/Revit/FreeCAD/BIMCraft user interface. All original CAD-host UI diagrams are explicitly labelled synthetic schematics rather than commercial-application screenshots.
+
+The run preflight validates all image paths, train/validation/test counts and host coverage before calling Kaggle. It evaluates the full 45-record test split, including the dedicated two-bedroom held-out cases, then uploads the receipt and adapter/evaluation bundle as a GitHub Actions artifact. A completed kernel or low loss is not evidence of native CAD execution or engineering approval.
+
+The real-host test procedures and free official fixture/SDK links are in [NATIVE_AUTOCAD_REVIT_FREECAD_BIMCRAFT_TEST_FIXTURES.md](../../docs/next-ai/NATIVE_AUTOCAD_REVIT_FREECAD_BIMCRAFT_TEST_FIXTURES.md). AutoCAD 2025 and Revit 2025 sample data / SDKs are free to obtain where Autodesk provides them, but their desktop host applications remain licensed. FreeCAD 26.3 is tested with a pinned portable build; BIMCraft 0.12 has a separate headless CLI save/reopen acceptance. Each host's missing 3D BIM features are stated in its receipt and must not be treated as passed.
