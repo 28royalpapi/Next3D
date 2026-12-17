@@ -13,7 +13,7 @@ sys.path.insert(0, str(FINAL_DIR))
 
 from PIL import Image
 import build_final_operator_curriculum as curriculum
-from merge_final_operator_corpus import merge
+from merge_final_operator_corpus import merge, merge_native_operator_trace_corpus
 from operator_training_gate import (
     EXPECTED_HOST_VERSIONS,
     _minimum_record_counts,
@@ -22,6 +22,250 @@ from operator_training_gate import (
 
 
 class FinalOperatorMergeTests(unittest.TestCase):
+    def test_separate_native_trace_dataset_is_merged_into_audited_training_corpus(self):
+        with tempfile.TemporaryDirectory(prefix="nextai-native-trace-corpus-") as temp:
+            root = Path(temp)
+            base = root / "audited-base"
+            traces = root / "native-traces"
+            enriched = root / "enriched-base"
+            base.mkdir()
+            traces.mkdir()
+
+            for split in ("train", "validation", "test"):
+                image = base / "images" / f"{split}.png"
+                image.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (32, 32), (230, 230, 230)).save(image)
+                row = {
+                    "record_id": f"base-{split}",
+                    "split": split,
+                    "source_group_sha256": f"base-project-{split}",
+                    "split_group": f"base-skill-{split}",
+                    "images": [f"images/{split}.png"],
+                    "messages": [
+                        {"role": "user", "content": f"Existing audited {split} task."},
+                        {"role": "assistant", "content": "Audited result."},
+                    ],
+                }
+                (base / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+            (base / "manifest.json").write_text(
+                json.dumps({"schema_version": "base-audited.v1", "total_records": 3}),
+                encoding="utf-8",
+            )
+            (base / "corpus_audit.json").write_text(
+                json.dumps({"status": "PASS", "schema_version": 1}), encoding="utf-8"
+            )
+
+            hosts = tuple(EXPECTED_HOST_VERSIONS)
+            trace_rows = []
+            evidence_fields = {
+                "workspace_observations_by_host": {host: [] for host in hosts},
+                "tool_use_episodes_by_host": {host: [] for host in hosts},
+                "native_execution_traces_by_host": {host: [] for host in hosts},
+                "save_reopen_receipts_by_host": {host: [] for host in hosts},
+            }
+            inventory = []
+
+            def add_file(relative, content):
+                file_path = traces / relative
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+                file_path.write_bytes(content)
+                inventory.append({
+                    "path": relative,
+                    "bytes": file_path.stat().st_size,
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                })
+
+            for host, version in EXPECTED_HOST_VERSIONS.items():
+                record_id = f"{host}-native-001"
+                project_hash = hashlib.sha256((host + "-project").encode()).hexdigest()
+                before = traces / "images" / host / f"{record_id}-before.png"
+                before.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (48, 32), (180, 180, 180)).save(before)
+                after = traces / "images" / host / f"{record_id}-after.png"
+                Image.new("RGB", (48, 32), (160, 160, 160)).save(after)
+                before_rel = before.relative_to(traces).as_posix()
+                after_rel = after.relative_to(traces).as_posix()
+                for image_path in (before, after):
+                    inventory.append({
+                        "path": image_path.relative_to(traces).as_posix(),
+                        "bytes": image_path.stat().st_size,
+                        "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+                    })
+                trace_rel = f"evidence/{host}/{record_id}/trace.json"
+                trace_payload = json.dumps({"host": host, "native_execution": True}).encode()
+                trace_path = traces / trace_rel
+                trace_path.parent.mkdir(parents=True, exist_ok=True)
+                trace_path.write_bytes(trace_payload)
+                trace_sha = hashlib.sha256(trace_payload).hexdigest()
+                inventory.append({
+                    "path": trace_rel,
+                    "bytes": len(trace_payload),
+                    "sha256": trace_sha,
+                })
+                trace_rows.append({
+                    "record_id": record_id,
+                    "split": "train",
+                    "application": host,
+                    "application_version": version,
+                    "source_type": "native_host_capture",
+                    "synthetic": False,
+                    "source_group_sha256": project_hash,
+                    "split_group": project_hash,
+                    "images": [before_rel, after_rel],
+                    "operator_training_evidence": {
+                        "host_id": host,
+                        "workspace_observation": True,
+                        "tool_use_episode": True,
+                        "native_execution_trace": True,
+                        "save_reopen_receipt": False,
+                    },
+                    "messages": [
+                        {"role": "system", "content": "Operate the live CAD/BIM application."},
+                        {"role": "user", "content": "Modify the actual project."},
+                        {"role": "assistant", "content": "A typed native action was executed."},
+                    ],
+                })
+                common = {
+                    "record_id": record_id,
+                    "application": host,
+                    "application_version": version,
+                    "project_id_hash": project_hash,
+                    "split": "train",
+                    "source_type": "native_host_capture",
+                    "synthetic": False,
+                    "artifact_path": trace_rel,
+                    "artifact_sha256": trace_sha,
+                }
+                evidence_fields["workspace_observations_by_host"][host].append({
+                    **common,
+                    "evidence_id": record_id + "-workspace",
+                    "workspace_state_sha256": "1" * 64,
+                    "live_observation": True,
+                    "viewport_or_native_state_captured": True,
+                })
+                evidence_fields["tool_use_episodes_by_host"][host].append({
+                    **common,
+                    "evidence_id": record_id + "-tool-use",
+                    "tool_schema_sha256": "2" * 64,
+                    "arguments_sha256": "3" * 64,
+                    "tool_result_sha256": "4" * 64,
+                    "schema_source": "installed_native_adapter" if host in {"autocad", "revit"} else "live_host",
+                    "schema_validation_pass": True,
+                    "tool_name": host + ".create_native_object",
+                })
+                evidence_fields["native_execution_traces_by_host"][host].append({
+                    **common,
+                    "evidence_id": record_id + "-execution",
+                    "before_state_sha256": "5" * 64,
+                    "after_state_sha256": "6" * 64,
+                    "tool_result_sha256": "4" * 64,
+                    "native_execution_confirmed": True,
+                    "execution_status": "succeeded",
+                })
+
+            train_path = traces / "train.jsonl"
+            train_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in trace_rows),
+                encoding="utf-8",
+            )
+            inventory.append({
+                "path": "train.jsonl",
+                "bytes": train_path.stat().st_size,
+                "sha256": hashlib.sha256(train_path.read_bytes()).hexdigest(),
+            })
+            evidence_manifest = {
+                "schema_version": "nextai-operator-evidence-bundle.v1",
+                "host_versions": {
+                    host: {"version": version}
+                    for host, version in EXPECTED_HOST_VERSIONS.items()
+                },
+                **evidence_fields,
+                "host_training_weights": {
+                    "autocad": 0.45,
+                    "revit": 0.40,
+                    "freecad": 0.075,
+                    "bimcraft": 0.075,
+                },
+                "split_integrity": {
+                    "cross_split_project_leakage": 0,
+                    "cross_split_skill_leakage": 0,
+                    "heldout_used_for_gradient_updates": False,
+                    "heldout_used_for_retrieval": False,
+                },
+            }
+            evidence_path = traces / "operator_evidence_manifest.json"
+            evidence_path.write_text(json.dumps(evidence_manifest, indent=2), encoding="utf-8")
+            inventory.append({
+                "path": "operator_evidence_manifest.json",
+                "bytes": evidence_path.stat().st_size,
+                "sha256": hashlib.sha256(evidence_path.read_bytes()).hexdigest(),
+            })
+            trace_manifest = {
+                "schema_version": "nextai-native-operator-trace-bundle.v1",
+                "status": "PASS",
+                "evidence_level": "L2_native_execution_trace",
+                "source_type": "native_host_capture",
+                "synthetic": False,
+                "record_count": len(trace_rows),
+                "files": inventory,
+            }
+            (traces / "manifest.json").write_text(json.dumps(trace_manifest, indent=2), encoding="utf-8")
+
+            result = merge_native_operator_trace_corpus(base, traces, enriched)
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["native_trace_records"], 4)
+            self.assertEqual(result["native_trace_records_by_host"], {host: 1 for host in hosts})
+            self.assertTrue((enriched / "operator_evidence_manifest.json").is_file())
+            manifest = json.loads((enriched / "manifest.json").read_text(encoding="utf-8"))
+            self.assertTrue(manifest["operator_evidence_artifacts_verified"])
+            self.assertEqual(manifest["records_by_split"], {"train": 5, "validation": 1, "test": 1})
+            self.assertTrue((enriched / "evidence/autocad/autocad-native-001/trace.json").is_file())
+            rows = [
+                json.loads(line)
+                for line in (enriched / "train.jsonl").read_text(encoding="utf-8").splitlines()
+            ]
+            trace_rows_out = [row for row in rows if row.get("operator_training_evidence")]
+            self.assertEqual(len(trace_rows_out), 4)
+            self.assertTrue(all(Path(row["images"][0]).is_absolute() for row in trace_rows_out))
+
+    def test_native_trace_merge_rejects_inventory_hash_mismatch(self):
+        with tempfile.TemporaryDirectory(prefix="nextai-native-trace-bad-hash-") as temp:
+            root = Path(temp)
+            base = root / "base"
+            traces = root / "traces"
+            output = root / "out"
+            base.mkdir()
+            traces.mkdir()
+            for split in ("train", "validation", "test"):
+                image = base / f"{split}.png"
+                Image.new("RGB", (16, 16)).save(image)
+                row = {
+                    "record_id": f"base-{split}", "split": split,
+                    "source_group_sha256": f"base-source-{split}",
+                    "split_group": f"base-group-{split}",
+                    "images": [f"{split}.png"],
+                    "messages": [{"role": "user", "content": "Inspect."}],
+                }
+                (base / f"{split}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+            (base / "manifest.json").write_text("{}", encoding="utf-8")
+            (base / "corpus_audit.json").write_text('{"status":"PASS"}', encoding="utf-8")
+            (traces / "train.jsonl").write_text("{}\n", encoding="utf-8")
+            (traces / "operator_evidence_manifest.json").write_text("{}", encoding="utf-8")
+            artifact = traces / "evidence" / "bad.json"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_text("bad", encoding="utf-8")
+            (traces / "manifest.json").write_text(json.dumps({
+                "status": "PASS",
+                "evidence_level": "L2_native_execution_trace",
+                "source_type": "native_host_capture",
+                "synthetic": False,
+                "files": [{
+                    "path": "evidence/bad.json", "bytes": 3, "sha256": "0" * 64
+                }],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "inventory SHA-256 mismatch"):
+                merge_native_operator_trace_corpus(base, traces, output)
+
     def test_merge_admits_only_hashed_four_host_receipts_linked_to_training_records(self):
         with tempfile.TemporaryDirectory(prefix="nextai-operator-evidence-merge-") as temp:
             root = Path(temp)
