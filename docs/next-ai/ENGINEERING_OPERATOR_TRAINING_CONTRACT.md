@@ -26,12 +26,12 @@ The initial four-host benchmark remains Windows-first and is pinned to:
 
 | Host | Initial benchmark version | Training emphasis |
 |---|---:|---:|
-| AutoCAD | 2025 | **35%** — primary CAD benchmark; DWG state, UCS/WCS, layers, entities, command context, 2D and 3D operation as implemented |
-| Revit | 2025 | **35%** — primary BIM benchmark; documents, levels, families, hosted elements, walls/floors/roofs, views, schedules and relationships |
-| FreeCAD | 26.3 | **15%** — parametric feature history, constraints, solids, architecture and native document round-trips |
-| BIMCraft | 0.12 | **15%** — live MCP command discovery, semantic BIM model and native command execution |
+| AutoCAD | 2025 | **40%** — primary CAD benchmark; DWG state, UCS/WCS, layers, entities, command context, 2D and 3D operation as implemented |
+| Revit | 2025 | **40%** — primary BIM benchmark; documents, levels, families, hosted elements, walls/floors/roofs, views, schedules and relationships |
+| FreeCAD | 26.3 | **10%** — parametric feature history, constraints, solids, architecture and native document round-trips |
+| BIMCraft | 0.12 | **10%** — live MCP command discovery, semantic BIM model and native command execution |
 
-AutoCAD and Revit together therefore receive 70% of the benchmark weight. They must be tested on real desktop installations, not merely source parsing or an SDK compile. The current AutoCAD typed executor is still a limited drawing-operation subset; Revit's typed operator is also a subset. Missing operations must be implemented in the host adapter before training examples can claim they can be executed. Civil 3D is a future host adapter and acceptance cohort, not a validated part of this four-host release.
+AutoCAD and Revit together therefore receive **80% of the native-operator replay weight**. The remaining 20% preserves meaningful native coverage for FreeCAD and BIMCraft. These percentages apply to verified native execution replay, not to the entire corpus: the broad engineering-knowledge corpus remains intact. They must be tested on real desktop installations, not merely source parsing or an SDK compile. The current AutoCAD typed executor is still a limited drawing-operation subset; Revit's typed operator is also a subset. Missing operations must be implemented in the host adapter before training examples can claim they can be executed. Civil 3D is a future host adapter and acceptance cohort, not a validated part of this four-host release.
 
 ## What counts as training evidence
 
@@ -69,7 +69,7 @@ The final training manifest must contain, for **each** of AutoCAD, Revit, FreeCA
 - real native execution traces;
 - native save/reopen receipts.
 
-This is a minimum gate, not a mastery claim. The benchmark must also assign at least 30% of training weight to AutoCAD and at least 30% to Revit, with at least 10% each to FreeCAD and BIMCraft. The weights must sum to 100%.
+This is a minimum gate, not a mastery claim. The benchmark must also assign exactly 40% of native-operator replay weight to AutoCAD, 40% to Revit, 10% to FreeCAD and 10% to BIMCraft. The weights must sum to 100%. Admission also requires at least 500 distinct training records per Autodesk host and 250 per other host for workspace observations, schema-grounded tool use and successful native execution, plus 100/100/50/50 save-close-reopen receipts respectively. These are minimum collection thresholds, not claims of mastery.
 
 The data split must prove zero cross-split project and skill-family leakage, and must never use held-out data for gradient updates or retrieval. The code gate is implemented in `training/nextai/final-operator-training/operator_training_gate.py`. The present 832-record course is L0-only and must fail this admission gate.
 
@@ -120,3 +120,7 @@ The audited base corpus must include `operator_evidence_manifest.json`. The merg
 Each receipt must identify its `record_id` in the base corpus training split, an `artifact_path` relative to that corpus, and the SHA-256 of the actual file. The merge rejects missing files, path traversal outside the corpus, hash mismatches and receipts that do not point to a real training record. The operator gate then checks the receipt's host, pinned version, evidence type, split, live/native provenance, schema validation, execution result and persistence checks.
 
 A count-only manifest, a hash string with no corresponding file, or a synthetic/mock result is insufficient. The notebook runs this gate **after** merging the audited base corpus and the L0 reference course, and **before** loading the model or performing gradient updates. The L0 course itself is expected to fail the operator evidence gate.
+
+## Priority weighting in actual training
+
+The 40/40/10/10 target is applied to **verified native operator replay**, not merely printed as metadata. Every unique corpus record remains in the progressive curriculum. The trainer additionally injects a deterministic, interleaved replay stream drawn only from successful native execution records tagged by the merge step. The replay stream allocates 40% of its exposures to AutoCAD, 40% to Revit, 10% to FreeCAD and 10% to BIMCraft. The final operator notebook sets this additional replay stream to 50% of the base ordered exposures. General engineering knowledge, authored L0 reference material and the rest of the audited corpus remain preserved; they are not relabelled as native tool execution.
