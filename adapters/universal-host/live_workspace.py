@@ -142,6 +142,27 @@ class LiveWorkspaceJournal:
             "objects_truncated": truncated or bool(snapshot.get("objects_truncated")),
             "workspace_summary": _clean(snapshot.get("workspace_summary") or {}),
         }
+        raw_viewport = snapshot.get("viewport_image")
+        if isinstance(raw_viewport, Mapping):
+            mime_type = str(raw_viewport.get("mime_type") or "")
+            data_base64 = raw_viewport.get("data_base64")
+            width = raw_viewport.get("width")
+            height = raw_viewport.get("height")
+            signature_ok = (
+                (mime_type == "image/jpeg" and isinstance(data_base64, str) and data_base64.startswith("/9j/"))
+                or (mime_type == "image/png" and isinstance(data_base64, str) and data_base64.startswith("iVBORw0KGgo"))
+            )
+            if (signature_ok and 64 <= len(data_base64) <= 300_000
+                    and isinstance(width, int) and 160 <= width <= 1600
+                    and isinstance(height, int) and 120 <= height <= 1200):
+                normalised["viewport_image"] = {
+                    "mime_type": mime_type,
+                    "data_base64": data_base64,
+                    "width": width,
+                    "height": height,
+                    "source": str(raw_viewport.get("source") or "native viewport")[:100],
+                    "captured_at": str(raw_viewport.get("captured_at") or "")[:64],
+                }
         model_revision_payload = {
             "document": normalised["document"],
             "units": normalised["units"],
@@ -296,6 +317,7 @@ class LiveWorkspaceJournal:
             "objects_truncated": snapshot["objects_truncated"],
             "objects": snapshot["objects"][:max(1, min(int(max_objects), 500))],
             "native_catalogue": snapshot["native_catalogue"],
+            "viewport_image": snapshot.get("viewport_image"),
             "recent_changes": events["events"],
             "sequence": current["sequence"],
             "revision_hash": events["events"][-1]["revision_hash"] if events["events"] else None,

@@ -178,6 +178,56 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         ))
         self.assertNotEqual(journal.operator_context("revit")["model_revision_hash"], initial_hash)
 
+    def test_bounded_native_viewport_image_is_available_to_operator_context(self):
+        journal = LiveWorkspaceJournal()
+        image_data = "/9j/" + ("A" * 100)
+        state = snapshot(
+            [{"id": "wall-1", "type": "Wall"}],
+            native_catalogue={},
+        )
+        state["viewport_image"] = {
+            "mime_type": "image/jpeg",
+            "data_base64": image_data,
+            "width": 768,
+            "height": 576,
+            "source": "FreeCAD active 3D viewport",
+            "captured_at": "2026-12-17T12:00:00+00:00",
+        }
+        journal.publish("freecad", state)
+        context = journal.operator_context("freecad")
+        self.assertEqual(context["viewport_image"]["mime_type"], "image/jpeg")
+        self.assertEqual(context["viewport_image"]["width"], 768)
+        self.assertEqual(context["viewport_image"]["data_base64"], image_data)
+
+    def test_oversized_or_untrusted_viewport_image_is_not_forwarded(self):
+        journal = LiveWorkspaceJournal()
+        state = snapshot([{"id": "wall-1", "type": "Wall"}])
+        state["viewport_image"] = {
+            "mime_type": "image/jpeg",
+            "data_base64": "/9j/" + ("A" * 300_001),
+            "width": 768,
+            "height": 576,
+        }
+        journal.publish("freecad", state)
+        context = journal.operator_context("freecad")
+        self.assertIsNone(context["viewport_image"])
+
+    def test_viewport_camera_image_does_not_change_model_revision_identity(self):
+        journal = LiveWorkspaceJournal()
+        state = snapshot([{"id": "wall-1", "type": "Wall"}])
+        state["viewport_image"] = {
+            "mime_type": "image/jpeg", "data_base64": "/9j/" + ("A" * 100),
+            "width": 768, "height": 576,
+        }
+        journal.publish("freecad", state)
+        first_hash = journal.operator_context("freecad")["model_revision_hash"]
+        state["viewport_image"] = {
+            "mime_type": "image/jpeg", "data_base64": "/9j/" + ("B" * 100),
+            "width": 768, "height": 576,
+        }
+        journal.publish("freecad", state)
+        self.assertEqual(journal.operator_context("freecad")["model_revision_hash"], first_hash)
+
     def test_rejects_non_finite_geometry_values(self):
         journal = LiveWorkspaceJournal()
         with self.assertRaises(LiveWorkspaceError):

@@ -43,6 +43,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("typed operator_plan", source)
         self.assertNotIn("Your only job is to interview the user and prepare a validated proposal", source)
 
+    def test_shared_designer_sends_native_viewport_image_as_multimodal_content_part(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        workspace = (ROOT / "adapters/universal-host/live_workspace.py").read_text(encoding="utf-8")
+        self.assertIn('TryGetProperty("viewport_image"', source)
+        self.assertIn('type = "image_url"', source)
+        self.assertIn("data:image/jpeg;base64,", source)
+        self.assertIn("viewport_image = viewportImageMetadata", source)
+        self.assertIn('normalised["viewport_image"]', workspace)
+        self.assertIn('"viewport_image": snapshot.get("viewport_image")', workspace)
+
     def test_dotnet_designer_exposes_approved_host_specific_operator_plans(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('operator_plan = new', source)

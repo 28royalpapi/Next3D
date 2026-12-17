@@ -112,6 +112,33 @@ class FakeGui:
 
 
 class FreeCADWorkspaceObserverRetryTests(unittest.TestCase):
+    def test_native_viewport_capture_returns_bounded_jpeg_payload(self):
+        class FakeView:
+            def saveImage(self, filename, width, height, background):
+                Path(filename).write_bytes(b"\\xff\\xd8" + b"viewport-image" * 3 + b"\\xff\\xd9")
+
+        image = OBSERVER._capture_viewport_image(FakeView())
+        self.assertEqual(image["mime_type"], "image/jpeg")
+        self.assertEqual(image["width"], 768)
+        self.assertEqual(image["height"], 576)
+        self.assertTrue(image["data_base64"].startswith("/9j/"))
+        self.assertEqual(image["source"], "FreeCAD active 3D viewport")
+
+    def test_native_viewport_capture_retries_at_lower_resolution_when_large(self):
+        class FakeView:
+            def __init__(self):
+                self.widths = []
+            def saveImage(self, filename, width, height, background):
+                self.widths.append(width)
+                size = 260_000 if width == 768 else 120_000
+                Path(filename).write_bytes(b"\\xff\\xd8" + (b"x" * (size - 4)) + b"\\xff\\xd9")
+
+        view = FakeView()
+        image = OBSERVER._capture_viewport_image(view)
+        self.assertEqual(view.widths, [768, 640])
+        self.assertEqual(image["width"], 640)
+        self.assertLessEqual(len(image["data_base64"]), 300_000)
+
     def test_camera_only_change_marks_live_workspace_dirty_and_publishes(self):
         observer = make_observer()
         view = FakeView()

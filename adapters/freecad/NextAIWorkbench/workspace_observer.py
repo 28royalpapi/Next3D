@@ -5,7 +5,12 @@ structured state to the local NextAI broker. It does not execute model actions.
 """
 from __future__ import annotations
 
+import base64
+import os
+import tempfile
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from adapter import host_identity, register_with_broker
@@ -57,6 +62,40 @@ def _native_tool_catalogue():
         # Manual observation must continue even if the optional agent package is absent.
         _NATIVE_CATALOGUE_CACHE = {"schema_version": "unavailable", "commands": []}
     return _NATIVE_CATALOGUE_CACHE
+
+
+def _capture_viewport_image(view):
+    """Capture only the active FreeCAD viewport, with a strict size budget."""
+    if view is None or not hasattr(view, "saveImage"):
+        return None
+    fd, filename = tempfile.mkstemp(prefix="nextai-viewport-", suffix=".jpg")
+    os.close(fd)
+    try:
+        for width, height in ((768, 576), (640, 480)):
+            try:
+                view.saveImage(filename, width, height, "Current")
+                image = Path(filename).read_bytes()
+            except Exception:
+                return None
+            # 225 KB of raw image bytes keeps the base64 payload within the
+            # local broker's 900 KB snapshot contract, including model geometry.
+            if len(image) < 4 or image[:2] != b"\\xff\\xd8" or image[-2:] != b"\\xff\\xd9":
+                return None
+            if len(image) <= 225_000:
+                return {
+                    "mime_type": "image/jpeg",
+                    "data_base64": base64.b64encode(image).decode("ascii"),
+                    "width": width,
+                    "height": height,
+                    "source": "FreeCAD active 3D viewport",
+                    "captured_at": datetime.now(timezone.utc).isoformat(),
+                }
+        return None
+    finally:
+        try:
+            os.unlink(filename)
+        except OSError:
+            pass
 
 
 def _object_state(obj: Any) -> dict:
@@ -244,7 +283,8 @@ class FreeCADWorkspaceObserver:
             "objects": objects,
             "object_count": object_count,
             "native_catalogue": _native_tool_catalogue(),
-            "workspace_summary": {"source": "FreeCAD native document observer + reviewed NextAI tool registry", "observed_at": time.time()},
+            "viewport_image": _capture_viewport_image(view),
+            "workspace_summary": {"source": "FreeCAD native document observer + reviewed NextAI tool registry + viewport capture", "observed_at": time.time()},
         }
 
     def publish_if_changed(self, force: bool = False):
