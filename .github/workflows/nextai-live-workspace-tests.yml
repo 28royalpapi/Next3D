@@ -32,6 +32,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextai-live-workspace-tests
+  cancel-in-progress: true
+
 jobs:
   live-workspace:
     runs-on: ubuntu-latest
