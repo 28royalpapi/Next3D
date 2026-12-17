@@ -111,8 +111,9 @@ class FreeCADWorkspaceObserver:
         self._registration_backoff = 3.0
         self.timer = QtCore.QTimer()
         self.timer.setInterval(self.interval_ms)
-        self.timer.timeout.connect(self.publish_if_changed)
+        self.timer.timeout.connect(self._tick)
         self._dirty = True
+        self._last_view_signature = None
         self._last_attempt = 0.0
         self._last_warning = 0.0
         self._registered = False
@@ -120,6 +121,7 @@ class FreeCADWorkspaceObserver:
     def start(self):
         identity = host_identity()
         self._host_id = identity.host_id
+        self._last_view_signature = self._view_signature()
         # Start observing even when the broker is not ready. Registration and
         # publication are retried by the GUI timer, without blocking the host UI.
         if hasattr(self.App, "addDocumentObserver"):
@@ -143,6 +145,31 @@ class FreeCADWorkspaceObserver:
                 self.Gui.Selection.removeObserver(self)
         except Exception:
             pass
+
+    def _view_signature(self):
+        """Cheap viewport signature so orbit, pan, zoom and view changes are observed."""
+        gui_document = _safe(lambda: self.Gui.activeDocument())
+        view = _safe(lambda: gui_document.activeView()) if gui_document else None
+        workbench = _safe(lambda: self.Gui.activeWorkbench())
+        return (
+            str(_safe(lambda: view.getCameraOrientation(), "")) if view else "",
+            str(_safe(lambda: view.getCamera(), ""))[:3500] if view else "",
+            str(_safe(lambda: view.getCameraType(), "")) if view and hasattr(view, "getCameraType") else "",
+            str(_safe(lambda: workbench.name(), workbench)) if workbench else "",
+        )
+
+    def _tick(self):
+        # The native document observer catches geometry changes. This lightweight
+        # signature separately catches user navigation that does not edit geometry.
+        try:
+            signature = self._view_signature()
+            if signature != self._last_view_signature:
+                self._last_view_signature = signature
+                self._dirty = True
+        except Exception:
+            # Never interrupt FreeCAD's GUI event loop for optional view observation.
+            pass
+        self.publish_if_changed()
 
     def _mark_dirty(self, *args):
         self._dirty = True

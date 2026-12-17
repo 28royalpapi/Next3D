@@ -84,7 +84,58 @@ def make_observer():
     return observer
 
 
+class FakeView:
+    def __init__(self):
+        self.camera = "camera-state-1"
+        self.orientation = "orientation-1"
+        self.camera_type = "Orthographic"
+
+    def getCameraOrientation(self):
+        return self.orientation
+
+    def getCamera(self):
+        return self.camera
+
+    def getCameraType(self):
+        return self.camera_type
+
+
+class FakeGui:
+    def __init__(self, view):
+        self.view = view
+
+    def activeDocument(self):
+        return types.SimpleNamespace(activeView=lambda: self.view)
+
+    def activeWorkbench(self):
+        return types.SimpleNamespace(name=lambda: "Part")
+
+
 class FreeCADWorkspaceObserverRetryTests(unittest.TestCase):
+    def test_camera_only_change_marks_live_workspace_dirty_and_publishes(self):
+        observer = make_observer()
+        view = FakeView()
+        observer.Gui = FakeGui(view)
+        observer._last_view_signature = observer._view_signature()
+        observer._dirty = False
+        published = []
+        def publish():
+            published.append(observer._dirty)
+            observer._dirty = False
+        observer.publish_if_changed = publish
+
+        view.camera = "camera-state-2"
+        observer._tick()
+
+        self.assertEqual(published, [True])
+        self.assertEqual(observer._last_view_signature[1], "camera-state-2")
+
+        # Orientation and projection changes are also observed independently.
+        view.orientation = "orientation-2"
+        observer._tick()
+        self.assertEqual(published, [True, True])
+        self.assertEqual(observer._last_view_signature[0], "orientation-2")
+
     def test_broker_unavailable_at_startup_is_retried_without_stopping_observer(self):
         observer = make_observer()
         registration = mock.Mock(side_effect=[RuntimeError("broker not started"), None])
