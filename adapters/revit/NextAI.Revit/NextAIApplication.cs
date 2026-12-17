@@ -106,7 +106,7 @@ public sealed class NextAIApplication : IExternalApplication
     {
         try
         {
-            if (args.IsCancelled()) return;
+            if (args.Status != RevitAPIEventStatus.Succeeded) return;
             if (ClosingProjectPathsByDocumentId.Remove(args.DocumentId, out string? path) &&
                 !string.IsNullOrWhiteSpace(path))
                 ClosedProjectPaths.Add(path);
