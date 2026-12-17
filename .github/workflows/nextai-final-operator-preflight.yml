@@ -7,6 +7,7 @@ on:
       - "training/nextai/final-operator-training/**"
       - "tests/nextai/test_final_operator_curriculum.py"
       - "tests/nextai/test_final_operator_training_gate.py"
+      - "tests/nextai/test_large_scale_training.py"
       - "tests/nextai/test_nextai_initial_adapter_warm_start.py"
       - "tests/nextai/test_final_operator_corpus_merge.py"
       - "tests/nextai/test_prepare_nextai_parent_adapter.py"
