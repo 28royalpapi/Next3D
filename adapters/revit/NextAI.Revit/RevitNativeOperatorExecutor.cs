@@ -61,16 +61,18 @@ internal static class RevitNativeOperatorExecutor
         // StairsEditScope owns a transaction group and must start before a normal Transaction.
         JsonElement firstOperatorAction = actions[0];
         string firstOperatorTool = firstOperatorAction.GetProperty("tool").GetString() ?? "";
-        if (actions.EnumerateArray().Any(action =>
-            string.Equals(action.GetProperty("tool").GetString(), "revit.create_stair", StringComparison.Ordinal)))
+        if (firstOperatorTool == "revit.create_stair")
         {
-            if (actions.GetArrayLength() != 1 || firstOperatorTool != "revit.create_stair")
+            if (actions.GetArrayLength() != 1)
                 throw new InvalidOperationException("Revit stair creation must be a single atomic action because it uses StairsEditScope.");
             return ExecuteStraightStair(
                 uiapp, doc, firstOperatorAction.GetProperty("arguments"),
                 planJson, latestWorkspaceJson, expectedVersion, expectedRevision,
                 documentId, root.GetProperty("goal").GetString() ?? "Create a native Revit stair.");
         }
+        if (actions.EnumerateArray().Any(action =>
+            string.Equals(action.GetProperty("tool").GetString(), "revit.create_stair", StringComparison.Ordinal)))
+            throw new InvalidOperationException("Revit stair creation must be the first and only action in its approved plan.");
 
         var createdIds = new List<string>();
         var modifiedIds = new List<string>();
@@ -719,7 +721,6 @@ internal static class RevitNativeOperatorExecutor
                 ?? throw new InvalidOperationException("Revit did not create a native Stairs element.");
             if (!stairs.IsValidType(stairType.Id))
                 throw new InvalidOperationException("The selected StairsType is not valid for this Revit Stairs element.");
-            stairs.ChangeTypeId(stairType.Id);
 
             using (Transaction transaction = new(doc, "Create and verify native stair run"))
             {
@@ -727,6 +728,9 @@ internal static class RevitNativeOperatorExecutor
                     throw new InvalidOperationException("Revit did not start the native stair component transaction.");
                 try
                 {
+                    stairs = doc.GetElement(stairsId) as Stairs
+                        ?? throw new InvalidOperationException("The Revit Stairs element disappeared after creation.");
+                    stairs.ChangeTypeId(stairType.Id);
                     stairs = doc.GetElement(stairsId) as Stairs
                         ?? throw new InvalidOperationException("The Revit Stairs element disappeared after type assignment.");
                     stairs.DesiredRisersNumber = desiredRisers;
