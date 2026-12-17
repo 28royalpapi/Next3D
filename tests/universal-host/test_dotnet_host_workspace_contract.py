@@ -319,6 +319,34 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         # designer does not claim hosted Revit/FreeCAD/BIMCraft door families.
         self.assertIn("supports plan-view wall gaps and symbols only", source)
 
+    def test_opt_in_native_trace_capture_is_visible_for_all_four_hosts(self):
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
+        self.assertIn('_hostId is "autocad" or "revit" or "freecad" or "bimcraft"', designer)
+        self.assertIn("ArmForNextApprovedExecution(_hostId)", designer)
+        self.assertIn('host is not ("autocad" or "revit" or "freecad" or "bimcraft")', recorder)
+        self.assertIn("ConsumeCapturePermission(hostId)", recorder)
+        self.assertIn("DiscardPendingOneShotCapture(string hostId)", recorder)
+
+    def test_autocad_reopen_lifecycle_records_native_save_reopen_evidence(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
+        self.assertIn("DocumentCreated += OnDocumentCreated", source)
+        self.assertIn("args.Document?.Name", source)
+        self.assertIn("TryRecordPendingSaveReopen(\n                \"autocad\"", source)
+        self.assertIn("ModelContentHash(reopenedRoot)", recorder)
+        self.assertIn("TryRecordSaveReopen(host, recordId, savedNativeFilePath, reopenedWorkspaceJson)", recorder)
+
+    def test_revit_document_opened_lifecycle_records_native_save_reopen_evidence(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
+        recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
+        self.assertIn("using Autodesk.Revit.DB.Events;", source)
+        self.assertIn("ControlledApplication.DocumentOpened += OnDocumentOpenedForOperatorEvidence", source)
+        self.assertIn("args.Document?.PathName", source)
+        self.assertIn('TryRecordPendingSaveReopen(\n                "revit"', source)
+        self.assertIn("ControlledApplication.DocumentOpened -= OnDocumentOpenedForOperatorEvidence", source)
+        self.assertIn("model_content_unchanged", recorder)
+
     def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn("creates one storey/level per approved plan", source)
