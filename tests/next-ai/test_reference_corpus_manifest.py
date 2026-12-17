@@ -34,7 +34,11 @@ class CuratedReferenceCorpusTests(unittest.TestCase):
         self.assertTrue(all(sample["license"] == "CC-BY-4.0" for sample, _ in selected))
         opted_in, skipped_opt_in = downloader.select_files(data, include_noncommercial_prototype=True)
         self.assertEqual(skipped_opt_in, 0)
-        self.assertEqual(len(opted_in), 54)
+        self.assertEqual(len(opted_in), 48)
+        opted_in_with_context, _ = downloader.select_files(
+            data, include_noncommercial_prototype=True, include_context=True
+        )
+        self.assertEqual(len(opted_in_with_context), 54)
 
     def test_manifest_excludes_videos_and_frame_event_archives(self):
         data = json.loads(MANIFEST.read_text(encoding="utf-8"))
