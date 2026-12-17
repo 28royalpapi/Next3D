@@ -100,14 +100,14 @@ jobs:
             echo "stop_verified=false" >> "$GITHUB_OUTPUT"
             exit 1
           fi
-          # The only known superseded submission is version 5. Kaggle's public
+          # The only known superseded submission is version 7. Kaggle's public
           # cancel-session endpoint accepts a kernel_session_id; CLI issue #1172
           # reports that the push versionNumber may be used for that id. Attempt
           # the API cancellation only for this known version; never delete the kernel.
           python - <<'PY'
           import os, requests, sys, time, subprocess
           token = os.environ["KAGGLE_API_TOKEN"]
-          url = "https://www.kaggle.com/api/v1/kernels/cancel-session/5"
+          url = "https://www.kaggle.com/api/v1/kernels/cancel-session/7"
           response = requests.post(url, headers={"Authorization": "Bearer " + token}, timeout=30)
           print("KAGGLE_CANCEL_HTTP_STATUS=" + str(response.status_code))
           print("KAGGLE_CANCEL_RESPONSE=" + response.text[:2000])
