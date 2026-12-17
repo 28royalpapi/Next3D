@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextai-final-operator-preflight
+  group: nextai-final-operator-preflight-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

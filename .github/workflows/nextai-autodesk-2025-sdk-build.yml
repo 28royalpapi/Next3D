@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextai-autodesk-2025-sdk-${{ github.event.pull_request.number || github.ref }}
+  group: nextai-autodesk-2025-sdk-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

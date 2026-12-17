@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextai-live-workspace-tests
+  group: nextai-live-workspace-tests-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
