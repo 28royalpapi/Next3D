@@ -5,6 +5,7 @@ using System.Text.Json;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
+using Autodesk.Revit.DB.Structure;
 
 namespace NextAI.Revit;
 
@@ -22,7 +23,10 @@ public static class FloorPlanBuilder
         public double WallThicknessMm { get; set; } = 200;
         public double WallHeightMm { get; set; } = 3000;
         public string LevelName { get; set; } = "";
+        public double OffsetXMm { get; set; }
+        public double OffsetYMm { get; set; }
         public List<RoomSpec> Rooms { get; set; } = new();
+        public List<OpeningSpec> Openings { get; set; } = new();
     }
 
     public sealed class RoomSpec
@@ -33,6 +37,18 @@ public static class FloorPlanBuilder
         public double YMm { get; set; }
         public double WidthMm { get; set; }
         public double DepthMm { get; set; }
+    }
+
+    public sealed class OpeningSpec
+    {
+        public string Id { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string RoomId { get; set; } = "";
+        public string Wall { get; set; } = "";
+        public double OffsetMm { get; set; }
+        public double WidthMm { get; set; }
+        public double HeightMm { get; set; }
+        public double SillHeightMm { get; set; }
     }
 
     private sealed class Segment
@@ -46,11 +62,6 @@ public static class FloorPlanBuilder
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        if (root.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
-            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
-            throw new InvalidOperationException(
-                "This Revit native floor-plan builder does not yet create hosted door/window openings. " +
-                "The approved plan was rejected before any DWG/Revit transaction; no geometry was changed.");
         if (root.TryGetProperty("levels", out JsonElement unsupportedLevels) &&
             unsupportedLevels.ValueKind == JsonValueKind.Array && unsupportedLevels.GetArrayLength() > 1)
             throw new InvalidOperationException("The Revit floor-plan builder supports one level per operation; multi-storey native modelling is not implemented.");
@@ -83,6 +94,24 @@ public static class FloorPlanBuilder
                 DepthMm = rect.GetProperty("depth_mm").GetDouble()
             });
         }
+        if (root.TryGetProperty("openings", out JsonElement openings) &&
+            openings.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement opening in openings.EnumerateArray())
+            {
+                spec.Openings.Add(new OpeningSpec
+                {
+                    Id = opening.GetProperty("id").GetString() ?? "",
+                    Kind = opening.GetProperty("kind").GetString() ?? "",
+                    RoomId = opening.GetProperty("room_id").GetString() ?? "",
+                    Wall = opening.GetProperty("wall").GetString() ?? "",
+                    OffsetMm = opening.GetProperty("offset_mm").GetDouble(),
+                    WidthMm = opening.GetProperty("width_mm").GetDouble(),
+                    HeightMm = opening.GetProperty("height_mm").GetDouble(),
+                    SillHeightMm = opening.GetProperty("sill_height_mm").GetDouble()
+                });
+            }
+        }
         return spec;
     }
 
@@ -97,9 +126,20 @@ public static class FloorPlanBuilder
         Document doc = uiapp.ActiveUIDocument.Document;
         Level level = ResolveLevel(doc, spec.LevelName);
         WallType wallType;
+        foreach (string kind in spec.Openings.Select(item => item.Kind).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            BuiltInCategory category = string.Equals(kind, "door", StringComparison.OrdinalIgnoreCase)
+                ? BuiltInCategory.OST_Doors : BuiltInCategory.OST_Windows;
+            if (!new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol))
+                .OfCategory(category).WhereElementIsElementType().Any())
+                throw new InvalidOperationException(
+                    $"The Revit project has no loaded {kind} family type. Load a compatible native {kind} family before asking NextAI to place it; no project geometry has been changed.");
+        }
 
         var createdWallIds = new List<string>();
+        var createdOpeningIds = new List<string>();
         var roomIds = new List<string>();
+        var wallSegments = new List<(Segment Segment, Wall Wall)>();
         var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
         var roomTagIds = new List<string>();
@@ -118,13 +158,14 @@ public static class FloorPlanBuilder
                     Line axis = Line.CreateBound(segment.A, segment.B);
                     Wall wall = Wall.Create(doc, axis, wallType.Id, level.Id, height, 0, false, false);
                     createdWallIds.Add(wall.Id.ToString());
+                    wallSegments.Add((segment, wall));
                 }
 
                 doc.Regenerate();
                 foreach (RoomSpec roomSpec in spec.Rooms)
                 {
-                    double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
-                    double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                    double cx = ToInternal(spec.OffsetXMm + roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                    double cy = ToInternal(spec.OffsetYMm + roomSpec.YMm + roomSpec.DepthMm / 2.0);
                     Room room = doc.Create.NewRoom(level, new UV(cx, cy));
                     if (room == null)
                         throw new InvalidOperationException($"Revit could not create room '{roomSpec.Name}'.");
@@ -136,6 +177,41 @@ public static class FloorPlanBuilder
                     roomIds.Add(room.Id.ToString());
                     roomAreas[roomSpec.Name] = Math.Round(UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters), 3);
                     createdRooms.Add(new KeyValuePair<RoomSpec, Room>(roomSpec, room));
+                }
+
+
+                foreach (OpeningSpec opening in spec.Openings)
+                {
+                    RoomSpec room = spec.Rooms.First(item =>
+                        string.Equals(item.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase));
+                    Wall host = FindOpeningHost(wallSegments, spec, room, opening);
+                    FamilySymbol symbol = CreateOpeningFamilySymbol(
+                        doc, opening.Kind, opening.WidthMm, opening.HeightMm);
+                    if (!symbol.IsActive)
+                    {
+                        symbol.Activate();
+                        doc.Regenerate();
+                    }
+                    double xMm = spec.OffsetXMm + room.XMm;
+                    double yMm = spec.OffsetYMm + room.YMm;
+                    if (opening.Wall is "north" or "south")
+                    {
+                        xMm += opening.OffsetMm + opening.WidthMm / 2.0;
+                        yMm += opening.Wall == "north" ? room.DepthMm : 0.0;
+                    }
+                    else
+                    {
+                        xMm += opening.Wall == "east" ? room.WidthMm : 0.0;
+                        yMm += opening.OffsetMm + opening.WidthMm / 2.0;
+                    }
+                    double zMm = level.Elevation * 304.8 + opening.SillHeightMm;
+                    XYZ position = new(ToInternal(xMm), ToInternal(yMm), ToInternal(zMm));
+                    FamilyInstance instance = doc.Create.NewFamilyInstance(
+                        position, symbol, host, level, StructuralType.NonStructural);
+                    if (instance == null || instance.Host == null || instance.Host.Id != host.Id)
+                        throw new InvalidOperationException(
+                            $"Revit did not create hosted {opening.Kind} '{opening.Id}' on its validated wall.");
+                    createdOpeningIds.Add(instance.Id.ToString());
                 }
 
                 ViewPlan planView = ResolvePlanView(doc, level);
@@ -179,6 +255,9 @@ public static class FloorPlanBuilder
             ["document"] = doc.Title,
             ["level"] = level.Name,
             ["wall_element_ids"] = createdWallIds,
+            ["opening_element_ids"] = createdOpeningIds,
+            ["door_count"] = spec.Openings.Count(item => string.Equals(item.Kind, "door", StringComparison.OrdinalIgnoreCase)),
+            ["window_count"] = spec.Openings.Count(item => string.Equals(item.Kind, "window", StringComparison.OrdinalIgnoreCase)),
             ["room_element_ids"] = roomIds,
             ["room_tag_element_ids"] = roomTagIds,
             ["room_areas_m2"] = roomAreas,
@@ -220,6 +299,11 @@ public static class FloorPlanBuilder
             FloorPlanSpec spec = FromContractJson(planJson.GetRawText());
             spec.LevelName = levelName;
             spec.BuildingName = buildingName + " — " + levelName;
+            if (item.TryGetProperty("floor_plate", out JsonElement levelPlate) && levelPlate.ValueKind == JsonValueKind.Object)
+            {
+                spec.OffsetXMm = levelPlate.GetProperty("x_mm").GetDouble();
+                spec.OffsetYMm = levelPlate.GetProperty("y_mm").GetDouble();
+            }
             if (item.TryGetProperty("clear_ceiling_height_mm", out JsonElement clear) && clear.ValueKind == JsonValueKind.Number)
                 spec.WallHeightMm = clear.GetDouble();
             double elevation = item.TryGetProperty("finished_floor_elevation_mm", out JsonElement datum) && datum.ValueKind == JsonValueKind.Number
@@ -282,7 +366,8 @@ public static class FloorPlanBuilder
             ["levels"] = receipts,
             ["wall_count"] = receipts.Sum(receipt => ((List<string>)receipt["wall_element_ids"]).Count),
             ["room_count"] = receipts.Sum(receipt => Convert.ToInt32(receipt["room_count"])),
-            ["layout"] = "native Revit walls and bounded rooms on independent project levels with one plan view per level",
+            ["opening_count"] = receipts.Sum(receipt => ((List<string>)receipt["opening_element_ids"]).Count),
+            ["layout"] = "native Revit walls, bounded rooms, hosted door/window family instances and distinct floor-plate offsets on independent project levels with one plan view per level",
             ["save_reopen"] = "not_performed"
         };
     }
@@ -312,6 +397,24 @@ public static class FloorPlanBuilder
                 if (overlapX > 0.001 && overlapY > 0.001)
                     throw new ArgumentException($"Rooms '{room.Name}' and '{other.Name}' overlap.");
             }
+        }
+        var openingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (OpeningSpec opening in spec.Openings)
+        {
+            if (opening == null || string.IsNullOrWhiteSpace(opening.Id) || !openingIds.Add(opening.Id))
+                throw new ArgumentException("Every Revit door/window must have a unique non-empty ID.");
+            if (opening.Kind is not ("door" or "window"))
+                throw new ArgumentException($"Opening '{opening.Id}' must be a door or window.");
+            RoomSpec room = spec.Rooms.FirstOrDefault(item =>
+                string.Equals(item.Id, opening.RoomId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException($"Opening '{opening.Id}' references an unknown room ID.");
+            double wallLength = opening.Wall is "north" or "south" ? room.WidthMm : room.DepthMm;
+            if (opening.Wall is not ("north" or "south" or "east" or "west") ||
+                opening.OffsetMm < 0 || opening.WidthMm < 300 || opening.HeightMm < 300 ||
+                opening.SillHeightMm < 0 || opening.OffsetMm + opening.WidthMm > wallLength + 1e-6 ||
+                opening.SillHeightMm + opening.HeightMm > spec.WallHeightMm + 1e-6 ||
+                (opening.Kind == "door" && Math.Abs(opening.SillHeightMm) > 1e-6))
+                throw new ArgumentException($"Opening '{opening.Id}' does not fit its selected room wall or wall height.");
         }
     }
 
@@ -345,6 +448,67 @@ public static class FloorPlanBuilder
         if (Math.Abs(duplicate.Width - requestedWidth) > ToInternal(1.0))
             throw new InvalidOperationException("Revit could not produce the requested wall thickness within 1 mm.");
         return duplicate;
+    }
+
+    private static Wall FindOpeningHost(
+        List<(Segment Segment, Wall Wall)> walls,
+        FloorPlanSpec spec,
+        RoomSpec room,
+        OpeningSpec opening)
+    {
+        bool horizontal = opening.Wall is "north" or "south";
+        double lineXorY = horizontal
+            ? ToInternal(spec.OffsetYMm + room.YMm + (opening.Wall == "north" ? room.DepthMm : 0.0))
+            : ToInternal(spec.OffsetXMm + room.XMm + (opening.Wall == "east" ? room.WidthMm : 0.0));
+        double start = horizontal
+            ? ToInternal(spec.OffsetXMm + room.XMm + opening.OffsetMm)
+            : ToInternal(spec.OffsetYMm + room.YMm + opening.OffsetMm);
+        double end = start + ToInternal(opening.WidthMm);
+        double tolerance = ToInternal(2.0);
+        foreach (var item in walls)
+        {
+            XYZ a = item.Segment.A, b = item.Segment.B;
+            bool matchingAxis = horizontal
+                ? Math.Abs(a.Y - b.Y) <= tolerance && Math.Abs(a.Y - lineXorY) <= tolerance
+                : Math.Abs(a.X - b.X) <= tolerance && Math.Abs(a.X - lineXorY) <= tolerance;
+            if (!matchingAxis) continue;
+            double low = horizontal ? Math.Min(a.X, b.X) : Math.Min(a.Y, b.Y);
+            double high = horizontal ? Math.Max(a.X, b.X) : Math.Max(a.Y, b.Y);
+            if (start >= low - tolerance && end <= high + tolerance)
+                return item.Wall;
+        }
+        throw new InvalidOperationException(
+            $"Opening '{opening.Id}' does not lie on a native Revit wall segment in its selected room.");
+    }
+
+    private static FamilySymbol CreateOpeningFamilySymbol(
+        Document doc, string kind, double widthMm, double heightMm)
+    {
+        BuiltInCategory category = string.Equals(kind, "door", StringComparison.OrdinalIgnoreCase)
+            ? BuiltInCategory.OST_Doors : BuiltInCategory.OST_Windows;
+        FamilySymbol source = new FilteredElementCollector(doc)
+            .OfClass(typeof(FamilySymbol))
+            .OfCategory(category)
+            .Cast<FamilySymbol>()
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException(
+                $"No native Revit {kind} family type is loaded in the active project.");
+        string typeName = $"NextAI {kind} {widthMm:0}x{heightMm:0}mm {Guid.NewGuid().ToString("N").Substring(0, 6)}";
+        FamilySymbol symbol = source.Duplicate(typeName) as FamilySymbol
+            ?? throw new InvalidOperationException($"Revit could not duplicate the selected {kind} family type.");
+        SetFamilyTypeDimension(symbol, BuiltInParameter.FAMILY_WIDTH_PARAM, "Width", widthMm, kind);
+        SetFamilyTypeDimension(symbol, BuiltInParameter.FAMILY_HEIGHT_PARAM, "Height", heightMm, kind);
+        return symbol;
+    }
+
+    private static void SetFamilyTypeDimension(
+        FamilySymbol symbol, BuiltInParameter builtIn, string fallbackName, double millimetres, string kind)
+    {
+        Parameter parameter = symbol.get_Parameter(builtIn) ?? symbol.LookupParameter(fallbackName);
+        if (parameter == null || parameter.IsReadOnly)
+            throw new InvalidOperationException(
+                $"The selected Revit {kind} family does not expose an editable {fallbackName} type parameter.");
+        parameter.Set(ToInternal(millimetres));
     }
 
     private static double ToInternal(double millimetres) =>
