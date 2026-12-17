@@ -87,6 +87,21 @@ class ArchitecturalContractTests(unittest.TestCase):
         })
         self.assertEqual(plan_metrics(validated)["room_areas_m2"]["living"], 12.0)
 
+    def test_roof_spec_is_normalized_and_invalid_roof_is_rejected(self):
+        spec = plan([room("living", "Living Room", 0, 0, 8000, 6000)])
+        spec["roof"] = {"type": "gable", "pitch_degrees": 35, "ridge_direction": "y"}
+        normalized = validate_floor_plan(spec)
+        self.assertEqual(normalized["roof"]["type"], "gable")
+        self.assertEqual(normalized["roof"]["pitch_degrees"], 35.0)
+        self.assertEqual(normalized["roof"]["thickness_mm"], 150.0)
+        self.assertEqual(normalized["roof"]["overhang_mm"], 300.0)
+        self.assertEqual(normalized["roof"]["ridge_direction"], "y")
+
+        invalid = dict(spec)
+        invalid["roof"] = {"type": "unknown"}
+        with self.assertRaisesRegex(FloorPlanError, "roof.type"):
+            validate_floor_plan(invalid)
+
     def test_overlapping_room_boxes_are_rejected(self):
         spec = plan([
             room("living", "Living Room", 0, 0, 4000, 3000),
@@ -174,6 +189,8 @@ class ModelFacingWorkflowTests(unittest.TestCase):
         self.assertIn("min_area_m2", room_properties)
         self.assertIn("max_area_m2", room_properties)
         self.assertIn("adjacent_to", room_properties)
+        self.assertNotIn("rect", properties["rooms"]["items"]["required"])
+        self.assertIn("roof", floor["required"])
         self.assertEqual(
             set(properties["roof"]["properties"]["type"]["enum"]),
             {"flat", "gable", "hip", "shed", "mansard"},
@@ -188,6 +205,17 @@ class ModelFacingWorkflowTests(unittest.TestCase):
         self.assertIn("grid", floor)
         self.assertIn("grid_ref", floor["rooms"]["items"]["properties"])
         self.assertIn("roof", building["properties"])
+
+    def test_two_apartment_ground_floor_brief_still_selects_both_semantic_building_tools(self):
+        names = {
+            item["name"]
+            for item in tool_registry.select_tool_schemas(
+                "two two-bedroom apartments on the ground floor"
+            )
+        }
+        self.assertIn("queue_architectural_floor_plan", names)
+        self.assertIn("queue_multistorey_building", names)
+        self.assertNotIn("create_arch_wall", names)
 
     def test_architectural_skill_is_retrieved_for_apartment_and_bungalow_briefs(self):
         registry = engineering_skills.EngineeringSkillRegistry()
