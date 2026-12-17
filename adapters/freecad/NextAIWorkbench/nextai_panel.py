@@ -143,6 +143,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                             if level.get(key):
                                 object_names.append(level[key])
                     object_names.extend(receipt.get("stair_objects", []))
+                    object_names.extend(receipt.get("roof_objects", []))
                 else:
                     for key in (
                         "wall_objects", "space_objects", "room_labels",
