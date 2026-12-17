@@ -1,0 +1,834 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Curated CAD/BIM/MEP reference drawings for NextAI",
+  "created_date": "2026-12-17",
+  "total_selected_drawings": 18,
+  "selection_principle": "Select native CAD/BIM files and compact context only; do not clone entire source repositories.",
+  "datasets": [
+    {
+      "repo": "markov-ai/cad-environments",
+      "url": "https://huggingface.co/datasets/markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "selected_drawings": 11,
+      "source_repo_bytes": 151586042597,
+      "commercial_use": "not permitted without additional permission",
+      "note": "51 human-performed CAD workflows overall; selected 4 AutoCAD and 7 Revit native outputs. Keep separate for non-commercial prototyping unless permission is obtained."
+    },
+    {
+      "repo": "hfrun/floorplan-sketch-to-dxf-samples",
+      "url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "selected_drawings": 5,
+      "note": "Five small AC1021 DXF/DWG examples: two architectural plans, hand-drawn sketch conversion, scanned elevation and CNC contour."
+    },
+    {
+      "repo": "IHNF/mep-plant-room-pipe-routing",
+      "url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing",
+      "license": "CC-BY-4.0",
+      "selected_drawings": 2,
+      "source_repo_bytes": 587005952,
+      "note": "Seven Revit plant-room cases exist; two are selected. Each contains routing constraints, route geometry, cost metrics and a Revit visualisation model."
+    }
+  ],
+  "samples": [
+    {
+      "id": "autocad-l-shaped-staircase",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "AutoCAD",
+      "discipline": "architectural",
+      "task": "Detailed L-shaped staircase plan and section drawing",
+      "learning_targets": [
+        "stair plan geometry",
+        "section drawing",
+        "tread numbering",
+        "handrail/railing representation",
+        "dimensioning",
+        "material hatching"
+      ],
+      "files": [
+        {
+          "path": "autocad/110935dd-8bf3-4669-801e-52bd9fd2ec1b/output_files/BHAVYA.dwg",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/110935dd-8bf3-4669-801e-52bd9fd2ec1b/output_files/BHAVYA.dwg",
+          "bytes": 70887,
+          "role": "native editable drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "autocad/110935dd-8bf3-4669-801e-52bd9fd2ec1b/output_files/BHAVYA-Model.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/110935dd-8bf3-4669-801e-52bd9fd2ec1b/output_files/BHAVYA-Model.pdf",
+          "bytes": 170332,
+          "role": "published reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "autocad-dimensioned-guest-house",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "AutoCAD",
+      "discipline": "architectural",
+      "task": "Dimensioned guest-house plan with courtyard, verandah, dormitory, dining hall, private rooms, lobby and toilets",
+      "learning_targets": [
+        "multi-room adjacency",
+        "courtyard/verandah layout",
+        "door/window placement",
+        "dimensioned room geometry",
+        "toilet grouping",
+        "compound-wall drafting"
+      ],
+      "files": [
+        {
+          "path": "autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/output_files/EX_24.dwg",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/output_files/EX_24.dwg",
+          "bytes": 103467,
+          "role": "native editable drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/output_files/GUEST_HOUSE_INTERSHIP.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/output_files/GUEST_HOUSE_INTERSHIP.pdf",
+          "bytes": 107028,
+          "role": "published reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": [
+        {
+          "path": "autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/narration.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/narration.json",
+          "bytes": 2063754,
+          "role": "human workflow narration",
+          "format": "JSON"
+        },
+        {
+          "path": "autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/rubrics.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/rubrics.json",
+          "bytes": 1808,
+          "role": "task review rubric",
+          "format": "JSON"
+        },
+        {
+          "path": "autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/scale-cua-format/annotations/trajectory.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/83b3f30e-feff-48b1-90ad-18fa5e7ab760/scale-cua-format/annotations/trajectory.json",
+          "bytes": 16008790,
+          "role": "annotated action trajectory",
+          "format": "JSON"
+        }
+      ]
+    },
+    {
+      "id": "autocad-mechanical-isometric-studies",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "AutoCAD",
+      "discipline": "mechanical",
+      "task": "Seven dimensioned isometric mechanical-part studies",
+      "learning_targets": [
+        "isometric geometry",
+        "mechanical primitives",
+        "dimensioned technical sheets",
+        "layout and annotation"
+      ],
+      "files": [
+        {
+          "path": "autocad/85351064-be60-4a93-9946-40e249541f59/output_files/VAMSI_ISOMETRIC_DRAWINGS.dwg",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/85351064-be60-4a93-9946-40e249541f59/output_files/VAMSI_ISOMETRIC_DRAWINGS.dwg",
+          "bytes": 208950,
+          "role": "native editable drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "autocad/85351064-be60-4a93-9946-40e249541f59/output_files/VAMSI_ISOMETRIC_DRAWINGS-Model.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/85351064-be60-4a93-9946-40e249541f59/output_files/VAMSI_ISOMETRIC_DRAWINGS-Model.pdf",
+          "bytes": 96491,
+          "role": "published reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "autocad-residential-floor-plan-set",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "AutoCAD",
+      "discipline": "architectural",
+      "task": "Residential plan sheet with bedrooms, living/dining, kitchen, toilets, balcony, corridor and stair",
+      "learning_targets": [
+        "residential space planning",
+        "room-count variability",
+        "furniture/circulation",
+        "dimensioned plan",
+        "stairs/balcony"
+      ],
+      "files": [
+        {
+          "path": "autocad/fc488d81-8652-42f3-89eb-9b1b9f85048a/output_files/FLOOR_PLAN.dwg",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/fc488d81-8652-42f3-89eb-9b1b9f85048a/output_files/FLOOR_PLAN.dwg",
+          "bytes": 365186,
+          "role": "native editable drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "autocad/fc488d81-8652-42f3-89eb-9b1b9f85048a/output_files/FLOOR_PLAN.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/autocad/fc488d81-8652-42f3-89eb-9b1b9f85048a/output_files/FLOOR_PLAN.pdf",
+          "bytes": 104872,
+          "role": "published reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-multistorey-residential-bim-01",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Architecture",
+      "discipline": "architectural",
+      "task": "Coordinated ground/first-floor residential building with rooms, areas, sanitary fixtures, balconies, stair, parapet roof and site boundary",
+      "learning_targets": [
+        "multi-level model",
+        "room/area tags",
+        "hosted openings",
+        "stairs/balconies",
+        "flat roof",
+        "elevations",
+        "sheets and 3D views"
+      ],
+      "files": [
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/new_revit_arch_project.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/new_revit_arch_project.rvt",
+          "bytes": 21381120,
+          "role": "native BIM project",
+          "format": "RVT"
+        },
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/ground_floor_pdf.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/ground_floor_pdf.pdf",
+          "bytes": 245656,
+          "role": "ground-floor reference sheet",
+          "format": "PDF"
+        },
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/1st_floor_pdf.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/1st_floor_pdf.pdf",
+          "bytes": 204503,
+          "role": "first-floor reference sheet",
+          "format": "PDF"
+        },
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/elevation_pdf.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/output_files/elevation_pdf.pdf",
+          "bytes": 611136,
+          "role": "elevation reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": [
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/narration.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/narration.json",
+          "bytes": 727566,
+          "role": "human workflow narration",
+          "format": "JSON"
+        },
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/rubrics.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/rubrics.json",
+          "bytes": 2778,
+          "role": "task review rubric",
+          "format": "JSON"
+        },
+        {
+          "path": "revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/scale-cua-format/annotations/trajectory.json",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/597d3940-fda6-442e-a8f5-30f112560d64/scale-cua-format/annotations/trajectory.json",
+          "bytes": 8162788,
+          "role": "annotated action trajectory",
+          "format": "JSON"
+        }
+      ]
+    },
+    {
+      "id": "revit-multistorey-verandah-residence",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Architecture",
+      "discipline": "architectural",
+      "task": "Multistorey residence with stacked verandahs, facade stairs, flat roof and enclosed frontage",
+      "learning_targets": [
+        "multi-storey room stacking",
+        "verandah/railing coordination",
+        "facade stairs",
+        "flat roof",
+        "site boundary"
+      ],
+      "files": [
+        {
+          "path": "revit-architecture/66c949f7-7291-4b69-bef0-746699812fd6/output_files/PROJECT-3.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/66c949f7-7291-4b69-bef0-746699812fd6/output_files/PROJECT-3.rvt",
+          "bytes": 43520000,
+          "role": "native BIM project",
+          "format": "RVT"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-multilevel-2bhk-residence",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Architecture",
+      "discipline": "architectural",
+      "task": "Multilevel 2BHK residence with facade composition, exterior materials and site context",
+      "learning_targets": [
+        "2BHK space program",
+        "levels/facade",
+        "exterior elevation",
+        "site/material representation"
+      ],
+      "files": [
+        {
+          "path": "revit-architecture/9692b4d1-81e2-4e4d-8670-1c474dbb1a5d/output_files/2BHK_ELEVATION.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/9692b4d1-81e2-4e4d-8670-1c474dbb1a5d/output_files/2BHK_ELEVATION.rvt",
+          "bytes": 11423744,
+          "role": "native BIM project",
+          "format": "RVT"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-two-storey-2bhk-sheet-set",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Architecture",
+      "discipline": "architectural",
+      "task": "Coordinated two-storey 2BHK residence with roof, balconies, terraces, exterior stair, parking, boundary wall and sheets",
+      "learning_targets": [
+        "two-storey coordination",
+        "sheet set",
+        "roof/terrace",
+        "external stair",
+        "parking/boundary",
+        "plan/site/3D/elevation"
+      ],
+      "files": [
+        {
+          "path": "revit-architecture/d2cbbdde-8451-447a-9065-a26fff5c1d9c/output_files/ELEVATION-01-08-26.0025.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/d2cbbdde-8451-447a-9065-a26fff5c1d9c/output_files/ELEVATION-01-08-26.0025.rvt",
+          "bytes": 35307520,
+          "role": "native BIM project",
+          "format": "RVT"
+        },
+        {
+          "path": "revit-architecture/d2cbbdde-8451-447a-9065-a26fff5c1d9c/output_files/ELEVATION_PDFS.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-architecture/d2cbbdde-8451-447a-9065-a26fff5c1d9c/output_files/ELEVATION_PDFS.pdf",
+          "bytes": 3467237,
+          "role": "multi-sheet published set",
+          "format": "PDF"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-coordinated-multistorey-mep",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit MEP",
+      "discipline": "mep",
+      "task": "Three-storey residential MEP distribution racks, vertical connections, rooftop plant and service coordination",
+      "learning_targets": [
+        "MEP system classes",
+        "multi-storey risers",
+        "equipment/fittings",
+        "coordination views",
+        "plant connections"
+      ],
+      "files": [
+        {
+          "path": "revit-mep/18a0cadf-ecd4-40ab-b3ce-1873d0bf4fcd/output_files/ResidentialBuilding.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-mep/18a0cadf-ecd4-40ab-b3ce-1873d0bf4fcd/output_files/ResidentialBuilding.rvt",
+          "bytes": 32002048,
+          "role": "native coordinated MEP BIM project",
+          "format": "RVT"
+        },
+        {
+          "path": "revit-mep/18a0cadf-ecd4-40ab-b3ce-1873d0bf4fcd/output_files/ResidentialBuilding.pdf",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-mep/18a0cadf-ecd4-40ab-b3ce-1873d0bf4fcd/output_files/ResidentialBuilding.pdf",
+          "bytes": 302140,
+          "role": "published MEP reference sheet",
+          "format": "PDF"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-rc-structural-reinforcement",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Structure",
+      "discipline": "structural",
+      "task": "Reinforced-concrete model with slab, beam, wall and column reinforcement",
+      "learning_targets": [
+        "structural framing",
+        "reinforcement",
+        "slab/beam/column coordination",
+        "sections/elevations"
+      ],
+      "files": [
+        {
+          "path": "revit-structure/c011aaa9-b1eb-4212-9c5b-698abe6c5ab6/output_files/PROJECT-1.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-structure/c011aaa9-b1eb-4212-9c5b-698abe6c5ab6/output_files/PROJECT-1.rvt",
+          "bytes": 10596352,
+          "role": "native structural BIM project",
+          "format": "RVT"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "revit-steel-truss-roof",
+      "dataset": "markov-ai/cad-environments",
+      "license": "CC-BY-NC-4.0",
+      "application": "Revit Structure",
+      "discipline": "structural",
+      "task": "Single-storey building with pitched steel truss roof, columns and foundation supports",
+      "learning_targets": [
+        "steel roof trusses",
+        "structural columns",
+        "foundation supports",
+        "structural plans/elevations"
+      ],
+      "files": [
+        {
+          "path": "revit-structure/d3aac5e9-646c-4058-acf6-86858fa33ecc/output_files/STEEL_TRUSSES___DETAILING.rvt",
+          "download_url": "https://huggingface.co/datasets/markov-ai/cad-environments/resolve/main/revit-structure/d3aac5e9-646c-4058-acf6-86858fa33ecc/output_files/STEEL_TRUSSES___DETAILING.rvt",
+          "bytes": 8830976,
+          "role": "native structural BIM project",
+          "format": "RVT"
+        }
+      ],
+      "context_files": []
+    },
+    {
+      "id": "dxf-01_apartment_floor_plan",
+      "dataset": "hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "application": "AutoCAD-compatible DXF",
+      "discipline": "architectural",
+      "task": "2-bedroom residential architectural floor plan",
+      "metrics": {
+        "total_entities": 571,
+        "layer_count": 5,
+        "layers": {
+          "WALLS": 54,
+          "DOORS_WINDOWS": 110,
+          "FURNITURE": 326,
+          "DIMENSIONS": 75,
+          "TEXT": 6
+        },
+        "dxf_version": "AC1021",
+        "units": "millimetres"
+      },
+      "learning_targets": [
+        "native DXF entities",
+        "semantic layers",
+        "editable wall/door/window/dimension geometry",
+        "source-to-CAD comparison"
+      ],
+      "files": [
+        {
+          "path": "outputs/01_apartment_floor_plan.dxf",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/01_apartment_floor_plan.dxf",
+          "bytes": 88315,
+          "role": "editable layered CAD drawing",
+          "format": "DXF"
+        },
+        {
+          "path": "outputs/01_apartment_floor_plan.dwg",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/01_apartment_floor_plan.dwg",
+          "bytes": 43264,
+          "role": "editable CAD drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "inputs/01_apartment_floor_plan.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/inputs/01_apartment_floor_plan.png",
+          "bytes": 1177532,
+          "role": "original input drawing/photo",
+          "format": "PNG"
+        },
+        {
+          "path": "previews/01_apartment_floor_plan_cad.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/previews/01_apartment_floor_plan_cad.png",
+          "bytes": 108079,
+          "role": "rendered layer preview",
+          "format": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "dxf-02_hand_drawn_sketch_photo",
+      "dataset": "hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "application": "AutoCAD-compatible DXF",
+      "discipline": "architectural",
+      "task": "hand-drawn residential plan photo converted to layered CAD",
+      "metrics": {
+        "total_entities": 280,
+        "layer_count": 5,
+        "layers": {
+          "WALLS": 28,
+          "DOORS_WINDOWS": 64,
+          "FURNITURE": 161,
+          "DIMENSIONS": 21,
+          "TEXT": 6
+        },
+        "dxf_version": "AC1021",
+        "units": "millimetres"
+      },
+      "learning_targets": [
+        "native DXF entities",
+        "semantic layers",
+        "editable wall/door/window/dimension geometry",
+        "source-to-CAD comparison"
+      ],
+      "files": [
+        {
+          "path": "outputs/02_hand_drawn_sketch_photo.dxf",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/02_hand_drawn_sketch_photo.dxf",
+          "bytes": 50841,
+          "role": "editable layered CAD drawing",
+          "format": "DXF"
+        },
+        {
+          "path": "outputs/02_hand_drawn_sketch_photo.dwg",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/02_hand_drawn_sketch_photo.dwg",
+          "bytes": 35872,
+          "role": "editable CAD drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "inputs/02_hand_drawn_sketch_photo.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/inputs/02_hand_drawn_sketch_photo.png",
+          "bytes": 3201030,
+          "role": "original input drawing/photo",
+          "format": "PNG"
+        },
+        {
+          "path": "previews/02_hand_drawn_sketch_photo_cad.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/previews/02_hand_drawn_sketch_photo_cad.png",
+          "bytes": 82622,
+          "role": "rendered layer preview",
+          "format": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "dxf-03_scanned_blueprint_elevation",
+      "dataset": "hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "application": "AutoCAD-compatible DXF",
+      "discipline": "architectural_elevation",
+      "task": "scanned house elevation blueprint",
+      "metrics": {
+        "total_entities": 181,
+        "layer_count": 1,
+        "layers": {
+          "DEFAULT": 181
+        },
+        "dxf_version": "AC1021",
+        "units": "millimetres"
+      },
+      "learning_targets": [
+        "native DXF entities",
+        "semantic layers",
+        "editable wall/door/window/dimension geometry",
+        "source-to-CAD comparison"
+      ],
+      "files": [
+        {
+          "path": "outputs/03_scanned_blueprint_elevation.dxf",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/03_scanned_blueprint_elevation.dxf",
+          "bytes": 37802,
+          "role": "editable layered CAD drawing",
+          "format": "DXF"
+        },
+        {
+          "path": "outputs/03_scanned_blueprint_elevation.dwg",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/03_scanned_blueprint_elevation.dwg",
+          "bytes": 33056,
+          "role": "editable CAD drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "inputs/03_scanned_blueprint_elevation.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/inputs/03_scanned_blueprint_elevation.png",
+          "bytes": 1956311,
+          "role": "original input drawing/photo",
+          "format": "PNG"
+        },
+        {
+          "path": "previews/03_scanned_blueprint_elevation_cad.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/previews/03_scanned_blueprint_elevation_cad.png",
+          "bytes": 80009,
+          "role": "rendered layer preview",
+          "format": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "dxf-04_office_layout_floorplan",
+      "dataset": "hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "application": "AutoCAD-compatible DXF",
+      "discipline": "architectural",
+      "task": "commercial office floor plan with reception, meeting, workspace, office and restroom",
+      "metrics": {
+        "total_entities": 586,
+        "layer_count": 5,
+        "layers": {
+          "WALLS": 54,
+          "DOORS_WINDOWS": 75,
+          "FURNITURE": 410,
+          "DIMENSIONS": 35,
+          "TEXT": 12
+        },
+        "dxf_version": "AC1021",
+        "units": "millimetres"
+      },
+      "learning_targets": [
+        "native DXF entities",
+        "semantic layers",
+        "editable wall/door/window/dimension geometry",
+        "source-to-CAD comparison"
+      ],
+      "files": [
+        {
+          "path": "outputs/04_office_layout_floorplan.dxf",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/04_office_layout_floorplan.dxf",
+          "bytes": 91549,
+          "role": "editable layered CAD drawing",
+          "format": "DXF"
+        },
+        {
+          "path": "outputs/04_office_layout_floorplan.dwg",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/04_office_layout_floorplan.dwg",
+          "bytes": 44288,
+          "role": "editable CAD drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "inputs/04_office_layout_floorplan.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/inputs/04_office_layout_floorplan.png",
+          "bytes": 1046192,
+          "role": "original input drawing/photo",
+          "format": "PNG"
+        },
+        {
+          "path": "previews/04_office_layout_floorplan_cad.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/previews/04_office_layout_floorplan_cad.png",
+          "bytes": 114772,
+          "role": "rendered layer preview",
+          "format": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "dxf-05_cnc_mounting_bracket",
+      "dataset": "hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "application": "AutoCAD-compatible DXF",
+      "discipline": "mechanical",
+      "task": "2D mechanical CNC mounting bracket contour",
+      "metrics": {
+        "total_entities": 16,
+        "layer_count": 2,
+        "layers": {
+          "CONTOUR": 6,
+          "DEFAULT": 10
+        },
+        "dxf_version": "AC1021",
+        "units": "millimetres"
+      },
+      "learning_targets": [
+        "native DXF entities",
+        "semantic layers",
+        "editable wall/door/window/dimension geometry",
+        "source-to-CAD comparison"
+      ],
+      "files": [
+        {
+          "path": "outputs/05_cnc_mounting_bracket.dxf",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/05_cnc_mounting_bracket.dxf",
+          "bytes": 21175,
+          "role": "editable layered CAD drawing",
+          "format": "DXF"
+        },
+        {
+          "path": "outputs/05_cnc_mounting_bracket.dwg",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/outputs/05_cnc_mounting_bracket.dwg",
+          "bytes": 30496,
+          "role": "editable CAD drawing",
+          "format": "DWG"
+        },
+        {
+          "path": "inputs/05_cnc_mounting_bracket.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/inputs/05_cnc_mounting_bracket.png",
+          "bytes": 752775,
+          "role": "original input drawing/photo",
+          "format": "PNG"
+        },
+        {
+          "path": "previews/05_cnc_mounting_bracket_cad.png",
+          "download_url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples/resolve/main/previews/05_cnc_mounting_bracket_cad.png",
+          "bytes": 111910,
+          "role": "rendered layer preview",
+          "format": "PNG"
+        }
+      ]
+    },
+    {
+      "id": "mep-pipe-simple-room-w-maintenance",
+      "dataset": "IHNF/mep-plant-room-pipe-routing",
+      "license": "CC-BY-4.0",
+      "application": "Revit visualization plus machine-readable pipe-routing data",
+      "discipline": "plumbing_mep",
+      "task": "Simple plant room pipe routing with maintenance-space preference",
+      "learning_targets": [
+        "pipe terminals/diameters",
+        "room and obstacle constraints",
+        "main-layer heights",
+        "header/transition routes",
+        "riser offsets",
+        "maintenance clearance",
+        "route cost metrics"
+      ],
+      "files": [
+        {
+          "path": "piperouting/simple_room_w_maintenance/visualizationModel.rvt",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/simple_room_w_maintenance/visualizationModel.rvt",
+          "bytes": 71618560,
+          "role": "Revit visualization model",
+          "format": "RVT"
+        },
+        {
+          "path": "piperouting/simple_room_w_maintenance/input_case.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/simple_room_w_maintenance/input_case.json",
+          "bytes": 12698,
+          "role": "routing input and constraints",
+          "format": "JSON"
+        },
+        {
+          "path": "piperouting/simple_room_w_maintenance/output_layout.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/simple_room_w_maintenance/output_layout.json",
+          "bytes": 15181,
+          "role": "selected pipe route geometry",
+          "format": "JSON"
+        },
+        {
+          "path": "piperouting/simple_room_w_maintenance/output_cost.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/simple_room_w_maintenance/output_cost.json",
+          "bytes": 12082,
+          "role": "route and lifecycle cost metrics",
+          "format": "JSON"
+        }
+      ]
+    },
+    {
+      "id": "mep-pipe-complex-room-standard",
+      "dataset": "IHNF/mep-plant-room-pipe-routing",
+      "license": "CC-BY-4.0",
+      "application": "Revit visualization plus machine-readable pipe-routing data",
+      "discipline": "plumbing_mep",
+      "task": "Complex plant room pipe routing with standard routing preference",
+      "learning_targets": [
+        "pipe terminals/diameters",
+        "room and obstacle constraints",
+        "main-layer heights",
+        "header/transition routes",
+        "riser offsets",
+        "maintenance clearance",
+        "route cost metrics"
+      ],
+      "files": [
+        {
+          "path": "piperouting/complex_room_standard/visualizationModel.rvt",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/complex_room_standard/visualizationModel.rvt",
+          "bytes": 100872192,
+          "role": "Revit visualization model",
+          "format": "RVT"
+        },
+        {
+          "path": "piperouting/complex_room_standard/input_case.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/complex_room_standard/input_case.json",
+          "bytes": 16757,
+          "role": "routing input and constraints",
+          "format": "JSON"
+        },
+        {
+          "path": "piperouting/complex_room_standard/output_layout.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/complex_room_standard/output_layout.json",
+          "bytes": 23850,
+          "role": "selected pipe route geometry",
+          "format": "JSON"
+        },
+        {
+          "path": "piperouting/complex_room_standard/output_cost.json",
+          "download_url": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing/resolve/main/piperouting/complex_room_standard/output_cost.json",
+          "bytes": 16298,
+          "role": "route and lifecycle cost metrics",
+          "format": "JSON"
+        }
+      ]
+    }
+  ],
+  "supplemental_not_counted": [
+    {
+      "repo": "yanhongliu/Industrial-Diagram-Benchmark",
+      "url": "https://huggingface.co/datasets/yanhongliu/Industrial-Diagram-Benchmark",
+      "license": "Apache-2.0",
+      "sample_count": 14,
+      "scope": "Manually reviewed industrial wiring/terminal-block topology panels (11 train, 1 validation, 2 test).",
+      "note": "Useful for industrial control-cabinet wiring and connectivity, not residential electrical floor plans. Individual image/DWG assets were not exposed in the current file listing, so they are not counted as selected drawings."
+    },
+    {
+      "repo": "pinhaohuang7/hvac-topology-spatial-graph-dataset",
+      "url": "https://huggingface.co/datasets/pinhaohuang7/hvac-topology-spatial-graph-dataset",
+      "license": "CC-BY-NC-4.0",
+      "sample_count": 406,
+      "scope": "Anonymised HVAC graph fragments with 363,683 nodes and 359,086 edges.",
+      "note": "Potential non-commercial MEP connectivity learning; not a native CAD drawing set."
+    }
+  ],
+  "coverage_gaps": [
+    "No standalone residential electrical power/lighting plan CAD file was located in the selected sources.",
+    "The 14 industrial panel examples are control/wiring topology diagrams, not architectural electrical distribution plans.",
+    "The plumbing examples are MEP pipe-routing plant-room models, not domestic sanitary floor-plan sheets.",
+    "CAD Environments has only four AutoCAD workflows: two residential/architectural plans, one staircase plan/section and one mechanical isometric sheet."
+  ],
+  "training_use": {
+    "do_not_train_by_memorisation": true,
+    "intended_learning": "Infer engineering constraints and geometry from examples, then generalise to plot size, room areas, room count, relationships, doors/windows, circulation and service requirements.",
+    "separate_targets": [
+      "drawing understanding",
+      "engineering intent and constraints",
+      "host-native command planning",
+      "native operation execution",
+      "metric/dimension validation",
+      "save/close/reopen verification"
+    ],
+    "licence_gate": "Keep CC-BY-NC-4.0 assets separate for non-commercial prototyping. Obtain additional permission before using them to train a commercial product."
+  },
+  "downloader": {
+    "script": "scripts/download_nextai_reference_samples.py",
+    "default_behavior": "Download exact CC-BY-4.0 sample files only; CC-BY-NC-4.0 CAD Environments files are excluded unless explicitly enabled.",
+    "command": "python scripts/download_nextai_reference_samples.py",
+    "prototype_command": "python scripts/download_nextai_reference_samples.py --include-noncommercial-prototype",
+    "context_command": "python scripts/download_nextai_reference_samples.py --include-noncommercial-prototype --include-context"
+  }
+}
