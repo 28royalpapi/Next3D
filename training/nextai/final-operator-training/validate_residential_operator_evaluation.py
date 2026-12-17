@@ -26,7 +26,7 @@ def parse_output(value: str) -> dict[str, Any] | None:
 
 def category_for(row):
     domain, prompt = row.get("domain"), str(row.get("prompt") or "")
-    if domain == "cad_bim_residential_design" and re.search(r"\btwo-bedroom\b", prompt, re.I): return "two_bedroom"
+    if domain == "cad_bim_residential_design" and re.search(r"\b(?:two|2)-bedroom\b", prompt, re.I): return "two_bedroom"
     if domain == "cad_bim_multistorey_residential_design": return "multi_storey"
     if domain == "cad_bim_design_intake_mep": return "mep_clarification"
     if domain == "cad_bim_design_intake_residential": return "residential_intake"

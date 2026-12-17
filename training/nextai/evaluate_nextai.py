@@ -244,7 +244,7 @@ def select_final_operator_rows(source_rows: list[dict[str, Any]], max_records: i
     """Balanced L1 held-out selection so the final test does not stop at leading L0 lessons."""
     per_group = 8
     categories = {
-        "two_bedroom": lambda row, prompt: row.get("domain") == "cad_bim_residential_design" and re.search(r"\btwo-bedroom\b", prompt, re.I),
+        "two_bedroom": lambda row, prompt: row.get("domain") == "cad_bim_residential_design" and re.search(r"\b(?:two|2)-bedroom\b", prompt, re.I),
         "multi_storey": lambda row, prompt: row.get("domain") == "cad_bim_multistorey_residential_design",
         "mep_clarification": lambda row, prompt: row.get("domain") == "cad_bim_design_intake_mep",
         "residential_intake": lambda row, prompt: row.get("domain") == "cad_bim_design_intake_residential",

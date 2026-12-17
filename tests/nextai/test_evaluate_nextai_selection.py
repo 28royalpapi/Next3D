@@ -7,7 +7,7 @@ from evaluate_nextai import select_final_operator_rows
 class FinalOperatorEvaluationSelectionTests(unittest.TestCase):
     def row(self,host,category,index):
         domains={"two_bedroom":"cad_bim_residential_design","multi_storey":"cad_bim_multistorey_residential_design","mep_clarification":"cad_bim_design_intake_mep","residential_intake":"cad_bim_design_intake_residential"}
-        prompt="Design a new two-bedroom detached home on a 12000 by 10000 mm plot." if category=="two_bedroom" else "Confirm the missing building design requirement."
+        prompt="Design a new 2-bedroom detached home on a 12000 by 10000 mm plot." if category=="two_bedroom" else "Confirm the missing building design requirement."
         return {"record_id":f"{host}-{category}-{index}","application":host,"evidence_level":"L1_validated_design_proposal","domain":domains[category],"messages":[{"role":"user","content":prompt}]}
     def test_balances_all_hosts_and_categories(self):
         hosts=("autocad","revit","freecad","bimcraft"); cats=("two_bedroom","multi_storey","mep_clarification","residential_intake")
