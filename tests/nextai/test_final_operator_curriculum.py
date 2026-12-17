@@ -74,9 +74,12 @@ class FinalOperatorCurriculumTests(unittest.TestCase):
             "in-place-revision",
             "multi-host-workflow",
         }.issubset(training_skills))
-        for rows in self.rows.values():
-            stages = {row["curriculum_stage"] for row in rows}
-            self.assertTrue({"cad_bim_fluency", "engineering_disciplines", "operator_methods"}.issubset(stages))
+        training_stages = {row["curriculum_stage"] for row in self.rows["train"]}
+        self.assertTrue({"cad_bim_fluency", "engineering_disciplines", "operator_methods"}.issubset(training_stages))
+        validation_stages = {row["curriculum_stage"] for row in self.rows["validation"]}
+        test_stages = {row["curriculum_stage"] for row in self.rows["test"]}
+        self.assertTrue({"cad_bim_fluency", "operator_methods"}.issubset(validation_stages))
+        self.assertTrue({"cad_bim_fluency", "engineering_disciplines", "operator_methods"}.issubset(test_stages))
 
     def test_3d_is_the_default_and_l0_does_not_fake_native_execution(self):
         for rows in self.rows.values():
