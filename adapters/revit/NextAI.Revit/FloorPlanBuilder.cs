@@ -229,8 +229,8 @@ public static class FloorPlanBuilder
                     {
                         RoomSpec roomSpec = createdRoom.Key;
                         Room room = createdRoom.Value;
-                        double cx = ToInternal(roomSpec.XMm + roomSpec.WidthMm / 2.0);
-                        double cy = ToInternal(roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                        double cx = ToInternal(spec.OffsetXMm + roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                        double cy = ToInternal(spec.OffsetYMm + roomSpec.YMm + roomSpec.DepthMm / 2.0);
                         RoomTag tag = doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(cx, cy), planView.Id);
                         if (tag == null)
                             throw new InvalidOperationException($"Revit could not place a tag for room '{roomSpec.Name}'.");
@@ -547,8 +547,9 @@ public static class FloorPlanBuilder
             string b = $"{x2:0.###},{y2:0.###}";
             string key = string.CompareOrdinal(a, b) <= 0 ? a + "|" + b : b + "|" + a;
             if (!raw.ContainsKey(key))
-                raw[key] = new Segment(new XYZ(ToInternal(x1), ToInternal(y1), z),
-                                       new XYZ(ToInternal(x2), ToInternal(y2), z));
+                raw[key] = new Segment(
+                    new XYZ(ToInternal(x1 + spec.OffsetXMm), ToInternal(y1 + spec.OffsetYMm), z),
+                    new XYZ(ToInternal(x2 + spec.OffsetXMm), ToInternal(y2 + spec.OffsetYMm), z));
         }
 
         Add(0, 0, spec.WidthMm, 0);
