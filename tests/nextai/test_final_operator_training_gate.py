@@ -82,10 +82,10 @@ def valid_manifest():
             host: [receipt(host, versions[host]["version"], "save_reopen")] for host in hosts
         },
         "host_training_weights": {
-            "autocad": 0.35,
-            "revit": 0.35,
-            "freecad": 0.15,
-            "bimcraft": 0.15,
+            "autocad": 0.40,
+            "revit": 0.40,
+            "freecad": 0.10,
+            "bimcraft": 0.10,
         },
         "split_integrity": {
             "cross_split_project_leakage": 0,
@@ -120,8 +120,10 @@ class OperatorTrainingGateTests(unittest.TestCase):
         self.assertTrue(receipt_out["training_allowed"])
         self.assertTrue(receipt_out["record_level_artifact_hashes_verified"])
         self.assertFalse(receipt_out["production_readiness_claimed"])
-        self.assertEqual(receipt_out["host_training_weights"]["autocad"], 0.35)
-        self.assertEqual(receipt_out["host_training_weights"]["revit"], 0.35)
+        self.assertEqual(receipt_out["host_training_weights"]["autocad"], 0.40)
+        self.assertEqual(receipt_out["host_training_weights"]["revit"], 0.40)
+        self.assertEqual(receipt_out["host_training_weights"]["freecad"], 0.10)
+        self.assertEqual(receipt_out["host_training_weights"]["bimcraft"], 0.10)
 
     def test_missing_autodesk_native_trace_blocks_training(self):
         manifest = valid_manifest()
@@ -138,12 +140,29 @@ class OperatorTrainingGateTests(unittest.TestCase):
     def test_autodesk_benchmark_priority_is_enforced(self):
         manifest = valid_manifest()
         manifest["host_training_weights"] = {
-            "autocad": 0.20,
-            "revit": 0.30,
-            "freecad": 0.25,
-            "bimcraft": 0.25,
+            "autocad": 0.35,
+            "revit": 0.45,
+            "freecad": 0.10,
+            "bimcraft": 0.10,
         }
         with self.assertRaisesRegex(OperatorTrainingGateError, "autocad training weight"):
+            validate_operator_training_manifest(manifest)
+
+    def test_autodesk_weights_must_be_exactly_80_percent(self):
+        manifest = valid_manifest()
+        manifest["host_training_weights"] = {
+            "autocad": 0.35,
+            "revit": 0.45,
+            "freecad": 0.10,
+            "bimcraft": 0.10,
+        }
+        with self.assertRaisesRegex(OperatorTrainingGateError, "autocad training weight must equal 0.40"):
+            validate_operator_training_manifest(manifest)
+
+    def test_one_receipt_cannot_claim_complete_host_training(self):
+        manifest = valid_manifest()
+        manifest["native_execution_traces_by_host"]["autocad"] = manifest["native_execution_traces_by_host"]["autocad"][:1]
+        with self.assertRaisesRegex(OperatorTrainingGateError, "at least 500 native execution trace receipts"):
             validate_operator_training_manifest(manifest)
 
     def test_heldout_retrieval_is_forbidden(self):
