@@ -8,6 +8,8 @@ on:
       - "adapters/universal-host/live_workspace.py"
       - "adapters/universal-host/workspace_publisher.py"
       - "adapters/freecad/NextAIWorkbench/workspace_observer.py"
+      - "adapters/bimcraft/mcp_client.py"
+      - "tests/next-ai/test_bimcraft_live_workspace.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/dotnet-workspace/**"
       - "adapters/autocad/**"
@@ -42,8 +44,10 @@ jobs:
             adapters/universal-host/live_workspace.py \
             adapters/universal-host/workspace_publisher.py \
             adapters/freecad/NextAIWorkbench/workspace_observer.py \
-            adapters/freecad/NextAIWorkbench/adapter.py
+            adapters/freecad/NextAIWorkbench/adapter.py \
+            adapters/bimcraft/mcp_client.py
       - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
         run: |
           python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
+          python -m unittest discover -s tests/next-ai -p test_bimcraft_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
