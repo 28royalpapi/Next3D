@@ -1,0 +1,76 @@
+name: NextAI AutoCAD and Revit 2025 operator SDK compile
+
+on:
+  push:
+    branches: [nextai-final-operator-training]
+    paths:
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "tests/next-ai/test_native_operator_action_coverage.py"
+      - "tests/universal-host/test_dotnet_host_workspace_contract.py"
+      - ".github/workflows/nextai-autodesk-2025-sdk-build.yml"
+  pull_request:
+    paths:
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "tests/next-ai/test_native_operator_action_coverage.py"
+      - "tests/universal-host/test_dotnet_host_workspace_contract.py"
+      - ".github/workflows/nextai-autodesk-2025-sdk-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-autodesk-2025-sdk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-autodesk-addins:
+    name: Compile AutoCAD 2025 and Revit 2025 native add-ins
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Check out Next3D
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-final-operator-training
+          submodules: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Compile AutoCAD 2025 against pinned managed SDK
+        shell: pwsh
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2025 -p:AutoCADRuntime=net8 -p:AutoCADUseNuGetSdk=true -p:AutoCADSdkPackageVersion=25.0.1
+
+      - name: Compile Revit 2025 against pinned managed SDK
+        shell: pwsh
+        run: dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release -p:RevitYear=2025 -p:RevitRuntime=net8 -p:RevitUseNuGetSdk=true -p:RevitSdkPackageVersion=2025.4.60
+
+      - name: Confirm both native add-in assemblies were produced
+        shell: pwsh
+        run: |
+          $autocad = "adapters/autocad/NextAI.AutoCAD/bin/Release/net8.0-windows/NextAI.AutoCAD.dll"
+          $revit = "adapters/revit/NextAI.Revit/bin/Release/net8.0-windows/NextAI.Revit.dll"
+          foreach ($path in @($autocad, $revit)) {
+            if (!(Test-Path $path)) { throw "Expected Autodesk add-in assembly was not produced: $path" }
+            Get-Item $path | Select-Object FullName, Length
+          }
+          Write-Host "NEXTAI_AUTODESK_2025_SDK_COMPILE=PASS"
+          Write-Host "This proves managed SDK compilation only; installed desktop application acceptance remains separate."
+
+      - name: Upload compiled Autodesk add-ins
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-autodesk-2025-sdk-compiled-addins
+          path: |
+            adapters/autocad/NextAI.AutoCAD/bin/Release/net8.0-windows/NextAI.AutoCAD.dll
+            adapters/revit/NextAI.Revit/bin/Release/net8.0-windows/NextAI.Revit.dll
+          if-no-files-found: warn
+          retention-days: 14
