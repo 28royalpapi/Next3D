@@ -290,6 +290,7 @@ public sealed class NextAICommands
         PendingOperatorPlanJson = null;
         if (doc is null || string.IsNullOrWhiteSpace(json))
         {
+            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("autocad");
             NextAIWorkspaceControl.ActiveDesigner?.CompleteNativeOperation(
                 "AutoCAD operator plan was not executed: the active drawing or approved plan is unavailable.");
             return;
@@ -304,6 +305,7 @@ public sealed class NextAICommands
         }
         catch (Exception ex)
         {
+            NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("autocad");
             NextAIWorkspaceControl.ActiveDesigner?.CompleteNativeOperation(
                 "AutoCAD native operator operation failed. The complete transaction was rolled back.",
                 ex.Message);
