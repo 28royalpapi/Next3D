@@ -80,6 +80,28 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     width = _number(envelope.get("width_mm"), "envelope.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
     depth = _number(envelope.get("depth_mm"), "envelope.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
     wall_height = _number(spec.get("wall_height_mm"), "wall_height_mm", 2_000, 10_000)
+    plot = spec.get("plot")
+    floor_plate = spec.get("floor_plate")
+    cleaned_plot = None
+    cleaned_floor_plate = None
+    if plot is not None or floor_plate is not None:
+        if not isinstance(plot, Mapping) or not isinstance(floor_plate, Mapping):
+            raise FloorPlanError("plot and floor_plate must be supplied together for a site-fitted building.")
+        plot_width = _number(plot.get("width_mm"), "plot.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        plot_depth = _number(plot.get("depth_mm"), "plot.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        plate_x = _number(floor_plate.get("x_mm"), "floor_plate.x_mm", 0, MAX_BUILDING_EDGE_MM)
+        plate_y = _number(floor_plate.get("y_mm"), "floor_plate.y_mm", 0, MAX_BUILDING_EDGE_MM)
+        plate_width = _number(floor_plate.get("width_mm"), "floor_plate.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        plate_depth = _number(floor_plate.get("depth_mm"), "floor_plate.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        if abs(plate_width - width) > 1.0 or abs(plate_depth - depth) > 1.0:
+            raise FloorPlanError("The single-storey floor_plate width/depth must match the floor-plan envelope.")
+        if plate_x + plate_width > plot_width + 1.0 or plate_y + plate_depth > plot_depth + 1.0:
+            raise FloorPlanError("The building floor plate extends outside the measured plot boundary.")
+        cleaned_plot = {"width_mm": plot_width, "depth_mm": plot_depth}
+        cleaned_floor_plate = {
+            "x_mm": plate_x, "y_mm": plate_y,
+            "width_mm": plate_width, "depth_mm": plate_depth,
+        }
     wall_thickness = _number(spec.get("wall_thickness_mm"), "wall_thickness_mm", 50, 1_000)
     grid = _clean_grid(spec.get("grid"), width, depth)
     rooms = spec.get("rooms")
@@ -346,6 +368,8 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "envelope": {"width_mm": width, "depth_mm": depth},
         "wall_height_mm": wall_height,
         "wall_thickness_mm": wall_thickness,
+        **({"plot": cleaned_plot, "floor_plate": cleaned_floor_plate}
+           if cleaned_plot is not None and cleaned_floor_plate is not None else {}),
         "rooms": cleaned,
         **({"grid": {
             "x_axes": [{"id": key, "coordinate_mm": value} for key, value in _clean_grid(spec.get("grid"), width, depth)["x_axes"].items()],
