@@ -1,61 +1,99 @@
-# NextAI native CAD/BIM host test fixtures and execution matrix
+# NextAI native CAD/BIM host test fixtures and operator acceptance
 
-Status: **test plan and source references committed; live AutoCAD/Revit desktop acceptance is not yet claimed.**
+**Current test targets:** AutoCAD 2025, Revit 2025, FreeCAD 26.3 and BIMCraft 0.12.
 
-The goal is to test NextAI inside each real application, not only compile adapter source or ask a language model to describe commands. The first pinned Autodesk host target is **AutoCAD 2025** and **Revit 2025**. Keep version-specific builds because Autodesk documents that AutoCAD 2025 and 2026 plug-ins target .NET 8, while AutoCAD 2027 targets .NET 10; plug-ins must be rebuilt against the corresponding API.
+This is a practical test kit for running NextAI against real application documents. The sample files and developer SDKs are free to download where stated; that does **not** make AutoCAD or Revit desktop licences free. Do not use a compile result as proof of native runtime operation.
 
-## Free reference fixtures
+## 1. Free fixtures and SDKs
 
 ### AutoCAD 2025
 
-- Autodesk's [AutoCAD Sample Files](https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/6XGQklp3ZcBFqljLPjrnQ9.html) page says the sample DWG files apply to AutoCAD 2010 and later. Start with **Architectural Example (Imperial)** and **Architectural - Annotation, Scaling and Multileaders**; also use the metric Blocks and Tables sample for layer/block/table regression.
-- Autodesk's [AutoCAD .NET API developer portal](https://aps.autodesk.com/developer/overview/autocad-api) provides versioned developer guides and training labs.
-- Autodesk states that the [ObjectARX SDK is available at no charge](https://aps.autodesk.com/developer/overview/objectarx-autocad-sdk). This is a free developer SDK, **not a free AutoCAD desktop licence**. ObjectARX applications still require AutoCAD as their host.
+- [Autodesk AutoCAD Sample Files](https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/6XGQklp3ZcBFqljLPjrnQ9.html). Autodesk says these sample DWGs apply to AutoCAD 2010 and later. Start with **Architectural Example (Imperial)**, **Architectural - Annotation, Scaling and Multileaders**, and **Blocks and Tables (Metric)**. The last file is useful for block/layer/table regression.
+- [AutoCAD .NET API developer portal](https://aps.autodesk.com/developer/overview/autocad-api).
+- [ObjectARX SDK](https://aps.autodesk.com/developer/overview/objectarx-autocad-sdk). Autodesk makes the SDK available at no charge. The AutoCAD desktop host still requires an appropriate Autodesk licence.
+- First pinned build target: AutoCAD 2025 .NET 8 (AutoCADYear=2025, AutoCADRuntime=net8). Build against its version-matched API assemblies/package; do not copy a 2027 assembly into the 2025 plug-in.
 
 ### Revit 2025
 
-- Autodesk's [Revit Sample Project Files](https://help.autodesk.com/cloudhelp/2024/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm) provide the coordinated **Snowdon Towers** discipline models: Architecture, Electrical, Facades, HVAC, Plumbing, Site and Structural. Use the common coordinate system and link the models together for coordination checks.
-- The same Autodesk page provides architectural, structural and MEP sample RVT projects, including basic and advanced projects.
-- Autodesk's [Revit Roof Sample File](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-GetStarted/files/GUID-785EDA82-B8DD-4BF3-A508-E7FC4860E24D.htm) includes hip, gable, shed, flat, slope-arrow, shape-edited, barrel-vault and combined roof examples.
-- Autodesk's [Revit Stair and Railing Sample Files](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-GetStarted/files/GUID-899499DB-C96A-4C66-8500-0CC4E3FD62B1.htm) provide sketch-based and component-based stair examples.
-- Sample RVT files are test fixtures. Revit itself is a licensed desktop product; these downloads do not make the application free.
+- [Revit 2025 Sample Project Files](https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm). Use the **Snowdon Towers** sample set (Architecture, Electrical, Facades, HVAC, Plumbing, Site, Structural) as a coordinated fixture. The same page links basic and advanced architectural, structural and MEP sample RVT files.
+- [How to Use the Snowdon Towers Sample Project](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-GetStarted/files/GUID-5DA26FF7-85B3-4E9D-A9F2-FADDD02D88D6.htm). The sample disciplines share a coordinate system and can be linked for model coordination.
+- [Revit API and SDK developer portal](https://aps.autodesk.com/developer/overview/revit-api). Autodesk publishes the SDK samples and versioned API reference material. The Revit API assemblies are also installed with the licensed Revit desktop product.
+- [Revit roof sample files](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-GetStarted/files/GUID-785EDA82-B8DD-4BF3-A508-E7FC4860E24D.htm) and [stair/railing sample files](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-GetStarted/files/GUID-899499DB-C96A-4C66-8500-0CC4E3FD62B1.htm).
+- First pinned build target: Revit 2025 .NET 8 (RevitYear=2025, RevitRuntime=net8) for the 2025.4 API package. Revit 2025 updates from 2025.5 onward require the matching .NET 10 build. Use the installed update's supported runtime.
 
-### FreeCAD and IFC
+### FreeCAD 26.3
 
-- FreeCAD's [BIM Workbench documentation](https://github.com/FreeCAD/FreeCAD-documentation/wiki/BIM_Workbench) documents the native Arch/BIM API and points to public BIM example projects.
-- buildingSMART's [Sample-Test-Files](https://github.com/buildingSMART/Sample-Test-Files) provides IFC test models. Respect each source's licence and attribution. Do not treat an IFC file's presence as proof that a particular host adapter can edit it correctly.
+- [Official FreeCAD 26.3 download](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3). The portable Windows archive is suitable for a clean test environment and does not require a paid host licence.
+- [BIM/Arch Workbench documentation](https://github.com/FreeCAD/FreeCAD-documentation/wiki/BIM_Workbench).
+- The current native multi-storey workflow pins the FreeCAD 26.3 portable archive by SHA-256 and runs a real FreeCADCmd macro. It tests native floors, slabs/voids, dog-leg stair geometry, hosted door/window objects, roof forms and combined TechDraw elevations, then saves, closes, reopens and rechecks the FCStd file.
 
-## Required real-host acceptance protocol
+### BIMCraft 0.12
 
-Every host test must start with a copied fixture, preserve the original, and record application version, adapter build, fixture hash, command/tool schema version and a machine-readable receipt.
+- The current [BIMCraft upstream project](https://github.com/IPedrax/BIMCraft) is used as the CLI/native project fixture.
+- The acceptance workflow builds BIMCraft from source, applies the NextAI integration patches, builds its native CLI and runs a command-driven project save/reopen scenario.
+- BIMCraft commands are version-dependent. At runtime NextAI must inspect list_commands and the open model, then use exact live command IDs and schemas. A headless CLI pass is not evidence that the desktop Assistant palette is loaded or that a human-facing desktop session works.
 
-1. Open the fixture in the target application and inspect the active document, units, levels, layers, families/types and existing geometry.
-2. Ask NextAI for a brief that requires a meaningful clarification before geometry is written (e.g. bungalow vs multi-storey; two ground-floor apartments do not imply an upper floor).
-3. Confirm the brief, then ask it to propose a site boundary, separate building footprint, grid and named room boxes.
-4. Reject a deliberately overlapping room-box proposal; verify that no wall or room object is created from the rejected plan.
-5. Approve a valid room layout and create native walls/spaces/rooms with stable IDs, dimensions and labels.
-6. Create a door and window schedule and verify each opening is attached to the intended native wall/family host, not merely represented by a loose symbol.
-7. For multi-storey cases, create independent floor plans, distinct upper-floor plate/setback, a real native stair, landing and slab opening.
-8. Create a supported roof and front/rear/left/right elevations from the whole building model; verify every elevation contains every storey and the top roof.
-9. Inspect native object types, geometry validity, host/level relationships, dimensions, room areas, opening IDs, stair clearances and drawing-view source references.
-10. Save a new native project, close the application document, reopen it and repeat the object/relationship checks. The receipt is PASS only after this round trip.
+## 2. Run the installed AutoCAD 2025 test
 
-## Host-specific checks
+The AutoCAD adapter already registers the command **NEXTAIACCEPTANCE** in NextAIHostAcceptanceCommands.cs.
 
-| Host | First pinned version | Native evidence required |
-|---|---|---|
-| AutoCAD | 2025 | AutoCAD .NET plug-in loaded in acad.exe; DWG database transaction; correct native entities/layers/blocks/dimensions; command/palette available; save-close-reopen DWG validation. Distinguish 2D drafting entities from semantic BIM objects. |
-| Revit | 2025 | Revit add-in loaded in Revit.exe; ExternalEvent/valid API transaction; native Levels, Walls, Rooms, hosted FamilyInstances, Stairs, Floors, Roofs, views and schedules; linked Snowdon Towers MEP coordination; save-close-reopen RVT validation. |
-| FreeCAD | 1.0 | Native Arch/Part/TechDraw objects, hosted openings, level/building parts, stairs, roof, combined elevations and FCStd save-close-reopen validation. |
-| BIMCraft | 0.12 | Query the live command catalogue and active model; use only exact discovered command IDs and schemas; create/inspect/save/reopen through the supported CLI/native bridge. |
+1. Install/open a licensed AutoCAD 2025 desktop session and build/load the matching NextAI 2025 plug-in.
+2. Open a **new blank drawing**. The command deliberately refuses a populated drawing so it cannot mix acceptance objects with user work.
+3. Load the plug-in with AutoCAD's **NETLOAD** command, selecting the built NextAI.AutoCAD.dll.
+4. Enter **NEXTAIACCEPTANCE** at the AutoCAD command line and confirm **Run**.
+5. Inspect the generated DWG and receipt under %LOCALAPPDATA%/NextAI/acceptance/.
 
-## Release evidence levels
+The current acceptance verifies four native 2D room layouts, wall/partition layers, room labels, dimensions, one door and two window representations, plus DWG save/reopen and the reopened entity/layer inventory.
 
-- **Source implemented:** adapter or operation exists in the repository.
-- **API compile:** adapter compiles against the pinned SDK. This is not a runtime pass.
-- **Host loaded:** plug-in is actually loaded in the named desktop application.
-- **Native operation:** approved model request changes real native objects and produces an inspectable receipt.
-- **Save/reopen:** persisted objects and relationships survive close/reopen.
-- **Engineering acceptance:** independent review verifies dimensions, spatial logic, discipline coordination and applicable design basis. Geometry validity alone is not engineering approval.
+**Known AutoCAD limitation:** this acceptance is a native 2D plan workflow. Its receipt explicitly says that the current AutoCAD builder does not generate a 3D roof or combined elevations. Passing this test does not mean AutoCAD has passed full multi-storey BIM, roof or elevation acceptance, and it does not test the LLM's independent brief reasoning.
 
-Do not report a host as working based on API compile alone. Do not report Revit or AutoCAD as runtime-tested until an installed, licensed desktop host has actually run the test fixture and produced the native save/reopen receipt.
+## 3. Run the installed Revit 2025 test
+
+The Revit add-in registers a ribbon button named **Native Test** backed by NextAINativeAcceptanceCommand.cs.
+
+1. Install/open a licensed Revit 2025 project session and build/load the matching NextAI 2025 add-in.
+2. Open a saved copy of the Snowdon Towers Architectural sample (or another saved RVT test project). The acceptance rejects unsaved projects and family documents.
+3. Use the NextAI ribbon's **Native Test** button and confirm the separate test copy.
+4. Inspect the new acceptance RVT and receipt under %LOCALAPPDATA%/NextAI/acceptance/.
+
+The command leaves the original fixture untouched. It saves a separate copy, creates two independent levels/floor plans with different floor-plate sizes and a shifted first floor, creates native Revit Walls and bounded Rooms, creates wall-hosted door/window FamilyInstances, adds a stair plan detail, saves, reopens the project and verifies the native objects.
+
+**Known Revit limitation:** the current stair is represented by 2D Revit DetailCurve objects, not a native 3D Revit Stair. The test does not generate structural floor slabs, a native roof or four whole-building elevations. The receipt records these limitations explicitly. Passing this test is not full Revit engineering acceptance.
+
+## 4. FreeCAD native test
+
+The GitHub Actions workflow .github/workflows/nextai-freecad-multistorey-acceptance.yml downloads the official FreeCAD 26.3 portable archive, verifies its SHA-256, runs scripts/accept_nextai_freecad_multistorey.FCMacro, and uploads the native FCStd project plus JSON receipt.
+
+The scenario checks independent ground/first floor plans, upper-floor setbacks, door/window wall hosting, dog-leg stair flights/landing, slab openings, native roof types, combined front/rear/left/right TechDraw elevations and a save-close-reopen round trip.
+
+This is a real native FreeCADCmd execution, not a desktop GUI/palette-first-launch test. The saved model and receipt are the evidence; queued or pending CI is not a pass.
+
+## 5. BIMCraft native CLI test
+
+The workflow .github/workflows/nextai-bimcraft-cli-acceptance.yml builds the patched BIMCraft desktop source and native CLI, then runs scripts/run_nextbim_ai_acceptance.py. The job creates native walls/floors and validates persisted project state after reopening. It uploads the saved projects and receipt.
+
+**Known boundary:** it is headless CLI acceptance; the interactive desktop Assistant/palette still requires a separate in-application startup test.
+
+## 6. Test the model's reasoning separately from the adapter
+
+The native application test only checks what the adapter can do when it receives an approved proposal. For each host, the operator evaluation must also run the same 50+ brief variants against the frozen model before approval. The test harness should capture:
+
+- whether it asks the missing question (bungalow vs multi-storey, plot vs footprint, room schedule, opening counts and roof form);
+- whether each level receives its own floor plate, room schedule and stable IDs;
+- whether generated room boxes stay inside their floor plate and do not overlap;
+- whether it identifies the correct host operations and refuses unsupported operations;
+- whether errors are inspected and corrected without leaving a corrupt or partially modified model;
+- whether the final native project and drawing views survive save/reopen.
+
+Keep the base 6,000-step model and 500-step candidate on the same held-out examples. Report exact-match/schema validity, room-box geometric validity, clarification accuracy, application/tool selection, native execution and save/reopen as separate measurements. The 500-step pilot is an experiment, not a guarantee of mastery. Do not start a 12,000-step continuation merely because a 500-step pilot has completed.
+
+## Evidence levels
+
+- **Source implemented:** a builder or adapter exists in the repository.
+- **API compile:** the adapter compiles against the pinned SDK; no host runtime has been exercised.
+- **Host loaded:** the plug-in is loaded in the named desktop application.
+- **Native operation:** the approved task modifies real native objects and returns an inspectable receipt.
+- **Save/reopen:** those objects and relationships survive closing and reopening the saved document.
+- **Engineering acceptance:** an independent review verifies dimensions, spatial logic, discipline coordination and the specified jurisdiction/design basis. Geometry validity alone is not engineering approval.
+
+Do not report a host as fully working based only on compilation, a generated schematic, or a headless test. A release statement must name the exact host version, acceptance command/workflow, test scope, limitations and receipt.
