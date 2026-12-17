@@ -54,6 +54,7 @@ public partial class MainWindow : Window
             if (SelectedHostId() == "bimcraft" && _bimCraft is { IsConnected: true })
                 await _bimCraft.PollApprovedQueueAsync();
             RefreshPendingReceipt();
+            await PollPendingNativeSaveReopenReceiptsAsync();
             RefreshHost();
         };
         _timer.Start();
@@ -395,6 +396,34 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBlock { Text = "NextAI model runtime", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brushes.DarkSlateGray });
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Foreground = Brushes.DimGray });
         return panel;
+    }
+
+    private async Task PollPendingNativeSaveReopenReceiptsAsync()
+    {
+        // Each host writes an explicit local close marker. A fresh live workspace
+        // alone is not enough: the recorder checks that marker, native file path,
+        // host version, project identity and reopened model-content hash.
+        foreach (string hostId in HostDetectionOrder)
+        {
+            try
+            {
+                using var status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 20);
+                if (status is null) continue;
+                string version = status.RootElement.GetProperty("application_version").GetString() ?? "";
+                if (string.IsNullOrWhiteSpace(version)) continue;
+                string? workspace = await LiveWorkspaceClient.ReadWorkspaceJsonAsync(hostId, version);
+                if (string.IsNullOrWhiteSpace(workspace)) continue;
+                int completed = NativeOperatorTraceRecorder.TryRecordPendingSaveReopen(hostId, workspace);
+                if (completed > 0)
+                    _assistant?.ReportProgress(
+                        "Verified " + hostId + " native save–close–reopen persistence for " +
+                        completed + " opt-in operator trace(s). Reopened model contents matched.");
+            }
+            catch
+            {
+                // Optional evidence polling must never block normal CAD/BIM operation.
+            }
+        }
     }
 
     private void RefreshHost()
