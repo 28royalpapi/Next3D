@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -24,6 +25,8 @@ public sealed class NextAIExtension : IExtensionApplication
     private static System.Windows.Forms.Timer? _handoffTimer;
     private static System.Windows.Forms.Timer? _workspaceTimer;
     private static bool _handoffQueued;
+    private static readonly object PendingReopenGate = new();
+    private static readonly HashSet<string> PendingOpenedDrawingPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public void Initialize()
     {
@@ -33,9 +36,13 @@ public sealed class NextAIExtension : IExtensionApplication
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
         _handoffTimer.Start();
         _workspaceTimer = new System.Windows.Forms.Timer { Interval = 1200 };
-        _workspaceTimer.Tick += async (_, _) => await AutoCADWorkspaceObserver.PublishAsync();
+        _workspaceTimer.Tick += async (_, _) =>
+        {
+            await AutoCADWorkspaceObserver.PublishAsync();
+            await TryRecordPendingSaveReopenForActiveDrawingAsync();
+        };
         _workspaceTimer.Start();
-        AcApp.DocumentManager.DocumentCreated += (_, _) => UpdatePanel();
+        AcApp.DocumentManager.DocumentCreated += OnDocumentCreated;
         try
         {
             Palette ??= BuildPalette();
@@ -67,9 +74,65 @@ public sealed class NextAIExtension : IExtensionApplication
         _workspaceTimer?.Stop();
         _workspaceTimer?.Dispose();
         _workspaceTimer = null;
+        AcApp.DocumentManager.DocumentCreated -= OnDocumentCreated;
+        lock (PendingReopenGate) PendingOpenedDrawingPaths.Clear();
         try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
             "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
     }
+
+    private static void OnDocumentCreated(object sender, Autodesk.AutoCAD.ApplicationServices.DocumentCollectionEventArgs args)
+    {
+        try
+        {
+            string path = args.Document?.Name ?? "";
+            // DocumentCreated also fires for a brand-new untitled drawing.
+            // Only a file that already existed at open time can prove a reopen.
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                lock (PendingReopenGate) PendingOpenedDrawingPaths.Add(Path.GetFullPath(path));
+            }
+        }
+        catch
+        {
+            // Evidence reconciliation is optional; never interrupt AutoCAD document creation.
+        }
+        UpdatePanel();
+    }
+
+    private static async Task TryRecordPendingSaveReopenForActiveDrawingAsync()
+    {
+        var document = AcApp.DocumentManager.MdiActiveDocument;
+        string path = document?.Name ?? "";
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return;
+        string fullPath;
+        try { fullPath = Path.GetFullPath(path); }
+        catch { return; }
+        lock (PendingReopenGate)
+            if (!PendingOpenedDrawingPaths.Contains(fullPath))
+                return;
+
+        try
+        {
+            string? workspace = await LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version());
+            if (string.IsNullOrWhiteSpace(workspace))
+                return;
+            int completed = NativeOperatorTraceRecorder.TryRecordPendingSaveReopen(
+                "autocad", fullPath, workspace);
+            lock (PendingReopenGate) PendingOpenedDrawingPaths.Remove(fullPath);
+            if (completed > 0)
+                ActiveDesignerForEvidence()?.ReportProgress(
+                    "Verified AutoCAD save–close–reopen persistence for " + completed +
+                    " opt-in native operator trace(s). The model content matched after reopening.");
+        }
+        catch
+        {
+            // Native document opening must remain unaffected by optional training evidence.
+        }
+    }
+
+    private static NextAIDesignerControl? ActiveDesignerForEvidence() =>
+        NextAIWorkspaceControl.ActiveDesigner;
 
     private static async void RegisterBrokerSafely()
     {
