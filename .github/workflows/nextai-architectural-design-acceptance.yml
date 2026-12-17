@@ -20,6 +20,7 @@ on:
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
       - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
       - "tests/nextai/test_architectural_design.py"
+      - "tests/nextai/test_architectural_plan_gate.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "tests/universal-host/test_freecad_autostart_installer.py"
       - ".github/workflows/nextai-architectural-design-acceptance.yml"
