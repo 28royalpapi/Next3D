@@ -148,8 +148,11 @@ def _validate_receipt(
         if receipt.get("viewport_or_native_state_captured") is not True:
             errors.append(f"{host} workspace receipt needs viewport or native state capture")
     elif kind == "tool_use":
-        if receipt.get("schema_source") != "live_host":
-            errors.append(f"{host} tool-use receipt must use a live host schema")
+        expected_schema_source = "installed_native_adapter" if host in {"autocad", "revit"} else "live_host"
+        if receipt.get("schema_source") != expected_schema_source:
+            errors.append(
+                f"{host} tool-use receipt must use {expected_schema_source!r} schema provenance"
+            )
         if receipt.get("schema_validation_pass") is not True:
             errors.append(f"{host} tool-use receipt must pass schema validation")
         if not str(receipt.get("tool_name", "")).strip():
