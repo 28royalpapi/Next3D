@@ -1,12 +1,12 @@
-"""Fail-closed admission gate for final NextAI engineering-operator training.
+"""Fail-closed evidence admission gate for final NextAI operator training.
 
-L0 authored lessons are useful background, but cannot by themselves train or
-certify a native application operator. This gate requires per-host observed
-workspaces, schema-grounded tool-use episodes, real native execution traces,
-and save/reopen receipts before a final operator fine-tune can start.
+Counts are never accepted as evidence. Every required capability must be backed
+by a record-level receipt with immutable artifact hashes and host/version/
+project lineage. L0 authored lessons remain reference material only.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 
@@ -17,12 +17,12 @@ EXPECTED_HOST_VERSIONS = {
     "bimcraft": "0.12",
 }
 
-REQUIRED_EVIDENCE_COUNTS = (
-    ("workspace_observation_records_by_host", "live workspace observations"),
-    ("tool_use_records_by_host", "schema-grounded tool-use episodes"),
-    ("native_execution_trace_records_by_host", "real native execution traces"),
-    ("save_reopen_records_by_host", "native save/reopen receipts"),
-)
+REQUIRED_RECEIPT_FIELDS = {
+    "workspace_observations_by_host": "live workspace observation",
+    "tool_use_episodes_by_host": "schema-grounded tool-use episode",
+    "native_execution_traces_by_host": "native execution trace",
+    "save_reopen_receipts_by_host": "native save/close/reopen receipt",
+}
 
 MINIMUM_HOST_WEIGHTS = {
     "autocad": 0.30,
@@ -31,31 +31,110 @@ MINIMUM_HOST_WEIGHTS = {
     "bimcraft": 0.10,
 }
 
-GATE_ID = "nextai-four-host-operator-training-admission-v1"
+GATE_ID = "nextai-four-host-operator-training-admission-v2"
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class OperatorTrainingGateError(ValueError):
-    """The final training corpus lacks the evidence required for operator SFT."""
+    """The final training corpus lacks independently traceable operator evidence."""
 
 
-def _positive_count(mapping: Any, host: str, field: str) -> int:
-    if not isinstance(mapping, Mapping):
-        return 0
-    value = mapping.get(host, 0)
-    if isinstance(value, bool):
-        return 0
-    try:
-        count = int(value)
-    except (TypeError, ValueError):
-        return 0
-    return count if count > 0 else 0
+def _sha256(value: Any) -> bool:
+    return isinstance(value, str) and _SHA256.fullmatch(value) is not None
+
+
+def _host_version(versions: Mapping[str, Any], host: str) -> str:
+    value = versions.get(host, "")
+    if isinstance(value, Mapping):
+        return str(value.get("version", "")).strip()
+    return str(value).strip()
+
+
+def _receipt_list(manifest: Mapping[str, Any], field: str, host: str) -> list[Any]:
+    per_host = manifest.get(field)
+    if not isinstance(per_host, Mapping):
+        return []
+    records = per_host.get(host)
+    return records if isinstance(records, list) else []
+
+
+def _common_receipt_errors(
+    receipt: Any, *, host: str, version: str, expected_kind: str
+) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(receipt, Mapping):
+        return [f"{host} {expected_kind} receipt must be an object"]
+    for key in ("evidence_id", "project_id_hash", "artifact_sha256"):
+        value = receipt.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{host} {expected_kind} needs {key}")
+    if not _sha256(receipt.get("project_id_hash")):
+        errors.append(f"{host} {expected_kind} project_id_hash must be SHA-256")
+    if not _sha256(receipt.get("artifact_sha256")):
+        errors.append(f"{host} {expected_kind} artifact_sha256 must be SHA-256")
+    if str(receipt.get("application", "")).lower() != host:
+        errors.append(f"{host} {expected_kind} application lineage mismatch")
+    if str(receipt.get("application_version", "")).strip() != version:
+        errors.append(f"{host} {expected_kind} application version mismatch")
+    if receipt.get("split") != "train":
+        errors.append(f"{host} {expected_kind} receipt must belong to the training split")
+    if receipt.get("source_type") != "native_host_capture":
+        errors.append(f"{host} {expected_kind} must originate from a native host capture")
+    if receipt.get("synthetic") is not False:
+        errors.append(f"{host} {expected_kind} must explicitly declare synthetic=false")
+    return errors
+
+
+def _validate_receipt(
+    receipt: Any, *, host: str, version: str, kind: str
+) -> list[str]:
+    errors = _common_receipt_errors(
+        receipt, host=host, version=version, expected_kind=kind
+    )
+    if not isinstance(receipt, Mapping):
+        return errors
+
+    hash_fields = {
+        "workspace": ("workspace_state_sha256",),
+        "tool_use": ("tool_schema_sha256", "arguments_sha256", "tool_result_sha256"),
+        "native_execution": ("before_state_sha256", "after_state_sha256", "tool_result_sha256"),
+        "save_reopen": ("saved_file_sha256", "reopened_state_sha256"),
+    }[kind]
+    for field in hash_fields:
+        if not _sha256(receipt.get(field)):
+            errors.append(f"{host} {kind} receipt needs a valid {field}")
+
+    if kind == "workspace":
+        if receipt.get("live_observation") is not True:
+            errors.append(f"{host} workspace receipt must prove live_observation=true")
+        if receipt.get("viewport_or_native_state_captured") is not True:
+            errors.append(f"{host} workspace receipt needs viewport or native state capture")
+    elif kind == "tool_use":
+        if receipt.get("schema_source") != "live_host":
+            errors.append(f"{host} tool-use receipt must use a live host schema")
+        if receipt.get("schema_validation_pass") is not True:
+            errors.append(f"{host} tool-use receipt must pass schema validation")
+        if not str(receipt.get("tool_name", "")).strip():
+            errors.append(f"{host} tool-use receipt needs the exact tool name")
+    elif kind == "native_execution":
+        if receipt.get("native_execution_confirmed") is not True:
+            errors.append(f"{host} execution receipt must confirm native execution")
+        if receipt.get("execution_status") != "succeeded":
+            errors.append(f"{host} needs at least one successful native execution receipt")
+    elif kind == "save_reopen":
+        for flag in ("save_confirmed", "close_confirmed", "reopen_confirmed", "state_revalidated"):
+            if receipt.get(flag) is not True:
+                errors.append(f"{host} save/reopen receipt needs {flag}=true")
+
+    return errors
 
 
 def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str, Any]:
-    """Return a PASS receipt or raise when the course is still L0-only/incomplete.
+    """Return a PASS receipt only when all four hosts have hashed evidence records.
 
-    Counts are minimum admission evidence, not claims of broad capability
-    coverage. Production promotion still requires held-out native acceptance.
+    This is a minimum training-admission gate, not a claim of broad capability
+    coverage or production readiness. Independent held-out acceptance remains
+    a separate release requirement.
     """
     if not isinstance(manifest, Mapping):
         raise OperatorTrainingGateError("Operator corpus manifest must be an object.")
@@ -64,27 +143,39 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
     versions = manifest.get("host_versions")
     if not isinstance(versions, Mapping):
         versions = {}
+
+    normalized_versions: dict[str, str] = {}
     for host, expected_version in EXPECTED_HOST_VERSIONS.items():
-        raw_version = versions.get(host, "")
-        actual = (
-            str(raw_version.get("version", "")).strip()
-            if isinstance(raw_version, Mapping)
-            else str(raw_version).strip()
-        )
+        actual = _host_version(versions, host)
+        normalized_versions[host] = actual
         if actual != expected_version:
             errors.append(
                 f"{host} version must be {expected_version!r}; found {actual or 'missing'}"
             )
 
     evidence_counts: dict[str, dict[str, int]] = {}
-    for field, label in REQUIRED_EVIDENCE_COUNTS:
-        values = manifest.get(field)
+    kind_by_field = {
+        "workspace_observations_by_host": "workspace",
+        "tool_use_episodes_by_host": "tool_use",
+        "native_execution_traces_by_host": "native_execution",
+        "save_reopen_receipts_by_host": "save_reopen",
+    }
+    for field, label in REQUIRED_RECEIPT_FIELDS.items():
         evidence_counts[field] = {}
         for host in EXPECTED_HOST_VERSIONS:
-            count = _positive_count(values, host, field)
-            evidence_counts[field][host] = count
-            if count < 1:
-                errors.append(f"{host} needs at least one {label} record")
+            receipts = _receipt_list(manifest, field, host)
+            evidence_counts[field][host] = len(receipts)
+            if not receipts:
+                errors.append(f"{host} needs at least one {label} receipt")
+                continue
+            for index, receipt in enumerate(receipts):
+                for error in _validate_receipt(
+                    receipt,
+                    host=host,
+                    version=normalized_versions[host],
+                    kind=kind_by_field[field],
+                ):
+                    errors.append(f"{field}[{host}][{index}]: {error}")
 
     weights = manifest.get("host_training_weights")
     if not isinstance(weights, Mapping):
@@ -113,10 +204,10 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
 
     if errors:
         raise OperatorTrainingGateError(
-            "FINAL_OPERATOR_TRAINING_BLOCKED: native operator evidence is incomplete. "
-            + "; ".join(errors)
-            + ". Keep the material as L0 reference learning; do not fine-tune it as "
-              "the final application-operator course."
+            "FINAL_OPERATOR_TRAINING_BLOCKED: record-level native operator evidence is "
+            "incomplete or invalid. " + "; ".join(errors)
+            + ". Keep L0 material as reference learning; do not fine-tune it as the "
+              "final application-operator course."
         )
 
     return {
@@ -126,6 +217,7 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
         "host_versions": dict(EXPECTED_HOST_VERSIONS),
         "evidence_counts": evidence_counts,
         "host_training_weights": normalized_weights,
+        "record_level_artifact_hashes_verified": True,
         "minimum_evidence_only": True,
         "production_readiness_claimed": False,
     }
