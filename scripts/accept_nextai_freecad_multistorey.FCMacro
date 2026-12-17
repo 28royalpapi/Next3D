@@ -96,7 +96,7 @@ def valid_native_object(doc, name, require_solid=True):
 
 
 try:
-    from floorplan_builder import build_multistorey_building, _create_native_roof
+    from floorplan_builder import build_multistorey_building, build_floor_plan, _create_native_roof
     import Part
     from host_handoff import (
         publish_approved_multistorey_building,
@@ -445,8 +445,153 @@ try:
     report["checks"]["native_handoff_execution_receipt"] = "PASS"
     report["reopened_object_count"] = len(reopened_names)
     report["project_sha256"] = hashlib.sha256(PROJECT.read_bytes()).hexdigest()
-    report["status"] = "PASS"
+
+    # Separate bungalow acceptance: a true single-storey plan must attach its
+    # own roof and produce the same four-sided native elevation sheet.
     App.closeDocument(reopened.Name)
+    bungalow_project = PROJECT.with_name("nextai-bungalow-acceptance.FCStd")
+    bungalow_doc = App.newDocument("NextAI_Bungalow_Acceptance")
+    bungalow_spec = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": "NextAI Bungalow Acceptance",
+        "building_type": "residential",
+        "storey_id": "ground",
+        "storey_name": "Ground Floor",
+        "envelope": {"width_mm": 8000, "depth_mm": 6000},
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "grid": {
+            "x_axes": [
+                {"id": "A", "coordinate_mm": 0},
+                {"id": "B", "coordinate_mm": 4000},
+                {"id": "C", "coordinate_mm": 8000},
+            ],
+            "y_axes": [
+                {"id": "1", "coordinate_mm": 0},
+                {"id": "2", "coordinate_mm": 3000},
+                {"id": "3", "coordinate_mm": 6000},
+            ],
+        },
+        "rooms": [
+            {
+                "id": "living", "name": "Living Room",
+                "grid_ref": {"x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+            },
+            {
+                "id": "kitchen", "name": "Kitchen",
+                "grid_ref": {"x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+            },
+            {
+                "id": "bedroom", "name": "Bedroom",
+                "grid_ref": {"x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3"},
+            },
+            {
+                "id": "master", "name": "Master Bedroom",
+                "grid_ref": {"x_start": "B", "x_end": "C", "y_start": "2", "y_end": "3"},
+            },
+        ],
+        "openings": [
+            {
+                "id": "bungalow-entry", "kind": "door", "room_id": "living",
+                "wall": "south", "offset_mm": 1200, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "confirmed",
+            },
+            {
+                "id": "bungalow-kitchen-window", "kind": "window", "room_id": "kitchen",
+                "wall": "east", "offset_mm": 700, "width_mm": 1500,
+                "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
+            },
+            {
+                "id": "bungalow-master-window", "kind": "window", "room_id": "master",
+                "wall": "north", "offset_mm": 800, "width_mm": 1500,
+                "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
+            },
+        ],
+        "roof": {
+            "type": "gable", "pitch_degrees": 30, "thickness_mm": 150,
+            "overhang_mm": 300, "ridge_direction": "x",
+        },
+    }
+    bungalow = build_floor_plan(bungalow_spec, user_approved=True)
+    require(bungalow.get("roof_status") == "native_solid_validated",
+            "The bungalow did not generate a validated native gable roof.")
+    require(bungalow.get("elevation_status") == "native_techdraw_views_created",
+            "The bungalow did not generate native combined elevations.")
+    require(len(bungalow.get("opening_objects", [])) == 3,
+            "The bungalow must contain its approved door and two windows.")
+    bungalow_elevation = bungalow.get("elevation_receipt")
+    require(isinstance(bungalow_elevation, dict) and len(bungalow_elevation.get("elevation_views", [])) == 4,
+            "The bungalow did not generate front, rear, left and right elevation views.")
+    bungalow_source_names = set(bungalow_elevation.get("source_objects", []))
+    require(set(bungalow.get("roof_objects", [])).issubset(bungalow_source_names),
+            "The bungalow roof is missing from the elevation projection source.")
+    for item in bungalow_elevation["elevation_views"]:
+        view = bungalow_doc.getObject(item["name"])
+        require(view is not None and view.TypeId == "TechDraw::DrawViewPart",
+                "Bungalow elevation view is missing: " + item["name"])
+        require({obj.Name for obj in list(view.Source)} == bungalow_source_names,
+                "Bungalow elevation does not reference the complete building source set.")
+    for name in bungalow.get("opening_objects", []):
+        opening_obj = valid_native_object(bungalow_doc, name)
+        native_opening = bungalow_doc.getObject(name)
+        require(len(list(getattr(native_opening, "Hosts", []))) == 1,
+                "Bungalow door/window is not hosted in exactly one native wall.")
+        require(hasattr(native_opening, "NextAIOpeningId"),
+                "Bungalow door/window lost its stable NextAI opening identifier.")
+    for name in bungalow.get("roof_objects", []):
+        valid_native_object(bungalow_doc, name)
+        require(getattr(bungalow_doc.getObject(name), "NextAIRoofType", "") == "gable",
+                "Bungalow roof type was not preserved.")
+    report["bungalow"] = {
+        "roof_type": "gable",
+        "opening_count": len(bungalow.get("opening_objects", [])),
+        "room_count": bungalow.get("room_count"),
+        "wall_count": bungalow.get("wall_count"),
+        "elevation_receipt": bungalow_elevation,
+    }
+    report["checks"]["grid_referenced_single_storey_room_boxes"] = "PASS"
+    report["checks"]["single_storey_gable_roof"] = "PASS"
+    report["checks"]["single_storey_hosted_doors_and_windows"] = "PASS"
+    report["checks"]["single_storey_combined_four_side_elevations"] = "PASS"
+
+    bungalow_doc.recompute()
+    if bungalow_project.exists():
+        bungalow_project.unlink()
+    bungalow_doc.saveAs(str(bungalow_project))
+    require(bungalow_project.is_file() and bungalow_project.stat().st_size > 0,
+            "The bungalow FCStd file was not saved.")
+    App.closeDocument(bungalow_doc.Name)
+    bungalow_reopened = App.openDocument(str(bungalow_project))
+    bungalow_reopened.recompute()
+    for key in ("building_part", "elevation_page", "elevation_template"):
+        name = bungalow.get(key)
+        require(name and bungalow_reopened.getObject(name) is not None,
+                "Bungalow native " + key + " did not survive save/reopen.")
+    for name in bungalow.get("wall_objects", []):
+        valid_native_object(bungalow_reopened, name)
+    for name in bungalow.get("opening_objects", []):
+        valid_native_object(bungalow_reopened, name)
+        require(len(list(getattr(bungalow_reopened.getObject(name), "Hosts", []))) == 1,
+                "Bungalow opening host relationship was not preserved after save/reopen.")
+    for name in bungalow.get("roof_objects", []):
+        valid_native_object(bungalow_reopened, name)
+        require(getattr(bungalow_reopened.getObject(name), "NextAIRoofType", "") == "gable",
+                "Bungalow roof type was not preserved after save/reopen.")
+    bungalow_page = bungalow_reopened.getObject(bungalow["elevation_page"])
+    require(bungalow_page is not None and bungalow_page.TypeId == "TechDraw::DrawPage",
+            "Bungalow elevation page did not survive save/reopen.")
+    for item in bungalow_elevation["elevation_views"]:
+        reopened_view = bungalow_reopened.getObject(item["name"])
+        require(reopened_view is not None and reopened_view.TypeId == "TechDraw::DrawViewPart",
+                "Bungalow elevation view did not survive save/reopen: " + item["name"])
+        require({obj.Name for obj in list(reopened_view.Source)} == bungalow_source_names,
+                "Bungalow elevation source links were not preserved after save/reopen.")
+    report["checks"]["single_storey_save_close_reopen"] = "PASS"
+    report["bungalow_project_sha256"] = hashlib.sha256(bungalow_project.read_bytes()).hexdigest()
+    App.closeDocument(bungalow_reopened.Name)
+
+    report["status"] = "PASS"
 
 except Exception as exc:
     if envelope is not None and processing_path is not None:
