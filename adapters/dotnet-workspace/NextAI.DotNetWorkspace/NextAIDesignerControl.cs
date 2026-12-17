@@ -1378,7 +1378,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             case "revit":
                 return new[]
                 {
-                    "revit.create_wall", "revit.create_floor", "revit.create_ceiling", "revit.create_roof", "revit.create_room",
+                    "revit.create_wall", "revit.create_floor", "revit.create_ceiling", "revit.create_roof", "revit.create_stair", "revit.create_room",
                     "revit.create_beam", "revit.create_column", "revit.create_level", "revit.create_grid",
                     "revit.move_element", "revit.copy_element", "revit.delete_element",
                     "revit.set_parameter", "revit.place_door", "revit.place_window"
@@ -1467,6 +1467,7 @@ Allowed typed actions only:
 - revit.create_room: {""level_unique_id"":""observed-level-UniqueId"",""location_mm"":[x,y],""name"":""room name"",""number"":""room number""}. Places a semantic native Room only when the point is enclosed by room-bounding elements.
 - revit.create_beam: {""start_mm"":[x,y],""end_mm"":[x,y],""level_unique_id"":""observed-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralFraming-symbol-UniqueId""}. Creates a native Structural Framing FamilyInstance from a loaded live type.
 - revit.create_column: {""location_mm"":[x,y],""level_unique_id"":""observed-base-level-UniqueId"",""top_level_unique_id"":""observed-top-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralColumns-symbol-UniqueId""}. Creates a native level-constrained structural column from a loaded live type.
+- revit.create_stair: {""base_level_unique_id"":""observed-base-Level-UniqueId"",""top_level_unique_id"":""observed-top-Level-UniqueId"",""stair_type_unique_id"":""observed-StairsType-UniqueId"",""path_start_mm"":[x,y],""path_end_mm"":[x,y],""run_width_mm"":number,""desired_risers"":integer}. Creates one native straight StairsRun in a StairsEditScope. Use live stair_types minimum_tread_depth_mm and maximum_riser_height_mm; path length must equal (desired_risers - 1) × minimum_tread_depth_mm. This first stair action is a straight flight only; it does not create a dog-leg/open-well turn, landing, railing or slab opening.
 - revit.create_level: {""name"":""new level name"",""elevation_mm"":number}
 - revit.create_grid: {""name"":""new grid name"",""start_mm"":[x,y],""end_mm"":[x,y]}
 - revit.move_element: {""unique_id"":""observed-UniqueId"",""displacement_mm"":[dx,dy,dz]}
@@ -1803,6 +1804,39 @@ The shared operator panel does not expose a write API for this host. Continue us
                         throw new InvalidOperationException("Revit ceiling boundary contains an invalid millimetre coordinate.");
             }
         }
+        else if (tool == "revit.create_stair")
+        {
+            NeedString(args, "base_level_unique_id");
+            NeedString(args, "top_level_unique_id");
+            NeedString(args, "stair_type_unique_id");
+            NeedPoint(args, "path_start_mm", 2);
+            NeedPoint(args, "path_end_mm", 2);
+            double runWidth = NeedNumber(args, "run_width_mm", 600, 3000);
+            if (!args.TryGetProperty("desired_risers", out JsonElement riserNode) ||
+                riserNode.ValueKind != JsonValueKind.Number || !riserNode.TryGetInt32(out int desiredRisers) ||
+                desiredRisers < 2 || desiredRisers > 100)
+                throw new InvalidOperationException("Revit desired_risers must be an integer between 2 and 100.");
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("base_level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("top_level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "stair_types", args.GetProperty("stair_type_unique_id").GetString()!);
+            double baseElevation = ReadRevitCatalogueNumber(workspace, "levels", args.GetProperty("base_level_unique_id").GetString()!, "elevation_internal_feet") * 304.8;
+            double topElevation = ReadRevitCatalogueNumber(workspace, "levels", args.GetProperty("top_level_unique_id").GetString()!, "elevation_internal_feet") * 304.8;
+            double minimumRunWidth = ReadRevitCatalogueNumber(workspace, "stair_types", args.GetProperty("stair_type_unique_id").GetString()!, "minimum_run_width_mm");
+            double minimumTreadDepth = ReadRevitCatalogueNumber(workspace, "stair_types", args.GetProperty("stair_type_unique_id").GetString()!, "minimum_tread_depth_mm");
+            double maximumRiserHeight = ReadRevitCatalogueNumber(workspace, "stair_types", args.GetProperty("stair_type_unique_id").GetString()!, "maximum_riser_height_mm");
+            if (topElevation <= baseElevation + 10)
+                throw new InvalidOperationException("The selected Revit top Level must be at least 10 mm above the base Level.");
+            if (runWidth + 0.5 < minimumRunWidth || minimumTreadDepth <= 0 || maximumRiserHeight <= 0)
+                throw new InvalidOperationException("The requested Revit stair width or selected StairsType dimensions are invalid.");
+            if ((topElevation - baseElevation) / desiredRisers > maximumRiserHeight + 0.5)
+                throw new InvalidOperationException("The requested Revit riser count exceeds the selected StairsType maximum riser height.");
+            double dx = args.GetProperty("path_end_mm")[0].GetDouble() - args.GetProperty("path_start_mm")[0].GetDouble();
+            double dy = args.GetProperty("path_end_mm")[1].GetDouble() - args.GetProperty("path_start_mm")[1].GetDouble();
+            double pathLength = Math.Sqrt(dx * dx + dy * dy);
+            double expectedLength = (desiredRisers - 1) * minimumTreadDepth;
+            if (Math.Abs(pathLength - expectedLength) > 2)
+                throw new InvalidOperationException("The Revit straight stair path length must equal (desired_risers - 1) × the selected type minimum tread depth.");
+        }
         else if (tool == "revit.create_room")
         {
             NeedString(args, "level_unique_id"); NeedString(args, "name"); NeedString(args, "number");
@@ -1994,6 +2028,27 @@ The shared operator panel does not expose a write API for this host. Continue us
                 item.TryGetProperty("category_kind", out JsonElement kind) &&
                 string.Equals(kind.GetString(), expectedKind, StringComparison.Ordinal)))
             throw new InvalidOperationException("The selected Revit symbol is not an observed " + expectedKind + " structural family type.");
+    }
+
+    private static double ReadRevitCatalogueNumber(JsonElement workspace, string catalogueName, string id, string propertyName)
+    {
+        if (!workspace.TryGetProperty("native_catalogue", out JsonElement catalogue) ||
+            !catalogue.TryGetProperty(catalogueName, out JsonElement items) ||
+            items.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The live Revit workspace did not publish " + catalogueName + ".");
+        foreach (JsonElement item in items.EnumerateArray())
+        {
+            if (item.TryGetProperty("unique_id", out JsonElement uniqueId) &&
+                string.Equals(uniqueId.GetString(), id, StringComparison.Ordinal))
+            {
+                if (item.TryGetProperty(propertyName, out JsonElement value) &&
+                    value.ValueKind == JsonValueKind.Number &&
+                    !double.IsNaN(value.GetDouble()) && !double.IsInfinity(value.GetDouble()))
+                    return value.GetDouble();
+                throw new InvalidOperationException("The live Revit " + catalogueName + " item is missing numeric " + propertyName + ".");
+            }
+        }
+        throw new InvalidOperationException("The requested Revit " + catalogueName + " item is not in the live project catalogue.");
     }
 
     private static void ValidateRevitCatalogueReference(JsonElement workspace, string catalogueName, string id)

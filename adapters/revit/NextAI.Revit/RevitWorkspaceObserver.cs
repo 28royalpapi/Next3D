@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
 using NextAI.DotNetWorkspace;
 
@@ -154,6 +155,16 @@ internal static class RevitWorkspaceObserver
                 {
                     unique_id = type.UniqueId,
                     name = type.Name
+                }).ToArray(),
+            stair_types = new FilteredElementCollector(doc).OfClass(typeof(StairsType)).Cast<StairsType>()
+                .Take(200)
+                .Select(type => new
+                {
+                    unique_id = type.UniqueId,
+                    name = type.Name,
+                    minimum_run_width_mm = UnitUtils.ConvertFromInternalUnits(type.MinRunWidth, UnitTypeId.Millimeters),
+                    minimum_tread_depth_mm = UnitUtils.ConvertFromInternalUnits(type.MinTreadDepth, UnitTypeId.Millimeters),
+                    maximum_riser_height_mm = UnitUtils.ConvertFromInternalUnits(type.MaxRiserHeight, UnitTypeId.Millimeters)
                 }).ToArray(),
             structural_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&

@@ -59,7 +59,9 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         return set(re.findall(r'"(' + re.escape(host) + r'\.[a-z_]+)"', self.tool_section))
 
     def executor_cases(self, text: str, host: str) -> set[str]:
-        return set(re.findall(r'case "(' + re.escape(host) + r'\.[a-z_]+)"', text))
+        cases = set(re.findall(r'case "(' + re.escape(host) + r'\.[a-z_]+)"', text))
+        cases.update(re.findall(r'firstOperatorTool == "(' + re.escape(host) + r'\.[a-z_]+)"', text))
+        return cases
 
     def test_every_autocad_chat_action_has_a_native_executor_and_advertised_capability(self):
         tools = self.tools_for("autocad")
@@ -94,6 +96,22 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn('new { id = "revit.create_roof", access = "create", status = "implemented" }', self.revit_app)
         self.assertIn('ValidateRevitCatalogueReference(workspace, "roof_types"', self.designer)
         self.assertIn('slope_edge_indices', self.designer)
+
+
+    def test_revit_stairs_use_native_edit_scope_live_types_and_geometry_validation(self):
+        self.assertIn('firstOperatorTool == "revit.create_stair"', self.revit_executor)
+        self.assertIn("new StairsEditScope(doc,", self.revit_executor)
+        self.assertIn("editScope.Start(baseLevel.Id, topLevel.Id)", self.revit_executor)
+        self.assertIn("StairsRun.CreateStraightRun(", self.revit_executor)
+        self.assertIn("stairs.DesiredRisersNumber = desiredRisers", self.revit_executor)
+        self.assertIn("stairs.ActualRisersNumber != desiredRisers", self.revit_executor)
+        self.assertIn("actualRiserHeightMm", self.revit_executor)
+        self.assertIn("actualTreadDepthMm", self.revit_executor)
+        self.assertIn("run.ActualRunWidth", self.revit_executor)
+        self.assertIn('new { id = "revit.create_stair", access = "create", status = "implemented" }', self.revit_app)
+        self.assertIn("stair_types = new FilteredElementCollector(doc).OfClass(typeof(StairsType))", self.revit_observer)
+        self.assertIn('"revit.create_stair"', self.designer)
+        self.assertIn('"stair_types"', self.designer)
 
     def test_revit_floor_creation_is_native_and_uses_live_level_and_floor_type_catalogues(self):
         self.assertIn('"revit.create_floor"', self.designer)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
 using NextAI.DotNetWorkspace;
@@ -56,6 +57,20 @@ internal static class RevitNativeOperatorExecutor
         JsonElement actions = root.GetProperty("actions");
         if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
             throw new InvalidOperationException("The approved Revit plan must contain between one and forty operations.");
+
+        // StairsEditScope owns a transaction group and must start before a normal Transaction.
+        JsonElement firstOperatorAction = actions[0];
+        string firstOperatorTool = firstOperatorAction.GetProperty("tool").GetString() ?? "";
+        if (actions.EnumerateArray().Any(action =>
+            string.Equals(action.GetProperty("tool").GetString(), "revit.create_stair", StringComparison.Ordinal)))
+        {
+            if (actions.GetArrayLength() != 1 || firstOperatorTool != "revit.create_stair")
+                throw new InvalidOperationException("Revit stair creation must be a single atomic action because it uses StairsEditScope.");
+            return ExecuteStraightStair(
+                uiapp, doc, firstOperatorAction.GetProperty("arguments"),
+                planJson, latestWorkspaceJson, expectedVersion, expectedRevision,
+                documentId, root.GetProperty("goal").GetString() ?? "Create a native Revit stair.");
+        }
 
         var createdIds = new List<string>();
         var modifiedIds = new List<string>();
@@ -639,6 +654,193 @@ internal static class RevitNativeOperatorExecutor
             }
         }
         catch { /* Optional local training capture must never break Revit. */ }
+        return receipt;
+    }
+
+
+    /// <summary>
+    /// Creates one native straight Revit stair between two real Levels.
+    /// This first typed operation does not claim dog-leg/open-well turns, a landing,
+    /// railings or a slab opening.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object> ExecuteStraightStair(
+        UIApplication uiapp, Document doc, JsonElement args, string planJson,
+        string beforeWorkspaceJson, string expectedVersion, string expectedRevision,
+        string documentId, string goal)
+    {
+        Level baseLevel = doc.GetElement(args.GetProperty("base_level_unique_id").GetString()!) as Level
+            ?? throw new InvalidOperationException("The selected Revit base Level no longer exists.");
+        Level topLevel = doc.GetElement(args.GetProperty("top_level_unique_id").GetString()!) as Level
+            ?? throw new InvalidOperationException("The selected Revit top Level no longer exists.");
+        StairsType stairType = doc.GetElement(args.GetProperty("stair_type_unique_id").GetString()!) as StairsType
+            ?? throw new InvalidOperationException("The selected Revit StairsType is no longer loaded.");
+
+        if (topLevel.Elevation <= baseLevel.Elevation + ToInternal(10))
+            throw new InvalidOperationException("The selected Revit top Level must be at least 10 mm above its base Level.");
+        double requestedWidthMm = args.GetProperty("run_width_mm").GetDouble();
+        int desiredRisers = args.GetProperty("desired_risers").GetInt32();
+        if (desiredRisers < 2 || desiredRisers > 100)
+            throw new InvalidOperationException("A Revit stair requires between 2 and 100 desired risers.");
+        if (double.IsNaN(requestedWidthMm) || double.IsInfinity(requestedWidthMm) || requestedWidthMm <= 0)
+            throw new InvalidOperationException("The requested Revit stair run width must be finite and positive.");
+        if (stairType.MinRunWidth <= 0 || stairType.MinTreadDepth <= 0 || stairType.MaxRiserHeight <= 0)
+            throw new InvalidOperationException("The selected Revit StairsType has invalid width, tread or riser limits.");
+
+        double requestedWidth = ToInternal(requestedWidthMm);
+        if (requestedWidth + ToInternal(0.5) < stairType.MinRunWidth)
+            throw new InvalidOperationException("The requested stair run width is below the selected StairsType minimum.");
+        double totalRise = topLevel.Elevation - baseLevel.Elevation;
+        if (totalRise / desiredRisers > stairType.MaxRiserHeight + ToInternal(0.5))
+            throw new InvalidOperationException("The requested riser count exceeds the selected StairsType maximum riser height.");
+
+        JsonElement startNode = args.GetProperty("path_start_mm");
+        JsonElement endNode = args.GetProperty("path_end_mm");
+        XYZ start = new(ToInternal(startNode[0].GetDouble()), ToInternal(startNode[1].GetDouble()), baseLevel.Elevation);
+        XYZ end = new(ToInternal(endNode[0].GetDouble()), ToInternal(endNode[1].GetDouble()), baseLevel.Elevation);
+        double expectedPathLength = (desiredRisers - 1) * stairType.MinTreadDepth;
+        if (start.DistanceTo(end) < ToInternal(10) ||
+            Math.Abs(start.DistanceTo(end) - expectedPathLength) > ToInternal(2))
+            throw new InvalidOperationException(
+                "The Revit straight stair path length must equal (desired_risers - 1) multiplied by the selected type's minimum tread depth.");
+
+        string stairUniqueId = "";
+        string runUniqueId = "";
+        int actualRisers = 0;
+        int actualTreads = 0;
+        double actualRiserHeightMm = 0;
+        double actualTreadDepthMm = 0;
+        double actualRunWidthMm = 0;
+
+        using StairsEditScope editScope = new(doc, "NextAI approved native straight stair");
+        try
+        {
+            ElementId stairsId = editScope.Start(baseLevel.Id, topLevel.Id);
+            Stairs stairs = doc.GetElement(stairsId) as Stairs
+                ?? throw new InvalidOperationException("Revit did not create a native Stairs element.");
+            if (!stairs.IsValidType(stairType.Id))
+                throw new InvalidOperationException("The selected StairsType is not valid for this Revit Stairs element.");
+            stairs.ChangeTypeId(stairType.Id);
+
+            using (Transaction transaction = new(doc, "Create and verify native stair run"))
+            {
+                if (transaction.Start() != TransactionStatus.Started)
+                    throw new InvalidOperationException("Revit did not start the native stair component transaction.");
+                try
+                {
+                    stairs = doc.GetElement(stairsId) as Stairs
+                        ?? throw new InvalidOperationException("The Revit Stairs element disappeared after type assignment.");
+                    stairs.DesiredRisersNumber = desiredRisers;
+                    doc.Regenerate();
+
+                    StairsRun run = StairsRun.CreateStraightRun(
+                        doc, stairsId, Line.CreateBound(start, end), StairsRunJustification.Center);
+                    run.ActualRunWidth = requestedWidth;
+                    doc.Regenerate();
+
+                    stairs = doc.GetElement(stairsId) as Stairs
+                        ?? throw new InvalidOperationException("Revit could not re-read the native Stairs element.");
+                    run = doc.GetElement(run.Id) as StairsRun
+                        ?? throw new InvalidOperationException("Revit could not re-read the native StairsRun.");
+
+                    actualRisers = stairs.ActualRisersNumber;
+                    actualTreads = stairs.ActualTreadsNumber;
+                    actualRiserHeightMm = UnitUtils.ConvertFromInternalUnits(stairs.ActualRiserHeight, UnitTypeId.Millimeters);
+                    actualTreadDepthMm = UnitUtils.ConvertFromInternalUnits(stairs.ActualTreadDepth, UnitTypeId.Millimeters);
+                    actualRunWidthMm = UnitUtils.ConvertFromInternalUnits(run.ActualRunWidth, UnitTypeId.Millimeters);
+
+                    if (stairs.GetStairsRuns().Count != 1 || actualRisers != desiredRisers)
+                        throw new InvalidOperationException("Revit generated a different stair run or riser count than requested.");
+                    if (Math.Abs(stairs.BaseElevation - baseLevel.Elevation) > ToInternal(1) ||
+                        Math.Abs(stairs.TopElevation - topLevel.Elevation) > ToInternal(1))
+                        throw new InvalidOperationException("The Revit stair does not span the selected base and top Levels.");
+                    if (stairs.ActualRiserHeight > stairType.MaxRiserHeight + ToInternal(0.5) ||
+                        stairs.ActualTreadDepth < stairType.MinTreadDepth - ToInternal(0.5) ||
+                        run.ActualRunWidth < stairType.MinRunWidth - ToInternal(0.5) ||
+                        Math.Abs(run.ActualRunWidth - requestedWidth) > ToInternal(1))
+                        throw new InvalidOperationException("The generated Revit stair failed riser, tread or run-width verification.");
+
+                    BoundingBoxXYZ? bounds = stairs.get_BoundingBox(null);
+                    if (bounds is null ||
+                        bounds.Max.Z - bounds.Min.Z < totalRise - ToInternal(5) ||
+                        bounds.Max.X - bounds.Min.X <= 0 ||
+                        bounds.Max.Y - bounds.Min.Y <= 0)
+                        throw new InvalidOperationException("The native Revit stair has no valid three-dimensional bounding geometry.");
+
+                    stairUniqueId = stairs.UniqueId;
+                    runUniqueId = run.UniqueId;
+                    if (transaction.Commit() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("Revit did not commit the native stair run transaction.");
+                }
+                catch
+                {
+                    if (transaction.GetStatus() == TransactionStatus.Started) transaction.RollBack();
+                    throw;
+                }
+            }
+            editScope.Commit();
+        }
+        catch
+        {
+            if (editScope.IsActive) editScope.Cancel();
+            throw;
+        }
+
+        var receipt = new Dictionary<string, object>
+        {
+            ["status"] = "executed",
+            ["host_id"] = "revit",
+            ["document_id"] = documentId,
+            ["goal"] = goal,
+            ["executed_tools"] = new[] { "revit.create_stair" },
+            ["created_unique_ids"] = new[] { stairUniqueId, runUniqueId },
+            ["modified_unique_ids"] = Array.Empty<string>(),
+            ["deleted_unique_ids"] = Array.Empty<string>(),
+            ["transaction"] = "stairs_edit_scope_committed_single_undo_item",
+            ["save_reopen"] = "not_performed",
+            ["model_revision_hash_before_execution"] = expectedRevision,
+            ["stair_verification"] = new Dictionary<string, object>
+            {
+                ["base_level"] = baseLevel.Name,
+                ["top_level"] = topLevel.Name,
+                ["stair_type"] = stairType.Name,
+                ["desired_risers"] = desiredRisers,
+                ["actual_risers"] = actualRisers,
+                ["actual_treads"] = actualTreads,
+                ["actual_riser_height_mm"] = actualRiserHeightMm,
+                ["actual_tread_depth_mm"] = actualTreadDepthMm,
+                ["actual_run_width_mm"] = actualRunWidthMm,
+                ["native_3d_bounds_verified"] = true,
+                ["single_straight_run_only"] = true,
+                ["landing_created"] = false,
+                ["slab_opening_created"] = false
+            }
+        };
+
+        try
+        {
+            RevitWorkspaceObserver.PublishCurrentNow(uiapp, expectedVersion);
+            string? afterWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("revit", expectedVersion)
+                .GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(afterWorkspaceJson))
+            {
+                string? traceId = NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(
+                    "revit", expectedVersion, documentId, planJson,
+                    beforeWorkspaceJson, receipt, afterWorkspaceJson);
+                if (!string.IsNullOrWhiteSpace(traceId))
+                    receipt["training_trace_capture_id"] = traceId;
+                else
+                    receipt["training_trace_capture_status"] = "not_captured_user_opt_in_or_validation_unavailable";
+            }
+            else
+            {
+                NativeOperatorTraceRecorder.DiscardPendingOneShotCapture("revit");
+                receipt["training_trace_capture_status"] = "not_captured_post_action_workspace_unavailable";
+            }
+        }
+        catch
+        {
+            receipt["training_trace_capture_status"] = "not_captured_post_action_observation_failed";
+        }
         return receipt;
     }
 

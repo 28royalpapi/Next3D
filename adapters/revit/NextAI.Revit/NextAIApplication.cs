@@ -586,6 +586,7 @@ internal static class BrokerRegistration
                 new { id = "revit.create_floor", access = "create", status = "implemented" },
                 new { id = "revit.create_ceiling", access = "create", status = "implemented" },
                 new { id = "revit.create_roof", access = "create", status = "implemented" },
+                new { id = "revit.create_stair", access = "create", status = "implemented" },
                 new { id = "revit.create_room", access = "create", status = "implemented" },
                 new { id = "revit.create_beam", access = "create", status = "implemented" },
                 new { id = "revit.create_column", access = "create", status = "implemented" },
