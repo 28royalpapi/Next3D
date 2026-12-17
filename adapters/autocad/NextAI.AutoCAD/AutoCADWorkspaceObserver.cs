@@ -153,7 +153,9 @@ internal static class AutoCADWorkspaceObserver
             native_catalogue = new { block_definitions = blockDefinitions },
             object_count = count,
             objects_truncated = count > objects.Count,
-            workspace_summary = new { source = "AutoCAD native DWG database observer" }
+            viewport_image = NativeViewportCapture.CaptureWindow(
+                AcApp.MainWindow.Handle, "AutoCAD main application window"),
+            workspace_summary = new { source = "AutoCAD native DWG database observer + native viewport capture" }
         };
     }
 

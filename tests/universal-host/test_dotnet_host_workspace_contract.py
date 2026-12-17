@@ -57,6 +57,18 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('normalised["viewport_image"]', workspace)
         self.assertIn('"viewport_image": snapshot.get("viewport_image")', workspace)
 
+    def test_all_dotnet_hosts_capture_their_own_native_application_window(self):
+        helper = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeViewportCapture.cs").read_text(encoding="utf-8")
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
+        bimcraft = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        self.assertIn("PrintWindow(hwnd", helper)
+        self.assertIn("JpegBitmapEncoder", helper)
+        self.assertIn("CaptureWindow(", autocad)
+        self.assertIn("AcApp.MainWindow.Handle", autocad)
+        self.assertIn("uiapp.MainWindowHandle", revit)
+        self.assertIn('FindProcessWindow("bimcraft", "nextbim")', bimcraft)
+
     def test_dotnet_designer_exposes_approved_host_specific_operator_plans(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('operator_plan = new', source)

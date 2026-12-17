@@ -494,6 +494,11 @@ public sealed class BIMCraftMcpService : IDisposable
                 ["native_catalogue"] = new Dictionary<string, object?> { ["commands"] = commandCatalogue.Clone() },
                 ["workspace_summary"] = new { source = "BIMCraft live MCP desktop_context + inspect_model + list_commands", observed_at = DateTimeOffset.UtcNow }
             };
+            IntPtr bimCraftWindow = NativeViewportCapture.FindProcessWindow("bimcraft", "nextbim");
+            var viewportImage = NativeViewportCapture.CaptureWindow(
+                bimCraftWindow, "BIMCraft main application window");
+            if (viewportImage is not null)
+                snapshot["viewport_image"] = viewportImage;
             bool published = LiveWorkspaceClient.PublishWorkspaceAsync("bimcraft", snapshot).GetAwaiter().GetResult();
             _lastWorkspacePublishUtc = DateTime.UtcNow;
             return published;

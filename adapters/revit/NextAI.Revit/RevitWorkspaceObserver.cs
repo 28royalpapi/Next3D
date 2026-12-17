@@ -169,7 +169,9 @@ internal static class RevitWorkspaceObserver
             native_catalogue = nativeCatalogue,
             object_count = reportedCount,
             objects_truncated = reportedCount > objects.Count,
-            workspace_summary = new { source = "Revit native DB/API observer" }
+            viewport_image = NativeViewportCapture.CaptureWindow(
+                uidoc.Application.MainWindowHandle, "Revit main application window"),
+            workspace_summary = new { source = "Revit native DB/API observer + native viewport capture" }
         };
     }
 }
