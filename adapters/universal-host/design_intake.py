@@ -25,7 +25,7 @@ ALLOWED_BRIEF_FIELDS = {
     "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
     "door_count", "window_count", "level_opening_counts", "opening_placement_mode", "opening_schedule",
-    "level_room_programs",
+    "level_room_programs", "level_grid_layouts",
 }
 
 OPTIONAL_PROMPTS = {
@@ -508,6 +508,78 @@ def _valid_level_room_programs(brief: Mapping[str, Any]) -> bool:
     return len(seen_levels) == storeys and (not ids or seen_levels == ids)
 
 
+def _valid_level_grid_layouts(brief: Mapping[str, Any]) -> bool:
+    """Validate a separate local grid and non-overlapping room boxes for every storey."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        return False
+    if storeys <= 1:
+        return True
+    plates = brief.get("level_floor_plates")
+    programs = brief.get("level_room_programs")
+    layouts = brief.get("level_grid_layouts")
+    if not all(isinstance(value, list) and len(value) == storeys
+               for value in (plates, programs, layouts)):
+        return False
+
+    plate_by_id = {}
+    for plate in plates:
+        if not isinstance(plate, Mapping):
+            return False
+        level_id = str(plate.get("level_id", "")).strip()
+        if not level_id or level_id in plate_by_id:
+            return False
+        plate_by_id[level_id] = plate
+
+    program_by_id = {}
+    for program in programs:
+        if not isinstance(program, Mapping):
+            return False
+        level_id = str(program.get("level_id", "")).strip()
+        if not level_id or level_id in program_by_id or not isinstance(program.get("spaces"), list):
+            return False
+        program_by_id[level_id] = program
+    if set(plate_by_id) != set(program_by_id):
+        return False
+
+    layout_by_id = {}
+    for layout in layouts:
+        if not isinstance(layout, Mapping):
+            return False
+        level_id = str(layout.get("level_id", "")).strip()
+        if not level_id or level_id in layout_by_id:
+            return False
+        layout_by_id[level_id] = layout
+    if set(layout_by_id) != set(plate_by_id):
+        return False
+
+    # Each grid is local to its own floor plate (0,0), not to the plot or
+    # another storey. This permits a smaller/setback upper level to have an
+    # independent set of axis positions and room boundaries.
+    for level_id, plate in plate_by_id.items():
+        layout = layout_by_id[level_id]
+        program = program_by_id[level_id]
+        try:
+            width = float(plate["width_mm"])
+            depth = float(plate["depth_mm"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not all(math.isfinite(value) and value > 0 for value in (width, depth)):
+            return False
+        child = {
+            "building_type": brief.get("building_type", "residential"),
+            "space_program_mode": "custom",
+            "room_program": program["spaces"],
+            "site_dimensions_mm": {"width_mm": width, "depth_mm": depth},
+            "grid_definition": layout.get("grid_definition"),
+            "grid_room_allocations": layout.get("grid_room_allocations"),
+        }
+        if not _valid_custom_grid_allocations(child):
+            return False
+    return True
+
+
 def _valid_level_opening_counts(brief: Mapping[str, Any]) -> bool:
     try:
         storeys = int(brief.get("storeys", 1))
@@ -812,11 +884,15 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         return {"field": "site_dimensions_mm",
                 "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these dimensions will be labelled proposed, not surveyed."}
 
+    try:
+        layout_storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        layout_storeys = 1
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
         return {"field": "floor_layout_mode",
                 "question": "How would you like to define the room arrangement: room-by-room dimensions, or by allocating spaces between site grid lines (for example, axes A–B and 1–3)? I can use either method."}
-    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
+    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and layout_storeys == 1:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
                     "question": "Define labelled X and Y grid axes with measured coordinates in millimetres, measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Do not mix plot-boundary coordinates with floor-local coordinates. Example X: A=0, B=5000, C=10000; Y: 1=0, 2=4000, 3=8000."}
@@ -832,7 +908,8 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if space_program_mode != "custom" and not _valid_grid_room_allocations(brief):
             return {"field": "grid_room_allocations",
                     "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
-    elif layout_mode not in {"room_by_room", "dimensions", "freeform"}:
+    elif layout_mode not in {"grid", "grid_based", "site_grid", "grid_allocation",
+                                         "room_by_room", "dimensions", "freeform"}:
         return {"field": "floor_layout_mode",
                 "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
 
@@ -933,6 +1010,21 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "For each level, provide every room/office/hall/stair-core name and optional target "
                     "area in square metres. The upper floor may have a different room programme; "
                     "do not copy the ground floor unless you explicitly want it repeated."
+                )}
+
+    # Every storey gets its own local grid and room-box schedule. The grid
+    # origin is the lower-left of that storey's own floor plate; never reuse
+    # ground-floor coordinates for a smaller/setback upper floor by accident.
+    if storeys > 1 and not _valid_level_grid_layouts(brief):
+        return {"field": "level_grid_layouts",
+                "question": (
+                    "Now define a separate room-box layout for every storey using its confirmed level ID. "
+                    "For each level give its own X/Y grid axes from 0,0 to that floor plate's width/depth, "
+                    "and assign every named room to start/end X and Y axes. Use that floor's own dimensions; "
+                    "the first floor may have a different footprint and different room boxes. If you know "
+                    "room dimensions rather than grid lines, NextAI may derive axes from those dimensions, "
+                    "but all boxes must be non-overlapping and stay inside that level's footprint. "
+                    "Do not copy the ground floor unless you explicitly selected a repeated layout."
                 )}
 
     # Openings are scheduled explicitly by count. Proposed positions/dimensions

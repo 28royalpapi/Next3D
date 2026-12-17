@@ -13,6 +13,7 @@ for candidate in (str(UNIVERSAL),):
 
 from design_intake import (
     _valid_custom_grid_allocations,
+    _valid_level_grid_layouts,
     _valid_level_opening_counts,
     _valid_opening_schedule,
     explicit_storey_updates,
@@ -91,6 +92,84 @@ class ArchitecturalInterviewTests(unittest.TestCase):
             {"room_id": "kitchen", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
         )
         self.assertTrue(_valid_custom_grid_allocations(brief))
+
+    def test_each_storey_uses_its_own_independent_grid_and_room_boxes(self):
+        brief = {
+            "storeys": 2,
+            "level_floor_plates": [
+                {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 6000},
+                {"level_id": "first", "x_mm": 1000, "y_mm": 500, "width_mm": 8000, "depth_mm": 5000},
+            ],
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [
+                    {"id": "living", "name": "Living Room"},
+                    {"id": "kitchen", "name": "Kitchen"},
+                ]},
+                {"level_id": "first", "spaces": [
+                    {"id": "bedroom", "name": "Bedroom"},
+                    {"id": "study", "name": "Study"},
+                ]},
+            ],
+            "level_grid_layouts": [
+                {
+                    "level_id": "ground",
+                    "grid_definition": {
+                        "x_axes": [{"id": "A", "coordinate_mm": 0},
+                                   {"id": "B", "coordinate_mm": 5000},
+                                   {"id": "C", "coordinate_mm": 10000}],
+                        "y_axes": [{"id": "1", "coordinate_mm": 0},
+                                   {"id": "2", "coordinate_mm": 6000}],
+                    },
+                    "grid_room_allocations": [
+                        {"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                        {"room_id": "kitchen", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+                    ],
+                },
+                {
+                    "level_id": "first",
+                    "grid_definition": {
+                        "x_axes": [{"id": "A", "coordinate_mm": 0},
+                                   {"id": "B", "coordinate_mm": 4000},
+                                   {"id": "C", "coordinate_mm": 8000}],
+                        "y_axes": [{"id": "1", "coordinate_mm": 0},
+                                   {"id": "2", "coordinate_mm": 5000}],
+                    },
+                    "grid_room_allocations": [
+                        {"room_id": "bedroom", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                        {"room_id": "study", "x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+                    ],
+                },
+            ],
+        }
+        self.assertTrue(_valid_level_grid_layouts(brief))
+
+    def test_upper_floor_grid_cannot_extend_past_its_smaller_setback_footprint(self):
+        brief = {
+            "storeys": 2,
+            "level_floor_plates": [
+                {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 6000},
+                {"level_id": "first", "x_mm": 1000, "y_mm": 500, "width_mm": 8000, "depth_mm": 5000},
+            ],
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [{"id": "living", "name": "Living"}]},
+                {"level_id": "first", "spaces": [{"id": "bedroom", "name": "Bedroom"}]},
+            ],
+            "level_grid_layouts": [
+                {
+                    "level_id": "ground",
+                    "grid_definition": {"x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 10000}],
+                                        "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 6000}]},
+                    "grid_room_allocations": [{"room_id": "living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"}],
+                },
+                {
+                    "level_id": "first",
+                    "grid_definition": {"x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 10000}],
+                                        "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}]},
+                    "grid_room_allocations": [{"room_id": "bedroom", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"}],
+                },
+            ],
+        }
+        self.assertFalse(_valid_level_grid_layouts(brief))
 
     def test_multi_floor_openings_must_match_each_floor_not_only_total(self):
         brief = {

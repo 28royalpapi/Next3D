@@ -417,6 +417,13 @@ class NextAIWidget(QtWidgets.QWidget):
             user_text += (
                 "\n\nConfirmed architectural brief so far (JSON; retained user answers):\n"
                 + json.dumps(self._design_brief, ensure_ascii=False, sort_keys=True)
+                + "\n\nFor a multi-storey proposal, use brief_updates.level_room_programs as "
+                "[{level_id, spaces:[{id,name,target_area_m2,min_area_m2,max_area_m2}]}], "
+                "and brief_updates.level_grid_layouts as "
+                "[{level_id, grid_definition:{x_axes:[{id,coordinate_mm}],y_axes:[{id,coordinate_mm}]}, "
+                "grid_room_allocations:[{room_id,x_start,x_end,y_start,y_end,adjacent_to}]}]. "
+                "Each level gets its own grid coordinates local to its own floor-plate origin. "
+                "Never reuse one storey's axes for another storey unless the user expressly confirms a repeated layout. "
                 + "\n\nExtract only new facts explicitly stated in the current user request into brief_updates. "
                 "Do not infer that two apartments on the ground floor mean a bungalow or a multi-storey building. "
                 "Do not infer storeys from building type; wait for explicit confirmation. "

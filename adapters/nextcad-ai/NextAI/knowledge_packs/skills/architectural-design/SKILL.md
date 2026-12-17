@@ -51,7 +51,7 @@ Present a room schedule with name, width, depth, area (m²), grid references, an
 
 ## Storeys, vertical coordination and staircase
 
-A building with more than one storey must have a distinct plan and floor plate for each level. Keep the site plot boundary separate from each floor plate. Ground floor and first floor may have different widths/depths and different X/Y offsets; this is how setbacks are represented.
+A building with more than one storey must have a distinct plan, floor plate, room programme and local grid/room-box allocation for each level. Keep the site plot boundary separate from each floor plate. Ground floor and first floor may have different widths/depths and different X/Y offsets; this is how setbacks are represented. Grid axes for each floor start from that level's own lower-left floor-plate origin (0,0), not the plot origin. Validate every level's room boxes against that floor's own width/depth, target/min/max areas, overlap and adjacency constraints. Do not copy ground-floor grid axes or room rectangles to an upper level unless the user explicitly selects a repeated layout.
 
 For every adjacent pair of storeys, coordinate exactly one confirmed primary staircase transition unless the supported tool schema allows another count. The stairwell must fit wholly inside the source and upper floor plates, and the upper slab opening must match the stairwell. A landing, headroom, riser count and run must be checked by the native staircase design helper. Do not infer that a stair exists merely because an upper floor is present.
 
