@@ -464,6 +464,88 @@ def _provisional_plot_dimensions(brief: Mapping[str, Any]) -> dict[str, Any] | N
     }
 
 
+_BRIEF_LIST_KEYS = {
+    "room_program": ("id", None),
+    "grid_room_allocations": ("room_id", None),
+    "level_floor_plates": ("level_id", None),
+    "level_vertical_dimensions": ("level_id", None),
+    "level_room_programs": ("level_id", {"spaces": ("id", None)}),
+    "level_grid_layouts": ("level_id", {
+        "grid_definition": ("__mapping__", {
+            "x_axes": ("id", None),
+            "y_axes": ("id", None),
+        }),
+        "grid_room_allocations": ("room_id", None),
+    }),
+    "level_opening_counts": ("level_id", None),
+    "opening_schedule": ("id", None),
+}
+
+
+def _merge_mapping(current: Mapping[str, Any], update: Mapping[str, Any], nested: Any = None) -> dict[str, Any]:
+    result = deepcopy(dict(current))
+    for key, value in update.items():
+        if value is None:
+            continue
+        rule = nested.get(key) if isinstance(nested, Mapping) else None
+        if rule and isinstance(value, list):
+            item_key, child = rule
+            result[key] = _merge_keyed_records(result.get(key, []), value, item_key, child)
+        elif rule and isinstance(value, Mapping) and item_key if False else False:
+            # Kept unreachable intentionally; mapping merges are handled below.
+            pass
+        elif isinstance(value, Mapping) and isinstance(result.get(key), Mapping):
+            result[key] = _merge_mapping(result[key], value, rule)
+        else:
+            result[key] = deepcopy(value)
+    return result
+
+
+def _merge_keyed_records(
+    current: Any,
+    updates: Any,
+    key_name: str,
+    nested: Any = None,
+) -> list[dict[str, Any]]:
+    """Merge partial model edits by stable IDs while retaining untouched rooms/levels."""
+    existing = [deepcopy(dict(item)) for item in current if isinstance(item, Mapping)] if isinstance(current, list) else []
+    incoming = [item for item in updates if isinstance(item, Mapping)] if isinstance(updates, list) else []
+    positions: dict[str, int] = {}
+    for index, item in enumerate(existing):
+        key = str(item.get(key_name, "")).strip()
+        if key:
+            positions[key] = index
+
+    for item in incoming:
+        key = str(item.get(key_name, "")).strip()
+        if not key:
+            # Do not merge anonymous changes into a random existing room.
+            # Preserve them as a new record; the validator will reject a
+            # duplicate/missing ID before a native operation can be approved.
+            existing.append(deepcopy(dict(item)))
+            continue
+        if key in positions:
+            index = positions[key]
+            existing[index] = _merge_mapping(existing[index], item, nested)
+        else:
+            positions[key] = len(existing)
+            existing.append(deepcopy(dict(item)))
+    return existing
+
+
+def _merge_brief_value(key: str, current: Any, update: Any) -> Any:
+    if isinstance(update, Mapping):
+        if isinstance(current, Mapping):
+            return _merge_mapping(current, update)
+        return deepcopy(dict(update))
+    if isinstance(update, list):
+        rule = _BRIEF_LIST_KEYS.get(key)
+        if rule:
+            item_key, nested = rule
+            return _merge_keyed_records(current, update, item_key, nested)
+    return deepcopy(update)
+
+
 def merge_confirmed_answers(
     current: Mapping[str, Any] | None,
     updates: Mapping[str, Any],
@@ -472,7 +554,7 @@ def merge_confirmed_answers(
     result = deepcopy(dict(current or {}))
     for key, value in updates.items():
         if key in ALLOWED_BRIEF_FIELDS and value is not None:
-            result[key] = deepcopy(value)
+            result[key] = _merge_brief_value(key, result.get(key), value)
     if not _valid_dimensions(result.get("plot_dimensions_mm")):
         provisional = _provisional_plot_dimensions(result)
         if provisional is not None:
