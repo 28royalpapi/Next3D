@@ -51,12 +51,12 @@ internal static class NativeOperatorExecutor
             !string.Equals(approvedRevision, currentRevision, StringComparison.Ordinal))
             throw new InvalidOperationException("The DWG changed after approval. NextAI refreshed the drawing; review a new plan before editing.");
 
-        string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement revisionNode) ? revisionNode.GetString() ?? "" : "";
+        string expectedRevision = root.TryGetProperty("model_revision_hash", out JsonElement revisionNode) ? revisionNode.GetString() ?? "" : "";
         string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version()).GetAwaiter().GetResult();
         if (string.IsNullOrWhiteSpace(latestWorkspaceJson))
             throw new InvalidOperationException("NextAI cannot verify the latest AutoCAD workspace revision. No operation was executed.");
         using JsonDocument latestWorkspace = JsonDocument.Parse(latestWorkspaceJson);
-        string latestRevision = latestWorkspace.RootElement.TryGetProperty("revision_hash", out JsonElement currentRevision)
+        string latestRevision = latestWorkspace.RootElement.TryGetProperty("model_revision_hash", out JsonElement currentRevision)
             ? currentRevision.GetString() ?? ""
             : "";
         if (string.IsNullOrWhiteSpace(expectedRevision) || !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
@@ -181,7 +181,7 @@ internal static class NativeOperatorExecutor
             ["modified_or_erased_handles"] = changedHandles,
             ["transaction"] = "committed",
             ["save_reopen"] = "not_performed",
-            ["revision_hash_before_execution"] = root.TryGetProperty("revision_hash", out JsonElement hash) ? hash.GetString() ?? "" : ""
+            ["model_revision_hash_before_execution"] = expectedRevision
         };
     }
 
@@ -222,7 +222,7 @@ internal static class NativeOperatorExecutor
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
             throw new InvalidOperationException("An AutoCAD point must contain exactly three WCS coordinates.");
         double[] coordinates = value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
-        if (coordinates.Any(item => !double.IsFinite(item) || Math.Abs(item) > 1_000_000_000))
+        if (coordinates.Any(item => (double.IsNaN(item) || double.IsInfinity(item)) || Math.Abs(item) > 1_000_000_000))
             throw new InvalidOperationException("An AutoCAD point contains a non-finite or unbounded coordinate.");
         return new Point3d(coordinates[0], coordinates[1], coordinates[2]);
     }

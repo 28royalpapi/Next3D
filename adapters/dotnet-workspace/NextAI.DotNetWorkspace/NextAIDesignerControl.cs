@@ -1384,6 +1384,7 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
             document_id = documentIdNode.GetString(),
             workspace_sequence = workspace.TryGetProperty("sequence", out JsonElement sequence) ? sequence.GetInt32() : 0,
             revision_hash = workspace.TryGetProperty("revision_hash", out JsonElement hash) ? hash.GetString() : null,
+            model_revision_hash = workspace.TryGetProperty("model_revision_hash", out JsonElement modelHash) ? modelHash.GetString() : null,
             goal,
             actions = actions.EnumerateArray().Select(action => new
             {
@@ -1412,7 +1413,7 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
             if (!value.TryGetProperty(name, out JsonElement field) || field.ValueKind != JsonValueKind.Number)
                 throw new InvalidOperationException("Native action requires numeric " + name + ".");
             double number = field.GetDouble();
-            if (!double.IsFinite(number) || number < min || number > max)
+            if ((double.IsNaN(number) || double.IsInfinity(number)) || number < min || number > max)
                 throw new InvalidOperationException("Native action " + name + " is outside its safe range.");
             return number;
         }
@@ -1422,7 +1423,7 @@ The shared AutoCAD/Revit operator panel does not expose a generic write API for 
                 point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != dimensions)
                 throw new InvalidOperationException("Native action requires " + name + " with " + dimensions + " coordinates.");
             foreach (JsonElement coordinate in point.EnumerateArray())
-                if (coordinate.ValueKind != JsonValueKind.Number || !double.IsFinite(coordinate.GetDouble()) ||
+                if (coordinate.ValueKind != JsonValueKind.Number || (double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble())) ||
                     Math.Abs(coordinate.GetDouble()) > 1_000_000_000)
                     throw new InvalidOperationException("Native action contains an invalid coordinate in " + name + ".");
         }

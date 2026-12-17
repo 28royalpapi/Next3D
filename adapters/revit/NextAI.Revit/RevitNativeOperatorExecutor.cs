@@ -46,7 +46,7 @@ internal static class RevitNativeOperatorExecutor
             throw new InvalidOperationException("The current Revit workspace identity no longer matches the approved plan.");
         int approvedSequence = root.GetProperty("workspace_sequence").GetInt32();
         int currentSequence = latest.GetProperty("sequence").GetInt32();
-        string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement rev) ? rev.GetString() ?? "" : "";
+        string expectedRevision = root.TryGetProperty("model_revision_hash", out JsonElement rev) ? rev.GetString() ?? "" : "";
         string latestRevision = latest.TryGetProperty("revision_hash", out JsonElement currentRevision)
             ? currentRevision.GetString() ?? "" : "";
         if (approvedSequence != currentSequence || string.IsNullOrWhiteSpace(expectedRevision) ||
@@ -192,7 +192,7 @@ internal static class RevitNativeOperatorExecutor
             ["deleted_unique_ids"] = deletedIds,
             ["transaction"] = "committed",
             ["save_reopen"] = "not_performed",
-            ["revision_hash_before_execution"] = expectedRevision
+            ["model_revision_hash_before_execution"] = expectedRevision
         };
     }
 

@@ -71,6 +71,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("latestRevision", revit)
         self.assertIn("Revit model changed after the plan was prepared", revit)
 
+    def test_operator_plan_uses_model_revision_hash_not_transient_view_state(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        self.assertIn("model_revision_hash = workspace.TryGetProperty", source)
+        self.assertIn('TryGetProperty("model_revision_hash"', autocad)
+        self.assertIn('TryGetProperty("model_revision_hash"', revit)
+        self.assertNotIn("double.IsFinite", source)
+        self.assertNotIn("double.IsFinite", autocad)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)

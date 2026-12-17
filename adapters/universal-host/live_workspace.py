@@ -142,6 +142,14 @@ class LiveWorkspaceJournal:
             "objects_truncated": truncated or bool(snapshot.get("objects_truncated")),
             "workspace_summary": _clean(snapshot.get("workspace_summary") or {}),
         }
+        model_revision_payload = {
+            "document": normalised["document"],
+            "units": normalised["units"],
+            "coordinate_system": normalised["coordinate_system"],
+            "objects": normalised["objects"],
+            "native_catalogue": normalised["native_catalogue"],
+        }
+        normalised["model_revision_hash"] = _digest(model_revision_payload)
         size = len(_canonical(normalised).encode("utf-8"))
         if size > MAX_SNAPSHOT_BYTES:
             raise LiveWorkspaceError(
@@ -291,6 +299,7 @@ class LiveWorkspaceJournal:
             "recent_changes": events["events"],
             "sequence": current["sequence"],
             "revision_hash": events["events"][-1]["revision_hash"] if events["events"] else None,
+            "model_revision_hash": snapshot["model_revision_hash"],
             "observation_is_live": True,
             "history_gap": events["history_gap"],
         }

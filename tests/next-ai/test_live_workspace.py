@@ -134,6 +134,37 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         self.assertEqual(context["native_catalogue"]["wall_types"][0]["unique_id"], "wall-type-1")
         self.assertEqual(context["native_catalogue"]["family_symbols"][0]["category"], "Doors")
 
+    def test_model_revision_hash_ignores_selection_view_and_active_command(self):
+        journal = LiveWorkspaceJournal()
+        geometry = [{"id": "wall-1", "type": "Wall", "bounds": [0, 0, 0, 100, 10, 300]}]
+        first = snapshot(geometry, selection=[], view={"name": "Plan"}, native_catalogue={})
+        first["active_command"] = ""
+        journal.publish("autocad", first)
+        initial_hash = journal.operator_context("autocad")["model_revision_hash"]
+
+        selected_and_zoomed = snapshot(
+            geometry,
+            selection=[{"id": "wall-1"}],
+            view={"name": "Isometric", "scale": 2},
+            native_catalogue={},
+        )
+        selected_and_zoomed["active_command"] = "MOVE"
+        journal.publish("autocad", selected_and_zoomed)
+        self.assertEqual(journal.operator_context("autocad")["model_revision_hash"], initial_hash)
+
+    def test_model_revision_hash_changes_when_native_geometry_or_catalogue_changes(self):
+        journal = LiveWorkspaceJournal()
+        journal.publish("revit", snapshot(
+            [{"id": "wall-1", "type": "Wall", "bounds": [0, 0, 0, 100, 10, 300]}],
+            native_catalogue={"wall_types": [{"unique_id": "type-a"}]},
+        ))
+        initial_hash = journal.operator_context("revit")["model_revision_hash"]
+        journal.publish("revit", snapshot(
+            [{"id": "wall-1", "type": "Wall", "bounds": [0, 0, 0, 120, 10, 300]}],
+            native_catalogue={"wall_types": [{"unique_id": "type-a"}]},
+        ))
+        self.assertNotEqual(journal.operator_context("revit")["model_revision_hash"], initial_hash)
+
     def test_rejects_non_finite_geometry_values(self):
         journal = LiveWorkspaceJournal()
         with self.assertRaises(LiveWorkspaceError):
