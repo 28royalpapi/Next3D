@@ -169,6 +169,44 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             if overlap_x > 1e-6 and overlap_y > 1e-6:
                 raise FloorPlanError(f"Rooms '{a['name']}' and '{b['name']}' overlap.")
 
+    # Resolve adjacency declarations to actual room boundaries. A room
+    # relationship cannot be satisfied merely because two labels mention one
+    # another; the rectangles must share a non-zero length edge.
+    for room in cleaned:
+        for reference in room["adjacent_to"]:
+            matches = [
+                candidate for candidate in cleaned
+                if reference.casefold() in {
+                    candidate["id"].casefold(), candidate["name"].casefold()
+                }
+            ]
+            if not matches:
+                raise FloorPlanError(
+                    f"Room '{room['name']}' refers to unknown adjacent room '{reference}'."
+                )
+            if len(matches) > 1:
+                raise FloorPlanError(
+                    f"Room '{room['name']}' adjacency '{reference}' is ambiguous; use a unique room ID."
+                )
+            other = matches[0]
+            if other["id"] == room["id"]:
+                raise FloorPlanError(f"Room '{room['name']}' cannot be adjacent to itself.")
+            a, b = room["rect"], other["rect"]
+            overlap_x = min(a["x_mm"] + a["width_mm"], b["x_mm"] + b["width_mm"]) - max(a["x_mm"], b["x_mm"])
+            overlap_y = min(a["y_mm"] + a["depth_mm"], b["y_mm"] + b["depth_mm"]) - max(a["y_mm"], b["y_mm"])
+            vertical_touch = (
+                abs((a["x_mm"] + a["width_mm"]) - b["x_mm"]) <= 1.0
+                or abs((b["x_mm"] + b["width_mm"]) - a["x_mm"]) <= 1.0
+            ) and overlap_y > 1.0
+            horizontal_touch = (
+                abs((a["y_mm"] + a["depth_mm"]) - b["y_mm"]) <= 1.0
+                or abs((b["y_mm"] + b["depth_mm"]) - a["y_mm"]) <= 1.0
+            ) and overlap_x > 1.0
+            if not (vertical_touch or horizontal_touch):
+                raise FloorPlanError(
+                    f"Rooms '{room['name']}' and '{other['name']}' are declared adjacent but do not share a wall boundary."
+                )
+
     openings = spec.get("openings", [])
     if not isinstance(openings, list) or len(openings) > 120:
         raise FloorPlanError("openings must be a list of at most 120 items.")
@@ -263,32 +301,54 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return unique exterior and partition wall centre-lines for the approved rectangles."""
+    """Return non-overlapping exterior and partition wall centre-lines.
+
+    Room boxes may meet along only part of a wall (a T-junction). Merge
+    overlapping/contiguous collinear intervals so the native host creates one
+    wall rather than stacked or duplicate wall solids.
+    """
     plan = validate_floor_plan(spec)
     width = plan["envelope"]["width_mm"]
     depth = plan["envelope"]["depth_mm"]
-    segments: dict[tuple[int, int, int, int], dict[str, Any]] = {}
+    raw: list[dict[str, Any]] = []
 
     def add(a: tuple[float, float], b: tuple[float, float], kind: str) -> None:
-        p1 = (round(a[0], 3), round(a[1], 3))
-        p2 = (round(b[0], 3), round(b[1], 3))
-        if p1 == p2:
+        x1, y1 = float(a[0]), float(a[1])
+        x2, y2 = float(b[0]), float(b[1])
+        if abs(x1 - x2) <= 1e-6 and abs(y1 - y2) <= 1e-6:
             return
-        ordered = sorted((p1, p2))
-        key = tuple(round(v * 1000) for point in ordered for v in point)
-        segments.setdefault(key, {"start_mm": list(p1), "end_mm": list(p2), "kind": kind})
+        if abs(y1 - y2) <= 1e-6:
+            orientation = "horizontal"
+            coordinate = round((y1 + y2) / 2.0, 3)
+            start_coordinate, end_coordinate = sorted((x1, x2))
+        elif abs(x1 - x2) <= 1e-6:
+            orientation = "vertical"
+            coordinate = round((x1 + x2) / 2.0, 3)
+            start_coordinate, end_coordinate = sorted((y1, y2))
+        else:
+            raise FloorPlanError("A room boundary produced a non-orthogonal wall segment.")
+        raw.append({
+            "orientation": orientation,
+            "coordinate": coordinate,
+            "start": round(start_coordinate, 3),
+            "end": round(end_coordinate, 3),
+            "kind": kind,
+            "sequence": len(raw),
+        })
 
-    # Exterior envelope is a continuous loop.
+    # The building envelope is the single exterior loop.
     add((0, 0), (width, 0), "exterior")
     add((width, 0), (width, depth), "exterior")
     add((width, depth), (0, depth), "exterior")
     add((0, depth), (0, 0), "exterior")
 
-    # Room boundaries create editable interior partitions. Perimeter-coincident
-    # edges are already represented by the exterior loop.
+    # Room boundaries create interior partitions. Edges coincident with the
+    # exterior envelope are deliberately omitted; they are already the outer
+    # wall and must never be drawn a second time just inside the building.
     for room in plan["rooms"]:
         r = room["rect"]
-        x, y, w, d = r["x_mm"], r["y_mm"], r["width_mm"], r["depth_mm"]
+        x, y = r["x_mm"], r["y_mm"]
+        w, d = r["width_mm"], r["depth_mm"]
         edges = [
             ((x, y), (x + w, y)),
             ((x + w, y), (x + w, y + d)),
@@ -304,7 +364,46 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             )
             if not on_perimeter:
                 add(a, b, "partition")
-    return list(segments.values())
+
+    grouped: dict[tuple[str, float], list[dict[str, Any]]] = {}
+    for item in raw:
+        grouped.setdefault(
+            (item["orientation"], item["coordinate"]), []
+        ).append(item)
+
+    # Preserve exterior-first/native drawing order while normalising every
+    # collinear group into disjoint intervals.
+    groups = sorted(
+        grouped.items(),
+        key=lambda pair: min(item["sequence"] for item in pair[1]),
+    )
+    result: list[dict[str, Any]] = []
+    for (orientation, coordinate), items in groups:
+        items.sort(key=lambda item: (item["start"], item["end"]))
+        merged: list[dict[str, Any]] = []
+        for item in items:
+            if not merged or item["start"] > merged[-1]["end"] + 1e-3:
+                merged.append({
+                    "start": item["start"],
+                    "end": item["end"],
+                    "kinds": {item["kind"]},
+                })
+            else:
+                merged[-1]["end"] = max(merged[-1]["end"], item["end"])
+                merged[-1]["kinds"].add(item["kind"])
+        for interval in merged:
+            if orientation == "horizontal":
+                start_point = [interval["start"], coordinate]
+                end_point = [interval["end"], coordinate]
+            else:
+                start_point = [coordinate, interval["start"]]
+                end_point = [coordinate, interval["end"]]
+            result.append({
+                "start_mm": start_point,
+                "end_mm": end_point,
+                "kind": "exterior" if "exterior" in interval["kinds"] else "partition",
+            })
+    return result
 
 
 def plan_metrics(spec: Mapping[str, Any]) -> dict[str, Any]:
