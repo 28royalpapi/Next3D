@@ -186,7 +186,7 @@ public partial class MainWindow : Window
             "executed_unverified" =>
                 "Native " + (_pendingHandoffHostId ?? "host") + " actions were executed and the updated model was re-inspected. Save/reopen validation is still outstanding.",
             "failed_or_unverified" or "failed" =>
-                "The native BIMCraft operation failed or could not be verified. Inspect the open model before retrying.",
+                "The native " + (_pendingHandoffHostId ?? "host") + " operation failed or could not be verified. Inspect the open model before retrying.",
             "succeeded" =>
                 "The native host reported success. Review the model and confirm it before relying on the result.",
             _ => "The native host returned a receipt with status: " + status + ". Review it before continuing."

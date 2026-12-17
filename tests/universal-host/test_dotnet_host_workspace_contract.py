@@ -35,6 +35,14 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("expectedVersion", client)
         self.assertIn("application_version", client)
 
+    def test_global_prompt_distinguishes_new_design_from_existing_project_operator_mode(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("MODE SELECTION IS MANDATORY", source)
+        self.assertIn("For a DIRECT EDIT to an EXISTING open drawing or BIM project", source)
+        self.assertIn("For a NEW building or design brief", source)
+        self.assertIn("typed operator_plan", source)
+        self.assertNotIn("Your only job is to interview the user and prepare a validated proposal", source)
+
     def test_dotnet_designer_exposes_approved_host_specific_operator_plans(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('operator_plan = new', source)
