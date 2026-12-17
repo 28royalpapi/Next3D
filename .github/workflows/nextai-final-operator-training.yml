@@ -36,7 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           DATASET="habeeblateef/nextai-audited-training-corpus"
-          WORK="$(mktemp -d)"
+          WORK="$GITHUB_WORKSPACE/.operator-evidence-audit"
+          rm -rf "$WORK"
+          mkdir -p "$WORK"
           FILES="$WORK/files.txt"
           kaggle datasets files "$DATASET" > "$FILES"
           if ! grep -Fq "operator_evidence_manifest.json" "$FILES"; then
@@ -45,11 +47,13 @@ jobs:
             exit 2
           fi
           kaggle datasets download "$DATASET" -f operator_evidence_manifest.json -p "$WORK" --force
-          ARCHIVE="$(find "$WORK" -maxdepth 1 -name '*operator_evidence_manifest*.zip' -print -quit)"
+          ARCHIVE="$(find "$WORK" -maxdepth 1 -name '*.zip' -print -quit)"
           test -n "$ARCHIVE"
           mkdir -p "$WORK/manifest"
-          unzip -q "$ARCHIVE" -d "$WORK/manifest"
-          python - "$WORK/manifest/operator_evidence_manifest.json" "$FILES" <<'PY'
+          mkdir -p "$WORK/manifest"
+          unzip -q "$ARCHIVE" 'operator_evidence_manifest.json' -d "$WORK/manifest"
+          cp "$WORK/manifest/operator_evidence_manifest.json" "$WORK/"
+          python - "$WORK/operator_evidence_manifest.json" "$FILES" <<'PY'
           import json, re, sys
           from pathlib import PurePosixPath
 
@@ -111,8 +115,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextai-kaggle-operator-evidence-audit
-          path: /tmp/nonexistent-audit-placeholder
-          if-no-files-found: ignore
+          path: .operator-evidence-audit/**
+          if-no-files-found: warn
           retention-days: 7
 
   prepare-parent-and-submit:
