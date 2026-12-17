@@ -6,7 +6,10 @@ BIMCraft's live command catalogue, are dry-run first, and require explicit appro
 """
 from __future__ import annotations
 
+import base64
 import json
+import struct
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import platform
@@ -134,6 +137,8 @@ class BIMCraftMCPClient:
         self._observation_stop = threading.Event()
         self._observation_thread: threading.Thread | None = None
         self._observation_interval = 1.5
+        self._last_render_monotonic = 0.0
+        self._render_interval_seconds = 3.0
 
     def start(self) -> dict[str, Any]:
         if self._process is not None:
@@ -321,6 +326,124 @@ class BIMCraftMCPClient:
 
     def desktop_context(self) -> Any:
         return self.call_tool("desktop_context")
+
+    @staticmethod
+    def _image_dimensions(image_bytes: bytes, mime_type: str) -> tuple[int, int] | None:
+        """Read image dimensions from a bounded PNG/JPEG header without Pillow."""
+        if mime_type == "image/png":
+            if len(image_bytes) < 24 or image_bytes[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+                return None
+            if image_bytes[12:16] != b"IHDR":
+                return None
+            width, height = struct.unpack(">II", image_bytes[16:24])
+            return int(width), int(height)
+
+        if mime_type in {"image/jpeg", "image/jpg"}:
+            if len(image_bytes) < 4 or image_bytes[:2] != b"\\xff\\xd8":
+                return None
+            offset = 2
+            frame_markers = {
+                0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+            }
+            while offset + 4 <= len(image_bytes):
+                if image_bytes[offset] != 0xFF:
+                    offset += 1
+                    continue
+                while offset < len(image_bytes) and image_bytes[offset] == 0xFF:
+                    offset += 1
+                if offset >= len(image_bytes):
+                    break
+                marker = image_bytes[offset]
+                offset += 1
+                if marker in {0xD8, 0xD9, 0x01} or 0xD0 <= marker <= 0xD7:
+                    continue
+                if offset + 2 > len(image_bytes):
+                    break
+                segment_length = struct.unpack(">H", image_bytes[offset:offset + 2])[0]
+                if segment_length < 2 or offset + segment_length > len(image_bytes):
+                    break
+                if marker in frame_markers and segment_length >= 7:
+                    height, width = struct.unpack(">HH", image_bytes[offset + 3:offset + 7])
+                    return int(width), int(height)
+                offset += segment_length
+        return None
+
+    def _capture_rendered_viewport(self) -> tuple[dict[str, Any] | None, str]:
+        """Capture BIMCraft's active project view only when the live schema permits {}.
+
+        A required render argument is never guessed. The structured native model
+        observation remains available even when a viewport image cannot be read.
+        """
+        render_tool = self._tools.get("render") if isinstance(self._tools, dict) else None
+        if not isinstance(render_tool, dict):
+            return None, "render_tool_not_advertised"
+        schema = render_tool.get("inputSchema") or render_tool.get("input_schema")
+        if not isinstance(schema, dict) or schema.get("type") not in {None, "object"}:
+            return None, "render_schema_unavailable"
+        required = schema.get("required") or []
+        if not isinstance(required, list) or required:
+            return None, "render_requires_live_parameters"
+
+        now = time.monotonic()
+        last = float(getattr(self, "_last_render_monotonic", 0.0))
+        interval = max(1.0, min(float(getattr(self, "_render_interval_seconds", 3.0)), 30.0))
+        if now - last < interval:
+            return None, "render_rate_limited"
+        self._last_render_monotonic = now
+
+        try:
+            response = self._request("tools/call", {"name": "render", "arguments": {}})
+            if not isinstance(response, dict) or response.get("isError") is True:
+                return None, "render_call_failed"
+            blocks = response.get("content")
+            if not isinstance(blocks, list):
+                blocks = []
+            structured = response.get("structuredContent")
+            if isinstance(structured, dict):
+                blocks = blocks + [structured]
+
+            for block in blocks:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") not in {"image", None}:
+                    continue
+                mime_type = str(block.get("mimeType") or block.get("mime_type") or "").lower()
+                encoded = block.get("data") or block.get("data_base64")
+                if isinstance(encoded, str) and encoded.startswith("data:"):
+                    header, separator, payload = encoded.partition(",")
+                    if not separator:
+                        continue
+                    mime_type = header[5:].split(";", 1)[0].lower() or mime_type
+                    encoded = payload
+                if mime_type not in {"image/png", "image/jpeg", "image/jpg"} or not isinstance(encoded, str):
+                    continue
+                try:
+                    image_bytes = base64.b64decode(encoded, validate=True)
+                except (ValueError, base64.binascii.Error):
+                    continue
+                if not image_bytes or len(image_bytes) > 225_000:
+                    continue
+                dimensions = self._image_dimensions(image_bytes, mime_type)
+                if dimensions is None:
+                    continue
+                width, height = dimensions
+                if not (160 <= width <= 1600 and 120 <= height <= 1200):
+                    continue
+                normalized_mime = "image/jpeg" if mime_type == "image/jpg" else mime_type
+                return {
+                    "mime_type": normalized_mime,
+                    "data_base64": encoded,
+                    "width": width,
+                    "height": height,
+                    "source": "BIMCraft native MCP render tool",
+                    "captured_at": datetime.now(timezone.utc).isoformat(),
+                }, "captured"
+            return None, "render_returned_no_supported_image"
+        except Exception:
+            # Viewport capture is supplemental. Preserve the semantic snapshot
+            # when rendering is unavailable or the desktop app is busy.
+            return None, "render_capture_failed"
 
     def execute_atomic(
         self,
@@ -511,6 +634,7 @@ class BIMCraftMCPClient:
                 or getattr(getattr(self, "_host_identity", None), "application_version", "")
                 or "unknown"
             )
+            viewport_image, viewport_status = self._capture_rendered_viewport()
             snapshot = {
                 "application_name": "BIMCraft",
                 "application_version": version,
@@ -523,11 +647,14 @@ class BIMCraftMCPClient:
                 "objects": objects,
                 "object_count": object_count,
                 "workspace_summary": {
-                    "source": "BIMCraft live MCP desktop_context + inspect_model",
+                    "source": "BIMCraft live MCP desktop_context + inspect_model + render",
                     "observed_at": time.time(),
                     "stable_native_objects": len(objects),
+                    "viewport_capture_status": viewport_status,
                 },
             }
+            if viewport_image is not None:
+                snapshot["viewport_image"] = viewport_image
             publisher = getattr(self, "_workspace_publisher", None)
             if publisher is None:
                 registered = self._register_with_broker(version, MCP_PROTOCOL_VERSION)
