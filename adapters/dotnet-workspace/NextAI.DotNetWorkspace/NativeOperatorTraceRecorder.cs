@@ -6,7 +6,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 
 namespace NextAI.DotNetWorkspace;
 
@@ -20,7 +19,8 @@ public static class NativeOperatorTraceRecorder
 {
     private const string EnableVariable = "NEXTAI_ENABLE_NATIVE_TRACE_CAPTURE";
     private const string RootFolder = "operator-traces";
-    private static int _nextApprovedOperationArmed;
+    private static readonly object CapturePermissionGate = new();
+    private static string? _nextApprovedOperationHost;
 
     private static bool EnvironmentCaptureEnabled =>
         string.Equals(Environment.GetEnvironmentVariable(EnableVariable), "1", StringComparison.OrdinalIgnoreCase) ||
@@ -65,7 +65,7 @@ public static class NativeOperatorTraceRecorder
         object nativeExecutionReceipt,
         string afterWorkspaceJson)
     {
-        if (!ConsumeCapturePermission()) return null;
+        if (!ConsumeCapturePermission(hostId)) return null;
 
         try
         {
@@ -159,8 +159,8 @@ public static class NativeOperatorTraceRecorder
                     ["schema_version"] = "nextai-native-operator-plan/1.0",
                     ["application"] = host,
                     ["application_version"] = expectedHostVersion,
-                    ["schema_source"] = "live_host",
-                    ["validation_source"] = "installed NextAI native host adapter; plan passed its typed action validator before native transaction",
+                    ["schema_source"] = "installed_native_adapter",
+                    ["validation_source"] = "installed NextAI typed native action contract; the exact host-specific operation and argument shape passed validation before the native transaction",
                     ["additional_properties_allowed"] = false,
                     ["properties"] = properties
                 };
