@@ -399,8 +399,10 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
         raise ValueError("operator_evidence_manifest.json must contain a JSON object.")
     if operator_manifest.get("status") != "PASS":
         raise ValueError("Final operator curriculum preflight must pass before merging.")
-    if operator_manifest.get("evidence_level") != "L0_authored_learning_example":
+    if operator_manifest.get("evidence_level") not in {"L0_authored_learning_example", "L0_and_L1_authored_curriculum"}:
         raise ValueError("Unexpected evidence level for authored operator course.")
+    if operator_manifest.get("native_execution_claimed") is not False:
+        raise ValueError("Authored L0/L1 curricula cannot claim native execution.")
     if operator_manifest.get("native_execution_claimed") is not False:
         raise ValueError("Authored lessons cannot claim native execution.")
 
@@ -619,7 +621,9 @@ def merge(base_dir: Path, operator_dir: Path, output_dir: Path) -> dict[str, Any
     manifest["native_execution_traces_retained_outside_public_sampling_caps"] = (
         base_manifest.get("native_execution_traces_retained_outside_public_sampling_caps") is True
     )
-    manifest["final_operator_additions_are_l0_only"] = True
+    manifest["final_operator_additions_are_l0_only"] = operator_manifest.get("evidence_level") == "L0_authored_learning_example"
+    manifest["final_operator_evidence_level"] = operator_manifest.get("evidence_level")
+    manifest["final_operator_evidence_level_counts"] = operator_manifest.get("evidence_level_counts", {"L0_authored_learning_example": added_counts})
     manifest["four_host_operator_training_claimed_as_native_execution"] = False
     manifest["merge_integrity"] = {
         "record_id_duplicates": 0,

@@ -1,6 +1,6 @@
 {
   "schema_version": "nextai-operator-training-profile.v1",
-  "profile_name": "Autodesk-first bounded operator training",
+  "profile_name": "Four-host residential design and native CAD/BIM fluency — bounded 8k continuation",
   "host_training_weights": {
     "autocad": 0.45,
     "revit": 0.4,
@@ -10,13 +10,16 @@
   "max_optimizer_steps": 8000,
   "per_device_batch_size": 1,
   "gradient_accumulation_steps": 8,
-  "operator_replay_fraction_of_training_exposures": 0.5,
+  "operator_replay_fraction_of_training_exposures": 0,
   "max_replays_per_distinct_native_trace": 4,
-  "minimum_save_reopen_fraction_of_native_traces": 0.2,
+  "minimum_save_reopen_fraction_of_native_traces": 0,
+  "release_max_model_bytes": 800000000,
   "notes": [
-    "The 50% replay target is calculated against the actual bounded training exposure window, not the full corpus epoch.",
-    "Only real successful native execution traces enter operator replay.",
-    "Each distinct native trace may be replayed at most four times.",
-    "AutoCAD and Revit receive 85% combined native-operator replay weight."
+    "This is 8,000 additional optimizer steps, warm-started only from the verified 6,000-step checkpoint; cumulative target is exactly 14,000.",
+    "Four-host weights apply to the L1 host-labelled residential design SFT: AutoCAD 45%, Revit 40%, FreeCAD 7.5%, BIMCraft 7.5%.",
+    "L0 capability lessons and L1 contract-validated design proposals are training data, not native execution receipts.",
+    "Native L2 execution and L3 save/reopen remain separate acceptance requirements; no invented native receipts are admitted.",
+    "Native operator replay is disabled in this continuation because the four-host trace bundle is not verified. Do not describe L1 design records as executed native operations.",
+    "The compact published model files must be no larger than 800,000,000 bytes."
   ]
 }
