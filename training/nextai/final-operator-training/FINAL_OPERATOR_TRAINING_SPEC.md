@@ -110,3 +110,8 @@ Before upload require: final candidate receipt and matched merged weights/adapte
 - BIMCraft 0.12 command discovery/native CLI work exists; desktop Assistant palette and complete 3D operation acceptance remain separate gates.
 - The 6k→12k Kaggle continuation needs a fresh status and verified output bundle before selecting the parent checkpoint.
 - The independent 500-step pilot is not this final training and must never be promoted as its replacement.
+
+
+## Training admission correction
+
+The detailed operator-training contract is maintained in [`docs/next-ai/ENGINEERING_OPERATOR_TRAINING_CONTRACT.md`](../../docs/next-ai/ENGINEERING_OPERATOR_TRAINING_CONTRACT.md). The existing 832-record course is L0-only orientation material. The Kaggle notebook now calls the fail-closed admission gate before merging the course or loading the student for fine-tuning. It must remain blocked until each host has genuine workspace observations, schema-grounded tool-use episodes, native execution traces and save/reopen receipts. AutoCAD and Revit carry 70% combined benchmark weight. A passing corpus-preflight workflow is not permission to train or a claim of operator readiness.
