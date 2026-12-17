@@ -229,6 +229,23 @@ def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
             wall,length,off=chosen
             openings.append({"id":f"window-{room['id']}","kind":"window","room_id":room["id"],
               "wall":wall,"offset_mm":off,"width_mm":1200,"height_mm":1200,"sill_height_mm":900})
+    # Refuse to train a layout that gives labels but not the requested room
+    # relationships. These are geometric adjacency checks, not stylistic guesses.
+    by_name={room["name"]:room for room in rooms}
+    mandatory=[
+        ("Master Bedroom","Master Ensuite"),
+        ("Main Living / Dining","Kitchen"),
+    ]
+    if bedrooms>=2: mandatory.append(("Bedroom 2","Shared Bathroom"))
+    if "Laundry / Store" in by_name: mandatory.append(("Kitchen","Laundry / Store"))
+    for source,target in mandatory:
+        if target not in by_name[source]["adjacent_to"]:
+            raise ValueError(f"{target} must share a wall with {source}.")
+    if not ({"Main Living / Dining","Circulation"} & set(by_name["Entrance Foyer"]["adjacent_to"])):
+        raise ValueError("The entrance foyer must connect directly to living/dining or circulation.")
+    if core_rect and "Stair Core" in by_name:
+        if not ({"Circulation","Entrance Foyer","Main Living / Dining"} & set(by_name["Stair Core"]["adjacent_to"])):
+            raise ValueError("The stair core must connect to the circulation/entry/living zone.")
     plan={"schema_version":"1.0.0","units":"mm",
       "envelope":{"width_mm":width,"depth_mm":depth},"wall_height_mm":3000,"wall_thickness_mm":200,
       "roof":{"type":"gable","pitch_degrees":22,"thickness_mm":150,"overhang_mm":450,"ridge_direction":"x"},
