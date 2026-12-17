@@ -501,6 +501,156 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
     }
 
 
+
+def _roof_wire(App, Part, points):
+    vectors = [App.Vector(float(x), float(y), float(z)) for x, y, z in points]
+    if len(vectors) < 4:
+        raise NativeBuildingError("A roof section needs at least three unique points and a closing point.")
+    if (vectors[0] - vectors[-1]).Length > 1e-6:
+        vectors.append(vectors[0])
+    wire = Part.makePolygon(vectors)
+    if wire.isNull() or not wire.isValid():
+        raise NativeBuildingError("FreeCAD could not create a valid roof section wire.")
+    return wire
+
+
+def _roof_rectangle_wire(App, Part, x, y, width, depth, elevation):
+    return _roof_wire(App, Part, [
+        (x, y, elevation), (x + width, y, elevation),
+        (x + width, y + depth, elevation), (x, y + depth, elevation),
+        (x, y, elevation),
+    ])
+
+
+def _create_native_roof(App, Part, doc, roof: Mapping[str, Any], level: Mapping[str, Any]):
+    roof_type = str(roof.get("type", "")).strip().casefold()
+    if roof_type not in {"flat", "gable", "hip", "shed", "mansard"}:
+        raise NativeBuildingError("roof.type must be flat, gable, hip, shed or mansard.")
+    try:
+        pitch = float(roof.get("pitch_degrees", 30.0 if roof_type != "flat" else 0.0))
+        thickness = float(roof.get("thickness_mm", 150.0))
+        overhang = float(roof.get("overhang_mm", 300.0))
+    except (TypeError, ValueError) as exc:
+        raise NativeBuildingError("Roof pitch, thickness and overhang must be numeric.") from exc
+    if not all(math.isfinite(value) for value in (pitch, thickness, overhang)):
+        raise NativeBuildingError("Roof pitch, thickness and overhang must be finite.")
+    if (roof_type == "flat" and not 0 <= pitch <= 10) or (
+        roof_type != "flat" and not 1 <= pitch <= 60
+    ):
+        raise NativeBuildingError("Flat roofs accept 0–10 degrees; pitched roofs accept 1–60 degrees.")
+    if not 50 <= thickness <= 500:
+        raise NativeBuildingError("Roof thickness must be between 50 and 500 mm.")
+    if not 0 <= overhang <= 1500:
+        raise NativeBuildingError("Roof overhang must be between 0 and 1,500 mm.")
+
+    plate = level["floor_plate"]
+    x = float(plate["x_mm"]) - overhang
+    y = float(plate["y_mm"]) - overhang
+    width = float(plate["width_mm"]) + 2 * overhang
+    depth = float(plate["depth_mm"]) + 2 * overhang
+    eaves_z = (
+        float(level["finished_floor_elevation_mm"])
+        + float(level["clear_ceiling_height_mm"])
+    )
+    ridge_direction = str(roof.get("ridge_direction", "x")).strip().casefold()
+    if ridge_direction not in {"x", "y"}:
+        raise NativeBuildingError("roof.ridge_direction must be x or y.")
+    shape = None
+
+    if roof_type == "flat":
+        shape = Part.makeBox(width, depth, thickness, App.Vector(x, y, eaves_z))
+    elif roof_type in {"gable", "shed"}:
+        cross_length = depth if ridge_direction == "x" else width
+        run = width if ridge_direction == "x" else depth
+        rise = (cross_length / 2.0 if roof_type == "gable" else cross_length) * math.tan(
+            math.radians(pitch)
+        )
+        if rise <= 1 or rise > 10000:
+            raise NativeBuildingError("The requested roof pitch produces an invalid roof rise.")
+        if roof_type == "gable":
+            cross = [
+                (0.0, eaves_z),
+                (cross_length / 2.0, eaves_z + rise),
+                (cross_length, eaves_z),
+                (cross_length, eaves_z - thickness),
+                (cross_length / 2.0, eaves_z + rise - thickness),
+                (0.0, eaves_z - thickness),
+                (0.0, eaves_z),
+            ]
+        else:
+            cross = [
+                (0.0, eaves_z),
+                (cross_length, eaves_z + rise),
+                (cross_length, eaves_z + rise - thickness),
+                (0.0, eaves_z - thickness),
+                (0.0, eaves_z),
+            ]
+        if ridge_direction == "x":
+            points = [(x + along, y + across, z) for across, z in cross for along in [0.0]]
+            face = Part.Face(_roof_wire(App, Part, points))
+            shape = face.extrude(App.Vector(run, 0, 0))
+        else:
+            points = [(x + across, y + along, z) for across, z in cross for along in [0.0]]
+            face = Part.Face(_roof_wire(App, Part, points))
+            shape = face.extrude(App.Vector(0, run, 0))
+    else:
+        min_span = min(width, depth)
+        rise = (min_span / 2.0) * math.tan(math.radians(pitch))
+        if rise <= 1 or rise > 10000:
+            raise NativeBuildingError("The requested roof pitch produces an invalid roof rise.")
+        base = _roof_rectangle_wire(App, Part, x, y, width, depth, eaves_z)
+        inset = min_span * (0.22 if roof_type == "mansard" else 0.5)
+        mid_x, mid_y = x + inset / 2.0, y + inset / 2.0
+        mid_w, mid_d = width - inset, depth - inset
+        if roof_type == "hip":
+            ridge_width = max(100.0, mid_w - mid_d)
+            ridge_depth = 100.0
+            if mid_w >= mid_d:
+                ridge_x = x + (width - ridge_width) / 2.0
+                ridge_y = y + (depth - ridge_depth) / 2.0
+            else:
+                ridge_width, ridge_depth = 100.0, max(100.0, mid_d - mid_w)
+                ridge_x = x + (width - ridge_width) / 2.0
+                ridge_y = y + (depth - ridge_depth) / 2.0
+            top = _roof_rectangle_wire(App, Part, ridge_x, ridge_y, ridge_width, ridge_depth, eaves_z + rise)
+            shape = Part.makeLoft([base, top], True, True)
+        else:
+            middle = _roof_rectangle_wire(
+                App, Part, mid_x, mid_y, mid_w, mid_d, eaves_z + rise * 0.58
+            )
+            top_inset = min_span * 0.38
+            top_width = max(100.0, width - top_inset)
+            top_depth = max(100.0, depth - top_inset)
+            top_x = x + (width - top_width) / 2.0
+            top_y = y + (depth - top_depth) / 2.0
+            top = _roof_rectangle_wire(
+                App, Part, top_x, top_y, top_width, top_depth, eaves_z + rise
+            )
+            shape = Part.makeLoft([base, middle, top], True, True)
+
+    if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
+        raise NativeBuildingError(f"The native {roof_type} roof failed solid geometry validation.")
+    obj = doc.addObject("Part::Feature", "NextAINativeRoof")
+    obj.Label = f"NextAI — {roof_type.title()} Roof — {level['level_name']}"
+    obj.Shape = shape
+    _add_level_property(obj, str(level["level_id"]), str(level["level_name"]))
+    for name, prop_type, value, description in (
+        ("NextAIRoofType", "App::PropertyString", roof_type, "Native roof geometry type"),
+        ("NextAIRoofPitchDegrees", "App::PropertyAngle", pitch, "Proposed roof pitch"),
+        ("NextAIRoofThicknessMm", "App::PropertyLength", thickness, "Roof thickness"),
+        ("NextAIRoofOverhangMm", "App::PropertyLength", overhang, "Roof perimeter overhang"),
+        ("NextAIRoofRidgeDirection", "App::PropertyString", ridge_direction, "Roof ridge direction"),
+        ("NextAIRoofGeometryStatus", "App::PropertyString", "native_solid_validated", "Native solid geometry status"),
+    ):
+        if name not in obj.PropertiesList:
+            obj.addProperty(prop_type, name, "NextAI Roof", description)
+        setattr(obj, name, value)
+    doc.recompute()
+    if obj.Shape.isNull() or not obj.Shape.isValid() or obj.Shape.Volume <= 0:
+        raise NativeBuildingError(f"The native {roof_type} roof failed post-recompute validation.")
+    return obj
+
+
 def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                                progress: Callable | None = None) -> dict[str, Any]:
     """Create independently positioned native storeys, slabs, open-to-below voids and stairs.
@@ -647,6 +797,22 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             created_slabs.append(slab.Name)
             created_levels.append(result)
 
+        roof_objects = []
+        roof_spec = spec.get("roof")
+        if roof_spec is not None:
+            if not isinstance(roof_spec, Mapping):
+                raise NativeBuildingError("The roof design must be an object with a confirmed roof type.")
+            top_level = stack["levels"][-1]
+            roof_object = _create_native_roof(App, Part, doc, roof_spec, top_level)
+            top_building_part = doc.getObject(next(
+                item["building_part"] for item in created_levels
+                if item["storey_id"] == top_level["level_id"]
+            ))
+            if top_building_part is None:
+                raise NativeBuildingError("FreeCAD lost the top-storey BuildingPart before roof grouping.")
+            top_building_part.addObject(roof_object)
+            roof_objects.append(roof_object.Name)
+
         for source_id, upper_id in zip(level_ids[:-1], level_ids[1:]):
             stair = stair_by_upper[upper_id]
             source_level = next(level for level in stack["levels"] if level["level_id"] == source_id)
@@ -667,7 +833,7 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
 
         doc.recompute()
         native_solids = []
-        check_names = created_slabs + [obj.Name for obj in created_stairs]
+        check_names = created_slabs + [obj.Name for obj in created_stairs] + roof_objects
         for name in check_names:
             obj = doc.getObject(name)
             if obj is None:
@@ -707,7 +873,10 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
         ],
         "voids": stack["voids"], "staircases": stair_receipts,
         "stair_objects": [obj.Name for obj in created_stairs],
-        "slab_objects": created_slabs, "native_solid_validation": "PASS",
+        "slab_objects": created_slabs, "roof_objects": roof_objects,
+        "roof_type": str(roof_spec.get("type")) if isinstance(roof_spec, Mapping) else None,
+        "roof_status": "native_solid_validated" if roof_objects else "not_requested",
+        "native_solid_validation": "PASS",
         "save_reopen": "not_performed",
         "structural_design": "not_included", "code_compliance": "not_assessed",
     }
