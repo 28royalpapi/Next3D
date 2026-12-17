@@ -32,7 +32,7 @@ class OperatorCurriculumTests(unittest.TestCase):
             self.assertEqual(manifest["records"], {
                 "train": 15 * 14,
                 "validation": 15 * 2,
-                "test": 13 * 2,
+                "test": 15 * 2,
             })
             self.assertGreater(manifest["images"], manifest["records"]["train"])
             for split in ("train", "validation", "test"):
@@ -53,6 +53,8 @@ class OperatorCurriculumTests(unittest.TestCase):
             self.assertEqual(training_integrity["status"], "PASS")
             self.assertFalse(training_integrity["test_used_for_gradient_updates"])
 
+            with (root / "train.jsonl").open(encoding="utf-8") as handle:
+                rows = [__import__("json").loads(line) for line in handle if line.strip()]
             complete_bungalow = [row for row in rows if row["topic"] == "complete_bungalow"]
             complete_multi = [row for row in rows if row["topic"] == "complete_multistorey"]
             self.assertTrue(complete_bungalow)
@@ -77,11 +79,28 @@ class OperatorCurriculumTests(unittest.TestCase):
                     [len(level["floor_plan"]["rooms"]) for level in building["levels"]],
                     [len(schedule["rooms"]) for schedule in target["brief_updates"]["level_room_programs"]],
                 )
+                for level in building["levels"]:
+                    rects = []
+                    for room in level["floor_plan"]["rooms"]:
+                        rect = room["rect"]
+                        self.assertGreaterEqual(rect["x_mm"], 0)
+                        self.assertGreaterEqual(rect["y_mm"], 0)
+                        self.assertLessEqual(rect["x_mm"] + rect["width_mm"], level["floor_plate"]["width_mm"])
+                        self.assertLessEqual(rect["y_mm"] + rect["depth_mm"], level["floor_plate"]["depth_mm"])
+                        for prior in rects:
+                            overlap_x = min(rect["x_mm"] + rect["width_mm"], prior[0] + prior[2]) - max(rect["x_mm"], prior[0])
+                            overlap_y = min(rect["y_mm"] + rect["depth_mm"], prior[1] + prior[3]) - max(rect["y_mm"], prior[1])
+                            self.assertFalse(overlap_x > 0 and overlap_y > 0, "Room rectangles overlap.")
+                        rects.append((rect["x_mm"], rect["y_mm"], rect["width_mm"], rect["depth_mm"]))
+                    self.assertEqual(
+                        sum(1 for op in level["floor_plan"]["openings"] if op["kind"] == "door"),
+                        target["brief_updates"]["level_opening_counts"][
+                            0 if level["level_id"] == "ground" else 1
+                        ]["door_count"],
+                    )
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
-            with (root / "train.jsonl").open(encoding="utf-8") as handle:
-                rows = [__import__("json").loads(line) for line in handle if line.strip()]
             examples = [row for row in rows if row["topic"] == "bungalow_gate"]
             self.assertTrue(examples)
             for row in examples:
