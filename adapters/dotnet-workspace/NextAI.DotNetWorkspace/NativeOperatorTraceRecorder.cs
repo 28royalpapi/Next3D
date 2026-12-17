@@ -163,6 +163,31 @@ public static class NativeOperatorTraceRecorder
 
             var toolSchemas = new List<Dictionary<string, object?>>();
             var planActions = new List<Dictionary<string, object?>>();
+            Dictionary<string, JsonElement> liveSchemasByTool = new(StringComparer.Ordinal);
+            if (host is "freecad" or "bimcraft")
+            {
+                if (!resultRoot.TryGetProperty("live_tool_schemas", out JsonElement liveSchemas) ||
+                    liveSchemas.ValueKind != JsonValueKind.Array ||
+                    liveSchemas.GetArrayLength() != actions.GetArrayLength())
+                    return null;
+                foreach (JsonElement liveSchema in liveSchemas.EnumerateArray())
+                {
+                    if (liveSchema.ValueKind != JsonValueKind.Object ||
+                        !liveSchema.TryGetProperty("tool_name", out JsonElement liveToolName) ||
+                        liveToolName.ValueKind != JsonValueKind.String ||
+                        !liveSchema.TryGetProperty("schema_source", out JsonElement source) ||
+                        source.GetString() != "live_host" ||
+                        !liveSchema.TryGetProperty("schema_version", out JsonElement version) ||
+                        version.ValueKind != JsonValueKind.String ||
+                        string.IsNullOrWhiteSpace(version.GetString()) ||
+                        !liveSchema.TryGetProperty("schema", out JsonElement schema) ||
+                        schema.ValueKind != JsonValueKind.Object)
+                        return null;
+                    if (!liveSchemasByTool.TryAdd(liveToolName.GetString()!, liveSchema.Clone()))
+                        return null;
+                }
+            }
+
             foreach (JsonElement action in actions.EnumerateArray())
             {
                 string toolName = action.GetProperty("tool").GetString() ?? "";
@@ -171,7 +196,27 @@ public static class NativeOperatorTraceRecorder
                 JsonElement arguments = action.GetProperty("arguments");
                 if (arguments.ValueKind != JsonValueKind.Object) return null;
 
-                var properties = new List<Dictionary<string, string>>();
+                if (host is "freecad" or "bimcraft")
+                {
+                    if (!liveSchemasByTool.TryGetValue(toolName, out JsonElement liveSchema))
+                        return null;
+                    JsonElement exactSchema = liveSchema.GetProperty("schema");
+                    string exactSchemaJson = exactSchema.GetRawText();
+                    toolSchemas.Add(new Dictionary<string, object?>
+                    {
+                        ["tool_name"] = toolName,
+                        ["schema_version"] = liveSchema.GetProperty("schema_version").GetString(),
+                        ["application"] = host,
+                        ["application_version"] = expectedHostVersion,
+                        ["schema_source"] = "live_host",
+                        ["validation_source"] = "The exact tool/command schema was read from the running application before the approved operation.",
+                        ["schema"] = exactSchema.Clone(),
+                        ["tool_schema_sha256"] = Sha256(exactSchemaJson)
+                    });
+                }
+                else
+                {
+                    var properties = new List<Dictionary<string, string>>();
                 foreach (JsonProperty property in arguments.EnumerateObject())
                     properties.Add(new Dictionary<string, string>
                     {
@@ -192,11 +237,12 @@ public static class NativeOperatorTraceRecorder
                     ["additional_properties_allowed"] = false,
                     ["properties"] = properties
                 };
-                string schemaJson = JsonSerializer.Serialize(schema);
-                toolSchemas.Add(new Dictionary<string, object?>(schema)
-                {
-                    ["tool_schema_sha256"] = Sha256(schemaJson)
-                });
+                    string schemaJson = JsonSerializer.Serialize(schema);
+                    toolSchemas.Add(new Dictionary<string, object?>(schema)
+                    {
+                        ["tool_schema_sha256"] = Sha256(schemaJson)
+                    });
+                }
                 planActions.Add(new Dictionary<string, object?>
                 {
                     ["tool"] = toolName,
