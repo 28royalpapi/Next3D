@@ -65,7 +65,12 @@ def validate_operator_training_manifest(manifest: Mapping[str, Any]) -> dict[str
     if not isinstance(versions, Mapping):
         versions = {}
     for host, expected_version in EXPECTED_HOST_VERSIONS.items():
-        actual = str(versions.get(host, "")).strip()
+        raw_version = versions.get(host, "")
+        actual = (
+            str(raw_version.get("version", "")).strip()
+            if isinstance(raw_version, Mapping)
+            else str(raw_version).strip()
+        )
         if actual != expected_version:
             errors.append(
                 f"{host} version must be {expected_version!r}; found {actual or 'missing'}"
