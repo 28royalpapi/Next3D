@@ -63,6 +63,8 @@ class OperatorCurriculumTests(unittest.TestCase):
                 target = __import__("json").loads(row["messages"][-1]["content"])
                 plan = target["floor_plan"]
                 self.assertEqual(plan["roof"]["type"], target["brief_updates"]["roof_type"])
+                self.assertEqual(target["brief_updates"]["storey_intent"], "single")
+                self.assertEqual(target["brief_updates"]["storeys"], 1)
                 self.assertEqual(len(plan["rooms"]), len(target["brief_updates"]["room_program"]))
                 self.assertEqual(len(plan["openings"]), 6)
             for row in complete_multi:
@@ -70,6 +72,8 @@ class OperatorCurriculumTests(unittest.TestCase):
                 building = target["building_spec"]
                 self.assertEqual(len(building["levels"]), 2)
                 self.assertEqual(building["roof"]["type"], target["brief_updates"]["roof_type"])
+                self.assertEqual(target["brief_updates"]["storey_intent"], "multi")
+                self.assertEqual(target["brief_updates"]["storeys"], 2)
                 self.assertNotEqual(
                     building["levels"][0]["floor_plate"],
                     building["levels"][1]["floor_plate"],
