@@ -317,7 +317,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     {
         // A failed/unreported host operation must not leave a one-shot capture
         // consent armed for a later, unrelated operation.
-        NativeOperatorTraceRecorder.DisarmPendingApproval();
+        NativeOperatorTraceRecorder.DiscardPendingOneShotCapture(_hostId);
         SetBusy(false);
         _send.IsEnabled = true;
         ReportProgress(message);
