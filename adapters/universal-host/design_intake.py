@@ -23,6 +23,8 @@ ALLOWED_BRIEF_FIELDS = {
     "jurisdiction", "road_edge", "north_rotation_degrees", "upper_floor_strategy", "floor_to_floor_height_mm",
     "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
+    "door_count", "window_count", "level_opening_counts", "opening_placement_mode", "opening_schedule",
+    "level_room_programs",
 }
 
 OPTIONAL_PROMPTS = {
@@ -427,12 +429,147 @@ def merge_confirmed_answers(
     return result
 
 
+def _valid_level_room_programs(brief: Mapping[str, Any]) -> bool:
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        return False
+    levels = brief.get("level_room_programs")
+    if not isinstance(levels, list) or len(levels) != storeys:
+        return False
+    ids = {
+        str(item.get("level_id", "")).strip()
+        for item in brief.get("level_floor_plates", [])
+        if isinstance(item, Mapping)
+    }
+    seen_levels: set[str] = set()
+    for level in levels:
+        if not isinstance(level, Mapping):
+            return False
+        level_id = str(level.get("level_id", "")).strip()
+        spaces = level.get("spaces")
+        if not level_id or level_id in seen_levels or (ids and level_id not in ids):
+            return False
+        if not isinstance(spaces, list) or not 1 <= len(spaces) <= 500:
+            return False
+        seen_levels.add(level_id)
+        names: set[str] = set()
+        room_ids: set[str] = set()
+        for index, space in enumerate(spaces):
+            if not isinstance(space, Mapping):
+                return False
+            name = str(space.get("name", "")).strip()
+            room_id = str(space.get("id", f"{level_id}-space-{index+1}")).strip()
+            if not name or name.casefold() in names or not room_id or room_id in room_ids:
+                return False
+            names.add(name.casefold())
+            room_ids.add(room_id)
+            for key in ("target_area_m2", "min_area_m2", "max_area_m2"):
+                if space.get(key) is not None:
+                    try:
+                        area = float(space[key])
+                    except (TypeError, ValueError):
+                        return False
+                    if not math.isfinite(area) or area <= 0:
+                        return False
+        if ids and seen_levels != ids and len(seen_levels) == storeys:
+            return False
+    return len(seen_levels) == storeys and (not ids or seen_levels == ids)
+
+
+def _valid_level_opening_counts(brief: Mapping[str, Any]) -> bool:
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        return False
+    levels = brief.get("level_opening_counts")
+    if not isinstance(levels, list) or len(levels) != storeys:
+        return False
+    expected_ids = {
+        str(item.get("level_id", "")).strip()
+        for item in brief.get("level_floor_plates", [])
+        if isinstance(item, Mapping)
+    }
+    seen: set[str] = set()
+    for level in levels:
+        if not isinstance(level, Mapping):
+            return False
+        level_id = str(level.get("level_id", "")).strip()
+        if not level_id or level_id in seen or (expected_ids and level_id not in expected_ids):
+            return False
+        seen.add(level_id)
+        for key in ("door_count", "window_count"):
+            value = level.get(key)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                return False
+    return len(seen) == storeys and (not expected_ids or seen == expected_ids)
+
+
+def _valid_opening_schedule(brief: Mapping[str, Any], storeys: int) -> bool:
+    schedule = brief.get("opening_schedule")
+    if not isinstance(schedule, list):
+        return False
+    if storeys == 1:
+        expected_doors = brief.get("door_count")
+        expected_windows = brief.get("window_count")
+        if not isinstance(expected_doors, int) or not isinstance(expected_windows, int):
+            return False
+        if expected_doors + expected_windows != len(schedule):
+            return False
+    else:
+        counts = brief.get("level_opening_counts")
+        if not isinstance(counts, list):
+            return False
+        expected_total = sum(
+            int(item.get("door_count", 0)) + int(item.get("window_count", 0))
+            for item in counts if isinstance(item, Mapping)
+        )
+        if expected_total != len(schedule):
+            return False
+    seen_ids: set[str] = set()
+    actual_doors = actual_windows = 0
+    for opening in schedule:
+        if not isinstance(opening, Mapping):
+            return False
+        opening_id = str(opening.get("id", "")).strip()
+        kind = str(opening.get("kind", "")).casefold()
+        if not opening_id or opening_id in seen_ids or kind not in {"door", "window"}:
+            return False
+        seen_ids.add(opening_id)
+        actual_doors += kind == "door"
+        actual_windows += kind == "window"
+        if storeys > 1 and not str(opening.get("level_id", "")).strip():
+            return False
+        if not str(opening.get("room_id", "")).strip():
+            return False
+        if str(opening.get("wall", "")).casefold() not in {"north", "south", "east", "west"}:
+            return False
+        try:
+            offset = float(opening["offset_mm"])
+            width = float(opening["width_mm"])
+            height = float(opening["height_mm"])
+            sill = float(opening.get("sill_height_mm", 0 if kind == "door" else -1))
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not all(math.isfinite(value) for value in (offset, width, height, sill)):
+            return False
+        if offset < 0 or width <= 0 or height <= 0 or sill < 0:
+            return False
+        if kind == "door" and sill != 0:
+            return False
+        if kind == "window" and "sill_height_mm" not in opening:
+            return False
+    if storeys == 1:
+        return actual_doors == expected_doors and actual_windows == expected_windows
+    return True
+
+
 def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     """Return one conditional interview question, never a generic all-fields questionnaire."""
     for key, question in (
         ("building_type", "Is this a residential, commercial, industrial, mixed-use or another type of building?"),
-        ("building_form", "What form should it take: detached house, apartment block, office block, shop, warehouse or another form?"),
-        ("storeys", "How many storeys should the building have?"),
+        ("building_form", "What form should it take: detached house, bungalow, duplex, apartment block, office block, shop, warehouse or another form?"),
+        ("storeys", "Is this a bungalow (ground floor only), or a multi-storey building? If multi-storey, how many storeys?"),
     ):
         if _missing(brief.get(key)):
             return {"field": key, "question": question}
@@ -552,9 +689,10 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     multiple_units = int(brief.get("residential_unit_count", 1) or 1) > 1 or int(
         brief.get("commercial_office_count", 1) or 1
     ) > 1
-    needs_vertical = storeys > 1 or multiple_units or any(
-        token in form for token in ("apartment", "block", "duplex")
-    )
+    # The building's storey form is explicitly confirmed above. Multiple
+    # apartments on one ground floor do not automatically make a building
+    # multi-storey and must not silently force stairs.
+    needs_vertical = storeys > 1
     vertical = brief.get("vertical_circulation")
     has_vertical_answer = isinstance(vertical, Mapping) and isinstance(
         vertical.get("stairs"), bool
@@ -629,6 +767,50 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "If yes, specify the level, wall, opening width, sill height and opening height. "
                     "This applies even to a single-storey building. If none are required, confirm an empty list. "
                     "Do not treat a double-height void as a window."
+                )}
+
+    # Every floor owns its own named room programme. A ground-floor
+    # schedule must never be silently copied to an upper level.
+    if storeys > 1 and not _valid_level_room_programs(brief):
+        return {"field": "level_room_programs",
+                "question": (
+                    "List the spaces separately for every storey, using each confirmed level ID. "
+                    "For each level, provide every room/office/hall/stair-core name and optional target "
+                    "area in square metres. The upper floor may have a different room programme; "
+                    "do not copy the ground floor unless you explicitly want it repeated."
+                )}
+
+    # Openings are scheduled explicitly by count. Proposed positions/dimensions
+    # require the user's permission; exact schedules are checked before native creation.
+    if storeys > 1:
+        if not _valid_level_opening_counts(brief):
+            return {"field": "level_opening_counts",
+                    "question": (
+                        "Give the number of doors and windows on each storey separately, including zero where none are wanted. "
+                        "Use the confirmed level IDs, for example ground: 8 doors and 10 windows; first: 6 doors and 8 windows."
+                    )}
+    else:
+        for key, question in (
+            ("door_count", "How many doors should the bungalow have? Zero is allowed if that is intentional."),
+            ("window_count", "How many windows should the bungalow have? Zero is allowed if that is intentional."),
+        ):
+            value = brief.get(key)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                return {"field": key, "question": question}
+
+    placement_mode = str(brief.get("opening_placement_mode", "")).casefold()
+    if placement_mode not in {"specified", "proposed"}:
+        return {"field": "opening_placement_mode",
+                "question": (
+                    "Do you already know the type, size and exact wall position of each door/window, "
+                    "or may NextAI propose suitable placements and dimensions for your approval?"
+                )}
+    if placement_mode == "specified" and not _valid_opening_schedule(brief, storeys):
+        return {"field": "opening_schedule",
+                "question": (
+                    "List each opening with its level, room ID/name, kind (door/window), type, wall side, "
+                    "wall offset, width and height in millimetres; give a sill height for every window. "
+                    "A door sill is zero. Include exactly the confirmed number of doors and windows."
                 )}
 
     if _missing(brief.get("roof_type")):
