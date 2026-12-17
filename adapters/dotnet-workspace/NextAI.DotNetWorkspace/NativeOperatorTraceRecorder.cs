@@ -98,7 +98,9 @@ public static class NativeOperatorTraceRecorder
 
             string recordId = host + "-native-" + DateTimeOffset.UtcNow.ToString("yyyyMMddTHHmmssfff", CultureInfo.InvariantCulture)
                 + "-" + Guid.NewGuid().ToString("N");
-            string projectHash = Sha256(host + "|" + documentId);
+            string projectIdentity = beforeRoot.GetProperty("document").TryGetProperty("persistent_id", out JsonElement persistentId)
+                ? persistentId.GetString() ?? documentId : documentId;
+            string projectHash = Sha256(host + "|" + projectIdentity);
             string recordDirectory = Path.Combine(PendingRoot, host, recordId);
             string assetsDirectory = Path.Combine(recordDirectory, "assets");
             Directory.CreateDirectory(assetsDirectory);
@@ -348,7 +350,10 @@ public static class NativeOperatorTraceRecorder
             string expectedProjectHash = evidence.RootElement.GetProperty("project_id_hash").GetString() ?? "";
             string expectedHostVersion = evidence.RootElement.GetProperty("application_version").GetString() ?? "";
             JsonElement reopenedRoot = reopened.RootElement;
-            string reopenedDocId = reopenedRoot.GetProperty("document").GetProperty("id").GetString() ?? "";
+            JsonElement reopenedDocument = reopenedRoot.GetProperty("document");
+            string reopenedDocId = reopenedDocument.TryGetProperty("persistent_id", out JsonElement reopenedPersistentId)
+                ? reopenedPersistentId.GetString() ?? ""
+                : reopenedDocument.GetProperty("id").GetString() ?? "";
             string reopenedVersion = CanonicalReleaseVersion(host,
                 reopenedRoot.GetProperty("application_version").GetString() ?? "");
             string reopenedProjectHash = Sha256(host + "|" + reopenedDocId);
@@ -357,7 +362,8 @@ public static class NativeOperatorTraceRecorder
                 return false;
 
             string nativeFileHash = Sha256File(savedNativeFilePath);
-            string reopenedStateHash = Sha256(SanitizeWorkspace(reopenedRoot, null, traceId, "reopened", new List<string>()).ToString() ?? "");
+            string reopenedStateHash = Sha256(JsonSerializer.Serialize(
+                SanitizeWorkspace(reopenedRoot, null, traceId, "reopened", new List<string>())));
             string receiptPath = Path.Combine(recordDirectory, "save-reopen.json");
             WriteJson(receiptPath, new Dictionary<string, object?>
             {
@@ -417,6 +423,8 @@ public static class NativeOperatorTraceRecorder
             ["document"] = new Dictionary<string, object?>
             {
                 ["id_hash"] = Sha256(rawDocumentId),
+                ["persistent_id_hash"] = document.TryGetProperty("persistent_id", out JsonElement persistentDocumentId)
+                    ? Sha256(persistentDocumentId.GetString() ?? "") : Sha256(rawDocumentId),
                 ["name"] = "training-project",
                 ["dirty"] = document.TryGetProperty("dirty", out JsonElement dirty)
                     ? dirty.Clone() : (object?)null
@@ -466,9 +474,9 @@ public static class NativeOperatorTraceRecorder
     private static string CanonicalReleaseVersion(string host, string rawVersion)
     {
         string raw = (rawVersion ?? "").Trim();
-        if (raw.Contains("2025", StringComparison.Ordinal)) return "2025";
-        if (raw.Contains("2026", StringComparison.Ordinal)) return "2026";
-        if (raw.Contains("2027", StringComparison.Ordinal)) return "2027";
+        if (raw.IndexOf("2025", StringComparison.Ordinal) >= 0) return "2025";
+        if (raw.IndexOf("2026", StringComparison.Ordinal) >= 0) return "2026";
+        if (raw.IndexOf("2027", StringComparison.Ordinal) >= 0) return "2027";
         if (host == "autocad")
         {
             string[] parts = raw.Split(new[] { '.', 's', 'S' }, StringSplitOptions.RemoveEmptyEntries);
