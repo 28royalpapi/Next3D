@@ -328,6 +328,25 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("ConsumeCapturePermission(hostId)", recorder)
         self.assertIn("DiscardPendingOneShotCapture(string hostId)", recorder)
 
+    def test_freecad_and_bimcraft_training_traces_require_exact_live_tool_schemas(self):
+        recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
+        freecad = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        bimcraft = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn('TryGetProperty("live_tool_schemas"', recorder)
+        self.assertIn('source.GetString() != "live_host"', recorder)
+        self.assertIn('["schema"] = exactSchema.Clone()', recorder)
+        self.assertIn('operator_receipt["live_tool_schemas"] = live_tool_schemas', freecad)
+        self.assertIn('schema = commandRecord.Clone()', bimcraft)
+        self.assertIn('live_tool_schemas = liveSchemasPresent ? freecadSchemas.Clone() : default', main)
+        self.assertIn('live_tool_schemas = liveSchemasPresent ? bimcraftSchemas.Clone() : default', main)
+
+    def test_standalone_native_trace_only_counts_when_post_revision_matches_host_receipt(self):
+        main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn('string.Equals(resultRevision, observedRevision, StringComparison.Ordinal)', main)
+        self.assertIn('string.Equals(afterRevisionNode.GetString(), observedRevision, StringComparison.Ordinal)', main)
+        self.assertIn('NativeOperatorTraceRecorder.TryRecordSuccessfulExecution(', main)
+
     def test_autocad_reopen_lifecycle_records_native_save_reopen_evidence(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
         recorder = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs").read_text(encoding="utf-8")
