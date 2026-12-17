@@ -159,6 +159,34 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                     operator_receipt["goal"] = str(operator_plan.get("goal", ""))
                     operator_receipt["model_revision_hash_before"] = actual_revision
                     operator_receipt["model_revision_hash_after"] = updated_revision
+
+                    # Preserve the exact installed FreeCAD native tool definitions
+                    # used by this approved operation. Argument-derived pseudo-schemas
+                    # are not sufficient evidence for operator training.
+                    definitions = {
+                        str(item.get("name")): item
+                        for item in tool_registry.TOOLS
+                        if isinstance(item, dict) and isinstance(item.get("name"), str)
+                    }
+                    live_tool_schemas = []
+                    for step in steps:
+                        native_name = str(step.get("tool", ""))
+                        definition = definitions.get(native_name)
+                        if definition is None or not isinstance(definition.get("parameters"), dict):
+                            raise RuntimeError(
+                                "The exact FreeCAD live tool schema is missing for " + native_name
+                            )
+                        live_tool_schemas.append({
+                            "tool_name": "freecad." + native_name,
+                            "schema_version": str(getattr(tool_registry, "TOOL_SCHEMA_VERSION", "unknown")),
+                            "schema_source": "live_host",
+                            "schema": {
+                                "name": definition["name"],
+                                "description": str(definition.get("description", "")),
+                                "parameters": definition["parameters"],
+                            },
+                        })
+                    operator_receipt["live_tool_schemas"] = live_tool_schemas
                     operator_receipt["model_revision_changed"] = bool(updated_revision and updated_revision != actual_revision)
                     operator_receipt["post_execution_document"] = freecad_tools.inspect_document()
                     operator_receipt["save_reopen"] = "not_performed"
