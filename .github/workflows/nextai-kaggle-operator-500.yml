@@ -81,7 +81,7 @@ jobs:
           print("NEXTAI_OPERATOR_NOTEBOOK_VALIDATION=PASS")
           print("NEXTAI_OPERATOR_OPTIMIZER_STEP_TARGET=500")
           print("NEXTAI_OPERATOR_EFFECTIVE_BATCH=2")
-          print("NEXTAI_OPERATOR_DATASET=15 authored domains × 18 cases (270 records), with separate validation/test splits")
+          print("NEXTAI_OPERATOR_DATASET=16 authored domains × 18 cases (288 records), with separate validation/test splits")
           print("NEXTAI_OPERATOR_KAGGLE_KERNEL=" + metadata["id"])
           PY
 
