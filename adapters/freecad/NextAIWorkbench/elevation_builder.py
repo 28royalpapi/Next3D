@@ -52,7 +52,12 @@ def _collect_building_sources(doc, level_ids: Iterable[str]) -> tuple[list, dict
         type_id = str(getattr(obj, "TypeId", ""))
         # Rooms/spaces and group containers describe the design but are not
         # facade solids. Their walls/openings are separate native source objects.
-        if "Space" in type_id or "BuildingPart" in type_id or "DocumentObjectGroup" in type_id:
+        if (
+            "Space" in type_id
+            or "BuildingPart" in type_id
+            or "DocumentObjectGroup" in type_id
+            or "NextAIRoomId" in properties
+        ):
             continue
 
         shape = getattr(obj, "Shape", None)
@@ -224,6 +229,7 @@ def build_building_elevation_sheets(
         "page": page.Name,
         "page_label": page.Label,
         "template": str(template_path),
+        "template_object": template.Name,
         "sheet_size_mm": {"width": page_width, "height": page_height},
         "scale": scale,
         "level_ids": sorted(by_level),
