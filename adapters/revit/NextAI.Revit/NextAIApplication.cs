@@ -28,6 +28,8 @@ public sealed class NextAIApplication : IExternalApplication
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
     private static string _hostVersion = "unknown";
+    private static readonly Dictionary<int, string> ClosingProjectPathsByDocumentId = new();
+    private static readonly HashSet<string> ClosedProjectPaths = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> PendingOpenedProjectPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public Result OnStartup(UIControlledApplication application)
@@ -46,6 +48,8 @@ public sealed class NextAIApplication : IExternalApplication
         _startupPaneAttempts = 0;
         application.Idling += ShowNextAIOnFirstIdle;
         application.Idling += ObserveWorkspaceOnIdling;
+        application.ControlledApplication.DocumentClosing += OnDocumentClosingForOperatorEvidence;
+        application.ControlledApplication.DocumentClosed += OnDocumentClosedForOperatorEvidence;
         application.ControlledApplication.DocumentOpened += OnDocumentOpenedForOperatorEvidence;
         _handoffTimer = new System.Windows.Threading.DispatcherTimer(
             System.Windows.Threading.DispatcherPriority.Background)
@@ -70,11 +74,46 @@ public sealed class NextAIApplication : IExternalApplication
             // New unsaved projects have no existing native file and cannot
             // satisfy a save-close-reopen persistence receipt.
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-                PendingOpenedProjectPaths.Add(Path.GetFullPath(path));
+            {
+                string fullPath = Path.GetFullPath(path);
+                // Revit startup or opening an ordinary project does not count.
+                // Require the matching document to have closed successfully first.
+                if (ClosedProjectPaths.Remove(fullPath))
+                    PendingOpenedProjectPaths.Add(fullPath);
+            }
         }
         catch
         {
             // Optional evidence reconciliation must never block a Revit open event.
+        }
+    }
+
+    private static void OnDocumentClosingForOperatorEvidence(object? sender, DocumentClosingEventArgs args)
+    {
+        try
+        {
+            string path = args.Document?.PathName ?? "";
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                ClosingProjectPathsByDocumentId[args.DocumentId] = Path.GetFullPath(path);
+        }
+        catch
+        {
+            // Closing evidence is optional and must not interrupt Revit's close flow.
+        }
+    }
+
+    private static void OnDocumentClosedForOperatorEvidence(object? sender, DocumentClosedEventArgs args)
+    {
+        try
+        {
+            if (args.IsCancelled()) return;
+            if (ClosingProjectPathsByDocumentId.Remove(args.DocumentId, out string? path) &&
+                !string.IsNullOrWhiteSpace(path))
+                ClosedProjectPaths.Add(path);
+        }
+        catch
+        {
+            // Ignore optional evidence failures after Revit closes the native document.
         }
     }
 
@@ -181,10 +220,14 @@ public sealed class NextAIApplication : IExternalApplication
         {
             _startupApplication.Idling -= ShowNextAIOnFirstIdle;
             _startupApplication.Idling -= ObserveWorkspaceOnIdling;
+            _startupApplication.ControlledApplication.DocumentClosing -= OnDocumentClosingForOperatorEvidence;
+            _startupApplication.ControlledApplication.DocumentClosed -= OnDocumentClosedForOperatorEvidence;
             _startupApplication.ControlledApplication.DocumentOpened -= OnDocumentOpenedForOperatorEvidence;
         }
         _startupApplication = null;
         _startupPaneAttempts = 0;
+        ClosingProjectPathsByDocumentId.Clear();
+        ClosedProjectPaths.Clear();
         PendingOpenedProjectPaths.Clear();
         _externalEvent?.Dispose();
         _externalEvent = null;
