@@ -393,9 +393,11 @@ internal sealed class NextAIPage : UserControl
 internal static class BrokerRegistration
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private static bool _registered;
 
     internal static async Task RegisterAsync(string version)
     {
+        if (_registered) return;
         var tokenPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");

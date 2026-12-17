@@ -179,9 +179,11 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
 internal static class BrokerRegistration
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
+    private static bool _registered;
 
     internal static async Task RegisterAsync()
     {
+        if (_registered) return;
         var tokenPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "broker.token");
@@ -213,6 +215,7 @@ internal static class BrokerRegistration
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
         using var response = await Http.SendAsync(request);
         response.EnsureSuccessStatusCode();
+        _registered = true;
     }
 }
 

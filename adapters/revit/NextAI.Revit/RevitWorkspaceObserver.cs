@@ -28,6 +28,7 @@ internal static class RevitWorkspaceObserver
         _lastPublishUtc = DateTime.UtcNow;
         try
         {
+            await BrokerRegistration.RegisterAsync(applicationVersion);
             object snapshot = Capture(uidoc, applicationVersion);
             await LiveWorkspaceClient.PublishWorkspaceAsync("revit", snapshot);
         }
