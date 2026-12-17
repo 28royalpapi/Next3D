@@ -98,6 +98,55 @@ internal static class RevitNativeOperatorExecutor
                         createdIds.Add(wall.UniqueId);
                         break;
                     }
+                    case "revit.create_floor":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
+                        FloorType floorType = doc.GetElement(args.GetProperty("floor_type_unique_id").GetString()!) as FloorType
+                            ?? throw new InvalidOperationException("The selected Revit FloorType no longer exists.");
+                        JsonElement boundary = args.GetProperty("boundary_mm");
+                        if (boundary.ValueKind != JsonValueKind.Array || boundary.GetArrayLength() is < 3 or > 200)
+                            throw new InvalidOperationException("A Revit floor boundary must contain between three and 200 millimetre vertices.");
+                        var points = new List<XYZ>();
+                        var planar = new List<(double X, double Y)>();
+                        foreach (JsonElement point in boundary.EnumerateArray())
+                        {
+                            if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                                throw new InvalidOperationException("Every Revit floor boundary vertex must be [x,y] millimetres.");
+                            double xMm = point[0].GetDouble();
+                            double yMm = point[1].GetDouble();
+                            if (double.IsNaN(xMm) || double.IsInfinity(xMm) ||
+                                double.IsNaN(yMm) || double.IsInfinity(yMm) ||
+                                Math.Abs(xMm) > 100_000_000 || Math.Abs(yMm) > 100_000_000)
+                                throw new InvalidOperationException("Revit floor boundary contains an invalid coordinate.");
+                            planar.Add((xMm, yMm));
+                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation));
+                        }
+                        for (int i = 0; i < points.Count; i++)
+                        {
+                            if (points[i].DistanceTo(points[(i + 1) % points.Count]) < ToInternal(10))
+                                throw new InvalidOperationException("Revit floor boundary contains a zero-length or sub-10 mm edge.");
+                        }
+                        double twiceArea = 0;
+                        for (int i = 0; i < planar.Count; i++)
+                        {
+                            var current = planar[i];
+                            var next = planar[(i + 1) % planar.Count];
+                            twiceArea += current.X * next.Y - next.X * current.Y;
+                        }
+                        if (Math.Abs(twiceArea) < 20_000_000)
+                            throw new InvalidOperationException("Revit floor boundary area must exceed 0.01 square metres.");
+                        var loop = new CurveLoop();
+                        for (int i = 0; i < points.Count; i++)
+                            loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
+                        Floor floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);
+                        doc.Regenerate();
+                        double area = floor.get_Parameter(BuiltInParameter.HOST_AREA_COMPUTED)?.AsDouble() ?? 0;
+                        if (area <= 0)
+                            throw new InvalidOperationException("Revit created a floor without a positive computed area.");
+                        createdIds.Add(floor.UniqueId);
+                        break;
+                    }
                     case "revit.create_level":
                     {
                         string name = args.GetProperty("name").GetString() ?? "";
