@@ -390,6 +390,16 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn('"FreeCAD.slotDeletedDocument"', source)
         self.assertIn('Path(local) / "NextAI" / "operator-traces" / "lifecycle" / "closed"', source)
 
+    def test_bimcraft_desktop_service_emits_close_marker_before_any_model_inspection(self):
+        service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
+        marker_branch = service.index("if (HasExplicitNullActiveDocument(desktopMap))")
+        model_inspection = service.index('JsonElement inspected = CallTool("inspect_model", new { });')
+        self.assertLess(marker_branch, model_inspection)
+        self.assertIn('RecordNativeDocumentClosed(\n                        "bimcraft"', service)
+        self.assertIn("_lastObservedDocumentId", service)
+        self.assertIn("_lastObservedDocumentPath", service)
+        self.assertIn("private static bool HasExplicitNullActiveDocument", service)
+
     def test_bimcraft_emits_close_marker_only_from_explicit_live_null_document(self):
         source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
         self.assertIn("explicit_null_document = False", source)
