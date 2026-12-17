@@ -134,6 +134,51 @@ internal static class NativeOperatorExecutor
                         Append(modelSpace, transaction, solid, createdHandles);
                         break;
                     }
+                    case "autocad.create_sphere":
+                    {
+                        Point3d center = Point(args.GetProperty("center"));
+                        double radius = args.GetProperty("radius").GetDouble();
+                        if (double.IsNaN(radius) || double.IsInfinity(radius) || radius < 0.001 || radius > 1_000_000)
+                            throw new InvalidOperationException("A sphere radius must be finite and between 0.001 and 1,000,000 drawing units.");
+                        var solid = new Solid3d();
+                        solid.CreateSphere(radius);
+                        solid.TransformBy(Matrix3d.Displacement(new Vector3d(center.X, center.Y, center.Z)));
+                        solid.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        Append(modelSpace, transaction, solid, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_torus":
+                    {
+                        Point3d center = Point(args.GetProperty("center"));
+                        double majorRadius = args.GetProperty("major_radius").GetDouble();
+                        double minorRadius = args.GetProperty("minor_radius").GetDouble();
+                        if (new[] { majorRadius, minorRadius }.Any(value =>
+                            double.IsNaN(value) || double.IsInfinity(value) || value < 0.001 || value > 1_000_000) ||
+                            minorRadius >= majorRadius)
+                            throw new InvalidOperationException("A torus requires finite positive radii with minor_radius smaller than major_radius.");
+                        var solid = new Solid3d();
+                        solid.CreateTorus(majorRadius, minorRadius);
+                        solid.TransformBy(Matrix3d.Displacement(new Vector3d(center.X, center.Y, center.Z)));
+                        solid.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        Append(modelSpace, transaction, solid, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_wedge":
+                    {
+                        Point3d origin = Point(args.GetProperty("origin"));
+                        double lengthX = args.GetProperty("length_x").GetDouble();
+                        double lengthY = args.GetProperty("length_y").GetDouble();
+                        double height = args.GetProperty("height").GetDouble();
+                        if (new[] { lengthX, lengthY, height }.Any(value =>
+                            double.IsNaN(value) || double.IsInfinity(value) || value < 0.001 || value > 1_000_000))
+                            throw new InvalidOperationException("A wedge requires finite positive dimensions within 1,000,000 drawing units.");
+                        var solid = new Solid3d();
+                        solid.CreateWedge(lengthX, lengthY, height);
+                        solid.TransformBy(Matrix3d.Displacement(new Vector3d(origin.X, origin.Y, origin.Z)));
+                        solid.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        Append(modelSpace, transaction, solid, createdHandles);
+                        break;
+                    }
                     case "autocad.create_text":
                     {
                         var text = new DBText
