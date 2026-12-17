@@ -1,0 +1,1664 @@
+{
+  "schema_version": "1.0.0",
+  "title": "NextAI four-application command and capability inventory",
+  "captured_date": "2026-12-17",
+  "repository": "28royalpapi/Next3D",
+  "branch": "nextai-final-operator-training",
+  "purpose": "This is the checked-in NextAI capability surface plus native command discovery methods; it is not a claim that the applications contain only these commands.",
+  "support_stages": [
+    "discovered_in_running_application",
+    "parameters_and_context_understood",
+    "typed_nextai_adapter_implemented",
+    "version_specific_sdk_compile_passed",
+    "native_operation_executed",
+    "save_close_reopen_verified",
+    "engineering_review_passed"
+  ],
+  "applications": [
+    {
+      "id": "autocad",
+      "display_name": "AutoCAD",
+      "priority": "highest",
+      "current_nextai_capability_count": 20,
+      "current_nextai_capabilities": [
+        "autocad.inspect_drawing",
+        "autocad.create_dimensioned_floor_plan",
+        "autocad.create_3d_wall_shell",
+        "autocad.create_arc",
+        "autocad.create_aligned_dimension",
+        "autocad.create_line",
+        "autocad.create_polyline",
+        "autocad.create_circle",
+        "autocad.create_box_solid",
+        "autocad.create_sphere",
+        "autocad.create_torus",
+        "autocad.create_wedge",
+        "autocad.create_text",
+        "autocad.move_entity",
+        "autocad.copy_entity",
+        "autocad.rotate_entity",
+        "autocad.insert_block_reference",
+        "autocad.erase_entity",
+        "autocad.set_entity_layer",
+        "autocad.set_standard_view"
+      ],
+      "native_command_discovery": {
+        "live_source": "installed acad.pgp",
+        "implementation": "adapters/autocad/NextAI.AutoCAD/AutoCADWorkspaceObserver.cs",
+        "output_field": "workspace.native_catalogue.command_aliases",
+        "official_reference": "https://help.autodesk.com/view/ACD/2026/ENU/?page=commands&q=*",
+        "complete_builtin_command_list": false,
+        "additional_surfaces": [
+          "built-in commands and command-line variants",
+          "Express Tools",
+          "ObjectARX and managed .NET CommandMethod commands",
+          "AutoLISP-defined commands",
+          "vertical-product commands",
+          "CUIX customisations, aliases and macros"
+        ],
+        "scope_note": "PGP aliases are abbreviations, not the full command list. Merge live aliases with the exact-release Autodesk command reference and loaded add-in registrations."
+      },
+      "workflow_domains": [
+        "2D drafting",
+        "geometric constraints",
+        "layers/blocks/xrefs",
+        "dimensions/annotations/tables",
+        "hatching and area/perimeter",
+        "3D solids/surfaces/meshes/Boolean operations",
+        "views/layouts/plotting/publishing",
+        "data extraction and drawing audit"
+      ],
+      "model_rule": "Map design intent to native DWG entities and drafting operations. Doors may require openings, leaf lines, swing arcs, labels and dimensions; AutoCAD does not automatically provide Revit-style hosted Door family instances."
+    },
+    {
+      "id": "revit",
+      "display_name": "Autodesk Revit",
+      "priority": "highest",
+      "current_nextai_capability_count": 17,
+      "current_nextai_capabilities": [
+        "revit.inspect_project",
+        "revit.create_wall",
+        "revit.create_floor",
+        "revit.create_ceiling",
+        "revit.create_roof",
+        "revit.create_stair",
+        "revit.create_room",
+        "revit.create_beam",
+        "revit.create_column",
+        "revit.create_level",
+        "revit.create_grid",
+        "revit.move_element",
+        "revit.copy_element",
+        "revit.delete_element",
+        "revit.set_parameter",
+        "revit.place_door",
+        "revit.place_window"
+      ],
+      "native_command_discovery": {
+        "source": "Autodesk.Revit.UI.PostableCommand",
+        "implementation": "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs",
+        "output_field": "workspace.native_command_catalogue.commands",
+        "reports": "all PostableCommand enum members and can_post_in_current_context",
+        "official_reference": "https://help.autodesk.com/cloudhelp/2027/ENU/Revit-API-MainReference/files/html/f6ccdc1b-6ac3-9c49-d0bb-8a7d1877eab0.htm",
+        "scope_note": "These are API-postable built-in commands, not every contextual ribbon action or third-party add-in command. can_post is an availability check, not permission to execute."
+      },
+      "workflow_domains": [
+        "architecture: walls/doors/windows/rooms/stairs/roofs/floors/ceilings/levels/grids",
+        "structure: columns/beams/foundations/trusses/reinforcement",
+        "MEP: ducts/pipes/conduits/cable trays/equipment/fittings/circuits",
+        "views: plans/RCPs/sections/elevations/3D",
+        "documentation: dimensions/tags/schedules/sheets/title blocks/printing",
+        "coordination: links/worksets/phases/design options/families/parameters"
+      ],
+      "model_rule": "Use semantic BIM elements and native constraints. A Revit Door is a hosted family instance; a stair uses Revit's stair API; floors and roofs use typed profiles and levels."
+    },
+    {
+      "id": "bimcraft",
+      "display_name": "BIMCraft",
+      "priority": "high",
+      "current_catalogue_count": 215,
+      "current_catalogue_commands": [
+        {
+          "id": "adaptive_capture",
+          "label": "Capture Adaptive Context",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "adaptive_evaluate",
+          "label": "Evaluate Adaptive Placement",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "adaptive_move",
+          "label": "Move Adaptive Point",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "adaptive_place",
+          "label": "Place Adaptive Instances",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "add_point",
+          "label": "Add Point",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "add_split_line",
+          "label": "Add Split Line",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "align",
+          "label": "Align",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "autosave",
+          "label": "Autosave",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "bath_volumes",
+          "label": "Check Bathroom Volumes",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "beam",
+          "label": "Beam",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "cable_tray",
+          "label": "Cable Tray",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "cabling",
+          "label": "Cabling",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "cad_layers",
+          "label": "CAD Layers",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "cad_query",
+          "label": "Query",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "camera",
+          "label": "Camera",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "ceiling",
+          "label": "Ceiling",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "circuit",
+          "label": "Circuit",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "column",
+          "label": "Column",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "compare_crosscheck",
+          "label": "Compare Cross-Check",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "component",
+          "label": "Component",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "conduit",
+          "label": "Conduit",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "conduit_fill",
+          "label": "Conduit Fill",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "convert_coordinates",
+          "label": "Convert Coordinates",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "convert_spline",
+          "label": "Convert Spline",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "coordinates",
+          "label": "Coordinates",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "copy",
+          "label": "Copy",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "corner",
+          "label": "Trim/Extend to Corner",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "create_group",
+          "label": "Create Group",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "crop",
+          "label": "Crop View",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "delete",
+          "label": "Delete",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "delete_type",
+          "label": "Delete Type",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "demand",
+          "label": "Demand and Service Category",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "demand_factors",
+          "label": "Demand Factors",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "detail",
+          "label": "Detail Level",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "detail_group",
+          "label": "Place Detail Group",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "detail_line",
+          "label": "Detail Line",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dictionary",
+          "label": "Parameter Dictionary",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "dictionary_mount",
+          "label": "Load Parameter Dictionary",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension",
+          "label": "Aligned Dimension",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_3d",
+          "label": "Aligned Dimension in 3D",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_constraint",
+          "label": "Dimension Constraints",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_segment",
+          "label": "Delete Dimension Segment",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_text",
+          "label": "Dimension Text",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_type",
+          "label": "Dimension Types",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dimension_value",
+          "label": "Dimension Value",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "distribution_system",
+          "label": "Distribution Systems",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "door",
+          "label": "Door",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dormer",
+          "label": "Dormer",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "down_conductor",
+          "label": "Down Conductor",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "dps_check",
+          "label": "Check Surge Protection",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "dr_check",
+          "label": "Check Residual-Current Protection",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "drain_size",
+          "label": "Size a Sanitary Drain",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "duct",
+          "label": "Duct",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "duplicate_view",
+          "label": "Duplicate View",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "edit_boundary",
+          "label": "Edit Boundary",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "edit_shape",
+          "label": "Modify Sub Elements",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "edit_work_plane",
+          "label": "Edit Work Plane",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "elements",
+          "label": "Elements",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "elevation",
+          "label": "Elevation",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "explode",
+          "label": "Explode Polyline",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "export",
+          "label": "Export",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "export_crosscheck",
+          "label": "Export Cross-Check",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "export_fill_patterns",
+          "label": "Export Fill Patterns",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "export_formats",
+          "label": "Export Formats",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "falls",
+          "label": "Falls",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "family",
+          "label": "Load Family",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "family_parameter_add",
+          "label": "Add Family Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "family_parameter_transfer",
+          "label": "Transfer Family Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "favorite",
+          "label": "Favorites",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "fill_pattern",
+          "label": "Fill Patterns",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "filled_region",
+          "label": "Filled Region",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "filled_region_type",
+          "label": "Filled Region Types",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "fillet",
+          "label": "Fillet Arc",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "filter",
+          "label": "View Filter",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "filter_selection",
+          "label": "Filter",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "flip",
+          "label": "Flip",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "floor",
+          "label": "Floor",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "floor_by_face",
+          "label": "Floor by Face",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "footing",
+          "label": "Isolated Footing",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "georeference",
+          "label": "Project Location",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "graphic_display_options",
+          "label": "Graphic Display Options",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "graphics",
+          "label": "Visibility/Graphics",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "grid",
+          "label": "Grid",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "ground_conductor",
+          "label": "Earthing Conductor",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "group_type",
+          "label": "Detail Groups",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "highrise",
+          "label": "Synthetic Highrise",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "hydrant_size",
+          "label": "Size Hydrants",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "ids_of",
+          "label": "IDs of Selection",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "import_cad",
+          "label": "Import CAD",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "import_fill_patterns",
+          "label": "Import Fill Patterns",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "import_mesh",
+          "label": "Import Mesh",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "insert",
+          "label": "Insert from File",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "inspect",
+          "label": "Inspect",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "join_polyline",
+          "label": "Join into Polyline",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "language",
+          "label": "Project Language",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "level",
+          "label": "Level",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "library",
+          "label": "Library",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "line_pattern",
+          "label": "Line Patterns",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "line_style",
+          "label": "Line Styles",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "line_weights",
+          "label": "Line Weights",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "linework",
+          "label": "Linework",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "link",
+          "label": "Link Model",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "load_points",
+          "label": "Residential Load Points",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "location",
+          "label": "Location",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "make_fill_pattern",
+          "label": "Make Fill Pattern",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "mass",
+          "label": "Mass",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "mass_floors",
+          "label": "Mass Floors",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "match_properties",
+          "label": "Match Properties",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "material",
+          "label": "Materials",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "mirror",
+          "label": "Mirror",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "modify",
+          "label": "Modify",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "move",
+          "label": "Move",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "network",
+          "label": "Pipe Network",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "new",
+          "label": "New",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "object_styles",
+          "label": "Object Styles",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "offset",
+          "label": "Offset",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "open",
+          "label": "Open",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "option",
+          "label": "Design Options",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "paint",
+          "label": "Paint",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "panel",
+          "label": "Panel",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "panel_schedule",
+          "label": "Panel Schedule",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "parameter",
+          "label": "Project Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "parameter_batch",
+          "label": "Parameter Batch",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "parameter_export",
+          "label": "Export Parameters",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "parameter_import",
+          "label": "Import Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "parameter_list",
+          "label": "Parameter List",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "parameter_merge",
+          "label": "Merge Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "parameter_purge",
+          "label": "Purge Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "perspective",
+          "label": "Perspective",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "phase",
+          "label": "Phasing",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "phase_filter",
+          "label": "Phase Filter",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "pin",
+          "label": "Pin",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "pipe",
+          "label": "Pipe",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "place",
+          "label": "Place View",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "point_cloud",
+          "label": "Point Cloud",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "print_set",
+          "label": "View/Sheet Set",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "project_info",
+          "label": "Project Information",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "property_line",
+          "label": "Property Line",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "publish",
+          "label": "Publish",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "publish_set",
+          "label": "Publisher",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "purge",
+          "label": "Purge Unused",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "railing",
+          "label": "Railing",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "ramp",
+          "label": "Ramp",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "rebar",
+          "label": "Rebar",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "recover",
+          "label": "Recover Autosave",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "redo",
+          "label": "Redo",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "reference_plane",
+          "label": "Reference Plane",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "reinforce",
+          "label": "Reinforce",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "reinforcement_preset",
+          "label": "Reinforcement Presets",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "reload",
+          "label": "Reload Links",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "reload_cad",
+          "label": "Reload CAD",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "rename_type",
+          "label": "Rename Type",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "render",
+          "label": "Render",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "repeating_detail",
+          "label": "Repeating Detail",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "reservoir_size",
+          "label": "Size Water Reservation",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "reset_shape",
+          "label": "Reset Shape",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "roof",
+          "label": "Roof",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "roof_by_face",
+          "label": "Roof by Face",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "room",
+          "label": "Room",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "room_area",
+          "label": "Area and Volume Computations",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "room_finish",
+          "label": "Room Finish",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "room_separator",
+          "label": "Room Separator",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "rotate",
+          "label": "Rotate",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "rotate_project_north",
+          "label": "Rotate Project North",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "save",
+          "label": "Save",
+          "registration_kind": "other_files",
+          "undoable": false
+        },
+        {
+          "id": "scale",
+          "label": "View Scale",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "schedule",
+          "label": "Schedule",
+          "registration_kind": "edit_files",
+          "undoable": true
+        },
+        {
+          "id": "section",
+          "label": "Section",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "section_box",
+          "label": "Section Box",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "select_by_id",
+          "label": "Select by ID",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "shaft",
+          "label": "Shaft Opening",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "shared_parameters",
+          "label": "Shared Parameters",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "sheet",
+          "label": "Sheet",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "show_mass",
+          "label": "Show Mass",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "sketch",
+          "label": "Sketch",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "specify_coordinates",
+          "label": "Specify Coordinates at a Point",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "split",
+          "label": "Split",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "spot",
+          "label": "Spot Elevation",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "spot_coordinate",
+          "label": "Spot Coordinate",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "spot_coordinate_type",
+          "label": "Spot Coordinate Types",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "spot_slope",
+          "label": "Spot Slope",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "stair",
+          "label": "Stair",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "standard",
+          "label": "Technical Standards",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "storm_size",
+          "label": "Size a Storm Drain",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "strip_footing",
+          "label": "Wall Footing",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "structural_column",
+          "label": "Structural Column",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "symbol_set",
+          "label": "Load Symbol Set",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "tag",
+          "label": "Tag by Category",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "template",
+          "label": "View Template",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "text",
+          "label": "Text",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "text_type",
+          "label": "Text Types",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "timber_framing",
+          "label": "Timber Wall Framing",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "title_block",
+          "label": "Title Blocks",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "title_values",
+          "label": "Title Block Values",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "tower",
+          "label": "Reference Tower",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "trim_extend",
+          "label": "Trim/Extend Single Element",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "type",
+          "label": "Edit Type",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "type_parameter",
+          "label": "Type Parameter Values",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "undo",
+          "label": "Undo",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "ungroup",
+          "label": "Ungroup",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "units",
+          "label": "Project Units",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "unpin",
+          "label": "Unpin",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "update_by_face",
+          "label": "Update to Face",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "vent_size",
+          "label": "Size a Sanitary Vent",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "vertex",
+          "label": "Add/Delete Vertex",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "visual_style",
+          "label": "Visual Style",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "voltage",
+          "label": "Voltage Definitions",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "wall",
+          "label": "Wall",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "wall_by_face",
+          "label": "Wall by Face",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "wall_length",
+          "label": "Wall Length",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "water_size",
+          "label": "Size Cold Water Pipes",
+          "registration_kind": "other",
+          "undoable": false
+        },
+        {
+          "id": "window",
+          "label": "Window",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "wire",
+          "label": "Wire",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "wire_type",
+          "label": "Wire Types",
+          "registration_kind": "edit",
+          "undoable": true
+        },
+        {
+          "id": "work_plane",
+          "label": "Work Plane",
+          "registration_kind": "edit",
+          "undoable": true
+        }
+      ],
+      "current_catalogue_source": "docs/next-ai/catalogs/BIMCRAFT_NATIVE_COMMANDS.v1.json",
+      "upstream_commit": "a0c57b738e308d433ab4b8c0c93d7fff9e53bc1b",
+      "live_discovery": {
+        "source": "loopback MCP list_commands",
+        "implementation": "adapters/bimcraft/mcp_client.py",
+        "authority": "the running application's live command catalogue",
+        "snapshot_is_live": false
+      },
+      "workflow_domains": [
+        "architectural walls/floors/ceilings/doors/windows/roofs/stairs/rooms",
+        "levels/grids/beams/columns/foundations/reinforcement",
+        "electrical conduits/circuits/cable trays/wiring/distribution",
+        "mechanical ducts/pipes/fittings/equipment",
+        "dimensions/sheets/sections/elevations/schedules/tags",
+        "families/types/parameters/import/export"
+      ],
+      "model_rule": "Resolve and validate live command IDs and parameter definitions before planning. The cached 215-command snapshot is a reference; the open application session is authoritative."
+    },
+    {
+      "id": "freecad",
+      "display_name": "FreeCAD / NextCAD",
+      "priority": "high",
+      "current_nextai_tool_count": 39,
+      "current_nextai_tools": [
+        "place_arch_openings",
+        "create_model_schedule",
+        "queue_architectural_floor_plan",
+        "queue_multistorey_building",
+        "queue_multistorey_mep_sheets",
+        "boolean_operation",
+        "transform_object",
+        "duplicate_object",
+        "fillet_edges",
+        "chamfer_edges",
+        "linear_pattern",
+        "polar_pattern",
+        "inspect_document",
+        "discover_capabilities",
+        "create_draft_line",
+        "create_draft_line_by_length",
+        "create_draft_rectangle",
+        "create_arch_wall",
+        "create_part_box",
+        "create_part_cylinder",
+        "create_part_sphere",
+        "create_part_cone",
+        "create_draft_wire",
+        "create_draft_dimension",
+        "create_draft_circle",
+        "create_draft_text",
+        "create_arch_structure",
+        "activate_workbench",
+        "run_native_command",
+        "create_partdesign_body",
+        "create_partdesign_sketch",
+        "create_parametric_variables",
+        "bind_parametric_expression",
+        "add_sketch_line",
+        "add_sketch_circle",
+        "add_sketch_polygon",
+        "create_partdesign_pad",
+        "create_partdesign_pocket",
+        "edit_native_property"
+      ],
+      "source_workbench_module_count": 32,
+      "source_workbench_modules": [
+        {
+          "module": "AddonManager",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "pinned_nested_git_submodule"
+        },
+        {
+          "module": "Assembly",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "BIM",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "CAM",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Draft",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Fem",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Help",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Import",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Inspection",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "JtReader",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Material",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Measure",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Mesh",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "MeshPart",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "NextAI",
+          "runtime_status": "adapter_installed_runtime_pending",
+          "source_kind": "next3d_first_party_adapter"
+        },
+        {
+          "module": "OpenSCAD",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Part",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "PartDesign",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Plot",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Points",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "ReverseEngineering",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Robot",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Show",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Sketcher",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Spreadsheet",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Start",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Surface",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "TechDraw",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "TemplatePyMod",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Test",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Tux",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        },
+        {
+          "module": "Web",
+          "runtime_status": "not_yet_verified",
+          "source_kind": "upstream_source"
+        }
+      ],
+      "runtime_discovery": {
+        "source": "Gui.listCommands() and Gui.listWorkbenches()",
+        "implementation": "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py",
+        "pagination": "offset/limit, 1-500 per page; follow next_offset until null",
+        "warning": "A source-indexed workbench may not load in a particular installed session; expose only live commands."
+      },
+      "workflow_domains": [
+        "Draft: lines/wires/polylines/circles/arcs/dimensions/text",
+        "BIM/Arch: walls/doors/windows/structures/floors/roofs/stairs/spaces",
+        "Part/PartDesign: bodies/sketches/pads/pockets/primitives/Boolean operations",
+        "Sketcher: geometric constraints",
+        "TechDraw: views/sections/dimensions/sheets",
+        "FEM/CAM/Mesh/Assembly/Spreadsheet and optional workbenches"
+      ],
+      "model_rule": "Use parametric and semantic FreeCAD objects when available. A Draft wire, Arch Wall and Part solid are not interchangeable."
+    }
+  ],
+  "current_snapshot_summary": {
+    "autocad_nextai_capabilities": 20,
+    "revit_nextai_capabilities": 17,
+    "bimcraft_cached_command_ids": 215,
+    "freecad_nextai_typed_tools": 39,
+    "freecad_indexed_source_modules": 32
+  },
+  "limitation": "Discovered commands are not automatically supported mutations. Every operation must pass parameter validation, SDK compilation, desktop execution, save/reopen and engineering review before being treated as accepted."
+}
