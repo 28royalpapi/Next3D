@@ -23,6 +23,11 @@ on:
       - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
       - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
       - "tests/next-ai/test_nextai_adapter.py"
+      - "tests/next-ai/test_reference_corpus_manifest.py"
+      - "training/nextai/reference-corpus/CURATED_CAD_BIM_DRAWINGS.v1.json"
+      - "docs/next-ai/catalogs/FOUR_APPLICATION_COMMAND_INVENTORY.v1.json"
+      - "docs/next-ai/COMMAND_INVENTORY_AND_DRAWING_CORPUS.md"
+      - "scripts/download_nextai_reference_samples.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "tests/next-ai/test_live_workspace.py"
       - "tests/next-ai/test_native_operator_action_coverage.py"
@@ -56,7 +61,10 @@ jobs:
             adapters/freecad/NextAIWorkbench/workspace_observer.py \
             adapters/freecad/NextAIWorkbench/adapter.py \
             adapters/freecad/NextAIWorkbench/nextai_panel.py \
-            adapters/bimcraft/mcp_client.py
+            adapters/bimcraft/mcp_client.py \
+            adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py \
+            adapters/nextcad-ai/NextAI/next_ai/tool_registry.py \
+            scripts/download_nextai_reference_samples.py
       - name: Test live workspace snapshots, diffs, host identity and native manual-edit tools
         run: |
           python -m unittest discover -s tests/next-ai -p test_live_workspace.py -v
@@ -64,4 +72,5 @@ jobs:
           python -m unittest discover -s tests/next-ai -p test_bimcraft_live_workspace.py -v
           python -m unittest discover -s tests/next-ai -p test_freecad_workspace_observer_retry.py -v
           python -m unittest discover -s tests/next-ai -p test_nextai_adapter.py -v
+          python -m unittest discover -s tests/next-ai -p test_reference_corpus_manifest.py -v
           python -m unittest discover -s tests/universal-host -p test_dotnet_host_workspace_contract.py -v
