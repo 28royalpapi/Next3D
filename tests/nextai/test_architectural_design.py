@@ -103,6 +103,20 @@ class ArchitecturalContractTests(unittest.TestCase):
         with self.assertRaisesRegex(FloorPlanError, "roof.type"):
             validate_floor_plan(invalid)
 
+    def test_plot_and_positioned_floor_plate_are_validated_and_preserved(self):
+        spec = plan([room("living", "Living Room", 0, 0, 8000, 6000)])
+        spec["plot"] = {"width_mm": 10000, "depth_mm": 8000}
+        spec["floor_plate"] = {
+            "x_mm": 1000, "y_mm": 1000, "width_mm": 8000, "depth_mm": 6000
+        }
+        valid = validate_floor_plan(spec)
+        self.assertEqual(valid["plot"], spec["plot"])
+        self.assertEqual(valid["floor_plate"], spec["floor_plate"])
+
+        spec["floor_plate"]["x_mm"] = 2500
+        with self.assertRaisesRegex(FloorPlanError, "outside the measured plot"):
+            validate_floor_plan(spec)
+
     def test_room_target_area_is_enforced(self):
         spec = plan([
             {

@@ -33,7 +33,9 @@ def bungalow_fixture():
             {"id": "living", "name": "Living Room"},
             {"id": "kitchen", "name": "Kitchen"},
         ],
+        "plot_dimensions_mm": {"width_mm": 10000, "depth_mm": 8000},
         "site_dimensions_mm": {"width_mm": 8000, "depth_mm": 6000},
+        "building_floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 8000, "depth_mm": 6000},
         "floor_layout_mode": "grid",
         "grid_definition": grid,
         "grid_room_allocations": [
@@ -54,6 +56,8 @@ def bungalow_fixture():
     floor = {
         "schema_version": "1.0.0",
         "units": "mm",
+        "plot": {"width_mm": 10000, "depth_mm": 8000},
+        "floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 8000, "depth_mm": 6000},
         "envelope": {"width_mm": 8000, "depth_mm": 6000},
         "wall_height_mm": 3000,
         "wall_thickness_mm": 200,
@@ -188,6 +192,13 @@ class ArchitecturalPlanGateTests(unittest.TestCase):
         brief, proposed = bungalow_fixture()
         result = validate_architectural_plan_against_brief(brief, proposed)
         self.assertTrue(result["valid"], result["reason"])
+
+    def test_bungalow_plan_cannot_move_its_confirmed_plot_setback(self):
+        brief, proposed = bungalow_fixture()
+        proposed[0]["args"]["floor_plan"]["floor_plate"]["x_mm"] = 0
+        result = validate_architectural_plan_against_brief(brief, proposed)
+        self.assertFalse(result["valid"])
+        self.assertIn("setbacks", result["reason"])
 
     def test_bungalow_plan_cannot_change_confirmed_window_type(self):
         brief, proposed = bungalow_fixture()
