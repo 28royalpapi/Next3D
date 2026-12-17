@@ -100,7 +100,7 @@ class FinalOperatorMergeTests(unittest.TestCase):
                         "tool_schema_sha256": "2" * 64,
                         "arguments_sha256": "3" * 64,
                         "tool_result_sha256": "4" * 64,
-                        "schema_source": "live_host",
+                        "schema_source": "installed_native_adapter" if host in {"autocad", "revit"} else "live_host",
                         "schema_validation_pass": True,
                         "tool_name": host + ".native_operation",
                     })
