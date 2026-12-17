@@ -427,7 +427,6 @@ public static class FloorPlanBuilder
         if (staircases.ValueKind != JsonValueKind.Array || staircases.GetArrayLength() != specs.Count - 1)
             throw new InvalidOperationException("A multi-storey drawing set requires one stair specification between every adjacent pair of levels.");
         var receipts = new List<Dictionary<string, object>>();
-        var allCreated = new List<ObjectId>();
         Database db = document.Database;
         using (document.LockDocument())
         using (Transaction tr = db.TransactionManager.StartTransaction())
@@ -464,7 +463,7 @@ public static class FloorPlanBuilder
                     if (sourceLevel.ValueKind != JsonValueKind.Object)
                         throw new InvalidOperationException("The AutoCAD staircase references an unknown source level.");
                     double floorToFloorMm = sourceLevel.GetProperty("floor_to_floor_height_mm").GetDouble();
-                    if (!double.IsFinite(floorToFloorMm) || floorToFloorMm < 2000 || floorToFloorMm > 20000 ||
+                    if (double.IsNaN(floorToFloorMm) || double.IsInfinity(floorToFloorMm) || floorToFloorMm < 2000 || floorToFloorMm > 20000 ||
                         clearWidth < 800 || clearWidth > 3000 ||
                         treadDepth < 230 || treadDepth > 400 ||
                         landingDepth < 800 || landingDepth > 5000)
@@ -559,7 +558,6 @@ public static class FloorPlanBuilder
                         };
                         Append(modelSpace, tr, label, createdForStair);
                     }
-                    allCreated.AddRange(createdForStair);
                     receipts.Add(new Dictionary<string, object>
                     {
                         ["source_level_id"] = sourceId,
