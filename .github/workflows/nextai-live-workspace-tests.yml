@@ -71,12 +71,12 @@ jobs:
             adapters/bimcraft/mcp_client.py \
             adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py \
             adapters/nextcad-ai/NextAI/next_ai/tool_registry.py \
-            scripts/download_nextai_reference_samples.py \\
-            training/nextai/prepare_native_sft.py \\
-            training/nextai/prepare_public_corpora.py \\
-            training/nextai/prepare_large_scale_corpus.py \\
-            training/nextai/schema_validation.py \\
-            tests/next-ai/test_prepare_native_sft.py \\
+            scripts/download_nextai_reference_samples.py \
+            training/nextai/prepare_native_sft.py \
+            training/nextai/prepare_public_corpora.py \
+            training/nextai/prepare_large_scale_corpus.py \
+            training/nextai/schema_validation.py \
+            tests/next-ai/test_prepare_native_sft.py \
             tests/next-ai/test_public_corpus_preparation.py
       - name: Test four-host native operator and training contracts
         run: |

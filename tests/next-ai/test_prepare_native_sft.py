@@ -175,7 +175,7 @@ class PrepareNativeSftTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "records.jsonl"
-            source.write_text(json.dumps(item) + "\\n", encoding="utf-8")
+            source.write_text(json.dumps(item) + "\n", encoding="utf-8")
             out = root / "out"
             summary = module.prepare(source, out)
             self.assertEqual(summary["train"], 1, summary)
@@ -196,7 +196,7 @@ class PrepareNativeSftTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "records.jsonl"
-            source.write_text(json.dumps(item) + "\\n", encoding="utf-8")
+            source.write_text(json.dumps(item) + "\n", encoding="utf-8")
             out = root / "out"
             summary = module.prepare(source, out)
             self.assertEqual(summary["train"], 1, summary)

@@ -336,7 +336,7 @@ class PublicCorpusPreparationTests(unittest.TestCase):
                         "operation_trace_sha256": "c" * 64,
                     },
                 }
-                path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+                path.write_text(json.dumps(row) + "\n", encoding="utf-8")
                 accepted = module.read_native(str(path), domain, application, "train")
                 self.assertEqual(len(accepted), 1)
                 self.assertEqual(accepted[0]["domain"], domain)
