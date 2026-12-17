@@ -96,7 +96,8 @@ def valid_native_object(doc, name, require_solid=True):
 
 
 try:
-    from floorplan_builder import build_multistorey_building
+    from floorplan_builder import build_multistorey_building, _create_native_roof
+    import Part
     from host_handoff import (
         publish_approved_multistorey_building,
         claim_next_floor_plan,
@@ -228,6 +229,43 @@ try:
     require(doc is not None, "Multi-storey builder returned without an active document.")
     doc.recompute()
     expected_names = set()
+
+    # Verify every supported native roof form in this same real FreeCAD document.
+    # These are isolated geometry fixtures outside the mansion's plot, not extra
+    # elements added to the user's building.
+    roof_variants = []
+    roof_types = ["flat", "gable", "shed", "mansard"]
+    for index, roof_type in enumerate(roof_types):
+        variant_level = {
+            "level_id": "roof-fixture-" + roof_type,
+            "level_name": "Roof Geometry Fixture — " + roof_type.title(),
+            "finished_floor_elevation_mm": 0.0,
+            "clear_ceiling_height_mm": 3000.0,
+            "floor_plate": {
+                "x_mm": 25000.0 + index * 15000.0,
+                "y_mm": 0.0,
+                "width_mm": 6000.0,
+                "depth_mm": 5000.0,
+            },
+        }
+        variant = _create_native_roof(
+            App, Part, doc,
+            {
+                "type": roof_type,
+                "pitch_degrees": 0 if roof_type == "flat" else 25,
+                "thickness_mm": 150,
+                "overhang_mm": 250,
+                "ridge_direction": "x",
+            },
+            variant_level,
+        )
+        expected_names.add(variant.Name)
+        roof_variants.append({
+            "name": variant.Name,
+            "roof_type": roof_type,
+            "geometry": valid_native_object(doc, variant.Name),
+        })
+    report["roof_variants"] = roof_variants
     for level in result["levels"]:
         level_report = {
             "level_id": level["level_id"],
@@ -285,6 +323,9 @@ try:
     report["checks"]["hosted_doors_and_windows_per_level"] = "PASS"
     report["checks"]["upper_slab_double_height_and_stair_openings"] = "PASS"
     report["checks"]["native_dog_leg_stair_flights_and_landing"] = "PASS"
+    require(len(report.get("roof_variants", [])) == 4,
+            "Flat, gable, shed and mansard roof geometry fixtures were not all validated.")
+    report["checks"]["all_five_native_roof_forms"] = "PASS"
     report["checks"]["all_native_solids_valid"] = "PASS"
     report["document_object_count_before_close"] = len(doc.Objects)
 
@@ -325,7 +366,13 @@ try:
         valid_native_object(reopened, name)
         require(getattr(reopened.getObject(name), "NextAIRoofType", "") == "hip",
                 "Roof type was not preserved after save/reopen.")
+    for variant in report.get("roof_variants", []):
+        name = variant["name"]
+        valid_native_object(reopened, name)
+        require(getattr(reopened.getObject(name), "NextAIRoofType", "") == variant["roof_type"],
+                "Native roof type was not preserved after save/reopen: " + variant["roof_type"])
     report["checks"]["save_close_reopen_roof"] = "PASS"
+    report["checks"]["save_close_reopen_all_roof_forms"] = "PASS"
     report["checks"]["save_close_reopen_inventory"] = "PASS"
     report["checks"]["save_close_reopen_geometry"] = "PASS"
     complete_floor_plan(envelope, processing_path, {
