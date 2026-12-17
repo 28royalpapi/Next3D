@@ -124,3 +124,6 @@ A count-only manifest, a hash string with no corresponding file, or a synthetic/
 ## Priority weighting in actual training
 
 The 40/40/10/10 target is applied to **verified native operator replay**, not merely printed as metadata. Every unique corpus record remains in the progressive curriculum. The trainer additionally injects a deterministic, interleaved replay stream drawn only from successful native execution records tagged by the merge step. The replay stream allocates 40% of its exposures to AutoCAD, 40% to Revit, 10% to FreeCAD and 10% to BIMCraft. The final operator notebook sets this additional replay stream to 50% of the base ordered exposures. General engineering knowledge, authored L0 reference material and the rest of the audited corpus remain preserved; they are not relabelled as native tool execution.
+
+
+**Replay anti-overfitting limit:** the host-weighted native operator replay is capped at four exposures per unique successful native-execution record. A larger requested ratio is reduced automatically until more distinct evidence records are collected. The run receipt records requested versus achieved exposure counts.
