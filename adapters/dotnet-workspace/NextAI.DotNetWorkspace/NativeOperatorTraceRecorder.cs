@@ -150,7 +150,8 @@ public static class NativeOperatorTraceRecorder
         string host,
         string expectedVersion,
         string projectHash,
-        string nativeFilePath)
+        string nativeFilePath,
+        DateTimeOffset reopenedObservedAt)
     {
         try
         {
@@ -158,7 +159,11 @@ public static class NativeOperatorTraceRecorder
             if (!File.Exists(markerPath)) return false;
             using JsonDocument marker = JsonDocument.Parse(File.ReadAllText(markerPath, Encoding.UTF8));
             JsonElement root = marker.RootElement;
-            return root.GetProperty("schema_version").GetString() == "nextai-native-document-close-marker.v1" &&
+            DateTimeOffset closedAt = DateTimeOffset.Parse(
+                root.GetProperty("closed_at_utc").GetString() ?? "",
+                CultureInfo.InvariantCulture);
+            return reopenedObservedAt > closedAt &&
+                root.GetProperty("schema_version").GetString() == "nextai-native-document-close-marker.v1" &&
                 root.GetProperty("host_id").GetString() == host &&
                 root.GetProperty("application_version").GetString() == expectedVersion &&
                 root.GetProperty("project_id_hash").GetString() == projectHash &&
@@ -171,6 +176,24 @@ public static class NativeOperatorTraceRecorder
         {
             return false;
         }
+    }
+
+    private static bool TryReadObservationTime(JsonElement workspace, out DateTimeOffset observedAt)
+    {
+        observedAt = DateTimeOffset.MinValue;
+        if (!workspace.TryGetProperty("last_observed_at", out JsonElement value) ||
+            value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetDouble(out double unixSeconds) ||
+            double.IsNaN(unixSeconds) || double.IsInfinity(unixSeconds) || unixSeconds <= 0)
+            return false;
+        try
+        {
+            observedAt = DateTimeOffset.FromUnixTimeMilliseconds(
+                checked((long)Math.Round(unixSeconds * 1000.0)));
+            return true;
+        }
+        catch (ArgumentOutOfRangeException) { return false; }
+        catch (OverflowException) { return false; }
     }
 
     private static void DeleteNativeCloseMarker(string host, string projectHash)
@@ -545,9 +568,11 @@ public static class NativeOperatorTraceRecorder
             using JsonDocument reopened = JsonDocument.Parse(reopenedWorkspaceJson);
             string expectedProjectHash = evidence.RootElement.GetProperty("project_id_hash").GetString() ?? "";
             string expectedHostVersion = evidence.RootElement.GetProperty("application_version").GetString() ?? "";
-            if (!HasMatchingNativeCloseMarker(host, expectedHostVersion, expectedProjectHash, savedNativeFilePath))
-                return false;
             JsonElement reopenedRoot = reopened.RootElement;
+            if (!TryReadObservationTime(reopenedRoot, out DateTimeOffset reopenedObservedAt) ||
+                !HasMatchingNativeCloseMarker(
+                    host, expectedHostVersion, expectedProjectHash, savedNativeFilePath, reopenedObservedAt))
+                return false;
             JsonElement reopenedDocument = reopenedRoot.GetProperty("document");
             string reopenedDocId = reopenedDocument.TryGetProperty("persistent_id", out JsonElement reopenedPersistentId)
                 ? reopenedPersistentId.GetString() ?? ""
@@ -586,6 +611,7 @@ public static class NativeOperatorTraceRecorder
                 ["synthetic"] = false,
                 ["saved_native_file_sha256"] = nativeFileHash,
                 ["reopened_state_sha256"] = reopenedStateHash,
+                ["reopened_observed_at_utc"] = reopenedObservedAt.ToString("O", CultureInfo.InvariantCulture),
                 ["post_execution_model_sha256"] = postExecutionModelHash,
                 ["reopened_model_sha256"] = reopenedModelHash,
                 ["model_content_unchanged"] = true,
@@ -604,6 +630,7 @@ public static class NativeOperatorTraceRecorder
                 ["evidence_id"] = traceId + "-save-reopen",
                 ["saved_file_sha256"] = nativeFileHash,
                 ["reopened_state_sha256"] = reopenedStateHash,
+                ["reopened_observed_at_utc"] = reopenedObservedAt.ToString("O", CultureInfo.InvariantCulture),
                 ["post_execution_model_sha256"] = postExecutionModelHash,
                 ["reopened_model_sha256"] = reopenedModelHash,
                 ["model_content_unchanged"] = true,
@@ -650,9 +677,14 @@ public static class NativeOperatorTraceRecorder
             if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(applicationVersion))
                 return 0;
             string projectHash = Sha256(host + "|" + projectId);
-            if (!HasMatchingNativeCloseMarker(
-                host, CanonicalReleaseVersion(host, applicationVersion), projectHash, savedNativeFilePath))
-                return 0;
+            using (JsonDocument reopened = JsonDocument.Parse(reopenedWorkspaceJson))
+            {
+                if (!TryReadObservationTime(reopened.RootElement, out DateTimeOffset reopenedObservedAt) ||
+                    !HasMatchingNativeCloseMarker(
+                        host, CanonicalReleaseVersion(host, applicationVersion), projectHash,
+                        savedNativeFilePath, reopenedObservedAt))
+                    return 0;
+            }
 
             foreach (string recordDirectory in Directory.EnumerateDirectories(hostRoot))
             {
