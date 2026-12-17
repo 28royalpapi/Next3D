@@ -16,6 +16,7 @@ import build_final_operator_curriculum as curriculum
 from merge_final_operator_corpus import merge
 from operator_training_gate import (
     EXPECTED_HOST_VERSIONS,
+    _minimum_record_counts,
     validate_operator_training_manifest,
 )
 
@@ -36,6 +37,8 @@ class FinalOperatorMergeTests(unittest.TestCase):
                 artifact.write_text(json.dumps({"native": host}), encoding="utf-8")
                 artifact_hashes[host] = hashlib.sha256(artifact.read_bytes()).hexdigest()
 
+            _, minimum_traces, minimum_saves = _minimum_record_counts(2000)
+
             for split in ("train", "validation", "test"):
                 image_path = base / "images" / f"{split}.png"
                 image_path.parent.mkdir(parents=True, exist_ok=True)
@@ -53,7 +56,7 @@ class FinalOperatorMergeTests(unittest.TestCase):
                 }]
                 if split == "train":
                     for host in EXPECTED_HOST_VERSIONS:
-                        count = 500 if host in {"autocad", "revit"} else 250
+                        count = minimum_traces[host]
                         for index in range(count):
                             rows.append({
                                 "record_id": f"{host}-native-record-{index:04d}",
@@ -129,33 +132,33 @@ class FinalOperatorMergeTests(unittest.TestCase):
                 "workspace_observations_by_host": {
                     host: [
                         make_receipt(host, version, "workspace", index)
-                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                        for index in range(minimum_traces[host])
                     ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "tool_use_episodes_by_host": {
                     host: [
                         make_receipt(host, version, "tool_use", index)
-                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                        for index in range(minimum_traces[host])
                     ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "native_execution_traces_by_host": {
                     host: [
                         make_receipt(host, version, "native_execution", index)
-                        for index in range(500 if host in {"autocad", "revit"} else 250)
+                        for index in range(minimum_traces[host])
                     ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "save_reopen_receipts_by_host": {
                     host: [
                         make_receipt(host, version, "save_reopen", index)
-                        for index in range(100 if host in {"autocad", "revit"} else 50)
+                        for index in range(minimum_saves[host])
                     ]
                     for host, version in EXPECTED_HOST_VERSIONS.items()
                 },
                 "host_training_weights": {
-                    "autocad": 0.40, "revit": 0.40, "freecad": 0.10, "bimcraft": 0.10,
+                    "autocad": 0.45, "revit": 0.40, "freecad": 0.075, "bimcraft": 0.075,
                 },
                 "split_integrity": {
                     "cross_split_project_leakage": 0,
@@ -174,19 +177,19 @@ class FinalOperatorMergeTests(unittest.TestCase):
             self.assertEqual(receipt_out["status"], "PASS")
             combined = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
             self.assertTrue(combined["operator_evidence_artifacts_verified"])
-            gate_receipt = validate_operator_training_manifest(combined)
+            gate_receipt = validate_operator_training_manifest(combined, training_exposure_limit=2000)
             self.assertTrue(gate_receipt["record_level_artifact_hashes_verified"])
-            self.assertEqual(gate_receipt["evidence_counts"]["native_execution_traces_by_host"]["autocad"], 500)
+            self.assertEqual(gate_receipt["evidence_counts"]["native_execution_traces_by_host"]["autocad"], minimum_traces["autocad"])
             tagged = [
                 json.loads(line)
                 for line in (output / "train.jsonl").read_text(encoding="utf-8").splitlines()
                 if json.loads(line).get("operator_training_evidence")
             ]
-            self.assertEqual(len(tagged), 1500)
+            self.assertEqual(len(tagged), sum(minimum_traces.values()))
             self.assertTrue(all(row["operator_training_evidence"]["native_execution_trace"] for row in tagged))
             self.assertEqual(
                 combined["operator_training_evidence_records_by_host"]["revit"]["successful_native_execution_records"],
-                500,
+                minimum_traces["revit"],
             )
 
     def test_merge_rejects_evidence_artifact_hash_mismatch(self):
