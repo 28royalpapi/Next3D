@@ -202,6 +202,7 @@ class ModelFacingWorkflowTests(unittest.TestCase):
         level = building["properties"]["levels"]["items"]
         floor = level["properties"]["floor_plan"]["properties"]
         self.assertIn("floor_plate", level["properties"])
+        self.assertIn("roof", building["required"])
         self.assertIn("grid", floor)
         self.assertIn("grid_ref", floor["rooms"]["items"]["properties"])
         self.assertIn("roof", building["properties"])
