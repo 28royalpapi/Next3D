@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.Geometry;
+
+namespace NextAI.AutoCAD;
+
+/// <summary>
+/// Executes a deliberately small, typed set of native DWG operations.
+/// The model cannot supply code or command-line text. All references are
+/// resolved against the active drawing and all writes share one transaction.
+/// </summary>
+internal static class NativeOperatorExecutor
+{
+    internal static IReadOnlyDictionary<string, object> Execute(Document document, string planJson)
+    {
+        using JsonDocument plan = JsonDocument.Parse(planJson);
+        JsonElement root = plan.RootElement;
+        if (root.GetProperty("schema_version").GetString() != "nextai-native-operator-plan/1.0")
+            throw new InvalidOperationException("Unsupported NextAI native operator-plan version.");
+        if (root.GetProperty("host_id").GetString() != "autocad")
+            throw new InvalidOperationException("The approved plan is not addressed to AutoCAD.");
+        if (root.GetProperty("application_version").GetString() != HostInfo.Version())
+            throw new InvalidOperationException("AutoCAD has changed version since the plan was prepared.");
+        string currentDocumentId = document.Database.FingerprintGuid.ToString("D");
+        if (!string.Equals(root.GetProperty("document_id").GetString(), currentDocumentId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The active DWG is not the document that NextAI observed when it prepared this plan.");
+
+        JsonElement actions = root.GetProperty("actions");
+        if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)
+            throw new InvalidOperationException("The approved plan must contain between one and forty native actions.");
+
+        var createdHandles = new List<string>();
+        var changedHandles = new List<string>();
+        var executedTools = new List<string>();
+        using (document.LockDocument())
+        using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
+        {
+            Database database = document.Database;
+            BlockTable blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+            foreach (JsonElement action in actions.EnumerateArray())
+            {
+                string tool = action.GetProperty("tool").GetString() ?? "";
+                JsonElement args = action.GetProperty("arguments");
+                if (args.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException("The AutoCAD action arguments are not an object.");
+                executedTools.Add(tool);
+                switch (tool)
+                {
+                    case "autocad.create_line":
+                    {
+                        Point3d start = Point(args.GetProperty("start"));
+                        Point3d end = Point(args.GetProperty("end"));
+                        if (start.DistanceTo(end) <= 1e-8)
+                            throw new InvalidOperationException("A line must have distinct start and end points.");
+                        var line = new Line(start, end) { LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!) };
+                        Append(modelSpace, transaction, line, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_polyline":
+                    {
+                        JsonElement points = args.GetProperty("points");
+                        var coordinates = points.EnumerateArray().Select(Point).ToArray();
+                        double elevation = coordinates[0].Z;
+                        if (coordinates.Any(point => Math.Abs(point.Z - elevation) > 1e-6))
+                            throw new InvalidOperationException("This first AutoCAD polyline operation accepts planar WCS vertices only; use create_line for non-planar geometry.");
+                        var polyline = new Polyline();
+                        polyline.Elevation = elevation;
+                        for (int index = 0; index < coordinates.Length; index++)
+                            polyline.AddVertexAt(index, new Point2d(coordinates[index].X, coordinates[index].Y), 0, 0, 0);
+                        polyline.Closed = args.GetProperty("closed").GetBoolean();
+                        polyline.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        Append(modelSpace, transaction, polyline, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_circle":
+                    {
+                        Point3d center = Point(args.GetProperty("center"));
+                        double radius = args.GetProperty("radius").GetDouble();
+                        var circle = new Circle(center, Vector3d.ZAxis, radius)
+                        {
+                            LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!)
+                        };
+                        Append(modelSpace, transaction, circle, createdHandles);
+                        break;
+                    }
+                    case "autocad.create_text":
+                    {
+                        var text = new DBText
+                        {
+                            TextString = args.GetProperty("text").GetString()!,
+                            Position = Point(args.GetProperty("position")),
+                            Height = args.GetProperty("height").GetDouble(),
+                            LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!)
+                        };
+                        if (string.IsNullOrWhiteSpace(text.TextString) || text.TextString.Length > 1000)
+                            throw new InvalidOperationException("Text labels must contain between one and 1000 characters.");
+                        Append(modelSpace, transaction, text, createdHandles);
+                        break;
+                    }
+                    case "autocad.move_entity":
+                    {
+                        Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
+                        Point3d displacement = Point(args.GetProperty("displacement"));
+                        entity.TransformBy(Matrix3d.Displacement(new Vector3d(displacement.X, displacement.Y, displacement.Z)));
+                        changedHandles.Add(entity.Handle.ToString());
+                        break;
+                    }
+                    case "autocad.erase_entity":
+                    {
+                        Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
+                        string handle = entity.Handle.ToString();
+                        entity.Erase();
+                        changedHandles.Add(handle);
+                        break;
+                    }
+                    case "autocad.set_entity_layer":
+                    {
+                        Entity entity = ResolveEntity(database, transaction, args.GetProperty("handle").GetString()!);
+                        entity.LayerId = EnsureLayer(database, transaction, args.GetProperty("layer").GetString()!);
+                        changedHandles.Add(entity.Handle.ToString());
+                        break;
+                    }
+                    default:
+                        throw new InvalidOperationException("AutoCAD does not implement the requested typed action: " + tool);
+                }
+            }
+
+            transaction.Commit();
+        }
+
+        // Re-observe the committed DWG so later turns see the changed native handles and geometry.
+        try { AutoCADWorkspaceObserver.PublishAsync().GetAwaiter().GetResult(); } catch { }
+        return new Dictionary<string, object>
+        {
+            ["status"] = "executed",
+            ["host_id"] = "autocad",
+            ["document_id"] = currentDocumentId,
+            ["goal"] = root.GetProperty("goal").GetString() ?? "",
+            ["executed_tools"] = executedTools,
+            ["created_handles"] = createdHandles,
+            ["modified_or_erased_handles"] = changedHandles,
+            ["transaction"] = "committed",
+            ["save_reopen"] = "not_performed",
+            ["revision_hash_before_execution"] = root.TryGetProperty("revision_hash", out JsonElement hash) ? hash.GetString() ?? "" : ""
+        };
+    }
+
+    private static void Append(BlockTableRecord modelSpace, Transaction transaction, Entity entity, List<string> handles)
+    {
+        modelSpace.AppendEntity(entity);
+        transaction.AddNewlyCreatedDBObject(entity, true);
+        handles.Add(entity.Handle.ToString());
+    }
+
+    private static Entity ResolveEntity(Database database, Transaction transaction, string handleText)
+    {
+        if (!long.TryParse(handleText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long handleValue))
+            throw new InvalidOperationException("The supplied AutoCAD handle is not valid hexadecimal text.");
+        ObjectId id = database.GetObjectId(false, new Handle(handleValue), 0);
+        if (id.IsNull || id.IsErased)
+            throw new InvalidOperationException("The observed AutoCAD entity no longer exists: " + handleText);
+        return transaction.GetObject(id, OpenMode.ForWrite, false) as Entity
+            ?? throw new InvalidOperationException("The observed AutoCAD handle no longer refers to an editable entity: " + handleText);
+    }
+
+    private static ObjectId EnsureLayer(Database database, Transaction transaction, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 255 ||
+            name.IndexOfAny(new[] { '<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', '=', ',' }) >= 0)
+            throw new InvalidOperationException("The requested AutoCAD layer name contains invalid characters.");
+        LayerTable layers = (LayerTable)transaction.GetObject(database.LayerTableId, OpenMode.ForRead);
+        if (layers.Has(name)) return layers[name];
+        layers.UpgradeOpen();
+        var record = new LayerTableRecord { Name = name };
+        ObjectId id = layers.Add(record);
+        transaction.AddNewlyCreatedDBObject(record, true);
+        return id;
+    }
+
+    private static Point3d Point(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+            throw new InvalidOperationException("An AutoCAD point must contain exactly three WCS coordinates.");
+        double[] coordinates = value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        if (coordinates.Any(item => !double.IsFinite(item) || Math.Abs(item) > 1_000_000_000))
+            throw new InvalidOperationException("An AutoCAD point contains a non-finite or unbounded coordinate.");
+        return new Point3d(coordinates[0], coordinates[1], coordinates[2]);
+    }
+}

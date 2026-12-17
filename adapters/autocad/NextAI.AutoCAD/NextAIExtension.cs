@@ -155,6 +155,11 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
             NextAICommands.PendingFloorPlanJson = args.FloorPlanJson;
             AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAIBUILDFLOORPLAN ", true, false, false);
         };
+        designer.OperatorPlanApproved += (_, args) =>
+        {
+            NextAICommands.PendingOperatorPlanJson = args.PlanJson;
+            AcApp.DocumentManager.MdiActiveDocument?.SendStringToExecute("NEXTAIOPERATE ", true, false, false);
+        };
 
         var designerHost = new ElementHost
         {
@@ -222,6 +227,7 @@ internal static class BrokerRegistration
 public sealed class NextAICommands
 {
     internal static string? PendingFloorPlanJson;
+    internal static string? PendingOperatorPlanJson;
     internal static (JsonDocument Envelope, string ProcessingPath)? PendingHandoff;
 
     [CommandMethod("NEXTAIPROCESSHANDOFF")]
@@ -261,6 +267,35 @@ public sealed class NextAICommands
         {
             envelope.Dispose();
             NextAIExtension.HandoffFinished();
+        }
+    }
+
+    [CommandMethod("NEXTAIOPERATE")]
+    public void ExecuteApprovedOperatorPlan()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        string? json = PendingOperatorPlanJson;
+        PendingOperatorPlanJson = null;
+        if (doc is null || string.IsNullOrWhiteSpace(json))
+        {
+            NextAIWorkspaceControl.ActiveDesigner?.CompleteNativeOperation(
+                "AutoCAD operator plan was not executed: the active drawing or approved plan is unavailable.");
+            return;
+        }
+        try
+        {
+            var receipt = NativeOperatorExecutor.Execute(doc, json);
+            string text = JsonSerializer.Serialize(receipt);
+            NextAIWorkspaceControl.ActiveDesigner?.CompleteNativeOperation(
+                "AutoCAD native operator transaction committed. Review the active DWG and save it to persist the changes.",
+                text);
+        }
+        catch (Exception ex)
+        {
+            NextAIWorkspaceControl.ActiveDesigner?.CompleteNativeOperation(
+                "AutoCAD native operator operation failed. The complete transaction was rolled back.",
+                ex.Message);
+            AcApp.ShowAlertDialog("NextAI did not complete the approved DWG operation. The transaction was rolled back.\n" + ex.Message);
         }
     }
 

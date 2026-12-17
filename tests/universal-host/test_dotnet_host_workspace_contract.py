@@ -35,6 +35,25 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         self.assertIn("expectedVersion", client)
         self.assertIn("application_version", client)
 
+    def test_dotnet_designer_exposes_approved_host_specific_operator_plans(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn('operator_plan = new', source)
+        self.assertIn('OperatorPlanApproved', source)
+        self.assertIn('ValidateAndWrapOperatorPlan', source)
+        self.assertIn('autocad.move_entity', source)
+        self.assertIn('revit.place_door', source)
+        self.assertIn('observation_is_live', source)
+
+    def test_autocad_operator_dispatch_uses_native_transaction_executor(self):
+        source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
+        self.assertIn('CommandMethod("NEXTAIOPERATE")', source)
+        self.assertIn("NativeOperatorExecutor.Execute(doc, json)", source)
+        executor = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        self.assertIn("StartTransaction()", executor)
+        self.assertIn("LockDocument()", executor)
+        self.assertIn("revision_hash", executor)
+        self.assertIn("autocad.erase_entity", executor)
+
     def test_bimcraft_cli_is_discovered_without_manual_path_configuration(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         self.assertIn("ResolveBimCraftCli", source)
