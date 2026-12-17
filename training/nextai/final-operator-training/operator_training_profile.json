@@ -1,0 +1,22 @@
+{
+  "schema_version": "nextai-operator-training-profile.v1",
+  "profile_name": "Autodesk-first bounded operator training",
+  "host_training_weights": {
+    "autocad": 0.45,
+    "revit": 0.4,
+    "freecad": 0.075,
+    "bimcraft": 0.075
+  },
+  "max_optimizer_steps": 8000,
+  "per_device_batch_size": 1,
+  "gradient_accumulation_steps": 8,
+  "operator_replay_fraction_of_training_exposures": 0.5,
+  "max_replays_per_distinct_native_trace": 4,
+  "minimum_save_reopen_fraction_of_native_traces": 0.2,
+  "notes": [
+    "The 50% replay target is calculated against the actual bounded training exposure window, not the full corpus epoch.",
+    "Only real successful native execution traces enter operator replay.",
+    "Each distinct native trace may be replayed at most four times.",
+    "AutoCAD and Revit receive 85% combined native-operator replay weight."
+  ]
+}
