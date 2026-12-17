@@ -70,6 +70,14 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         for tool in tools:
             self.assertIn(tool, self.designer)
 
+    def test_revit_floor_creation_is_native_and_uses_live_level_and_floor_type_catalogues(self):
+        self.assertIn('"revit.create_floor"', self.designer)
+        self.assertIn('case "revit.create_floor"', self.revit_executor)
+        self.assertIn("Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id)", self.revit_executor)
+        self.assertIn('floor_types = new FilteredElementCollector(doc).OfClass(typeof(FloorType))', self.revit_observer)
+        self.assertIn('"floor_types"', self.designer)
+        self.assertIn('new { id = "revit.create_floor", access = "create", status = "implemented" }', self.revit_app)
+
     def test_every_revit_chat_action_has_a_native_executor_and_advertised_capability(self):
         tools = self.tools_for("revit")
         self.assertTrue(tools)
