@@ -1322,22 +1322,22 @@ def _explicit_storey_mode(query: str) -> str | None:
     """
     text = re.sub(r"[_-]+", " ", str(query).lower())
     multi_patterns = (
-        r"\\b(?:two|2|three|3|four|4|five|5|six|6|seven|7|eight|8)\\s+(?:storey|story|floor)s?\\b",
-        r"\\b(?:multi storey|multi story|duplex|triplex|not (?:a )?bungalow)\\b",
-        r"\\b(?:first|second|third|upper|uppermost)\\s+floor\\b",
-        r"\\bground\\s+and\\s+(?:first|upper)\\s+floor\\b",
-        r"\\bg\\s*\\+\\s*[1-9]\\b",
-        r"\\b(?:two|2|three|3|four|4)\\s+levels?\\b",
+        r"\b(?:two|2|three|3|four|4|five|5|six|6|seven|7|eight|8)\s+(?:storey|story|floor)s?\b",
+        r"\b(?:multi storey|multi story|duplex|triplex|not (?:a )?bungalow)\b",
+        r"\b(?:first|second|third|upper|uppermost)\s+floor\b",
+        r"\bground\s+and\s+(?:first|upper)\s+floor\b",
+        r"\bg\s*\+\s*[1-9]\b",
+        r"\b(?:two|2|three|3|four|4)\s+levels?\b",
     )
     single_patterns = (
-        r"\\bbungalow\\b",
-        r"\\bsingle storey\\b",
-        r"\\bsingle story\\b",
-        r"\\bone storey\\b",
-        r"\\bone story\\b",
-        r"\\bsingle floor\\b",
-        r"\\bground floor only\\b",
-        r"\\bone level\\b",
+        r"\bbungalow\b",
+        r"\bsingle storey\b",
+        r"\bsingle story\b",
+        r"\bone storey\b",
+        r"\bone story\b",
+        r"\bsingle floor\b",
+        r"\bground floor only\b",
+        r"\bone level\b",
     )
     if any(re.search(pattern, text) for pattern in multi_patterns):
         return "multi"
