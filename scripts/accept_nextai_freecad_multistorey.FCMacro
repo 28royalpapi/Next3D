@@ -230,6 +230,52 @@ try:
     doc.recompute()
     expected_names = set()
 
+    elevation = result.get("elevation_receipt")
+    require(isinstance(elevation, dict), "The approved roof did not produce a combined TechDraw elevation receipt.")
+    require(elevation.get("drawing_type") == "native_combined_building_elevations",
+            "The elevation receipt is not a native combined building drawing.")
+    require(elevation.get("level_count") == 2 and set(elevation.get("level_ids", [])) == {"ground", "first"},
+            "Every independent storey must be included in the combined elevations.")
+    require(len(elevation.get("elevation_views", [])) == 4,
+            "The combined elevation sheet must contain front, rear, left and right views.")
+    elevation_page = doc.getObject(elevation.get("page", ""))
+    elevation_template = doc.getObject(elevation.get("template_object", ""))
+    require(elevation_page is not None and elevation_page.TypeId == "TechDraw::DrawPage",
+            "The combined elevation page is missing or not a native TechDraw page.")
+    require(elevation_template is not None and elevation_template.TypeId == "TechDraw::DrawSVGTemplate",
+            "The elevation sheet's native SVG template is missing.")
+    source_names = set(elevation.get("source_objects", []))
+    require(source_names and len(source_names) == elevation.get("source_object_count"),
+            "The elevation source inventory is empty or inconsistent.")
+    require(set(result.get("roof_objects", [])).issubset(source_names),
+            "The roof is not included in the combined elevation source set.")
+    require(set(result.get("stair_objects", [])).issubset(source_names),
+            "The stair flights/landing are not included in the combined elevation source set.")
+    require(set(result.get("slab_objects", [])).issubset(source_names),
+            "The storey slabs are not included in the combined elevation source set.")
+    expected_directions = {
+        "Front": (0.0, -1.0, 0.0),
+        "Rear": (0.0, 1.0, 0.0),
+        "Left": (-1.0, 0.0, 0.0),
+        "Right": (1.0, 0.0, 0.0),
+    }
+    for item in elevation["elevation_views"]:
+        view = doc.getObject(item["name"])
+        require(view is not None and view.TypeId == "TechDraw::DrawViewPart",
+                "Missing native TechDraw elevation view: " + item["name"])
+        linked_sources = {obj.Name for obj in list(view.Source)}
+        require(linked_sources == source_names,
+                item["label"] + " does not project the complete multi-storey building.")
+        direction = tuple(round(float(value), 6) for value in item["direction"])
+        require(direction == expected_directions[item["name"].replace("NextAI", "").replace("Elevation", "")],
+                "Incorrect orthographic direction for " + item["label"])
+        expected_names.add(view.Name)
+    require(elevation_page.Template == elevation_template,
+            "The TechDraw page does not reference its native template.")
+    expected_names.update([elevation_page.Name, elevation_template.Name])
+    report["elevations"] = elevation
+    report["checks"]["native_combined_four_side_elevations"] = "PASS"
+
     # Verify every supported native roof form in this same real FreeCAD document.
     # These are isolated geometry fixtures outside the mansion's plot, not extra
     # elements added to the user's building.
@@ -366,6 +412,21 @@ try:
         valid_native_object(reopened, name)
         require(getattr(reopened.getObject(name), "NextAIRoofType", "") == "hip",
                 "Roof type was not preserved after save/reopen.")
+    reopened_page = reopened.getObject(elevation["page"])
+    require(reopened_page is not None and reopened_page.TypeId == "TechDraw::DrawPage",
+            "The combined elevation page did not survive save/reopen.")
+    require(reopened_page.Template is not None,
+            "The elevation page lost its native SVG template after save/reopen.")
+    for item in elevation["elevation_views"]:
+        reopened_view = reopened.getObject(item["name"])
+        require(reopened_view is not None and reopened_view.TypeId == "TechDraw::DrawViewPart",
+                "Native elevation view did not survive save/reopen: " + item["name"])
+        reopened_sources = {obj.Name for obj in list(reopened_view.Source)}
+        require(reopened_sources == set(elevation["source_objects"]),
+                "Elevation source links were lost after save/reopen: " + item["name"])
+        require(float(reopened_view.Scale) > 0,
+                "Elevation view scale was lost after save/reopen: " + item["name"])
+    report["checks"]["save_close_reopen_native_elevations"] = "PASS"
     for variant in report.get("roof_variants", []):
         name = variant["name"]
         valid_native_object(reopened, name)
