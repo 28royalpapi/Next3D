@@ -18,6 +18,8 @@ from operator_training_gate import (
 def receipt(host, version, kind):
     common = {
         "evidence_id": f"{host}-{kind}-001",
+        "record_id": f"{host}-native-record",
+        "artifact_path": "evidence/shared-trace.json",
         "application": host,
         "application_version": version,
         "project_id_hash": "a" * 64,
@@ -66,6 +68,7 @@ def valid_manifest():
     versions = {host: {"version": version} for host, version in EXPECTED_HOST_VERSIONS.items()}
     return {
         "host_versions": versions,
+        "operator_evidence_artifacts_verified": True,
         "workspace_observations_by_host": {
             host: [receipt(host, versions[host]["version"], "workspace")] for host in hosts
         },
