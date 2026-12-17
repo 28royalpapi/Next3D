@@ -227,8 +227,9 @@ def create_example(skill: tuple[str, str, str, str], mode: tuple[str, str, str],
             "current_revision": "revision-004",
             "prior_revision": "revision-003",
             "stable_object_ids": ["selected-object-A", "dependent-object-B"],
-            "history_available": True,
-            "snapshot_policy": "Durable, user-managed history while storage remains available; expose retention and storage use."
+            "history_store_status": "must_be_inspected; do not assume a durable service is installed or connected",
+            "snapshot_policy": "Durable, user-managed history while storage remains available; expose retention and storage use.",
+            "fixture_notice": "Illustrative L0 revision identifiers, not a claim that these are real host objects or stored revisions."
         },
         "design_task": task_intent,
         "scenario_instruction": mode_instruction,
