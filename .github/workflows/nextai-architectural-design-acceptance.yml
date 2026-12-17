@@ -1,0 +1,35 @@
+name: NextAI architectural design reasoning acceptance
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/engineering_skills.py"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_architectural_design.py"
+      - ".github/workflows/nextai-architectural-design-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-design-acceptance
+  cancel-in-progress: false
+
+jobs:
+  architectural-design:
+    name: Architectural brief, grid, room-box and semantic tool acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Verify architectural reasoning contracts
+        run: python -m unittest discover -s tests/nextai -p "test_*.py" -v
