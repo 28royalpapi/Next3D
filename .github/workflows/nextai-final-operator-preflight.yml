@@ -53,6 +53,7 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p test_final_operator_curriculum.py -v
           python -m unittest discover -s tests/nextai -p test_final_operator_training_gate.py -v
+          python -m unittest discover -s tests/nextai -p test_large_scale_training.py -v
       - name: Build and audit the exact final operator corpus
         run: |
           set -euo pipefail
