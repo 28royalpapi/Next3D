@@ -271,16 +271,21 @@ def draw_host_ui(seed: int, host: str):
 
 
 def draw_overlap(seed: int):
+    rng = random.Random(seed)
     image, draw = _base("Spatial validation — overlap example", "The model must reject intersecting room boxes before it creates walls.")
     p = _panel(draw, (75, 150, 1125, 710), "PROPOSED FLOOR PLATE / ROOM BOXES")
     x0,y0,x1,y1=p
     draw.rectangle((x0+35,y0+35,x1-35,y1-35),outline=INK,width=6)
-    draw.rectangle((x0+110,y0+100,x0+470,y0+390),outline=BLUE,width=4)
-    draw.rectangle((x0+380,y0+220,x0+740,y0+500),outline=RED,width=4)
-    _text(draw,(x0+230,y0+210),"ROOM A",18,BLUE,anchor="mm")
-    _text(draw,(x0+570,y0+350),"ROOM B",18,RED,anchor="mm")
-    draw.rectangle((x0+380,y0+220,x0+470,y0+390),fill=(255,220,220),outline=RED,width=2)
-    _text(draw,(x0+390,y0+232),"OVERLAP",13,RED)
+    ax = x0 + 90 + rng.randint(0, 35)
+    ay = y0 + 80 + rng.randint(0, 30)
+    bx = x0 + 340 + rng.randint(0, 50)
+    by = y0 + 200 + rng.randint(0, 40)
+    draw.rectangle((ax,ay,ax+370,ay+290),outline=BLUE,width=4)
+    draw.rectangle((bx,by,bx+370,by+280),outline=RED,width=4)
+    _text(draw,(ax+130,ay+115),"ROOM A",18,BLUE,anchor="mm")
+    _text(draw,(bx+220,by+150),"ROOM B",18,RED,anchor="mm")
+    draw.rectangle((bx,by,ax+370,ay+290),fill=(255,220,220),outline=RED,width=2)
+    _text(draw,(bx+10,by+12),"OVERLAP",13,RED)
     _text(draw,(90,740),"Touching edges may be valid; positive-area intersection is not.",14,RED)
     return image
 
@@ -357,7 +362,7 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         domain = "cad_residential_program_reasoning"
     elif topic == "door_window":
         user = f"The plan is approved. Add doors and windows and show them on the architectural plan, variation {index+1}."
-        question = "How many doors and how many windows are required on this floor? You can give the types and sizes now, or I can propose valid wall-hosted locations and dimensions for your approval."
+        question = "How many doors are required on this floor, including the entrance and internal doors? I will ask about the windows separately."
         answer = _json_target("Doors and windows must be scheduled as hosted openings on real walls, not drawn as loose symbols. I need the required counts before preparing the opening schedule.", {"required_clarification": question})
         domain = "cad_hosted_doors_windows"
     elif topic == "multistorey":
@@ -402,7 +407,7 @@ def _scenario(topic: str, index: int, host: str, seed: int):
         domain = "cad_native_error_recovery"
     elif topic == "office_custom":
         user = f"Create an office floor with reception, meeting rooms, offices, toilets and a server room. Let me name each space and assign a square metre area. Variation {index+1}."
-        question = "How many offices and meeting rooms are required, and are their areas individually specified or should I create provisional named room boxes for you to edit?"
+        question = "Please list the individual space names you want on this office floor. I will then collect their areas and grid positions one step at a time."
         answer = _json_target("I will use the custom room-box workflow. Each space will have a stable ID, editable name and area, and coordinates inside the building footprint. Revisions will recheck overlap, adjacency and circulation.", {"required_clarification": question, "building_type": "commercial"})
         domain = "cad_office_custom_space_planning"
     else:
