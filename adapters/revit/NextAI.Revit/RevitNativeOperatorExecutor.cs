@@ -219,6 +219,110 @@ internal static class RevitNativeOperatorExecutor
                         createdIds.Add(ceiling.UniqueId);
                         break;
                     }
+                    case "revit.create_roof":
+                    {
+                        Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
+                            ?? throw new InvalidOperationException("The selected Revit roof Level no longer exists.");
+                        RoofType roofType = doc.GetElement(args.GetProperty("roof_type_unique_id").GetString()!) as RoofType
+                            ?? throw new InvalidOperationException("The selected Revit RoofType is no longer loaded.");
+                        JsonElement boundary = args.GetProperty("boundary_mm");
+                        if (boundary.ValueKind != JsonValueKind.Array || boundary.GetArrayLength() is < 3 or > 200)
+                            throw new InvalidOperationException("A Revit roof footprint must contain between three and 200 millimetre vertices.");
+
+                        var points = new List<XYZ>();
+                        var planar = new List<(double X, double Y)>();
+                        foreach (JsonElement point in boundary.EnumerateArray())
+                        {
+                            if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                                throw new InvalidOperationException("Every Revit roof vertex must be [x,y] millimetre coordinates.");
+                            double xMm = point[0].GetDouble();
+                            double yMm = point[1].GetDouble();
+                            if (double.IsNaN(xMm) || double.IsInfinity(xMm) ||
+                                double.IsNaN(yMm) || double.IsInfinity(yMm) ||
+                                Math.Abs(xMm) > 100_000_000 || Math.Abs(yMm) > 100_000_000)
+                                throw new InvalidOperationException("Revit roof footprint contains an invalid coordinate.");
+                            planar.Add((xMm, yMm));
+                            points.Add(new XYZ(ToInternal(xMm), ToInternal(yMm), level.Elevation));
+                        }
+                        for (int i = 0; i < points.Count; i++)
+                            if (points[i].DistanceTo(points[(i + 1) % points.Count]) < ToInternal(10))
+                                throw new InvalidOperationException("Revit roof footprint contains a zero-length or sub-10 mm edge.");
+
+                        double twiceArea = 0;
+                        for (int i = 0; i < planar.Count; i++)
+                        {
+                            var current = planar[i];
+                            var next = planar[(i + 1) % planar.Count];
+                            twiceArea += current.X * next.Y - next.X * current.Y;
+                        }
+                        if (Math.Abs(twiceArea) < 20_000)
+                            throw new InvalidOperationException("Revit roof footprint area must exceed 0.01 square metres.");
+
+                        var boundaryLoop = new CurveLoop();
+                        CurveArray footprint = doc.Application.Create.NewCurveArray();
+                        for (int i = 0; i < points.Count; i++)
+                        {
+                            Line edge = Line.CreateBound(points[i], points[(i + 1) % points.Count]);
+                            boundaryLoop.Append(edge);
+                            footprint.Append(edge);
+                        }
+                        var profile = new List<CurveLoop> { boundaryLoop };
+                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
+                            throw new InvalidOperationException(
+                                "Revit rejected the roof footprint: it must form a closed, non-intersecting horizontal boundary.");
+
+                        double slopeDegrees = args.GetProperty("slope_degrees").GetDouble();
+                        if (double.IsNaN(slopeDegrees) || double.IsInfinity(slopeDegrees) ||
+                            slopeDegrees < 1.0 || slopeDegrees > 65.0)
+                            throw new InvalidOperationException("Revit roof slope must be between 1 and 65 degrees.");
+                        double slopeRatio = Math.Tan(slopeDegrees * Math.PI / 180.0);
+
+                        JsonElement slopeIndices = args.GetProperty("slope_edge_indices");
+                        if (slopeIndices.ValueKind != JsonValueKind.Array ||
+                            slopeIndices.GetArrayLength() < 1 ||
+                            slopeIndices.GetArrayLength() > points.Count)
+                            throw new InvalidOperationException("Select at least one roof footprint edge to define the pitch.");
+                        var selectedSlopeEdges = new HashSet<int>();
+                        foreach (JsonElement edgeIndex in slopeIndices.EnumerateArray())
+                        {
+                            if (edgeIndex.ValueKind != JsonValueKind.Number ||
+                                !edgeIndex.TryGetInt32(out int index) ||
+                                index < 0 || index >= points.Count ||
+                                !selectedSlopeEdges.Add(index))
+                                throw new InvalidOperationException(
+                                    "Revit slope_edge_indices must contain unique, zero-based footprint edge indexes.");
+                        }
+
+                        FootPrintRoof roof = doc.Create.NewFootPrintRoof(
+                            footprint, level, roofType, out ModelCurveArray edgeMapping);
+                        var mappedEdges = new List<ModelCurve>();
+                        ModelCurveArrayIterator edgeIterator = edgeMapping.ForwardIterator();
+                        edgeIterator.Reset();
+                        while (edgeIterator.MoveNext())
+                        {
+                            if (edgeIterator.Current is ModelCurve modelCurve)
+                                mappedEdges.Add(modelCurve);
+                        }
+                        if (mappedEdges.Count != points.Count)
+                            throw new InvalidOperationException("Revit did not return one native model-curve mapping per roof footprint edge.");
+
+                        foreach (int index in selectedSlopeEdges)
+                        {
+                            ModelCurve modelCurve = mappedEdges[index];
+                            roof.set_DefinesSlope(modelCurve, true);
+                            roof.set_SlopeAngle(modelCurve, slopeRatio);
+                        }
+                        doc.Regenerate();
+                        BoundingBoxXYZ? roofBounds = roof.get_BoundingBox(null);
+                        if (roofBounds is null ||
+                            roofBounds.Max.X <= roofBounds.Min.X ||
+                            roofBounds.Max.Y <= roofBounds.Min.Y ||
+                            roofBounds.Max.Z <= roofBounds.Min.Z)
+                            throw new InvalidOperationException("Revit created a roof without a valid three-dimensional bounding box.");
+
+                        createdIds.Add(roof.UniqueId);
+                        break;
+                    }
                     case "revit.create_room":
                     {
                         Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level

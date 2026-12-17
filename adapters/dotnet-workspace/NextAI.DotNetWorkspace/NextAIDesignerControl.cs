@@ -1378,7 +1378,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             case "revit":
                 return new[]
                 {
-                    "revit.create_wall", "revit.create_floor", "revit.create_ceiling", "revit.create_room",
+                    "revit.create_wall", "revit.create_floor", "revit.create_ceiling", "revit.create_roof", "revit.create_room",
                     "revit.create_beam", "revit.create_column", "revit.create_level", "revit.create_grid",
                     "revit.move_element", "revit.copy_element", "revit.delete_element",
                     "revit.set_parameter", "revit.place_door", "revit.place_window"
@@ -1463,6 +1463,7 @@ Allowed typed actions only:
 - revit.create_wall: {""start_mm"":[x,y],""end_mm"":[x,y],""height_mm"":number,""level_unique_id"":""observed-level-UniqueId"",""wall_type_unique_id"":""observed-WallType-UniqueId""}
 - revit.create_floor: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""floor_type_unique_id"":""observed-floor-type-UniqueId""}. Creates a native Revit Floor on the selected level, using a closed polygon boundary in millimetres.
 - revit.create_ceiling: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""ceiling_type_unique_id"":""observed-CeilingType-UniqueId"",""offset_mm"":number}. Creates a native Revit Ceiling from a closed horizontal boundary.
+- revit.create_roof: {""boundary_mm"":[[x,y],...],""level_unique_id"":""observed-level-UniqueId"",""roof_type_unique_id"":""observed-RoofType-UniqueId"",""slope_degrees"":number,""slope_edge_indices"":[0,2]}. Creates a native Revit FootPrintRoof on the selected level. Boundary vertices are ordered and closed automatically; slope_edge_indices are zero-based indexes into the ordered boundary edges. The Revit RoofType and Level must come from the live catalogue.
 - revit.create_room: {""level_unique_id"":""observed-level-UniqueId"",""location_mm"":[x,y],""name"":""room name"",""number"":""room number""}. Places a semantic native Room only when the point is enclosed by room-bounding elements.
 - revit.create_beam: {""start_mm"":[x,y],""end_mm"":[x,y],""level_unique_id"":""observed-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralFraming-symbol-UniqueId""}. Creates a native Structural Framing FamilyInstance from a loaded live type.
 - revit.create_column: {""location_mm"":[x,y],""level_unique_id"":""observed-base-level-UniqueId"",""top_level_unique_id"":""observed-top-level-UniqueId"",""family_symbol_unique_id"":""observed-StructuralColumns-symbol-UniqueId""}. Creates a native level-constrained structural column from a loaded live type.
@@ -1748,6 +1749,38 @@ The shared operator panel does not expose a write API for this host. Continue us
                         double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble()) ||
                         Math.Abs(coordinate.GetDouble()) > 100_000_000)
                         throw new InvalidOperationException("Revit floor boundary contains an invalid millimetre coordinate.");
+            }
+        }
+        else if (tool == "revit.create_roof")
+        {
+            NeedString(args, "level_unique_id"); NeedString(args, "roof_type_unique_id");
+            ValidateRevitCatalogueReference(workspace, "levels", args.GetProperty("level_unique_id").GetString()!);
+            ValidateRevitCatalogueReference(workspace, "roof_types", args.GetProperty("roof_type_unique_id").GetString()!);
+            NeedNumber(args, "slope_degrees", 1.0, 65.0);
+            if (!args.TryGetProperty("boundary_mm", out JsonElement roofBoundary) ||
+                roofBoundary.ValueKind != JsonValueKind.Array || roofBoundary.GetArrayLength() is < 3 or > 200)
+                throw new InvalidOperationException("Revit roof boundary must contain between three and 200 millimetre vertices.");
+            foreach (JsonElement point in roofBoundary.EnumerateArray())
+            {
+                if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 2)
+                    throw new InvalidOperationException("Every Revit roof vertex must contain [x,y] millimetre coordinates.");
+                foreach (JsonElement coordinate in point.EnumerateArray())
+                    if (coordinate.ValueKind != JsonValueKind.Number ||
+                        double.IsNaN(coordinate.GetDouble()) || double.IsInfinity(coordinate.GetDouble()) ||
+                        Math.Abs(coordinate.GetDouble()) > 100_000_000)
+                        throw new InvalidOperationException("Revit roof boundary contains an invalid millimetre coordinate.");
+            }
+            if (!args.TryGetProperty("slope_edge_indices", out JsonElement roofSlopeEdges) ||
+                roofSlopeEdges.ValueKind != JsonValueKind.Array ||
+                roofSlopeEdges.GetArrayLength() < 1 ||
+                roofSlopeEdges.GetArrayLength() > roofBoundary.GetArrayLength())
+                throw new InvalidOperationException("Revit roof requires one or more zero-based slope_edge_indices.");
+            var uniqueSlopeEdges = new HashSet<int>();
+            foreach (JsonElement edge in roofSlopeEdges.EnumerateArray())
+            {
+                if (edge.ValueKind != JsonValueKind.Number || !edge.TryGetInt32(out int index) ||
+                    index < 0 || index >= roofBoundary.GetArrayLength() || !uniqueSlopeEdges.Add(index))
+                    throw new InvalidOperationException("Revit roof slope edge indexes must be unique, zero-based and inside the boundary.");
             }
         }
         else if (tool == "revit.create_ceiling")

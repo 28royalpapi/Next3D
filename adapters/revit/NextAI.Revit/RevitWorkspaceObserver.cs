@@ -148,6 +148,13 @@ internal static class RevitWorkspaceObserver
                     unique_id = type.UniqueId,
                     name = type.Name
                 }).ToArray(),
+            roof_types = new FilteredElementCollector(doc).OfClass(typeof(RoofType)).Cast<RoofType>()
+                .Take(200)
+                .Select(type => new
+                {
+                    unique_id = type.UniqueId,
+                    name = type.Name
+                }).ToArray(),
             structural_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&
                     (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralFraming ||

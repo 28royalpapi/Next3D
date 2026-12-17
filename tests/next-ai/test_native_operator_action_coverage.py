@@ -83,6 +83,18 @@ class NativeOperatorActionCoverageTests(unittest.TestCase):
         self.assertIn("offsetParameter.Set(ToInternal(offset))", self.revit_executor)
         self.assertIn("new XYZ(ToInternal(xMm), ToInternal(yMm), 0)", self.revit_executor)
 
+    def test_revit_footprint_roof_is_native_and_uses_live_level_and_roof_type_catalogues(self):
+        self.assertIn('"revit.create_roof"', self.designer)
+        self.assertIn('case "revit.create_roof"', self.revit_executor)
+        self.assertIn('doc.Create.NewFootPrintRoof(', self.revit_executor)
+        self.assertIn('roof.set_DefinesSlope(modelCurve, true)', self.revit_executor)
+        self.assertIn('roof.set_SlopeAngle(modelCurve, slopeRatio)', self.revit_executor)
+        self.assertIn('roof_types = new FilteredElementCollector(doc).OfClass(typeof(RoofType))', self.revit_observer)
+        self.assertIn('"roof_types"', self.designer)
+        self.assertIn('new { id = "revit.create_roof", access = "create", status = "implemented" }', self.revit_app)
+        self.assertIn('ValidateRevitCatalogueReference(workspace, "roof_types"', self.designer)
+        self.assertIn('slope_edge_indices', self.designer)
+
     def test_revit_floor_creation_is_native_and_uses_live_level_and_floor_type_catalogues(self):
         self.assertIn('"revit.create_floor"', self.designer)
         self.assertIn('case "revit.create_floor"', self.revit_executor)
