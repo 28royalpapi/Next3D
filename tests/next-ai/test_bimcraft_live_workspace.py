@@ -76,12 +76,12 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
         client.inspect_model = lambda: {"objects": [], "object_count": 0}
 
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            b"\x89PNG\r\n\x1a\n"
             + struct.pack(">I", 13)
             + b"IHDR"
             + struct.pack(">II", 320, 240)
             + bytes((8, 2, 0, 0, 0))
-            + (b"\\x00" * 40)
+            + (b"\x00" * 40)
         )
         encoded = base64.b64encode(png).decode("ascii")
         calls = []
@@ -155,12 +155,12 @@ class BIMCraftLiveWorkspaceTests(unittest.TestCase):
         }
         client.inspect_model = lambda: {"objects": []}
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            b"\x89PNG\r\n\x1a\n"
             + struct.pack(">I", 13)
             + b"IHDR"
             + struct.pack(">II", 320, 240)
             + bytes((8, 2, 0, 0, 0))
-            + (b"\\x00" * 40)
+            + (b"\x00" * 40)
         )
         encoded = base64.b64encode(png).decode("ascii")
         calls = []
