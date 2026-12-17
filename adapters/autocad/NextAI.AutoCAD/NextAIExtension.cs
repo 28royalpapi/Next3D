@@ -212,13 +212,18 @@ internal static class BrokerRegistration
             {
                 new { id = "autocad.inspect_drawing", access = "observe", status = "implemented" },
                 new { id = "autocad.create_line", access = "create", status = "implemented" },
-                new { id = "autocad.create_layer", access = "create", status = "implemented" }
+                new { id = "autocad.create_polyline", access = "create", status = "implemented" },
+                new { id = "autocad.create_circle", access = "create", status = "implemented" },
+                new { id = "autocad.create_text", access = "create", status = "implemented" },
+                new { id = "autocad.move_entity", access = "modify", status = "implemented" },
+                new { id = "autocad.erase_entity", access = "modify", status = "implemented" },
+                new { id = "autocad.set_entity_layer", access = "modify", status = "implemented" }
             }
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        using var response = await Http.SendAsync(request);
+        using var response = await Http.SendAsync(request).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         _registered = true;
     }

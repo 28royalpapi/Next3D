@@ -31,6 +31,26 @@ internal static class NativeOperatorExecutor
         if (!string.Equals(root.GetProperty("document_id").GetString(), currentDocumentId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The active DWG is not the document that NextAI observed when it prepared this plan.");
 
+        if (!AutoCADWorkspaceObserver.PublishCurrentNow(document))
+            throw new InvalidOperationException("NextAI could not refresh the active DWG immediately before execution.");
+        string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version()).GetAwaiter().GetResult();
+        if (string.IsNullOrWhiteSpace(latestWorkspaceJson))
+            throw new InvalidOperationException("The latest AutoCAD workspace snapshot is unavailable. No operations were executed.");
+        using JsonDocument latestWorkspace = JsonDocument.Parse(latestWorkspaceJson);
+        JsonElement latest = latestWorkspace.RootElement;
+        if (latest.GetProperty("host_id").GetString() != "autocad" ||
+            latest.GetProperty("observation_is_live").ValueKind != JsonValueKind.True ||
+            latest.GetProperty("application_version").GetString() != HostInfo.Version() ||
+            latest.GetProperty("document").GetProperty("id").GetString() != currentDocumentId)
+            throw new InvalidOperationException("The current AutoCAD workspace identity no longer matches the approved plan.");
+        int approvedSequence = root.GetProperty("workspace_sequence").GetInt32();
+        int currentSequence = latest.GetProperty("sequence").GetInt32();
+        string approvedRevision = root.GetProperty("revision_hash").GetString() ?? "";
+        string currentRevision = latest.GetProperty("revision_hash").GetString() ?? "";
+        if (approvedSequence != currentSequence || string.IsNullOrWhiteSpace(approvedRevision) ||
+            !string.Equals(approvedRevision, currentRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The DWG changed after approval. NextAI refreshed the drawing; review a new plan before editing.");
+
         string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement revisionNode) ? revisionNode.GetString() ?? "" : "";
         string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("autocad", HostInfo.Version()).GetAwaiter().GetResult();
         if (string.IsNullOrWhiteSpace(latestWorkspaceJson))

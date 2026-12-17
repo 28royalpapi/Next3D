@@ -28,6 +28,15 @@ internal static class AutoCADWorkspaceObserver
         catch { /* Never interrupt an active AutoCAD command for optional observation. */ }
     }
 
+    internal static bool PublishCurrentNow(Autodesk.AutoCAD.ApplicationServices.Document doc)
+    {
+        if (doc is null) return false;
+        BrokerRegistration.RegisterAsync().GetAwaiter().GetResult();
+        bool published = LiveWorkspaceClient.PublishWorkspaceAsync("autocad", Capture(doc)).GetAwaiter().GetResult();
+        if (published) _lastPublishUtc = DateTime.UtcNow;
+        return published;
+    }
+
     private static object Capture(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
         var objects = new List<object>();

@@ -39,6 +39,16 @@ internal static class RevitWorkspaceObserver
         finally { _publishing = false; }
     }
 
+    internal static bool PublishCurrentNow(UIApplication uiapp, string applicationVersion)
+    {
+        UIDocument? uidoc = uiapp.ActiveUIDocument;
+        if (uidoc?.Document is null) return false;
+        BrokerRegistration.RegisterAsync(applicationVersion).GetAwaiter().GetResult();
+        bool published = LiveWorkspaceClient.PublishWorkspaceAsync("revit", Capture(uidoc, applicationVersion)).GetAwaiter().GetResult();
+        if (published) _lastPublishUtc = DateTime.UtcNow;
+        return published;
+    }
+
     private static object Capture(UIDocument uidoc, string version)
     {
         Document doc = uidoc.Document;
@@ -78,6 +88,8 @@ internal static class RevitWorkspaceObserver
                 item["level"] = family.LevelId == ElementId.InvalidElementId
                     ? ""
                     : doc.GetElement(family.LevelId)?.Name ?? "";
+                if (family.Host != null)
+                    item["host_wall_unique_id"] = family.Host.UniqueId;
             }
             if (element.Location is LocationPoint point)
                 item["location_internal_feet"] = new[] { point.Point.X, point.Point.Y, point.Point.Z };

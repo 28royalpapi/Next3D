@@ -32,16 +32,26 @@ internal static class RevitNativeOperatorExecutor
         if (!string.Equals(root.GetProperty("document_id").GetString(), documentId, StringComparison.Ordinal))
             throw new InvalidOperationException("The active Revit document changed after the plan was prepared.");
 
-        string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement rev) ? rev.GetString() ?? "" : "";
+        if (!RevitWorkspaceObserver.PublishCurrentNow(uiapp, expectedVersion))
+            throw new InvalidOperationException("NextAI could not refresh the active Revit project immediately before execution.");
         string? latestWorkspaceJson = LiveWorkspaceClient.ReadWorkspaceJsonAsync("revit", expectedVersion).GetAwaiter().GetResult();
         if (string.IsNullOrWhiteSpace(latestWorkspaceJson))
             throw new InvalidOperationException("NextAI cannot verify the current Revit workspace revision. No operations were executed.");
         using JsonDocument latestWorkspace = JsonDocument.Parse(latestWorkspaceJson);
-        string latestRevision = latestWorkspace.RootElement.TryGetProperty("revision_hash", out JsonElement currentRevision)
-            ? currentRevision.GetString() ?? ""
-            : "";
-        if (string.IsNullOrWhiteSpace(expectedRevision) || !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
-            throw new InvalidOperationException("The Revit model changed after the plan was prepared. NextAI must observe it again before editing.");
+        JsonElement latest = latestWorkspace.RootElement;
+        if (latest.GetProperty("host_id").GetString() != "revit" ||
+            latest.GetProperty("observation_is_live").ValueKind != JsonValueKind.True ||
+            latest.GetProperty("application_version").GetString() != expectedVersion ||
+            latest.GetProperty("document").GetProperty("id").GetString() != documentId)
+            throw new InvalidOperationException("The current Revit workspace identity no longer matches the approved plan.");
+        int approvedSequence = root.GetProperty("workspace_sequence").GetInt32();
+        int currentSequence = latest.GetProperty("sequence").GetInt32();
+        string expectedRevision = root.TryGetProperty("revision_hash", out JsonElement rev) ? rev.GetString() ?? "" : "";
+        string latestRevision = latest.TryGetProperty("revision_hash", out JsonElement currentRevision)
+            ? currentRevision.GetString() ?? "" : "";
+        if (approvedSequence != currentSequence || string.IsNullOrWhiteSpace(expectedRevision) ||
+            !string.Equals(expectedRevision, latestRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The Revit model changed after approval. NextAI refreshed the model; review a new plan before editing.");
 
         JsonElement actions = root.GetProperty("actions");
         if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 40)

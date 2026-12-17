@@ -478,13 +478,18 @@ internal static class BrokerRegistration
             capabilities = new[]
             {
                 new { id = "revit.inspect_project", access = "observe", status = "implemented" },
-                new { id = "revit.create_wall", access = "create", status = "implemented" }
+                new { id = "revit.create_wall", access = "create", status = "implemented" },
+                new { id = "revit.move_element", access = "modify", status = "implemented" },
+                new { id = "revit.delete_element", access = "modify", status = "implemented" },
+                new { id = "revit.place_door", access = "create", status = "implemented" },
+                new { id = "revit.place_window", access = "create", status = "implemented" }
             }
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        using var response = await Http.SendAsync(request);
+        using var response = await Http.SendAsync(request).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
+        _registered = true;
     }
 }
