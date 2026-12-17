@@ -13,6 +13,8 @@ on:
       - "adapters/nextcad-ai/NextAI/next_ai/provider.py"
       - "adapters/nextcad-ai/NextAI/next_ai/response_parser.py"
       - "tests/nextai/test_design_intake.py"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
       - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
       - "adapters/nextcad-ai/NextAI/next_ai/engineering_skills.py"
       - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"

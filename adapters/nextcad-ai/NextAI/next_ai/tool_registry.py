@@ -133,7 +133,7 @@ TOOLS = [
                             "type": "array", "maxItems": 120,
                             "items": {
                                 "type": "object", "additionalProperties": False,
-                                "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
+                                "required": ["id", "kind", "preset", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
                                 "properties": {
                                     "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                     "kind": {"enum": ["door", "window"]},
@@ -289,7 +289,7 @@ TOOLS = [
                                                 "type": "array", "maxItems": 120,
                                                 "items": {
                                                     "type": "object", "additionalProperties": False,
-                                                    "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
+                                                    "required": ["id", "kind", "preset", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
                                                     "properties": {
                                                         "id": {"type": "string", "minLength": 1, "maxLength": 100},
                                                         "kind": {"enum": ["door", "window"]},

@@ -59,7 +59,7 @@ Open-to-below areas are explicit voids in the upper slab, not rooms and not over
 
 ## Doors and windows
 
-Doors and windows are part of the architectural schedule, not decoration to add later. Preserve the user's requested count on each floor. Each opening must reference a real room ID and a real wall side. Verify offset + width fits the wall; check height and sill against wall height; door sill is zero; window sill is explicit; openings on a wall must not overlap. Never report an opening as created until the native receipt confirms its wall host and valid geometry.
+Doors and windows are part of the architectural schedule, not decoration to add later. Preserve the user's requested count on each floor. Each opening must reference a real room ID and a real wall side. Verify offset + width fits the wall; check height and sill against wall height; door sill is zero; window sill is explicit; openings on a wall must not overlap. Each opening also carries a native parametric style preset: doors support Simple door, Glass door and (on FreeCAD 26.3+) Sliding door; windows support Fixed, Open 1-pane, Open 2-pane, Sash 2-pane, Sliding 2-pane, Sliding 4-pane, Awning and Opening only. The preset is geometry, not just descriptive text. A host that does not provide a selected preset must fail clearly instead of silently substituting another style. Never report an opening as created until the native receipt confirms its wall host, selected preset and valid geometry.
 
 ## Roofs and elevations
 

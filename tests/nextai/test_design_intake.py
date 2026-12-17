@@ -1,7 +1,15 @@
 """Deterministic architectural interview and grid allocation acceptance tests."""
 from __future__ import annotations
 
+import sys
 import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+UNIVERSAL = ROOT / "adapters" / "universal-host"
+for candidate in (str(UNIVERSAL),):
+    if candidate not in sys.path:
+        sys.path.insert(0, candidate)
 
 from design_intake import (
     _valid_custom_grid_allocations,

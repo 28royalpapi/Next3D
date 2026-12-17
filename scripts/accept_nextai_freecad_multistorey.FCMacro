@@ -112,12 +112,12 @@ try:
         room("stairwell", "Dog-leg Stair Core", 8000, 1000, 2500, 4000, "stairwell"),
     ], openings=[
         {
-            "id": "ground-entry-door", "kind": "door", "room_id": "foyer",
+            "id": "ground-entry-door", "kind": "door", "preset": "Simple door", "room_id": "foyer",
             "wall": "south", "offset_mm": 900, "width_mm": 900,
             "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
         },
         {
-            "id": "ground-living-window", "kind": "window", "room_id": "living",
+            "id": "ground-living-window", "kind": "window", "preset": "Fixed", "room_id": "living",
             "wall": "north", "offset_mm": 1200, "width_mm": 1500,
             "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
         },
@@ -129,12 +129,12 @@ try:
         room("bedroom-upper", "Upper Bedroom 2", 6500, 5000, 4000, 4000, "bedroom"),
     ], openings=[
         {
-            "id": "first-master-door", "kind": "door", "room_id": "master",
+            "id": "first-master-door", "kind": "door", "preset": "Sliding door", "room_id": "master",
             "wall": "south", "offset_mm": 900, "width_mm": 900,
             "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "proposed",
         },
         {
-            "id": "first-bedroom-window", "kind": "window", "room_id": "bedroom-upper",
+            "id": "first-bedroom-window", "kind": "window", "preset": "Open 2-pane", "room_id": "bedroom-upper",
             "wall": "north", "offset_mm": 1000, "width_mm": 1400,
             "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "proposed",
         },
@@ -338,6 +338,11 @@ try:
             opening_obj = valid_native_object(doc, name)
             require(hasattr(doc.getObject(name), "NextAIOpeningId"),
                     "Hosted opening is missing its stable NextAI opening ID.")
+            preset = getattr(doc.getObject(name), "NextAIOpeningPreset", "")
+            require(preset in {"Simple door", "Glass door", "Sliding door", "Fixed",
+                               "Open 1-pane", "Open 2-pane", "Sash 2-pane",
+                               "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"},
+                    "Hosted opening is missing its actual native Arch preset: " + name)
             require(len(list(getattr(doc.getObject(name), "Hosts", []))) >= 1,
                     "Hosted opening has no native wall host: " + name)
             report.setdefault("openings", []).append(opening_obj)
@@ -499,17 +504,17 @@ try:
         ],
         "openings": [
             {
-                "id": "bungalow-entry", "kind": "door", "room_id": "living",
+                "id": "bungalow-entry", "kind": "door", "preset": "Glass door", "room_id": "living",
                 "wall": "south", "offset_mm": 1200, "width_mm": 900,
                 "height_mm": 2100, "sill_height_mm": 0, "dimension_status": "confirmed",
             },
             {
-                "id": "bungalow-kitchen-window", "kind": "window", "room_id": "kitchen",
+                "id": "bungalow-kitchen-window", "kind": "window", "preset": "Open 1-pane", "room_id": "kitchen",
                 "wall": "east", "offset_mm": 700, "width_mm": 1500,
                 "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
             },
             {
-                "id": "bungalow-master-window", "kind": "window", "room_id": "master",
+                "id": "bungalow-master-window", "kind": "window", "preset": "Sliding 2-pane", "room_id": "master",
                 "wall": "north", "offset_mm": 800, "width_mm": 1500,
                 "height_mm": 1200, "sill_height_mm": 900, "dimension_status": "confirmed",
             },
@@ -545,6 +550,13 @@ try:
                 "Bungalow door/window is not hosted in exactly one native wall.")
         require(hasattr(native_opening, "NextAIOpeningId"),
                 "Bungalow door/window lost its stable NextAI opening identifier.")
+        expected_presets = {
+            "bungalow-entry": "Glass door",
+            "bungalow-kitchen-window": "Open 1-pane",
+            "bungalow-master-window": "Sliding 2-pane",
+        }
+        require(getattr(native_opening, "NextAIOpeningPreset", "") == expected_presets[native_opening.NextAIOpeningId],
+                "Bungalow door/window did not preserve its requested native Arch preset.")
     for name in bungalow.get("roof_objects", []):
         valid_native_object(bungalow_doc, name)
         require(getattr(bungalow_doc.getObject(name), "NextAIRoofType", "") == "gable",
@@ -580,6 +592,14 @@ try:
         valid_native_object(bungalow_reopened, name)
         require(len(list(getattr(bungalow_reopened.getObject(name), "Hosts", []))) == 1,
                 "Bungalow opening host relationship was not preserved after save/reopen.")
+        expected_presets = {
+            "bungalow-entry": "Glass door",
+            "bungalow-kitchen-window": "Open 1-pane",
+            "bungalow-master-window": "Sliding 2-pane",
+        }
+        reopened_opening = bungalow_reopened.getObject(name)
+        require(getattr(reopened_opening, "NextAIOpeningPreset", "") == expected_presets[reopened_opening.NextAIOpeningId],
+                "Bungalow native door/window preset was not preserved after save/reopen.")
     for name in bungalow.get("roof_objects", []):
         valid_native_object(bungalow_reopened, name)
         require(getattr(bungalow_reopened.getObject(name), "NextAIRoofType", "") == "gable",

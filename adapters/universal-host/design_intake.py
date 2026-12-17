@@ -963,8 +963,10 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     if placement_mode == "specified" and not _valid_opening_schedule(brief, storeys):
         return {"field": "opening_schedule",
                 "question": (
-                    "List each opening with its level, room ID/name, kind (door/window), type, wall side, "
-                    "wall offset, width and height in millimetres; give a sill height for every window. "
+                    "List each opening with its level, room ID/name, kind (door/window), native preset, "
+                    "wall side, wall offset, width and height in millimetres; give a sill height for every window. "
+                    "For doors use Simple door, Glass door or Sliding door. For windows use Fixed, Open 1-pane, "
+                    "Open 2-pane, Sash 2-pane, Sliding 2-pane, Sliding 4-pane, Awning or Opening only. "
                     "A door sill is zero. Include exactly the confirmed number of doors and windows."
                 )}
 
