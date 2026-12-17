@@ -216,6 +216,9 @@ internal static class BrokerRegistration
                 new { id = "autocad.create_circle", access = "create", status = "implemented" },
                 new { id = "autocad.create_text", access = "create", status = "implemented" },
                 new { id = "autocad.move_entity", access = "modify", status = "implemented" },
+                new { id = "autocad.copy_entity", access = "modify", status = "implemented" },
+                new { id = "autocad.rotate_entity", access = "modify", status = "implemented" },
+                new { id = "autocad.insert_block_reference", access = "create", status = "implemented" },
                 new { id = "autocad.erase_entity", access = "modify", status = "implemented" },
                 new { id = "autocad.set_entity_layer", access = "modify", status = "implemented" }
             }

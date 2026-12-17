@@ -121,6 +121,19 @@ class LiveWorkspaceJournalTests(unittest.TestCase):
         self.assertEqual(context["selection"][0]["id"], "Body")
         self.assertTrue(context["recent_changes"])
 
+    def test_autocad_block_definitions_survive_normalisation_for_native_block_insertion(self):
+        catalogue = {
+            "block_definitions": [
+                {"name": "Door_900", "handle": "2A", "is_dynamic": False},
+                {"name": "Window_1200", "handle": "2B", "is_dynamic": True},
+            ]
+        }
+        journal = LiveWorkspaceJournal()
+        journal.publish("autocad", snapshot(native_catalogue=catalogue))
+        observed = journal.operator_context("autocad")["native_catalogue"]["block_definitions"]
+        self.assertEqual([item["name"] for item in observed], ["Door_900", "Window_1200"])
+        self.assertTrue(observed[1]["is_dynamic"])
+
     def test_native_host_catalogue_survives_normalisation_and_is_available_to_the_operator(self):
         catalogue = {
             "levels": [{"unique_id": "level-1", "name": "Level 1"}],

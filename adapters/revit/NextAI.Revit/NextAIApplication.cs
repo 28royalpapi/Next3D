@@ -479,8 +479,12 @@ internal static class BrokerRegistration
             {
                 new { id = "revit.inspect_project", access = "observe", status = "implemented" },
                 new { id = "revit.create_wall", access = "create", status = "implemented" },
+                new { id = "revit.create_level", access = "create", status = "implemented" },
+                new { id = "revit.create_grid", access = "create", status = "implemented" },
                 new { id = "revit.move_element", access = "modify", status = "implemented" },
+                new { id = "revit.copy_element", access = "modify", status = "implemented" },
                 new { id = "revit.delete_element", access = "modify", status = "implemented" },
+                new { id = "revit.set_parameter", access = "modify", status = "implemented" },
                 new { id = "revit.place_door", access = "create", status = "implemented" },
                 new { id = "revit.place_window", access = "create", status = "implemented" }
             }
