@@ -402,6 +402,7 @@ def _complete_bungalow_proposal(seed: int, index: int, host: str):
     updates = {
         "building_type": "residential",
         "building_form": "bungalow",
+        "storey_intent": "single",
         "storeys": 1,
         "space_program_mode": "custom",
         "room_program": room_program,
@@ -523,6 +524,7 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
     updates = {
         "building_type": "residential",
         "building_form": "duplex",
+        "storey_intent": "multi",
         "storeys": 2,
         "space_program_mode": "custom",
         "room_program": ground_schedule,
