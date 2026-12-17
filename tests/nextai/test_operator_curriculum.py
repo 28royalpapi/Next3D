@@ -51,7 +51,7 @@ class OperatorCurriculumTests(unittest.TestCase):
                 IndexedJSONL(root / "test.jsonl"),
             )
             self.assertEqual(training_integrity["status"], "PASS")
-            self.assertFalse(training_integrity["test_split_used_for_gradient_updates"])
+            self.assertFalse(training_integrity["test_used_for_gradient_updates"])
 
             # Ensure the user-requested two-apartment intake example explicitly
             # asks bungalow vs upper floors instead of guessing from unit count.
