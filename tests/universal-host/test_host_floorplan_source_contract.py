@@ -159,6 +159,46 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_shared_designer_outputs_distinct_multistorey_schedules_and_openings(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        for token in (
+            '"level_room_programs"', '"level_opening_counts"',
+            "HasValidLevelRoomPrograms(storeyCount)",
+            "HasValidLevelOpeningCounts(storeyCount)",
+            "var buildingSpecSchema = new",
+            "multiStoreyFloorPlanSchema",
+            "ValidateBuildingSpec(buildingSpec)",
+            "SummariseBuildingSpec(buildingSpec)",
+            "The current Autodesk native plan-detail path",
+            'type = new { @enum = new[] { "straight", "dog_leg", "half_turn" } }',
+            "level.GetProperty(\"floor_plate\")",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("Storey {levelName} changed its confirmed floor-plate", source)
+        self.assertIn("The staircase well must fit within both adjacent floor plates.", source)
+
+    def test_autocad_and_revit_create_native_stair_plan_details_for_each_adjacent_level(self):
+        autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        revit = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        for token in (
+            "CreateMultiStoreyStairDetails(",
+            "NEXTAI-STAIRS",
+            "floor_to_floor_height_mm",
+            "stairwell is outside one of the adjacent storey floor plates",
+            '["stair_status"] = "native_autocad_2d_plan_detail_only_not_a_3d_bim_stair"',
+            "double station = down ? run - tread * treadDepth : tread * treadDepth;",
+        ):
+            self.assertIn(token, autocad)
+        for token in (
+            "CreateStairPlanDetails(",
+            "NewDetailCurve(view",
+            "riserHeight < 150 || riserHeight > 190",
+            "native_revit_2d_detail_curves_on_both_connected_floor_plans",
+            "three_dimensional_stair_element",
+            "double station = reverse ? run - i * treadDepth : i * treadDepth;",
+        ):
+            self.assertIn(token, revit)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",
