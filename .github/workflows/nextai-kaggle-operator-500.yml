@@ -13,13 +13,6 @@ on:
       - "tests/nextai/test_operator_curriculum.py"
       - ".github/workflows/nextai-kaggle-operator-500.yml"
   workflow_dispatch:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [next3d-2027-release]
-    paths:
-      - "training/nextai/build_operator_curriculum.py"
-      - "training/nextai/kaggle-operator-500/**"
-      - ".github/workflows/nextai-kaggle-operator-500.yml"
 
 permissions:
   contents: read
@@ -30,7 +23,7 @@ concurrency:
 
 jobs:
   validate-and-submit:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-operator-500]')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.body, 'RUN_NEXTAI_OPERATOR_500')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-operator-500]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 270
     steps:
@@ -85,26 +78,28 @@ jobs:
           assert "'--base-model', 'Qwen/Qwen3.5-0.8B'" in train_source
           data_source = "".join(code_cells[2]["source"])
           assert "'--per-topic','18'" in data_source
+          assert "'--two-bedroom-cases','50'" in data_source
           print("NEXTAI_OPERATOR_NOTEBOOK_VALIDATION=PASS")
           print("NEXTAI_OPERATOR_OPTIMIZER_STEP_TARGET=500")
           print("NEXTAI_OPERATOR_CURRICULUM_VERSION=nextai-cad-bim-operator-500-v2")
           print("NEXTAI_OPERATOR_EFFECTIVE_BATCH=2")
-          print("NEXTAI_OPERATOR_DATASET=20 authored domains × 18 cases (360 records), with separate validation/test splits")
+          print("NEXTAI_OPERATOR_DATASET=20 base domains × 18 cases + 50 dedicated two-bedroom plans (410 authored records), separate validation/test splits")
           print("NEXTAI_OPERATOR_KAGGLE_KERNEL=" + metadata["id"])
           PY
 
       - name: Build and audit the exact image-grounded operator corpus
         run: |
           set -euo pipefail
-          python training/nextai/build_operator_curriculum.py --output-dir /tmp/nextai-operator-500-preflight --per-topic 18 --seed 350017
+          python training/nextai/build_operator_curriculum.py --output-dir /tmp/nextai-operator-500-preflight --per-topic 18 --two-bedroom-cases 50 --seed 350017
           python - <<'PY'
           import json
           from pathlib import Path
           root = Path("/tmp/nextai-operator-500-preflight")
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-          expected = {"train": 280, "validation": 40, "test": 40}
+          expected = {"train": 315, "validation": 50, "test": 45}
           assert manifest.get("records") == expected, manifest.get("records")
-          assert manifest.get("images", 0) >= 530, manifest.get("images")
+          assert manifest.get("images", 0) >= 608, manifest.get("images")
+          assert manifest.get("two_bedroom_examples") == 50
           assert manifest.get("native_execution_claimed") is False
           assert set(manifest.get("host_counts", {})) == set(expected)
           for split in expected:
@@ -117,8 +112,9 @@ jobs:
                   for rel in row["images"]:
                       assert (root / rel).is_file(), f"Missing image asset: {rel}"
           topics = {json.loads(line)["topic"] for line in (root / "train.jsonl").read_text(encoding="utf-8").splitlines()}
-          required = {"bungalow_gate", "custom_grid", "room_overlap", "multistorey", "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations", "mep_intake", "mep_coordination", "complete_bungalow", "complete_multistorey"}
+          required = {"bungalow_gate", "custom_grid", "room_overlap", "multistorey", "staircase_coordination", "opening_schedule_detail", "roof_form_coordination", "cad_native_operations", "mep_intake", "mep_coordination", "complete_bungalow", "complete_multistorey", "two_bedroom_floorplan"}
           assert required <= topics, sorted(required - topics)
+          assert len(topics) == 21, sorted(topics)
           print("NEXTAI_OPERATOR_CORPUS_PREFLIGHT=PASS")
           print("NEXTAI_OPERATOR_RECORDS=" + json.dumps(manifest["records"], sort_keys=True))
           print("NEXTAI_OPERATOR_IMAGE_COUNT=" + str(manifest["images"]))
