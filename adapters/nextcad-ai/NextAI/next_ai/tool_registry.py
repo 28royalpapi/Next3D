@@ -72,7 +72,7 @@ TOOLS = [
             "properties": {
                 "floor_plan": {
                     "type": "object", "additionalProperties": False,
-                    "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms"],
+                    "required": ["schema_version", "units", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms", "roof"],
                     "properties": {
                         "schema_version": {"const": "1.0.0"},
                         "units": {"const": "mm"},
@@ -201,7 +201,7 @@ TOOLS = [
                 "building_spec": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["plot", "levels", "staircases"],
+                    "required": ["plot", "levels", "staircases", "roof"],
                     "properties": {
                         "plot": {
                             "type": "object", "additionalProperties": False,
