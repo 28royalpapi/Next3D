@@ -1618,10 +1618,37 @@ The shared operator panel does not expose a write API for this host. Continue us
                 (slabThickness.ValueKind != JsonValueKind.Number || double.IsNaN(slabThickness.GetDouble()) ||
                  double.IsInfinity(slabThickness.GetDouble()) || slabThickness.GetDouble() < 75 || slabThickness.GetDouble() > 600))
                 throw new InvalidOperationException("The AutoCAD 3D shell slab thickness must be between 75 and 600 mm.");
-            FloorPlanBuilder.FloorPlanSpec parsed = FloorPlanBuilder.FromContractJson(floorPlan.GetRawText());
-            if (parsed.Openings.Any(opening => opening.HeightMm <= 0 ||
-                opening.SillHeightMm + opening.HeightMm > parsed.WallHeightMm + 0.5))
-                throw new InvalidOperationException("The AutoCAD 3D shell requires positive opening heights and sill/height dimensions below the wall head.");
+            if (!floorPlan.TryGetProperty("schema_version", out JsonElement floorSchema) ||
+                floorSchema.GetString() != "1.0.0" ||
+                !floorPlan.TryGetProperty("units", out JsonElement floorUnits) ||
+                floorUnits.GetString() != "mm" ||
+                !floorPlan.TryGetProperty("envelope", out JsonElement envelope) ||
+                envelope.ValueKind != JsonValueKind.Object ||
+                !floorPlan.TryGetProperty("rooms", out JsonElement rooms) ||
+                rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0)
+                throw new InvalidOperationException("The AutoCAD 3D shell requires a v1.0.0 millimetre floor plan with an envelope and rooms.");
+            double wallHeight = floorPlan.TryGetProperty("wall_height_mm", out JsonElement wallHeightNode) &&
+                wallHeightNode.ValueKind == JsonValueKind.Number ? wallHeightNode.GetDouble() : 3000;
+            if (double.IsNaN(wallHeight) || double.IsInfinity(wallHeight) || wallHeight < 2000 || wallHeight > 10000)
+                throw new InvalidOperationException("The AutoCAD 3D shell wall height must be between 2,000 and 10,000 mm.");
+            if (floorPlan.TryGetProperty("openings", out JsonElement openings))
+            {
+                if (openings.ValueKind != JsonValueKind.Array)
+                    throw new InvalidOperationException("The AutoCAD 3D shell opening schedule must be an array.");
+                foreach (JsonElement opening in openings.EnumerateArray())
+                {
+                    if (!opening.TryGetProperty("height_mm", out JsonElement heightNode) ||
+                        heightNode.ValueKind != JsonValueKind.Number ||
+                        double.IsNaN(heightNode.GetDouble()) || double.IsInfinity(heightNode.GetDouble()) ||
+                        heightNode.GetDouble() <= 0)
+                        throw new InvalidOperationException("The AutoCAD 3D shell requires a positive height for every door and window.");
+                    double sillHeight = opening.TryGetProperty("sill_height_mm", out JsonElement sillNode) &&
+                        sillNode.ValueKind == JsonValueKind.Number ? sillNode.GetDouble() : 0;
+                    if (double.IsNaN(sillHeight) || double.IsInfinity(sillHeight) || sillHeight < 0 ||
+                        sillHeight + heightNode.GetDouble() > wallHeight + 0.5)
+                        throw new InvalidOperationException("An AutoCAD door/window opening has invalid sill or height dimensions above the wall head.");
+                }
+            }
         }
         else if (tool == "autocad.create_line")
         {
