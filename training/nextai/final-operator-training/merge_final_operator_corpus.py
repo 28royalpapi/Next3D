@@ -361,7 +361,7 @@ def merge_native_operator_trace_corpus(
         "status": "PASS",
         "native_trace_records": len(normalized_trace_rows),
         "native_trace_records_by_host": enriched_manifest["native_operator_trace_records_by_host"],
-        "base_records_by_split": {split: len(rows) for split, rows in read_back_rows(output_dir).items()},
+        "records_by_split": {split: len(rows) for split, rows in base_rows_by_split.items()},
         "verified_artifacts": len(artifact_references),
         "manifest_sha256": sha256(output_dir / "manifest.json"),
         "evidence_manifest_sha256": sha256(output_dir / "operator_evidence_manifest.json"),
