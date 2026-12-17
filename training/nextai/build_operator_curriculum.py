@@ -428,9 +428,10 @@ def _save_images(root: Path, record_id: str, topic: str, seed: int, host: str) -
         image.save(path, format="PNG", optimize=True)
         paths.append(path.relative_to(root).as_posix())
     if topic == "two_bedroom_floorplan":
-        roof_type = ("gable","hip","flat","shed","mansard")[seed % 5]
-        width_mm = 10000 + (seed % 5) * 500
-        depth_mm = 8500 + (seed % 4) * 500
+        variant = int(record_id.rsplit("-", 1)[-1]) - 1
+        roof_type = ("gable","hip","flat","shed","mansard")[variant % 5]
+        width_mm = 10000 + (variant % 5) * 500
+        depth_mm = 8500 + (variant % 4) * 500
         save("two_bedroom_plan", draw_two_bedroom_plan(seed, width_mm, depth_mm, roof_type))
     elif topic in {"bungalow_gate", "complete_bungalow"}:
         save("plan", draw_architecture(seed, kind="bungalow"))
