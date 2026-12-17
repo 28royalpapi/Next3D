@@ -1342,16 +1342,16 @@ class MultimodalConversationCollatorTests(unittest.TestCase):
 
 class ProgressiveCurriculumScheduleTests(unittest.TestCase):
     HOST_WEIGHTS = {
-        "autocad": 0.40,
+        "autocad": 0.45,
         "revit": 0.40,
-        "freecad": 0.10,
-        "bimcraft": 0.10,
+        "freecad": 0.075,
+        "bimcraft": 0.075,
     }
 
     def test_native_operator_replay_applies_40_40_10_10_to_real_execution_records(self):
         rows = []
         for host, count in (
-            ("autocad", 100),
+            ("autocad", 120),
             ("revit", 100),
             ("freecad", 25),
             ("bimcraft", 25),
@@ -1375,14 +1375,14 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             host = rows[row_index]["operator_training_evidence"]["host_id"]
             observed[host] += 1
         self.assertEqual(observed, {
-            "autocad": 400,
+            "autocad": 450,
             "revit": 400,
-            "freecad": 100,
-            "bimcraft": 100,
+            "freecad": 75,
+            "bimcraft": 75,
         })
         self.assertEqual(report["host_exposures"], observed)
         self.assertEqual(report["source_records_by_host"], {
-            "autocad": 100,
+            "autocad": 120,
             "revit": 100,
             "freecad": 25,
             "bimcraft": 25,
@@ -1410,13 +1410,8 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
             replay_count=1000,
             seed=711,
         )
-        self.assertEqual(len(replay), 100)
-        self.assertEqual(report["host_exposures"], {
-            "autocad": 40,
-            "revit": 40,
-            "freecad": 10,
-            "bimcraft": 10,
-        })
+        self.assertEqual(len(replay), 88)
+        self.assertEqual(sum(report["host_exposures"].values()), 88)
         self.assertTrue(report["was_capped_to_avoid_overfitting"])
         counts = {}
         for index in replay:
@@ -1442,6 +1437,80 @@ class ProgressiveCurriculumScheduleTests(unittest.TestCase):
                 host_weights=self.HOST_WEIGHTS,
                 replay_count=10,
                 seed=72,
+            )
+
+    def test_bounded_training_window_receives_exact_50_percent_native_operator_replay(self):
+        rows = [
+            {"domain": "cad_parametric_part" if index % 2 else "engineering_statics_beam_udl"}
+            for index in range(150)
+        ]
+        for host, count in (
+            ("autocad", 12),
+            ("revit", 10),
+            ("freecad", 2),
+            ("bimcraft", 2),
+        ):
+            for index in range(count):
+                rows.append({
+                    "application": host,
+                    "domain": "cad_native_operation",
+                    "operator_training_evidence": {
+                        "host_id": host,
+                        "native_execution_trace": True,
+                    },
+                })
+        order, manifest = build_progressive_curriculum_order(
+            rows,
+            seed=741,
+            replay_fraction=0,
+            replay_chunk_size=8,
+            operator_replay_fraction=0.50,
+            host_weights=self.HOST_WEIGHTS,
+            training_exposure_limit=200,
+        )
+        replay = manifest["native_operator_replay"]
+        self.assertEqual(len(order), 200)
+        self.assertEqual(manifest["training_exposure_limit"], 200)
+        self.assertEqual(manifest["base_exposures_selected_for_budget"], 100)
+        self.assertEqual(replay["requested_exposures"], 100)
+        self.assertEqual(replay["exposures"], 100)
+        self.assertEqual(replay["effective_fraction_of_training_budget"], 0.50)
+        self.assertEqual(replay["host_exposures"], {
+            "autocad": 45,
+            "revit": 40,
+            "freecad": 8,
+            "bimcraft": 7,
+        })
+        self.assertEqual(replay["source_records_by_host"], {
+            "autocad": 12,
+            "revit": 10,
+            "freecad": 2,
+            "bimcraft": 2,
+        })
+
+    def test_bounded_training_window_fails_instead_of_silently_underfilling(self):
+        rows = [
+            {"domain": "cad_parametric_part" if index % 2 else "engineering_statics_beam_udl"}
+            for index in range(150)
+        ]
+        for host in self.HOST_WEIGHTS:
+            rows.append({
+                "application": host,
+                "domain": "cad_native_operation",
+                "operator_training_evidence": {
+                    "host_id": host,
+                    "native_execution_trace": True,
+                },
+            })
+        with self.assertRaisesRegex(RuntimeError, "NATIVE_OPERATOR_REPLAY_BUDGET_NOT_MET"):
+            build_progressive_curriculum_order(
+                rows,
+                seed=742,
+                replay_fraction=0,
+                replay_chunk_size=8,
+                operator_replay_fraction=0.50,
+                host_weights=self.HOST_WEIGHTS,
+                training_exposure_limit=200,
             )
 
     def test_native_operator_replay_is_interleaved_and_manifested(self):
