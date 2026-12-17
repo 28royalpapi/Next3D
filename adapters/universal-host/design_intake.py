@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import math
+import re
 from typing import Any, Mapping
 
 from staircase_design import generate_staircase_options
@@ -562,6 +563,62 @@ def _valid_opening_schedule(brief: Mapping[str, Any], storeys: int) -> bool:
     if storeys == 1:
         return actual_doors == expected_doors and actual_windows == expected_windows
     return True
+
+
+_STOREY_NUMBERS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+
+
+def explicit_storey_updates(
+    user_text: str,
+    updates: Mapping[str, Any],
+    known_brief: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Do not accept a model-inferred storey count without explicit user wording."""
+    result = dict(updates)
+    value = str(user_text or "").casefold()
+    negative_bungalow = bool(
+        re.search(r"\b(?:not|isn't|isnt|is not)\s+(?:a\s+)?bungalow\b", value)
+    )
+    bungalow_only = bool(
+        re.search(r"\bbungalow\b", value)
+        or re.search(r"\bground[- ]floor[- ]only\b", value)
+        or re.search(r"\bsingle[- ]storey\b|\bone[- ]storey\b|\bone[- ]floor\b", value)
+    )
+    if bungalow_only and not negative_bungalow:
+        result["building_form"] = "bungalow"
+        result["storeys"] = 1
+        return result
+
+    words = "|".join(sorted(_STOREY_NUMBERS, key=len, reverse=True))
+    match = re.search(
+        r"\b(\d{1,2}|" + words + r")\s*(?:storeys?|stories|floors?|levels?)\b",
+        value,
+    )
+    if match:
+        token = match.group(1)
+        result["storeys"] = int(token) if token.isdigit() else _STOREY_NUMBERS[token]
+        if result["storeys"] > 1 and (
+            negative_bungalow or "multi" in value or "duplex" in value
+        ):
+            result.setdefault("building_form", "multi-storey")
+        return result
+    if re.search(r"\bground\s+(?:and|to)\s+(?:first|1st)\s+floor\b", value):
+        result["storeys"] = 2
+        return result
+    if negative_bungalow or re.search(r"\bmulti[- ]storey\b", value):
+        result.pop("storeys", None)
+        if negative_bungalow:
+            result.setdefault("building_form", "multi-storey")
+        return result
+
+    # A model must not fill storeys=1 merely because the prompt mentioned a
+    # ground floor or several apartments located on the ground floor.
+    if "storeys" not in known_brief:
+        result.pop("storeys", None)
+    return result
 
 
 def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
