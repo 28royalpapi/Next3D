@@ -80,10 +80,58 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Install Python and Rust for the patched Beamcraft host
+        shell: pwsh
+        run: |
+          choco install python312 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Python 3.12 installation failed." }
+          rustup update stable
+          if ($LASTEXITCODE -ne 0) { throw "Rust stable update failed." }
+          rustup default stable
+      - name: Fetch the pinned BIMCraft source and apply the native NextAI Assistant patch
+        shell: bash
+        run: |
+          git submodule update --init --depth 1 upstream/BIMCraft
+          bash scripts/apply-source-patches.sh --only nextbim
+      - name: Verify the patched host starts NextAI invisibly and opens the native Assistant
+        shell: pwsh
+        run: |
+          $main = Get-Content "upstream/BIMCraft/apps/bimcraft/src/main.rs" -Raw
+          $dock = Get-Content "upstream/BIMCraft/crates/ui-egui/src/dock.rs" -Raw
+          if ($main -notmatch "start_nextai_runtime\\(\\)") { throw "Beamcraft does not auto-start the local NextAI runtime." }
+          if ($main -notmatch "--runtime-only") { throw "Beamcraft does not start NextAI in hidden runtime mode." }
+          if ($dock -notmatch "Palette::Assistant => msg!\\(\\"NextAI\\"\\)") { throw "The native Assistant is not branded NextAI." }
+          if ($dock -notmatch "d.show\\(Palette::Assistant, true\\)") { throw "The native NextAI panel is not set to open at startup." }
+          Write-Host "BEAMCRAFT_NEXTAI_NATIVE_PANEL=PASS"
       - name: Compile the shared CAD/BIM designer control and strict floor-plan schema
         run: dotnet build tests/next-ai/NextAI.DesignerContract.csproj --configuration Release
       - name: Build the standalone NextAI Windows assistant
         run: dotnet publish apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/NextAI-Windows
+      - name: Build the patched Beamcraft desktop app and native command bridge
+        working-directory: upstream/BIMCraft
+        shell: pwsh
+        env:
+          BIMCRAFT_KEY_SECRET: ${{ secrets.BIMCRAFT_KEY_SECRET }}
+          BIMCRAFT_REQUIRE_KEY_SECRET: "1"
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:BIMCRAFT_KEY_SECRET)) {
+            throw "BIMCRAFT_KEY_SECRET is required to build a distributable Beamcraft app without the development key."
+          }
+          cargo build --release --locked --target x86_64-pc-windows-msvc -p bimcraft -p bimcraft-cli
+          if ($LASTEXITCODE -ne 0) { throw "Patched Beamcraft desktop or CLI build failed." }
+      - name: Verify the Beamcraft executables
+        shell: pwsh
+        run: |
+          $bin = "upstream/BIMCraft/target/x86_64-pc-windows-msvc/release"
+          foreach ($exe in @("bimcraft.exe", "bimcraft-cli.exe")) {
+            if (!(Test-Path (Join-Path $bin $exe))) { throw "Missing patched Beamcraft executable: $exe" }
+          }
+          $version = & "$bin/bimcraft-cli.exe" --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch "^bimcraft-cli 0\\.12\\.0$") {
+            throw "Patched Beamcraft CLI smoke test failed: $version"
+          }
+          Write-Host "BEAMCRAFT_WINDOWS_DESKTOP_BUILD=PASS"
       - name: Parse the customer-facing PowerShell installer and Autodesk builder
         shell: pwsh
         run: |
@@ -161,7 +209,19 @@ jobs:
           $installScript = Join-Path $env:GITHUB_WORKSPACE "scripts/Install-NextAI-Connectors.ps1"
           Copy-Item $installScript "dist/NextAI-Windows/Install-NextAI-Connectors.ps1" -Force
           Copy-Item "apps/NextAI.Desktop/connectors/README.md" "dist/NextAI-Windows/CONNECTORS-README.txt" -Force
+          $beamcraftSource = "upstream/BIMCraft/target/x86_64-pc-windows-msvc/release"
+          $beamcraftDestination = "dist/NextAI-Windows/Beamcraft"
+          New-Item -ItemType Directory -Force -Path $beamcraftDestination | Out-Null
+          Copy-Item "$beamcraftSource/bimcraft.exe", "$beamcraftSource/bimcraft-cli.exe" -Destination $beamcraftDestination -Force
+          Copy-Item "upstream/BIMCraft/LICENSE-MIT", "upstream/BIMCraft/LICENSE-APACHE", "upstream/BIMCraft/NOTICE", "upstream/BIMCraft/README.md" -Destination $beamcraftDestination -Force
+          New-Item -ItemType Directory -Force -Path "$beamcraftDestination/fonts/ibm-plex-sans", "$beamcraftDestination/fonts/ibm-plex-mono" | Out-Null
+          Copy-Item "upstream/BIMCraft/assets/fonts/ibm-plex-sans/OFL.txt" "$beamcraftDestination/fonts/ibm-plex-sans/OFL.txt" -Force
+          Copy-Item "upstream/BIMCraft/assets/fonts/ibm-plex-mono/OFL.txt" "$beamcraftDestination/fonts/ibm-plex-mono/OFL.txt" -Force
+          if (!(Test-Path "$beamcraftDestination/bimcraft.exe") -or !(Test-Path "$beamcraftDestination/bimcraft-cli.exe")) {
+            throw "The NextAI-enabled Beamcraft desktop bundle is incomplete."
+          }
           Write-Host "NEXTAI_FOUR_NATIVE_CONNECTOR_KIT=PASS"
+          Write-Host "NEXTAI_BEAMCRAFT_NATIVE_DESKTOP_BUNDLE=PASS"
           Write-Host "NEXTAI_STANDALONE_WINDOWS_PACKAGE=PASS"
       - name: Upload standalone NextAI assistant with its local model runtime
         uses: actions/upload-artifact@v4
