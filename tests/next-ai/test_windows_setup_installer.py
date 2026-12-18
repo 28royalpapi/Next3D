@@ -55,7 +55,6 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("EnsureRuntimeOnlyAsync", main)
 
     def test_autodesk_connectors_launch_the_hidden_local_runtime_from_host_startup(self):
-        shared = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj").read_text(encoding="utf-8")
         bootstrap = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs").read_text(encoding="utf-8")
         for project_path in (
             "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
@@ -86,7 +85,6 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("Beamcraft\\\\bimcraft.exe", install)
         self.assertIn("throw", install)
         self.assertIn("$revitYears = @(\"2017\",", install)
-        self.assertIn("-RevitYears",$builder if False else "-RevitYears")
 
 
 if __name__ == "__main__":
