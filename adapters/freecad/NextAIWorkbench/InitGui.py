@@ -9,10 +9,17 @@ os.environ["NEXTAI_HOST_ID"] = "freecad"
 
 def _ensure_nextai_runtime():
     """Start the hidden per-user model host without asking the FreeCAD user to configure anything."""
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if not local_app_data:
-        return
-    executable = os.path.join(local_app_data, "Programs", "NextAI", "NextAI.exe")
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    install_dir = ""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\\Next3D\\NextAI") as key:
+            install_dir, _ = winreg.QueryValueEx(key, "InstallDir")
+    except (ImportError, OSError):
+        pass
+    if not install_dir:
+        install_dir = os.path.join(local_app_data, "Programs", "NextAI")
+    executable = os.path.join(install_dir, "NextAI.exe")
     if not os.path.isfile(executable):
         return
     try:
