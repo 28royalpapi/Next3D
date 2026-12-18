@@ -76,13 +76,13 @@ jobs:
 
       - name: Install Kaggle CLI
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle requests six
 
       - name: Stop the superseded 6,000-to-12,000 Kaggle continuation without deleting its kernel
         id: stop-old
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
@@ -147,7 +147,7 @@ jobs:
         id: parent
         if: steps.stop-old.outputs.stop_verified == 'true'
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
@@ -197,7 +197,7 @@ jobs:
       - name: Push one 8,000-step continuation from the original 6,000-step parent
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           PINNED_COMMIT="$(git rev-parse HEAD)"
@@ -247,7 +247,7 @@ jobs:
       - name: Confirm Kaggle accepted the final operator kernel
         if: steps.parent.outputs.parent_ready == 'true'
         env:
-          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-final-cad-bim-operator-training"
