@@ -20,10 +20,10 @@ namespace NextAI.DotNetWorkspace
         {
             if (IsHealthy()) return;
 
-            bool ownsMutex = false;
-            try
+            using (var mutex = new Mutex(false, MutexName))
             {
-                using (var mutex = new Mutex(false, MutexName))
+                bool ownsMutex = false;
+                try
                 {
                     try { ownsMutex = mutex.WaitOne(0); }
                     catch (AbandonedMutexException) { ownsMutex = true; }
@@ -52,15 +52,17 @@ namespace NextAI.DotNetWorkspace
                     Process.Start(start);
                     WriteDiagnostic("Started the per-user NextAI runtime host.");
                 }
-            }
-            catch (Exception ex)
-            {
-                WriteDiagnostic("Could not start the local runtime: " + ex.Message);
-            }
-            finally
-            {
-                // The Mutex is disposed by the using block. WaitOne(0) ownership
-                // is released there with ReleaseMutex before the handle closes.
+                catch (Exception ex)
+                {
+                    WriteDiagnostic("Could not start the local runtime: " + ex.Message);
+                }
+                finally
+                {
+                    if (ownsMutex)
+                    {
+                        try { mutex.ReleaseMutex(); } catch { }
+                    }
+                }
             }
         }
 
@@ -84,23 +86,23 @@ namespace NextAI.DotNetWorkspace
         private static bool IsNextAIProcessRunning()
         {
             Process[] processes = new Process[0];
+            bool found = false;
             try
             {
                 processes = Process.GetProcessesByName("NextAI");
                 foreach (Process process in processes)
                 {
-                    try { if (!process.HasExited) return true; }
+                    try { if (!process.HasExited) found = true; }
                     catch { }
                     finally { process.Dispose(); }
                 }
-                return false;
             }
             catch
             {
                 foreach (Process process in processes)
                     try { process.Dispose(); } catch { }
-                return false;
             }
+            return found;
         }
 
         private static string ResolveNextAIExecutable()
@@ -108,7 +110,7 @@ namespace NextAI.DotNetWorkspace
             try
             {
                 object configured = Registry.GetValue(
-                    @"HKEY_CURRENT_USER\\Software\\Next3D\\NextAI", "InstallDir", null);
+                    @"HKEY_CURRENT_USER\Software\Next3D\NextAI", "InstallDir", null);
                 string installDir = configured as string;
                 if (!string.IsNullOrWhiteSpace(installDir))
                 {
