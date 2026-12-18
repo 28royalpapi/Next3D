@@ -37,10 +37,10 @@ class NextAIWindowsSetupTests(unittest.TestCase):
     def test_one_click_setup_registers_the_stable_runtime_location_and_background_startup(self):
         setup = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         bootstrap = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs").read_text(encoding="utf-8")
-        self.assertIn(r'Subkey: "Software\\Next3D\\NextAI"; ValueName: "InstallDir"', setup)
-        self.assertIn(r'Name: "{autostartup}\\NextAI Runtime"', setup)
+        self.assertIn(r'Subkey: "Software\Next3D\NextAI"; ValueName: "InstallDir"', setup)
+        self.assertIn(r'Name: "{autostartup}\NextAI Runtime"', setup)
         self.assertIn('Parameters: "--runtime-only"', setup)
-        self.assertIn(r'HKEY_CURRENT_USER\\Software\\Next3D\\NextAI', bootstrap)
+        self.assertIn(r'HKEY_CURRENT_USER\Software\Next3D\NextAI', bootstrap)
         self.assertIn('http://127.0.0.1:8001/health', bootstrap)
         self.assertIn('NextAI.exe', bootstrap)
 
@@ -82,7 +82,7 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn('"--runtime-only"', freecad)
         self.assertIn("def ensure_nextai_runtime_startup", beamcraft)
         self.assertIn("start_nextai_runtime();", beamcraft)
-        self.assertIn("Beamcraft\\\\bimcraft.exe", install)
+        self.assertIn('Join-Path $PSScriptRoot "Beamcraft/bimcraft.exe"', install)
         self.assertIn("throw", install)
         self.assertIn("$revitYears = @(\"2017\",", install)
 
