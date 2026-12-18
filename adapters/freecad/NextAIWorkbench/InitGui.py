@@ -1,8 +1,55 @@
 """FreeCAD Workbench registration entry point for the standalone NextAI add-on."""
 import os
+import subprocess
+import socket
 import FreeCADGui as Gui
 
 os.environ["NEXTAI_HOST_ID"] = "freecad"
+
+
+def _ensure_nextai_runtime():
+    """Start the hidden per-user model host without asking the FreeCAD user to configure anything."""
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if not local_app_data:
+        return
+    executable = os.path.join(local_app_data, "Programs", "NextAI", "NextAI.exe")
+    if not os.path.isfile(executable):
+        return
+    try:
+        with socket.create_connection(("127.0.0.1", 8001), timeout=0.25):
+            return
+    except OSError:
+        pass
+    try:
+        listing = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq NextAI.exe", "/NH"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if any(line.strip().lower().startswith("nextai.exe") for line in listing.stdout.splitlines()):
+            return
+    except Exception:
+        pass
+    try:
+        subprocess.Popen(
+            [executable, "--runtime-only"],
+            cwd=os.path.dirname(executable),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception as exc:
+        try:
+            import FreeCAD
+            FreeCAD.Console.PrintWarning("NextAI local runtime could not be started: %s\\n" % exc)
+        except Exception:
+            pass
+
+
+_ensure_nextai_runtime()
 
 
 class NextAIShowWorkspaceCommand:
