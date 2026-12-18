@@ -64,7 +64,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Windows build matrix scans Revit 2014–2027. Legacy .NET Framework project serves 2014–2020; current shared WPF project serves 2021–2027. Build against the exact installed RevitAPI/RevitAPIUI assemblies; use ExternalEvent and native Transactions; no version is marked released before native acceptance."
+        "host_version_policy": "Windows installer targets Revit 2017–2027. Legacy .NET Framework adapters serve 2017–2020; current shared adapter serves 2021–2027. Compile against the exact installed RevitAPI/RevitAPIUI assemblies; use ExternalEvent and native Transactions. No version is released before native acceptance."
       },
       "initial_capability_groups": [
         "project_and_levels",
@@ -95,7 +95,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Standalone FreeCAD is a separate host target from the internal NextCAD fork. Probe its embedded Python, Qt/PySide, Draft and Arch APIs. Current shared agent requires Python 3.10+."
+        "host_version_policy": "Standalone FreeCAD is a separate host target from internal NextCAD. Install the NextAIWorkbench under the per-user Mod directory and set AutoloadModule so its dock opens at startup. Require embedded Python 3.10+ and probe the actual PySide, Draft, Arch, transaction and geometry APIs; FreeCAD 0.21 installs embedding Python 3.8 are not compatible with the current shared agent."
       },
       "initial_capability_groups": [
         "document_and_selection_inspection",
@@ -127,7 +127,7 @@
         "supported_operating_systems": [
           "windows"
         ],
-        "host_version_policy": "Connect to the already-open BIMCraft desktop. Inspect serverInfo and negotiate the supported MCP protocol; list_commands is authoritative for exact command IDs and argument schemas."
+        "host_version_policy": "The standard NextAI installer bundles the pinned NextAI-patched Beamcraft/BIMCraft desktop application and CLI; the in-host NextAI Assistant is native to that build. The host starts the hidden local NextAI runtime and communicates through the local MCP command interface. A vanilla upstream BIMCraft install is not modified."
       },
       "initial_capability_groups": [
         "project_and_model_inspection",
