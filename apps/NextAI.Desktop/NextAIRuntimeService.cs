@@ -35,6 +35,45 @@ public sealed class NextAIRuntimeService : IDisposable
             string runtime = ResolveRuntimeDirectory() ?? throw new DirectoryNotFoundException(
                 "Install the verified Windows runtime in runtime\\NextAI beside NextAI.exe or %LOCALAPPDATA%\\NextAI\\runtime\\NextAI.");
             var package = ValidatePackage(runtime);
+
+            // Reuse a server started by another host or by the hidden runtime supervisor.
+            // This prevents AutoCAD, Revit and FreeCAD from racing to bind the same port.
+            if (_process != null)
+            {
+                try
+                {
+                    if (_process.HasExited)
+                    {
+                        _process.Dispose();
+                        _process = null;
+                        _startedHere = false;
+                    }
+                }
+                catch
+                {
+                    try { _process.Dispose(); } catch { }
+                    _process = null;
+                    _startedHere = false;
+                }
+            }
+
+            using (Process? existing = FindRunningPackagedServer(package.Server))
+            {
+                if (existing != null)
+                {
+                    State = "starting";
+                    Message = "Another NextAI host is starting the local model…";
+                    if (await WaitForExistingServerAsync(existing, token))
+                    {
+                        State = "ready";
+                        Message = "NextAI is ready. The shared local model is serving all installed hosts.";
+                        return true;
+                    }
+                    if (!existing.HasExited)
+                        throw new TimeoutException("The existing NextAI model server did not become ready within five minutes.");
+                }
+            }
+
             string state = Path.Combine(runtime, "state");
             Directory.CreateDirectory(state);
             string log = Path.Combine(state, "llama-server.log");
@@ -170,6 +209,48 @@ public sealed class NextAIRuntimeService : IDisposable
             throw new InvalidDataException("Runtime receipt contains a path outside NextAI.");
         if (!File.Exists(path)) throw new FileNotFoundException("Runtime package file is missing: " + relative);
         return path;
+    }
+
+    private static Process? FindRunningPackagedServer(string expectedPath)
+    {
+        string expected = Path.GetFullPath(expectedPath);
+        Process[] processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(expected));
+        foreach (Process process in processes)
+        {
+            bool match = false;
+            try
+            {
+                if (!process.HasExited)
+                {
+                    string actual = process.MainModule?.FileName ?? "";
+                    match = !string.IsNullOrWhiteSpace(actual) &&
+                        string.Equals(Path.GetFullPath(actual), expected, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { }
+            if (match)
+            {
+                foreach (Process other in processes)
+                    if (!ReferenceEquals(other, process)) other.Dispose();
+                return process;
+            }
+            process.Dispose();
+        }
+        return null;
+    }
+
+    private static async Task<bool> WaitForExistingServerAsync(Process process, CancellationToken token)
+    {
+        DateTime deadline = DateTime.UtcNow.AddMinutes(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            try { if (process.HasExited) return false; }
+            catch { return false; }
+            if (await IsReadyAsync(token)) return true;
+            await Task.Delay(1500, token);
+        }
+        return false;
     }
 
     private static async Task<bool> IsReadyAsync(CancellationToken token)
