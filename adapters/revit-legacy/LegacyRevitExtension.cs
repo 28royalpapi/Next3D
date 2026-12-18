@@ -29,6 +29,7 @@ namespace NextAI.Revit.Legacy
         public Result OnStartup(UIControlledApplication application)
         {
             Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit");
+            NextAI.DotNetWorkspace.NextAIRuntimeBootstrap.EnsureStarted();
             _handler = new LegacyRevitEventHandler();
             _externalEvent = ExternalEvent.Create(_handler);
             _page = new LegacyRevitPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
