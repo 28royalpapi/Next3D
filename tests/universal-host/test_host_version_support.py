@@ -77,11 +77,8 @@ class RevitVersionTests(unittest.TestCase):
         self.assertTrue(resolve_revit("2025").requires_runtime_selection)
         self.assertTrue(resolve_revit("2026").requires_runtime_selection)
 
-    def test_2014_to_2020_targets_are_known_but_legacy_adapter_required(self):
+    def test_2017_to_2020_targets_use_the_legacy_framework_adapter(self):
         expected = {
-            2014: "net40",
-            2015: "net45",
-            2016: "net452",
             2017: "net452",
             2018: "net452",
             2019: "net47",
@@ -94,9 +91,11 @@ class RevitVersionTests(unittest.TestCase):
                 self.assertFalse(result.compatible)
                 self.assertEqual(result.support_tier, "legacy_adapter_required")
 
-    def test_revit_before_2014_requires_a_separate_legacy_adapter(self):
-        with self.assertRaises(HostVersionError):
-            resolve_revit("2013")
+    def test_revit_before_2017_is_outside_the_requested_support_range(self):
+        for year in ("2014", "2015", "2016"):
+            with self.subTest(year=year):
+                with self.assertRaises(HostVersionError):
+                    resolve_revit(year)
 
 
 class FreeCADVersionTests(unittest.TestCase):
