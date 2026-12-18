@@ -50,6 +50,7 @@
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeViewportCapture.cs" Link="NativeViewportCapture.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs" Link="NativeOperatorTraceRecorder.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net48'" />
