@@ -20,6 +20,9 @@ public partial class MainWindow : Window
 {
     private readonly NextAIRuntimeService _runtime = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _runtimeSupervisorTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly bool _runtimeOnly;
+    private bool _runtimeSupervisorBusy;
     private bool _ready;
     private bool _userSelectedHost;
     private bool _changingHostProgrammatically;
@@ -37,9 +40,21 @@ public partial class MainWindow : Window
     private string? _pendingOperatorTraceVersion;
     private bool _pendingOperatorTraceConsent;
 
-    public MainWindow()
+    public MainWindow(bool runtimeOnly = false)
     {
+        _runtimeOnly = runtimeOnly;
         InitializeComponent();
+        if (_runtimeOnly)
+        {
+            // The host-launched runtime process has no visible window or taskbar button.
+            ShowInTaskbar = false;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            Width = 1;
+            Height = 1;
+            Opacity = 0;
+            WindowState = WindowState.Minimized;
+        }
         _changingHostProgrammatically = true;
         HostSelector.ItemsSource = new List<HostOption>
         {
@@ -57,11 +72,19 @@ public partial class MainWindow : Window
             await PollPendingNativeSaveReopenReceiptsAsync();
             RefreshHost();
         };
-        _timer.Start();
+        _runtimeSupervisorTimer.Tick += async (_, _) => await EnsureRuntimeOnlyAsync();
+        if (!_runtimeOnly) _timer.Start();
+        else _runtimeSupervisorTimer.Start();
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        if (_runtimeOnly)
+        {
+            await EnsureRuntimeOnlyAsync();
+            return;
+        }
+
         ModelState.Text = "Verifying local model…";
         _ready = await _runtime.EnsureReadyAsync();
         ModelState.Text = _ready ? "Model ready · local only" : "Model not ready";
@@ -546,9 +569,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task EnsureRuntimeOnlyAsync()
+    {
+        if (_runtimeSupervisorBusy) return;
+        _runtimeSupervisorBusy = true;
+        try
+        {
+            _ready = await _runtime.EnsureReadyAsync();
+            ModelState.Text = _ready ? "Background model ready · local only" : "Background model unavailable";
+            ModelState.ToolTip = _runtime.Message;
+        }
+        finally
+        {
+            _runtimeSupervisorBusy = false;
+        }
+    }
+
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _timer.Stop();
+        _runtimeSupervisorTimer.Stop();
         _bimCraft?.Dispose();
         _bimCraft = null;
         _runtime.Dispose();
