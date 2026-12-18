@@ -32,9 +32,14 @@ SetupLogging=yes
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+Root: HKCU; Subkey: "Software\Next3D\NextAI"; ValueName: "InstallDir"; ValueType: string; ValueData: "{app}"; Flags: uninsdeletevalue
+
 [Icons]
 Name: "{autoprograms}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autostartup}\NextAI Runtime"; Filename: "{app}\NextAI.exe"; Parameters: "--runtime-only"; WorkingDir: "{app}"
+Name: "{autoprograms}\Beamcraft (BIMCraft)"; Filename: "{app}\Beamcraft\bimcraft.exe"; WorkingDir: "{app}\Beamcraft"; Check: FileExists(ExpandConstant('{app}\Beamcraft\bimcraft.exe'))
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a NextAI desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
