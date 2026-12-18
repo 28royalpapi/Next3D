@@ -33,6 +33,7 @@ public sealed class NextAIExtension : IExtensionApplication
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+        NextAIRuntimeBootstrap.EnsureStarted();
         RegisterBrokerSafely();
         _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
