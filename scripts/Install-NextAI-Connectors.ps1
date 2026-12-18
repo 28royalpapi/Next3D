@@ -120,11 +120,13 @@ Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
 $autodeskRoot = Join-Path $env:ProgramFiles "Autodesk"
 $foundAutodeskHost = $false
-foreach ($year in @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")) {
-    if ((Test-Path (Join-Path $autodeskRoot "AutoCAD $year")) -or
-        (Test-Path (Join-Path $autodeskRoot "Revit $year"))) {
-        $foundAutodeskHost = $true
-    }
+$autoCADYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
+$revitYears = @("2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
+foreach ($year in $autoCADYears) {
+    if (Test-Path (Join-Path $autodeskRoot "AutoCAD $year")) { $foundAutodeskHost = $true }
+}
+foreach ($year in $revitYears) {
+    if (Test-Path (Join-Path $autodeskRoot "Revit $year")) { $foundAutodeskHost = $true }
 }
 function Ensure-NextAIBuildTools {
     $toolRoot = Join-Path $env:LOCALAPPDATA "NextAI/BuildTools"
@@ -182,8 +184,8 @@ if ($foundAutodeskHost) {
     $buildTools = Ensure-NextAIBuildTools
     $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
     $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
-    $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
-                   "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
+    $buildArgs = @("-AutoCADYears",$autoCADYears,
+                   "-RevitYears",$revitYears,
                    "-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
@@ -204,5 +206,9 @@ Write-Host "AutoCAD/Revit: built against locally installed proprietary API assem
 if ($foundAutodeskHost) {
     Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
 }
-Write-Host "BIMCraft: NextAI is the built-in Assistant in the patched host; the standalone app detects the running BIMCraft process and searches standard install folders for its CLI."
-Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
+$beamcraftExe = Join-Path $PSScriptRoot "Beamcraft/bimcraft.exe"
+if (!(Test-Path $beamcraftExe)) {
+    throw "This one-click release package is incomplete: the patched Beamcraft/BIMCraft desktop host is missing. The unmodified upstream BIMCraft application cannot be given the NextAI native Assistant panel by copying a connector alone."
+}
+Write-Host "Beamcraft/BIMCraft: NextAI-enabled native desktop build is bundled at $beamcraftExe."
+Write-Host "AutoCAD and Revit extensions are registered per user and survive host reinstall. FreeCAD uses a per-user NextAI startup workbench. The Beamcraft native Assistant is built into the bundled patched desktop app."
