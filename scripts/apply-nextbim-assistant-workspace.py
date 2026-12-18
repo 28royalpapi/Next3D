@@ -296,11 +296,45 @@ def replace_once(path: Path, old: str, new: str, description: str) -> None:
 
 
 
+def ensure_nextai_runtime_startup(root: Path) -> None:
+    """Let the patched Windows BIMCraft host start NextAI's model service invisibly."""
+    main_source = root / "apps/bimcraft/src/main.rs"
+    source = main_source.read_text(encoding="utf-8")
+    marker = "fn main() -> ExitCode {"
+    helper = r'''#[cfg(windows)]
+fn start_nextai_runtime() {
+    use std::os::windows::process::CommandExt;
+    let Some(local) = std::env::var_os("LOCALAPPDATA") else { return; };
+    let executable = PathBuf::from(local).join("Programs").join("NextAI").join("NextAI.exe");
+    if executable.is_file() {
+        let _ = std::process::Command::new(executable)
+            .arg("--runtime-only")
+            .creation_flags(0x08000000)
+            .spawn();
+    }
+}
+
+#[cfg(not(windows))]
+fn start_nextai_runtime() {}
+
+'''
+    if "fn start_nextai_runtime()" not in source:
+        if source.count(marker) != 1:
+            raise SystemExit("Could not find the unique BIMCraft application entry point for the NextAI runtime hook.")
+        source = source.replace(marker, helper + marker, 1)
+    if "    start_nextai_runtime();\n" not in source:
+        source = source.replace(marker + "\n", marker + "\n    start_nextai_runtime();\n", 1)
+    main_source.write_text(source, encoding="utf-8")
+    final = main_source.read_text(encoding="utf-8")
+    if final.count("fn start_nextai_runtime()") != 2 or "    start_nextai_runtime();\n" not in final:
+        raise SystemExit("The BIMCraft application does not start the hidden NextAI runtime on Windows.")
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("usage: apply-nextbim-assistant-workspace.py <BIMCraft source root>")
     root = Path(sys.argv[1]).resolve()
     brand_nextbim_source(root)
+    ensure_nextai_runtime_startup(root)
     dock = root / "crates/ui-egui/src/dock.rs"
     assistant = root / "crates/ui-egui/src/assistant.rs"
 
