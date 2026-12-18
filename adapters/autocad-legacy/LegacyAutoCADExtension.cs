@@ -29,6 +29,7 @@ namespace NextAI.AutoCAD.Legacy
         public void Initialize()
         {
             Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+            NextAI.DotNetWorkspace.NextAIRuntimeBootstrap.EnsureStarted();
             ShowWorkspace();
             AcApp.DocumentManager.DocumentActivated += OnDocumentActivated;
         }
