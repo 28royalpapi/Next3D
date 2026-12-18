@@ -35,6 +35,7 @@ public sealed class NextAIApplication : IExternalApplication
     public Result OnStartup(UIControlledApplication application)
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "revit");
+        NextAIRuntimeBootstrap.EnsureStarted();
         _hostVersion = application.ControlledApplication.VersionNumber;
         _handler = new NextAIEventHandler();
         _externalEvent = ExternalEvent.Create(_handler);
