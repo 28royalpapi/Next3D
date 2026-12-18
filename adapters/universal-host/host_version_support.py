@@ -123,16 +123,13 @@ def resolve_revit(version: str, update: str | None = None) -> Compatibility:
     year = int(match.group(1)) if match else int(version_parts(raw)[0])
 
     legacy_frameworks = {
-        2014: ("net40", ".NET Framework 4.0"),
-        2015: ("net45", ".NET Framework 4.5"),
-        2016: ("net452", ".NET Framework 4.5.2"),
         2017: ("net452", ".NET Framework 4.5.2"),
         2018: ("net452", ".NET Framework 4.5.2"),
         2019: ("net47", ".NET Framework 4.7"),
         2020: ("net472", ".NET Framework 4.7.2"),
     }
-    if year < 2014:
-        raise HostVersionError("Revit before 2014 requires a separate older API adapter.")
+    if year < 2017:
+        raise HostVersionError("NextAI's supported Revit release range begins at Revit 2017.")
     if year in legacy_frameworks:
         runtime, framework = legacy_frameworks[year]
         return _result(
