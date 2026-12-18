@@ -303,9 +303,41 @@ def ensure_nextai_runtime_startup(root: Path) -> None:
     marker = "fn main() -> ExitCode {"
     helper = r'''#[cfg(windows)]
 fn start_nextai_runtime() {
+    use std::net::{SocketAddr, TcpStream};
     use std::os::windows::process::CommandExt;
-    let Some(local) = std::env::var_os("LOCALAPPDATA") else { return; };
-    let executable = PathBuf::from(local).join("Programs").join("NextAI").join("NextAI.exe");
+    use std::time::Duration;
+
+    // A user may have the runtime shortcut running already; do not open a second supervisor.
+    let address = SocketAddr::from(([127, 0, 0, 1], 8001));
+    if TcpStream::connect_timeout(&address, Duration::from_millis(350)).is_ok() {
+        return;
+    }
+
+    // Read the install location written by the per-user NextAI installer, including
+    // locations selected by users who did not keep the default Programs folder.
+    let configured = std::process::Command::new("reg.exe")
+        .args(["query", r"HKCU\Software\Next3D\NextAI", "/v", "InstallDir"])
+        .creation_flags(0x08000000)
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| {
+            let text = String::from_utf8_lossy(&output.stdout);
+            text.lines().find_map(|line| {
+                let (_, value) = line.split_once("REG_SZ")?;
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(PathBuf::from(value)) }
+            })
+        });
+    let executable = configured
+        .unwrap_or_else(|| {
+            std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_default()
+                .join("Programs")
+                .join("NextAI")
+        })
+        .join("NextAI.exe");
     if executable.is_file() {
         let _ = std::process::Command::new(executable)
             .arg("--runtime-only")
