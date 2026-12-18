@@ -190,12 +190,12 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Register the NextAI DockablePane at Revit startup and show it on the first Idling event; keep the ribbon command as a fallback.",
+        "behaviour": "Register the NextAI WPF DockablePane at startup and show it on the first Idling event; keep the ribbon button/NextAI command as a reopen fallback. The panel can be hidden and shown again.",
         "native_container": "Revit registered WPF DockablePane on the right; auto-show once Revit is idle after startup, retain the ribbon launcher as fallback, and dispatch model writes through ExternalEvent."
       },
       "version_support": {
         "family": "BIM",
-        "requested_range": "Revit 2014–2027",
+        "requested_range": "Revit 2017–2027",
         "current_shared_adapter_build_targets": [
           "2021–2024/net48",
           "2025/net8 or net10 by update level",
@@ -224,8 +224,16 @@
         },
         "acceptance_status": "Legacy source project provides an automatically opened WPF DockablePane and approved native wall operation; modern source supports shared walls/rooms workflows. No Revit year is released until its matching installed SDK build and native create/undo/save/reopen tests pass.",
         "legacy_adapter_required": [
-          "2014–2020: separate .NET Framework legacy project is present; target each installed year's exact RevitAPI/RevitAPIUI DLLs; native host acceptance and full feature parity remain required."
-        ]
+          "2017–2020: .NET Framework legacy project; compile against the exact installed year's RevitAPI.dll and RevitAPIUI.dll.",
+          "2021–2024: .NET Framework 4.8 with exact annual API assemblies.",
+          "2025–2027: select the correct .NET 8/.NET 10 runtime for the installed update; Revit 2027 uses .NET 10."
+        ],
+        "legacy_runtime_mapping": {
+          "2017": "net452",
+          "2018": "net452",
+          "2019": "net47",
+          "2020": "net472"
+        }
       }
     },
     {
@@ -264,12 +272,12 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Installer sets NextAIWorkbench as FreeCAD's AutoloadModule preference; InitGui.py opens the dock after the native GUI starts.",
+        "behaviour": "Install the NextAIWorkbench in the per-user Mod folder and enable it with FreeCAD's AutoloadModule preference; show the native dock at startup and retain the NextAI menu/toolbar command to reopen it.",
         "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; startup QTimer opens it after GUI initialization, without creating a separate window."
       },
       "version_support": {
         "family": "CAD",
-        "requested_range": "FreeCAD 0.21.x, 1.0.x, 1.1.x and 26.3.x",
+        "requested_range": "FreeCAD releases embedding Python 3.10+ with compatible PySide, Draft and Arch/BIM APIs",
         "runtime_mapping": "Uses FreeCAD's embedded Python and its bundled Qt/PySide runtime; do not substitute the system Python interpreter.",
         "native_api": "FreeCAD Python API, Qt/PySide, Draft and Arch/BIM modules; feature-probe each symbol at workbench startup.",
         "required_probes": [
@@ -283,7 +291,7 @@
         "legacy_adapter_required": [
           "Before FreeCAD 0.21 or embedded Python below 3.10"
         ],
-        "acceptance_status": "Shared source path implemented; each listed FreeCAD release/embedded runtime still needs native Windows acceptance and save/reopen tests."
+        "acceptance_status": "The per-user workbench is placed in Mod and AutoloadModule is set so the NextAI dock appears at startup; actual API features are probed at runtime. FreeCAD 0.21 builds embedding Python 3.8 are not supported by the current shared agent."
       }
     },
     {
@@ -325,25 +333,17 @@
         "byline": "Designed by Yakub Muhammed Olajuwon",
         "target_width_logical_px": 360,
         "maximum_width_logical_px": 390,
-        "behaviour": "Patch the existing Assistant dock so Next AI is the active tab beside Project Browser on project startup; no duplicate panel.",
+        "behaviour": "The patched Beamcraft/BIMCraft native Assistant is branded NextAI, docked beside Project Browser and activated at project startup. Its panel can be closed/hidden and reopened from the Assistant palette.",
         "native_container": "Reuse BIMCraft's Rust Assistant palette, make NextAI the active tab in the right-side Browser stack on startup, label it NextAI and constrain content to approximately 360 px; do not add a second panel."
       },
       "version_support": {
         "family": "BIM",
-        "requested_range": "BIMCraft builds whose live MCP bridge meets the required protocol and capabilities",
-        "runtime_mapping": "Rust desktop process and live MCP-probed negotiated protocol; no version-specific .NET runtime target.",
-        "native_api": "BIMCraft native Rust command engine via local MCP bridge; inspect_model, list_commands, query_elements and script/execute surface.",
-        "required_probes": [
-          "MCP serverInfo version >= 0.12.0",
-          "Supported negotiated protocol",
-          "Active desktop project attachment",
-          "Required read/inspect/command discovery tools",
-          "Live command names and typed parameter schemas for each intended object"
-        ],
-        "legacy_adapter_required": [
-          "Any older build missing the required MCP surface; capability must be discovered, never assumed."
-        ],
-        "acceptance_status": "Existing Assistant palette is reused; compatibility is determined from the running build and its live command catalogue. The compact-panel source patch still requires native build and UI acceptance."
+        "requested_range": "Pinned Beamcraft/BIMCraft 0.12.0 native desktop build",
+        "runtime_mapping": {
+          "desktop": "Windows x64 native Rust desktop and MCP CLI"
+        },
+        "packaging": "The Windows installer bundles a patched Beamcraft/BIMCraft desktop and CLI with the NextAI Assistant built into its native dock. The native build starts NextAI's hidden local model runtime. A separate connector copy cannot inject the panel into an unmodified upstream BIMCraft installation.",
+        "acceptance_status": "Patched source, local MCP and native UI startup are prepared in the build workflow; the Windows native build and live save/reopen acceptance must pass before release."
       }
     }
   ]
