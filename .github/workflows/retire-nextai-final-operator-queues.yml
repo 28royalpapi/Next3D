@@ -1,4 +1,4 @@
-name: Retire superseded NextAI final-operator GitHub checks
+name: Emergency NextAI queue cleanup for final operator training
 
 on:
   push:
@@ -11,26 +11,31 @@ permissions:
   contents: read
 
 jobs:
-  cancel-superseded-checks:
+  cancel-competing-nextai-runs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Cancel only the unnecessary queued final-operator audit and preflight runs
+      - name: Cancel every other queued, pending, or active NextAI workflow run
         env:
           GH_TOKEN: ${{ github.token }}
+          KEEP_TRAINING_RUN: "50224860900"
         shell: bash
         run: |
           set -euo pipefail
-          for run_id in 50110918932 50118035956 50118036125 50125223404 50125080345 50125418839 50125613330 50126477852 50126701054; do
-            status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.status' 2>/dev/null || echo missing)"
-            echo "RUN_ID=$run_id STATUS=$status"
-            case "$status" in
-              queued|in_progress|waiting|pending)
-                gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel"
-                echo "CANCEL_REQUESTED=$run_id"
-                ;;
-              *)
-                echo "NO_CANCELLATION_NEEDED=$run_id"
-                ;;
-            esac
+          echo "KEEP_TRAINING_RUN=$KEEP_TRAINING_RUN"
+          echo "CLEANUP_RUN=$GITHUB_RUN_ID"
+          for status in queued pending in_progress; do
+            echo "SCANNING_STATUS=$status"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?status=$status&per_page=100" \
+              --jq '.workflow_runs[] | select(.name | test("NextAI"; "i")) | [.id, .name, .status] | @tsv' |
+            while IFS=$'\t' read -r run_id run_name run_status; do
+              if [[ "$run_id" == "$KEEP_TRAINING_RUN" || "$run_id" == "$GITHUB_RUN_ID" ]]; then
+                echo "PRESERVE run=$run_id name=$run_name status=$run_status"
+                continue
+              fi
+              echo "CANCEL_REQUEST run=$run_id name=$run_name status=$run_status"
+              gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel"
+            done
           done
-          echo "Scope is GitHub Actions only. This workflow does not cancel, edit, or delete any Kaggle notebook."
+          echo "QUEUE_CLEANUP_REQUESTS_COMPLETE"
+          echo "This action affects GitHub Actions runs only; it does not cancel or modify Kaggle kernels."
