@@ -13,7 +13,7 @@ def _ensure_nextai_runtime():
     install_dir = ""
     try:
         import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\\Next3D\\NextAI") as key:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Next3D\NextAI") as key:
             install_dir, _ = winreg.QueryValueEx(key, "InstallDir")
     except (ImportError, OSError):
         pass
