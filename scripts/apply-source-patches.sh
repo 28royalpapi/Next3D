@@ -2,6 +2,21 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# setup-python on Windows commonly provides python.exe (without python3.exe).
+# Prefer an explicit override, then python3, then python so Git Bash works on
+# both Linux and the hosted Windows release runner.
+PYTHON_BIN="${PYTHON:-}"
+if [[ -z "$PYTHON_BIN" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python3)"
+  elif command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python)"
+  else
+    echo "Python 3 is required to prepare the native NextCAD/Beamcraft source." >&2
+    exit 2
+  fi
+fi
+"$PYTHON_BIN" --version
 FREECAD="$ROOT/upstream/FreeCAD"
 BIMCRAFT="$ROOT/upstream/BIMCraft"
 EXPECTED_FREECAD="00cb280454069966a2fb0a8e7dc184c46e7b38b3"
@@ -45,9 +60,9 @@ if [[ "$MODE" == "both" || "$MODE" == "nextcad" ]]; then
   if ! grep -q 'NextAIWorkspace' "$FREECAD/src/Gui/MainWindow.cpp"; then
     git -C "$FREECAD" apply "$ROOT/patches/nextcad.patch"
   fi
-  python3 "$ROOT/scripts/apply-nextcad-branding.py" "$FREECAD"
+  "$PYTHON_BIN" "$ROOT/scripts/apply-nextcad-branding.py" "$FREECAD"
   # Install NextAI into FreeCAD's native module tree; keep all original workbenches.
-  python3 "$ROOT/scripts/install-nextcad-ai.py" "$FREECAD"
+  "$PYTHON_BIN" "$ROOT/scripts/install-nextcad-ai.py" "$FREECAD"
 fi
 
 if [[ "$MODE" == "both" || "$MODE" == "nextbim" ]]; then
@@ -69,26 +84,26 @@ if [[ "$MODE" == "both" || "$MODE" == "nextbim" ]]; then
     git -C "$BIMCRAFT" apply "$ROOT/patches/nextbim-branding.patch"
   fi
 
-  # Keep the native Assistant on demand; brand it as Next AI without forcing it open.
-  python3 "$ROOT/scripts/apply-nextbim-assistant-workspace.py" "$BIMCRAFT"
+  # Brand the native Assistant as NextAI and open it at project startup.
+  "$PYTHON_BIN" "$ROOT/scripts/apply-nextbim-assistant-workspace.py" "$BIMCRAFT"
 
   # Extend the existing native Assistant with local-only inference; no remote fallback.
   if ! grep -q 'pub mod local;' "$BIMCRAFT/crates/assistant/src/lib.rs"; then
     gzip -dc "$ROOT/patches/nextbim-local-provider.patch.gz" | git -C "$BIMCRAFT" apply -
   fi
-  python3 "$ROOT/scripts/fix-nextbim-local-provider-type.py" "$BIMCRAFT"
+  "$PYTHON_BIN" "$ROOT/scripts/fix-nextbim-local-provider-type.py" "$BIMCRAFT"
 
   # Bundle the same versioned engineering guidance into the native BIMCraft Assistant.
-  python3 "$ROOT/scripts/install-nextbim-ai-knowledge.py" "$BIMCRAFT"
+  "$PYTHON_BIN" "$ROOT/scripts/install-nextbim-ai-knowledge.py" "$BIMCRAFT"
 fi
 
 if [[ "$MODE" == "both" ]]; then
   # The shared source-preparation gate validates both applications and all contracts.
-  python3 -m unittest discover -s "$ROOT/tests/next-ai" -p 'test_*.py' -v
+  "$PYTHON_BIN" -m unittest discover -s "$ROOT/tests/next-ai" -p 'test_*.py' -v
   if [[ -f "$ROOT/packaging/nextai/quantize-mmproj-q8.sh" ]]; then
     bash -n "$ROOT/packaging/nextai/quantize-mmproj-q8.sh"
   fi
-  python3 "$ROOT/scripts/verify-source-patches.py" "$FREECAD" "$BIMCRAFT"
+  "$PYTHON_BIN" "$ROOT/scripts/verify-source-patches.py" "$FREECAD" "$BIMCRAFT"
 else
   echo "FOCUSED SOURCE PREPARATION PASS: $MODE"
 fi
