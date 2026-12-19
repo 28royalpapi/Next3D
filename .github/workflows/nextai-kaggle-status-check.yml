@@ -1,0 +1,46 @@
+name: NextAI Kaggle kernel read-only status check
+
+on:
+  push:
+    branches: [nextai-operator-contract-repair]
+    paths:
+      - ".github/workflows/nextai-kaggle-status-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Kaggle CLI
+        run: python -m pip install --disable-pip-version-check kaggle
+      - name: Read the submitted NextAI kernel status (no submission)
+        shell: bash
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-final-cad-bim-operator-training"
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "::error::KAGGLE_API_TOKEN is not configured."
+            exit 1
+          fi
+          set +e
+          STATUS="$(timeout 25s kaggle kernels status "$REF" 2>&1)"
+          CODE=$?
+          set -e
+          echo "NEXTAI_KAGGLE_KERNEL_STATUS=$STATUS"
+          echo "KAGGLE_STATUS_EXIT_CODE=$CODE"
+          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\\.(RUNNING|QUEUED|COMPLETE)'; then
+            echo "NEXTAI_KAGGLE_KERNEL_ACCEPTED=true"
+            echo "NEXTAI_KAGGLE_NOTEBOOK=https://www.kaggle.com/code/$REF"
+            exit 0
+          fi
+          echo "::error::Kaggle did not return a confirmed queued/running/complete state within 25 seconds."
+          exit 1
