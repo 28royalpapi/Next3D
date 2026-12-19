@@ -50,7 +50,8 @@ def build_floor_plan(
         isinstance(level_stack, Mapping) and isinstance(level_stack.get("levels"), list) and len(level_stack["levels"]) > 1
     ) or (isinstance(declared_storeys, int) and not isinstance(declared_storeys, bool) and declared_storeys > 1):
         raise FloorPlanError(
-            "The current FreeCAD native builder supports one level per operation. "
+            "The single-level FreeCAD floor-plan helper accepts one storey at a time; "
+            "use the dedicated multi-storey building operation for a complete building. "
             "The multi-storey request was rejected before opening a document transaction."
         )
     plan = validate_floor_plan(spec)

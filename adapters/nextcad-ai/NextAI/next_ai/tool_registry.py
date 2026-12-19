@@ -262,7 +262,7 @@ TOOLS = [
                 "building_spec": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["plot", "levels", "staircases", "roof"],
+                    "required": ["plot", "levels", "staircases"],
                     "properties": {
                         "plot": {
                             "type": "object", "additionalProperties": False,
