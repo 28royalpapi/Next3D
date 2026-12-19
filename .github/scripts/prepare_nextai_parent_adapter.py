@@ -173,7 +173,16 @@ def prepare(download_dir: Path, expected_steps: int, output_dir: Path) -> dict[s
     (output_dir / "parent-metadata.json").write_text(
         json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    shutil.move(str(adapter_dir), str(output_dir / "initial-adapter"))
+    # Kaggle's dataset CLI skips nested folders in --dir-mode skip mode.
+    # Place the adapter files at the dataset root so every required file is uploaded
+    # individually and the training notebook can discover them recursively.
+    for adapter_file in sorted(adapter_dir.iterdir()):
+        if not adapter_file.is_file():
+            raise RuntimeError(f"UNEXPECTED_NESTED_PARENT_ADAPTER_FILE: {adapter_file}")
+        destination = output_dir / adapter_file.name
+        if destination.exists():
+            raise RuntimeError(f"PARENT_DATASET_ROOT_COLLISION: {destination.name}")
+        shutil.move(str(adapter_file), str(destination))
     shutil.rmtree(temporary, ignore_errors=True)
     return metadata
 

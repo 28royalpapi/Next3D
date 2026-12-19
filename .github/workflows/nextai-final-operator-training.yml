@@ -179,16 +179,42 @@ jobs:
           JSON
           DATASET="habeeblateef/nextai-final-parent-adapter-20261217"
           if kaggle datasets status "$DATASET" >/dev/null 2>&1; then
-            kaggle datasets version -p "$WORK/parent-dataset" -m "Pin original 6,000-step checkpoint; exclude advanced continuation" --dir-mode skip
+            echo "PARENT_DATASET_ACTION=version"
+            kaggle datasets version -p "$WORK/parent-dataset" -m "Pin original 6,000-step checkpoint; upload adapter files at dataset root; exclude advanced continuation" --dir-mode skip
           else
+            echo "PARENT_DATASET_ACTION=create"
             kaggle datasets create -p "$WORK/parent-dataset" --dir-mode skip
           fi
-          kaggle datasets files "$DATASET" > "$WORK/published-files.txt"
-          if ! grep -q "initial-adapter/adapter_config.json" "$WORK/published-files.txt" ||
-             ! grep -q "initial-adapter/trainer_state.json" "$WORK/published-files.txt"; then
+
+          # Kaggle acknowledges dataset creation before the file index is ready.
+          # Poll both status and file listing, and proceed only when the actual
+          # adapter config, weights and matching 6,000-step Trainer state are visible.
+          PARENT_FILES_READY=0
+          for attempt in $(seq 1 45); do
+            if kaggle datasets status "$DATASET" > "$WORK/dataset-status.txt" 2>&1; then
+              if kaggle datasets files "$DATASET" > "$WORK/published-files.txt" 2> "$WORK/published-files-error.txt"; then
+                if grep -q "adapter_config.json" "$WORK/published-files.txt" &&
+                   grep -q "adapter_model.safetensors" "$WORK/published-files.txt" &&
+                   grep -q "trainer_state.json" "$WORK/published-files.txt"; then
+                  PARENT_FILES_READY=1
+                  break
+                fi
+              fi
+            fi
+            echo "WAITING_FOR_KAGGLE_PARENT_DATASET_INDEX[$attempt]"
+            if [ -f "$WORK/dataset-status.txt" ]; then cat "$WORK/dataset-status.txt"; fi
+            if [ -f "$WORK/published-files-error.txt" ]; then cat "$WORK/published-files-error.txt"; fi
+            sleep 10
+          done
+          if [ "$PARENT_FILES_READY" -ne 1 ]; then
             echo "FINAL_PARENT_DATASET_READY=false"
+            echo "PARENT_DATASET_STATUS=$(cat "$WORK/dataset-status.txt" 2>/dev/null || true)"
+            echo "PARENT_DATASET_FILES_ERROR=$(cat "$WORK/published-files-error.txt" 2>/dev/null || true)"
             exit 1
           fi
+          echo "FINAL_PARENT_ADAPTER_CONFIG=VERIFIED"
+          echo "FINAL_PARENT_ADAPTER_WEIGHTS=VERIFIED"
+          echo "FINAL_PARENT_TRAINER_STATE=VERIFIED"
           echo "parent_ready=true" >> "$GITHUB_OUTPUT"
           echo "parent_steps=6000" >> "$GITHUB_OUTPUT"
           echo "parent_dataset=$DATASET" >> "$GITHUB_OUTPUT"
