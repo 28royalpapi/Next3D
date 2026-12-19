@@ -27,24 +27,23 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
             self.assertIn(token, source)
 
+
     def test_revit_creates_hosted_doors_windows_and_uses_per_level_floor_plate_offsets(self):
-        source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        executor = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
         for token in (
-            "public sealed class OpeningSpec",
-            "BuiltInCategory.OST_Doors",
-            "BuiltInCategory.OST_Windows",
-            "CreateOpeningFamilySymbol",
-            "doc.Create.NewFamilyInstance(",
-            "FindOpeningHost(",
-            "instance.Host.Id != host.Id",
+            'case "revit.place_door":', 'case "revit.place_window":',
+            "BuiltInCategory.OST_Doors", "BuiltInCategory.OST_Windows",
+            "doc.Create.NewFamilyInstance", "instance.Host.Id != host.Id",
+        ):
+            self.assertIn(token, executor)
+        for token in (
             "spec.OffsetXMm = levelPlate.GetProperty",
             "spec.OffsetYMm = levelPlate.GetProperty",
             "ToInternal(x1 + spec.OffsetXMm)",
             "ToInternal(y1 + spec.OffsetYMm)",
-            '["opening_element_ids"] = createdOpeningIds',
         ):
-            self.assertIn(token, source)
-
+            self.assertIn(token, builder)
     def test_bimcraft_writes_are_based_on_live_command_discovery_and_dry_run(self):
         source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
         for token in ("list_commands", "_command_ids", "build_atomic_command_script",
@@ -155,7 +154,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             'opening.GetProperty("offset_mm").GetDouble()',
             "FindConnectingRoom(",
             "IsExterior = isExterior",
-            "AddOpeningSymbol(modelSpace",
+            "AddOpeningSymbol(db, modelSpace, tr, spec, opening",
         ):
             self.assertIn(token, source)
 

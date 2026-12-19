@@ -53,17 +53,22 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
                       "complete_floor_plan", "geometry_validation", "native_objects"):
             self.assertIn(token, panel)
 
+
     def test_freecad_handoff_dispatches_approved_multistorey_buildings(self):
         panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
         handoff = (ROOT / "adapters/universal-host/host_handoff.py").read_text(encoding="utf-8")
         builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
         self.assertIn("publish_approved_multistorey_building", handoff)
         self.assertIn("create_multistorey_building", handoff)
-        self.assertIn("operations=(\"create_floor_plan\", \"create_multistorey_building\")", panel)
+        for operation in (
+            "create_floor_plan", "create_multistorey_building",
+            "create_multistorey_mep_sheets", "execute_operator_plan",
+        ):
+            self.assertIn(operation, panel)
+        self.assertIn("claim_next_floor_plan(", panel)
         self.assertIn("build_multistorey_building(", panel)
         self.assertIn("stair_objects", panel)
         self.assertIn("assemble_level_stack", builder)
-
     def test_shared_freecad_agent_exposes_approved_architectural_floorplan_queue(self):
         item = next((entry for entry in tool_registry.TOOLS
                      if entry["name"] == "queue_architectural_floor_plan"), None)
@@ -71,7 +76,9 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertEqual(item["parameters"]["required"], ["floor_plan"])
         plan = item["parameters"]["properties"]["floor_plan"]
         self.assertEqual(plan["properties"]["rooms"]["maxItems"], 500)
-        self.assertNotIn("openings", plan["properties"])
+        self.assertIn("openings", plan["properties"])
+        self.assertEqual(plan["properties"]["openings"]["type"], "array")
+        self.assertLessEqual(plan["properties"]["openings"]["maxItems"], 120)
         source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
         self.assertIn('if tool == "queue_architectural_floor_plan":', source)
         self.assertIn("publish_approved_floor_plan", source)
@@ -87,13 +94,14 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertIn("building_spec", schema["required"])
         building = schema["properties"]["building_spec"]
         self.assertEqual(building["required"], ["plot", "levels", "staircases"])
+        self.assertIn("roof", building["properties"])
+        self.assertNotIn("roof", building["required"])
         self.assertEqual(building["properties"]["levels"]["maxItems"], 100)
         stair = building["properties"]["staircases"]["items"]["properties"]["type"]
         self.assertEqual(set(stair["enum"]), {"straight", "dog_leg", "half_turn"})
         source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
         self.assertIn('if tool == "queue_multistorey_building":', source)
         self.assertIn("publish_approved_multistorey_building", source)
-
     def test_freecad_local_provider_uses_shared_model_endpoint(self):
         installer = (ROOT / "scripts/install-nextai-freecad-workbench.py").read_text(encoding="utf-8")
         self.assertIn("127.0.0.1:8001", installer)
