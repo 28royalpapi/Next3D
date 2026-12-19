@@ -1002,27 +1002,17 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": "site_dimensions_mm",
                     "question": "What building footprint should fit inside that plot (width × depth)? Give the units; I will normalise the values to millimetres and keep it separate from the land boundary."}
     else:
-        if not _valid_dimensions(brief.get("plot_dimensions_mm")):
-            return {"field": "plot_dimensions_mm",
-                    "question": "What approximate land/plot width × depth should the schematic fit inside? Give metres or millimetres; these are provisional site dimensions, not a survey."}
+        # Schematic work needs a confirmed proposed building footprint, not a
+        # fabricated plot survey. A plot boundary is optional unless the user
+        # explicitly wants the proposal fitted to a measured site.
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
             return {"field": "site_dimensions_mm",
-                    "question": "What approximate building footprint width × depth should fit inside that plot? Give metres or millimetres; these are proposed, not surveyed."}
+                    "question": "What approximate building footprint width × depth should the schematic use? Give metres or millimetres; these are proposed dimensions, not a survey."}
 
     try:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         layout_storeys = 1
-    if layout_storeys == 1:
-        if not _valid_single_floor_plate(brief):
-            return {"field": "building_floor_plate",
-                    "question": (
-                        "The plot and building footprint are separate. Position the building footprint "
-                        "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
-                        "building floor-plate width and depth in millimetres. The width/depth must match the "
-                        "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
-                        "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
-                    )}
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
         question = (
@@ -1229,6 +1219,20 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     ) and _missing(brief.get("jurisdiction")):
         return {"field": "jurisdiction",
                 "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
+
+    # Placement is confirmed after the room, circulation, openings, roof and
+    # service brief so the interview does not interrupt the design conversation.
+    # The execution contract still refuses a building footprint that has not
+    # been positioned inside its plot before native geometry is created.
+    if layout_storeys == 1 and not _valid_single_floor_plate(brief):
+        return {"field": "building_floor_plate",
+                "question": (
+                    "The plot and building footprint are separate. Position the building footprint "
+                    "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
+                    "building floor-plate width and depth in millimetres. The width/depth must match the "
+                    "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
+                    "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
+                )}
 
     return None
 
