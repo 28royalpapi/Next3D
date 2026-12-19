@@ -276,20 +276,28 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          REF="habeeblateef/nextai-final-cad-bim-operator-training"
+          REF="habeeblateef/nextai-final-3d-cad-bim-operator-training"
           ACCEPTED=0
           for attempt in $(seq 1 10); do
             STATUS="$(kaggle kernels status "$REF" 2>&1 || true)"
             echo "FINAL_OPERATOR_KAGGLE_STATUS[$attempt]=$STATUS"
-            if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\.(RUNNING|QUEUED|COMPLETE)'; then
+            if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS[.](RUNNING|QUEUED|COMPLETE)'; then
               ACCEPTED=1
               break
+            fi
+            if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS[.]ERROR'; then
+              echo "FINAL_OPERATOR_KERNEL_STATE=ERROR"
+              echo "FINAL_OPERATOR_KAGGLE_LOGS_BEGIN"
+              kaggle kernels logs "$REF" || true
+              echo "FINAL_OPERATOR_KAGGLE_LOGS_END"
+              echo "::error::The submitted NextAI Kaggle version failed. Its logs are above; do not create another notebook."
+              exit 1
             fi
             sleep 30
           done
           if [ "$ACCEPTED" -ne 1 ]; then
-            echo "::error::Kaggle did not confirm that the final operator kernel was accepted. Do not start another kernel."
+            echo "::error::Kaggle did not confirm queued, running or complete status for the final operator kernel. Do not submit a duplicate."
             exit 1
           fi
-          echo "FINAL_OPERATOR_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-final-cad-bim-operator-training"
+          echo "FINAL_OPERATOR_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-final-3d-cad-bim-operator-training"
           echo "FINAL_OPERATOR_PARENT_STEPS=6000"
