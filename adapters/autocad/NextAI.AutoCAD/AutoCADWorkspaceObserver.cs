@@ -181,7 +181,7 @@ internal static class AutoCADWorkspaceObserver
             using ViewTableRecord view = doc.Editor.GetCurrentView();
             viewState = new {
                 name = "Active AutoCAD view",
-                direction = Point(view.ViewDirection),
+                direction = Vector(view.ViewDirection),
                 target = Point(view.Target),
                 width = view.Width,
                 height = view.Height,
@@ -195,7 +195,7 @@ internal static class AutoCADWorkspaceObserver
             application_name = "AutoCAD",
             application_version = Convert.ToString(AcApp.GetSystemVariable("ACADVER")) ?? "unknown",
             document = new {
-                id = doc.Database.FingerprintGuid.ToString("D"),
+                id = doc.Database.FingerprintGuid,
                 name = doc.Name,
                 path = doc.Name,
                 dirty = (bool?)null
@@ -222,4 +222,5 @@ internal static class AutoCADWorkspaceObserver
     }
 
     private static double[] Point(Point3d p) => new[] { p.X, p.Y, p.Z };
+    private static double[] Vector(Vector3d v) => new[] { v.X, v.Y, v.Z };
 }

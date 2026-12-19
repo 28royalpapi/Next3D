@@ -125,7 +125,7 @@ public sealed class NextAIExtension : IExtensionApplication
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
             {
                 string fullPath = Path.GetFullPath(path);
-                string documentId = args.Document?.Database.FingerprintGuid.ToString("D") ?? "";
+                string documentId = args.Document?.Database.FingerprintGuid ?? "";
                 NativeOperatorTraceRecorder.RecordNativeDocumentClosed(
                     "autocad", HostInfo.Version(), documentId, fullPath, "AutoCAD.DocumentToBeDestroyed");
                 lock (PendingReopenGate) ClosedDrawingPaths.Add(fullPath);
