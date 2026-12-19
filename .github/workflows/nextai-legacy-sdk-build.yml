@@ -2,7 +2,7 @@ name: NextAI legacy Autodesk API reference compile
 
 on:
   push:
-    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening, nextai-host-build-repairs]
     paths:
       - "adapters/autocad-legacy/**"
       - "adapters/revit-legacy/**"
