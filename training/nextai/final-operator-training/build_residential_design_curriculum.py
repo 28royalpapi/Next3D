@@ -119,7 +119,7 @@ def _area(rect:dict[str,int])->int:
     return rect["w"]*rect["d"]
 
 def _touches_exterior(rect:dict[str,int],width:int,depth:int)->bool:
-    return rect["x"]==0 or rect["y"]==0 or rect["x"]+rect["w"]==width or rect["y"]+rect["d"]==depth)
+    return rect["x"]==0 or rect["y"]==0 or rect["x"]+rect["w"]==width or rect["y"]+rect["d"]==depth
 
 def _take_adjacent(anchor:dict[str,int], candidates:list[dict[str,int]])->dict[str,int]|None:
     adjacent=[r for r in candidates if _shared_wall(anchor,r) is not None]

@@ -1276,8 +1276,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             _history.Add(("user", userMessage));
             _history.Add(("assistant", raw));
             TrimHistory();
-            string summary = SummariseOperatorPlan(proposedOperatorPlan);
-            return new AgentTurn(message, null, summary, approvedPlan);
+            string operatorPlanSummary = SummariseOperatorPlan(proposedOperatorPlan);
+            return new AgentTurn(message, null, operatorPlanSummary, approvedPlan);
         }
 
         string requiredClarification = "";
