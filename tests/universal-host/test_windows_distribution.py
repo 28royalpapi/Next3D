@@ -219,7 +219,7 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         response = payload["response_format"]
         self.assertEqual(response["type"], "json_schema")
         schema = response["json_schema"]["schema"]
-        self.assertEqual(schema["required"], ["message", "plan"])
+        self.assertEqual(schema["required"], ["message", "plan", "brief_updates"])
         self.assertEqual(schema["properties"]["plan"]["maxItems"], 20)
         self.assertFalse(schema["additionalProperties"])
         self.assertIn("tool", schema["properties"]["plan"]["items"]["properties"])

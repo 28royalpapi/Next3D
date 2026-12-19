@@ -1013,48 +1013,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         layout_storeys = 1
-    layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
-    if _missing(brief.get("floor_layout_mode")):
-        question = (
-            "How would you like to define the room arrangement: room-by-room dimensions, "
-            "or by allocating spaces between site grid lines (for example, axes A–B and 1–3)?"
-        )
-        if layout_storeys > 1:
-            question += (
-                " For a multi-storey building, each floor must have its own independent grid. "
-                "You may give room dimensions and I will derive that floor's grid coordinates, "
-                "but the final allocations will be validated as local non-overlapping boxes."
-            )
-        return {"field": "floor_layout_mode", "question": question}
-    if layout_storeys > 1 and layout_mode in {"room_by_room", "dimensions", "freeform"}:
-        return {"field": "floor_layout_mode",
-                "question": (
-                    "For this multi-storey design, choose grid-based allocation so the ground and upper floors "
-                    "each have their own independent X/Y axes and non-overlapping room boxes. You can still give "
-                    "room widths/depths in metres; NextAI will derive the grid axes from those dimensions. "
-                    "Do not reuse the ground-floor grid for a smaller/setback upper floor."
-                )}
-    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and layout_storeys == 1:
-        if _missing(brief.get("grid_definition")):
-            return {"field": "grid_definition",
-                    "question": "Define labelled X and Y grid axes with measured coordinates in millimetres, measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Do not mix plot-boundary coordinates with floor-local coordinates. Example X: A=0, B=5000, C=10000; Y: 1=0, 2=4000, 3=8000."}
-        if not _valid_grid_room_allocations(brief):
-            return {"field": "grid_room_allocations",
-                    "question": (
-                        "For every named space, assign a rectangular grid box: its X start/end and Y start/end axes. "
-                        "You may also specify adjacent_to using the other space names or IDs. For example, "
-                        "Dog-leg Stair Core: X B–C, Y 2–3, adjacent_to [Living Room, Bedroom 1]. "
-                        "The stair core must physically share a wall with every space you name. "
-                        "Each named space must appear exactly once."
-                    )}
-        if space_program_mode != "custom" and not _valid_grid_room_allocations(brief):
-            return {"field": "grid_room_allocations",
-                    "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
-    elif layout_mode not in {"grid", "grid_based", "site_grid", "grid_allocation",
-                                         "room_by_room", "dimensions", "freeform"}:
-        return {"field": "floor_layout_mode",
-                "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
-
     try:
         storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
@@ -1099,6 +1057,48 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if _missing(brief.get("floor_to_floor_height_mm")):
             return {"field": "floor_to_floor_height_mm",
                     "question": "What is the ground-floor-to-first-floor finished-level height? This is the floor-to-floor distance used to calculate staircase risers; it is not the clear floor-to-ceiling height."}
+
+    layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
+    if _missing(brief.get("floor_layout_mode")):
+        question = (
+            "How would you like to define the room arrangement: room-by-room dimensions, "
+            "or by allocating spaces between site grid lines (for example, axes A–B and 1–3)?"
+        )
+        if layout_storeys > 1:
+            question += (
+                " For a multi-storey building, each floor must have its own independent grid. "
+                "You may give room dimensions and I will derive that floor's grid coordinates, "
+                "but the final allocations will be validated as local non-overlapping boxes."
+            )
+        return {"field": "floor_layout_mode", "question": question}
+    if layout_storeys > 1 and layout_mode in {"room_by_room", "dimensions", "freeform"}:
+        return {"field": "floor_layout_mode",
+                "question": (
+                    "For this multi-storey design, choose grid-based allocation so the ground and upper floors "
+                    "each have their own independent X/Y axes and non-overlapping room boxes. You can still give "
+                    "room widths/depths in metres; NextAI will derive the grid axes from those dimensions. "
+                    "Do not reuse the ground-floor grid for a smaller/setback upper floor."
+                )}
+    if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and layout_storeys == 1:
+        if _missing(brief.get("grid_definition")):
+            return {"field": "grid_definition",
+                    "question": "Define labelled X and Y grid axes with measured coordinates in millimetres, measured from the lower-left origin of the approved building floor footprint (X=0, Y=0). Do not mix plot-boundary coordinates with floor-local coordinates. Example X: A=0, B=5000, C=10000; Y: 1=0, 2=4000, 3=8000."}
+        if not _valid_grid_room_allocations(brief):
+            return {"field": "grid_room_allocations",
+                    "question": (
+                        "For every named space, assign a rectangular grid box: its X start/end and Y start/end axes. "
+                        "You may also specify adjacent_to using the other space names or IDs. For example, "
+                        "Dog-leg Stair Core: X B–C, Y 2–3, adjacent_to [Living Room, Bedroom 1]. "
+                        "The stair core must physically share a wall with every space you name. "
+                        "Each named space must appear exactly once."
+                    )}
+        if space_program_mode != "custom" and not _valid_grid_room_allocations(brief):
+            return {"field": "grid_room_allocations",
+                    "question": "For each requested room, specify the start/end X and Y grid axes it occupies, including every named room."}
+    elif layout_mode not in {"grid", "grid_based", "site_grid", "grid_allocation",
+                                         "room_by_room", "dimensions", "freeform"}:
+        return {"field": "floor_layout_mode",
+                "question": "Choose room_by_room dimensions or grid_based allocation so I know how to interpret the room locations."}
 
     if _missing(brief.get("level_vertical_dimensions")) or not _valid_level_vertical_dimensions(brief):
         return {"field": "level_vertical_dimensions",
@@ -1169,6 +1169,22 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "Do not copy the ground floor unless you explicitly selected a repeated layout."
                 )}
 
+    if _missing(brief.get("roof_type")):
+        return {"field": "roof_type",
+                "question": "What roof form do you want: flat, gable, hip, shed, mansard or another type?"}
+
+    if _missing(brief.get("services_requested")):
+        return {"field": "services_requested",
+                "question": "Would you like architectural drawings only, or should I also prepare electrical, mechanical (HVAC/ventilation) and plumbing layouts from the approved floor plan? You can select any combination."}
+
+    services = brief.get("services_requested")
+    mep_services = {"electrical", "mechanical", "plumbing"}
+    if isinstance(services, list) and mep_services.intersection(
+        str(item).casefold() for item in services
+    ) and _missing(brief.get("jurisdiction")):
+        return {"field": "jurisdiction",
+                "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
+
     # Openings are scheduled explicitly by count. Proposed positions/dimensions
     # require the user's permission; exact schedules are checked before native creation.
     if storeys > 1:
@@ -1203,22 +1219,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "Open 2-pane, Sash 2-pane, Sliding 2-pane, Sliding 4-pane, Awning or Opening only. "
                     "A door sill is zero. Include exactly the confirmed number of doors and windows."
                 )}
-
-    if _missing(brief.get("roof_type")):
-        return {"field": "roof_type",
-                "question": "What roof form do you want: flat, gable, hip, shed, mansard or another type?"}
-
-    if _missing(brief.get("services_requested")):
-        return {"field": "services_requested",
-                "question": "Would you like architectural drawings only, or should I also prepare electrical, mechanical (HVAC/ventilation) and plumbing layouts from the approved floor plan? You can select any combination."}
-
-    services = brief.get("services_requested")
-    mep_services = {"electrical", "mechanical", "plumbing"}
-    if isinstance(services, list) and mep_services.intersection(
-        str(item).casefold() for item in services
-    ) and _missing(brief.get("jurisdiction")):
-        return {"field": "jurisdiction",
-                "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
 
     # Placement is confirmed after the room, circulation, openings, roof and
     # service brief so the interview does not interrupt the design conversation.

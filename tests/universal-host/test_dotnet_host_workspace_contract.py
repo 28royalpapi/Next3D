@@ -180,7 +180,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
         self.assertIn('case "bimcraft":', designer)
         self.assertIn("CollectNativeToolIds(commands, prefix, discovered)", designer)
-        self.assertIn("ValidateBimCraftAction", designer)
+        self.assertIn("ValidateBIMCraftCommandArguments", service)
         self.assertIn("PublishApprovedOperatorPlan", handoff)
         self.assertIn('operation = "execute_operator_plan"', handoff)
         self.assertIn("PublishWorkspaceSnapshot", service)
