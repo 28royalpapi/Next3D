@@ -160,10 +160,13 @@ internal static class RevitNativeOperatorExecutor
                         for (int i = 0; i < points.Count; i++)
                             loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
                         var profile = new List<CurveLoop> { loop };
-                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
-                            throw new InvalidOperationException(
-                                "Revit rejected the floor boundary: it must form a valid, closed, non-intersecting horizontal profile.");
+                        ValidateSimpleBoundary(planar);
+#if REVIT2021
+                        CurveArray legacyFloorProfile = ToCurveArray(loop);
+                        Floor floor = doc.Create.NewFloor(legacyFloorProfile, floorType, level, false);
+#else
                         Floor floor = Floor.Create(doc, profile, floorType.Id, level.Id);
+#endif
                         Parameter levelOffset = floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM)
                             ?? throw new InvalidOperationException("Revit did not expose the floor's height-above-level parameter.");
                         if (levelOffset.IsReadOnly || levelOffset.StorageType != StorageType.Double || !levelOffset.Set(0.0))
@@ -177,6 +180,11 @@ internal static class RevitNativeOperatorExecutor
                     }
                     case "revit.create_ceiling":
                     {
+#if REVIT2021
+                        throw new NotSupportedException(
+                            "The Revit 2021 API does not expose the native Ceiling.Create profile API. " +
+                            "Use Revit 2022 or later for native ceiling creation.");
+#else
                         Level level = doc.GetElement(args.GetProperty("level_unique_id").GetString()!) as Level
                             ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
                         CeilingType ceilingType = doc.GetElement(args.GetProperty("ceiling_type_unique_id").GetString()!) as CeilingType
@@ -217,9 +225,7 @@ internal static class RevitNativeOperatorExecutor
                         for (int i = 0; i < points.Count; i++)
                             loop.Append(Line.CreateBound(points[i], points[(i + 1) % points.Count]));
                         var profile = new List<CurveLoop> { loop };
-                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
-                            throw new InvalidOperationException(
-                                "Revit rejected the ceiling boundary: it must form a valid, closed, non-intersecting horizontal profile.");
+                        ValidateSimpleBoundary(planar);
                         Ceiling ceiling = Ceiling.Create(doc, profile, ceilingType.Id, level.Id);
                         double offset = args.GetProperty("offset_mm").GetDouble();
                         if (double.IsNaN(offset) || double.IsInfinity(offset) || Math.Abs(offset) > 100_000)
@@ -235,6 +241,7 @@ internal static class RevitNativeOperatorExecutor
                             throw new InvalidOperationException("Revit created a ceiling without a positive computed area.");
                         createdIds.Add(ceiling.UniqueId);
                         break;
+#endif
                     }
                     case "revit.create_roof":
                     {
@@ -846,6 +853,63 @@ internal static class RevitNativeOperatorExecutor
             receipt["training_trace_capture_status"] = "not_captured_post_action_observation_failed";
         }
         return receipt;
+    }
+
+
+    private static CurveArray ToCurveArray(CurveLoop loop)
+    {
+        var curves = new CurveArray();
+        foreach (Curve curve in loop)
+            curves.Append(curve);
+        return curves;
+    }
+
+    private static void ValidateSimpleBoundary(IReadOnlyList<(double X, double Y)> points)
+    {
+        if (points.Count < 3)
+            throw new InvalidOperationException("A planar boundary requires at least three vertices.");
+
+        static double Cross((double X, double Y) a, (double X, double Y) b, (double X, double Y) c)
+            => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+
+        static bool OnSegment((double X, double Y) a, (double X, double Y) b, (double X, double Y) p)
+            => p.X >= Math.Min(a.X, b.X) - 1e-7 && p.X <= Math.Max(a.X, b.X) + 1e-7 &&
+               p.Y >= Math.Min(a.Y, b.Y) - 1e-7 && p.Y <= Math.Max(a.Y, b.Y) + 1e-7;
+
+        static bool Intersects((double X, double Y) a, (double X, double Y) b,
+                               (double X, double Y) c, (double X, double Y) d)
+        {
+            const double epsilon = 1e-7;
+            double abC = Cross(a, b, c);
+            double abD = Cross(a, b, d);
+            double cdA = Cross(c, d, a);
+            double cdB = Cross(c, d, b);
+            if (((abC > epsilon && abD < -epsilon) || (abC < -epsilon && abD > epsilon)) &&
+                ((cdA > epsilon && cdB < -epsilon) || (cdA < -epsilon && cdB > epsilon)))
+                return true;
+            return (Math.Abs(abC) <= epsilon && OnSegment(a, b, c)) ||
+                   (Math.Abs(abD) <= epsilon && OnSegment(a, b, d)) ||
+                   (Math.Abs(cdA) <= epsilon && OnSegment(c, d, a)) ||
+                   (Math.Abs(cdB) <= epsilon && OnSegment(c, d, b));
+        }
+
+        int count = points.Count;
+        for (int first = 0; first < count; first++)
+        {
+            var a = points[first];
+            var b = points[(first + 1) % count];
+            for (int second = first + 1; second < count; second++)
+            {
+                // Adjacent boundary segments meet by design.
+                if (second == (first + 1) % count || first == (second + 1) % count)
+                    continue;
+                var c = points[second];
+                var d = points[(second + 1) % count];
+                if (Intersects(a, b, c, d))
+                    throw new InvalidOperationException(
+                        "Revit boundary self-intersects or overlaps; provide a simple closed horizontal profile.");
+            }
+        }
     }
 
     private static double ToInternal(double millimetres) =>

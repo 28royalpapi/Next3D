@@ -31,7 +31,7 @@
     <Error Condition="!Exists('$(InstallDir)\RevitAPIUI.dll')" Text="Legacy RevitAPIUI.dll missing. Set InstallDir to the installed Revit 2014–2020 folder." />
   </Target>
   <ItemGroup>
-    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
+    <Compile Include="../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
   </ItemGroup>
