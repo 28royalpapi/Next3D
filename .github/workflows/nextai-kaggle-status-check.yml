@@ -37,13 +37,13 @@ jobs:
           set -e
           echo "NEXTAI_KAGGLE_KERNEL_STATUS=$STATUS"
           echo "KAGGLE_STATUS_EXIT_CODE=$CODE"
-          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\\.(RUNNING|QUEUED|COMPLETE)'; then
+          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS[.](RUNNING|QUEUED|COMPLETE)'; then
             echo "NEXTAI_KAGGLE_KERNEL_ACCEPTED=true"
             echo "NEXTAI_KAGGLE_NOTEBOOK=https://www.kaggle.com/code/$REF"
             exit 0
           fi
 
-          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\\.ERROR'; then
+          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS[.]ERROR'; then
             echo "NEXTAI_KAGGLE_KERNEL_STATE=ERROR"
             echo "NEXTAI_KAGGLE_LOGS_BEGIN"
             set +e
