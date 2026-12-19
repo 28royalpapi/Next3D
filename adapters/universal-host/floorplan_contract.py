@@ -82,11 +82,15 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     wall_height = _number(spec.get("wall_height_mm"), "wall_height_mm", 2_000, 10_000)
     plot = spec.get("plot")
     floor_plate = spec.get("floor_plate")
+    floor_plate_scope = spec.get("floor_plate_scope")
     cleaned_plot = None
     cleaned_floor_plate = None
-    if plot is not None or floor_plate is not None:
+    cleaned_floor_plate_scope = None
+    if plot is not None:
         if not isinstance(plot, Mapping) or not isinstance(floor_plate, Mapping):
-            raise FloorPlanError("plot and floor_plate must be supplied together for a site-fitted building.")
+            raise FloorPlanError("A site-fitted floor_plate must be supplied together with measured plot dimensions.")
+        if floor_plate_scope not in (None, "site_fitted"):
+            raise FloorPlanError("A measured plot boundary requires floor_plate_scope='site_fitted'.")
         plot_width = _number(plot.get("width_mm"), "plot.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
         plot_depth = _number(plot.get("depth_mm"), "plot.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
         plate_x = _number(floor_plate.get("x_mm"), "floor_plate.x_mm", 0, MAX_BUILDING_EDGE_MM)
@@ -102,6 +106,25 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "x_mm": plate_x, "y_mm": plate_y,
             "width_mm": plate_width, "depth_mm": plate_depth,
         }
+        cleaned_floor_plate_scope = "site_fitted"
+    elif floor_plate is not None:
+        if not isinstance(floor_plate, Mapping) or floor_plate_scope != "storey_local":
+            raise FloorPlanError(
+                "A floor_plate without measured plot dimensions must be explicitly marked floor_plate_scope='storey_local'."
+            )
+        plate_x = _number(floor_plate.get("x_mm"), "floor_plate.x_mm", 0, MAX_BUILDING_EDGE_MM)
+        plate_y = _number(floor_plate.get("y_mm"), "floor_plate.y_mm", 0, MAX_BUILDING_EDGE_MM)
+        plate_width = _number(floor_plate.get("width_mm"), "floor_plate.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        plate_depth = _number(floor_plate.get("depth_mm"), "floor_plate.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
+        if abs(plate_width - width) > 1.0 or abs(plate_depth - depth) > 1.0:
+            raise FloorPlanError("The storey-local floor_plate width/depth must match the floor-plan envelope.")
+        cleaned_floor_plate = {
+            "x_mm": plate_x, "y_mm": plate_y,
+            "width_mm": plate_width, "depth_mm": plate_depth,
+        }
+        cleaned_floor_plate_scope = "storey_local"
+    elif floor_plate_scope is not None:
+        raise FloorPlanError("floor_plate_scope cannot be supplied without a floor_plate.")
     wall_thickness = _number(spec.get("wall_thickness_mm"), "wall_thickness_mm", 50, 1_000)
     grid = _clean_grid(spec.get("grid"), width, depth)
     rooms = spec.get("rooms")
@@ -272,7 +295,11 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         if wall not in {"north", "south", "east", "west"}:
             raise FloorPlanError(f"openings[{index}].wall must be north, south, east or west.")
         width_mm = _number(opening.get("width_mm"), f"openings[{index}].width_mm", 300, 4_000)
-        height_mm = _number(opening.get("height_mm"), f"openings[{index}].height_mm", 300, wall_height)
+        default_height = 2_100.0 if kind == "door" else None
+        height_mm = _number(
+            opening.get("height_mm", default_height),
+            f"openings[{index}].height_mm", 300, wall_height
+        )
         sill_raw = opening.get("sill_height_mm", 0 if kind == "door" else None)
         if sill_raw is None:
             raise FloorPlanError(f"openings[{index}].sill_height_mm is required for a window.")
@@ -368,8 +395,10 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "envelope": {"width_mm": width, "depth_mm": depth},
         "wall_height_mm": wall_height,
         "wall_thickness_mm": wall_thickness,
-        **({"plot": cleaned_plot, "floor_plate": cleaned_floor_plate}
-           if cleaned_plot is not None and cleaned_floor_plate is not None else {}),
+        **({"plot": cleaned_plot} if cleaned_plot is not None else {}),
+        **({"floor_plate": cleaned_floor_plate,
+            "floor_plate_scope": cleaned_floor_plate_scope}
+           if cleaned_floor_plate is not None else {}),
         "rooms": cleaned,
         **({"grid": {
             "x_axes": [{"id": key, "coordinate_mm": value} for key, value in _clean_grid(spec.get("grid"), width, depth)["x_axes"].items()],

@@ -475,7 +475,7 @@ TOOLS = [
         "description": "After the approved multi-storey architectural building has been created in the active FreeCAD document, prepare separate electrical, mechanical and plumbing schematic sheets for each existing storey. Ask for the design jurisdiction and discipline design basis; never invent a standard, equipment demand, cable/duct/pipe size or design load. Preserve each storey's independent floor plate, room plan, finished-floor elevation, clear ceiling, slab and ceiling service zone. One native sheet is generated for each requested (storey, discipline) pair. The FreeCAD workbench verifies the actual native architectural levels exist before writing MEP objects. This is a proposed schematic only: riser sizing, loads, cable/duct/pipe sizing, hydraulic gradients, protection/earthing calculations, clash coordination and code compliance are not performed. The user separately approves this MEP operation before native writes.",
         "parameters": {
             "type": "object",
-            "additionalProperties": false,
+            "additionalProperties": False,
             "required": [
                 "building_spec",
                 "requested_services",
@@ -753,7 +753,7 @@ TOOLS = [
                 }
             }
         },
-        "read_only": false
+        "read_only": False
     },
     {
         "name": "boolean_operation",

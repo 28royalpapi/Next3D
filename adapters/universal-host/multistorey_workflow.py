@@ -239,6 +239,8 @@ def create_upper_floor_seed(
     candidate = {
         "schema_version": base["schema_version"],
         "floor_plate": floor_plate,
+        "floor_plate_scope": "site_fitted" if base.get("plot") is not None else "storey_local",
+        **({"plot": deepcopy(base["plot"])} if base.get("plot") is not None else {}),
         "units": "mm",
         "building_name": base.get("building_name", "NextAI Building"),
         "building_type": base.get("building_type", "residential"),
