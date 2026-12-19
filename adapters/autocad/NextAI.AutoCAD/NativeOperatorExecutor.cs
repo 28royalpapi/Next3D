@@ -27,7 +27,7 @@ internal static class NativeOperatorExecutor
             throw new InvalidOperationException("The approved plan is not addressed to AutoCAD.");
         if (root.GetProperty("application_version").GetString() != HostInfo.Version())
             throw new InvalidOperationException("AutoCAD has changed version since the plan was prepared.");
-        string currentDocumentId = document.Database.FingerprintGuid.ToString("D");
+        string currentDocumentId = document.Database.FingerprintGuid;
         if (!string.Equals(root.GetProperty("document_id").GetString(), currentDocumentId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The active DWG is not the document that NextAI observed when it prepared this plan.");
 

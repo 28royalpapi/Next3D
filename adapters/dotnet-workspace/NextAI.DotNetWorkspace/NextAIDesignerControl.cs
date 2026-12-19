@@ -3716,7 +3716,7 @@ The shared operator panel does not expose a write API for this host. Continue us
             if (intent is "multi" or "upper_floors")
                 return false;
             string form = GetText("building_form").Trim();
-            if (form.Contains("bungalow", StringComparison.OrdinalIgnoreCase))
+            if (form.IndexOf("bungalow", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 count = 1;
                 return true;

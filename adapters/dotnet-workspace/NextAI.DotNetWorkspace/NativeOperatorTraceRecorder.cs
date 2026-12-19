@@ -307,8 +307,10 @@ public static class NativeOperatorTraceRecorder
                         !liveSchema.TryGetProperty("schema", out JsonElement schema) ||
                         schema.ValueKind != JsonValueKind.Object)
                         return null;
-                    if (!liveSchemasByTool.TryAdd(liveToolName.GetString()!, liveSchema.Clone()))
+                    string toolNameKey = liveToolName.GetString()!;
+                    if (liveSchemasByTool.ContainsKey(toolNameKey))
                         return null;
+                    liveSchemasByTool.Add(toolNameKey, liveSchema.Clone());
                 }
             }
 
