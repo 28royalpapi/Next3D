@@ -2,7 +2,7 @@ name: NextAI Kaggle kernel read-only status check
 
 on:
   push:
-    branches: [nextai-operator-contract-repair]
+    branches: [nextai-operator-contract-repair, nextai-kaggle-status-only]
     paths:
       - ".github/workflows/nextai-kaggle-status-check.yml"
 
