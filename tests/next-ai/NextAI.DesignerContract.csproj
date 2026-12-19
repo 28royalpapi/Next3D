@@ -9,5 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeOperatorTraceRecorder.cs" Link="NativeOperatorTraceRecorder.cs" />
+    <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/LiveWorkspaceClient.cs" Link="LiveWorkspaceClient.cs" />
+    <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
   </ItemGroup>
 </Project>

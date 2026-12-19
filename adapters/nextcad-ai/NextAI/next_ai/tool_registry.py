@@ -485,7 +485,7 @@ TOOLS = [
             "properties": {
                 "building_spec": {
                     "type": "object",
-                    "additionalProperties": true,
+                    "additionalProperties": True,
                     "required": [
                         "plot",
                         "levels"
@@ -514,7 +514,7 @@ TOOLS = [
                             "maxItems": 100,
                             "items": {
                                 "type": "object",
-                                "additionalProperties": true,
+                                "additionalProperties": True,
                                 "required": [
                                     "level_id",
                                     "level_name",
@@ -694,7 +694,7 @@ TOOLS = [
                     "type": "array",
                     "minItems": 1,
                     "maxItems": 3,
-                    "uniqueItems": true,
+                    "uniqueItems": True,
                     "items": {
                         "type": "string",
                         "enum": [
