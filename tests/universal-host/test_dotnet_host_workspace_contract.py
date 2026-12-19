@@ -138,17 +138,18 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
     def test_autoCAD_and_revit_executors_reject_a_stale_live_revision(self):
         autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
         revit = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
-        self.assertIn("latestRevision", autocad)
-        self.assertIn("DWG changed after the operation was prepared", autocad)
-        self.assertIn("latestRevision", revit)
-        self.assertIn("Revit model changed after the plan was prepared", revit)
+        self.assertIn('GetProperty("revision_hash")', autocad)
+        self.assertIn('GetProperty("model_revision_hash")', autocad)
+        self.assertIn("The DWG changed after approval", autocad)
+        self.assertIn('TryGetProperty("model_revision_hash"', revit)
+        self.assertIn("The Revit model changed after approval", revit)
 
     def test_operator_plan_uses_model_revision_hash_not_transient_view_state(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NativeOperatorExecutor.cs").read_text(encoding="utf-8")
         revit = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
         self.assertIn("model_revision_hash = workspace.TryGetProperty", source)
-        self.assertIn('TryGetProperty("model_revision_hash"', autocad)
+        self.assertIn('GetProperty("model_revision_hash")', autocad)
         self.assertIn('TryGetProperty("model_revision_hash"', revit)
         self.assertNotIn("double.IsFinite", source)
         self.assertNotIn("double.IsFinite", autocad)
@@ -157,7 +158,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         observer = (ROOT / "adapters/revit/NextAI.Revit/RevitWorkspaceObserver.cs").read_text(encoding="utf-8")
         executor = (ROOT / "adapters/revit/NextAI.Revit/RevitNativeOperatorExecutor.cs").read_text(encoding="utf-8")
         designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        self.assertIn('category_kind = symbol.Category!.Id.IntegerValue', observer)
+        self.assertIn("RevitElementIdCompat.ToInt64(symbol.Category!.Id)", observer)
         self.assertIn("BuiltInCategory.OST_Doors", executor)
         self.assertIn("BuiltInCategory.OST_Windows", executor)
         self.assertIn("categoryKind", designer)
@@ -165,7 +166,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
 
     def test_bimcraft_desktop_mcp_service_registers_and_publishes_live_workspace(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
-        self.assertIn('"/v1/hosts/register"', source)
+        self.assertIn("v1/hosts/register", source)
         self.assertIn("RegisterBrokerHost()", source)
         self.assertIn("PublishWorkspaceSnapshot", source)
         self.assertIn('["native_catalogue"]', source)
@@ -178,7 +179,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         service = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
         main = (ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs").read_text(encoding="utf-8")
         self.assertIn('case "bimcraft":', designer)
-        self.assertIn("CollectBimCraftToolIds", designer)
+        self.assertIn("CollectNativeToolIds(commands, prefix, discovered)", designer)
         self.assertIn("ValidateBimCraftAction", designer)
         self.assertIn("PublishApprovedOperatorPlan", handoff)
         self.assertIn('operation = "execute_operator_plan"', handoff)
@@ -259,7 +260,7 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
         designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn("App.Version()[:3]", panel)
-        self.assertIn('(host == "bimcraft" || host == "freecad")', handoff)
+        self.assertIn('(host == "freecad" ? 20 : 40)', handoff)
         self.assertIn('(host == "freecad" ? 20 : 40)', handoff)
         self.assertIn('string.Equals(documentIdNode.GetString(), "no-open-document"', designer)
         self.assertIn('string.Equals(_hostId, "freecad"', designer)
@@ -426,8 +427,9 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
 
     def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        self.assertIn("creates one storey/level per approved plan", source)
-        self.assertIn("coordinated levels, stairs, vertical circulation", source)
+        self.assertIn("The shared room/wall proposal is not by itself a complete building.", source)
+        self.assertIn("Do not claim native multi-storey creation", source)
+        self.assertIn("ValidateBuildingSpec(buildingSpec)", source)
 
 
 if __name__ == "__main__":

@@ -110,7 +110,8 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 },
             ]))
 
-    def test_requires_window_sill_height_and_explicit_opening_height(self):
+
+    def test_requires_window_sill_and_height_but_uses_conventional_door_height_default(self):
         with self.assertRaisesRegex(FloorPlanError, "sill_height_mm is required"):
             validate_floor_plan(self.plan([{
                 "id": "window", "kind": "window", "room_id": "living",
@@ -119,10 +120,15 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
             }]))
         with self.assertRaisesRegex(FloorPlanError, "height_mm"):
             validate_floor_plan(self.plan([{
-                "id": "door", "kind": "door", "room_id": "living",
-                "wall": "south", "offset_mm": 500, "width_mm": 900,
+                "id": "window", "kind": "window", "room_id": "living",
+                "wall": "north", "offset_mm": 500, "width_mm": 1200,
+                "sill_height_mm": 900,
             }]))
-
+        plan = validate_floor_plan(self.plan([{
+            "id": "door", "kind": "door", "room_id": "living",
+            "wall": "south", "offset_mm": 500, "width_mm": 900,
+        }]))
+        self.assertEqual(plan["openings"][0]["height_mm"], 2100)
     def test_rejects_opening_above_clear_wall_height_or_nonzero_door_sill(self):
         with self.assertRaisesRegex(FloorPlanError, "extends above"):
             validate_floor_plan(self.plan([{
