@@ -3120,6 +3120,7 @@ The shared operator panel does not expose a write API for this host. Continue us
         "level_vertical_dimensions", "level_floor_plates",
         "upper_floor_voids", "upper_floor_voids_confirmed",
         "floor_to_ceiling_openings", "floor_to_ceiling_openings_confirmed",
+        "opening_placement_mode", "building_floor_plate", "level_grid_layouts",
         "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status"
     };
 
