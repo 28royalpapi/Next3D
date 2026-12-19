@@ -42,5 +42,26 @@ jobs:
             echo "NEXTAI_KAGGLE_NOTEBOOK=https://www.kaggle.com/code/$REF"
             exit 0
           fi
-          echo "::error::Kaggle did not return a confirmed queued/running/complete state within 25 seconds."
+
+          if echo "$STATUS" | grep -Eiq 'KERNELWORKERSTATUS\\.ERROR'; then
+            echo "NEXTAI_KAGGLE_KERNEL_STATE=ERROR"
+            echo "NEXTAI_KAGGLE_LOGS_BEGIN"
+            set +e
+            timeout 90s kaggle kernels logs "$REF"
+            LOG_EXIT=$?
+            set -e
+            echo "NEXTAI_KAGGLE_LOGS_EXIT_CODE=$LOG_EXIT"
+            mkdir -p "$RUNNER_TEMP/nextai-kaggle-output"
+            set +e
+            timeout 90s kaggle kernels output "$REF" -p "$RUNNER_TEMP/nextai-kaggle-output"
+            OUTPUT_EXIT=$?
+            set -e
+            echo "NEXTAI_KAGGLE_OUTPUT_EXIT_CODE=$OUTPUT_EXIT"
+            find "$RUNNER_TEMP/nextai-kaggle-output" -maxdepth 3 -type f -printf '%P %s bytes\\n' || true
+            echo "NEXTAI_KAGGLE_KERNEL_NOTEBOOK=https://www.kaggle.com/code/$REF"
+            echo "::error::The existing Kaggle kernel returned ERROR. Its execution logs and available outputs were collected; no new version was submitted."
+            exit 1
+          fi
+
+          echo "::error::Kaggle did not return a confirmed queued/running/complete state."
           exit 1
