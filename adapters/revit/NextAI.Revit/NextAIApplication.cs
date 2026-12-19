@@ -112,8 +112,9 @@ public sealed class NextAIApplication : IExternalApplication
         try
         {
             if (args.Status != RevitAPIEventStatus.Succeeded) return;
-            if (ClosingProjectPathsByDocumentId.Remove(args.DocumentId, out var closed))
+            if (ClosingProjectPathsByDocumentId.TryGetValue(args.DocumentId, out var closed))
             {
+                ClosingProjectPathsByDocumentId.Remove(args.DocumentId);
                 if (!string.IsNullOrWhiteSpace(closed.Path))
                 {
                     NativeOperatorTraceRecorder.RecordNativeDocumentClosed(

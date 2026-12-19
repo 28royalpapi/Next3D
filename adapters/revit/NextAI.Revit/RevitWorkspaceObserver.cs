@@ -100,7 +100,7 @@ internal static class RevitWorkspaceObserver
                 ["label"] = element.Name,
                 ["type"] = element.GetType().Name,
                 ["category"] = element.Category?.Name ?? "uncategorized",
-                ["element_id"] = element.Id.IntegerValue
+                ["element_id"] = RevitElementIdCompat.ToInt64(element.Id)
             };
             try
             {
@@ -194,8 +194,8 @@ internal static class RevitWorkspaceObserver
                 }).ToArray(),
             structural_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&
-                    (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralFraming ||
-                     symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralColumns))
+                    (RevitElementIdCompat.ToInt64(symbol.Category.Id) == (int)BuiltInCategory.OST_StructuralFraming ||
+                     RevitElementIdCompat.ToInt64(symbol.Category.Id) == (int)BuiltInCategory.OST_StructuralColumns))
                 .Take(400)
                 .Select(symbol => new
                 {
@@ -203,16 +203,16 @@ internal static class RevitWorkspaceObserver
                     name = symbol.Name,
                     family_name = symbol.FamilyName,
                     category = symbol.Category!.Name,
-                    category_kind = symbol.Category!.Id.IntegerValue == (int)BuiltInCategory.OST_StructuralFraming
+                    category_kind = RevitElementIdCompat.ToInt64(symbol.Category!.Id) == (int)BuiltInCategory.OST_StructuralFraming
                         ? "beam" : "column",
-                    category_id = symbol.Category!.Id.IntegerValue,
+                    category_id = RevitElementIdCompat.ToInt64(symbol.Category!.Id),
                     placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
                     is_active = symbol.IsActive
                 }).ToArray(),
             family_symbols = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).Cast<FamilySymbol>()
                 .Where(symbol => symbol.Category != null &&
-                    (symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ||
-                     symbol.Category.Id.IntegerValue == (int)BuiltInCategory.OST_Windows))
+                    (RevitElementIdCompat.ToInt64(symbol.Category.Id) == (int)BuiltInCategory.OST_Doors ||
+                     RevitElementIdCompat.ToInt64(symbol.Category.Id) == (int)BuiltInCategory.OST_Windows))
                 .Take(400)
                 .Select(symbol => new
                 {
@@ -220,8 +220,8 @@ internal static class RevitWorkspaceObserver
                     name = symbol.Name,
                     family_name = symbol.FamilyName,
                     category = symbol.Category!.Name,
-                    category_kind = symbol.Category!.Id.IntegerValue == (int)BuiltInCategory.OST_Doors ? "door" : "window",
-                    category_id = symbol.Category!.Id.IntegerValue,
+                    category_kind = RevitElementIdCompat.ToInt64(symbol.Category!.Id) == (int)BuiltInCategory.OST_Doors ? "door" : "window",
+                    category_id = RevitElementIdCompat.ToInt64(symbol.Category!.Id),
                     placement_type = symbol.Family?.FamilyPlacementType.ToString() ?? "unknown",
                     is_active = symbol.IsActive
                 }).ToArray()
