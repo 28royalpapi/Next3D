@@ -372,7 +372,7 @@ internal static class RevitNativeOperatorExecutor
                             ?? throw new InvalidOperationException("The selected Revit Level no longer exists.");
                         FamilySymbol symbol = doc.GetElement(args.GetProperty("family_symbol_unique_id").GetString()!) as FamilySymbol
                             ?? throw new InvalidOperationException("The selected Revit structural framing FamilySymbol no longer exists.");
-                        if (symbol.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_StructuralFraming)
+                        if (symbol.Category == null || RevitElementIdCompat.ToInt64(symbol.Category.Id) != (long)(int)BuiltInCategory.OST_StructuralFraming)
                             throw new InvalidOperationException("The selected Revit FamilySymbol is not a Structural Framing type.");
                         JsonElement startNode = args.GetProperty("start_mm");
                         JsonElement endNode = args.GetProperty("end_mm");
@@ -405,7 +405,7 @@ internal static class RevitNativeOperatorExecutor
                             throw new InvalidOperationException("A Revit structural column top level must be at least 100 mm above its base level.");
                         FamilySymbol symbol = doc.GetElement(args.GetProperty("family_symbol_unique_id").GetString()!) as FamilySymbol
                             ?? throw new InvalidOperationException("The selected Revit structural column FamilySymbol no longer exists.");
-                        if (symbol.Category?.Id.IntegerValue != (int)BuiltInCategory.OST_StructuralColumns)
+                        if (symbol.Category == null || RevitElementIdCompat.ToInt64(symbol.Category.Id) != (long)(int)BuiltInCategory.OST_StructuralColumns)
                             throw new InvalidOperationException("The selected Revit FamilySymbol is not a Structural Columns type.");
                         JsonElement locationNode = args.GetProperty("location_mm");
                         if (locationNode.ValueKind != JsonValueKind.Array || locationNode.GetArrayLength() != 2)
@@ -570,7 +570,7 @@ internal static class RevitNativeOperatorExecutor
                             ?? throw new InvalidOperationException("The requested host is no longer a Revit Wall.");
                         bool isDoor = tool == "revit.place_door";
                         int expectedCategory = (int)(isDoor ? BuiltInCategory.OST_Doors : BuiltInCategory.OST_Windows);
-                        if (symbol.Category == null || symbol.Category.Id.IntegerValue != expectedCategory)
+                        if (symbol.Category == null || RevitElementIdCompat.ToInt64(symbol.Category.Id) != expectedCategory)
                             throw new InvalidOperationException("The selected FamilySymbol is not in the required native " + (isDoor ? "door" : "window") + " category.");
                         if (host.Location is not LocationCurve hostLocation)
                             throw new InvalidOperationException("The selected host wall has no editable location curve.");
@@ -781,7 +781,7 @@ internal static class RevitNativeOperatorExecutor
                     throw;
                 }
             }
-            editScope.Commit();
+            editScope.Commit(new NextAIFailuresPreprocessor());
         }
         catch
         {
