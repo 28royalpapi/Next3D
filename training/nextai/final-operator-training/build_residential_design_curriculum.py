@@ -128,7 +128,7 @@ def _take_adjacent(anchor:dict[str,int], candidates:list[dict[str,int]])->dict[s
     candidates.remove(selected)
     return selected
 
-def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
+def _make_floor_plan_once(width:int,depth:int,seed:int,bedrooms:int,
                     *,core:tuple[int,int,int,int]|None=None,room_count:int|None=None,
                     level_name:str="Ground Floor")->dict[str,Any]:
     count=room_count or bedrooms+6
@@ -305,6 +305,45 @@ def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
       "grid":None,"rooms":rooms,"openings":openings}
     validate_floor_plan(plan)
     return plan
+
+def make_floor_plan(width:int,depth:int,seed:int,bedrooms:int,
+                    *,core:tuple[int,int,int,int]|None=None,room_count:int|None=None,
+                    level_name:str="Ground Floor")->dict[str,Any]:
+    """Retry deterministic guillotine partitions when room adjacency cannot be paired.
+
+    The room assignment algorithm is topology-sensitive: a valid floor plate can
+    still produce an unworkable split arrangement for one random seed. Retry only
+    those partition/adjacency failures; malformed dimensions and schema errors
+    remain hard failures.
+    """
+    retryable = (
+        "Could not place exterior bedrooms with adjoining ensuite and shared bathroom.",
+        "Not enough exterior wall cells for every requested bedroom.",
+        "No entry foyer position connects to an exterior living-space candidate.",
+        "The entry foyer has no adjacent exterior room for the living/dining space.",
+        "The living/dining room has no adjacent cell for the kitchen.",
+        "The kitchen has no adjacent cell for laundry/store.",
+        "The stair core has no adjacent room for access.",
+        "The stair core must connect to the circulation/entry/living zone.",
+        "The entrance foyer must connect directly to living/dining or circulation.",
+    )
+    last_error = None
+    for attempt in range(96):
+        candidate_seed = seed + attempt * 104729
+        try:
+            return _make_floor_plan_once(
+                width, depth, candidate_seed, bedrooms,
+                core=core, room_count=room_count, level_name=level_name
+            )
+        except ValueError as exc:
+            if not any(message in str(exc) for message in retryable):
+                raise
+            last_error = exc
+    raise ValueError(
+        "Could not generate an adjacency-valid floor plan after 96 deterministic "
+        f"partition attempts: {last_error}"
+    )
+
 
 def make_building_spec(seed:int)->dict[str,Any]:
     # Common global stair datum, with different floor plates and room programmes.
