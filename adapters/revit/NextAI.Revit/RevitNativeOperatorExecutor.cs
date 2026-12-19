@@ -291,9 +291,7 @@ internal static class RevitNativeOperatorExecutor
                             footprint.Append(edge);
                         }
                         var profile = new List<CurveLoop> { boundaryLoop };
-                        if (!BoundaryValidation.IsValidHorizontalBoundary(profile))
-                            throw new InvalidOperationException(
-                                "Revit rejected the roof footprint: it must form a closed, non-intersecting horizontal boundary.");
+                        ValidateSimpleBoundary(planar);
 
                         double slopeDegrees = args.GetProperty("slope_degrees").GetDouble();
                         if (double.IsNaN(slopeDegrees) || double.IsInfinity(slopeDegrees) ||
