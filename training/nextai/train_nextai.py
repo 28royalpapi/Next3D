@@ -613,6 +613,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument(
+        "--initial-adapter", type=Path,
+        help="Load an existing local LoRA adapter as Phase 2 initialization. This starts a fresh Trainer, optimizer and scheduler; it is not a Trainer resume.",
+    )
+    parser.add_argument(
+        "--confirm-cross-host-mep-allocation", action="store_true",
+        help="Explicitly approve the proposed 400-record cross-host MEP remainder in the operator dataset manifest.",
+    )
     parser.add_argument("--base-model", default="Qwen/Qwen3.5-0.8B")
     parser.add_argument("--max-steps", type=int, default=-1,
                         help="Set -1 to train for complete epochs; a positive value runs a bounded smoke/debug pass.")
@@ -643,6 +651,61 @@ def main() -> int:
         parser.error("max-steps must be -1 or positive, and epochs must be positive")
     if args.batch_size < 1 or args.gradient_accumulation < 1:
         parser.error("batch size and gradient accumulation must be positive")
+
+    phase2_manifest = None
+    initial_adapter_fingerprint = None
+    if args.initial_adapter is not None:
+        if args.resume_from_checkpoint is not None:
+            parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+        if args.max_steps != 8000:
+            parser.error("Phase 2 native-operator training must target exactly 8,000 additional optimizer steps.")
+        if not args.confirm_cross_host_mep_allocation:
+            parser.error(
+                "The 400-record cross-host MEP allocation is proposed, not user-confirmed. "
+                "Pass --confirm-cross-host-mep-allocation only after explicit approval."
+            )
+        manifest_path = args.data_dir / "dataset_manifest.json"
+        if not manifest_path.is_file():
+            parser.error("Phase 2 requires a validated dataset_manifest.json from phase2_dataset.py.")
+        phase2_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        required_allocation = {
+            "autocad": 3200, "revit": 3200, "freecad": 600,
+            "bimcraft": 600, "cross_host_mep": 400,
+        }
+        if (
+            phase2_manifest.get("schema_version") != "nextai.operator-phase2-dataset.v1"
+            or phase2_manifest.get("status") != "PASS"
+            or phase2_manifest.get("training_is_operator_only") is not True
+            or phase2_manifest.get("training_record_count") != 8000
+            or phase2_manifest.get("training_allocation_actual") != required_allocation
+        ):
+            parser.error(
+                "Phase 2 dataset manifest is not a PASS for the exact four-host 8,000-record operator allocation."
+            )
+        adapter_dir = args.initial_adapter.resolve()
+        adapter_config_path = adapter_dir / "adapter_config.json"
+        adapter_files = [
+            adapter_dir / "adapter_model.safetensors",
+            adapter_dir / "adapter_model.bin",
+        ]
+        adapter_weights = next((item for item in adapter_files if item.is_file()), None)
+        if not adapter_config_path.is_file() or adapter_weights is None:
+            parser.error(
+                "--initial-adapter must be a local adapter directory containing adapter_config.json "
+                "and adapter_model.safetensors or adapter_model.bin."
+            )
+        adapter_config = json.loads(adapter_config_path.read_text(encoding="utf-8"))
+        adapter_base = str(adapter_config.get("base_model_name_or_path") or "").strip()
+        if adapter_base != args.base_model:
+            parser.error(
+                f"Initial adapter base model {adapter_base!r} does not match --base-model {args.base_model!r}."
+            )
+        initial_adapter_fingerprint = {
+            "adapter_config_sha256": hashlib.sha256(adapter_config_path.read_bytes()).hexdigest(),
+            "adapter_weights_sha256": hashlib.sha256(adapter_weights.read_bytes()).hexdigest(),
+            "adapter_weights_file": adapter_weights.name,
+            "base_model_name_or_path": adapter_base,
+        }
 
     train_rows = IndexedJSONL(args.data_dir / "train.jsonl")
     validation_rows = IndexedJSONL(args.data_dir / "validation.jsonl")
@@ -737,27 +800,47 @@ def main() -> int:
             return dataset
 
 
-    model, tokenizer = FastVisionModel.from_pretrained(
-        model_name=args.base_model,
-        max_seq_length=args.max_seq_length,
-        load_in_4bit=False,
-        use_gradient_checkpointing="unsloth",
-    )
-    model = FastVisionModel.get_peft_model(
-        model,
-        # CAD is visual as well as parametric. Adapt the vision pathway with
-        # LoRA too, while preserving the frozen base weights and compact export.
-        finetune_vision_layers=True,
-        finetune_language_layers=True,
-        finetune_attention_modules=True,
-        finetune_mlp_modules=True,
-        r=args.lora_rank,
-        lora_alpha=args.lora_rank,
-        lora_dropout=0,
-        bias="none",
-        random_state=args.seed,
-        use_rslora=False,
-    )
+    if args.initial_adapter is not None:
+        # Unsloth detects adapter_config.json and loads the saved base + LoRA
+        # weights as a trainable model. Do not call get_peft_model here: that
+        # would stack a second adapter and no longer continue Phase 1 weights.
+        model, tokenizer = FastVisionModel.from_pretrained(
+            model_name=str(args.initial_adapter.resolve()),
+            max_seq_length=args.max_seq_length,
+            load_in_4bit=False,
+            use_gradient_checkpointing="unsloth",
+        )
+        trainable_lora = [
+            name for name, parameter in model.named_parameters()
+            if parameter.requires_grad and "lora_" in name.lower()
+        ]
+        if not trainable_lora:
+            raise RuntimeError(
+                "The Phase 1 adapter loaded without trainable LoRA parameters. "
+                "Refusing to start a fresh Phase 2 run."
+            )
+    else:
+        model, tokenizer = FastVisionModel.from_pretrained(
+            model_name=args.base_model,
+            max_seq_length=args.max_seq_length,
+            load_in_4bit=False,
+            use_gradient_checkpointing="unsloth",
+        )
+        model = FastVisionModel.get_peft_model(
+            model,
+            # CAD is visual as well as parametric. Adapt the vision pathway with
+            # LoRA too, while preserving the frozen base weights and compact export.
+            finetune_vision_layers=True,
+            finetune_language_layers=True,
+            finetune_attention_modules=True,
+            finetune_mlp_modules=True,
+            r=args.lora_rank,
+            lora_alpha=args.lora_rank,
+            lora_dropout=0,
+            bias="none",
+            random_state=args.seed,
+            use_rslora=False,
+        )
     FastVisionModel.for_training(model)
 
     output = args.output_dir.resolve()
@@ -778,6 +861,16 @@ def main() -> int:
             starting_global_step = int(state_data.get("global_step", 0))
     run_config = {
         "base_model": args.base_model,
+        "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
+        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
+        "phase2_optimizer_steps_target": args.max_steps if args.initial_adapter is not None else None,
+        "cumulative_optimizer_step_target": 6000 + args.max_steps if args.initial_adapter is not None else None,
+        "initial_adapter_fingerprint": initial_adapter_fingerprint,
+        "phase2_dataset_manifest_sha256": (
+            hashlib.sha256((args.data_dir / "dataset_manifest.json").read_bytes()).hexdigest()
+            if args.initial_adapter is not None else None
+        ),
+        "optimizer_state_restored": False if args.initial_adapter is not None else None,
         "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
         "global_step_at_start": starting_global_step,
@@ -905,6 +998,16 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
+        "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
+        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
+        "phase2_optimizer_steps_completed": int(trainer.state.global_step),
+        "cumulative_optimizer_steps_completed": (
+            6000 + int(trainer.state.global_step) if args.initial_adapter is not None
+            else int(trainer.state.global_step)
+        ),
+        "optimizer_state_restored": False if args.initial_adapter is not None else None,
+        "initial_adapter_fingerprint": initial_adapter_fingerprint,
+        "phase2_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if args.initial_adapter is not None else None,
         "global_step": int(trainer.state.global_step),
         "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",
