@@ -1,0 +1,132 @@
+name: Stop incorrect NextAI Kaggle operator run
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-stop-kaggle-run.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+
+      - name: Request cancellation for the submitted sessions without deleting the kernel
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_API_TOKEN is missing; cannot cancel Kaggle session."
+            exit 1
+          fi
+          mkdir -p kaggle-stop-evidence
+          python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          token = os.environ["KAGGLE_API_TOKEN"]
+          # Kaggle's cancel-session API accepts the submitted kernel version number
+          # as the session ID. Versions 4 and 5 were both reported RUNNING in the
+          # latest live audit; cancel both so no earlier copy is left consuming GPU.
+          session_ids = [4, 5]
+          evidence = {
+              "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+              "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "reason": "Incorrect curriculum: not the required four-host native operator dataset.",
+              "requested_session_ids": session_ids,
+              "cancellations": [],
+              "deletes_kernel": False,
+          }
+
+          for session_id in session_ids:
+              url = f"https://www.kaggle.com/api/v1/kernels/cancel-session/{session_id}"
+              request = urllib.request.Request(
+                  url,
+                  data=b"{}",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Content-Type": "application/json",
+                      "Accept": "application/json",
+                  },
+                  method="POST",
+              )
+              item = {"session_id": session_id, "url": url}
+              try:
+                  with urllib.request.urlopen(request, timeout=45) as response:
+                      body = response.read().decode("utf-8", "replace")
+                      item["http_status"] = response.status
+                      item["response"] = body
+                      parsed = json.loads(body) if body else {}
+                      item["error_message"] = parsed.get("error_message")
+                      item["request_accepted"] = response.status in (200, 202) and not item["error_message"]
+              except urllib.error.HTTPError as exc:
+                  body = exc.read().decode("utf-8", "replace")
+                  item.update({"http_status": exc.code, "response": body, "request_accepted": False})
+              except Exception as exc:
+                  item.update({"request_accepted": False, "exception": repr(exc)})
+              evidence["cancellations"].append(item)
+              print("CANCEL_SESSION_RESULT=" + json.dumps(item, sort_keys=True))
+
+          Path("kaggle-stop-evidence/cancel-response.json").write_text(
+              json.dumps(evidence, indent=2) + "\\n", encoding="utf-8"
+          )
+          if not all(x.get("request_accepted") for x in evidence["cancellations"]):
+              raise SystemExit("One or more Kaggle cancellation requests were not accepted; inspect evidence.")
+          PY
+
+      - name: Verify Kaggle reports the versions as cancelled or no longer running
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          for version in 4 5; do
+            echo "===== VERSION $version STATUS ====="
+            kaggle kernels status "$REF/$version" 2>&1 | tee "kaggle-stop-evidence/status-version-$version.txt" || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import json, re, sys
+          results = {}
+          for version in (4, 5):
+              p = Path(f"kaggle-stop-evidence/status-version-{version}.txt")
+              s = p.read_text(encoding="utf-8", errors="replace").upper()
+              results[str(version)] = s.strip()
+              active = "KERNELWORKERSTATUS.RUNNING" in s or "KERNELWORKERSTATUS.QUEUED" in s
+              if active:
+                  print(f"VERSION_{version}_STILL_ACTIVE=YES")
+              else:
+                  print(f"VERSION_{version}_STILL_ACTIVE=NO_OR_STATUS_UNAVAILABLE")
+          Path("kaggle-stop-evidence/status-summary.json").write_text(
+              json.dumps(results, indent=2) + "\\n", encoding="utf-8"
+          )
+          if any("KERNELWORKERSTATUS.RUNNING" in s or "KERNELWORKERSTATUS.QUEUED" in s for s in results.values()):
+              raise SystemExit("CANCELLATION_REQUESTED_BUT_A_VERSION_STILL_ACTIVE")
+          PY
+
+      - name: Upload cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-cancellation-evidence
+          path: kaggle-stop-evidence/
+          if-no-files-found: warn
+          retention-days: 90
