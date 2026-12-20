@@ -458,9 +458,26 @@ class OperatorPhase2RecordTests(unittest.TestCase):
                 record, domain="mep_coordination",
                 drawing_discipline="electrical", service_discipline="electrical"
             )
-            summary = phase2.validate_record(record, root, allow_test_fixture=True)
+            summary = phase2.validate_record(
+                record, root, allow_test_fixture=True,
+                confirm_cross_host_mep_allocation=True,
+            )
             self.assertEqual(summary["host_scope"], ["autocad"])
             self.assertEqual(summary["allocation_bucket"], "cross_host_mep")
+
+    def test_cross_host_mep_record_is_rejected_without_explicit_allocation_approval(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(
+                root, bucket="cross_host_mep", host_scope=["autocad"],
+                family="mep_coordination", domain="mep_coordination"
+            )
+            attach_native_action_plan(
+                record, domain="mep_coordination",
+                drawing_discipline="electrical", service_discipline="electrical"
+            )
+            with self.assertRaisesRegex(phase2.DatasetError, "requires explicit.*approval"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
 
     def test_host_specific_mechanical_drawing_uses_live_native_action_plan(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -551,7 +568,7 @@ class OperatorPhase2RecordTests(unittest.TestCase):
 
     def test_training_allocation_rejects_a_shortfall(self):
         train = []
-        for bucket, count in phase2.BUCKET_TARGETS.items():
+        for bucket, count in phase2.HOST_BUCKET_TARGETS.items():
             for index in range(count):
                 host_scope = [bucket] if bucket in phase2.HOSTS else ["autocad", "revit"]
                 train.append({
@@ -563,15 +580,13 @@ class OperatorPhase2RecordTests(unittest.TestCase):
         train.pop()
         val = [{"allocation_bucket": bucket, "scenario_family": "validation",
                 "project_lineage_id": "val-" + bucket,
-                "host_scope": [bucket] if bucket in phase2.HOSTS else ["autocad", "revit"]}
-               for bucket in phase2.BUCKET_TARGETS]
+                "host_scope": [bucket]}
+               for bucket in phase2.HOST_BUCKET_TARGETS]
         test = []
         for host in phase2.HOSTS:
             for family in phase2.REQUIRED_TEST_FAMILIES:
                 test.append({"allocation_bucket": host, "scenario_family": family,
                              "project_lineage_id": f"test-{host}-{family}", "host_scope": [host]})
-        test.append({"allocation_bucket": "cross_host_mep", "scenario_family": "mep_coordination",
-                     "project_lineage_id": "test-cross-mep", "host_scope": ["autocad", "revit"]})
         with self.assertRaisesRegex(phase2.DatasetError, "expected exactly"):
             phase2._check_coverage({"train": train, "validation": val, "test": test})
 
