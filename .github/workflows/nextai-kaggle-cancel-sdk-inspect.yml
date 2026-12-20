@@ -45,6 +45,43 @@ jobs:
           for item in matches[:100]:
               print("SDK_CANCEL_SOURCE=" + repr(item))
 
+          import importlib
+          modules = [
+              "kagglesdk.kernels.services.kernels_api_service",
+              "kagglesdk.kernels.types.kernels_api_service",
+          ]
+          for module_name in modules:
+              module = importlib.import_module(module_name)
+              for name in ("KernelsApiService", "ApiCancelKernelSessionRequest", "ApiGetKernelSessionStatusRequest"):
+                  if hasattr(module, name):
+                      obj = getattr(module, name)
+                      print("SDK_OBJECT_SIGNATURE=" + module_name + "." + name + str(inspect.signature(obj)))
+                      try:
+                          print("SDK_OBJECT_SOURCE_BEGIN=" + module_name + "." + name)
+                          print(inspect.getsource(obj)[:12000])
+                          print("SDK_OBJECT_SOURCE_END=" + module_name + "." + name)
+                      except Exception as exc:
+                          print("SDK_OBJECT_SOURCE_ERROR=" + repr(exc))
+          for module_info in pkgutil.walk_packages(kagglesdk.__path__, kagglesdk.__name__ + "."):
+              if any(term in module_info.name.lower() for term in ("client", "auth", "http")):
+                  try:
+                      module = importlib.import_module(module_info.name)
+                  except Exception:
+                      continue
+                  for name in dir(module):
+                      obj = getattr(module, name)
+                      if inspect.isclass(obj) and ("client" in name.lower() or "auth" in name.lower()):
+                          try: sig = str(inspect.signature(obj))
+                          except Exception: sig = "<?>"
+                          print("SDK_CLIENT_CLASS=" + module_info.name + "." + name + sig)
+                          try:
+                              src=inspect.getsource(obj)
+                              print("SDK_CLIENT_SOURCE_BEGIN=" + name)
+                              print(src[:7000])
+                              print("SDK_CLIENT_SOURCE_END=" + name)
+                          except Exception:
+                              pass
+
           for module_info in pkgutil.walk_packages(kagglesdk.__path__, kagglesdk.__name__ + "."):
               if any(term in module_info.name.lower() for term in ("kernel", "notebook")):
                   try:
