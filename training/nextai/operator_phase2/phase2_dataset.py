@@ -52,6 +52,7 @@ REQUIRED_TEST_FAMILIES = (
     "stairs_doors_windows",
     "native_save_close_reopen",
     "drawing_to_native_reconstruction",
+    "hvac_plan_to_native_dwg",
 )
 REQUIRED_TRAIN_FAMILIES = (
     "workspace_inspection",
@@ -61,6 +62,7 @@ REQUIRED_TRAIN_FAMILIES = (
     "drawing_to_native_reconstruction",
     "floor_plan_create",
     "floor_plan_modify",
+    "hvac_plan_to_native_dwg",
     "distinct_ground_first_floor",
     "stairs_doors_windows",
     "four_bedroom_apartment_design",
@@ -78,29 +80,29 @@ REQUIRED_HOST_TRAIN_FAMILIES = {
         "mechanical_detail_to_native_cad", "mechanical_assembly_to_native_cad",
         "electrical_plan_to_native_dwg", "plumbing_plan_to_native_dwg",
     },
-    "revit": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination"},
+    "revit": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination", "hvac_coordination"},
     "freecad": set(REQUIRED_TRAIN_FAMILIES) | {
         "mechanical_detail_to_native_cad", "mechanical_assembly_to_native_cad",
     },
-    "bimcraft": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination"},
+    "bimcraft": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination", "hvac_coordination"},
 }
 REQUIRED_HOST_TEST_FAMILIES = {
     "autocad": set(REQUIRED_TEST_FAMILIES) | {
         "mechanical_detail_to_native_cad", "electrical_plan_to_native_dwg",
         "plumbing_plan_to_native_dwg",
     },
-    "revit": set(REQUIRED_TEST_FAMILIES),
+    "revit": set(REQUIRED_TEST_FAMILIES) | {"hvac_coordination"},
     "freecad": set(REQUIRED_TEST_FAMILIES) | {"mechanical_detail_to_native_cad"},
-    "bimcraft": set(REQUIRED_TEST_FAMILIES),
+    "bimcraft": set(REQUIRED_TEST_FAMILIES) | {"hvac_coordination"},
 }
 REQUIRED_HOST_DOMAINS = {
-    "autocad": {"architecture", "mechanical_design", "electrical_design", "plumbing_design"},
-    "revit": {"architecture", "mep_coordination"},
-    "freecad": {"architecture", "mechanical_design"},
-    "bimcraft": {"architecture", "mep_coordination"},
+    "autocad": {"architecture", "mechanical_design", "electrical_design", "plumbing_design", "hvac_design"},
+    "revit": {"architecture", "mep_coordination", "hvac_design"},
+    "freecad": {"architecture", "mechanical_design", "hvac_design"},
+    "bimcraft": {"architecture", "mep_coordination", "hvac_design"},
 }
 TASK_DOMAINS = {
-    "architecture", "mechanical_design", "electrical_design", "plumbing_design",
+    "architecture", "mechanical_design", "electrical_design", "plumbing_design", "hvac_design",
     "mep", "mep_coordination", "architecture_mep", "workflow",
 }
 FAMILY_VISUAL_DISCIPLINES = {
@@ -108,11 +110,14 @@ FAMILY_VISUAL_DISCIPLINES = {
     "mechanical_assembly_to_native_cad": {"mechanical"},
     "electrical_plan_to_native_dwg": {"electrical"},
     "plumbing_plan_to_native_dwg": {"plumbing"},
+    "hvac_plan_to_native_dwg": {"mechanical"},
+    "hvac_coordination": {"mechanical"},
 }
 DOMAIN_VISUAL_DISCIPLINES = {
     "mechanical_design": {"mechanical"},
     "electrical_design": {"electrical"},
     "plumbing_design": {"plumbing"},
+    "hvac_design": {"mechanical"},
 }
 FAMILY_REQUIRED_CHECKS = {
     "two_bedroom_variable_plot": {"two_bedrooms_exact", "plot_dimensions_respected"},
@@ -152,6 +157,16 @@ FAMILY_REQUIRED_CHECKS = {
     "plumbing_plan_to_native_dwg": {
         "drawing_interpretation_complete", "plumbing_symbols_mapped",
         "plumbing_network_connected", "native_geometry_matches_reference",
+    },
+    "hvac_plan_to_native_dwg": {
+        "drawing_interpretation_complete", "hvac_symbols_mapped",
+        "supply_return_exhaust_routes_connected", "hvac_plant_and_terminals_present",
+        "hvac_floor_sheet_coverage", "native_geometry_matches_reference",
+    },
+    "hvac_coordination": {
+        "hvac_system_connected", "supply_return_exhaust_separated",
+        "hvac_plant_equipment_and_terminals_present", "hvac_vertical_riser_continuity",
+        "hvac_floor_sheet_coverage", "architecture_hvac_clashes_checked",
     },
     "mep_coordination": {
         "mep_routes_connected", "mep_vertical_riser_continuity", "mep_floor_sheet_coverage",
@@ -465,13 +480,13 @@ def validate_record(
     model_target = model_io.get("target")
     _require(isinstance(model_input, dict), f"{record_id}: model_io.input must be an object")
     _require(isinstance(model_target, dict), f"{record_id}: model_io.target must be an object")
-    if domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
+    if domain in {"mechanical_design", "electrical_design", "plumbing_design", "hvac_design"}:
         _require(model_contract == "nextai_action_plan.v2",
-                 f"{record_id}: mechanical/electrical/plumbing drawing reconstruction requires the native action-plan contract")
+                 f"{record_id}: mechanical/electrical/plumbing/HVAC drawing reconstruction requires the native action-plan contract")
     if model_contract == "nextai_designer_control.v1":
         _require(bucket != "cross_host_mep",
                  f"{record_id}: the current Designer Control contract cannot supervise MEP host execution")
-        _require(domain not in {"mechanical_design", "electrical_design", "plumbing_design"},
+        _require(domain not in {"mechanical_design", "electrical_design", "plumbing_design", "hvac_design"},
                  f"{record_id}: Designer Control is architectural; use the native action-plan contract for engineering drawings")
         _require(isinstance(model_input.get("host_context"), dict),
                  f"{record_id}: Designer Control host_context is missing")
@@ -530,11 +545,12 @@ def validate_record(
         if bucket == "cross_host_mep":
             _require(model_input.get("service_discipline") in MEP_DISCIPLINES,
                      f"{record_id}: cross-host MEP action plan must name electrical, mechanical or plumbing")
-        elif domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
+        elif domain in {"mechanical_design", "electrical_design", "plumbing_design", "hvac_design"}:
             expected_discipline = {
                 "mechanical_design": "mechanical",
                 "electrical_design": "electrical",
                 "plumbing_design": "plumbing",
+                "hvac_design": "mechanical",
             }[domain]
             _require(model_input.get("drawing_discipline") == expected_discipline,
                      f"{record_id}: drawing_discipline must match the requested engineering drawing domain")
