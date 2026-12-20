@@ -62,6 +62,9 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
+        brief["door_count"] = 6
+        brief["window_count"] = 8
+        brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_confirmed_voids_and_tall_glazing_survive_later_turns(self):
@@ -118,6 +121,9 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
+        brief["door_count"] = 6
+        brief["window_count"] = 8
+        brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_room_schedule_names_master_bedrooms_and_ensuites_separately(self):
@@ -390,6 +396,9 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
+        brief["door_count"] = 6
+        brief["window_count"] = 8
+        brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_mep_interview_does_not_offer_structural_design(self):
@@ -412,6 +421,9 @@ class DesignIntakeTests(unittest.TestCase):
             ],
             "floor_to_ceiling_openings": [],
             "floor_to_ceiling_openings_confirmed": True,
+            "door_count": 7,
+            "window_count": 8,
+            "opening_placement_mode": "proposed",
         }
         q = next_required_question(brief)
         self.assertEqual(q["field"], "services_requested")
@@ -604,6 +616,9 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
+        brief["door_count"] = 6
+        brief["window_count"] = 8
+        brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
     def test_custom_grid_allocation_accepts_named_boxes_and_rejects_false_adjacency(self):
@@ -673,6 +688,9 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
+        brief["door_count"] = 6
+        brief["window_count"] = 8
+        brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
 
