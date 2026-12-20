@@ -30,12 +30,16 @@ jobs:
           python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
+          python -m py_compile adapters/universal-host/native_trace_recorder.py
+          python -m py_compile tests/nextai/test_native_trace_recorder.py
       - name: Run Phase 2 evidence-gate tests
         run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
       - name: Compile corrected native tool registry and regression-test native SFT converter
         run: |
           python -m py_compile adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
           python -m unittest discover -s tests/next-ai -p 'test_nextbim_native_collection.py' -v
+      - name: Test real native trace recorder and publication gates
+        run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
       - name: Verify Phase 2 dataset builder CLI
         run: python training/nextai/operator_phase2/phase2_dataset.py --help
       - name: Verify trainer exposes a separate adapter warm-start path
