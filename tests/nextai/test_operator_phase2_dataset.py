@@ -507,7 +507,14 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             root = Path(temp)
             record = make_record(root, family="mechanical_detail_to_native_cad",
                                  domain="mechanical_design")
-            record["task"]["domain"] = "mechanical_design"
+            record["visual_inputs"][0].update({
+                "sheet_id": "mechanical-source-sheet",
+                "kind": "detail",
+                "discipline": "mechanical",
+                "title": "Mechanical Engineering Detail Drawing",
+                "scale": "1:1",
+                "level_id": None,
+            })
             with self.assertRaisesRegex(phase2.DatasetError, "requires the native action-plan contract"):
                 phase2.validate_record(record, root, allow_test_fixture=True)
 
