@@ -77,6 +77,40 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "acceptance_requirements": ["native_recompute", "save_close_reopen"],
         },
         "runtime": {"hosts": host_runtime, "available_tools": available_tools},
+        "model_io": {
+            "contract": "nextai_designer_control.v1",
+            "input": {
+                "host_context": {
+                    "host_id": host_scope[0],
+                    "application_version": host_runtime[host_scope[0]]["application_version"],
+                    "project": {"document": "empty"},
+                },
+                "confirmed_brief": {"building_type": "residential", "bedrooms": 2},
+                "user_message": "Create a two-bedroom residential floor plan on the confirmed plot dimensions.",
+            },
+            "target": {
+                "message": "I have prepared the confirmed two-bedroom proposal.",
+                "brief_updates": {},
+                "floor_plan": {
+                    "schema_version": "1.0.0",
+                    "units": "mm",
+                    "envelope": {"width_mm": 12000, "depth_mm": 9000},
+                    "wall_height_mm": 3000,
+                    "wall_thickness_mm": 200,
+                    "grid": None,
+                    "rooms": [
+                        {"id": "bedroom-1", "name": "Bedroom 1", "space_type": "bedroom",
+                         "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
+                        {"id": "bedroom-2", "name": "Bedroom 2", "space_type": "bedroom",
+                         "rect": {"x_mm": 4000, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
+                    ],
+                    "openings": [],
+                    "roof": {"type": "flat", "pitch_degrees": 0, "thickness_mm": 150, "overhang_mm": 0,
+                             "ridge_direction": "x"},
+                },
+                "building_spec": None,
+            },
+        },
         "native_states": {
             "before": {"sha256": before_hash, "state_summary": {"document": "empty"}},
             "after": {"sha256": after_hash, "state_summary": {"document": "populated"}},
@@ -210,8 +244,26 @@ class OperatorPhase2RecordTests(unittest.TestCase):
     def test_rejects_cross_host_mep_without_operations_on_two_hosts(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            record = make_record(root, bucket="cross_host_mep", host_scope=["autocad", "revit"],
+            record = make_record(root, bucket="cross_host_mep", host_scope=["autocad"],
                                  family="mep_coordination", domain="mep_coordination")
+            record["model_io"] = {
+                "contract": "nextai_action_plan.v2",
+                "input": {
+                    "host_context": {"host_id": "autocad"},
+                    "available_native_tools": [
+                        {"host": "autocad", "tool_id": "native_create", "schema_version": "schema-v1",
+                         "schema": {"type": "object", "properties": {"length_mm": {"type": "number"}}}}
+                    ],
+                },
+                "target": {
+                    "schema_version": "2.0.0",
+                    "host": {"host_id": "autocad"},
+                    "steps": [{
+                        "tool": "native_create", "tool_schema_version": "schema-v1",
+                        "arguments": {"length_mm": 1000}
+                    }],
+                },
+            }
             record["actions"] = record["actions"][:1]
             record["native_states"]["after"]["sha256"] = "2" * 64
             with self.assertRaisesRegex(phase2.DatasetError, "no executed operations in two"):
@@ -224,11 +276,13 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             example = phase2._to_sft(record)
             user_context = json.loads(example["messages"][1]["content"])
             assistant_target = json.loads(example["messages"][2]["content"])
-            self.assertNotIn("native_states", user_context)
+            self.assertEqual(user_context["host_context"]["host_id"], "autocad")
+            self.assertIn("confirmed_brief", user_context)
+            self.assertEqual(set(assistant_target), {"message", "brief_updates", "floor_plan", "building_spec"})
+            self.assertEqual(assistant_target["floor_plan"]["rooms"][0]["name"], "Bedroom 1")
+            self.assertIsNone(assistant_target["building_spec"])
             self.assertNotIn("native_result", user_context)
-            self.assertIn("steps", assistant_target)
             self.assertNotIn("native_result", assistant_target)
-            self.assertEqual(assistant_target["steps"][0]["tool_id"], "native_create")
 
     def test_training_allocation_rejects_a_shortfall(self):
         train = []
