@@ -50,6 +50,15 @@ jobs:
           tail -n 240 kaggle-live-audit/kernel-logs.txt
           echo "LOGS_EXIT=$LOGS_RC" | tee -a kaggle-live-audit/receipt.txt
 
+          mkdir -p kaggle-live-audit/output
+          set +e
+          kaggle kernels output "$REF" -p kaggle-live-audit/output > kaggle-live-audit/output-fetch.txt 2>&1
+          OUTPUT_RC=$?
+          set -e
+          cat kaggle-live-audit/output-fetch.txt
+          echo "OUTPUT_FETCH_EXIT=$OUTPUT_RC" | tee -a kaggle-live-audit/receipt.txt
+          find kaggle-live-audit/output -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/output-files.txt
+
           set +e
           kaggle quota > kaggle-live-audit/quota.txt 2>&1
           QUOTA_RC=$?
