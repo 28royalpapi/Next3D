@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ MODULE_PATH = Path(__file__).resolve().parents[2] / "adapters/universal-host/nat
 SPEC = importlib.util.spec_from_file_location("native_trace_recorder", MODULE_PATH)
 recorder_module = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
+sys.modules[SPEC.name] = recorder_module
 SPEC.loader.exec_module(recorder_module)
 
 NativeHostIdentity = recorder_module.NativeHostIdentity
