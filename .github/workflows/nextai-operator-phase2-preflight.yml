@@ -1,0 +1,42 @@
+name: NextAI operator Phase 2 data-contract preflight
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - "training/nextai/operator_phase2/**"
+      - "tests/nextai/test_operator_phase2_dataset.py"
+      - "training/nextai/OPERATOR_PHASE2_HANDOFF.md"
+      - ".github/workflows/nextai-operator-phase2-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Validate the versioned native operator trace JSON schema
+        run: python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
+      - name: Compile Phase 2 processor and unit tests
+        run: |
+          python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
+          python -m py_compile tests/nextai/test_operator_phase2_dataset.py
+      - name: Run Phase 2 evidence-gate tests
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
+      - name: Verify CLI entrypoint is available
+        run: python training/nextai/operator_phase2/phase2_dataset.py --help
+      - name: Explicitly record that this workflow performs no Kaggle action
+        run: |
+          echo "PHASE2_PREFLIGHT=CPU_ONLY"
+          echo "KAGGLE_KERNEL_SUBMITTED=false"
+          echo "GPU_TRAINING_STARTED=false"
+          echo "NATIVE_TRACE_DATA_COLLECTED=false"
