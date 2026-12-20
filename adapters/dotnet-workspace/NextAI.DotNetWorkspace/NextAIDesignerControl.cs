@@ -402,7 +402,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _attachedDrawingPaths.Clear();
         _attachedDrawingPaths.AddRange(dialog.FileNames);
         _attachmentStatus.Text = _attachedDrawingPaths.Count + " sheet(s): " +
-            string.Join(", ", _attachedDrawingPaths.Select(Path.GetFileName));
+            string.Join(", ", _attachedDrawingPaths.Select(System.IO.Path.GetFileName));
         _clearDrawings.IsEnabled = true;
         ReportProgress("Attached drawing images will be sent to the local vision model with your next message.");
     }
