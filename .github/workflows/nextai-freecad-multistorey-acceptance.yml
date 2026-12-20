@@ -64,6 +64,15 @@ jobs:
           if (!$cmd) { throw "FreeCADCmd.exe is missing." }
           "NEXTAI_FREECAD_CMD=$($cmd.FullName)" >> $env:GITHUB_ENV
           "NEXTAI_FREECAD_BIN=$(Split-Path -Parent $cmd.FullName)" >> $env:GITHUB_ENV
+          $templates = Get-ChildItem -Path $target -Filter "A3_LandscapeTD.svg" -File -Recurse |
+            Select-Object -First 1
+          if (!$templates) {
+            $templates = Get-ChildItem -Path $target -Filter "A4_LandscapeTD.svg" -File -Recurse |
+              Select-Object -First 1
+          }
+          if (!$templates) { throw "The official FreeCAD TechDraw A3/A4 template is missing from the verified portable release." }
+          "NEXTAI_TECHDRAW_TEMPLATE_DIR=$($templates.Directory.FullName)" >> $env:GITHUB_ENV
+          Write-Host "NEXTAI_TECHDRAW_TEMPLATE=$($templates.FullName)"
 
       - name: Build two independent native storeys, setbacks, slab voids and dog-leg stairs
         shell: pwsh
