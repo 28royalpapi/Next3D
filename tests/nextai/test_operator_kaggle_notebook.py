@@ -43,13 +43,13 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn('"revit": 3200', self.all_code)
         self.assertIn('"freecad": 600', self.all_code)
         self.assertIn('"bimcraft": 600', self.all_code)
-        self.assertIn("training_record_count") 
+        self.assertIn("training_record_count", self.all_code) 
         self.assertIn("== 7600", self.all_code)
         self.assertIn("NATIVE_TRACE_VALIDATION_FAILED", self.all_code)
 
     def test_notebook_does_not_approve_the_extra_400_record_bucket(self):
         self.assertIn("cross_host_mep_allocation_confirmed", self.all_code)
-        self.assertIn("CROSS_HOST_MEP_400_RECORD_BUCKET_MUST_REMAIN_UNAPPROVED", self.all_code)
+        self.assertIn('"cross_host_400_not_approved"', self.all_code)
 
     def test_metadata_does_not_submit_or_reference_the_obsolete_kernel(self):
         metadata = json.loads(METADATA.read_text(encoding="utf-8"))
