@@ -46,6 +46,8 @@ VISUAL_IMAGE_KINDS = {
 MEP_DISCIPLINES = ("electrical", "mechanical", "plumbing")
 REQUIRED_TEST_FAMILIES = (
     "two_bedroom_variable_plot",
+    "four_bedroom_apartment_design",
+    "paired_three_bedroom_dogleg_identical_upper",
     "distinct_ground_first_floor",
     "stairs_doors_windows",
     "native_save_close_reopen",
@@ -61,6 +63,8 @@ REQUIRED_TRAIN_FAMILIES = (
     "floor_plan_modify",
     "distinct_ground_first_floor",
     "stairs_doors_windows",
+    "four_bedroom_apartment_design",
+    "paired_three_bedroom_dogleg_identical_upper",
     "native_save_close_reopen",
     "error_recovery",
 )
@@ -112,6 +116,17 @@ DOMAIN_VISUAL_DISCIPLINES = {
 }
 FAMILY_REQUIRED_CHECKS = {
     "two_bedroom_variable_plot": {"two_bedrooms_exact", "plot_dimensions_respected"},
+    "four_bedroom_apartment_design": {
+        "four_bedrooms_exact", "plot_dimensions_respected",
+        "entry_circulation_connected", "bedrooms_exterior_windows",
+        "room_area_budget_reported",
+    },
+    "paired_three_bedroom_dogleg_identical_upper": {
+        "two_apartments_exact", "six_bedrooms_per_floor",
+        "dog_leg_stair_native", "stair_connects_levels",
+        "stairwell_slab_opening_aligned", "identical_upper_floor_by_user_request",
+        "ground_floor_named", "first_floor_named",
+    },
     "distinct_ground_first_floor": {
         "ground_floor_native_plan", "first_floor_native_plan",
         "floor_plate_geometry_distinct", "stair_connects_levels",
@@ -907,6 +922,7 @@ def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) ->
     try:
         from floorplan_contract import validate_floor_plan, FloorPlanError
         from building_level_stack import assemble_level_stack, BuildingLevelError
+        from residential_topology import validate_residential_topology
     except Exception as exc:
         raise DatasetError("Could not load the authoritative host floor-plan validators: " + repr(exc)) from exc
 
@@ -922,13 +938,14 @@ def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) ->
 
     if isinstance(target.get("floor_plan"), dict):
         plan = validate_plot(target["floor_plan"], "floor_plan")
-        if family == "two_bedroom_variable_plot":
+        if family in {"two_bedroom_variable_plot", "four_bedroom_apartment_design"}:
             bedrooms = [
                 room for room in plan["rooms"]
                 if str(room.get("space_type", "")).casefold() in {"bedroom", "master_bedroom"}
             ]
-            _require(len(bedrooms) == 2,
-                     f"{record['record_id']}: the native floor_plan target must contain exactly two bedrooms")
+            expected_bedrooms = 2 if family == "two_bedroom_variable_plot" else 4
+            _require(len(bedrooms) == expected_bedrooms,
+                     f"{record['record_id']}: the native floor_plan target must contain exactly {expected_bedrooms} bedrooms")
             expected_width = specification.get("plot_width_mm")
             expected_depth = specification.get("plot_depth_mm")
             _require(expected_width is not None and expected_depth is not None,
@@ -940,6 +957,16 @@ def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) ->
             _require(abs(float(plot["width_mm"]) - float(expected_width)) <= 1.0 and
                      abs(float(plot["depth_mm"]) - float(expected_depth)) <= 1.0,
                      f"{record['record_id']}: proposed plan does not respect the confirmed land dimensions")
+        if family == "four_bedroom_apartment_design":
+            try:
+                topology = validate_residential_topology(plan, expected_entry_count=1)
+            except FloorPlanError as exc:
+                raise DatasetError(
+                    f"{record['record_id']}: four-bedroom floor plan has invalid entry/circulation/windows: {exc}"
+                ) from exc
+            _require(topology["bedroom_count"] == 4
+                     and topology["bedrooms_with_exterior_windows"] == 4,
+                     f"{record['record_id']}: all four bedrooms must have exterior windows and connected access")
         if family == "stairs_doors_windows":
             opening_kinds = [str(item.get("kind", "")).casefold() for item in plan.get("openings", [])]
             _require("door" in opening_kinds,
@@ -1006,6 +1033,95 @@ def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) ->
             _require(stair.get("source_level_id") == floor_layouts[index]["level_id"] and
                      stair.get("upper_level_id") == floor_layouts[index + 1]["level_id"],
                      f"{record['record_id']}: staircase does not connect the intended adjacent levels")
+
+    if family == "paired_three_bedroom_dogleg_identical_upper":
+        _require(len(levels) == 2,
+                 f"{record['record_id']}: the paired dog-leg training task requires Ground Floor and First Floor only")
+        _require(str(specification.get("upper_floor_strategy") or "").casefold() == "identical_repeat",
+                 f"{record['record_id']}: identical upper-floor geometry requires explicit user confirmation")
+        _require([str(level.get("level_name") or "").casefold() for level in levels]
+                 == ["ground floor", "first floor"],
+                 f"{record['record_id']}: floors must be named Ground Floor and First Floor")
+        for source, layout in zip(levels, floor_layouts):
+            plan = source["floor_plan"]
+            bedrooms = [
+                room for room in plan["rooms"]
+                if str(room.get("space_type", "")).casefold() in {"bedroom", "master_bedroom"}
+            ]
+            _require(len(bedrooms) == 6,
+                     f"{record['record_id']}: each floor must contain exactly six bedrooms")
+            for unit_prefix in ("Apartment 1", "Apartment 2"):
+                unit_bedrooms = [
+                    room for room in bedrooms
+                    if str(room.get("name", "")).casefold().startswith(unit_prefix.casefold())
+                ]
+                _require(len(unit_bedrooms) == 3,
+                         f"{record['record_id']}: {unit_prefix} must contain exactly three bedrooms on each floor")
+            try:
+                topology = validate_residential_topology(
+                    plan, expected_entry_count=2,
+                    entry_name_prefixes=["Apartment 1", "Apartment 2"],
+                )
+            except FloorPlanError as exc:
+                raise DatasetError(
+                    f"{record['record_id']}: paired-apartment plan has invalid independent entry/circulation/windows: {exc}"
+                ) from exc
+            _require(topology["bedrooms_with_exterior_windows"] == 6,
+                     f"{record['record_id']}: all six apartment bedrooms must have exterior windows")
+        def repeated_signature(level_plan):
+            cleaned = validate_plot(level_plan, "repeated apartment floor")
+            rooms = sorted(
+                (
+                    str(room["name"]),
+                    str(room["space_type"]),
+                    tuple(sorted((key, round(float(value), 1)) for key, value in room["rect"].items())),
+                )
+                for room in cleaned["rooms"]
+            )
+            openings = sorted(
+                (
+                    str(item["kind"]), str(item["room_id"]), str(item["wall"]),
+                    round(float(item["offset_mm"]), 1), round(float(item["width_mm"]), 1),
+                )
+                for item in cleaned["openings"]
+            )
+            return rooms, openings
+        _require(floor_layouts[0]["plate"] == floor_layouts[1]["plate"],
+                 f"{record['record_id']}: the repeated upper apartment floor must match the lower floor plate")
+        _require(repeated_signature(levels[0]["floor_plan"]) == repeated_signature(levels[1]["floor_plan"]),
+                 f"{record['record_id']}: First Floor must repeat the Ground Floor geometry because the user requested identical repetition")
+        transitions = building.get("staircases")
+        _require(isinstance(transitions, list) and len(transitions) == 1,
+                 f"{record['record_id']}: one dog-leg stair must connect Ground Floor to First Floor")
+        stair = transitions[0]
+        _require(str(stair.get("type") or "").casefold() == "dog_leg",
+                 f"{record['record_id']}: requested staircase must be a native dog-leg stair")
+        _require(stair.get("source_level_id") == floor_layouts[0]["level_id"]
+                 and stair.get("upper_level_id") == floor_layouts[1]["level_id"],
+                 f"{record['record_id']}: dog-leg stair must connect Ground Floor to First Floor")
+        rect = stair.get("stairwell_rect") or {}
+        plot_width = float(plot["width_mm"])
+        plot_depth = float(plot["depth_mm"])
+        sx, sy = float(rect.get("x_mm", -1)), float(rect.get("y_mm", -1))
+        sw, sd = float(rect.get("width_mm", 0)), float(rect.get("depth_mm", 0))
+        _require(sw > 0 and sd > 0 and sx >= 0 and sy >= 0
+                 and sx + sw <= plot_width + 1.0 and sy + sd <= plot_depth + 1.0,
+                 f"{record['record_id']}: dog-leg stairwell must be a valid measured rectangle inside the plot")
+        _require(float(stair.get("clear_width_mm", 0)) > 0
+                 and float(stair.get("tread_depth_mm", 0)) > 0
+                 and float(stair.get("landing_depth_mm", 0)) > 0,
+                 f"{record['record_id']}: dog-leg stair must include measured clear width, tread and landing dimensions")
+        voids = building.get("voids") or []
+        aligned_opening = any(
+            item.get("source_level_id") == floor_layouts[0]["level_id"]
+            and item.get("upper_level_id") == floor_layouts[1]["level_id"]
+            and all(abs(float((item.get("rect") or {}).get(key, -999999))
+                        - float(rect.get(key, 999999))) <= 1.0
+                    for key in ("x_mm", "y_mm", "width_mm", "depth_mm"))
+            for item in voids
+        )
+        _require(aligned_opening,
+                 f"{record['record_id']}: the dog-leg stairwell must have a matching open-to-below slab opening on First Floor")
 
     if family == "stairs_doors_windows":
         _require(any("door" in layout["opening_kinds"] for layout in floor_layouts),
