@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "record_id", "split", "allocation_bucket", "host_scope",
-    "project_lineage_id", "task", "runtime", "model_io", "native_states", "actions",
+    "project_lineage_id", "task", "runtime", "model_io", "visual_inputs", "native_states", "actions",
     "round_trip", "validation", "provenance"
   ],
   "properties": {
@@ -43,7 +43,8 @@
         "confirmed_specification": { "type": "object" },
         "acceptance_requirements": {
           "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }
-        }
+        },
+        "service_discipline": { "enum": ["electrical", "mechanical", "plumbing"] }
       }
     },
     "runtime": {
@@ -79,6 +80,11 @@
         "input": { "type": "object", "minProperties": 1 },
         "target": { "type": "object", "minProperties": 1 }
       }
+    },
+    "visual_inputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/visualInput" }
     },
     "native_states": {
       "type": "object",
@@ -180,6 +186,38 @@
         "sha256": { "$ref": "#/$defs/sha256" }
       },
       "additionalProperties": true
+    },
+    "visualInput": {
+      "type": "object",
+      "required": ["sheet_id", "kind", "discipline", "title", "scale", "artifact", "source"],
+      "properties": {
+        "sheet_id": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": ["architectural_floor_plan", "electrical_plan", "mechanical_plan",
+                   "plumbing_plan", "workspace_snapshot", "legend_or_schedule", "detail"]
+        },
+        "discipline": {
+          "enum": ["architecture", "electrical", "mechanical", "plumbing", "coordination"]
+        },
+        "level_id": { "type": ["string", "null"] },
+        "title": { "type": "string", "minLength": 1 },
+        "scale": { "type": "string", "minLength": 1 },
+        "artifact": { "$ref": "#/$defs/fileArtifact" },
+        "source": {
+          "type": "object",
+          "required": ["source_type", "terms_reviewed", "permission_status", "license"],
+          "properties": {
+            "source_type": { "enum": ["native_application_session", "user_owned", "public_open_license"] },
+            "terms_reviewed": { "const": true },
+            "permission_status": { "const": "granted" },
+            "license": { "type": "string", "minLength": 1 },
+            "source_uri": { "type": "string", "format": "uri" },
+            "user_consent": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
     },
     "hostRuntime": {
       "type": "object",
