@@ -55,17 +55,17 @@ jobs:
           assert "rglob('train.jsonl')" in cell3
           assert "validation.jsonl" in cell3 and "test.jsonl" in cell3 and "manifest.json" in cell3 and "corpus_audit.json" in cell3
           assert "--data-dir" in cell4 and "--data-archive" not in cell4
-          assert "MAX_STEPS = 20000" in cell4
+          assert "MAX_STEPS = 14000" in cell4
           assert "PER_DEVICE_BATCH_SIZE = 1" in cell4
           assert "GRADIENT_ACCUMULATION = 8" in cell4
-          assert "nextai-resume-checkpoint-12000" in cell4
-          assert "nextai-qwen-priority-resume-12000-20261220" in cell4
-          assert "checkpoint-12000" in cell4
+          assert "nextai-resume-checkpoint-6000" in cell4
+          assert "nextai-qwen-priority-resume-6000-20261216" in cell4
+          assert "checkpoint-6000" in cell4
           assert "INPUT_ROOT.rglob('training_config.json')" in cell4
           assert "archive.extractall(resume_extract_root)" in cell4
-          assert "state_file.parent.name != 'checkpoint-12000'" in cell4
+          assert "state_file.parent.name != 'checkpoint-6000'" in cell4
           assert "KAGGLE_INPUT_MOUNT_NAMES" in cell4
-          assert "RESUME_FROM_STEP = 12000" in cell4
+          assert "RESUME_FROM_STEP = 6000" in cell4
           assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
           assert "QWEN_RESUME_CONTINUATION_PREFLIGHT=PASS" in cell4
           trainer_source=Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
@@ -82,6 +82,6 @@ jobs:
           print("QWEN_KAGGLE_NOTEBOOK_JSON=PASS")
           print("QWEN_KAGGLE_NOTEBOOK_CELL_SYNTAX=PASS")
           print("QWEN_KAGGLE_CORPUS_DIRECTORY_INTERFACE=PASS")
-          print("QWEN_KAGGLE_RESUME_12000_TO_20000_OPERATOR_CONTRACT=PASS")
+          print("QWEN_KAGGLE_RESUME_6000_TO_14000_OPERATOR_CONTRACT=PASS")
           print("QWEN_KAGGLE_T4_FP16_SELECTION=PASS")
           PY
