@@ -1012,16 +1012,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             question = _residential_questions(brief)
             if question:
                 return question
-            if not _unit_room_breakdown_valid(brief):
-                return {
-                    "field": "residential_unit_mix",
-                    "question": (
-                        "For each home type, specify master bedrooms, en-suite bathrooms, "
-                        "living/sitting rooms and kitchens per home. Include zero where none "
-                        "are required. Master bedrooms cannot exceed total bedrooms, and "
-                        "en-suites cannot exceed total bathrooms."
-                    ),
-                }
         if building_type in {"commercial", "mixed_use"}:
             question = _commercial_questions(brief)
             if question:
@@ -1074,10 +1064,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": "site_dimensions_mm",
                     "question": "What approximate building footprint width × depth should fit inside that plot? Give metres or millimetres; these are proposed, not surveyed."}
 
-    residential_layout_question = _residential_layout_questions(brief)
-    if residential_layout_question:
-        return residential_layout_question
-
     try:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
@@ -1128,18 +1114,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         storeys = 1
-    # Collect plot placement after the room-layout method and room boxes have
-    # been established. Footprint dimensions themselves were confirmed above.
-    if layout_storeys == 1 and not _valid_single_floor_plate(brief):
-        return {"field": "building_floor_plate",
-                "question": (
-                    "The plot and building footprint are separate. Position the building footprint "
-                    "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
-                    "building floor-plate width and depth in millimetres. The width/depth must match the "
-                    "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
-                    "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
-                )}
-
     form = str(brief.get("building_form", "")).casefold()
     multiple_units = int(brief.get("residential_unit_count", 1) or 1) > 1 or int(
         brief.get("commercial_office_count", 1) or 1
@@ -1190,6 +1164,10 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "4,300 mm clear ceiling, while the first floor may have a 3,300 mm floor-to-floor "
                     "height and 3,000 mm clear ceiling. These are different measurements."
                 )}
+
+    residential_layout_question = _residential_layout_questions(brief)
+    if residential_layout_question:
+        return residential_layout_question
 
     if storeys > 1 and (_missing(brief.get("level_floor_plates")) or not _valid_level_floor_plates(brief)):
         return {"field": "level_floor_plates",
@@ -1300,6 +1278,18 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     ) and _missing(brief.get("jurisdiction")):
         return {"field": "jurisdiction",
                 "question": "Which country/state and applicable building-services standards should govern the electrical, mechanical and plumbing layouts?"}
+
+    # After the plot, room programme, vertical dimensions and service choices
+    # are known, position the single-storey building plate on its plot.
+    if storeys == 1 and not _valid_single_floor_plate(brief):
+        return {"field": "building_floor_plate",
+                "question": (
+                    "The plot and building footprint are separate. Position the building footprint "
+                    "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
+                    "building floor-plate width and depth in millimetres. The width/depth must match the "
+                    "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
+                    "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
+                )}
 
     return None
 
