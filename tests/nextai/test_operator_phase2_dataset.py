@@ -96,8 +96,18 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "checks": [
                 {"check_id": "native_recompute", "status": "PASS"},
                 {"check_id": "save_close_reopen", "status": "PASS"},
-                {"check_id": "two_bedrooms_exact", "status": "PASS"},
-                {"check_id": "plot_dimensions_respected", "status": "PASS"},
+                *(
+                    [
+                        {"check_id": "mep_routes_connected", "status": "PASS"},
+                        {"check_id": "mep_vertical_riser_continuity", "status": "PASS"},
+                        {"check_id": "mep_floor_sheet_coverage", "status": "PASS"},
+                    ]
+                    if family == "mep_coordination"
+                    else [
+                        {"check_id": "two_bedrooms_exact", "status": "PASS"},
+                        {"check_id": "plot_dimensions_respected", "status": "PASS"},
+                    ]
+                ),
             ],
         },
         "provenance": {
