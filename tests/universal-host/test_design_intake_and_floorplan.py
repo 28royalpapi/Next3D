@@ -133,7 +133,7 @@ class DesignIntakeTests(unittest.TestCase):
         names = [item["name"] for item in expected_room_schedule(brief)]
         self.assertIn("Apartment 1 — Master Bedroom 1", names)
         self.assertIn("Apartment 1 — Bedroom 2", names)
-        self.assertIn("Apartment 1 — En-suite Bathroom 1", names)
+        self.assertIn("Apartment 1 — Master Bedroom 1 En-suite", names)
         self.assertIn("Apartment 1 — Shared Bathroom 1", names)
         self.assertIn("Apartment 1 — Sitting Room 2", names)
 
