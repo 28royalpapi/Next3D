@@ -14,6 +14,56 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
+PHASE2_OPERATOR_STEPS = 9000
+PHASE2_NATIVE_TRAIN_RECORDS = 7600
+PHASE2_NATIVE_ALLOCATION = {
+    "autocad": 3200,
+    "revit": 3200,
+    "freecad": 600,
+    "bimcraft": 600,
+}
+
+
+def validate_operator_phase2_manifest(
+    manifest: dict[str, Any],
+    *,
+    max_steps: int,
+    cross_host_mep_approved: bool = False,
+) -> None:
+    """Fail closed on the exact four-host operator data and fresh 9,000-step plan."""
+    if max_steps != PHASE2_OPERATOR_STEPS:
+        raise ValueError(
+            f"Phase 2 requires exactly {PHASE2_OPERATOR_STEPS} additional optimizer steps; "
+            f"received {max_steps}."
+        )
+    if cross_host_mep_approved:
+        raise ValueError(
+            "The extra 400-record cross-host MEP allocation has not been approved."
+        )
+    expected = {
+        "schema_version": "nextai.operator-phase2-dataset.v1",
+        "status": "PASS",
+        "training_is_operator_only": True,
+        "native_trace_evidence_required": True,
+        "training_record_count": PHASE2_NATIVE_TRAIN_RECORDS,
+        "training_allocation_actual": PHASE2_NATIVE_ALLOCATION,
+        "training_allocation_target": PHASE2_NATIVE_ALLOCATION,
+        "cross_host_mep_allocation_confirmed": False,
+        "phase_two_optimizer_steps_target": PHASE2_OPERATOR_STEPS,
+    }
+    mismatches = {
+        key: {"expected": value, "actual": manifest.get(key)}
+        for key, value in expected.items()
+        if manifest.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(
+            "Native operator Phase 2 manifest does not satisfy the approved "
+            "7,600-record/four-host/9,000-step contract: "
+            + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+
+
 class IndexedJSONL:
     """Random-access JSONL dataset backed by a compact byte-offset index.
 
@@ -657,33 +707,22 @@ def main() -> int:
     if args.initial_adapter is not None:
         if args.resume_from_checkpoint is not None:
             parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
-        if args.max_steps != 8000:
-            parser.error("Phase 2 native-operator training must target exactly 8,000 additional optimizer steps.")
         if args.max_seq_length < 4096:
-            parser.error("Phase 2 native floorplan/building proposals require --max-seq-length of at least 4096.")
-        if not args.confirm_cross_host_mep_allocation:
-            parser.error(
-                "The 400-record cross-host MEP allocation is proposed, not user-confirmed. "
-                "Pass --confirm-cross-host-mep-allocation only after explicit approval."
-            )
+            parser.error("Phase 2 native floor-plan/building proposals require --max-seq-length of at least 4096.")
         manifest_path = args.data_dir / "dataset_manifest.json"
         if not manifest_path.is_file():
             parser.error("Phase 2 requires a validated dataset_manifest.json from phase2_dataset.py.")
         phase2_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        required_allocation = {
-            "autocad": 3200, "revit": 3200, "freecad": 600,
-            "bimcraft": 600, "cross_host_mep": 400,
-        }
-        if (
-            phase2_manifest.get("schema_version") != "nextai.operator-phase2-dataset.v1"
-            or phase2_manifest.get("status") != "PASS"
-            or phase2_manifest.get("training_is_operator_only") is not True
-            or phase2_manifest.get("training_record_count") != 8000
-            or phase2_manifest.get("training_allocation_actual") != required_allocation
-        ):
-            parser.error(
-                "Phase 2 dataset manifest is not a PASS for the exact four-host 8,000-record operator allocation."
+        try:
+            validate_operator_phase2_manifest(
+                phase2_manifest,
+                max_steps=args.max_steps,
+                cross_host_mep_approved=args.confirm_cross_host_mep_allocation,
             )
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.confirm_cross_host_mep_allocation:
+            parser.error("The additional 400 cross-host MEP records were not approved; do not pass this flag.")
         adapter_dir = args.initial_adapter.resolve()
         adapter_config_path = adapter_dir / "adapter_config.json"
         adapter_files = [
