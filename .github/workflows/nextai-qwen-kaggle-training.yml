@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Check out Next3D Qwen training branch
+      - name: Check out approved NextAI training branch
         uses: actions/checkout@v4
         with:
           ref: nextai-deep-training
@@ -33,24 +33,16 @@ jobs:
       - name: Install Kaggle CLI
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Validate, package the verified 12,000-step checkpoint, and submit the 8,000-step continuation
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Validate exact 6000 plus 8000 equals 14000 training contract
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          OUT="kaggle-qwen-output"
-          SOURCE_KERNEL="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          RESUME_SLUG="nextai-qwen-priority-resume-12000-20261220"
-          TARGET_KERNEL="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
-          mkdir -p "$OUT"
-
           if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
-            echo "KAGGLE_API_TOKEN secret is missing." | tee "$OUT/submission-error.txt"
+            echo "KAGGLE_API_TOKEN secret is missing."
             exit 1
           fi
-
           python - <<'PY'
           import ast, json
           from pathlib import Path
@@ -72,131 +64,82 @@ jobs:
           cell3 = "".join(cell3) if isinstance(cell3, list) else cell3
           cell4 = notebook["cells"][4]["source"]
           cell4 = "".join(cell4) if isinstance(cell4, list) else cell4
-          assert "MAX_STEPS = 20000" in cell4
-          assert "RESUME_DATASET_SLUG = 'nextai-qwen-priority-resume-12000-20261220'" in cell4
-          assert "NEXTAI_RESUME_FROM_STEP=12000" in cell4
-          assert "ADDITIONAL_STEPS = MAX_STEPS - RESUME_FROM_STEP" in cell4
-          assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
+          cell5 = notebook["cells"][5]["source"]
+          cell5 = "".join(cell5) if isinstance(cell5, list) else cell5
+          required = [
+              "RESUME_DATASET_SLUG = 'nextai-qwen-priority-resume-6000-20261216'",
+              "RESUME_FROM_STEP = 6000",
+              "MAX_STEPS = 14000",
+              "ADDITIONAL_STEPS = MAX_STEPS - RESUME_FROM_STEP",
+              "if ADDITIONAL_STEPS != 8000:",
+              "checkpoint-6000",
+          ]
+          missing = [item for item in required if item not in cell4]
+          if missing:
+              raise SystemExit("TRAINING_CONTRACT_MISMATCH: " + repr(missing))
+          if "actual_steps != MAX_STEPS" not in cell5:
+              raise SystemExit("Notebook lacks exact final global-step gate.")
+          if "CORPUS_IMAGE_REFERENCES_VERIFIED" not in cell3:
+              raise SystemExit("Notebook lost multimodal training image checks.")
           trainer = Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
           assert "dataset = Dataset.from_dict" in trainer
           assert "def __new__(cls, rows, indices=None)" in trainer
-          print("QWEN_NOTEBOOK_VALIDATION=PASS")
-          print("QWEN_RESUME_FROM_STEP=12000")
-          print("QWEN_ADDITIONAL_OPTIMIZER_STEPS=8000")
-          print("QWEN_TARGET_CUMULATIVE_STEPS=20000")
-          print("QWEN_DATASET_TYPE_COMPATIBILITY=PASS")
+          print("NEXTAI_APPROVED_RESUME_STEP=6000")
+          print("NEXTAI_ADDITIONAL_OPTIMIZER_STEPS=8000")
+          print("NEXTAI_FINAL_GLOBAL_STEP=14000")
+          print("NEXTAI_STEP_CONTRACT=PASS")
           PY
-
-          echo "===== VERIFIED SOURCE KERNEL STATUS =====" | tee "$OUT/source-kernel-status.txt"
-          SOURCE_STATUS="$(kaggle kernels status "$SOURCE_KERNEL" 2>&1)"
-          echo "$SOURCE_STATUS" | tee -a "$OUT/source-kernel-status.txt"
-          if ! echo "$SOURCE_STATUS" | grep -q "KernelWorkerStatus.COMPLETE"; then
-            echo "SOURCE_12000_STEP_KERNEL_NOT_COMPLETE" | tee "$OUT/submission-error.txt"
-            exit 1
-          fi
-
-          echo "===== KAGGLE QUOTA BEFORE SUBMISSION =====" | tee "$OUT/quota-before-submit.txt"
-          kaggle quota 2>&1 | tee -a "$OUT/quota-before-submit.txt"
-
-          mkdir -p "$OUT/source-output"
-          kaggle kernels output "$SOURCE_KERNEL" -p "$OUT/source-output" --file-pattern 'nextai-training-output/training_config\.json|nextai-training-output/checkpoints/checkpoint-12000/.*' 2>&1 | tee "$OUT/checkpoint-download.txt"
-
-          python - "$OUT/source-output" "$OUT/resume-dataset" "$RESUME_SLUG" <<'PY'
-          import json, shutil, sys
+      - name: Download and verify the already-preserved private step-6000 optimizer checkpoint
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          mkdir -p kaggle-qwen-output/step6000-dataset
+          echo "===== EXISTING PRIVATE RESUME DATASET ====="
+          kaggle datasets status "$DATASET"
+          kaggle datasets files "$DATASET" | tee kaggle-qwen-output/step6000-dataset-files.txt
+          kaggle datasets download "$DATASET" -p kaggle-qwen-output/step6000-dataset --force 2>&1 | tee kaggle-qwen-output/step6000-dataset-download.txt
+          python - <<'PY'
+          import json, zipfile
           from pathlib import Path
-
-          source_root = Path(sys.argv[1])
-          dataset_root = Path(sys.argv[2])
-          dataset_slug = sys.argv[3]
-
-          config_candidates = [
-              path for path in source_root.rglob("training_config.json")
-              if path.parent.name == "nextai-training-output"
-          ]
-          checkpoint_candidates = [
-              path for path in source_root.rglob("checkpoint-12000")
-              if path.is_dir()
-          ]
-          if len(config_candidates) != 1:
-              raise RuntimeError(f"EXPECTED_ONE_12000_TRAINING_CONFIG, found={config_candidates}")
-          if len(checkpoint_candidates) != 1:
-              raise RuntimeError(f"EXPECTED_ONE_12000_CHECKPOINT, found={checkpoint_candidates}")
-
-          config_path = config_candidates[0]
-          checkpoint = checkpoint_candidates[0]
-          config = json.loads(config_path.read_text(encoding="utf-8"))
-          state_path = checkpoint / "trainer_state.json"
-          if not state_path.is_file():
-              raise FileNotFoundError(state_path)
-          state = json.loads(state_path.read_text(encoding="utf-8"))
-          if int(state.get("global_step", 0)) != 12000:
-              raise RuntimeError(f"CHECKPOINT_GLOBAL_STEP_MISMATCH: {state.get('global_step')}")
-          if int(config.get("max_steps", 0)) != 12000:
-              raise RuntimeError(f"TRAINING_CONFIG_STEP_MISMATCH: {config.get('max_steps')}")
-          if config.get("base_model") != "Qwen/Qwen3.5-0.8B":
-              raise RuntimeError(f"UNEXPECTED_BASE_MODEL: {config.get('base_model')}")
-          required = ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth")
-          missing = [name for name in required if not (checkpoint / name).is_file()]
-          if missing:
-              raise RuntimeError(f"RESUME_CHECKPOINT_FILES_MISSING: {missing}")
-
-          if dataset_root.exists():
-              shutil.rmtree(dataset_root)
-          target_checkpoint = dataset_root / "nextai-resume-checkpoint-12000" / "checkpoint-12000"
-          target_checkpoint.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copytree(checkpoint, target_checkpoint)
-          shutil.copy2(config_path, dataset_root / "training_config.json")
-
-          metadata = {
-              "title": "NextAI Qwen Priority Resume 12000 20261220",
-              "id": "habeeblateef/" + dataset_slug,
-              "licenses": [{"name": "other"}],
-              "keywords": ["nextai", "qwen3.5", "resume-checkpoint", "engineering-cad-bim"],
-              "description": "Private continuation checkpoint. Verified cumulative optimizer step 12000, including adapter, optimizer, scheduler, RNG state and original training configuration. Used to resume NextAI for 8000 additional optimizer steps."
-          }
-          (dataset_root / "dataset-metadata.json").write_text(
-              json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
-          )
-          print("RESUME_CHECKPOINT_PACKAGE=PASS")
-          print("RESUME_CHECKPOINT_GLOBAL_STEP=12000")
-          print("RESUME_CONFIG_MAX_STEPS=12000")
-          print("RESUME_CHECKPOINT_BYTES=" + str(sum(p.stat().st_size for p in target_checkpoint.rglob("*") if p.is_file())))
+          root = Path("kaggle-qwen-output/step6000-dataset")
+          archives = list(root.glob("*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"EXPECTED_ONE_STEP6000_DATASET_ARCHIVE: {archives}")
+          with zipfile.ZipFile(archives[0]) as archive:
+              names = archive.namelist()
+              states = [name for name in names if name.endswith("/checkpoint-6000/trainer_state.json")]
+              configs = [name for name in names if name.endswith("training_config.json")]
+              if len(states) != 1 or len(configs) != 1:
+                  raise SystemExit(f"STEP6000_DATASET_LAYOUT_INVALID: states={states}; configs={configs}")
+              state = json.loads(archive.read(states[0]))
+              config = json.loads(archive.read(configs[0]))
+              if int(state.get("global_step", 0)) != 6000:
+                  raise SystemExit(f"STEP6000_GLOBAL_STEP_INVALID: {state.get('global_step')}")
+              if int(config.get("max_steps", 0)) != 6000:
+                  raise SystemExit(f"STEP6000_CONFIG_MAX_STEPS_INVALID: {config.get('max_steps')}")
+              if config.get("base_model") != "Qwen/Qwen3.5-0.8B":
+                  raise SystemExit(f"STEP6000_BASE_MODEL_INVALID: {config.get('base_model')}")
+              prefix = states[0].rsplit("trainer_state.json", 1)[0]
+              required = ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth", "trainer_state.json")
+              missing = [name for name in required if prefix + name not in names]
+              if missing:
+                  raise SystemExit(f"STEP6000_RESUME_FILES_MISSING: {missing}")
+              print("NEXTAI_6000_RESUME_CHECKPOINT=PASS")
+              print("NEXTAI_6000_RESUME_GLOBAL_STEP=6000")
+              print("NEXTAI_6000_BASE_MODEL=Qwen/Qwen3.5-0.8B")
+              print("NEXTAI_6000_ADAPTER_BYTES=" + str(archive.getinfo(prefix + "adapter_model.safetensors").file_size))
+              print("NEXTAI_6000_OPTIMIZER_BYTES=" + str(archive.getinfo(prefix + "optimizer.pt").file_size))
           PY
-
-          echo "===== PUBLISH PRIVATE RESUME DATASET =====" | tee "$OUT/resume-dataset-publish.txt"
-          set +e
-          kaggle datasets create -p "$OUT/resume-dataset" --dir-mode zip > "$OUT/resume-dataset-create.txt" 2>&1
-          CREATE_RC=$?
-          set -e
-          cat "$OUT/resume-dataset-create.txt" | tee -a "$OUT/resume-dataset-publish.txt"
-          if grep -Eqi "Dataset creation error" "$OUT/resume-dataset-create.txt"; then
-            if grep -Eqi "already in use by a dataset|already exists" "$OUT/resume-dataset-create.txt"; then
-              echo "Resume dataset already exists; publishing a new private version." | tee -a "$OUT/resume-dataset-publish.txt"
-              set +e
-              kaggle datasets version -p "$OUT/resume-dataset" -m "Verified step-12000 checkpoint for 8000-step continuation" --dir-mode zip > "$OUT/resume-dataset-version.txt" 2>&1
-              VERSION_RC=$?
-              set -e
-              cat "$OUT/resume-dataset-version.txt" | tee -a "$OUT/resume-dataset-publish.txt"
-              if [ "$VERSION_RC" -ne 0 ] || grep -Eqi "403 Client Error|Dataset version creation error" "$OUT/resume-dataset-version.txt"; then
-                echo "KAGGLE_RESUME_DATASET_VERSION_FAILED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
-                exit 1
-              fi
-            else
-              echo "KAGGLE_RESUME_DATASET_CREATE_REJECTED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
-              exit 1
-            fi
-          elif [ "$CREATE_RC" -ne 0 ]; then
-            echo "KAGGLE_RESUME_DATASET_CREATE_FAILED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
-            exit 1
-          fi
-          if grep -Eqi "403 Client Error|Dataset creation error" "$OUT/resume-dataset-publish.txt"; then
-            if ! grep -Eqi "Upload successful|Dataset URL:" "$OUT/resume-dataset-version.txt" 2>/dev/null; then
-              echo "KAGGLE_RESUME_DATASET_PUBLISH_NOT_VERIFIED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
-              exit 1
-            fi
-          fi
-          echo "KAGGLE_RESUME_DATASET_PUBLISH=PASS" | tee -a "$OUT/resume-dataset-publish.txt"
-
+      - name: Publish exact Kaggle kernel metadata and submit 8000-step continuation
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          ROOT="training/nextai/kaggle"
+          TARGET_KERNEL="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
           python - <<'PY'
           import json
           from pathlib import Path
@@ -213,60 +156,55 @@ jobs:
               "machine_shape": "NvidiaTeslaT4",
               "dataset_sources": [
                   "habeeblateef/nextai-audited-training-corpus",
-                  "habeeblateef/nextai-qwen-priority-resume-12000-20261220"
+                  "habeeblateef/nextai-qwen-priority-resume-6000-20261216"
               ],
               "competition_sources": [],
               "kernel_sources": [],
               "model_sources": []
           }
-          (root / "kernel-metadata.json").write_text(
-              json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
-          )
+          (root / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           print("KAGGLE_KERNEL_METADATA=READY")
+          print("KAGGLE_RESUME_PARENT_STEP=6000")
+          print("KAGGLE_TARGET_CUMULATIVE_STEP=14000")
           PY
-
-          echo "===== PUSH 8,000-STEP CONTINUATION TO KAGGLE =====" | tee "$OUT/kernel-push.txt"
-          kaggle kernels push -p training/nextai/kaggle --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee -a "$OUT/kernel-push.txt"
-
+          echo "===== GPU QUOTA BEFORE SUBMISSION =====" | tee kaggle-qwen-output/quota-before-submit.txt
+          kaggle quota 2>&1 | tee -a kaggle-qwen-output/quota-before-submit.txt
+          echo "===== PUSH EXACT 8000-STEP CONTINUATION =====" | tee kaggle-qwen-output/kernel-push.txt
+          kaggle kernels push -p "$ROOT" --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee -a kaggle-qwen-output/kernel-push.txt
           set +e
           TARGET_STATUS="$(kaggle kernels status "$TARGET_KERNEL" 2>&1)"
-          TARGET_STATUS_RC=$?
+          STATUS_RC=$?
           set -e
-          echo "$TARGET_STATUS" | tee "$OUT/target-kernel-status.txt"
+          echo "$TARGET_STATUS" | tee kaggle-qwen-output/target-kernel-status.txt
           if echo "$TARGET_STATUS" | grep -Eqi "KernelWorkerStatus\.(ERROR|CANCEL)|FAILED"; then
-            echo "KAGGLE_KERNEL_SUBMISSION_ACCEPTED_BUT_EXECUTION_ERROR" | tee "$OUT/submission-state.txt"
+            echo "KAGGLE_KERNEL_SUBMISSION_ACCEPTED_BUT_EXECUTION_ERROR" | tee kaggle-qwen-output/submission-state.txt
             exit 1
           fi
           if echo "$TARGET_STATUS" | grep -Eqi "KernelWorkerStatus\.(QUEUED|RUNNING|COMPLETE)"; then
-            echo "KAGGLE_SUBMISSION_ACCEPTED=YES" | tee "$OUT/submission-state.txt"
+            echo "KAGGLE_SUBMISSION_ACCEPTED=YES" | tee kaggle-qwen-output/submission-state.txt
           else
-            echo "KAGGLE_PUSH_COMMAND_COMPLETED; STATUS_CHECK_RC=$TARGET_STATUS_RC" | tee "$OUT/submission-state.txt"
+            echo "KAGGLE_PUSH_COMMAND_COMPLETED; STATUS_CHECK_RC=$STATUS_RC" | tee kaggle-qwen-output/submission-state.txt
           fi
-
-          python - "$OUT" "$SOURCE_KERNEL" "$RESUME_SLUG" "$TARGET_KERNEL" "$TARGET_STATUS" <<'PY'
+          python - "$TARGET_KERNEL" "$RESUME_DATASET" "$TARGET_STATUS" <<'PY'
           import json, sys
           from datetime import datetime, timezone
           from pathlib import Path
-          root = Path(sys.argv[1])
           receipt = {
               "submitted_at_utc": datetime.now(timezone.utc).isoformat(),
-              "source_kernel": sys.argv[2],
-              "resume_dataset": "habeeblateef/" + sys.argv[3],
-              "resume_from_global_step": 12000,
+              "source_training_checkpoint": "verified step 6000",
+              "resume_dataset": sys.argv[2],
+              "resume_from_global_step": 6000,
               "additional_optimizer_steps_requested": 8000,
-              "target_cumulative_optimizer_steps": 20000,
-              "target_kernel": sys.argv[4],
-              "immediate_kaggle_status": sys.argv[5],
+              "target_cumulative_optimizer_steps": 14000,
+              "target_kernel": sys.argv[1],
+              "immediate_kaggle_status": sys.argv[3],
               "training_completed": False
           }
-          (root / "submission-receipt.json").write_text(
-              json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
-          )
+          Path("kaggle-qwen-output/submission-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
           print("NEXTAI_8000_STEP_SUBMISSION_RECEIPT=" + json.dumps(receipt, sort_keys=True))
           PY
-
-          echo "===== KAGGLE QUOTA AFTER SUBMISSION =====" | tee "$OUT/quota-after-submit.txt"
-          kaggle quota 2>&1 | tee -a "$OUT/quota-after-submit.txt"
+          echo "===== GPU QUOTA AFTER SUBMISSION =====" | tee kaggle-qwen-output/quota-after-submit.txt
+          kaggle quota 2>&1 | tee -a kaggle-qwen-output/quota-after-submit.txt
       - name: Upload Kaggle submission receipt and logs
         if: always()
         uses: actions/upload-artifact@v4
