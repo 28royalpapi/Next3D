@@ -61,6 +61,39 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "before_state_sha256": before_hash if sequence == 0 else after_hash,
             "after_state_sha256": after_hash,
         })
+    model_target = {
+        "message": "I have prepared the confirmed two-bedroom proposal.",
+        "brief_updates": {},
+        "floor_plan": {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "envelope": {"width_mm": 12000, "depth_mm": 9000},
+            "wall_height_mm": 3000,
+            "wall_thickness_mm": 200,
+            "grid": None,
+            "rooms": [
+                {"id": "bedroom-1", "name": "Bedroom 1", "space_type": "bedroom",
+                 "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
+                {"id": "bedroom-2", "name": "Bedroom 2", "space_type": "bedroom",
+                 "rect": {"x_mm": 4000, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
+            ],
+            "openings": [],
+            "roof": {"type": "flat", "pitch_degrees": 0, "thickness_mm": 150, "overhang_mm": 0,
+                     "ridge_direction": "x"},
+        },
+        "building_spec": None,
+    }
+    if family == "distinct_ground_first_floor":
+        model_target["floor_plan"] = None
+        model_target["building_spec"] = {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "levels": [
+                {"level_id": "ground", "floor_plan": {"rooms": ["ground-specific"]}},
+                {"level_id": "first", "floor_plan": {"rooms": ["first-specific"]}},
+            ],
+        }
+
     return {
         "schema_version": "nextai.native-operator-trace.v1",
         "record_id": "record-" + family + "-" + bucket,
@@ -88,28 +121,7 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
                 "confirmed_brief": {"building_type": "residential", "bedrooms": 2},
                 "user_message": "Create a two-bedroom residential floor plan on the confirmed plot dimensions.",
             },
-            "target": {
-                "message": "I have prepared the confirmed two-bedroom proposal.",
-                "brief_updates": {},
-                "floor_plan": {
-                    "schema_version": "1.0.0",
-                    "units": "mm",
-                    "envelope": {"width_mm": 12000, "depth_mm": 9000},
-                    "wall_height_mm": 3000,
-                    "wall_thickness_mm": 200,
-                    "grid": None,
-                    "rooms": [
-                        {"id": "bedroom-1", "name": "Bedroom 1", "space_type": "bedroom",
-                         "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
-                        {"id": "bedroom-2", "name": "Bedroom 2", "space_type": "bedroom",
-                         "rect": {"x_mm": 4000, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
-                    ],
-                    "openings": [],
-                    "roof": {"type": "flat", "pitch_degrees": 0, "thickness_mm": 150, "overhang_mm": 0,
-                             "ridge_direction": "x"},
-                },
-                "building_spec": None,
-            },
+"target": model_target,
         },
         "native_states": {
             "before": {"sha256": before_hash, "state_summary": {"document": "empty"}},
@@ -236,12 +248,15 @@ class OperatorPhase2RecordTests(unittest.TestCase):
     def test_rejects_discontinuous_native_state_chain(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            record = make_record(root, host_scope=["autocad", "revit"], bucket="cross_host_mep")
-            record["actions"][1]["before_state_sha256"] = "3" * 64
+            record = make_record(root)
+            second_action = dict(record["actions"][0])
+            second_action["sequence"] = 1
+            second_action["before_state_sha256"] = "3" * 64
+            record["actions"].append(second_action)
             with self.assertRaisesRegex(phase2.DatasetError, "state chain is discontinuous"):
                 phase2.validate_record(record, root, allow_test_fixture=True)
 
-    def test_rejects_cross_host_mep_without_operations_on_two_hosts(self):
+    def test_accepts_one_host_native_trace_as_one_part_of_cross_host_mep_lineage(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             record = make_record(root, bucket="cross_host_mep", host_scope=["autocad"],
@@ -264,10 +279,9 @@ class OperatorPhase2RecordTests(unittest.TestCase):
                     }],
                 },
             }
-            record["actions"] = record["actions"][:1]
-            record["native_states"]["after"]["sha256"] = "2" * 64
-            with self.assertRaisesRegex(phase2.DatasetError, "no executed operations in two"):
-                phase2.validate_record(record, root, allow_test_fixture=True)
+            summary = phase2.validate_record(record, root, allow_test_fixture=True)
+            self.assertEqual(summary["host_scope"], ["autocad"])
+            self.assertEqual(summary["allocation_bucket"], "cross_host_mep")
 
     def test_sft_user_context_does_not_leak_after_state_or_native_results(self):
         with tempfile.TemporaryDirectory() as temp:
