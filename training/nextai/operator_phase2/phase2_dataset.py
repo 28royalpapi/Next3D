@@ -43,6 +43,18 @@ REQUIRED_TRAIN_FAMILIES = (
     "native_save_close_reopen",
     "error_recovery",
 )
+FAMILY_REQUIRED_CHECKS = {
+    "two_bedroom_variable_plot": {"two_bedrooms_exact", "plot_dimensions_respected"},
+    "distinct_ground_first_floor": {
+        "ground_floor_native_plan", "first_floor_native_plan",
+        "floor_plate_geometry_distinct", "stair_connects_levels",
+    },
+    "stairs_doors_windows": {"stair_connects_levels", "doors_present", "windows_present"},
+    "native_save_close_reopen": {"native_recompute", "save_close_reopen"},
+    "mep_coordination": {
+        "mep_routes_connected", "mep_vertical_riser_continuity", "mep_floor_sheet_coverage",
+    },
+}
 
 
 class DatasetError(ValueError):
@@ -233,6 +245,10 @@ def validate_record(
              f"{record_id}: native recompute acceptance evidence is missing")
     _require("save_close_reopen" in check_ids,
              f"{record_id}: save-close-reopen acceptance evidence is missing")
+    required_checks = FAMILY_REQUIRED_CHECKS.get(family, set())
+    missing_checks = required_checks - check_ids
+    _require(not missing_checks,
+             f"{record_id}: scenario family {family!r} lacks native acceptance checks: {sorted(missing_checks)}")
 
     provenance = record.get("provenance") or {}
     _require(provenance.get("capture_mode") == "live_native_application",
@@ -322,7 +338,12 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         missing_test = set(REQUIRED_TEST_FAMILIES) - test_families
         _require(not missing_test,
                  f"{host} held-out tests lack required acceptance scenario families: {sorted(missing_test)}")
+    mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
     mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
+    _require(set(host for item in mep_train for host in item["host_scope"]) == set(HOSTS),
+             "training MEP coordination traces must exercise all four host tool surfaces")
+    _require(set(host for item in mep_test for host in item["host_scope"]) == set(HOSTS),
+             "held-out MEP coordination tests must exercise all four host tool surfaces")
     _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
              "held-out set must include a real cross-host MEP coordination test")
 
