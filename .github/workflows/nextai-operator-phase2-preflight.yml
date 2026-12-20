@@ -32,6 +32,8 @@ jobs:
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
       - name: Run Phase 2 evidence-gate tests
         run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
+      - name: Regression-test the existing native SFT converter and corrected tool registry import
+        run: python -m unittest discover -s tests/next-ai -p 'test_nextbim_native_collection.py' -v
       - name: Verify Phase 2 dataset builder CLI
         run: python training/nextai/operator_phase2/phase2_dataset.py --help
       - name: Verify trainer exposes a separate adapter warm-start path
