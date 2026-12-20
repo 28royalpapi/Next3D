@@ -444,3 +444,49 @@ This section supersedes earlier notes that still referred to an 8,000-step Phase
 - Kaggle cancellation requests were rejected with `403 Forbidden`. At the post-cancel query time `2026-12-20T17:55:45Z`, the unversioned kernel and version 5 still reported `RUNNING`; version 4 reported `CANCEL_ACKNOWLEDGED` because it had reached maximum execution duration.
 - Therefore the obsolete job was **not fully stopped** at that check. The user must manually stop version 5 and the unversioned run in the Kaggle UI if they are still active. Never claim all stopped until a fresh status query confirms every session.
 - No new 9,000-step Kaggle submission has been made.
+
+
+---
+
+## 2026-12-20 18:25 UTC — checkpoint warm-start corrected; HVAC made explicit
+
+This is the current status update after the earlier 18:00–18:20 work.
+
+### Checkpoint handling in the new Kaggle notebook
+
+- The original 6,000-step Kaggle resume dataset is not assumed to contain a ready-made adapter output bundle. The prior 6,000-step notebook shows the real layout: it scans for a training_config.json with base_model Qwen/Qwen3.5-0.8B and max_steps 6000, then finds an expanded checkpoint-6000 or safely extracts the resume-checkpoint-6000 ZIP.
+- The new notebook now follows that exact discovery path. It requires the checkpoint Trainer state to show global_step=6000, the original config to show max_steps=6000, and the checkpoint to contain adapter_config.json plus adapter_model.safetensors (or adapter_model.bin).
+- It copies only adapter configuration and LoRA weights into a fresh warm-start directory. It intentionally does not restore optimizer.pt, scheduler.pt or rng_state.pth.
+- It hashes the initial adapter files and later verifies those fingerprints in the new Phase 2 trainer_config. It also requires global_step_at_start=0 and optimizer_state_restored=false. The final training result must prove 9,000 Phase 2 steps and 15,000 cumulative steps.
+- The output packaging now writes one gzip tar archive in one pass, including the Phase 1 warm-start receipt.
+- These notebook changes are included in the final CI pass at the time of this note; they are syntax/contract tested, not yet executed on Kaggle.
+
+### HVAC coverage added
+
+- HVAC is no longer implicit under general MEP coverage. The dataset contract now explicitly requires:
+  - `hvac_plan_to_native_dwg` in train and held-out test for every host; AutoCAD and FreeCAD host coverage also explicitly lists it.
+  - `hvac_coordination` training and test records for Revit and BIMCraft.
+  - the `hvac_design` task domain with mechanical drawing imagery and action-plan supervision.
+  - dedicated evidence checks for mapped HVAC symbols, plant/equipment/terminals, separate supply/return/exhaust routing, floor-sheet coverage, vertical riser continuity and architecture/HVAC clash review.
+- HVAC is represented as the mechanical service discipline while remaining its own scenario family. No extra MEP bucket or 400 records have been silently added.
+
+### Latest verified CPU-only preflight
+
+- Run `50662448122` passed on branch head commit `44ec996af724088dace83030eb27aba7323b84af`.
+  - https://github.com/28royalpapi/Next3D/actions/runs/50662448122
+- All listed Phase 2 CPU preflight steps passed: JSON schema, Python compilation, dataset evidence tests, 7,600/9,000 training contract, Kaggle notebook syntax and metadata tests, residential topology tests (including independent entries for two three-bedroom apartments), native SFT/image materialisation tests, native trace recorder tests, live host UI catalogue registry safety, and explicit no-Kaggle/no-GPU assertion.
+- This workflow performs no Kaggle submission and starts no GPU job.
+
+### Remaining hard blockers
+
+- The native dataset has not been captured. 7,600 is still the exact required *training target*, not a count of existing training records. Until real application traces and their source drawings/artifacts exist, the notebook intentionally exits before any Qwen model download or GPU use.
+- The live host UI catalogues are read-only discovery. They are not yet a complete versioned typed/permissioned native operation registry and executor for AutoCAD, Revit, FreeCAD and BIMCraft. We cannot claim all four are already drawing professionally.
+- The wider Windows host-contract suite has known failures from run `50661277897`; the separate architectural contracts run `50661277855` also failed. The new CPU preflight success does not clear those issues or establish full desktop acceptance.
+- The new 9,000-step notebook has not been uploaded/submitted to Kaggle, and it has completed zero Phase 2 optimizer steps.
+
+### Obsolete kernel stop status remains unresolved
+
+- Obsolete kernel `habeeblateef/nextai-qwen3-5-engineering-operator-8000-step` was not fully stopped at the last verified query, `2026-12-20T18:13:09Z`.
+- Unversioned kernel and version 5 were still `RUNNING`; version 4 showed `CANCEL_ACKNOWLEDGED` because it expired at the maximum execution duration.
+- Kaggle's SDK cancellation requests returned `403 Forbidden`; see run `50661547855`: https://github.com/28royalpapi/Next3D/actions/runs/50661547855
+- The user must stop version 5 and the unversioned session from Kaggle's Sessions panel, then recheck both status entries. Do not report cancellation as complete before that confirmation.
