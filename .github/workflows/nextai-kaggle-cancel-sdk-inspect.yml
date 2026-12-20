@@ -1,0 +1,72 @@
+name: Inspect Kaggle cancellation SDK surface
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-cancel-sdk-inspect.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the exact Kaggle SDK used by the stop workflow
+        run: python -m pip install --disable-pip-version-check kaggle==2.2.5
+      - name: Inspect installed SDK for its supported cancellation request
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import inspect
+          import pathlib
+          import pkgutil
+          import kagglesdk
+
+          root = pathlib.Path(kagglesdk.__file__).resolve().parent
+          print("KAGGLESDK_ROOT=" + str(root))
+          paths = [p for p in root.rglob("*.py") if "kernel" in str(p).lower() or "notebook" in str(p).lower()]
+          matches = []
+          for path in paths:
+              try:
+                  content = path.read_text(encoding="utf-8", errors="replace")
+              except OSError:
+                  continue
+              if "cancel" in content.lower() or "CancelKernelSession" in content:
+                  for index, line in enumerate(content.splitlines(), 1):
+                      if "cancel" in line.lower() or "CancelKernelSession" in line:
+                          matches.append((str(path.relative_to(root)), index, line.strip()[:240]))
+          for item in matches[:100]:
+              print("SDK_CANCEL_SOURCE=" + repr(item))
+
+          for module_info in pkgutil.walk_packages(kagglesdk.__path__, kagglesdk.__name__ + "."):
+              if any(term in module_info.name.lower() for term in ("kernel", "notebook")):
+                  try:
+                      module = __import__(module_info.name, fromlist=["*"])
+                  except Exception as exc:
+                      print("SDK_MODULE_IMPORT_ERROR=" + module_info.name + ":" + repr(exc))
+                      continue
+                  for name in dir(module):
+                      if "cancel" in name.lower() or "session" in name.lower():
+                          value = getattr(module, name)
+                          if callable(value):
+                              try:
+                                  signature = str(inspect.signature(value))
+                              except Exception:
+                                  signature = "<?>"
+                              print("SDK_CALLABLE=" + module_info.name + "." + name + signature)
+          PY
+      - name: Upload SDK inspection output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-sdk-cancel-inspection
+          path: /tmp/nextai-sdk-inspection/
+          if-no-files-found: ignore
+          retention-days: 30
