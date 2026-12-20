@@ -977,6 +977,41 @@ def _residential_layout_questions(brief: Mapping[str, Any]) -> dict[str, str] | 
     return None
 
 
+def _vertical_circulation_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
+    """Ask the vertical-access questions before choosing the room layout method."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        storeys = 1
+    if storeys <= 1:
+        return None
+    vertical = brief.get("vertical_circulation")
+    if not isinstance(vertical, Mapping) or not isinstance(vertical.get("stairs"), bool) or not isinstance(vertical.get("elevator"), bool):
+        return {"field": "vertical_circulation",
+                "question": "For this multi-storey building, should there be a staircase, a lift, or both? A lift can be included, but it does not replace the staircase. Which stair form would you prefer: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral, and where should it sit?"}
+    if vertical.get("stairs") is not True:
+        return {"field": "vertical_circulation",
+                "question": "A multi-storey building needs a staircase connecting its levels. A lift may be added as well, but it does not replace the staircase. Please confirm that stairs are required."}
+    stair_type = str(vertical.get("stair_type", "")).casefold()
+    if stair_type not in {"straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg", "half_turn", "half-turn", "u", "u-shaped", "spiral"}:
+        return {"field": "vertical_circulation",
+                "question": "Choose the staircase form: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral."}
+    if _missing(vertical.get("stair_location")):
+        return {"field": "vertical_circulation",
+                "question": "Where should the staircase sit: centrally, along one side, near the entrance, or another position?"}
+    stair_preference = str(vertical.get("stair_preference", "")).casefold()
+    if stair_preference not in {"straight", "l", "l-shaped", "dog_leg", "dog-leg", "dogleg", "half_turn", "half-turn", "u", "u-shaped", "spiral"}:
+        return {"field": "vertical_circulation",
+                "question": "After comparing stair footprints and landings, choose one: straight, quarter-turn L, Nigerian dog-leg, open-well half-turn or spiral. Dog-leg and open-well half-turn are different designs."}
+    if _missing(vertical.get("stair_width_mm")):
+        return {"field": "vertical_circulation",
+                "question": "What clear staircase width do you want? You may give a dimension, or ask me to propose one for your location and intended building use."}
+    if _missing(brief.get("floor_to_floor_height_mm")):
+        return {"field": "floor_to_floor_height_mm",
+                "question": "What is the ground-floor-to-first-floor finished-level height? This is the floor-to-floor distance used for the stair risers; it is not the clear floor-to-ceiling height."}
+    return None
+
+
 def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     """Return one conditional interview question, never a generic all-fields questionnaire."""
     for key, question in (
@@ -1064,6 +1099,10 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             return {"field": "site_dimensions_mm",
                     "question": "What approximate building footprint width × depth should fit inside that plot? Give metres or millimetres; these are proposed, not surveyed."}
 
+    vertical_question = _vertical_circulation_question(brief)
+    if vertical_question:
+        return vertical_question
+
     try:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
@@ -1081,14 +1120,9 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                 "but the final allocations will be validated as local non-overlapping boxes."
             )
         return {"field": "floor_layout_mode", "question": question}
-    if layout_storeys > 1 and layout_mode in {"room_by_room", "dimensions", "freeform"}:
-        return {"field": "floor_layout_mode",
-                "question": (
-                    "For this multi-storey design, choose grid-based allocation so the ground and upper floors "
-                    "each have their own independent X/Y axes and non-overlapping room boxes. You can still give "
-                    "room widths/depths in metres; NextAI will derive the grid axes from those dimensions. "
-                    "Do not reuse the ground-floor grid for a smaller/setback upper floor."
-                )}
+    # Room-by-room and grid-based input are both supported for multi-storey work.
+    # Room-by-room dimensions/areas are later converted to independent level-local
+    # native room boxes; explicit grids remain available when the user prefers them.
     if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and layout_storeys == 1:
         if _missing(brief.get("grid_definition")):
             return {"field": "grid_definition",
@@ -1217,16 +1251,20 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     # origin is the lower-left of that storey's own floor plate; never reuse
     # ground-floor coordinates for a smaller/setback upper floor by accident.
     if storeys > 1 and not _valid_level_grid_layouts(brief):
-        return {"field": "level_grid_layouts",
-                "question": (
-                    "Now define a separate room-box layout for every storey using its confirmed level ID. "
-                    "For each level give its own X/Y grid axes from 0,0 to that floor plate's width/depth, "
-                    "and assign every named room to start/end X and Y axes. Use that floor's own dimensions; "
-                    "the first floor may have a different footprint and different room boxes. If you know "
-                    "room dimensions rather than grid lines, NextAI may derive axes from those dimensions, "
-                    "but all boxes must be non-overlapping and stay inside that level's footprint. "
-                    "Do not copy the ground floor unless you explicitly selected a repeated layout."
-                )}
+        if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
+            question_text = (
+                "Define a separate grid and room-box allocation for every storey using its confirmed level ID. "
+                "Each level needs its own X/Y axes from 0,0 to that floor plate's width/depth, and every named "
+                "room must be assigned to start/end axes. Never reuse ground-floor grid coordinates for a smaller upper floor."
+            )
+        else:
+            question_text = (
+                "For each storey, give the requested room sizes in square metres and any exact width/depth dimensions "
+                "you already know. I will derive a separate, floor-local room-box layout for that level, check that "
+                "the rooms fit without overlap, calculate the remaining area, and show the proposed plan for your "
+                "approval before any native drawing is created. The upper floor may have a smaller footprint and a different layout."
+            )
+        return {"field": "level_grid_layouts", "question": question_text}
 
     # Openings are scheduled explicitly by count. Proposed positions/dimensions
     # require the user's permission; exact schedules are checked before native creation.
