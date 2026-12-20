@@ -349,3 +349,7 @@ Therefore do not train against imaginary capabilities or count the static tool p
 ### Non-negotiable current decision
 
 **NO KAGGLE SUBMISSION.** Do not resume or count the obsolete 14,000-step broad curriculum as this operator phase. Keep the synthetic 500-step pilot disabled. First obtain the actual four-host native runtime capabilities, image-to-action-plan route, real trace capture, required record allocations, live per-host acceptance and held-out save/close/reopen tests. The unapproved 400 remains unallocated.
+
+
+- Final handoff-commit preflight: run `50645972953` (commit `090e207b531a4f1904641130277d9f09ffc45c91`) completed successfully at `2026-12-20T15:47:35Z`: 19 Phase-2 dataset tests, 10 native trace recorder tests, 10 native collection/converter tests; schema, compile and CLI checks passed. It is explicitly `PHASE2_PREFLIGHT=CPU_ONLY`. This is the current preflight evidence for the handoff commit.
+- Final cancellation audit: run `50645848427`, job `156276139292`, artifact `17374361181`; both version IDs returned HTTP 401 Unauthenticated for the bearer credential; unversioned, `/4`, `/5` all remained `KernelWorkerStatus.RUNNING` at `2026-12-20T15:46:25Z`. No remote stop succeeded.
