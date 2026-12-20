@@ -27,6 +27,11 @@ public sealed class NextAIExtension : IExtensionApplication
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+        // Register the active AutoCAD process and its observed Ribbon surface.
+        // Failure to reach the optional local broker must not interrupt AutoCAD startup.
+        _ = BrokerRegistration.RegisterAsync().ContinueWith(
+            _ => { },
+            TaskScheduler.Default);
         _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
         _handoffTimer.Start();
