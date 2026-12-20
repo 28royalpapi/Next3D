@@ -192,7 +192,8 @@ internal static class BrokerRegistration
                 new { id = "autocad.inspect_drawing", access = "observe", status = "implemented" },
                 new { id = "autocad.create_line", access = "create", status = "implemented" },
                 new { id = "autocad.create_layer", access = "create", status = "implemented" }
-            }
+            },
+            native_ui_catalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version())
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
