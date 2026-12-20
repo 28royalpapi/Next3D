@@ -272,6 +272,7 @@ class ArchitecturalInterviewTests(unittest.TestCase):
 
     def test_multi_floor_openings_must_match_each_floor_not_only_total(self):
         brief = {
+            "storeys": 2,
             "level_opening_counts": [
                 {"level_id": "ground", "door_count": 2, "window_count": 0},
                 {"level_id": "first", "door_count": 0, "window_count": 2},
