@@ -1,4 +1,4 @@
-name: NextAI GPU continuation from saved checkpoint
+name: DISABLED legacy NextAI GPU continuation (no submissions)
 
 on:
   push:
@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/nextai-kaggle-gpu-continuation.yml"
       - "training/nextai/kaggle-continuation/nextai_kaggle_training_continuation.ipynb"
-      - "training/nextai/train_nextai.py"
   workflow_dispatch:
 
 permissions:
@@ -19,6 +18,10 @@ concurrency:
 
 jobs:
   submit-checkpoint-continuation:
+    # Retired: this workflow resumes the old engineering pilot (1,000 -> 3,000).
+    # It is intentionally disabled; Phase 2 must use the native operator dataset
+    # and a fresh optimizer. Do not re-enable this workflow.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
