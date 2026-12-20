@@ -928,9 +928,9 @@ def _scenario(topic: str, index: int, host: str, seed: int):
     if topic == "two_bedroom_floorplan":
         return _two_bedroom_proposal(index, host)
     if topic == "complete_bungalow":
-        user, target, domain = _complete_bungalow_proposal(seed, index, host)
+        user, answer, domain = _complete_bungalow_proposal(seed, index, host)
     elif topic == "complete_multistorey":
-        user, target, domain = _complete_multistorey_proposal(seed, index, host)
+        user, answer, domain = _complete_multistorey_proposal(seed, index, host)
     elif topic == "storey_count_followup":
         user = "It is not a bungalow. There will be upper floors. Please continue with the design brief."
         question = "How many storeys should the complete building have in total, including the ground floor? Please give a whole number."
