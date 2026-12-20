@@ -180,7 +180,7 @@ public static class NativeRibbonCatalog
 
         // Skip layout-only wrapper items with no useful command/title metadata.
         if (id.Length == 0 && text.Length == 0 && tooltip.Length == 0 &&
-            command.Length == 0 && !typeName.IndexOf("Group", StringComparison.OrdinalIgnoreCase) >= 0)
+            command.Length == 0 && typeName.IndexOf("Group", StringComparison.OrdinalIgnoreCase) < 0)
             return null;
 
         var entry = new Dictionary<string, object?>
