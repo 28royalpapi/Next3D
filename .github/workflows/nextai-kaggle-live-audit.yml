@@ -37,6 +37,7 @@ jobs:
           kaggle kernels status "$REF" 2>&1 | tee kaggle-live-audit/status-latest.txt
           kaggle kernels status "$REF/4" 2>&1 | tee kaggle-live-audit/status-version4.txt
           kaggle kernels status "$REF/5" 2>&1 | tee kaggle-live-audit/status-version5.txt
+          kaggle kernels logs "$REF/4" 2>&1 | tee kaggle-live-audit/kernel-logs-version4.txt
           kaggle kernels logs "$REF/5" 2>&1 | tee kaggle-live-audit/kernel-logs-version5.txt
           kaggle kernels push --help 2>&1 | tee kaggle-live-audit/kaggle-push-help.txt
 
@@ -74,6 +75,7 @@ jobs:
           status4=(root/"status-version4.txt").read_text(encoding="utf-8",errors="replace")
           status5=(root/"status-version5.txt").read_text(encoding="utf-8",errors="replace")
           logs=(root/"kernel-logs-version5.txt").read_text(encoding="utf-8",errors="replace")
+          logs4=(root/"kernel-logs-version4.txt").read_text(encoding="utf-8",errors="replace")
           help_text=(root/"kaggle-push-help.txt").read_text(encoding="utf-8",errors="replace")
           upper=status.upper()
           if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper or "FAILED" in upper:
@@ -104,6 +106,8 @@ jobs:
           print("NEXTAI_KAGGLE_VERSION5_STATE="+status5.strip())
           print("NEXTAI_TIMEOUT_HELP_LINES="+json.dumps(matches))
           print("NEXTAI_CONFIRMED_STEP_LOG_LINES="+json.dumps(step_lines[-30:]))
+          print("NEXTAI_VERSION4_LOG_TAIL="+json.dumps(logs4.splitlines()[-40:]))
+          print("NEXTAI_VERSION5_LOG_TAIL="+json.dumps(logs.splitlines()[-80:]))
           PY
       - name: Upload compact status audit
         if: always()
