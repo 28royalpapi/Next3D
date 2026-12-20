@@ -490,3 +490,20 @@ This is the current status update after the earlier 18:00–18:20 work.
 - Unversioned kernel and version 5 were still `RUNNING`; version 4 showed `CANCEL_ACKNOWLEDGED` because it expired at the maximum execution duration.
 - Kaggle's SDK cancellation requests returned `403 Forbidden`; see run `50661547855`: https://github.com/28royalpapi/Next3D/actions/runs/50661547855
 - The user must stop version 5 and the unversioned session from Kaggle's Sessions panel, then recheck both status entries. Do not report cancellation as complete before that confirmation.
+
+
+## 2026-12-20 18:24 UTC — final notebook warm-start check and stop retry
+
+- The checkpoint warm-start now tolerates both observed legacy layouts without inventing weights:
+  1. It prefers the adapter_config.json inside the verified checkpoint-6000 folder.
+  2. If the checkpoint ZIP omitted that config, it searches only inside the attached 6,000-step dataset for exactly one matching Qwen3.5-0.8B adapter configuration with the rank recorded in training_config.json.
+  3. In both cases the LoRA weights themselves must come from the verified checkpoint-6000 folder, and the checkpoint trainer_state global_step must be exactly 6000.
+- The notebook test asserts this fallback remains strict and unique. It does not accept an unrelated adapter configuration.
+- Latest complete preflight: run `50662779269`, SUCCESS, commit `8ab3dc591a06c3f67c35521b210dbc0d9a5dc591`.
+  - https://github.com/28royalpapi/Next3D/actions/runs/50662779269
+  - This is CPU-only syntax/data-contract validation. No Kaggle submission and no GPU optimizer step.
+- Latest retry to stop the obsolete 8,000-step kernel: run `50662667918`.
+  - https://github.com/28royalpapi/Next3D/actions/runs/50662667918
+  - The API again rejected cancel requests for session IDs 4 and 5 with HTTP 403 Forbidden.
+  - Status query at `2026-12-20T18:23:12Z`: unversioned kernel RUNNING; version 5 RUNNING; version 4 CANCEL_ACKNOWLEDGED because the session exceeded maximum execution duration. Therefore the unwanted GPU sessions remain **not fully stopped**.
+- Current branch head at this update is `8ab3dc591a06c3f67c35521b210dbc0d9a5dc591`. New Kaggle notebook still has not been submitted; 7,600 genuine native records remain uncollected.
