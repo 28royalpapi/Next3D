@@ -47,7 +47,7 @@ def write_test_png(path: Path, seed: int) -> str:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    payload = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr)
+    payload = bytes([137]) + b"PNG" + bytes([13, 10, 26, 10]) + chunk(b"IHDR", ihdr)
     payload += chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload)
