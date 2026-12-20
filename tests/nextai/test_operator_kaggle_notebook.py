@@ -59,7 +59,13 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertNotIn("nextai-qwen3-5-engineering-operator-8000-step", json.dumps(metadata))
 
     def test_notebook_requires_6000_step_adapter_and_keeps_optimizer_fresh(self):
-        self.assertIn("PHASE1_CHECKPOINT_NOT_6000", self.all_code)
+        self.assertIn("training_config.json", self.all_code)
+        self.assertIn('config.get("max_steps", 0)) == 6000', self.all_code)
+        self.assertIn("find_verified_step_6000", self.all_code)
+        self.assertIn('"checkpoint-6000"', self.all_code)
+        self.assertIn("adapter_config.json", self.all_code)
+        self.assertIn("adapter_model.safetensors", self.all_code)
+        self.assertIn("zipfile.ZipFile", self.all_code)
         self.assertIn('"--initial-adapter"', self.all_code)
         self.assertIn("optimizer_state_restored", self.all_code)
         self.assertIn('"optimizer_state_restored": False', self.all_code)
