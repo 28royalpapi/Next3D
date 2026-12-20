@@ -376,6 +376,20 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             self.assertEqual(summary["record_id"], record["record_id"])
             self.assertEqual(summary["action_count"], 1)
 
+    def test_materialize_training_images_copies_hash_verified_assets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["_evidence_root"] = str(root)
+            example = phase2._to_sft(record)
+            output = root / "prepared"
+            rewritten = phase2.materialize_training_images(example, root, output)
+            self.assertEqual(len(rewritten), 1)
+            copied = output / rewritten[0]
+            self.assertTrue(copied.is_file())
+            self.assertEqual(digest(copied), digest(root / "visuals" / "ground-plan.png"))
+            self.assertTrue(rewritten[0].startswith("assets/"))
+
     def test_rejects_synthetic_records_as_operator_training(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
