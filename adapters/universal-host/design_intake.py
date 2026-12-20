@@ -1752,6 +1752,9 @@ def _floor_area_budget(
     gross = _area_m2_from_mm(width, depth)
     target_values: list[float] = []
     for item in program:
+        if not isinstance(item, Mapping):
+            target_values = []
+            break
         raw = item.get("target_area_m2")
         if raw is None:
             target_values = []
