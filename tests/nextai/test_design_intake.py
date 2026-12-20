@@ -17,6 +17,9 @@ from design_intake import (
     _valid_level_opening_counts,
     _valid_opening_schedule,
     explicit_storey_updates,
+    expected_room_schedule,
+    floor_area_budgets,
+    intake_status,
     merge_confirmed_answers,
     next_required_question,
 )
@@ -65,6 +68,100 @@ class ArchitecturalInterviewTests(unittest.TestCase):
         })
         self.assertEqual(question["field"], "storeys")
         self.assertIn("bungalow", question["question"].casefold())
+
+    def test_two_apartments_require_explicit_facing_and_arrangement(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "apartment block",
+            "storeys": 1,
+            "space_program_mode": "guided",
+            "residential_unit_count": 2,
+            "residential_unit_mix": [{
+                "quantity": 2,
+                "bedrooms": 2,
+                "bathrooms": 2,
+                "separate_toilets": 0,
+                "master_bedrooms": 1,
+                "ensuite_bathrooms": 1,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
+                "living_areas": 1,
+                "kitchens": 1,
+            }],
+        }
+        question = next_required_question(brief)
+        self.assertEqual(question["field"], "residential_unit_arrangement")
+        self.assertIn("facing the road/front", question["question"])
+        self.assertIn("rear", question["question"])
+
+    def test_named_ensuite_is_attached_to_the_selected_bedroom(self):
+        brief = {
+            "space_program_mode": "guided",
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1,
+                "bedrooms": 3,
+                "bathrooms": 2,
+                "separate_toilets": 1,
+                "master_bedrooms": 1,
+                "ensuite_bathrooms": 2,
+                "ensuite_bedrooms": ["Master Bedroom 1", "Bedroom 2"],
+                "living_areas": 1,
+                "kitchens": 1,
+            }],
+        }
+        schedule = expected_room_schedule(brief)
+        ensuites = [item for item in schedule if item.get("space_type") == "ensuite"]
+        self.assertEqual(len(ensuites), 2)
+        self.assertEqual(
+            {item["attached_to"] for item in ensuites},
+            {"unit-1-master-bedroom-1", "unit-1-bedroom-2"},
+        )
+
+    def test_room_area_budget_reports_residual_and_never_expands_rooms(self):
+        brief = {
+            "storeys": 1,
+            "space_program_mode": "custom",
+            "site_dimensions_mm": {"width_mm": 10000, "depth_mm": 10000},
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 25},
+                {"id": "master", "name": "Master Bedroom", "target_area_m2": 20},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 15},
+            ],
+        }
+        budgets = floor_area_budgets(brief)
+        self.assertEqual(len(budgets), 1)
+        self.assertAlmostEqual(budgets[0]["gross_floor_plate_area_m2"], 100.0)
+        self.assertAlmostEqual(budgets[0]["target_room_area_m2"], 60.0)
+        self.assertAlmostEqual(budgets[0]["remaining_area_m2"], 40.0)
+        self.assertEqual(budgets[0]["status"], "user_decision_required")
+        self.assertFalse(budgets[0]["automatic_room_expansion"])
+        self.assertIn("a lift shaft if the user wants a lift", budgets[0]["suggestions"])
+
+    def test_each_storey_gets_an_independent_area_balance(self):
+        brief = {
+            "storeys": 2,
+            "level_floor_plates": [
+                {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 10000},
+                {"level_id": "first", "x_mm": 1000, "y_mm": 1000, "width_mm": 10000, "depth_mm": 8000},
+            ],
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [
+                    {"id": "living", "name": "Living", "target_area_m2": 70},
+                    {"id": "kitchen", "name": "Kitchen", "target_area_m2": 30},
+                ]},
+                {"level_id": "first", "spaces": [
+                    {"id": "lounge", "name": "Family Lounge", "target_area_m2": 35},
+                    {"id": "bedroom", "name": "Bedroom", "target_area_m2": 25},
+                ]},
+            ],
+        }
+        budgets = floor_area_budgets(brief)
+        self.assertEqual([item["level_id"] for item in budgets], ["ground", "first"])
+        self.assertAlmostEqual(budgets[0]["gross_floor_plate_area_m2"], 120.0)
+        self.assertAlmostEqual(budgets[0]["remaining_area_m2"], 20.0)
+        self.assertAlmostEqual(budgets[1]["gross_floor_plate_area_m2"], 80.0)
+        self.assertAlmostEqual(budgets[1]["remaining_area_m2"], 20.0)
+        self.assertTrue(all(item["automatic_room_expansion"] is False for item in budgets))
 
     def test_explicit_bungalow_is_one_storey(self):
         updates = explicit_storey_updates("It should be a bungalow", {"storeys": 3}, {})
