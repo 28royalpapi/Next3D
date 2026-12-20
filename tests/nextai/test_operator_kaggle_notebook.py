@@ -67,6 +67,10 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("adapter_model.safetensors", self.all_code)
         self.assertIn("zipfile.ZipFile", self.all_code)
         self.assertIn('"--initial-adapter"', self.all_code)
+        self.assertIn("PHASE1_WEIGHT_WARMSTART_VERIFIED=PASS", self.all_code)
+        self.assertIn("PHASE2_OPTIMIZER_DID_NOT_START_FRESH", self.all_code)
+        self.assertIn("PHASE1_ADAPTER_WEIGHT_FINGERPRINT_MISMATCH", self.all_code)
+        self.assertNotIn('tarfile.open(bundle, "a:gz")', self.all_code)
         self.assertIn("optimizer_state_restored", self.all_code)
         self.assertIn('"optimizer_state_restored": False', self.all_code)
 
