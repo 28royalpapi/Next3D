@@ -1,0 +1,44 @@
+name: Cancel accidental legacy NextAI continuation workflow
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-cancel-accidental-continuation.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-legacy-continuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel the unintended legacy 1000-to-3000-step workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: "50627874644"
+        run: |
+          set -euo pipefail
+          echo "TARGET_RUN_ID=$RUN_ID"
+          echo "REQUESTING_GITHUB_ACTIONS_CANCEL=POST"
+          gh api --method POST "repos/28royalpapi/Next3D/actions/runs/$RUN_ID/cancel"
+          for attempt in $(seq 1 20); do
+            status=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.status')
+            conclusion=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.conclusion')
+            echo "CANCEL_VERIFY_ATTEMPT=$attempt STATUS=$status CONCLUSION=$conclusion"
+            if [ "$status" = "completed" ] && [ "$conclusion" = "cancelled" ]; then
+              echo "LEGACY_CONTINUATION_CANCELLED=PASS"
+              exit 0
+            fi
+            if [ "$status" = "completed" ] && [ "$conclusion" != "cancelled" ]; then
+              echo "LEGACY_CONTINUATION_FINISHED_BEFORE_CANCEL: $conclusion"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "GITHUB_ACTIONS_CANCEL_NOT_VERIFIED"
+          exit 1
