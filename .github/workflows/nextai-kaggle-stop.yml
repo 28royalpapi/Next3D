@@ -40,45 +40,64 @@ jobs:
           api = KaggleApi()
           api.authenticate()
           token = api.get_config_value(api.CONFIG_NAME_TOKEN)
-          if not token:
-              raise RuntimeError("Kaggle CLI authenticated without exposing an access token to this process.")
-
-          session = requests.Session()
-          session.headers.update({
-              "Authorization": "Bearer " + token,
-              "Accept": "application/json",
-              "Content-Type": "application/json",
-              "User-Agent": "NextAI-session-stop/1.0",
-          })
+          username = api.get_config_value(api.CONFIG_NAME_USER)
+          legacy_key = api.get_config_value(api.CONFIG_NAME_KEY)
+          strategies = []
+          if username and legacy_key:
+              strategies.append(("legacy_basic", (username, legacy_key), None))
+          if token:
+              strategies.append(("bearer", None, {"Authorization": "Bearer " + token}))
+          if not strategies:
+              raise RuntimeError("Kaggle CLI authenticated but exposed no supported credential strategy.")
 
           cancellations = []
           for version_id in VERSION_IDS:
               url = f"https://kaggle.com/api/v1/kernels/cancel-session/{version_id}"
-              try:
-                  # Kaggle's generated SDK serializes kernelSessionId in the JSON
-                  # request body as well as placing it in the REST path.
-                  response = session.post(
-                      url, json={"kernelSessionId": version_id}, timeout=30
-                  )
-                  body = response.text[:1000]
-                  item = {
-                      "kernel": KERNEL,
-                      "version_or_session_id": version_id,
-                      "http_status": response.status_code,
-                      "accepted": response.status_code in (200, 202, 204),
-                      "response_excerpt": body,
+              attempts = []
+              accepted = False
+              for strategy_name, basic_auth, extra_headers in strategies:
+                  session = requests.Session()
+                  headers = {
+                      "Accept": "application/json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "NextAI-session-stop/1.0",
                   }
-              except requests.RequestException as exc:
-                  item = {
-                      "kernel": KERNEL,
-                      "version_or_session_id": version_id,
-                      "accepted": False,
-                      "error": str(exc),
-                  }
+                  if extra_headers:
+                      headers.update(extra_headers)
+                  session.headers.update(headers)
+                  try:
+                      # The generated request serializes kernelSessionId in JSON
+                      # as well as placing it into the REST path.
+                      response = session.post(
+                          url, json={"kernelSessionId": version_id},
+                          auth=basic_auth, timeout=30,
+                      )
+                      attempt = {
+                          "auth_strategy": strategy_name,
+                          "http_status": response.status_code,
+                          "accepted": response.status_code in (200, 202, 204),
+                          "response_excerpt": response.text[:1000],
+                      }
+                  except requests.RequestException as exc:
+                      attempt = {
+                          "auth_strategy": strategy_name,
+                          "accepted": False,
+                          "error": str(exc),
+                      }
+                  finally:
+                      session.close()
+                  attempts.append(attempt)
+                  if attempt.get("accepted"):
+                      accepted = True
+                      break
+              item = {
+                  "kernel": KERNEL,
+                  "version_or_session_id": version_id,
+                  "accepted": accepted,
+                  "attempts": attempts,
+              }
               cancellations.append(item)
               print("KAGGLE_REST_CANCEL_RESULT=" + json.dumps(item, sort_keys=True))
-
-          session.close()
           Path("nextai-kaggle-stop/rest-cancellation.json").write_text(
               json.dumps({
                   "timestamp_utc": datetime.now(timezone.utc).isoformat(),
