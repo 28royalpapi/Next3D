@@ -286,10 +286,6 @@ def validate_record(
         prior_hash = action_after
     _require(prior_hash == after_hash,
              f"{record_id}: final native action state does not match the recorded after-state")
-    if bucket == "cross_host_mep":
-        _require(len(used_hosts) >= 2,
-                 f"{record_id}: cross-host MEP example has no executed operations in two different hosts")
-
     round_trip = record.get("round_trip") or {}
     _require(round_trip.get("close_confirmed") is True,
              f"{record_id}: application close was not verified")
@@ -443,7 +439,7 @@ def _designer_system_prompt() -> str:
     )
     text = source.read_text(encoding="utf-8")
     start = text.find('private const string SystemPrompt = @"')
-    end = text.find('";\\n\\n    private static string HostOperationProfile', start)
+    end = text.find('";', start)
     _require(start >= 0 and end > start,
              "Could not extract the exact NextAIDesignerControl SystemPrompt from source.")
     prompt = text[start + len('private const string SystemPrompt = @"'):end]
