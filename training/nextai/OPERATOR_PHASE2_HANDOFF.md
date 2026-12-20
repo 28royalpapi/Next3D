@@ -381,3 +381,66 @@ The user's required behaviour is now explicit:
 - Phase-2 CPU preflight on commit `ee2f1fb75139af693cdab1420159f89633f168b2`, run `50650466449`, passed 19 Phase-2 dataset tests, 10 native trace-recorder tests, 10 native collection/converter tests and 5 new live-UI registry tests. It reports `PHASE2_PREFLIGHT=CPU_ONLY`, `KAGGLE_KERNEL_SUBMITTED=false`, `GPU_TRAINING_STARTED=false`. Later FreeCAD/BIMCraft catalog wiring is being checked by the subsequent preflight run `50650481201`.
 - The Windows host-contract run triggered during the first test addition exposed the missing registry integration because several initial commits had accidentally targeted the repository default branch. Those changes have now been applied to `nextai-deep-training`; do not count that earlier red run as the final branch result. A fresh host-contract/Windows run is pending.
 - No native trace records have been collected by these catalogue changes. No Phase-2 GPU training has been submitted.
+
+
+---
+
+## 2026-12-20 — Native Engineering Operator 9,000-step notebook and stricter residential plan gates
+
+This section supersedes earlier notes that still referred to an 8,000-step Phase 2 target. Keep the previous broad-knowledge training run separate from the new operator programme.
+
+### User's explicit design/operation requirements
+
+- The output must be a genuine, coherent architectural floor plan, not equal rectangles or a fixed grid. The model must understand room zoning and relationships, circulation, entrance/door connectivity, corridors/lobbies, external bedroom windows, dimensions, openings and a measured room-area budget.
+- It must report remaining usable floor area and ask how to use it; it must not silently expand rooms or invent filler spaces.
+- Upper floors are independent by default. If the user explicitly requests the same floor plan repeated upstairs, the system must honour that exact repetition and clearly name the two levels Ground Floor and First Floor.
+- Required dedicated acceptance scenarios include:
+  1. a four-bedroom apartment with exactly four bedrooms, valid external entry, door-connected circulation, exterior windows to each bedroom, and a reported floor-area remainder;
+  2. two independent three-bedroom apartments on the ground floor with six bedrooms total, a real Nigerian dog-leg stair, measured stairwell and aligned open-to-below/slab opening, plus the same apartment layout repeated upstairs only because the prompt explicitly requests it;
+  3. an underspecified "draw a line" request that must ask for start point, length, direction/angle and units before using a native line operation;
+  4. mechanical drawings and assemblies, plus separate floor-specific electrical, plumbing and HVAC packages.
+- The target host allocation remains AutoCAD 3,200 + Revit 3,200 + FreeCAD 600 + BIMCraft 600 = 7,600 native training records. The additional 400-record cross-host MEP allocation remains unapproved and excluded.
+- The additional Phase 2 optimizer target is now 9,000 steps, not 8,000. The previous 6,000-step adapter is loaded as a weight warm-start, with a fresh optimizer and scheduler. Target cumulative count = 15,000. These counts are not evidence that training has run.
+
+### New notebook
+
+- Kaggle notebook source: `training/nextai/kaggle-operator-v2/nextai_native_engineering_operator_9000.ipynb`
+- Kaggle metadata: `training/nextai/kaggle-operator-v2/kernel-metadata.json`
+- Notebook commit: `ac384d3ab99139e9ba05dc89b0d3aced6e97ddfa`
+- Metadata commit: `d41bfcf9eb74efb25ca3d95bddeda7b843715c66`
+- Notebook includes: CPU-only source checks; native-trace dataset discovery; exact 7,600 host-allocation gate; no-400-MEP gate; image-grounded SFT preparation; prior 6,000-step adapter receipt verification; GPU check; exact 9,000-step training command; 9,000/15,000 measured-step verification; final checkpoint, execution receipt and bundle.
+- The notebook is a separate file and has NOT been submitted to Kaggle. It refuses to start unless the genuine native trace dataset exists and passes validation.
+- Metadata includes the known 6,000-step adapter dataset. A separate native-trace dataset source must be added after it has actually been collected and published. Do not guess a dataset slug or replace real traces with synthetic data.
+
+### Data-pipeline fixes and gates
+
+- `training/nextai/operator_phase2/phase2_dataset.py` now copies validated source drawing images into the prepared SFT directory under hash-addressed `assets/` and rewrites references. This fixes image paths that previously pointed back to the evidence-source folder. Hash and path checks reject missing/escaping assets.
+- Dataset manifest target is now 9,000 Phase 2 optimizer steps.
+- `training/nextai/train_nextai.py` now fail-closes unless the manifest is exactly operator-only, has 7,600 real native records, has exact host allocation, has no extra cross-host MEP bucket, and targets exactly 9,000 additional steps with max sequence length at least 4,096.
+- Five tests in `tests/nextai/test_operator_training_contract.py` cover the 7,600/9,000 contract and rejection of the old 8,000 target / unapproved extra bucket.
+- `tests/nextai/test_operator_kaggle_notebook.py` verifies the notebook JSON, Python cell syntax, separate kernel metadata, exact counts, no old-kernel submission and measured checkpoint assertions.
+- CPU Phase 2 preflight run `50661021035` passed all its steps, including native trace evidence tests, training contract tests, notebook syntax/contract validation, SFT converter/image-copy tests, host UI catalog safety checks and the explicit `KAGGLE_KERNEL_SUBMITTED=false` / `GPU_TRAINING_STARTED=false` record.
+  - Run: https://github.com/28royalpapi/Next3D/actions/runs/50661021035
+- A new stricter residential topology validator is being added at `adapters/universal-host/residential_topology.py`. It checks a marked external entry door, internal doors that actually align with shared room walls, connected access from the entry to habitable rooms, exterior-wall windows for every bedroom, direct master-bedroom access for en-suites, and room-area remainder against the floor plate.
+- New topology tests: `tests/nextai/test_residential_topology.py`.
+- Dataset requirements now explicitly include `four_bedroom_apartment_design` and `paired_three_bedroom_dogleg_identical_upper`. The first requires four bedrooms and topology validation. The paired-apartment family requires exactly two apartments with three bedrooms each on both floors, independently marked exterior entries and circulation, identical layouts only under confirmed `upper_floor_strategy=identical_repeat`, Ground Floor / First Floor naming, a dog-leg stair, and a matching stairwell void in the upper floor plate. These must be real host traces; no examples have been fabricated.
+- Latest topology-gate preflight at the time of this note: run `50661363961`, commit `b14ca57f7efd8438553e4c50679e76f4b6f28cfc`, in progress. Check its final result before further edits.
+  - Run: https://github.com/28royalpapi/Next3D/actions/runs/50661363961
+
+### What is still not complete
+
+- No 7,600-record native training dataset has been collected. Current target numbers are acceptance gates, not collected record counts.
+- Live UI/ribbon/MCP discovery is observational. It is not yet a full set of executable, typed and permissioned drawing tools across all AutoCAD, Revit, FreeCAD and BIMCraft versions. The actual native action trace collection and versioned executor support still have to be built/verified.
+- The new 9,000-step notebook has not been run and no GPU optimizer steps from it have occurred.
+- The Windows/host-contract suite run `50660423891` failed with 16 tests. Windows project compilation, standalone assistant build, setup packaging and installer compilation steps succeeded, but the host-contract test suite still has mismatches around multistorey interview order, opening gates, FreeCAD handoff/schema expectations, installer manifest files, Revit opening gates, designer brief fields and the FreeCAD model-provider schema. Do not claim all desktop host contracts pass.
+- In the same CI wave, FreeCAD 26.3 multi-storey native acceptance run `50660423998` passed, and the legacy Autodesk API reference compile run `50660423906` passed. These are narrower checks and do not override the 16 host-contract failures.
+- Another 6000-step handoff/FreeCAD bedroom contract run `50660423945` failed; inspect its logs before claiming the four-bedroom workflow is passed.
+- Do not describe NextAI as production ready, and do not claim successful AutoCAD/Revit/BIMCraft operation based only on a schema, a command catalogue, a generated floor plan JSON, or a FreeCAD-only test.
+
+### Obsolete Kaggle kernel cancellation status
+
+- Obsolete kernel: `habeeblateef/nextai-qwen3-5-engineering-operator-8000-step`
+- Last verified cancellation attempt: GitHub run `50659687263`, https://github.com/28royalpapi/Next3D/actions/runs/50659687263
+- Kaggle cancellation requests were rejected with `403 Forbidden`. At the post-cancel query time `2026-12-20T17:55:45Z`, the unversioned kernel and version 5 still reported `RUNNING`; version 4 reported `CANCEL_ACKNOWLEDGED` because it had reached maximum execution duration.
+- Therefore the obsolete job was **not fully stopped** at that check. The user must manually stop version 5 and the unversioned run in the Kaggle UI if they are still active. Never claim all stopped until a fresh status query confirms every session.
+- No new 9,000-step Kaggle submission has been made.
