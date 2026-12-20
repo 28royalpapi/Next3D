@@ -488,6 +488,16 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             with self.assertRaisesRegex(phase2.DatasetError, "non-empty symbols"):
                 phase2.validate_record(record, root, allow_test_fixture=True)
 
+    def test_mechanical_domain_rejects_an_architectural_only_source_sheet(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(
+                root, family="drawing_to_native_reconstruction",
+                domain="mechanical_design"
+            )
+            with self.assertRaisesRegex(phase2.DatasetError, "requires matching"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
     def test_action_plan_must_cite_the_supplied_source_drawing_sheet(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
