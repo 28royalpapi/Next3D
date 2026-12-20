@@ -13,6 +13,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+import sys
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 BUCKET_TARGETS = {
@@ -215,6 +216,8 @@ def validate_record(
             f"{record_id}: model_io.contract must match the app runtime (Designer Control v1 "
             "or the native action-plan v2 broker contract)"
         )
+    if model_contract == "nextai_designer_control.v1":
+        _validate_designer_target(record, model_target)
 
     runtime = record.get("runtime") or {}
     host_runtime = runtime.get("hosts") or {}
@@ -446,6 +449,123 @@ def _designer_system_prompt() -> str:
     prompt = prompt.replace('""', '"').strip()
     _require(prompt, "The extracted Designer Control system prompt is empty.")
     return prompt
+
+
+def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) -> None:
+    """Validate model-generated geometry against the same contracts used by the host handoff."""
+    adapter_dir = Path(__file__).resolve().parents[3] / "adapters" / "universal-host"
+    _require(adapter_dir.is_dir(), "The shared native floor-plan contract source is missing.")
+    adapter_path = str(adapter_dir)
+    if adapter_path not in sys.path:
+        sys.path.insert(0, adapter_path)
+    try:
+        from floorplan_contract import validate_floor_plan, FloorPlanError
+        from building_level_stack import assemble_level_stack, BuildingLevelError
+    except Exception as exc:
+        raise DatasetError("Could not load the authoritative host floor-plan validators: " + repr(exc)) from exc
+
+    family = record["task"]["scenario_family"]
+    specification = record["task"]["confirmed_specification"]
+
+    def validate_plot(plan: dict[str, Any], label: str) -> dict[str, Any]:
+        try:
+            cleaned = validate_floor_plan(plan)
+        except FloorPlanError as exc:
+            raise DatasetError(f"{record['record_id']}: {label} violates native floor-plan geometry rules: {exc}") from exc
+        return cleaned
+
+    if isinstance(target.get("floor_plan"), dict):
+        plan = validate_plot(target["floor_plan"], "floor_plan")
+        if family == "two_bedroom_variable_plot":
+            bedrooms = [
+                room for room in plan["rooms"]
+                if str(room.get("space_type", "")).casefold() in {"bedroom", "master_bedroom"}
+            ]
+            _require(len(bedrooms) == 2,
+                     f"{record['record_id']}: the native floor_plan target must contain exactly two bedrooms")
+            expected_width = specification.get("plot_width_mm")
+            expected_depth = specification.get("plot_depth_mm")
+            _require(expected_width is not None and expected_depth is not None,
+                     f"{record['record_id']}: variable-plot task must specify confirmed plot_width_mm and plot_depth_mm")
+            plot = plan.get("plot")
+            floor_plate = plan.get("floor_plate")
+            _require(isinstance(plot, dict) and isinstance(floor_plate, dict),
+                     f"{record['record_id']}: scaled plot task must retain both plot and building floor_plate dimensions")
+            _require(abs(float(plot["width_mm"]) - float(expected_width)) <= 1.0 and
+                     abs(float(plot["depth_mm"]) - float(expected_depth)) <= 1.0,
+                     f"{record['record_id']}: proposed plan does not respect the confirmed land dimensions")
+        if family == "stairs_doors_windows":
+            opening_kinds = [str(item.get("kind", "")).casefold() for item in plan.get("openings", [])]
+            _require("door" in opening_kinds,
+                     f"{record['record_id']}: native proposal has no scheduled door opening")
+            _require("window" in opening_kinds,
+                     f"{record['record_id']}: native proposal has no scheduled window opening")
+        return
+
+    building = target.get("building_spec")
+    _require(isinstance(building, dict), f"{record['record_id']}: the model target has no native design proposal")
+    plot = building.get("plot")
+    levels = building.get("levels")
+    _require(isinstance(plot, dict) and isinstance(levels, list) and len(levels) >= 2,
+             f"{record['record_id']}: multi-storey building must include a plot and two or more independent levels")
+    if family == "two_bedroom_variable_plot":
+        expected_width = specification.get("plot_width_mm")
+        expected_depth = specification.get("plot_depth_mm")
+        _require(expected_width is not None and expected_depth is not None,
+                 f"{record['record_id']}: variable-plot task must specify confirmed plot_width_mm and plot_depth_mm")
+        _require(abs(float(plot.get("width_mm", 0)) - float(expected_width)) <= 1.0 and
+                 abs(float(plot.get("depth_mm", 0)) - float(expected_depth)) <= 1.0,
+                 f"{record['record_id']}: multi-storey proposal does not respect the confirmed land dimensions")
+
+    try:
+        stack = assemble_level_stack(plot=plot, levels=levels, voids=building.get("voids", []))
+    except (BuildingLevelError, TypeError, ValueError, KeyError) as exc:
+        raise DatasetError(f"{record['record_id']}: native multi-storey stack is invalid: {exc}") from exc
+
+    floor_layouts = []
+    for source, normalized_level in zip(levels, stack["levels"]):
+        plan = source.get("floor_plan")
+        _require(isinstance(plan, dict),
+                 f"{record['record_id']}: level {normalized_level['level_id']} has no independent floor_plan")
+        cleaned = validate_plot(plan, "level " + normalized_level["level_id"])
+        plate = normalized_level["floor_plate"]
+        _require(abs(float(cleaned["envelope"]["width_mm"]) - float(plate["width_mm"])) <= 1.0 and
+                 abs(float(cleaned["envelope"]["depth_mm"]) - float(plate["depth_mm"])) <= 1.0,
+                 f"{record['record_id']}: level {normalized_level['level_id']} plan does not match its own floor plate")
+        bedrooms = [
+            room for room in cleaned["rooms"]
+            if str(room.get("space_type", "")).casefold() in {"bedroom", "master_bedroom"}
+        ]
+        floor_layouts.append({
+            "level_id": normalized_level["level_id"],
+            "plate": plate,
+            "rooms": [
+                (room["id"], room["name"], room["space_type"], tuple(sorted(room["rect"].items())))
+                for room in cleaned["rooms"]
+            ],
+            "bedroom_count": len(bedrooms),
+            "opening_kinds": [str(item.get("kind", "")).casefold() for item in cleaned.get("openings", [])],
+        })
+
+    if family == "distinct_ground_first_floor":
+        ground, upper = floor_layouts[0], floor_layouts[1]
+        _require(ground["rooms"] != upper["rooms"],
+                 f"{record['record_id']}: ground and first floor plans are duplicates, not distinct layouts")
+        _require(ground["plate"] != upper["plate"] or ground["rooms"] != upper["rooms"],
+                 f"{record['record_id']}: ground and first floor have no demonstrated geometric difference")
+        transitions = building.get("staircases")
+        _require(isinstance(transitions, list) and len(transitions) == len(levels) - 1,
+                 f"{record['record_id']}: a native staircase transition is required between each pair of levels")
+        for index, stair in enumerate(transitions):
+            _require(stair.get("source_level_id") == floor_layouts[index]["level_id"] and
+                     stair.get("upper_level_id") == floor_layouts[index + 1]["level_id"],
+                     f"{record['record_id']}: staircase does not connect the intended adjacent levels")
+
+    if family == "stairs_doors_windows":
+        _require(any("door" in layout["opening_kinds"] for layout in floor_layouts),
+                 f"{record['record_id']}: multi-storey proposal has no scheduled door opening")
+        _require(any("window" in layout["opening_kinds"] for layout in floor_layouts),
+                 f"{record['record_id']}: multi-storey proposal has no scheduled window opening")
 
 
 ACTION_PLAN_SYSTEM_PROMPT = (
