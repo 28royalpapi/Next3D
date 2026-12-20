@@ -541,7 +541,10 @@ class FloorPlanContractTests(unittest.TestCase):
     def test_retains_dimension_provenance_and_rejects_invalid_openings(self):
         plan = self.sample()
         plan["rooms"][0]["dimension_status"] = "proposed"
-        plan["openings"] = [{"id": "d1", "kind": "door", "width_mm": 900, "room_id": "living", "wall": "south", "offset_mm": 500}]
+        plan["openings"] = [{
+            "id": "d1", "kind": "door", "width_mm": 900, "height_mm": 2100,
+            "sill_height_mm": 0, "room_id": "living", "wall": "south", "offset_mm": 500,
+        }]
         parsed = validate_floor_plan(plan)
         self.assertEqual(parsed["rooms"][0]["dimension_status"], "proposed")
         self.assertEqual(parsed["openings"][0]["kind"], "door")
