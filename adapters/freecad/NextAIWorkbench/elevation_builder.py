@@ -32,9 +32,7 @@ def _template_path(App) -> Path:
             continue
 
     template_names = ("A3_LandscapeTD.svg", "A4_LandscapeTD.svg")
-    candidates: list[Path] = [
-        Path(__file__).resolve().parent / "templates" / "NextAI_A3_Landscape.svg"
-    ]
+    candidates: list[Path] = []
     seen_roots: set[str] = set()
     for root in roots:
         try:
@@ -57,6 +55,11 @@ def _template_path(App) -> Path:
         )
         if resolved.name.casefold() == "templates":
             candidates.extend(resolved / name for name in template_names)
+    # Prefer FreeCAD's installed standard templates. Use the bundled,
+    # project-owned A3 sheet only when the portable/host installation omits them.
+    candidates.append(
+        Path(__file__).resolve().parent / "templates" / "NextAI_A3_Landscape.svg"
+    )
     for candidate in candidates:
         if candidate.is_file() and not candidate.is_symlink():
             return candidate
