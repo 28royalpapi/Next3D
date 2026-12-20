@@ -7,6 +7,8 @@ on:
     paths:
       - "training/nextai/operator_phase2/**"
       - "tests/nextai/test_operator_phase2_dataset.py"
+      - "tests/nextai/test_native_trace_recorder.py"
+      - "adapters/universal-host/native_trace_recorder.py"
       - "training/nextai/OPERATOR_PHASE2_HANDOFF.md"
       - ".github/workflows/nextai-operator-phase2-preflight.yml"
   workflow_dispatch:
