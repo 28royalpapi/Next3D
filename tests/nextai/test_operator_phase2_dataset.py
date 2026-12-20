@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+MODULE_PATH = Path(__file__).resolve().parents[2] / "training/nextai/operator_phase2/phase2_dataset.py"
+SPEC = importlib.util.spec_from_file_location("phase2_dataset", MODULE_PATH)
+phase2 = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(phase2)
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def make_record(root: Path, *, source_type="native_application_session", bucket="autocad",
+                host_scope=None, family="two_bedroom_variable_plot", split="test",
+                domain="architecture"):
+    host_scope = host_scope or ([bucket] if bucket in phase2.HOSTS else ["autocad", "revit"])
+    for folder in ("projects", "receipts"):
+        (root / folder).mkdir(exist_ok=True)
+    project = root / "projects" / "sample.native"
+    receipt = root / "receipts" / "sample.json"
+    project.write_bytes(b"native-project-test-fixture")
+    receipt.write_text(json.dumps({"host_process_seen": True}), encoding="utf-8")
+    before_hash = "1" * 64
+    after_hash = "2" * 64
+    host_runtime = {
+        host: {
+            "application_version": "test-version",
+            "tool_schema_version": "schema-v1",
+            "session_id": "session-" + host,
+            "process_id": 12345,
+        }
+        for host in host_scope
+    }
+    available_tools = []
+    actions = []
+    for sequence, host in enumerate(host_scope):
+        tool_id = "native_create"
+        available_tools.append({
+            "host": host,
+            "tool_id": tool_id,
+            "schema_version": "schema-v1",
+            "schema": {"type": "object", "properties": {"length_mm": {"type": "number"}}},
+        })
+        actions.append({
+            "sequence": sequence,
+            "host": host,
+            "tool_id": tool_id,
+            "tool_schema_version": "schema-v1",
+            "arguments": {"length_mm": 1000 + sequence},
+            "status": "succeeded",
+            "transaction_id": "tx-" + str(sequence),
+            "native_result": {"created_object_ids": ["object-" + str(sequence)]},
+            "before_state_sha256": before_hash if sequence == 0 else after_hash,
+            "after_state_sha256": after_hash,
+        })
+    return {
+        "schema_version": "nextai.native-operator-trace.v1",
+        "record_id": "record-" + family + "-" + bucket,
+        "split": split,
+        "allocation_bucket": bucket,
+        "host_scope": host_scope,
+        "project_lineage_id": "lineage-" + bucket + "-" + family,
+        "task": {
+            "prompt": "Create the approved native design.",
+            "task_type": "create",
+            "domain": domain,
+            "scenario_family": family,
+            "confirmed_specification": {"plot_width_mm": 12000, "plot_depth_mm": 9000},
+            "acceptance_requirements": ["native_recompute", "save_close_reopen"],
+        },
+        "runtime": {"hosts": host_runtime, "available_tools": available_tools},
+        "native_states": {
+            "before": {"sha256": before_hash, "state_summary": {"document": "empty"}},
+            "after": {"sha256": after_hash, "state_summary": {"document": "populated"}},
+        },
+        "actions": actions,
+        "round_trip": {
+            "close_confirmed": True,
+            "reopen_confirmed": True,
+            "reopened_state_sha256": after_hash,
+            "saved_file": {
+                "path": "projects/sample.native",
+                "sha256": digest(project),
+            },
+        },
+        "validation": {
+            "status": "PASS",
+            "checks": [
+                {"check_id": "native_recompute", "status": "PASS"},
+                {"check_id": "save_close_reopen", "status": "PASS"},
+            ],
+        },
+        "provenance": {
+            "capture_mode": "live_native_application",
+            "application_process_observed": True,
+            "source": {
+                "source_type": source_type,
+                "terms_reviewed": True,
+                "permission_status": "granted",
+                "license": "test-license",
+            },
+            "privacy": {"contains_personal_data": False, "redaction_status": "not_needed"},
+            "capture_receipt": {
+                "path": "receipts/sample.json",
+                "sha256": digest(receipt),
+            },
+        },
+    }
+
+
+class OperatorPhase2RecordTests(unittest.TestCase):
+    def test_accepts_trace_with_native_process_tool_and_roundtrip_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            summary = phase2.validate_record(record, root, allow_test_fixture=True)
+            self.assertEqual(summary["record_id"], record["record_id"])
+            self.assertEqual(summary["action_count"], 1)
+
+    def test_rejects_synthetic_records_as_operator_training(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, source_type="synthetic")
+            with self.assertRaisesRegex(phase2.DatasetError, "synthetic/authored"):
+                phase2.validate_record(record, root)
+
+    def test_rejects_plan_without_live_application_process(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["provenance"]["application_process_observed"] = False
+            with self.assertRaisesRegex(phase2.DatasetError, "process observation"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_rejects_missing_close_reopen_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["round_trip"]["reopen_confirmed"] = False
+            with self.assertRaisesRegex(phase2.DatasetError, "reopen was not verified"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_rejects_wrong_saved_file_hash(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["round_trip"]["saved_file"]["sha256"] = "a" * 64
+            with self.assertRaisesRegex(phase2.DatasetError, "SHA-256 does not match"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_rejects_unknown_or_undiscovered_native_tool(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["actions"][0]["tool_id"] = "unregistered_tool"
+            with self.assertRaisesRegex(phase2.DatasetError, "not discovered at runtime"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_rejects_discontinuous_native_state_chain(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, host_scope=["autocad", "revit"], bucket="cross_host_mep")
+            record["actions"][1]["before_state_sha256"] = "3" * 64
+            with self.assertRaisesRegex(phase2.DatasetError, "state chain is discontinuous"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_rejects_cross_host_mep_without_operations_on_two_hosts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, bucket="cross_host_mep", host_scope=["autocad", "revit"],
+                                 family="mep_coordination", domain="mep_coordination")
+            record["actions"] = record["actions"][:1]
+            record["native_states"]["after"]["sha256"] = "2" * 64
+            with self.assertRaisesRegex(phase2.DatasetError, "no executed operations in two"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_sft_user_context_does_not_leak_after_state_or_native_results(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            example = phase2._to_sft(record)
+            user_context = json.loads(example["messages"][1]["content"])
+            assistant_target = json.loads(example["messages"][2]["content"])
+            self.assertNotIn("native_states", user_context)
+            self.assertNotIn("native_result", user_context)
+            self.assertIn("steps", assistant_target)
+            self.assertNotIn("native_result", assistant_target)
+            self.assertEqual(assistant_target["steps"][0]["tool_id"], "native_create")
+
+    def test_training_allocation_rejects_a_shortfall(self):
+        train = []
+        for bucket, count in phase2.BUCKET_TARGETS.items():
+            for index in range(count):
+                host_scope = [bucket] if bucket in phase2.HOSTS else ["autocad", "revit"]
+                train.append({
+                    "allocation_bucket": bucket,
+                    "scenario_family": phase2.REQUIRED_TRAIN_FAMILIES[index % len(phase2.REQUIRED_TRAIN_FAMILIES)],
+                    "project_lineage_id": f"{bucket}-{index}",
+                    "host_scope": host_scope,
+                })
+        train.pop()
+        val = [{"allocation_bucket": bucket, "scenario_family": "validation",
+                "project_lineage_id": "val-" + bucket,
+                "host_scope": [bucket] if bucket in phase2.HOSTS else ["autocad", "revit"]}
+               for bucket in phase2.BUCKET_TARGETS]
+        test = []
+        for host in phase2.HOSTS:
+            for family in phase2.REQUIRED_TEST_FAMILIES:
+                test.append({"allocation_bucket": host, "scenario_family": family,
+                             "project_lineage_id": f"test-{host}-{family}", "host_scope": [host]})
+        test.append({"allocation_bucket": "cross_host_mep", "scenario_family": "mep_coordination",
+                     "project_lineage_id": "test-cross-mep", "host_scope": ["autocad", "revit"]})
+        with self.assertRaisesRegex(phase2.DatasetError, "expected exactly"):
+            phase2._check_coverage({"train": train, "validation": val, "test": test})
+
+    def test_rejects_project_lineage_leakage_between_splits(self):
+        reports = {
+            "train": [{"project_lineage_id": "same-project"}],
+            "validation": [{"project_lineage_id": "same-project"}],
+            "test": [{"project_lineage_id": "independent-test"}],
+        }
+        with self.assertRaisesRegex(phase2.DatasetError, "leaks between"):
+            phase2._validate_split_lineage(reports)
+
+
+if __name__ == "__main__":
+    unittest.main()
