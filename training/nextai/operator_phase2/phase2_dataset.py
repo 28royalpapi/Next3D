@@ -464,6 +464,7 @@ ACTION_PLAN_SYSTEM_PROMPT = (
 
 
 def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
+    task = record["task"]
     model_io = record["model_io"]
     contract = model_io["contract"]
     model_input = model_io["input"]
@@ -499,6 +500,8 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
         "messages": messages,
         "record_id": record["record_id"],
         "application": record["allocation_bucket"],
+        "domain": task["domain"],
+        "curriculum_stage": "operator_methods",
         "host_scope": record["host_scope"],
         "split": record["split"],
         "scenario_family": task["scenario_family"],
