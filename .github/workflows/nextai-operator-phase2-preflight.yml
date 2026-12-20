@@ -42,8 +42,11 @@ jobs:
           python -m unittest discover -s tests/next-ai -p 'test_nextbim_native_collection.py' -v
       - name: Test real native trace recorder and publication gates
         run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
-      - name: Verify Phase 2 dataset builder CLI
-        run: python training/nextai/operator_phase2/phase2_dataset.py --help
+      - name: Verify Phase 2 dataset builder CLI and the unapproved 400-record gate
+        run: |
+          python training/nextai/operator_phase2/phase2_dataset.py --help > phase2-dataset-help.txt
+          grep -q -- "--confirm-cross-host-mep-allocation" phase2-dataset-help.txt
+          python training/nextai/operator_phase2/phase2_dataset.py --help
       - name: Verify trainer exposes a separate adapter warm-start path
         run: |
           python training/nextai/train_nextai.py --help > phase2-trainer-help.txt
