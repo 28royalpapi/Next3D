@@ -23,7 +23,9 @@ concurrency:
 
 jobs:
   validate-and-submit:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-operator-500]')) }}
+    # Deliberately disabled until live native traces for all four hosts replace
+    # the synthetic 500-record smoke corpus. This workflow must not submit to Kaggle.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 270
     steps:
