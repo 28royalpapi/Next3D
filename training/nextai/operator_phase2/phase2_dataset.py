@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,11 @@ BUCKET_TARGETS = {
 }
 TOTAL_TRAIN_TARGET = sum(BUCKET_TARGETS.values())
 SPLITS = ("train", "validation", "test")
+VISUAL_IMAGE_KINDS = {
+    "architectural_floor_plan", "electrical_plan", "mechanical_plan",
+    "plumbing_plan", "workspace_snapshot", "legend_or_schedule", "detail",
+}
+MEP_DISCIPLINES = ("electrical", "mechanical", "plumbing")
 REQUIRED_TEST_FAMILIES = (
     "two_bedroom_variable_plot",
     "distinct_ground_first_floor",
@@ -131,6 +137,7 @@ def validate_record(
     _require(lineage, f"{record_id}: project_lineage_id is required")
     task = record.get("task") or {}
     _require(str(task.get("prompt") or "").strip(), f"{record_id}: task prompt is missing")
+    visual_inputs, visual_disciplines = _validate_visual_inputs(record, evidence_root)
     _require(task.get("task_type") in {
         "inspect", "discover", "intake", "create", "modify", "coordinate",
         "save_reopen", "recover", "revise",
@@ -147,6 +154,8 @@ def validate_record(
     if bucket == "cross_host_mep":
         _require(domain in {"mep", "mep_coordination", "architecture_mep"},
                  f"{record_id}: cross_host_mep bucket must contain MEP coordination work")
+        _require(task.get("service_discipline") in MEP_DISCIPLINES,
+                 f"{record_id}: MEP trace must name electrical, mechanical or plumbing service_discipline")
 
     model_io = record.get("model_io") or {}
     model_contract = model_io.get("contract")
@@ -201,6 +210,8 @@ def validate_record(
                  f"{record_id}: MEP action plan host differs from active native host")
         _require(isinstance(plan.get("steps"), list) and plan["steps"],
                  f"{record_id}: MEP action plan must contain native operations")
+        _require(plan.get("service_discipline") == task.get("service_discipline"),
+                 f"{record_id}: native MEP plan service_discipline must match the confirmed user task")
         discovered = {
             (item.get("tool_id"), item.get("schema_version"))
             for item in (record.get("runtime") or {}).get("available_tools", [])
@@ -355,6 +366,8 @@ def validate_record(
         "host_scope": list(host_scope),
         "action_count": len(actions),
         "tool_ids": sorted({str(item.get("tool_id")) for item in actions}),
+        "visual_disciplines": visual_disciplines,
+        "service_discipline": task.get("service_discipline"),
     }
 
 
@@ -415,6 +428,13 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     for split_name, items in (("training", mep_train), ("validation", mep_val), ("held-out test", mep_test)):
         _require(set(host for item in items for host in item["host_scope"]) == set(HOSTS),
                  f"{split_name} MEP coordination traces must exercise all four host tool surfaces")
+        for host in HOSTS:
+            service_coverage = {
+                item["service_discipline"] for item in items
+                if item["allocation_bucket"] == "cross_host_mep" and host in item["host_scope"]
+            }
+            _require(set(MEP_DISCIPLINES).issubset(service_coverage),
+                     f"{split_name} MEP traces for {host} must cover electrical, mechanical and plumbing separately")
     _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
              "held-out set must include a real cross-host MEP coordination test")
 
@@ -585,20 +605,41 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
     contract = model_io["contract"]
     model_input = model_io["input"]
     model_target = model_io["target"]
+    visual_inputs, _ = _validate_visual_inputs(record, Path(record["_evidence_root"]))
+    visual_manifest = [
+        {
+            "sheet_id": item["sheet_id"],
+            "kind": item["kind"],
+            "discipline": item["discipline"],
+            "level_id": item["level_id"],
+            "title": item["title"],
+            "scale": item["scale"],
+            "image_order": index,
+        }
+        for index, item in enumerate(visual_inputs)
+    ]
     if contract == "nextai_designer_control.v1":
         system_prompt = _designer_system_prompt()
-        # This is the exact user payload shape assembled by AskLocalModelAsync.
+        # This mirrors the actual deployed designer payload and adds raster
+        # drawing evidence as multimodal user content for the vision model.
         context = {
             "host_context": model_input["host_context"],
             "confirmed_brief": model_input["confirmed_brief"],
             "user_message": model_input["user_message"],
+            "visual_sheet_manifest": visual_manifest,
         }
     else:
         system_prompt = ACTION_PLAN_SYSTEM_PROMPT
-        context = model_input
+        context = dict(model_input)
+        context["visual_sheet_manifest"] = visual_manifest
+    user_content = [{"type": "image"} for _ in visual_inputs]
+    user_content.append({
+        "type": "text",
+        "text": json.dumps(context, ensure_ascii=False, sort_keys=True),
+    })
     messages = [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": json.dumps(context, ensure_ascii=False, sort_keys=True)},
+        {"role": "user", "content": user_content},
         {"role": "assistant", "content": json.dumps(model_target, ensure_ascii=False, sort_keys=True)},
     ]
     # Full results and after-state are retained only in an evidence sidecar.
@@ -611,10 +652,14 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
         "round_trip": record["round_trip"],
         "validation": record["validation"],
         "capture_receipt": record["provenance"]["capture_receipt"],
+        "visual_inputs": record["visual_inputs"],
     }
     return {
         "messages": messages,
+        "images": [item["image_path"] for item in visual_inputs],
         "record_id": record["record_id"],
+        "visual_sheet_count": len(visual_inputs),
+        "visual_disciplines": sorted({item["discipline"] for item in visual_inputs}),
         "split_group": record["project_lineage_id"],
         "application": record["allocation_bucket"],
         "domain": task["domain"],
@@ -639,6 +684,7 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
         for row in rows:
             _require(row.get("split") == split,
                      f"{row.get('record_id', '<missing>')}: row is in the wrong split file")
+            row["_evidence_root"] = str(input_dir)
             summary = validate_record(row, input_dir)
             _require(summary["record_id"] not in seen_ids,
                      f"duplicate record_id across splits: {summary['record_id']}")
@@ -685,6 +731,7 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
             for row in rows_by_split[split]:
                 example = _to_sft(row)
                 evidence = example.pop("_evidence_sidecar")
+                example.pop("_evidence_root", None)
                 data_handle.write(json.dumps(example, ensure_ascii=False) + "\n")
                 evidence_handle.write(json.dumps(evidence, ensure_ascii=False) + "\n")
         manifest.setdefault("artifacts", {})[split] = {
