@@ -1,3 +1,4 @@
+# Final status recheck requested in the current NextAI operator handoff on 2026-12-20.
 # Status recheck at 2026-12-20 18:15 UTC; retry only through the configured Kaggle SDK and verify all kernel refs.
 # Cancellation recheck: run after user again requested stopping the obsolete 8,000-step kernel on 2026-12-20.
 name: Stop incorrect NextAI Kaggle operator run
