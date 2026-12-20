@@ -109,7 +109,7 @@ def _image_dimensions(path: Path) -> tuple[int, int, str]:
     data = path.read_bytes()
     if len(data) < 32:
         raise DatasetError(f"Visual input image is truncated or unsupported: {path.name}")
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(bytes([137]) + b"PNG" + bytes([13, 10, 26, 10])):
         width, height = struct.unpack(">II", data[16:24])
         return width, height, "png"
     if data[:2] == b"\\xff\\xd8":
