@@ -644,8 +644,8 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_room("bed1-g", "Ground Bedroom 1", 0, 5000, 4000, 4000, "bedroom"),
         _native_room("hall-g", "Ground Hall / Passage", 4000, 5000, 1000, 2000, "circulation"),
         _native_room("bath-g", "Ground Bathroom", 4000, 7000, 2500, 3000, "bathroom"),
-        _native_room("stair-core-g", "Ground Floor Dog-leg Stair Core", 7500, 5000, 2200, 4200, "stairwell"),
-        _native_room("utility-g", "Ground Utility Room", 9700, 5000, 2300, 4200, "utility"),
+        _native_room("stair-core-g", "Ground Floor Dog-leg Stair Core", 8500, 5000, 2200, 4200, "stairwell"),
+        _native_room("utility-g", "Ground Utility Room", 10700, 5000, 1300, 4200, "utility"),
         _native_room("rear-gallery-g", "Ground Rear Gallery", 6500, 9200, 5700, 2800, "circulation"),
     ]
     upper_rooms = [
@@ -655,8 +655,8 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         _native_room("ensuite-1", "First En-suite Bathroom", 4000, 4000, 2500, 2500, "bathroom"),
         _native_room("study-1", "First Study", 4000, 6500, 2500, 3500, "office"),
         _native_room("bath-1", "First Shared Bathroom", 0, 8000, 4000, 2000, "bathroom"),
-        _native_room("stair-core-1", "First Floor Dog-leg Stair Core", 6500, 4000, 2200, 4200, "stairwell"),
-        _native_room("gallery-1", "First Stair Gallery", 8700, 4000, 1300, 4200, "circulation"),
+        _native_room("stair-core-1", "First Floor Dog-leg Stair Core", 7500, 4000, 2200, 4200, "stairwell"),
+        _native_room("gallery-1", "First Stair Gallery", 6500, 4000, 1000, 4200, "circulation"),
         _native_room("hall-1", "First Floor Hall", 6500, 8200, 3500, 1800, "circulation"),
     ]
     ground_openings = [
@@ -715,7 +715,7 @@ def _complete_multistorey_proposal(seed: int, index: int, host: str):
         "staircases": [{
             "type": "dog_leg", "source_level_id": "ground", "upper_level_id": "first",
             "clear_width_mm": 900, "tread_depth_mm": 280, "landing_depth_mm": 900,
-            "stairwell_rect": {"x_mm": 7500, "y_mm": 5000, "width_mm": 2200, "depth_mm": 4200},
+            "stairwell_rect": {"x_mm": 8500, "y_mm": 5000, "width_mm": 2200, "depth_mm": 4200},
         }],
         "voids": [],
         "roof": _roof(roof_type),
