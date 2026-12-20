@@ -87,6 +87,14 @@ class ArchitecturalInterviewTests(unittest.TestCase):
                 "living_areas": 1,
                 "kitchens": 1,
             }],
+            "scale_mode": "scaled",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
+            "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 20000},
+            "level_vertical_dimensions": [{
+                "level_id": "ground", "floor_to_floor_height_mm": 3000,
+                "clear_ceiling_height_mm": 2700, "slab_thickness_mm": 200,
+                "ceiling_service_zone_mm": 100,
+            }],
         }
         question = next_required_question(brief)
         self.assertEqual(question["field"], "residential_unit_arrangement")
