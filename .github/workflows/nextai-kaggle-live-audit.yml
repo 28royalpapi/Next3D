@@ -63,7 +63,7 @@ jobs:
           SOURCE_KERNEL="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
           mkdir -p kaggle-live-audit/source-kernel-version-4
           set +e
-          kaggle kernels output "$SOURCE_KERNEL" -p kaggle-live-audit/source-kernel-version-4 -v 4 > kaggle-live-audit/source-v4-fetch.txt 2>&1
+          kaggle kernels output "$SOURCE_KERNEL/4" -p kaggle-live-audit/source-kernel-version-4 > kaggle-live-audit/source-v4-fetch.txt 2>&1
           SOURCE_V4_RC=$?
           set -e
           cat kaggle-live-audit/source-v4-fetch.txt
