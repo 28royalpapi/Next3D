@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "record_id", "split", "allocation_bucket", "host_scope",
-    "project_lineage_id", "task", "runtime", "native_states", "actions",
+    "project_lineage_id", "task", "runtime", "model_io", "native_states", "actions",
     "round_trip", "validation", "provenance"
   ],
   "properties": {
@@ -67,6 +67,18 @@
         }
       },
       "additionalProperties": false
+    },
+    "model_io": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "input", "target"],
+      "properties": {
+        "contract": {
+          "enum": ["nextai_designer_control.v1", "nextai_action_plan.v2"]
+        },
+        "input": { "type": "object", "minProperties": 1 },
+        "target": { "type": "object", "minProperties": 1 }
+      }
     },
     "native_states": {
       "type": "object",
