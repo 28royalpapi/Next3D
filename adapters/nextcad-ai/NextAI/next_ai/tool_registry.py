@@ -476,7 +476,7 @@ TOOLS = [
                             "maxItems": 100,
                             "items": {
                                 "type": "object",
-                                "additionalProperties": true,
+                                "additionalProperties": True,
                                 "required": [
                                     "level_id",
                                     "level_name",
