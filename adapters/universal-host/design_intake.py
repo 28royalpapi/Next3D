@@ -1013,16 +1013,6 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         layout_storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         layout_storeys = 1
-    if layout_storeys == 1:
-        if not _valid_single_floor_plate(brief):
-            return {"field": "building_floor_plate",
-                    "question": (
-                        "The plot and building footprint are separate. Position the building footprint "
-                        "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
-                        "building floor-plate width and depth in millimetres. The width/depth must match the "
-                        "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
-                        "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
-                    )}
     layout_mode = str(brief.get("floor_layout_mode", "")).casefold()
     if _missing(brief.get("floor_layout_mode")):
         question = (
@@ -1069,6 +1059,18 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         storeys = int(brief.get("storeys", 1))
     except (TypeError, ValueError):
         storeys = 1
+    # Collect plot placement after the room-layout method and room boxes have
+    # been established. Footprint dimensions themselves were confirmed above.
+    if layout_storeys == 1 and not _valid_single_floor_plate(brief):
+        return {"field": "building_floor_plate",
+                "question": (
+                    "The plot and building footprint are separate. Position the building footprint "
+                    "inside the plot by giving its X/Y offset from the left/front plot boundaries, plus the "
+                    "building floor-plate width and depth in millimetres. The width/depth must match the "
+                    "footprint already supplied and must remain inside the plot. Give X=0/Y=0 only if the "
+                    "building is intentionally flush to those boundaries. For a schematic, mark these values proposed."
+                )}
+
     form = str(brief.get("building_form", "")).casefold()
     multiple_units = int(brief.get("residential_unit_count", 1) or 1) > 1 or int(
         brief.get("commercial_office_count", 1) or 1
