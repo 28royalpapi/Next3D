@@ -410,11 +410,11 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         _require(not missing_test,
                  f"{host} held-out tests lack required acceptance scenario families: {sorted(missing_test)}")
     mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
+    mep_val = [item for item in val if item["allocation_bucket"] == "cross_host_mep"]
     mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
-    _require(set(host for item in mep_train for host in item["host_scope"]) == set(HOSTS),
-             "training MEP coordination traces must exercise all four host tool surfaces")
-    _require(set(host for item in mep_test for host in item["host_scope"]) == set(HOSTS),
-             "held-out MEP coordination tests must exercise all four host tool surfaces")
+    for split_name, items in (("training", mep_train), ("validation", mep_val), ("held-out test", mep_test)):
+        _require(set(host for item in items for host in item["host_scope"]) == set(HOSTS),
+                 f"{split_name} MEP coordination traces must exercise all four host tool surfaces")
     _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
              "held-out set must include a real cross-host MEP coordination test")
 
@@ -615,6 +615,7 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
     return {
         "messages": messages,
         "record_id": record["record_id"],
+        "split_group": record["project_lineage_id"],
         "application": record["allocation_bucket"],
         "domain": task["domain"],
         "curriculum_stage": "operator_methods",
