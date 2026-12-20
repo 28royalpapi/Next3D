@@ -104,6 +104,199 @@ def _artifact(root: Path, item: dict[str, Any], label: str) -> Path:
     return target
 
 
+def _image_dimensions(path: Path) -> tuple[int, int, str]:
+    """Read image dimensions from PNG/JPEG/WebP headers without image-library dependencies."""
+    data = path.read_bytes()
+    if len(data) < 32:
+        raise DatasetError(f"Visual input image is truncated or unsupported: {path.name}")
+    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        width, height = struct.unpack(">II", data[16:24])
+        return width, height, "png"
+    if data[:2] == b"\\xff\\xd8":
+        offset = 2
+        while offset + 4 <= len(data):
+            if data[offset] != 0xFF:
+                offset += 1
+                continue
+            while offset < len(data) and data[offset] == 0xFF:
+                offset += 1
+            if offset >= len(data):
+                break
+            marker = data[offset]
+            offset += 1
+            if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+                continue
+            if offset + 2 > len(data):
+                break
+            segment_length = struct.unpack(">H", data[offset:offset + 2])[0]
+            if segment_length < 2 or offset + segment_length > len(data):
+                break
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if segment_length < 7:
+                    break
+                height, width = struct.unpack(">HH", data[offset + 3:offset + 7])
+                return width, height, "jpeg"
+            offset += segment_length
+        raise DatasetError(f"JPEG visual input has no valid frame dimensions: {path.name}")
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        chunk = data[12:16]
+        if chunk == b"VP8X" and len(data) >= 30:
+            width = 1 + int.from_bytes(data[24:27], "little")
+            height = 1 + int.from_bytes(data[27:30], "little")
+            return width, height, "webp"
+        if chunk == b"VP8 " and len(data) >= 30:
+            width = int.from_bytes(data[26:28], "little") & 0x3FFF
+            height = int.from_bytes(data[28:30], "little") & 0x3FFF
+            return width, height, "webp"
+        if chunk == b"VP8L" and len(data) >= 25:
+            bits = int.from_bytes(data[21:25], "little")
+            width = (bits & 0x3FFF) + 1
+            height = ((bits >> 14) & 0x3FFF) + 1
+            return width, height, "webp"
+    raise DatasetError(f"Visual input must be a supported PNG, JPEG or WebP image: {path.name}")
+
+
+def _validate_visual_inputs(
+    record: dict[str, Any],
+    evidence_root: Path,
+    *,
+    allow_test_fixture: bool = False,
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Validate visual reference sheets, provenance and distinct storey coverage."""
+    record_id = str(record.get("record_id") or "<missing>")
+    raw_items = record.get("visual_inputs")
+    _require(isinstance(raw_items, list) and raw_items,
+             f"{record_id}: at least one visual reference or native workspace image is required")
+    normalized: list[dict[str, Any]] = []
+    sheet_ids: set[str] = set()
+    image_hashes: set[str] = set()
+    disciplines: set[str] = set()
+    allowed_disciplines = {"architecture", "electrical", "mechanical", "plumbing", "coordination"}
+    kind_to_discipline = {
+        "architectural_floor_plan": "architecture",
+        "electrical_plan": "electrical",
+        "mechanical_plan": "mechanical",
+        "plumbing_plan": "plumbing",
+    }
+    for index, item in enumerate(raw_items):
+        _require(isinstance(item, dict), f"{record_id}: visual_inputs[{index}] must be an object")
+        sheet_id = str(item.get("sheet_id") or "").strip()
+        _require(sheet_id and sheet_id not in sheet_ids,
+                 f"{record_id}: visual sheet IDs must be present and unique")
+        sheet_ids.add(sheet_id)
+        kind = str(item.get("kind") or "")
+        _require(kind in VISUAL_IMAGE_KINDS,
+                 f"{record_id}: visual sheet {sheet_id} has unsupported kind {kind!r}")
+        discipline = str(item.get("discipline") or "")
+        _require(discipline in allowed_disciplines,
+                 f"{record_id}: visual sheet {sheet_id} has unsupported discipline {discipline!r}")
+        expected_discipline = kind_to_discipline.get(kind)
+        if expected_discipline:
+            _require(discipline == expected_discipline,
+                     f"{record_id}: {kind} must be tagged as {expected_discipline}")
+        if kind == "workspace_snapshot":
+            _require(discipline in {"architecture", "electrical", "mechanical", "plumbing", "coordination"},
+                     f"{record_id}: workspace snapshot must identify its observed discipline")
+        title = str(item.get("title") or "").strip()
+        scale = str(item.get("scale") or "").strip()
+        _require(title and scale,
+                 f"{record_id}: visual sheet {sheet_id} must retain its title and drawing scale")
+        level_id = item.get("level_id")
+        if kind == "architectural_floor_plan":
+            _require(isinstance(level_id, str) and level_id.strip(),
+                     f"{record_id}: each architectural floor-plan image must identify its own level_id")
+        elif level_id is not None:
+            _require(isinstance(level_id, str) and level_id.strip(),
+                     f"{record_id}: level_id must be a non-empty string or null")
+
+        artifact = item.get("artifact")
+        image_path = _artifact(evidence_root, artifact, f"{record_id}.visual_inputs[{sheet_id}]")
+        _require(image_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"},
+                 f"{record_id}: visual input {sheet_id} must be a PNG, JPEG or WebP raster")
+        size_bytes = image_path.stat().st_size
+        _require(1024 <= size_bytes <= 25 * 1024 * 1024,
+                 f"{record_id}: visual input {sheet_id} has implausible file size {size_bytes} bytes")
+        width, height, encoding = _image_dimensions(image_path)
+        _require(width >= 512 and height >= 512,
+                 f"{record_id}: visual input {sheet_id} is too small to teach drawing reading ({width}x{height})")
+        _require(width <= 12000 and height <= 12000,
+                 f"{record_id}: visual input {sheet_id} exceeds the safe image dimension limit")
+        digest = str(artifact.get("sha256")).lower()
+        _require(digest not in image_hashes,
+                 f"{record_id}: duplicate visual image bytes cannot stand in for a distinct sheet")
+        image_hashes.add(digest)
+
+        source = item.get("source")
+        _require(isinstance(source, dict), f"{record_id}: visual sheet {sheet_id} needs source and licensing evidence")
+        _require(source.get("terms_reviewed") is True,
+                 f"{record_id}: visual sheet {sheet_id} terms were not reviewed")
+        _require(source.get("permission_status") == "granted",
+                 f"{record_id}: visual sheet {sheet_id} permission is not granted")
+        _require(str(source.get("license") or "").strip(),
+                 f"{record_id}: visual sheet {sheet_id} license is missing")
+        source_type = source.get("source_type")
+        _require(source_type in {"native_application_session", "user_owned", "public_open_license"},
+                 f"{record_id}: visual sheet {sheet_id} has unapproved source_type")
+        if source_type == "user_owned":
+            _require(source.get("user_consent") is True,
+                     f"{record_id}: user-owned visual sheet {sheet_id} needs explicit training consent")
+        if source_type == "public_open_license":
+            _require(str(source.get("source_uri") or "").startswith(("https://", "http://")),
+                     f"{record_id}: openly licensed visual sheet {sheet_id} needs its source URI")
+        if source_type == "native_application_session":
+            _require(record.get("provenance", {}).get("application_process_observed") is True,
+                     f"{record_id}: native visual sheet {sheet_id} needs a verified host process")
+
+        disciplines.add(discipline)
+        normalized.append({
+            "sheet_id": sheet_id,
+            "kind": kind,
+            "discipline": discipline,
+            "level_id": level_id,
+            "title": title,
+            "scale": scale,
+            "image_path": str(image_path.relative_to(evidence_root.resolve())),
+            "image_sha256": digest,
+            "width": width,
+            "height": height,
+            "encoding": encoding,
+            "source_type": source_type,
+        })
+
+    task = record.get("task") or {}
+    family = str(task.get("scenario_family") or "")
+    domain = str(task.get("domain") or "")
+    if domain in {"architecture", "architecture_mep"} or family in {
+        "two_bedroom_variable_plot", "distinct_ground_first_floor", "stairs_doors_windows"
+    }:
+        _require("architecture" in disciplines,
+                 f"{record_id}: architectural operator task has no architectural drawing image")
+    if family == "distinct_ground_first_floor":
+        floor_sheets = [
+            item for item in normalized
+            if item["kind"] == "architectural_floor_plan" and item["discipline"] == "architecture"
+        ]
+        levels = {str(item["level_id"]).casefold() for item in floor_sheets}
+        ground_aliases = {"ground", "ground_floor", "level_0", "0"}
+        first_aliases = {"first", "first_floor", "level_1", "1"}
+        _require(len(floor_sheets) >= 2 and
+                 bool(levels & ground_aliases) and bool(levels & first_aliases),
+                 f"{record_id}: distinct ground/first floor training needs separate ground and first floor images")
+        _require(len({item["image_sha256"] for item in floor_sheets}) == len(floor_sheets),
+                 f"{record_id}: ground and upper-floor visual sheets must contain distinct image evidence")
+    if bucket := record.get("allocation_bucket"):
+        if bucket == "cross_host_mep":
+            service = str(task.get("service_discipline") or "")
+            _require(service in MEP_DISCIPLINES,
+                     f"{record_id}: MEP visual evidence must name electrical, mechanical or plumbing")
+            expected_kind = f"{service}_plan"
+            _require(any(item["kind"] == expected_kind for item in normalized),
+                     f"{record_id}: {service} operation has no matching {expected_kind} image evidence")
+            _require("architecture" in disciplines or "coordination" in disciplines,
+                     f"{record_id}: MEP plan must be paired with its architectural/coordination background")
+    return normalized, disciplines
+
+
 def validate_record(
     record: dict[str, Any],
     evidence_root: Path,
@@ -137,7 +330,7 @@ def validate_record(
     _require(lineage, f"{record_id}: project_lineage_id is required")
     task = record.get("task") or {}
     _require(str(task.get("prompt") or "").strip(), f"{record_id}: task prompt is missing")
-    visual_inputs, visual_disciplines = _validate_visual_inputs(record, evidence_root)
+    visual_inputs, visual_disciplines = _validate_visual_inputs(record, evidence_root, allow_test_fixture=allow_test_fixture)
     _require(task.get("task_type") in {
         "inspect", "discover", "intake", "create", "modify", "coordinate",
         "save_reopen", "recover", "revise",
