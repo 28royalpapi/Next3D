@@ -408,7 +408,8 @@ internal static class BrokerRegistration
             {
                 new { id = "revit.inspect_project", access = "observe", status = "implemented" },
                 new { id = "revit.create_wall", access = "create", status = "implemented" }
-            }
+            },
+            native_ui_catalog = NativeRibbonCatalog.Capture("revit", version)
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8020/v1/hosts/register");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
