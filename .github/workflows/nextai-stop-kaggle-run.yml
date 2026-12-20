@@ -1,3 +1,4 @@
+# Cancellation recheck: run after user again requested stopping the obsolete 8,000-step kernel on 2026-12-20.
 name: Stop incorrect NextAI Kaggle operator run
 
 on:
