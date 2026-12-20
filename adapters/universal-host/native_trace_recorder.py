@@ -158,6 +158,8 @@ class NativeTraceRecorder:
         _require(privacy.get("contains_personal_data") is False or
                  privacy.get("redaction_status") == "complete",
                  "Personal data must be absent or fully redacted.")
+        self.allocation_bucket = allocation_bucket
+        self.project_lineage_id = project_lineage_id
         self.task = dict(task)
         self.model_contract = model_contract
         self.model_input = dict(model_input)
@@ -311,6 +313,11 @@ class NativeTraceRecorder:
                  "Native recompute and save-close-reopen checks are mandatory.")
         native_project = Path(saved_native_project).expanduser().resolve()
         _require(native_project.is_file(), "The saved native project file is missing.")
+        reopened_project_path = Path(str(round_trip_evidence.get("reopened_project_path") or "")).expanduser()
+        _require(reopened_project_path.is_file(),
+                 "The host must provide the actual native project file that was reopened.")
+        _require(_sha256_file(reopened_project_path) == _sha256_file(native_project),
+                 "The reopened project bytes differ from the saved native project; this cannot count as a round-trip pass.")
         extension = native_project.suffix.lower()
         _require(extension in (".dwg", ".rvt", ".rfa", ".fcstd", ".ifc", ".bim", ".json"),
                  "Saved evidence must be a native project or explicitly supported BIM exchange file.")
@@ -339,6 +346,7 @@ class NativeTraceRecorder:
                 "reopened_process_id": reopened_process_id,
                 "reopened_state_sha256": reopened_hash,
                 "reopened_document_identity": str(round_trip_evidence.get("reopened_document_identity") or ""),
+                "reopened_project_sha256": _sha256_file(reopened_project_path),
             },
             "validation_check_ids": sorted(check_ids),
         }
@@ -367,9 +375,9 @@ class NativeTraceRecorder:
             "schema_version": TRACE_SCHEMA,
             "record_id": self.record_id,
             "split": str(self.directory.parent.name),
-            "allocation_bucket": self.task.get("allocation_bucket") or self.identity.host_id,
+            "allocation_bucket": self.allocation_bucket,
             "host_scope": [self.identity.host_id],
-            "project_lineage_id": str(self.task["project_lineage_id"]),
+            "project_lineage_id": self.project_lineage_id,
             "task": self.task,
             "runtime": {
                 "hosts": {
