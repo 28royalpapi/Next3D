@@ -1,4 +1,4 @@
-name: NextAI Kaggle stop and status evidence
+name: NextAI Kaggle read-only status evidence (manual stop required)
 
 on:
   push:
