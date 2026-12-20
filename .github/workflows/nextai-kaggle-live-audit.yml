@@ -1,5 +1,4 @@
-name: NextAI Kaggle live continuation audit
-# Live monitor revision: post-resubmission check for Kaggle kernel version 3.
+name: NextAI Kaggle live continuation status
 
 on:
   push:
@@ -14,7 +13,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,102 +25,26 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Inspect actual Kaggle status, logs and quota
+      - name: Check the version-4 training kernel and exact execution timeout settings
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
-          set -u
+          set -euo pipefail
           mkdir -p kaggle-live-audit
           REF="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
           echo "AUDIT_TIME_UTC=$(date -u +%FT%TZ)" | tee kaggle-live-audit/receipt.txt
           echo "TARGET_KERNEL=$REF" | tee -a kaggle-live-audit/receipt.txt
-
-          set +e
-          kaggle kernels status "$REF" > kaggle-live-audit/status.txt 2>&1
-          STATUS_RC=$?
-          set -e
-          cat kaggle-live-audit/status.txt
-          echo "STATUS_EXIT=$STATUS_RC" | tee -a kaggle-live-audit/receipt.txt
-
-          set +e
-          kaggle kernels logs "$REF" > kaggle-live-audit/kernel-logs.txt 2>&1
-          LOGS_RC=$?
-          set -e
-          tail -n 240 kaggle-live-audit/kernel-logs.txt
-          echo "LOGS_EXIT=$LOGS_RC" | tee -a kaggle-live-audit/receipt.txt
-
-          mkdir -p kaggle-live-audit/output
-          set +e
-          kaggle kernels output "$REF" -p kaggle-live-audit/output > kaggle-live-audit/output-fetch.txt 2>&1
-          OUTPUT_RC=$?
-          set -e
-          cat kaggle-live-audit/output-fetch.txt
-          echo "OUTPUT_FETCH_EXIT=$OUTPUT_RC" | tee -a kaggle-live-audit/receipt.txt
-
-          echo "===== KAGGLE KERNEL OUTPUT VERSION OPTIONS =====" | tee kaggle-live-audit/version-options.txt
-          kaggle kernels output --help 2>&1 | tee -a kaggle-live-audit/version-options.txt
-          SOURCE_KERNEL="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
-          mkdir -p kaggle-live-audit/source-kernel-version-4
-          set +e
-          kaggle kernels output "$SOURCE_KERNEL/4" -p kaggle-live-audit/source-kernel-version-4 > kaggle-live-audit/source-v4-fetch.txt 2>&1
-          SOURCE_V4_RC=$?
-          set -e
-          cat kaggle-live-audit/source-v4-fetch.txt
-          echo "SOURCE_V4_FETCH_EXIT=$SOURCE_V4_RC" | tee -a kaggle-live-audit/receipt.txt
-          find kaggle-live-audit/source-kernel-version-4 -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/source-v4-files.txt
-          find kaggle-live-audit/output -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/output-files.txt
-
-          echo "===== VERIFY THE ORIGINAL PRIVATE 6000-STEP RESUME CHECKPOINT =====" | tee kaggle-live-audit/step6000-dataset-status.txt
-          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
-          kaggle datasets status "$RESUME_DATASET" 2>&1 | tee -a kaggle-live-audit/step6000-dataset-status.txt
-          mkdir -p kaggle-live-audit/step6000-dataset-download
-          kaggle datasets download "$RESUME_DATASET" -p kaggle-live-audit/step6000-dataset-download --force 2>&1 | tee kaggle-live-audit/step6000-dataset-download.txt
-          python - <<'PY'
-          import json, zipfile
-          from pathlib import Path
-          root=Path("kaggle-live-audit/step6000-dataset-download")
-          archives=list(root.glob("*.zip"))
-          if len(archives)!=1:
-              raise SystemExit(f"EXPECTED_ONE_STEP6000_DATASET_ARCHIVE: {archives}")
-          with zipfile.ZipFile(archives[0]) as z:
-              names=z.namelist()
-              states=[n for n in names if n.endswith("/checkpoint-6000/trainer_state.json")]
-              configs=[n for n in names if n.endswith("training_config.json")]
-              if len(states)!=1 or len(configs)!=1:
-                  raise SystemExit(f"STEP6000_DATASET_LAYOUT_INVALID: states={states}; configs={configs}")
-              state=json.loads(z.read(states[0]))
-              config=json.loads(z.read(configs[0]))
-              if int(state.get("global_step",0))!=6000:
-                  raise SystemExit(f"STEP6000_GLOBAL_STEP_INVALID: {state.get('global_step')}")
-              if config.get("base_model")!="Qwen/Qwen3.5-0.8B":
-                  raise SystemExit(f"STEP6000_BASE_MODEL_INVALID: {config.get('base_model')}")
-              prefix=states[0].rsplit("trainer_state.json",1)[0]
-              required=("adapter_model.safetensors","optimizer.pt","scheduler.pt","rng_state.pth","trainer_state.json")
-              missing=[name for name in required if prefix+name not in names]
-              if missing:
-                  raise SystemExit(f"STEP6000_RESUME_FILES_MISSING: {missing}")
-              print("NEXTAI_6000_CHECKPOINT_VERIFICATION=PASS")
-              print("NEXTAI_6000_GLOBAL_STEP=6000")
-              print("NEXTAI_6000_CONFIG_MAX_STEPS="+str(config.get("max_steps")))
-              print("NEXTAI_6000_BASE_MODEL="+str(config.get("base_model")))
-              print("NEXTAI_6000_OPTIMIZER_BYTES="+str(z.getinfo(prefix+"optimizer.pt").file_size))
-              print("NEXTAI_6000_ADAPTER_BYTES="+str(z.getinfo(prefix+"adapter_model.safetensors").file_size))
-              print("NEXTAI_6000_DATASET_ARCHIVE_BYTES="+str(archives[0].stat().st_size))
-          PY
-
-          set +e
-          kaggle quota > kaggle-live-audit/quota.txt 2>&1
-          QUOTA_RC=$?
-          set -e
-          cat kaggle-live-audit/quota.txt
-          echo "QUOTA_EXIT=$QUOTA_RC" | tee -a kaggle-live-audit/receipt.txt
-
+          kaggle kernels status "$REF" 2>&1 | tee kaggle-live-audit/status.txt
+          kaggle kernels logs "$REF" 2>&1 | tee kaggle-live-audit/kernel-logs.txt
+          kaggle kernels push --help 2>&1 | tee kaggle-live-audit/kaggle-push-help.txt
+          kaggle quota 2>&1 | tee kaggle-live-audit/quota.txt
           python - <<'PY'
           from pathlib import Path
-          import re, json
+          import json, re
           root=Path("kaggle-live-audit")
           status=(root/"status.txt").read_text(encoding="utf-8",errors="replace")
           logs=(root/"kernel-logs.txt").read_text(encoding="utf-8",errors="replace")
+          help_text=(root/"kaggle-push-help.txt").read_text(encoding="utf-8",errors="replace")
           upper=status.upper()
           if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper or "FAILED" in upper:
               state="FAILED"
@@ -133,34 +56,26 @@ jobs:
               state="QUEUED"
           else:
               state="UNKNOWN"
-          needles=("error","traceback","exception","failed","out of memory","cuda","kaggle","step")
-          diagnostic=[line for line in logs.splitlines() if any(token in line.lower() for token in needles)]
+          matches=[line.strip() for line in help_text.splitlines() if "timeout" in line.lower()]
+          step_lines=[line.strip() for line in logs.splitlines() if re.search(r"\\b(?:[6-9]\\d{3}|1[0-4]\\d{3})/14000\\b|traceback|exception|error",line,re.I)]
           receipt={
               "kernel":"habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
               "state":state,
               "status_text":status.strip(),
-              "diagnostic_log_lines":diagnostic[-120:],
-              "log_tail":logs.splitlines()[-120:]
+              "timeout_help_lines":matches,
+              "training_step_log_lines":step_lines[-60:],
+              "log_tail":logs.splitlines()[-60:]
           }
-          (root/"audit-result.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
+          (root/"audit-result.json").write_text(json.dumps(receipt,indent=2)+"\\n",encoding="utf-8")
           print("NEXTAI_KAGGLE_LIVE_STATE="+state)
-          print("NEXTAI_FAILURE_DIAGNOSTIC_LINES="+str(len(diagnostic)))
-          if state=="FAILED":
-              print("NEXTAI_ACTION_REQUIRED=DIAGNOSE_AND_RESUBMIT_FROM_STEP_12000")
-          elif state=="QUEUED":
-              print("NEXTAI_ACTION_REQUIRED=WAIT_FOR_KAGGLE_GPU_ALLOCATION")
-          elif state=="RUNNING":
-              print("NEXTAI_ACTION_REQUIRED=MONITOR_TRAINING")
-          elif state=="COMPLETE":
-              print("NEXTAI_ACTION_REQUIRED=VERIFY_20000_STEP_RECEIPT")
+          print("NEXTAI_TIMEOUT_HELP_LINES="+json.dumps(matches))
+          print("NEXTAI_CONFIRMED_STEP_LOG_LINES="+json.dumps(step_lines[-30:]))
           PY
-      - name: Upload live Kaggle audit
+      - name: Upload compact status audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-kaggle-live-audit
+          name: nextai-kaggle-version4-status-audit
           path: kaggle-live-audit/
           if-no-files-found: warn
           retention-days: 30
-
-# Fresh live check requested on 2026-12-20T12:46 Africa/Lagos.
