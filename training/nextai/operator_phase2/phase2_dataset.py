@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import struct
+import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -1109,6 +1110,50 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def materialize_training_images(
+    example: dict[str, Any],
+    evidence_root: Path,
+    output_dir: Path,
+) -> list[str]:
+    """Copy validated visual evidence into the SFT directory and rewrite paths.
+
+    The trainer resolves image references relative to --data-dir. Keeping
+    references relative to the source evidence tree silently breaks multimodal
+    training when the prepared dataset is stored elsewhere.
+    """
+    source_root = evidence_root.resolve()
+    assets_dir = output_dir / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    rewritten: list[str] = []
+    for index, raw_path in enumerate(example.get("images") or []):
+        relative = Path(str(raw_path))
+        if relative.is_absolute():
+            raise DatasetError(f"images[{index}] must be relative to the evidence root")
+        source = (source_root / relative).resolve()
+        try:
+            source.relative_to(source_root)
+        except ValueError as exc:
+            raise DatasetError(f"images[{index}] escapes the evidence root") from exc
+        if not source.is_file():
+            raise DatasetError(f"images[{index}] source file is missing: {raw_path}")
+        digest = sha256_file(source)
+        suffix = source.suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise DatasetError(f"images[{index}] has unsupported image extension: {suffix}")
+        target_relative = Path("assets") / f"{digest}{suffix}"
+        target = output_dir / target_relative
+        if target.exists():
+            if sha256_file(target) != digest:
+                raise DatasetError(f"Prepared image hash collision at {target_relative}")
+        else:
+            shutil.copyfile(source, target)
+            if sha256_file(target) != digest:
+                raise DatasetError(f"Prepared image copy hash mismatch at {target_relative}")
+        rewritten.append(target_relative.as_posix())
+    example["images"] = rewritten
+    return rewritten
+
+
 def prepare_dataset(
     input_dir: Path,
     output_dir: Path,
@@ -1169,7 +1214,7 @@ def prepare_dataset(
             "nextai_action_plan.v2: single-host action plan grounded in live-discovered tools; MEP broker integration must pass native acceptance",
         ],
         "model_initialization": "NextAI phase-one 6000-step adapter; phase-two optimizer/scheduler start fresh",
-        "phase_two_optimizer_steps_target": 8000,
+        "phase_two_optimizer_steps_target": 9000,
     }
     if validate_only:
         return manifest
@@ -1183,6 +1228,7 @@ def prepare_dataset(
                 example = _to_sft(row)
                 evidence = example.pop("_evidence_sidecar")
                 example.pop("_evidence_root", None)
+                materialize_training_images(example, input_dir, output_dir)
                 data_handle.write(json.dumps(example, ensure_ascii=False) + "\n")
                 evidence_handle.write(json.dumps(evidence, ensure_ascii=False) + "\n")
         manifest.setdefault("artifacts", {})[split] = {
