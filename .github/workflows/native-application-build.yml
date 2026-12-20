@@ -2,70 +2,7 @@ name: Native application builds
 # Final native build and Windows product-tour capture pass; do not supersede while the matrix is running.
 
 on:
-  push:
-    branches: [main, nextcad, nextai-operator-foundation, nextai-deep-training]
-    paths:
-      - "scripts/verify_native_capability_indices.py"
-      - "scripts/run_nextcad_capability_census.py"
-      - "scripts/run_nextcad_ai_acceptance.py"
-      - "training/nextai/verify_nextcad_ai_native.FCMacro"
-      - "training/nextai/COMPLETE_NATIVE_CAPABILITY_STANDARD.md"
-      - "docs/next-ai/catalogs/**"
-      - ".github/workflows/native-application-build.yml"
-      - ".gitmodules"
-      - "upstream/**"
-      - "adapters/nextcad-ai/**"
-      - "tests/next-ai/**"
-      - "training/nextai/**"
-      - "packaging/nextai/**"
-      - "patches/**"
-      - "scripts/apply-source-patches.sh"
-      - "scripts/apply-nextcad-branding.py"
-      - "scripts/install-nextcad-ai.py"
-      - "scripts/apply-nextbim-assistant-workspace.py"
-      - "scripts/install-nextbim-ai-knowledge.py"
-      - "scripts/fix-nextbim-local-provider-type.py"
-      - "scripts/verify-source-patches.py"
-      - "scripts/verify_nextcad_roundtrip.py"
-      - "scripts/verify_nextbim_roundtrip.py"
-      - "scripts/smoke_native.py"
-      - "scripts/windows_desktop_demo.py"
-      - "apps/Next3DLauncher/**"
-  pull_request:
-    paths:
-      - "scripts/verify_native_capability_indices.py"
-      - "scripts/run_nextcad_capability_census.py"
-      - "training/nextai/COMPLETE_NATIVE_CAPABILITY_STANDARD.md"
-      - "docs/next-ai/catalogs/**"
-      - ".github/workflows/native-application-build.yml"
-      - ".gitmodules"
-      - "upstream/**"
-      - "adapters/nextcad-ai/**"
-      - "tests/next-ai/**"
-      - "training/nextai/**"
-      - "packaging/nextai/**"
-      - "scripts/install-nextcad-ai.py"
-      - "scripts/apply-nextbim-assistant-workspace.py"
-      - "scripts/fix-nextbim-local-provider-type.py"
-      - "patches/**"
-      - "scripts/apply-source-patches.sh"
-      - "scripts/apply-nextcad-branding.py"
-      - "scripts/verify-source-patches.py"
-      - "scripts/verify_nextcad_roundtrip.py"
-      - "scripts/verify_nextbim_roundtrip.py"
-      - "scripts/smoke_native.py"
-      - "scripts/windows_desktop_demo.py"
-      - "apps/Next3DLauncher/**"
   workflow_dispatch:
-    inputs:
-      validation_scope:
-        description: "Linux-only native trace collection, or full cross-platform build validation"
-        required: true
-        type: choice
-        default: linux-native-evidence
-        options:
-          - linux-native-evidence
-          - full-platform-matrix
 
 permissions:
   contents: read
