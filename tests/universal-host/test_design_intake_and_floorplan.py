@@ -29,6 +29,7 @@ class DesignIntakeTests(unittest.TestCase):
         brief = merge_confirmed_answers(brief, {"residential_unit_mix": [{
             "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
             "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+            "ensuite_bedrooms": ["Master Bedroom 1"],
             "living_areas": 1, "kitchens": 1,
         }]})
         self.assertEqual(next_required_question(brief)["field"], "scale_mode")
@@ -43,6 +44,7 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "scaled",
@@ -99,9 +101,11 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
         }
         self.assertEqual(next_required_question(brief)["field"], "site_dimensions_mm")
         brief["site_dimensions_mm"] = {"width_mm": 12000, "depth_mm": 18000}
@@ -122,6 +126,7 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 1,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 2, "kitchens": 1,
             }],
         }
@@ -265,9 +270,11 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "floor_layout_mode": "room_by_room",
             "vertical_circulation": {"stairs": True, "elevator": False},
@@ -302,9 +309,11 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "floor_layout_mode": "room_by_room",
             "vertical_circulation": {"stairs": False, "elevator": True},
@@ -323,9 +332,11 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "floor_layout_mode": "room_by_room",
             "vertical_circulation": {
@@ -348,9 +359,11 @@ class DesignIntakeTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 2, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "vertical_circulation": {
                 "stairs": True, "elevator": False, "stair_type": "u",
@@ -390,6 +403,7 @@ class DesignIntakeTests(unittest.TestCase):
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "roof_type": "gable",
             "floor_layout_mode": "room_by_room",
@@ -559,6 +573,7 @@ class FloorPlanContractTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 1, "master_bedrooms": 1,
                 "bathrooms": 1, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "scaled",
@@ -601,6 +616,7 @@ class FloorPlanContractTests(unittest.TestCase):
                 {"id": "lounge", "name": "Family Lounge", "space_type": "living"},
             ],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 8000},
             "floor_layout_mode": "grid_based",
             "grid_definition": {
@@ -627,9 +643,11 @@ class FloorPlanContractTests(unittest.TestCase):
             "residential_unit_mix": [{
                 "quantity": 1, "bedrooms": 3, "master_bedrooms": 1,
                 "bathrooms": 2, "ensuite_bathrooms": 1, "separate_toilets": 0,
+                "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1, "kitchens": 1,
             }],
             "scale_mode": "schematic",
+            "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 18000},
             "floor_layout_mode": "room_by_room",
             "vertical_circulation": {
