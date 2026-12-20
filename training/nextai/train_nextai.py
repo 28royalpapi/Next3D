@@ -659,6 +659,8 @@ def main() -> int:
             parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
         if args.max_steps != 8000:
             parser.error("Phase 2 native-operator training must target exactly 8,000 additional optimizer steps.")
+        if args.max_seq_length < 4096:
+            parser.error("Phase 2 native floorplan/building proposals require --max-seq-length of at least 4096.")
         if not args.confirm_cross_host_mep_allocation:
             parser.error(
                 "The 400-record cross-host MEP allocation is proposed, not user-confirmed. "
