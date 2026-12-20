@@ -56,3 +56,5 @@ jobs:
           path: nextai-kaggle-stop/
           if-no-files-found: warn
           retention-days: 90
+
+# Status audit refresh on 2026-12-20 after Phase-2 changes; read-only only.
