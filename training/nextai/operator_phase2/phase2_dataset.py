@@ -94,6 +94,11 @@ FAMILY_VISUAL_DISCIPLINES = {
     "electrical_plan_to_native_dwg": {"electrical"},
     "plumbing_plan_to_native_dwg": {"plumbing"},
 }
+DOMAIN_VISUAL_DISCIPLINES = {
+    "mechanical_design": {"mechanical"},
+    "electrical_design": {"electrical"},
+    "plumbing_design": {"plumbing"},
+}
 FAMILY_REQUIRED_CHECKS = {
     "two_bedroom_variable_plot": {"two_bedrooms_exact", "plot_dimensions_respected"},
     "distinct_ground_first_floor": {
@@ -413,10 +418,14 @@ def validate_record(
                  f"{record_id}: cross_host_mep bucket must contain MEP coordination work")
         _require(task.get("service_discipline") in MEP_DISCIPLINES,
                  f"{record_id}: MEP trace must name electrical, mechanical or plumbing service_discipline")
-    family_visuals = FAMILY_VISUAL_DISCIPLINES.get(family)
-    if family_visuals:
-        _require(family_visuals.issubset(visual_disciplines),
-                 f"{record_id}: {family} requires matching {sorted(family_visuals)} drawing imagery")
+    required_visual_disciplines = set(FAMILY_VISUAL_DISCIPLINES.get(family, set()))
+    required_visual_disciplines.update(DOMAIN_VISUAL_DISCIPLINES.get(domain, set()))
+    if domain in {"mep", "mep_coordination", "architecture_mep"} and task.get("service_discipline"):
+        required_visual_disciplines.add(str(task["service_discipline"]))
+    if required_visual_disciplines:
+        _require(required_visual_disciplines.issubset(visual_disciplines),
+                 f"{record_id}: {family} / {domain} requires matching "
+                 f"{sorted(required_visual_disciplines)} drawing imagery")
 
     model_io = record.get("model_io") or {}
     model_contract = model_io.get("contract")
