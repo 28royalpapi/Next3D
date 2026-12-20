@@ -9,6 +9,8 @@ on:
       - "tests/nextai/test_operator_phase2_dataset.py"
       - "tests/nextai/test_operator_training_contract.py"
       - "tests/nextai/test_operator_kaggle_notebook.py"
+      - "tests/nextai/test_residential_topology.py"
+      - "adapters/universal-host/residential_topology.py"
       - "training/nextai/kaggle-operator-v2/**"
       - "tests/nextai/test_native_trace_recorder.py"
       - "adapters/universal-host/native_trace_recorder.py"
@@ -45,6 +47,7 @@ jobs:
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
           python -m py_compile tests/nextai/test_operator_kaggle_notebook.py
+          python -m py_compile tests/nextai/test_residential_topology.py adapters/universal-host/residential_topology.py
           python -m py_compile adapters/universal-host/native_trace_recorder.py
           python -m py_compile tests/nextai/test_native_trace_recorder.py
       - name: Run Phase 2 evidence-gate tests
@@ -53,6 +56,8 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_operator_training_contract.py' -v
       - name: Parse and validate the separate Kaggle operator notebook
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
+      - name: Check actual residential room access, exterior doors and bedroom windows
+        run: python -m unittest discover -s tests/nextai -p 'test_residential_topology.py' -v
       - name: Compile corrected native tool registry and regression-test native SFT converter
         run: |
           python -m py_compile adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
