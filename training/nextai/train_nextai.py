@@ -40,6 +40,10 @@ def validate_operator_phase2_manifest(
         raise ValueError(
             "The extra 400-record cross-host MEP allocation has not been approved."
         )
+    if manifest.get("training_is_operator_only") is not True:
+        raise ValueError(
+            "Dataset must be native operator-only; broad engineering knowledge/lesson corpora are rejected."
+        )
     expected = {
         "schema_version": "nextai.operator-phase2-dataset.v1",
         "status": "PASS",
