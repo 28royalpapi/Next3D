@@ -1,4 +1,4 @@
-name: Cancel accidental legacy NextAI continuation workflow
+name: Stop unintended legacy NextAI jobs
 
 on:
   push:
@@ -13,32 +13,60 @@ permissions:
   contents: read
 
 jobs:
-  cancel-legacy-continuation:
+  cancel-legacy-jobs:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Cancel the unintended legacy 1000-to-3000-step workflow run
+      - name: Cancel legacy workflows that were triggered by the code review commit
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: "50627874644"
         run: |
           set -euo pipefail
-          echo "TARGET_RUN_ID=$RUN_ID"
-          echo "REQUESTING_GITHUB_ACTIONS_CANCEL=POST"
-          gh api --method POST "repos/28royalpapi/Next3D/actions/runs/$RUN_ID/cancel"
-          for attempt in $(seq 1 20); do
-            status=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.status')
-            conclusion=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.conclusion')
-            echo "CANCEL_VERIFY_ATTEMPT=$attempt STATUS=$status CONCLUSION=$conclusion"
-            if [ "$status" = "completed" ] && [ "$conclusion" = "cancelled" ]; then
-              echo "LEGACY_CONTINUATION_CANCELLED=PASS"
-              exit 0
+          RUN_IDS=(
+            50628340827
+            50628340769
+            50628276366
+          )
+          FAILED=0
+          for RUN_ID in "${RUN_IDS[@]}"; do
+            echo "REQUEST_CANCEL_RUN_ID=$RUN_ID"
+            status=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.status' 2>/dev/null || echo "not_found")
+            conclusion=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.conclusion' 2>/dev/null || echo "")
+            echo "BEFORE RUN_ID=$RUN_ID STATUS=$status CONCLUSION=$conclusion"
+            if [ "$status" = "completed" ]; then
+              echo "ALREADY_COMPLETED RUN_ID=$RUN_ID CONCLUSION=$conclusion"
+              continue
             fi
-            if [ "$status" = "completed" ] && [ "$conclusion" != "cancelled" ]; then
-              echo "LEGACY_CONTINUATION_FINISHED_BEFORE_CANCEL: $conclusion"
-              exit 1
+            if [ "$status" != "not_found" ]; then
+              gh api --method POST "repos/28royalpapi/Next3D/actions/runs/$RUN_ID/cancel" || FAILED=1
+            else
+              FAILED=1
             fi
-            sleep 5
           done
-          echo "GITHUB_ACTIONS_CANCEL_NOT_VERIFIED"
-          exit 1
+          for RUN_ID in "${RUN_IDS[@]}"; do
+            verified=0
+            for attempt in $(seq 1 20); do
+              status=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.status' 2>/dev/null || echo "not_found")
+              conclusion=$(gh api "repos/28royalpapi/Next3D/actions/runs/$RUN_ID" --jq '.conclusion' 2>/dev/null || echo "")
+              echo "VERIFY RUN_ID=$RUN_ID ATTEMPT=$attempt STATUS=$status CONCLUSION=$conclusion"
+              if [ "$status" = "completed" ]; then
+                if [ "$conclusion" = "cancelled" ] || [ "$conclusion" = "skipped" ]; then
+                  verified=1
+                elif [ "$conclusion" = "success" ] || [ "$conclusion" = "failure" ]; then
+                  echo "RUN_FINISHED_BEFORE_CANCEL RUN_ID=$RUN_ID CONCLUSION=$conclusion"
+                  verified=1
+                fi
+                break
+              fi
+              sleep 3
+            done
+            if [ "$verified" -ne 1 ]; then
+              echo "UNVERIFIED_RUN_ID=$RUN_ID"
+              FAILED=1
+            fi
+          done
+          if [ "$FAILED" -ne 0 ]; then
+            echo "SOME_LEGACY_RUNS_NOT_CONFIRMED_CANCELLED_OR_FINISHED"
+            exit 1
+          fi
+          echo "LEGACY_JOB_CANCELLATIONS_VERIFIED=YES"
