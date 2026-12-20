@@ -1,4 +1,5 @@
 name: NextAI Kaggle live continuation audit
+# Live monitor revision: post-resubmission check for Kaggle kernel version 3.
 
 on:
   push:
