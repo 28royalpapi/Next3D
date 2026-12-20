@@ -148,7 +148,7 @@ jobs:
           shutil.copy2(config_path, dataset_root / "training_config.json")
 
           metadata = {
-              "title": "NextAI 12k Resume Checkpoint",
+              "title": "NextAI Qwen Priority Resume 12000 20261220",
               "id": "habeeblateef/" + dataset_slug,
               "licenses": [{"name": "other"}],
               "keywords": ["nextai", "qwen3.5", "resume-checkpoint", "engineering-cad-bim"],
@@ -164,10 +164,38 @@ jobs:
           PY
 
           echo "===== PUBLISH PRIVATE RESUME DATASET =====" | tee "$OUT/resume-dataset-publish.txt"
-          if ! kaggle datasets create -p "$OUT/resume-dataset" --dir-mode zip 2>&1 | tee -a "$OUT/resume-dataset-publish.txt"; then
-            echo "Initial dataset create did not succeed; attempting a new private dataset version." | tee -a "$OUT/resume-dataset-publish.txt"
-            kaggle datasets version -p "$OUT/resume-dataset" -m "Verified step-12000 checkpoint for 8000-step continuation" --dir-mode zip 2>&1 | tee -a "$OUT/resume-dataset-publish.txt"
+          set +e
+          kaggle datasets create -p "$OUT/resume-dataset" --dir-mode zip > "$OUT/resume-dataset-create.txt" 2>&1
+          CREATE_RC=$?
+          set -e
+          cat "$OUT/resume-dataset-create.txt" | tee -a "$OUT/resume-dataset-publish.txt"
+          if grep -Eqi "Dataset creation error" "$OUT/resume-dataset-create.txt"; then
+            if grep -Eqi "already in use by a dataset|already exists" "$OUT/resume-dataset-create.txt"; then
+              echo "Resume dataset already exists; publishing a new private version." | tee -a "$OUT/resume-dataset-publish.txt"
+              set +e
+              kaggle datasets version -p "$OUT/resume-dataset" -m "Verified step-12000 checkpoint for 8000-step continuation" --dir-mode zip > "$OUT/resume-dataset-version.txt" 2>&1
+              VERSION_RC=$?
+              set -e
+              cat "$OUT/resume-dataset-version.txt" | tee -a "$OUT/resume-dataset-publish.txt"
+              if [ "$VERSION_RC" -ne 0 ] || grep -Eqi "403 Client Error|Dataset version creation error" "$OUT/resume-dataset-version.txt"; then
+                echo "KAGGLE_RESUME_DATASET_VERSION_FAILED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
+                exit 1
+              fi
+            else
+              echo "KAGGLE_RESUME_DATASET_CREATE_REJECTED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
+              exit 1
+            fi
+          elif [ "$CREATE_RC" -ne 0 ]; then
+            echo "KAGGLE_RESUME_DATASET_CREATE_FAILED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
+            exit 1
           fi
+          if grep -Eqi "403 Client Error|Dataset creation error" "$OUT/resume-dataset-publish.txt"; then
+            if ! grep -Eqi "Upload successful|Dataset URL:" "$OUT/resume-dataset-version.txt" 2>/dev/null; then
+              echo "KAGGLE_RESUME_DATASET_PUBLISH_NOT_VERIFIED=YES" | tee -a "$OUT/resume-dataset-publish.txt"
+              exit 1
+            fi
+          fi
+          echo "KAGGLE_RESUME_DATASET_PUBLISH=PASS" | tee -a "$OUT/resume-dataset-publish.txt"
 
           python - <<'PY'
           import json
@@ -175,7 +203,7 @@ jobs:
           root = Path("training/nextai/kaggle")
           metadata = {
               "id": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
-              "title": "NextAI Qwen3.5 Engineering Operator — 8,000 Step Continuation",
+              "title": "NextAI Qwen3 5 Engineering Operator 8000 Step",
               "code_file": "nextai_kaggle_training.ipynb",
               "language": "python",
               "kernel_type": "notebook",
