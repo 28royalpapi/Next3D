@@ -1,0 +1,104 @@
+name: NextAI Kaggle live continuation audit
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-live-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+      - name: Inspect actual Kaggle status, logs and quota
+        env:
+          KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -u
+          mkdir -p kaggle-live-audit
+          REF="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          echo "AUDIT_TIME_UTC=$(date -u +%FT%TZ)" | tee kaggle-live-audit/receipt.txt
+          echo "TARGET_KERNEL=$REF" | tee -a kaggle-live-audit/receipt.txt
+
+          set +e
+          kaggle kernels status "$REF" > kaggle-live-audit/status.txt 2>&1
+          STATUS_RC=$?
+          set -e
+          cat kaggle-live-audit/status.txt
+          echo "STATUS_EXIT=$STATUS_RC" | tee -a kaggle-live-audit/receipt.txt
+
+          set +e
+          kaggle kernels logs "$REF" > kaggle-live-audit/kernel-logs.txt 2>&1
+          LOGS_RC=$?
+          set -e
+          tail -n 240 kaggle-live-audit/kernel-logs.txt
+          echo "LOGS_EXIT=$LOGS_RC" | tee -a kaggle-live-audit/receipt.txt
+
+          set +e
+          kaggle quota > kaggle-live-audit/quota.txt 2>&1
+          QUOTA_RC=$?
+          set -e
+          cat kaggle-live-audit/quota.txt
+          echo "QUOTA_EXIT=$QUOTA_RC" | tee -a kaggle-live-audit/receipt.txt
+
+          python - <<'PY'
+          from pathlib import Path
+          import re, json
+          root=Path("kaggle-live-audit")
+          status=(root/"status.txt").read_text(encoding="utf-8",errors="replace")
+          logs=(root/"kernel-logs.txt").read_text(encoding="utf-8",errors="replace")
+          upper=status.upper()
+          if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper or "FAILED" in upper:
+              state="FAILED"
+          elif "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
+              state="COMPLETE"
+          elif "KERNELWORKERSTATUS.RUNNING" in upper:
+              state="RUNNING"
+          elif "KERNELWORKERSTATUS.QUEUED" in upper:
+              state="QUEUED"
+          else:
+              state="UNKNOWN"
+          needles=("error","traceback","exception","failed","out of memory","cuda","kaggle","step")
+          diagnostic=[line for line in logs.splitlines() if any(token in line.lower() for token in needles)]
+          receipt={
+              "kernel":"habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "state":state,
+              "status_text":status.strip(),
+              "diagnostic_log_lines":diagnostic[-120:],
+              "log_tail":logs.splitlines()[-120:]
+          }
+          (root/"audit-result.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
+          print("NEXTAI_KAGGLE_LIVE_STATE="+state)
+          print("NEXTAI_FAILURE_DIAGNOSTIC_LINES="+str(len(diagnostic)))
+          if state=="FAILED":
+              print("NEXTAI_ACTION_REQUIRED=DIAGNOSE_AND_RESUBMIT_FROM_STEP_12000")
+          elif state=="QUEUED":
+              print("NEXTAI_ACTION_REQUIRED=WAIT_FOR_KAGGLE_GPU_ALLOCATION")
+          elif state=="RUNNING":
+              print("NEXTAI_ACTION_REQUIRED=MONITOR_TRAINING")
+          elif state=="COMPLETE":
+              print("NEXTAI_ACTION_REQUIRED=VERIFY_20000_STEP_RECEIPT")
+          PY
+      - name: Upload live Kaggle audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-live-audit
+          path: kaggle-live-audit/
+          if-no-files-found: warn
+          retention-days: 30
