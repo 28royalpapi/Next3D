@@ -386,6 +386,33 @@ class DesignIntakeTests(unittest.TestCase):
             {"level_id": "first", "x_mm": 1000, "y_mm": 1500, "width_mm": 10000, "depth_mm": 15000},
         ],
             "floor_layout_mode": "room_by_room",
+
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [
+                    {"id": "ground-living", "name": "Ground Living", "target_area_m2": 30},
+                ]},
+                {"level_id": "first", "spaces": [
+                    {"id": "first-lounge", "name": "First Floor Lounge", "target_area_m2": 25},
+                ]},
+            ],
+            "level_grid_layouts": [
+                {"level_id": "ground",
+                 "grid_definition": {
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 12000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 18000}],
+                 },
+                 "grid_room_allocations": [
+                     {"room_id": "ground-living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                 ]},
+                {"level_id": "first",
+                 "grid_definition": {
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 10000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 15000}],
+                 },
+                 "grid_room_allocations": [
+                     {"room_id": "first-lounge", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                 ]},
+            ],
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "duplicate_ground_floor_then_edit"
@@ -396,8 +423,10 @@ class DesignIntakeTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
-        brief["door_count"] = 6
-        brief["window_count"] = 8
+        brief["level_opening_counts"] = [
+            {"level_id": "ground", "door_count": 6, "window_count": 8},
+            {"level_id": "first", "door_count": 5, "window_count": 7},
+        ]
         brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
@@ -679,6 +708,33 @@ class FloorPlanContractTests(unittest.TestCase):
                 {"level_id": "ground", "x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 18000},
                 {"level_id": "first", "x_mm": 500, "y_mm": 2500, "width_mm": 11000, "depth_mm": 13000}
             ],
+
+            "level_room_programs": [
+                {"level_id": "ground", "spaces": [
+                    {"id": "ground-living", "name": "Ground Living", "target_area_m2": 30},
+                ]},
+                {"level_id": "first", "spaces": [
+                    {"id": "first-lounge", "name": "First Floor Lounge", "target_area_m2": 25},
+                ]},
+            ],
+            "level_grid_layouts": [
+                {"level_id": "ground",
+                 "grid_definition": {
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 12000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 18000}],
+                 },
+                 "grid_room_allocations": [
+                     {"room_id": "ground-living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                 ]},
+                {"level_id": "first",
+                 "grid_definition": {
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 11000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 13000}],
+                 },
+                 "grid_room_allocations": [
+                     {"room_id": "first-lounge", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+                 ]},
+            ],
         }
         self.assertEqual(next_required_question(brief)["field"], "upper_floor_strategy")
         brief["upper_floor_strategy"] = "independent_layout"
@@ -688,8 +744,10 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(next_required_question(brief)["field"], "floor_to_ceiling_openings")
         brief["floor_to_ceiling_openings"] = []
         brief["floor_to_ceiling_openings_confirmed"] = True
-        brief["door_count"] = 6
-        brief["window_count"] = 8
+        brief["level_opening_counts"] = [
+            {"level_id": "ground", "door_count": 6, "window_count": 8},
+            {"level_id": "first", "door_count": 5, "window_count": 7},
+        ]
         brief["opening_placement_mode"] = "proposed"
         self.assertEqual(next_required_question(brief)["field"], "roof_type")
 
