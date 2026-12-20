@@ -119,7 +119,10 @@ def validate_record(
     _require(len(host_scope) == len(set(host_scope)), f"{record_id}: host_scope contains duplicates")
     _require(set(host_scope).issubset(HOSTS), f"{record_id}: host_scope has an unsupported host")
     if bucket == "cross_host_mep":
-        _require(len(host_scope) >= 2, f"{record_id}: cross-host MEP trace must cover at least two hosts")
+        # Each sample is one host's native action-plan turn. Coordinated plans are
+        # linked by project_lineage_id across the four hosts; the dataset audit
+        # verifies coverage of every host in both train and held-out MEP splits.
+        _require(len(host_scope) == 1, f"{record_id}: one native action-plan record must target exactly one active host")
     else:
         _require(host_scope == [bucket], f"{record_id}: host-specific bucket must use exactly its named host")
 
@@ -143,6 +146,75 @@ def validate_record(
     if bucket == "cross_host_mep":
         _require(domain in {"mep", "mep_coordination", "architecture_mep"},
                  f"{record_id}: cross_host_mep bucket must contain MEP coordination work")
+
+    model_io = record.get("model_io") or {}
+    model_contract = model_io.get("contract")
+    model_input = model_io.get("input")
+    model_target = model_io.get("target")
+    _require(isinstance(model_input, dict), f"{record_id}: model_io.input must be an object")
+    _require(isinstance(model_target, dict), f"{record_id}: model_io.target must be an object")
+    if model_contract == "nextai_designer_control.v1":
+        _require(bucket != "cross_host_mep",
+                 f"{record_id}: the current Designer Control contract cannot supervise MEP host execution")
+        _require(isinstance(model_input.get("host_context"), dict),
+                 f"{record_id}: Designer Control host_context is missing")
+        model_host = str(model_input["host_context"].get("host_id") or "")
+        _require(model_host in host_scope and len(host_scope) == 1,
+                 f"{record_id}: Designer Control model input must identify the one active host")
+        runtime_host = (record.get("runtime") or {}).get("hosts", {}).get(model_host, {})
+        _require(str(model_input["host_context"].get("application_version") or "") ==
+                 str(runtime_host.get("application_version") or ""),
+                 f"{record_id}: model host version does not match the captured native session")
+        _require(isinstance(model_input.get("confirmed_brief"), dict),
+                 f"{record_id}: Designer Control confirmed_brief is missing")
+        _require(str(model_input.get("user_message") or "").strip(),
+                 f"{record_id}: Designer Control user_message is missing")
+        _require(set(model_target) == {"message", "brief_updates", "floor_plan", "building_spec"},
+                 f"{record_id}: Designer Control target must use its exact four-property runtime response")
+        _require(isinstance(model_target.get("message"), str) and model_target["message"].strip(),
+                 f"{record_id}: Designer Control target message is missing")
+        _require(isinstance(model_target.get("brief_updates"), dict),
+                 f"{record_id}: Designer Control brief_updates must be an object")
+        floor_plan_target = model_target.get("floor_plan")
+        building_target = model_target.get("building_spec")
+        _require((isinstance(floor_plan_target, dict) and building_target is None) or
+                 (floor_plan_target is None and isinstance(building_target, dict)),
+                 f"{record_id}: provide exactly one of floor_plan or building_spec")
+        if family == "distinct_ground_first_floor":
+            _require(isinstance(building_target, dict),
+                     f"{record_id}: distinct ground/first floor scenario must target building_spec")
+            target_levels = building_target.get("levels")
+            _require(isinstance(target_levels, list) and len(target_levels) >= 2,
+                     f"{record_id}: building_spec must contain separate level plans")
+    elif model_contract == "nextai_action_plan.v2":
+        _require(bucket == "cross_host_mep",
+                 f"{record_id}: action-plan v2 is currently reserved for MEP coordination examples")
+        _require(len(model_input.get("available_native_tools", [])) > 0,
+                 f"{record_id}: MEP action plan must be grounded in live-discovered host tools")
+        _require(model_input.get("host_context", {}).get("host_id") == host_scope[0],
+                 f"{record_id}: MEP action plan must target the active native host")
+        plan = model_target
+        _require(plan.get("schema_version") == "2.0.0",
+                 f"{record_id}: MEP target must use native action-plan schema 2.0.0")
+        _require(plan.get("host", {}).get("host_id") == host_scope[0],
+                 f"{record_id}: MEP action plan host differs from active native host")
+        _require(isinstance(plan.get("steps"), list) and plan["steps"],
+                 f"{record_id}: MEP action plan must contain native operations")
+        discovered = {
+            (item.get("tool_id"), item.get("schema_version"))
+            for item in (record.get("runtime") or {}).get("available_tools", [])
+            if item.get("host") == host_scope[0]
+        }
+        for step in plan["steps"]:
+            _require((step.get("tool"), step.get("tool_schema_version")) in discovered,
+                     f"{record_id}: action-plan step is not in the live host tool catalogue")
+            _require(isinstance(step.get("arguments"), dict),
+                     f"{record_id}: action-plan step arguments must be an object")
+    else:
+        raise DatasetError(
+            f"{record_id}: model_io.contract must match the app runtime (Designer Control v1 "
+            "or the native action-plan v2 broker contract)"
+        )
 
     runtime = record.get("runtime") or {}
     host_runtime = runtime.get("hosts") or {}
@@ -364,55 +436,53 @@ SYSTEM_PROMPT = (
 )
 
 
+def _designer_system_prompt() -> str:
+    """Read the exact active designer prompt instead of training on a divergent paraphrase."""
+    source = Path(__file__).resolve().parents[3] / (
+        "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
+    )
+    text = source.read_text(encoding="utf-8")
+    start = text.find('private const string SystemPrompt = @"')
+    end = text.find('";\\n\\n    private static string HostOperationProfile', start)
+    _require(start >= 0 and end > start,
+             "Could not extract the exact NextAIDesignerControl SystemPrompt from source.")
+    prompt = text[start + len('private const string SystemPrompt = @"'):end]
+    prompt = prompt.replace('""', '"').strip()
+    _require(prompt, "The extracted Designer Control system prompt is empty.")
+    return prompt
+
+
+ACTION_PLAN_SYSTEM_PROMPT = (
+    "You are NextAI, a native CAD/BIM operation planner. Inspect the live host identity, "
+    "current native document state and exact available tool catalogue. Return one valid "
+    "host-neutral native action plan schema 2.0.0. Select only tools in the discovered "
+    "catalogue and preserve their exact argument schemas. Never emit code, macros, shell "
+    "commands, invented tools or unsupported engineering values. Ask for missing critical "
+    "information instead of guessing. Mutating operations require explicit user approval. "
+    "The native host connector executes the approved action plan and returns measured results."
+)
+
+
 def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
-    task = record["task"]
-    runtime = record["runtime"]
-    states = record["native_states"]
-    context = {
-        "host_scope": record["host_scope"],
-        "host_runtime": {
-            host: {
-                "application_version": runtime["hosts"][host]["application_version"],
-                "tool_schema_version": runtime["hosts"][host]["tool_schema_version"],
-            }
-            for host in record["host_scope"]
-        },
-        "request": task["prompt"],
-        "task_type": task["task_type"],
-        "task_domain": task["domain"],
-        "scenario_family": task["scenario_family"],
-        "confirmed_specification": task["confirmed_specification"],
-        "acceptance_requirements": task["acceptance_requirements"],
-        "active_native_workspace_before": {
-            host: states["before"]["state_summary"].get(host, states["before"]["state_summary"])
-            for host in record["host_scope"]
-        },
-        # The model receives only the pre-operation state and current tool catalogue.
-        "available_native_tools": runtime["available_tools"],
-    }
-    steps = [
-        {
-            "sequence": action["sequence"],
-            "host": action["host"],
-            "tool_id": action["tool_id"],
-            "tool_schema_version": action["tool_schema_version"],
-            "arguments": action["arguments"],
+    model_io = record["model_io"]
+    contract = model_io["contract"]
+    model_input = model_io["input"]
+    model_target = model_io["target"]
+    if contract == "nextai_designer_control.v1":
+        system_prompt = _designer_system_prompt()
+        # This is the exact user payload shape assembled by AskLocalModelAsync.
+        context = {
+            "host_context": model_input["host_context"],
+            "confirmed_brief": model_input["confirmed_brief"],
+            "user_message": model_input["user_message"],
         }
-        for action in record["actions"]
-    ]
-    target = {
-        "message": "I have a confirmed brief and will prepare the ordered native operations.",
-        "host_scope": record["host_scope"],
-        "steps": steps,
-        "open_questions": [],
-        "validation_targets": [
-            check["check_id"] for check in record["validation"]["checks"]
-        ],
-    }
+    else:
+        system_prompt = ACTION_PLAN_SYSTEM_PROMPT
+        context = model_input
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False, sort_keys=True)},
-        {"role": "assistant", "content": json.dumps(target, ensure_ascii=False, sort_keys=True)},
+        {"role": "assistant", "content": json.dumps(model_target, ensure_ascii=False, sort_keys=True)},
     ]
     # Full results and after-state are retained only in an evidence sidecar.
     # They are deliberately excluded from the model's input and target.
@@ -477,6 +547,10 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
         }),
         "training_is_operator_only": True,
         "optimizer_steps_are_not_record_counts": True,
+        "runtime_contracts": [
+            "nextai_designer_control.v1: exact four-property message/brief_updates/floor_plan/building_spec output",
+            "nextai_action_plan.v2: single-host action plan grounded in live-discovered tools; MEP broker integration must pass native acceptance",
+        ],
         "model_initialization": "NextAI phase-one 6000-step adapter; phase-two optimizer/scheduler start fresh",
         "phase_two_optimizer_steps_target": 8000,
     }
