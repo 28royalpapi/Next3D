@@ -148,7 +148,7 @@ jobs:
           shutil.copy2(config_path, dataset_root / "training_config.json")
 
           metadata = {
-              "title": "NextAI Qwen3.5 Verified Step-12000 Resume Checkpoint",
+              "title": "NextAI 12k Resume Checkpoint",
               "id": "habeeblateef/" + dataset_slug,
               "licenses": [{"name": "other"}],
               "keywords": ["nextai", "qwen3.5", "resume-checkpoint", "engineering-cad-bim"],
