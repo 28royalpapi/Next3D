@@ -118,11 +118,28 @@ class HostSessionRegistry:
         ids = [item.id for item in capabilities]
         if len(ids) != len(set(ids)):
             raise HostContractError("Duplicate capability identifiers are not allowed.")
+        # UI inventories are observations, never executable capabilities.
+        native_ui_catalog = hello.get("native_ui_catalog")
+        if native_ui_catalog is not None:
+            if not isinstance(native_ui_catalog, Mapping):
+                raise HostContractError("native_ui_catalog must be an object when supplied.")
+            if str(native_ui_catalog.get("host_id", "")) != identity.host_id:
+                raise HostContractError("native_ui_catalog host_id must match the active host.")
+            discovery = native_ui_catalog.get("discovery_source")
+            if not isinstance(discovery, Mapping) or discovery.get("read_only") is not True:
+                raise HostContractError("native_ui_catalog must declare read-only discovery.")
+            if discovery.get("actions_invoked") is not False:
+                raise HostContractError("UI discovery must not invoke toolbar or menu actions.")
+        native_command_catalog = hello.get("native_command_catalog")
+        if native_command_catalog is not None and not isinstance(native_command_catalog, (dict, list)):
+            raise HostContractError("native_command_catalog must be an object or list.")
         session_id = uuid.uuid4().hex
         session = {
             "session_id": session_id,
             "host": identity.to_dict(),
             "capabilities": [item.__dict__ for item in capabilities],
+            "native_ui_catalog": dict(native_ui_catalog) if isinstance(native_ui_catalog, Mapping) else None,
+            "native_command_catalog": native_command_catalog,
             "connected_at": time.time(),
             "last_seen": time.time(),
         }
@@ -153,6 +170,8 @@ class HostSessionRegistry:
             "session_id": session["session_id"],
             "host": dict(session["host"]),
             "capabilities": [dict(item) for item in session["capabilities"]],
+            "native_ui_catalog": session.get("native_ui_catalog"),
+            "native_command_catalog": session.get("native_command_catalog"),
             "connected_at": session["connected_at"],
             "last_seen": session["last_seen"],
         }
