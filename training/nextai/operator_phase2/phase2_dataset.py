@@ -417,9 +417,6 @@ def validate_record(
     if family_visuals:
         _require(family_visuals.issubset(visual_disciplines),
                  f"{record_id}: {family} requires matching {sorted(family_visuals)} drawing imagery")
-    if domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
-        _require(model_io_contract_placeholder := True,
-                 f"{record_id}: invalid drawing-domain contract")
 
     model_io = record.get("model_io") or {}
     model_contract = model_io.get("contract")
