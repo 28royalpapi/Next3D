@@ -57,6 +57,18 @@ jobs:
           set -e
           cat kaggle-live-audit/output-fetch.txt
           echo "OUTPUT_FETCH_EXIT=$OUTPUT_RC" | tee -a kaggle-live-audit/receipt.txt
+
+          echo "===== KAGGLE KERNEL OUTPUT VERSION OPTIONS =====" | tee kaggle-live-audit/version-options.txt
+          kaggle kernels output --help 2>&1 | tee -a kaggle-live-audit/version-options.txt
+          SOURCE_KERNEL="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          mkdir -p kaggle-live-audit/source-kernel-version-4
+          set +e
+          kaggle kernels output "$SOURCE_KERNEL" -p kaggle-live-audit/source-kernel-version-4 -v 4 > kaggle-live-audit/source-v4-fetch.txt 2>&1
+          SOURCE_V4_RC=$?
+          set -e
+          cat kaggle-live-audit/source-v4-fetch.txt
+          echo "SOURCE_V4_FETCH_EXIT=$SOURCE_V4_RC" | tee -a kaggle-live-audit/receipt.txt
+          find kaggle-live-audit/source-kernel-version-4 -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/source-v4-files.txt
           find kaggle-live-audit/output -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/output-files.txt
 
           set +e
