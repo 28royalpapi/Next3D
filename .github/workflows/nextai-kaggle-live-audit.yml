@@ -39,6 +39,32 @@ jobs:
           kaggle kernels status "$REF/5" 2>&1 | tee kaggle-live-audit/status-version5.txt
           kaggle kernels logs "$REF/5" 2>&1 | tee kaggle-live-audit/kernel-logs-version5.txt
           kaggle kernels push --help 2>&1 | tee kaggle-live-audit/kaggle-push-help.txt
+
+          echo "===== ORIGINAL STEP-6000 TRAINING CONFIG AND CURRICULUM =====" | tee kaggle-live-audit/step6000-config.txt
+          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          mkdir -p kaggle-live-audit/step6000-config-download
+          kaggle datasets download "$RESUME_DATASET" -p kaggle-live-audit/step6000-config-download --force >/dev/null
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          zips=list(Path("kaggle-live-audit/step6000-config-download").glob("*.zip"))
+          if len(zips)!=1: raise SystemExit(f"EXPECTED_ONE_RESUME_ZIP: {zips}")
+          with zipfile.ZipFile(zips[0]) as z:
+              configs=[n for n in z.namelist() if n.endswith("training_config.json")]
+              if len(configs)!=1: raise SystemExit(f"EXPECTED_ONE_CONFIG: {configs}")
+              c=json.loads(z.read(configs[0]))
+          def show(label, value):
+              print(label+"="+json.dumps(value,ensure_ascii=False,sort_keys=True,default=str))
+          print("CONFIG_KEYS="+json.dumps(sorted(c.keys())))
+          for k,v in c.items():
+              lk=k.lower()
+              if any(t in lk for t in ("curriculum","record","split","application","host","native","operator","dataset","sample","weight","stage","quota","max_steps","base_model")):
+                  show("CONFIG_"+k.upper(),v)
+          integrity=c.get("data_integrity") or {}
+          show("DATA_INTEGRITY_KEYS",sorted(integrity.keys()) if isinstance(integrity,dict) else str(type(integrity)))
+          PY
+          echo "===== ATTACHED TRAINING CORPUS FILE INVENTORY =====" | tee kaggle-live-audit/corpus-dataset-files.txt
+          kaggle datasets files habeeblateef/nextai-audited-training-corpus --csv 2>&1 | tee -a kaggle-live-audit/corpus-dataset-files.txt
           kaggle quota 2>&1 | tee kaggle-live-audit/quota.txt
           python - <<'PY'
           from pathlib import Path
