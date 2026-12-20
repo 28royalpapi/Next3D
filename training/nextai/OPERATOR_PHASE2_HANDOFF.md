@@ -75,6 +75,51 @@ Relevant code: `adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs`, `adapters/
 
 The current shared multi-storey handoff function explicitly limits the standalone multi-storey queue path to FreeCAD. AutoCAD and Revit have separate in-process multi-storey code; their end-to-end model-driven routes still require acceptance. MEP multi-storey handoff is currently FreeCAD-only.
 
+## Visual learning: drawing image → interpretation → native plan
+
+Visual understanding is a core part of Phase 2, not an optional image attachment. A useful record must pair the drawing image itself with its meaning and with the native result that was produced from it.
+
+For an architectural example, the model input includes:
+- one or more original, readable plan sheets (not a web link alone);
+- the drawing title, scale, sheet ID, host/version and level ID;
+- the user's request and confirmed brief (plot dimensions, bedroom count, bathroom count, en-suite requirements, building type, storey count, stair preference, and any constraints);
+- the current native workspace state and available host capabilities.
+
+The supervision target must reflect the actual Designer Control response contract: a structured `floor_plan` for one level or a `building_spec` with a separate `floor_plan` for each level. The detailed native execution trace remains linked as evidence: actual tool calls, native object IDs/results, measured dimensions, saved project, close/reopen and independent checks. The raster image is never treated as the deliverable.
+
+### What the image-reading examples must teach
+
+The model must learn to read the actual content and drafting conventions in the drawing:
+- room labels and abbreviations, including bedroom, master bedroom, en-suite, shared bathroom, WC, kitchen, living, dining, store, laundry, balcony, lobby and service spaces;
+- dimensions and units, overall plot/building dimensions, internal room dimensions, wall thicknesses, opening sizes, level datums, scale and grid references;
+- walls versus partitions, door leaves and swing arcs, window symbols, ventilators, stairs, UP/DN arrows, landings, shafts, voids, section/elevation callouts, north arrows, hatches, line weights and legends;
+- relationships: which bathroom belongs to which bedroom, which spaces are shared, room adjacency and circulation, and how the stair connects the level plans.
+
+The user's brief must decide ambiguous items. For example, an image may show two bedrooms and two bathrooms, but the assistant must determine from the brief or ask whether both bathrooms are en-suite or one is shared. It must not assume a bathroom serves a bedroom merely because it is nearby.
+
+### Separate floors are separate visual targets
+
+For a multi-storey example, the dataset must contain distinct source images for each available level, with explicit `level_id` values such as `ground` and `first`. A two-floor training target must preserve different room arrangements, floor-plate extents, openings, and stair transitions where the design calls for them. Identical ground/first images or identical floor plans cannot be counted as evidence of multi-storey understanding.
+
+Generalisation tests must vary plot dimensions, footprints, room counts and room relationships. The model must not simply memorise one two-bedroom plan. The same reasoning is expected to scale to 3-, 4-, 5- and 10-bedroom homes, duplexes, apartment blocks, mansions and other building types. Stair training must include dog-leg, half-turn/U-shaped and spiral configurations, with feasibility and geometry checked by the native host workflow rather than by a label alone.
+
+### MEP drawings are separate visual disciplines
+
+The image corpus and task labels must distinguish:
+- **Electrical:** lighting points, switches, socket outlets, circuits, distribution boards, cable routes, circuit IDs, power layouts, lighting layouts, symbols and legends.
+- **Mechanical:** HVAC plant/equipment, supply and return air, ducts, branches, diffusers, grilles, exhaust, equipment schedules and mechanical routes.
+- **Plumbing:** cold/hot water supply, fixtures, sanitary drainage, soil/waste/vent, rainwater, pipe sizes, gradients, inspection access and vertical risers.
+
+Each MEP training example identifies exactly one service discipline and includes its corresponding plan image plus its architectural/coordination background. A multi-storey MEP example must link the relevant floor sheets and show vertical riser continuity, route connectivity, service zones and the actual native host objects. One generic MEP label must never stand in for all three disciplines.
+
+### Image provenance and train-time behaviour
+
+The processor requires each image to be a local, hash-verified raster file with a unique sheet ID, explicit title/scale/level, source license, terms review and permission evidence. User-owned images require explicit consent. Public images are not automatically training-licensed merely because they are online; only images whose terms permit the intended training use may enter the dataset. A URL or image search result is not an image asset and does not count as a training record.
+
+The SFT builder inserts real image placeholders into the model's user message and places the corresponding image paths in the `images` field, which the vision collator resolves to pixels. The visual sheet manifest gives the model the sheet/level/discipline metadata. The CPU tests must verify that the actual raster bytes are present, distinct, readable and correctly ordered.
+
+**Important status:** the visual-input validator and multimodal SFT wiring have been added, but there are no approved/licensed 8,000-record source images or native trace records yet. The current CPU preflight is still being brought to a passing state; do not claim visual training data is collected or complete.
+
 ## Phase 2 dataset processor — what exists and what does not
 
 New implementation:
