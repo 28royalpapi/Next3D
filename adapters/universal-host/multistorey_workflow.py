@@ -238,7 +238,6 @@ def create_upper_floor_seed(
 
     candidate = {
         "schema_version": base["schema_version"],
-        "floor_plate": floor_plate,
         "units": "mm",
         "building_name": base.get("building_name", "NextAI Building"),
         "building_type": base.get("building_type", "residential"),
@@ -268,6 +267,13 @@ def create_upper_floor_seed(
         "approval_required": True,
         "dimension_status": "proposed_until_upper_floor_approval",
     }
+    # The single-storey validator treats plot + floor_plate as a paired
+    # site-fit contract. A multi-storey floor_plate can also be local storey
+    # metadata when no measured plot was supplied, so only pass the pair when
+    # the ground-floor brief actually contains a validated plot.
+    if base.get("plot") is not None:
+        candidate["plot"] = deepcopy(base["plot"])
+        candidate["floor_plate"] = floor_plate
     try:
         validated = validate_floor_plan(candidate)
     except FloorPlanError as exc:
