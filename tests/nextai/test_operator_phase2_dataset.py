@@ -33,6 +33,10 @@ def write_test_png(path: Path, seed: int) -> str:
                 or (y == 256 and 32 < x < 480)
                 or (x == 160 + (seed % 5) * 8 and 80 < y < 420)
                 or (y == 160 + (seed % 7) * 6 and 80 < x < 420)
+                or (
+                    400 <= y < 410 and 40 <= x < 168
+                    and ((seed >> ((x - 40) // 8)) & 1) == 1
+                )
             )
             text_stroke = (
                 50 <= y <= 62 and (x + seed * 3) % 19 < 12
@@ -70,7 +74,8 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
 
     def add_visual(sheet_id, kind, discipline, level_id=None):
         visual_path = root / "visuals" / f"{sheet_id}.png"
-        image_hash = write_test_png(visual_path, seed=len(visual_inputs) + len(sheet_id))
+        stable_seed = int.from_bytes(hashlib.sha256(sheet_id.encode("utf-8")).digest()[:2], "big")
+        image_hash = write_test_png(visual_path, seed=stable_seed)
         visual_inputs.append({
             "sheet_id": sheet_id,
             "kind": kind,
@@ -393,14 +398,19 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             record = make_record(root)
             record["_evidence_root"] = str(root)
             example = phase2._to_sft(record)
-            user_context = json.loads(example["messages"][1]["content"])
+            user_content = example["messages"][1]["content"]
+            self.assertIsInstance(user_content, list)
+            self.assertEqual(user_content[0]["type"], "image")
+            user_context = json.loads(user_content[-1]["text"])
             assistant_target = json.loads(example["messages"][2]["content"])
             self.assertEqual(user_context["host_context"]["host_id"], "autocad")
             self.assertIn("confirmed_brief", user_context)
+            self.assertEqual(len(user_context["visual_sheet_manifest"]), 1)
+            self.assertEqual(example["images"], ["visuals/ground-plan.png"])
             self.assertEqual(set(assistant_target), {"message", "brief_updates", "floor_plan", "building_spec"})
             self.assertEqual(assistant_target["floor_plan"]["rooms"][0]["name"], "Bedroom 1")
             self.assertIsNone(assistant_target["building_spec"])
-            self.assertNotIn("native_result", user_context)
+            self.assertNotIn("native_result", json.dumps(user_context))
             self.assertNotIn("native_result", assistant_target)
 
     def test_training_allocation_rejects_a_shortfall(self):
