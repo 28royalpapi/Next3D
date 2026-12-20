@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+"""Fail-closed builder for NextAI's four-host native-operator Phase 2 dataset.
+
+Only independently captured native-application traces are eligible. This module
+never fabricates execution traces, fills missing tool calls, or counts images,
+drawings, knowledge lessons, schemas, or authored plans as native operations.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+BUCKET_TARGETS = {
+    "autocad": 3200,
+    "revit": 3200,
+    "freecad": 600,
+    "bimcraft": 600,
+    # The 400-record remainder is explicitly reserved for multi-host MEP
+    # coordination and cross-application recovery, not silently discarded.
+    "cross_host_mep": 400,
+}
+TOTAL_TRAIN_TARGET = sum(BUCKET_TARGETS.values())
+SPLITS = ("train", "validation", "test")
+REQUIRED_TEST_FAMILIES = (
+    "two_bedroom_variable_plot",
+    "distinct_ground_first_floor",
+    "stairs_doors_windows",
+    "native_save_close_reopen",
+)
+REQUIRED_TRAIN_FAMILIES = (
+    "workspace_inspection",
+    "tool_discovery",
+    "design_intake",
+    "floor_plan_create",
+    "floor_plan_modify",
+    "distinct_ground_first_floor",
+    "stairs_doors_windows",
+    "native_save_close_reopen",
+    "error_recovery",
+)
+
+
+class DatasetError(ValueError):
+    """Raised when the phase-two native evidence or its allocation is invalid."""
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise DatasetError(message)
+
+
+def _sha(value: Any, label: str) -> str:
+    value = str(value or "").lower()
+    _require(len(value) == 64 and all(ch in "0123456789abcdef" for ch in value),
+             f"{label} must be a lowercase SHA-256 digest")
+    return value
+
+
+def _artifact(root: Path, item: dict[str, Any], label: str) -> Path:
+    _require(isinstance(item, dict), f"{label} artifact descriptor is missing")
+    relative = str(item.get("path") or "")
+    _require(relative and not Path(relative).is_absolute(), f"{label} path must be relative")
+    target = (root / relative).resolve()
+    try:
+        target.relative_to(root.resolve())
+    except ValueError as exc:
+        raise DatasetError(f"{label} path escapes the evidence root") from exc
+    _require(target.is_file(), f"{label} evidence file is missing: {relative}")
+    expected = _sha(item.get("sha256"), f"{label}.sha256")
+    actual = sha256_file(target)
+    _require(actual == expected, f"{label} SHA-256 does not match the actual file: {relative}")
+    return target
+
+
+def validate_record(
+    record: dict[str, Any],
+    evidence_root: Path,
+    *,
+    allow_test_fixture: bool = False,
+) -> dict[str, Any]:
+    """Validate one real host trace and verify the hashes of its saved evidence."""
+    _require(isinstance(record, dict), "record must be a JSON object")
+    _require(record.get("schema_version") == "nextai.native-operator-trace.v1",
+             "unsupported native-operator trace schema")
+    record_id = str(record.get("record_id") or "")
+    _require(record_id, "record_id is required")
+    split = record.get("split")
+    _require(split in SPLITS, f"{record_id}: split must be train, validation or test")
+
+    bucket = record.get("allocation_bucket")
+    _require(bucket in BUCKET_TARGETS, f"{record_id}: unknown allocation_bucket {bucket!r}")
+    host_scope = record.get("host_scope")
+    _require(isinstance(host_scope, list) and host_scope, f"{record_id}: host_scope is required")
+    _require(len(host_scope) == len(set(host_scope)), f"{record_id}: host_scope contains duplicates")
+    _require(set(host_scope).issubset(HOSTS), f"{record_id}: host_scope has an unsupported host")
+    if bucket == "cross_host_mep":
+        _require(len(host_scope) >= 2, f"{record_id}: cross-host MEP trace must cover at least two hosts")
+    else:
+        _require(host_scope == [bucket], f"{record_id}: host-specific bucket must use exactly its named host")
+
+    lineage = str(record.get("project_lineage_id") or "")
+    _require(lineage, f"{record_id}: project_lineage_id is required")
+    task = record.get("task") or {}
+    _require(str(task.get("prompt") or "").strip(), f"{record_id}: task prompt is missing")
+    _require(task.get("task_type") in {
+        "inspect", "discover", "intake", "create", "modify", "coordinate",
+        "save_reopen", "recover", "revise",
+    }, f"{record_id}: task_type is not an operator task")
+    family = str(task.get("scenario_family") or "")
+    _require(family, f"{record_id}: scenario_family is required")
+    domain = str(task.get("domain") or "")
+    _require(domain in {"architecture", "mep", "mep_coordination", "architecture_mep", "workflow"},
+             f"{record_id}: unsupported task domain")
+    specification = task.get("confirmed_specification")
+    _require(isinstance(specification, dict), f"{record_id}: confirmed specification must be an object")
+    _require(isinstance(task.get("acceptance_requirements"), list) and task["acceptance_requirements"],
+             f"{record_id}: explicit acceptance_requirements are required")
+    if bucket == "cross_host_mep":
+        _require(domain in {"mep", "mep_coordination", "architecture_mep"},
+                 f"{record_id}: cross_host_mep bucket must contain MEP coordination work")
+
+    runtime = record.get("runtime") or {}
+    host_runtime = runtime.get("hosts") or {}
+    _require(set(host_scope).issubset(host_runtime), f"{record_id}: runtime details missing for a host")
+    for host in host_scope:
+        details = host_runtime[host]
+        _require(str(details.get("application_version") or "").strip(),
+                 f"{record_id}: {host} application_version is missing")
+        _require(str(details.get("tool_schema_version") or "").strip(),
+                 f"{record_id}: {host} tool_schema_version is missing")
+        _require(str(details.get("session_id") or "").strip(),
+                 f"{record_id}: {host} native session_id is missing")
+        pid = details.get("process_id")
+        _require(isinstance(pid, int) and pid > 0,
+                 f"{record_id}: {host} native application process_id is missing")
+
+    tools = runtime.get("available_tools")
+    _require(isinstance(tools, list) and tools, f"{record_id}: runtime tool catalogue is missing")
+    tool_index: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for tool in tools:
+        key = (
+            str(tool.get("host") or ""),
+            str(tool.get("tool_id") or ""),
+            str(tool.get("schema_version") or ""),
+        )
+        _require(key[0] in host_scope and key[1] and key[2],
+                 f"{record_id}: a discovered tool has invalid host/id/schema version")
+        _require(isinstance(tool.get("schema"), dict) and tool["schema"],
+                 f"{record_id}: tool {key[1]} is missing its argument schema")
+        _require(key not in tool_index, f"{record_id}: duplicate discovered tool {key}")
+        tool_index[key] = tool
+
+    states = record.get("native_states") or {}
+    before = states.get("before") or {}
+    after = states.get("after") or {}
+    before_hash = _sha(before.get("sha256"), f"{record_id}.native_states.before.sha256")
+    after_hash = _sha(after.get("sha256"), f"{record_id}.native_states.after.sha256")
+    _require(isinstance(before.get("state_summary"), dict),
+             f"{record_id}: pre-operation native workspace summary is missing")
+    _require(isinstance(after.get("state_summary"), dict),
+             f"{record_id}: post-operation native workspace summary is missing")
+
+    actions = record.get("actions")
+    _require(isinstance(actions, list) and actions, f"{record_id}: executed native actions are missing")
+    prior_hash = before_hash
+    used_hosts = set()
+    for index, action in enumerate(actions):
+        _require(action.get("sequence") == index,
+                 f"{record_id}: action sequence must be contiguous from zero")
+        host = str(action.get("host") or "")
+        tool_id = str(action.get("tool_id") or "")
+        schema_version = str(action.get("tool_schema_version") or "")
+        _require(host in host_scope, f"{record_id}: action references a host outside host_scope")
+        used_hosts.add(host)
+        _require((host, tool_id, schema_version) in tool_index,
+                 f"{record_id}: action references a tool/schema not discovered at runtime")
+        _require(isinstance(action.get("arguments"), dict),
+                 f"{record_id}: action arguments must be a typed object")
+        _require(action.get("status") == "succeeded",
+                 f"{record_id}: only successful native action traces count toward positive operator data")
+        _require(isinstance(action.get("native_result"), dict) and action["native_result"],
+                 f"{record_id}: actual native action result is missing")
+        _require(str(action.get("transaction_id") or "").strip(),
+                 f"{record_id}: action transaction_id is missing")
+        action_before = _sha(action.get("before_state_sha256"), f"{record_id}.action[{index}].before_state_sha256")
+        action_after = _sha(action.get("after_state_sha256"), f"{record_id}.action[{index}].after_state_sha256")
+        _require(action_before == prior_hash,
+                 f"{record_id}: native action state chain is discontinuous at action {index}")
+        prior_hash = action_after
+    _require(prior_hash == after_hash,
+             f"{record_id}: final native action state does not match the recorded after-state")
+    if bucket == "cross_host_mep":
+        _require(len(used_hosts) >= 2,
+                 f"{record_id}: cross-host MEP example has no executed operations in two different hosts")
+
+    round_trip = record.get("round_trip") or {}
+    _require(round_trip.get("close_confirmed") is True,
+             f"{record_id}: application close was not verified")
+    _require(round_trip.get("reopen_confirmed") is True,
+             f"{record_id}: native project reopen was not verified")
+    _require(_sha(round_trip.get("reopened_state_sha256"), f"{record_id}.round_trip.reopened_state_sha256") == after_hash,
+             f"{record_id}: reopened native state does not match the saved after-state")
+    saved_file = round_trip.get("saved_file") or {}
+    _artifact(evidence_root, saved_file, f"{record_id}.saved_native_project")
+
+    validation = record.get("validation") or {}
+    _require(validation.get("status") == "PASS",
+             f"{record_id}: independent/native validation status is not PASS")
+    checks = validation.get("checks")
+    _require(isinstance(checks, list) and checks,
+             f"{record_id}: validation checks are missing")
+    check_ids = set()
+    for check in checks:
+        _require(check.get("status") == "PASS",
+                 f"{record_id}: validation check {check.get('check_id')!r} did not pass")
+        check_id = str(check.get("check_id") or "")
+        _require(check_id, f"{record_id}: validation check_id is missing")
+        check_ids.add(check_id)
+    _require("native_recompute" in check_ids,
+             f"{record_id}: native recompute acceptance evidence is missing")
+    _require("save_close_reopen" in check_ids,
+             f"{record_id}: save-close-reopen acceptance evidence is missing")
+
+    provenance = record.get("provenance") or {}
+    _require(provenance.get("capture_mode") == "live_native_application",
+             f"{record_id}: trace was not captured from a live native application")
+    _require(provenance.get("application_process_observed") is True,
+             f"{record_id}: native host process observation is missing")
+    source = provenance.get("source") or {}
+    _require(source.get("terms_reviewed") is True,
+             f"{record_id}: source terms have not been reviewed")
+    _require(source.get("permission_status") in {"granted", "not_required"},
+             f"{record_id}: source permission is not cleared")
+    _require(str(source.get("license") or "").strip(),
+             f"{record_id}: source licence is missing")
+    privacy = provenance.get("privacy") or {}
+    _require(privacy.get("contains_personal_data") is False or
+             privacy.get("redaction_status") == "complete",
+             f"{record_id}: personal data is not appropriately redacted")
+    if source.get("source_type") == "user_owned":
+        _require(privacy.get("user_consent") is True,
+                 f"{record_id}: user-owned project requires explicit training consent")
+    if not allow_test_fixture:
+        _require(source.get("source_type") == "native_application_session",
+                 f"{record_id}: synthetic/authored examples cannot count as native operator training")
+    capture_receipt = provenance.get("capture_receipt") or {}
+    _artifact(evidence_root, capture_receipt, f"{record_id}.capture_receipt")
+
+    return {
+        "record_id": record_id,
+        "split": split,
+        "allocation_bucket": bucket,
+        "project_lineage_id": lineage,
+        "scenario_family": family,
+        "host_scope": list(host_scope),
+        "action_count": len(actions),
+        "tool_ids": sorted({str(item.get("tool_id")) for item in actions}),
+    }
+
+
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    _require(path.is_file(), f"Required trace split file is missing: {path}")
+    rows = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise DatasetError(f"{path.name}:{line_number}: invalid JSON: {exc}") from exc
+        _require(isinstance(item, dict), f"{path.name}:{line_number}: record must be an object")
+        rows.append(item)
+    return rows
+
+
+def _validate_split_lineage(reports: dict[str, list[dict[str, Any]]]) -> None:
+    seen: dict[str, str] = {}
+    for split, items in reports.items():
+        for item in items:
+            lineage = item["project_lineage_id"]
+            prior = seen.get(lineage)
+            _require(prior is None or prior == split,
+                     f"project lineage {lineage!r} leaks between {prior} and {split}")
+            seen[lineage] = split
+
+
+def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    train = reports["train"]
+    val = reports["validation"]
+    test = reports["test"]
+    bucket_counts = Counter(item["allocation_bucket"] for item in train)
+    for bucket, target in BUCKET_TARGETS.items():
+        _require(bucket_counts[bucket] == target,
+                 f"training allocation {bucket}: expected exactly {target}, found {bucket_counts[bucket]}")
+    _require(len(train) == TOTAL_TRAIN_TARGET,
+             f"training set must contain exactly {TOTAL_TRAIN_TARGET} unique native traces; found {len(train)}")
+
+    for split, items in (("validation", val), ("test", test)):
+        buckets = {item["allocation_bucket"] for item in items}
+        missing = set(BUCKET_TARGETS) - buckets
+        _require(not missing, f"{split} set has no native evidence for allocation bucket(s): {sorted(missing)}")
+    for host in HOSTS:
+        train_families = {item["scenario_family"] for item in train
+                          if item["allocation_bucket"] == host}
+        missing_train = set(REQUIRED_TRAIN_FAMILIES) - train_families
+        _require(not missing_train,
+                 f"{host} training data lacks operator task families: {sorted(missing_train)}")
+        test_families = {item["scenario_family"] for item in test if host in item["host_scope"]}
+        missing_test = set(REQUIRED_TEST_FAMILIES) - test_families
+        _require(not missing_test,
+                 f"{host} held-out tests lack required acceptance scenario families: {sorted(missing_test)}")
+    mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
+    _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
+             "held-out set must include a real cross-host MEP coordination test")
+
+    return {
+        "train": dict(sorted(bucket_counts.items())),
+        "validation": dict(sorted(Counter(item["allocation_bucket"] for item in val).items())),
+        "test": dict(sorted(Counter(item["allocation_bucket"] for item in test).items())),
+    }
+
+
+SYSTEM_PROMPT = (
+    "You are NextAI, a native CAD/BIM application operator. Inspect the supplied active-host "
+    "state and the exact discovered tool schemas. Convert the user's confirmed specification "
+    "into ordered, typed native tool calls. Use only tools present in the supplied catalogue. "
+    "Preserve units and confirmed dimensions. Never invent missing constraints or claim that "
+    "an operation was executed. If a critical input is missing, ask a concise question and "
+    "return an empty steps array. The host adapter executes your steps and returns native results."
+)
+
+
+def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
+    task = record["task"]
+    runtime = record["runtime"]
+    states = record["native_states"]
+    context = {
+        "host_scope": record["host_scope"],
+        "host_runtime": {
+            host: {
+                "application_version": runtime["hosts"][host]["application_version"],
+                "tool_schema_version": runtime["hosts"][host]["tool_schema_version"],
+            }
+            for host in record["host_scope"]
+        },
+        "request": task["prompt"],
+        "task_type": task["task_type"],
+        "task_domain": task["domain"],
+        "scenario_family": task["scenario_family"],
+        "confirmed_specification": task["confirmed_specification"],
+        "acceptance_requirements": task["acceptance_requirements"],
+        "active_native_workspace_before": {
+            host: states["before"]["state_summary"].get(host, states["before"]["state_summary"])
+            for host in record["host_scope"]
+        },
+        # The model receives only the pre-operation state and current tool catalogue.
+        "available_native_tools": runtime["available_tools"],
+    }
+    steps = [
+        {
+            "sequence": action["sequence"],
+            "host": action["host"],
+            "tool_id": action["tool_id"],
+            "tool_schema_version": action["tool_schema_version"],
+            "arguments": action["arguments"],
+        }
+        for action in record["actions"]
+    ]
+    target = {
+        "message": "I have a confirmed brief and will prepare the ordered native operations.",
+        "host_scope": record["host_scope"],
+        "steps": steps,
+        "open_questions": [],
+        "validation_targets": [
+            check["check_id"] for check in record["validation"]["checks"]
+        ],
+    }
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False, sort_keys=True)},
+        {"role": "assistant", "content": json.dumps(target, ensure_ascii=False, sort_keys=True)},
+    ]
+    # Full results and after-state are retained only in an evidence sidecar.
+    # They are deliberately excluded from the model's input and target.
+    evidence = {
+        "record_id": record["record_id"],
+        "allocation_bucket": record["allocation_bucket"],
+        "native_actions": record["actions"],
+        "native_states": record["native_states"],
+        "round_trip": record["round_trip"],
+        "validation": record["validation"],
+        "capture_receipt": record["provenance"]["capture_receipt"],
+    }
+    return {
+        "messages": messages,
+        "record_id": record["record_id"],
+        "application": record["allocation_bucket"],
+        "host_scope": record["host_scope"],
+        "split": record["split"],
+        "scenario_family": task["scenario_family"],
+        "phase": "operator_phase2",
+        "evidence_record_id": record["record_id"],
+        "_evidence_sidecar": evidence,
+    }
+
+
+def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = False) -> dict[str, Any]:
+    input_dir = input_dir.resolve()
+    reports: dict[str, list[dict[str, Any]]] = {}
+    rows_by_split: dict[str, list[dict[str, Any]]] = {}
+    seen_ids: set[str] = set()
+    for split in SPLITS:
+        rows = _read_jsonl(input_dir / f"{split}.jsonl")
+        split_reports = []
+        for row in rows:
+            _require(row.get("split") == split,
+                     f"{row.get('record_id', '<missing>')}: row is in the wrong split file")
+            summary = validate_record(row, input_dir)
+            _require(summary["record_id"] not in seen_ids,
+                     f"duplicate record_id across splits: {summary['record_id']}")
+            seen_ids.add(summary["record_id"])
+            split_reports.append(summary)
+        reports[split] = split_reports
+        rows_by_split[split] = rows
+
+    _validate_split_lineage(reports)
+    coverage = _check_coverage(reports)
+    manifest = {
+        "schema_version": "nextai.operator-phase2-dataset.v1",
+        "status": "PASS",
+        "phase": "operator_phase2",
+        "native_trace_evidence_required": True,
+        "training_record_count": len(reports["train"]),
+        "validation_record_count": len(reports["validation"]),
+        "test_record_count": len(reports["test"]),
+        "training_allocation_target": BUCKET_TARGETS,
+        "training_allocation_actual": coverage["train"],
+        "split_allocation_counts": coverage,
+        "unique_record_ids": len(seen_ids),
+        "unique_project_lineages": len({
+            item["project_lineage_id"]
+            for split_rows in reports.values() for item in split_rows
+        }),
+        "training_is_operator_only": True,
+        "optimizer_steps_are_not_record_counts": True,
+        "model_initialization": "NextAI phase-one 6000-step adapter; phase-two optimizer/scheduler start fresh",
+        "phase_two_optimizer_steps_target": 8000,
+    }
+    if validate_only:
+        return manifest
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for split in SPLITS:
+        output_path = output_dir / f"{split}.jsonl"
+        evidence_path = output_dir / f"{split}.native-evidence.jsonl"
+        with output_path.open("w", encoding="utf-8") as data_handle, evidence_path.open("w", encoding="utf-8") as evidence_handle:
+            for row in rows_by_split[split]:
+                example = _to_sft(row)
+                evidence = example.pop("_evidence_sidecar")
+                data_handle.write(json.dumps(example, ensure_ascii=False) + "\n")
+                evidence_handle.write(json.dumps(evidence, ensure_ascii=False) + "\n")
+        manifest.setdefault("artifacts", {})[split] = {
+            "sft_path": output_path.name,
+            "sft_sha256": sha256_file(output_path),
+            "evidence_path": evidence_path.name,
+            "evidence_sha256": sha256_file(evidence_path),
+            "records": len(reports[split]),
+        }
+    manifest["data_fingerprint"] = hashlib.sha256(
+        "".join(manifest["artifacts"][split]["sft_sha256"] for split in SPLITS).encode("ascii")
+    ).hexdigest()
+    (output_dir / "dataset_manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, required=True,
+                        help="Directory containing train.jsonl, validation.jsonl, test.jsonl and native evidence files.")
+    parser.add_argument("--output-dir", type=Path, required=True,
+                        help="Output directory for prepared SFT splits and evidence sidecars.")
+    parser.add_argument("--validate-only", action="store_true",
+                        help="Validate all source traces and quotas without writing SFT data.")
+    args = parser.parse_args()
+    result = prepare_dataset(args.input_dir, args.output_dir, validate_only=args.validate_only)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
