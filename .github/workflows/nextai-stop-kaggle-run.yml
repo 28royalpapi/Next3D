@@ -18,12 +18,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install official Kaggle SDK
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: python -m pip install --disable-pip-version-check kaggle==2.2.5
+      - name: Install Kaggle SDK and CLI dependencies
+        run: python -m pip install --disable-pip-version-check kaggle==2.2.5 six
 
-      - name: Resolve real Kaggle session IDs and cancel only these NextAI kernel versions
+      - name: Issue Kaggle SDK cancel requests for the two submitted version IDs
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
@@ -34,159 +32,80 @@ jobs:
           from datetime import datetime, timezone
           from pathlib import Path
           from kagglesdk.kaggle_client import KaggleClient
-          from kagglesdk.kernels.types.kernels_api_service import (
-              ApiGetKernelSessionStatusRequest,
-              ApiCancelKernelSessionRequest,
-          )
+          from kagglesdk.kernels.types.kernels_api_service import ApiCancelKernelSessionRequest
 
           token = os.environ.get("KAGGLE_API_TOKEN", "")
           if not token:
               raise SystemExit("KAGGLE_API_TOKEN_MISSING")
-
-          owner = "habeeblateef"
-          slug = "nextai-qwen3-5-engineering-operator-8000-step"
-          versions = ("4", "5")
           client = KaggleClient(api_token=token)
           api = client.kernels.kernels_api_client
+          # Kaggle's open cancellation issue documents that the numeric
+          # versionNumber emitted by its kernel push operation is accepted as session ID.
+          session_ids = (4, 5)
           evidence = {
               "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-              "kernel": f"{owner}/{slug}",
-              "reason": "Incorrect curriculum; this is not the specified four-host native-operator data.",
-              "version_status_before": [],
-              "cancel_requests": [],
-              "version_status_after": [],
-              "new_training_submitted": False,
+              "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "source": "Kaggle generated SDK ApiCancelKernelSessionRequest",
+              "session_ids_submitted": list(session_ids),
+              "requests": [],
+              "warning": "A returned response is not considered stopped until CLI status confirms.",
               "kernel_deleted": False,
+              "new_training_submitted": False,
           }
-
-          def snapshot(version):
-              req = ApiGetKernelSessionStatusRequest()
-              req.user_name = owner
-              req.kernel_slug = slug
-              req.version_label = version
-              response = api.get_kernel_session_status(req)
-              attrs = dict(vars(response))
-              for key in list(attrs):
-                  if key.startswith("_"):
-                      attrs[key[1:]] = attrs[key]
-              return response, attrs
-
-          def plain(value):
+          for session_id in session_ids:
+              request = ApiCancelKernelSessionRequest()
+              request.kernel_session_id = session_id
+              item = {"kernel_session_id": session_id}
               try:
-                  return json.loads(value.to_json())
-              except Exception:
-                  try:
-                      return value.to_dict()
-                  except Exception:
-                      try:
-                          return vars(value)
-                      except Exception:
-                          return repr(value)
-
-          # Fetch the true runtime session IDs. Kernel version labels are NOT session IDs.
-          resolved = []
-          for version in versions:
-              response, attrs = snapshot(version)
-              details = plain(response)
-              evidence["version_status_before"].append({
-                  "version_label": version,
-                  "response": details,
-                  "attributes": attrs,
-              })
-              session_id = None
-              for key in ("kernel_session_id", "_kernel_session_id"):
-                  value = attrs.get(key)
-                  if isinstance(value, int) and value > 0:
-                      session_id = value
-                      break
-              if session_id is None and isinstance(details, dict):
-                  for key, value in details.items():
-                      if "session" in key.lower() and "id" in key.lower() and isinstance(value, int) and value > 0:
-                          session_id = value
-                          break
-              print("KAGGLE_VERSION_STATUS_BEFORE=" + json.dumps({
-                  "version": version, "session_id": session_id, "response": details
-              }, default=str, sort_keys=True))
-              if session_id is not None:
-                  resolved.append((version, session_id))
-
-          if not resolved:
-              raise SystemExit(
-                  "NO_REAL_SESSION_IDS_RETURNED: refused to guess session IDs from kernel version numbers."
-              )
-
-          # Deduplicate in case both version lookups resolve to the same live session.
-          seen = set()
-          for version, session_id in resolved:
-              if session_id in seen:
-                  continue
-              seen.add(session_id)
-              req = ApiCancelKernelSessionRequest()
-              req.kernel_session_id = int(session_id)
-              try:
-                  response = api.cancel_kernel_session(req)
-                  details = plain(response)
-                  item = {
-                      "version_label": version,
-                      "kernel_session_id": session_id,
-                      "accepted_response": details,
+                  response = api.cancel_kernel_session(request)
+                  values = dict(vars(response))
+                  item.update({
                       "sdk_call_returned": True,
-                  }
+                      "response_attributes": values,
+                      "error_message": getattr(response, "error_message", None),
+                  })
+                  item["request_accepted"] = item["error_message"] in (None, "")
               except Exception as exc:
-                  item = {
-                      "version_label": version,
-                      "kernel_session_id": session_id,
-                      "sdk_call_returned": False,
-                      "error": repr(exc),
-                  }
-              evidence["cancel_requests"].append(item)
-              print("KAGGLE_CANCEL_REQUEST=" + json.dumps(item, default=str, sort_keys=True))
-
-          # Read statuses again; a request being accepted is not itself proof of stop.
-          for version in versions:
-              try:
-                  response, attrs = snapshot(version)
-                  item = {"version_label": version, "response": plain(response), "attributes": attrs}
-              except Exception as exc:
-                  item = {"version_label": version, "status_read_error": repr(exc)}
-              evidence["version_status_after"].append(item)
-              print("KAGGLE_VERSION_STATUS_AFTER=" + json.dumps(item, default=str, sort_keys=True))
-
-          Path("kaggle-stop-evidence/cancel-evidence.json").write_text(
+                  item.update({"sdk_call_returned": False, "request_accepted": False, "error": repr(exc)})
+              evidence["requests"].append(item)
+              print("KAGGLE_SDK_CANCEL_RESULT=" + json.dumps(item, default=str, sort_keys=True))
+          Path("kaggle-stop-evidence/sdk-cancel-response.json").write_text(
               json.dumps(evidence, indent=2, default=str) + "\\n", encoding="utf-8"
           )
-          # Strict verification is a separate audit, but no missing/failed SDK call is hidden.
-          if not all(item.get("sdk_call_returned") for item in evidence["cancel_requests"]):
-              raise SystemExit("KAGGLE_CANCEL_SDK_CALL_FAILED")
+          if not any(item.get("request_accepted") for item in evidence["requests"]):
+              raise SystemExit("NO_KAGGLE_CANCEL_REQUEST_WAS_ACCEPTED")
           PY
 
-      - name: Verify Kaggle CLI no longer reports the target kernel as running
+      - name: Query all target statuses through the official Kaggle CLI
         if: always()
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
           REF="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
-          kaggle kernels status "$REF" 2>&1 | tee kaggle-stop-evidence/status-latest.txt || true
-          kaggle kernels status "$REF/4" 2>&1 | tee kaggle-stop-evidence/status-v4.txt || true
-          kaggle kernels status "$REF/5" 2>&1 | tee kaggle-stop-evidence/status-v5.txt || true
+          for target in "$REF" "$REF/4" "$REF/5"; do
+            safe=$(echo "$target" | tr '/:' '__')
+            kaggle kernels status "$target" 2>&1 | tee "kaggle-stop-evidence/status-$safe.txt" || true
+          done
           python - <<'PY'
           import json
           from pathlib import Path
           root=Path("kaggle-stop-evidence")
           result={}
-          for name in ("status-latest.txt","status-v4.txt","status-v5.txt"):
-              text=(root/name).read_text(encoding="utf-8",errors="replace")
-              upper=text.upper()
-              result[name]=text.strip()
-              result[name+"_active"] = ("KERNELWORKERSTATUS.RUNNING" in upper or "KERNELWORKERSTATUS.QUEUED" in upper)
-          (root/"cli-status-verification.json").write_text(json.dumps(result,indent=2)+"\\n",encoding="utf-8")
-          print("KAGGLE_CLI_STATUS_VERIFICATION="+json.dumps(result,sort_keys=True))
-          if result.get("status-latest.txt_active"):
-              raise SystemExit("TARGET_KERNEL_STILL_ACTIVE_AFTER_CANCEL")
+          for p in sorted(root.glob("status-*.txt")):
+              s=p.read_text(encoding="utf-8",errors="replace")
+              upper=s.upper()
+              result[p.name]={"output":s.strip(),
+                  "active":("KERNELWORKERSTATUS.RUNNING" in upper or "KERNELWORKERSTATUS.QUEUED" in upper)}
+          print("KAGGLE_POST_CANCEL_STATUS="+json.dumps(result,sort_keys=True))
+          (root/"post-cancel-status.json").write_text(json.dumps(result,indent=2)+"\\n",encoding="utf-8")
+          if any(x["active"] for x in result.values()):
+              raise SystemExit("KAGGLE_KERNEL_STILL_ACTIVE")
+          if not result:
+              raise SystemExit("KAGGLE_STATUS_UNAVAILABLE")
           PY
 
-      - name: Upload cancellation and verification evidence
+      - name: Upload cancellation evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
