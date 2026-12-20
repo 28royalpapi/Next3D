@@ -23,7 +23,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
       - name: Validate the versioned native operator trace JSON schema
         run: python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
       - name: Compile Phase 2 processor and unit tests
