@@ -71,6 +71,44 @@ jobs:
           find kaggle-live-audit/source-kernel-version-4 -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/source-v4-files.txt
           find kaggle-live-audit/output -type f -printf '%p %s bytes\\n' | sort | head -100 | tee kaggle-live-audit/output-files.txt
 
+          echo "===== VERIFY THE ORIGINAL PRIVATE 6000-STEP RESUME CHECKPOINT =====" | tee kaggle-live-audit/step6000-dataset-status.txt
+          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          kaggle datasets status "$RESUME_DATASET" 2>&1 | tee -a kaggle-live-audit/step6000-dataset-status.txt
+          mkdir -p kaggle-live-audit/step6000-dataset-download
+          kaggle datasets download "$RESUME_DATASET" -p kaggle-live-audit/step6000-dataset-download --force 2>&1 | tee kaggle-live-audit/step6000-dataset-download.txt
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          root=Path("kaggle-live-audit/step6000-dataset-download")
+          archives=list(root.glob("*.zip"))
+          if len(archives)!=1:
+              raise SystemExit(f"EXPECTED_ONE_STEP6000_DATASET_ARCHIVE: {archives}")
+          with zipfile.ZipFile(archives[0]) as z:
+              names=z.namelist()
+              states=[n for n in names if n.endswith("/checkpoint-6000/trainer_state.json")]
+              configs=[n for n in names if n.endswith("training_config.json")]
+              if len(states)!=1 or len(configs)!=1:
+                  raise SystemExit(f"STEP6000_DATASET_LAYOUT_INVALID: states={states}; configs={configs}")
+              state=json.loads(z.read(states[0]))
+              config=json.loads(z.read(configs[0]))
+              if int(state.get("global_step",0))!=6000:
+                  raise SystemExit(f"STEP6000_GLOBAL_STEP_INVALID: {state.get('global_step')}")
+              if config.get("base_model")!="Qwen/Qwen3.5-0.8B":
+                  raise SystemExit(f"STEP6000_BASE_MODEL_INVALID: {config.get('base_model')}")
+              prefix=states[0].rsplit("trainer_state.json",1)[0]
+              required=("adapter_model.safetensors","optimizer.pt","scheduler.pt","rng_state.pth","trainer_state.json")
+              missing=[name for name in required if prefix+name not in names]
+              if missing:
+                  raise SystemExit(f"STEP6000_RESUME_FILES_MISSING: {missing}")
+              print("NEXTAI_6000_CHECKPOINT_VERIFICATION=PASS")
+              print("NEXTAI_6000_GLOBAL_STEP=6000")
+              print("NEXTAI_6000_CONFIG_MAX_STEPS="+str(config.get("max_steps")))
+              print("NEXTAI_6000_BASE_MODEL="+str(config.get("base_model")))
+              print("NEXTAI_6000_OPTIMIZER_BYTES="+str(z.getinfo(prefix+"optimizer.pt").file_size))
+              print("NEXTAI_6000_ADAPTER_BYTES="+str(z.getinfo(prefix+"adapter_model.safetensors").file_size))
+              print("NEXTAI_6000_DATASET_ARCHIVE_BYTES="+str(archives[0].stat().st_size))
+          PY
+
           set +e
           kaggle quota > kaggle-live-audit/quota.txt 2>&1
           QUOTA_RC=$?
