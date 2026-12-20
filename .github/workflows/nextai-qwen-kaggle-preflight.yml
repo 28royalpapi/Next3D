@@ -60,11 +60,12 @@ jobs:
           assert "GRADIENT_ACCUMULATION = 8" in cell4
           assert "nextai-resume-checkpoint-12000" in cell4
           assert "nextai-qwen-priority-resume-12000-20261220" in cell4
-          assert "direct_checkpoint.is_dir()" in cell4
           assert "checkpoint-12000" in cell4
-          assert "os.walk(INPUT_ROOT, followlinks=True)" in cell4
-          assert "Path(current).name == 'checkpoint-12000'" in cell4
+          assert "INPUT_ROOT.rglob('training_config.json')" in cell4
+          assert "archive.extractall(resume_extract_root)" in cell4
+          assert "state_file.parent.name != 'checkpoint-12000'" in cell4
           assert "KAGGLE_INPUT_MOUNT_NAMES" in cell4
+          assert "RESUME_FROM_STEP = 12000" in cell4
           assert "CORPUS_IMAGE_REFERENCES_VERIFIED" in cell3
           assert "QWEN_RESUME_CONTINUATION_PREFLIGHT=PASS" in cell4
           trainer_source=Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
