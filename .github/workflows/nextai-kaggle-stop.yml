@@ -1,0 +1,81 @@
+name: Stop obsolete NextAI Kaggle training sessions
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-stop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cancel-obsolete-sessions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Kaggle API client
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+
+      - name: Cancel only the obsolete NextAI batch sessions and verify status
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p nextai-kaggle-stop
+          python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from kaggle.api.kaggle_api_extended import KaggleApi
+          from kagglesdk.kernels.types.kernels_api_service import ApiCancelKernelSessionRequest
+
+          # Kaggle's kernel-push receipt recorded version 4 and version 5.
+          # Kaggle's cancel-session API accepts the numeric versionNumber/session ID.
+          # Do not delete the notebook or its historical versions and outputs.
+          session_ids = [4, 5]
+          api = KaggleApi()
+          api.authenticate()
+
+          results = []
+          with api.build_kaggle_client() as client:
+              for session_id in session_ids:
+                  request = ApiCancelKernelSessionRequest()
+                  request.kernel_session_id = session_id
+                  response = client.kernels.kernels_api_client.cancel_kernel_session(request)
+                  error = getattr(response, "error_message", "") or ""
+                  results.append({
+                      "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+                      "session_id": session_id,
+                      "cancel_request_accepted": not bool(error),
+                      "error_message": error,
+                  })
+                  print("KAGGLE_CANCEL_RESULT=" + json.dumps(results[-1], sort_keys=True))
+          receipt = {
+              "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+              "purpose": "Stop obsolete 8000-step continuation before replacing its training data.",
+              "sessions": results,
+              "kernel_deleted": False,
+              "historical_outputs_deleted": False,
+          }
+          Path("nextai-kaggle-stop/cancellation-receipt.json").write_text(
+              json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+          )
+          if not all(item["cancel_request_accepted"] for item in results):
+              raise SystemExit("One or more Kaggle cancel requests were rejected; inspect receipt.")
+          PY
+
+          for VERSION in 4 5; do
+            echo "===== POST-CANCEL STATUS VERSION ${VERSION} =====" | tee -a nextai-kaggle-stop/status.txt
+            kaggle kernels status "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step/${VERSION}" 2>&1 | tee -a nextai-kaggle-stop/status.txt || true
+          done
+
+      - name: Upload cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-obsolete-kaggle-session-cancellation
+          path: nextai-kaggle-stop/
+          if-no-files-found: warn
+          retention-days: 90
