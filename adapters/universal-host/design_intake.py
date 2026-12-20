@@ -16,7 +16,7 @@ from staircase_design import generate_staircase_options
 
 ALLOWED_BRIEF_FIELDS = {
     "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
-    "residential_unit_count", "residential_unit_mix",
+    "residential_unit_count", "residential_unit_mix", "residential_unit_arrangement",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm", "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status",
@@ -74,8 +74,16 @@ def _unit_mix_valid(brief: Mapping[str, Any]) -> bool:
     return total == count
 
 
+def _bedroom_labels(item: Mapping[str, Any]) -> list[str]:
+    bedrooms = int(item.get("bedrooms", 0))
+    masters = int(item.get("master_bedrooms", 0))
+    labels = [f"Master Bedroom {index + 1}" for index in range(masters)]
+    labels.extend(f"Bedroom {index + 1}" for index in range(masters, bedrooms))
+    return labels
+
+
 def _unit_room_breakdown_valid(brief: Mapping[str, Any]) -> bool:
-    """Require the user to specify masters, ensuites, living areas and kitchens."""
+    """Require named bedroom/en-suite relationships, not just an ensuite count."""
     mix = brief.get("residential_unit_mix")
     if not isinstance(mix, list) or not mix:
         return False
@@ -95,6 +103,38 @@ def _unit_room_breakdown_valid(brief: Mapping[str, Any]) -> bool:
             return False
         if living_areas < 1 or kitchens < 1:
             return False
+        ensuite_bedrooms = item.get("ensuite_bedrooms")
+        if ensuites == 0:
+            if ensuite_bedrooms not in (None, []):
+                return False
+        else:
+            if not isinstance(ensuite_bedrooms, list) or len(ensuite_bedrooms) != ensuites:
+                return False
+            labels = {label.casefold() for label in _bedroom_labels(item)}
+            selected = [str(value).strip().casefold() for value in ensuite_bedrooms]
+            if any(value not in labels for value in selected) or len(set(selected)) != len(selected):
+                return False
+    return True
+
+
+_RESIDENTIAL_ARRANGEMENTS = {
+    "side_by_side", "front_and_rear", "mirrored_central_circulation",
+    "courtyard", "user_defined",
+}
+
+
+def _unit_arrangement_valid(brief: Mapping[str, Any]) -> bool:
+    arrangement = brief.get("residential_unit_arrangement")
+    if not isinstance(arrangement, Mapping):
+        return False
+    pattern = str(arrangement.get("pattern", "")).strip().casefold()
+    description = str(arrangement.get("description", "")).strip()
+    if pattern not in _RESIDENTIAL_ARRANGEMENTS:
+        return False
+    if pattern == "user_defined" and len(description) < 8:
+        return False
+    if pattern == "front_and_rear" and not description:
+        return False
     return True
 
 
@@ -107,7 +147,23 @@ def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
                 "question": (
                     "Describe the mix of those homes. For each type, tell me how many units, "
                     "bedrooms per unit, bathrooms per unit and separate guest toilets per unit. "
-                    "For example: three 2-bedroom units, each with 2 bathrooms and 1 separate WC."
+                    "For example: two 2-bedroom apartments, each with 2 bathrooms and 1 separate WC."
+                )}
+    if not _unit_room_breakdown_valid(brief):
+        return {"field": "residential_unit_mix",
+                "question": (
+                    "For each apartment type, state how many master bedrooms, how many en-suite bathrooms, "
+                    "how many shared bathrooms, living rooms and kitchens it needs. Also name the exact "
+                    "bedrooms that should be en-suite, such as [Master Bedroom 1] or [Master Bedroom 1, Bedroom 2]. "
+                    "I must know which bedroom owns each private bathroom."
+                )}
+    if int(brief.get("residential_unit_count", 1) or 1) > 1 and not _unit_arrangement_valid(brief):
+        return {"field": "residential_unit_arrangement",
+                "question": (
+                    "How should the apartments be arranged on this floor: side-by-side; one facing the road/front "
+                    "and the other facing the rear; mirrored around a shared central corridor/stair; courtyard; "
+                    "or a custom arrangement? State which side faces the access road and where the shared stair "
+                    "or corridor should sit. I will keep each apartment's rooms grouped as its own unit."
                 )}
     return None
 
@@ -1599,17 +1655,32 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
                 label = str(item.get("unit_label") or f"Apartment {unit_number}")
                 bedrooms = int(item.get("bedrooms", 0))
                 masters = int(item.get("master_bedrooms", 0))
+                bedroom_ids: dict[str, str] = {}
                 for index in range(masters):
-                    schedule.append({"id": f"unit-{unit_number}-master-bedroom-{index+1}",
-                                     "name": f"{label} — Master Bedroom {index+1}", "unit": unit_number})
+                    bedroom_id = f"unit-{unit_number}-master-bedroom-{index+1}"
+                    bedroom_name = f"{label} — Master Bedroom {index+1}"
+                    schedule.append({"id": bedroom_id, "name": bedroom_name, "unit": unit_number})
+                    bedroom_ids[f"master bedroom {index+1}"] = bedroom_id
                 for index in range(masters, bedrooms):
-                    schedule.append({"id": f"unit-{unit_number}-bedroom-{index+1}",
-                                     "name": f"{label} — Bedroom {index+1}", "unit": unit_number})
+                    bedroom_id = f"unit-{unit_number}-bedroom-{index+1}"
+                    bedroom_name = f"{label} — Bedroom {index+1}"
+                    schedule.append({"id": bedroom_id, "name": bedroom_name, "unit": unit_number})
+                    bedroom_ids[f"bedroom {index+1}"] = bedroom_id
                 bathrooms = int(item.get("bathrooms", 0))
                 ensuites = int(item.get("ensuite_bathrooms", 0))
-                for index in range(ensuites):
-                    schedule.append({"id": f"unit-{unit_number}-ensuite-{index+1}",
-                                     "name": f"{label} — En-suite Bathroom {index+1}", "unit": unit_number})
+                selected_ensuite_bedrooms = [
+                    str(value).strip().casefold()
+                    for value in item.get("ensuite_bedrooms", [])
+                ]
+                for index, bedroom_label in enumerate(selected_ensuite_bedrooms):
+                    attached_to = bedroom_ids[bedroom_label]
+                    schedule.append({
+                        "id": f"unit-{unit_number}-ensuite-{index+1}",
+                        "name": f"{label} — {bedroom_label.title()} En-suite",
+                        "space_type": "ensuite",
+                        "unit": unit_number,
+                        "attached_to": attached_to,
+                    })
                 for index in range(bathrooms - ensuites):
                     schedule.append({"id": f"unit-{unit_number}-shared-bathroom-{index+1}",
                                      "name": f"{label} — Shared Bathroom {index+1}", "unit": unit_number})
@@ -1642,6 +1713,171 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
     return schedule
 
 
+def _area_m2_from_mm(width_mm: float, depth_mm: float) -> float:
+    return (width_mm * depth_mm) / 1_000_000.0
+
+
+def _floor_area_budget(
+    *,
+    level_id: str,
+    plate: Mapping[str, Any] | None,
+    program: list[Mapping[str, Any]],
+    grid: Mapping[str, Any] | None = None,
+    allocations: list[Mapping[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    if not isinstance(plate, Mapping):
+        return None
+    try:
+        width = float(plate.get("width_mm", 0))
+        depth = float(plate.get("depth_mm", 0))
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(value) and value > 0 for value in (width, depth)):
+        return None
+    gross = _area_m2_from_mm(width, depth)
+    target_values: list[float] = []
+    for item in program:
+        raw = item.get("target_area_m2")
+        if raw is None:
+            target_values = []
+            break
+        try:
+            area = float(raw)
+        except (TypeError, ValueError):
+            target_values = []
+            break
+        if not math.isfinite(area) or area <= 0:
+            target_values = []
+            break
+        target_values.append(area)
+
+    allocated_area = None
+    if isinstance(grid, Mapping) and isinstance(allocations, list):
+        try:
+            xs = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["x_axes"]}
+            ys = {str(item["id"]): float(item["coordinate_mm"]) for item in grid["y_axes"]}
+            boxes = []
+            for item in allocations:
+                x1, x2 = xs[str(item["x_start"])], xs[str(item["x_end"])]
+                y1, y2 = ys[str(item["y_start"])], ys[str(item["y_end"])]
+                if x2 <= x1 or y2 <= y1:
+                    raise ValueError("invalid grid box")
+                boxes.append(_area_m2_from_mm(x2 - x1, y2 - y1))
+            allocated_area = sum(boxes)
+        except (KeyError, TypeError, ValueError):
+            allocated_area = None
+
+    target_total = sum(target_values) if target_values and len(target_values) == len(program) else None
+    basis = "grid_allocations" if allocated_area is not None else (
+        "room_targets" if target_total is not None else "gross_floor_plate_only"
+    )
+    used = allocated_area if allocated_area is not None else target_total
+    remaining = None if used is None else gross - used
+    tolerance = max(0.5, gross * 0.005)
+    if remaining is None:
+        suggestions: list[str] = []
+        status = "room_areas_needed"
+    elif remaining < -tolerance:
+        suggestions = []
+        status = "over_allocated"
+    elif remaining <= tolerance:
+        suggestions = []
+        remaining = max(0.0, remaining)
+        status = "allocated"
+    else:
+        suggestions = [
+            "shared circulation or a wider corridor",
+            "storage, linen, pantry or utility space",
+            "a lift shaft if the user wants a lift",
+            "a more useful entrance or lobby",
+            "enlarge one chosen room only after the user selects which room",
+        ]
+        status = "user_decision_required"
+    return {
+        "level_id": level_id,
+        "basis": basis,
+        "gross_floor_plate_area_m2": round(gross, 3),
+        "target_room_area_m2": None if target_total is None else round(target_total, 3),
+        "allocated_room_box_area_m2": None if allocated_area is None else round(allocated_area, 3),
+        "remaining_area_m2": None if remaining is None else round(remaining, 3),
+        "status": status,
+        "suggestions": suggestions,
+        "automatic_room_expansion": False,
+        "note": (
+            "Remaining area is a geometric/programme balance, not certified net usable area. "
+            "Wall thickness, structure, circulation, shafts and services must be represented before the floor is treated as fully allocated."
+        ),
+    }
+
+
+def floor_area_budgets(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Calculate per-storey unused area without automatically enlarging rooms."""
+    try:
+        storeys = int(brief.get("storeys", 1))
+    except (TypeError, ValueError):
+        storeys = 1
+    results: list[dict[str, Any]] = []
+    if storeys > 1:
+        plates = brief.get("level_floor_plates")
+        programs = brief.get("level_room_programs")
+        layouts = brief.get("level_grid_layouts")
+        if not all(isinstance(value, list) for value in (plates, programs)):
+            return results
+        for plate in plates:
+            if not isinstance(plate, Mapping):
+                continue
+            level_id = str(plate.get("level_id", ""))
+            program_row = next(
+                (item for item in programs if isinstance(item, Mapping)
+                 and str(item.get("level_id", "")) == level_id),
+                None,
+            )
+            layout_row = next(
+                (item for item in layouts if isinstance(item, Mapping)
+                 and str(item.get("level_id", "")) == level_id),
+                None,
+            ) if isinstance(layouts, list) else None
+            program = program_row.get("spaces", []) if isinstance(program_row, Mapping) else []
+            results_for_level = _floor_area_budget(
+                level_id=level_id,
+                plate=plate,
+                program=program if isinstance(program, list) else [],
+                grid=layout_row.get("grid_definition") if isinstance(layout_row, Mapping) else None,
+                allocations=layout_row.get("grid_room_allocations") if isinstance(layout_row, Mapping) else None,
+            )
+            if results_for_level:
+                results.append(results_for_level)
+        return results
+
+    plate = brief.get("building_floor_plate")
+    if not isinstance(plate, Mapping):
+        plate = brief.get("site_dimensions_mm")
+    if not isinstance(plate, Mapping):
+        return results
+    if "x_mm" in plate or "y_mm" in plate:
+        normalized_plate = {
+            "width_mm": plate.get("width_mm"),
+            "depth_mm": plate.get("depth_mm"),
+        }
+    else:
+        normalized_plate = plate
+    program = brief.get("room_program", [])
+    if str(brief.get("space_program_mode", "")).casefold() != "custom":
+        program = expected_room_schedule(brief)
+    if not isinstance(program, list):
+        program = []
+    budget = _floor_area_budget(
+        level_id="ground",
+        plate=normalized_plate,
+        program=program,
+        grid=brief.get("grid_definition"),
+        allocations=brief.get("grid_room_allocations"),
+    )
+    if budget:
+        results.append(budget)
+    return results
+
+
 def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
     question = next_required_question(brief)
     vertical = brief.get("vertical_circulation")
@@ -1664,6 +1900,7 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
         "expected_space_count": len(expected_room_schedule(brief)),
         "allow_proposed_dimensions": bool(brief.get("allow_proposed_dimensions", False)),
         "staircase_options": staircase_options,
+        "floor_area_budgets": floor_area_budgets(brief),
     }
 
 
