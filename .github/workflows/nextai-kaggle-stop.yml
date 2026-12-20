@@ -1,4 +1,4 @@
-name: NextAI Kaggle read-only status evidence (manual stop required)
+name: NextAI Kaggle cancellation and verification
 
 on:
   push:
@@ -12,49 +12,115 @@ permissions:
   contents: read
 
 jobs:
-  record-stop-state:
+  cancel-and-verify-obsolete-sessions:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Install Kaggle CLI
-        run: python -m pip install --disable-pip-version-check --upgrade kaggle
+      - name: Install Kaggle API client
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle requests
 
-      - name: Record cancellation API blocker and current kernel status
+      - name: Cancel old versions through Kaggle session REST endpoint and verify
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
-          set +e
+          set -euo pipefail
           mkdir -p nextai-kaggle-stop
-          {
-            echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "kernel=habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
-            echo "previous_cancel_attempt=HTTP 403 Forbidden"
-            echo "cancelled_by_this_workflow=false"
-            echo "kernel_deleted=false"
-            echo "historical_versions_preserved=true"
-          } | tee nextai-kaggle-stop/receipt.txt
+          python - <<'PY'
+          import json
+          import subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
 
-          for TARGET in \
-            "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step" \
-            "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step/4" \
-            "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step/5"; do
-            echo "===== STATUS $TARGET =====" | tee -a nextai-kaggle-stop/status.txt
-            kaggle kernels status "$TARGET" 2>&1 | tee -a nextai-kaggle-stop/status.txt
-            echo "===== LOG TAIL $TARGET =====" | tee -a nextai-kaggle-stop/logs.txt
-            kaggle kernels logs "$TARGET" 2>&1 | tail -n 80 | tee -a nextai-kaggle-stop/logs.txt
-          done
+          import requests
+          from kaggle.api.kaggle_api_extended import KaggleApi
 
-          echo "===== QUOTA =====" | tee nextai-kaggle-stop/quota.txt
-          kaggle kernels list --mine --page-size 1 2>&1 | tee -a nextai-kaggle-stop/quota.txt
-          echo "Status evidence collected. A RUNNING session still requires cancellation in Kaggle Active Events."
+          KERNEL = "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          VERSION_IDS = (4, 5)
 
-      - name: Upload stop and status evidence
+          api = KaggleApi()
+          api.authenticate()
+          token = api.get_config_value(api.CONFIG_NAME_TOKEN)
+          if not token:
+              raise RuntimeError("Kaggle CLI authenticated without exposing an access token to this process.")
+
+          session = requests.Session()
+          session.headers.update({
+              "Authorization": "Bearer " + token,
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+              "User-Agent": "NextAI-session-stop/1.0",
+          })
+
+          cancellations = []
+          for version_id in VERSION_IDS:
+              url = f"https://www.kaggle.com/api/v1/kernels/cancel-session/{version_id}"
+              try:
+                  response = session.post(url, timeout=30)
+                  body = response.text[:1000]
+                  item = {
+                      "kernel": KERNEL,
+                      "version_or_session_id": version_id,
+                      "http_status": response.status_code,
+                      "accepted": response.status_code in (200, 202, 204),
+                      "response_excerpt": body,
+                  }
+              except requests.RequestException as exc:
+                  item = {
+                      "kernel": KERNEL,
+                      "version_or_session_id": version_id,
+                      "accepted": False,
+                      "error": str(exc),
+                  }
+              cancellations.append(item)
+              print("KAGGLE_REST_CANCEL_RESULT=" + json.dumps(item, sort_keys=True))
+
+          session.close()
+          Path("nextai-kaggle-stop/rest-cancellation.json").write_text(
+              json.dumps({
+                  "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                  "method": "POST /api/v1/kernels/cancel-session/{versionNumber}",
+                  "kernel": KERNEL,
+                  "cancellations": cancellations,
+                  "kernel_deleted": False,
+                  "historical_versions_deleted": False,
+              }, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+
+          # Read-only post-cancel status check; a 2xx response alone is not proof
+          # that the batch worker has actually stopped.
+          refs = (KERNEL, KERNEL + "/4", KERNEL + "/5")
+          statuses = []
+          for ref in refs:
+              proc = subprocess.run(
+                  ["kaggle", "kernels", "status", ref],
+                  capture_output=True, text=True, timeout=60,
+              )
+              body = ((proc.stdout or "") + (proc.stderr or "")).strip()
+              print("POST_CANCEL_STATUS " + ref + ": " + body)
+              statuses.append({"ref": ref, "return_code": proc.returncode, "status": body})
+
+          Path("nextai-kaggle-stop/post-cancel-status.json").write_text(
+              json.dumps({
+                  "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                  "statuses": statuses,
+              }, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+
+          # This workflow reports the cancellation result even if Kaggle rejected
+          # one version ID, so the receipt and post-status can be inspected.
+          if not all(item.get("accepted", False) for item in cancellations):
+              print("NEXTAI_KAGGLE_CANCELLATION=NOT_CONFIRMED")
+          else:
+              print("NEXTAI_KAGGLE_CANCELLATION_REQUESTS=ACCEPTED")
+          PY
+
+      - name: Upload cancellation and verification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-kaggle-stop-status-evidence
+          name: nextai-kaggle-rest-cancellation-evidence
           path: nextai-kaggle-stop/
           if-no-files-found: warn
           retention-days: 90
-
-# Status audit refresh on 2026-12-20 after Phase-2 changes; read-only only.
