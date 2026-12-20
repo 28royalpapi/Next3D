@@ -37,8 +37,16 @@
                    "coordinate", "save_reopen", "recover", "revise"]
         },
         "domain": {
-          "enum": ["architecture", "mep", "mep_coordination", "architecture_mep", "workflow"]
+          "enum": [
+            "architecture", "mechanical_design", "electrical_design", "plumbing_design",
+            "mep", "mep_coordination", "architecture_mep", "workflow"
+          ]
         },
+        "discipline": {
+          "enum": ["architecture", "mechanical", "electrical", "plumbing", "coordination"]
+        },
+        "drawing_type": { "type": "string", "minLength": 1 },
+        "drawing_standard": { "type": "string", "minLength": 1 },
         "scenario_family": { "type": "string", "minLength": 1 },
         "confirmed_specification": { "type": "object" },
         "acceptance_requirements": {
