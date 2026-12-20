@@ -55,7 +55,11 @@ jobs:
           for version_id in VERSION_IDS:
               url = f"https://api.kaggle.com/api/v1/kernels/cancel-session/{version_id}"
               try:
-                  response = session.post(url, timeout=30)
+                  # Kaggle's generated SDK serializes kernelSessionId in the JSON
+                  # request body as well as placing it in the REST path.
+                  response = session.post(
+                      url, json={"kernelSessionId": version_id}, timeout=30
+                  )
                   body = response.text[:1000]
                   item = {
                       "kernel": KERNEL,
