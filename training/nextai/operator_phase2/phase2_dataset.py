@@ -204,14 +204,14 @@ def validate_record(
         _require(model_input.get("host_context", {}).get("host_id") == host_scope[0],
                  f"{record_id}: MEP action plan must target the active native host")
         plan = model_target
+        _require(str(model_input.get("service_discipline") or "") == task.get("service_discipline"),
+                 f"{record_id}: MEP model input must name the confirmed service_discipline")
         _require(plan.get("schema_version") == "2.0.0",
                  f"{record_id}: MEP target must use native action-plan schema 2.0.0")
         _require(plan.get("host", {}).get("host_id") == host_scope[0],
                  f"{record_id}: MEP action plan host differs from active native host")
         _require(isinstance(plan.get("steps"), list) and plan["steps"],
                  f"{record_id}: MEP action plan must contain native operations")
-        _require(plan.get("service_discipline") == task.get("service_discipline"),
-                 f"{record_id}: native MEP plan service_discipline must match the confirmed user task")
         discovered = {
             (item.get("tool_id"), item.get("schema_version"))
             for item in (record.get("runtime") or {}).get("available_tools", [])
