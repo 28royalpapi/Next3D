@@ -282,6 +282,91 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
     }
 
 
+def attach_native_action_plan(record, *, domain, drawing_discipline, service_discipline=None):
+    """Give a test trace the same image-grounded, live-tool action-plan contract."""
+    host = record["host_scope"][0]
+    visual = next(
+        (item for item in record["visual_inputs"] if item["discipline"] == drawing_discipline),
+        None,
+    )
+    if visual is None:
+        visual = record["visual_inputs"][0]
+        visual.update({
+            "sheet_id": drawing_discipline + "-source-sheet",
+            "kind": "detail" if drawing_discipline == "mechanical" else drawing_discipline + "_plan",
+            "discipline": drawing_discipline,
+            "title": drawing_discipline.title() + " engineering drawing",
+            "scale": "1:1",
+            "level_id": None,
+        })
+    sheet_id = visual["sheet_id"]
+    available_tools = [
+        item for item in record["runtime"]["available_tools"]
+        if item["host"] == host
+    ]
+    record["task"]["domain"] = domain
+    record["task"]["service_discipline"] = service_discipline
+    record["model_io"] = {
+        "contract": "nextai_action_plan.v2",
+        "input": {
+            "host_context": {
+                "host_id": host,
+                "application_version": record["runtime"]["hosts"][host]["application_version"],
+            },
+            "user_message": "Interpret the supplied engineering drawing and recreate the approved design in the active application.",
+            "confirmed_specification": {
+                "units": "mm",
+                "drawing_discipline": drawing_discipline,
+                "recreate_visible_geometry": True,
+            },
+            "drawing_discipline": drawing_discipline,
+            "service_discipline": service_discipline,
+            "available_native_tools": available_tools,
+        },
+        "target": {
+            "schema_version": "2.0.0",
+            "host": {"host_id": host},
+            "approved_by_user": True,
+            "drawing_interpretation": {
+                "discipline": drawing_discipline,
+                "source_sheet_ids": [sheet_id],
+                "symbols": [{
+                    "symbol": "Ø",
+                    "meaning": "diameter dimension",
+                    "source_sheet_id": sheet_id,
+                }],
+                "terminology": [{
+                    "term": "bore",
+                    "meaning": "internal cylindrical opening",
+                    "source_sheet_id": sheet_id,
+                }],
+                "dimensions": [{
+                    "value": 20,
+                    "unit": "mm",
+                    "meaning": "specified feature diameter",
+                    "source_sheet_id": sheet_id,
+                }],
+                "relationships": [],
+                "uncertainties": [],
+            },
+            "steps": [{
+                "tool": available_tools[0]["tool_id"],
+                "tool_schema_version": available_tools[0]["schema_version"],
+                "arguments": {"length_mm": 1000},
+                "risk": "project_change",
+                "confirmation": "before_plan_execution",
+            }],
+        },
+    }
+    required_checks = phase2.FAMILY_REQUIRED_CHECKS.get(record["task"]["scenario_family"], set())
+    existing = {item["check_id"] for item in record["validation"]["checks"]}
+    record["validation"]["checks"].extend(
+        {"check_id": item, "status": "PASS"}
+        for item in sorted(required_checks - existing)
+    )
+    return record
+
+
 class OperatorPhase2RecordTests(unittest.TestCase):
     def test_accepts_trace_with_native_process_tool_and_roundtrip_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -369,28 +454,62 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             root = Path(temp)
             record = make_record(root, bucket="cross_host_mep", host_scope=["autocad"],
                                  family="mep_coordination", domain="mep_coordination")
-            record["model_io"] = {
-                "contract": "nextai_action_plan.v2",
-                "input": {
-                    "host_context": {"host_id": "autocad"},
-                    "service_discipline": "electrical",
-                    "available_native_tools": [
-                        {"host": "autocad", "tool_id": "native_create", "schema_version": "schema-v1",
-                         "schema": {"type": "object", "properties": {"length_mm": {"type": "number"}}}}
-                    ],
-                },
-                "target": {
-                    "schema_version": "2.0.0",
-                    "host": {"host_id": "autocad"},
-                    "steps": [{
-                        "tool": "native_create", "tool_schema_version": "schema-v1",
-                        "arguments": {"length_mm": 1000}
-                    }],
-                },
-            }
+            attach_native_action_plan(
+                record, domain="mep_coordination",
+                drawing_discipline="electrical", service_discipline="electrical"
+            )
             summary = phase2.validate_record(record, root, allow_test_fixture=True)
             self.assertEqual(summary["host_scope"], ["autocad"])
             self.assertEqual(summary["allocation_bucket"], "cross_host_mep")
+
+    def test_host_specific_mechanical_drawing_uses_live_native_action_plan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, bucket="autocad",
+                                 family="mechanical_detail_to_native_cad",
+                                 domain="mechanical_design")
+            attach_native_action_plan(
+                record, domain="mechanical_design", drawing_discipline="mechanical"
+            )
+            summary = phase2.validate_record(record, root, allow_test_fixture=True)
+            self.assertEqual(summary["allocation_bucket"], "autocad")
+            self.assertEqual(summary["domain"], "mechanical_design")
+            self.assertIn("mechanical", summary["visual_disciplines"])
+
+    def test_action_plan_requires_explicit_symbol_and_terminology_interpretation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="mechanical_detail_to_native_cad",
+                                 domain="mechanical_design")
+            attach_native_action_plan(
+                record, domain="mechanical_design", drawing_discipline="mechanical"
+            )
+            record["model_io"]["target"]["drawing_interpretation"]["symbols"] = []
+            with self.assertRaisesRegex(phase2.DatasetError, "non-empty symbols"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_action_plan_must_cite_the_supplied_source_drawing_sheet(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="mechanical_detail_to_native_cad",
+                                 domain="mechanical_design")
+            attach_native_action_plan(
+                record, domain="mechanical_design", drawing_discipline="mechanical"
+            )
+            record["model_io"]["target"]["drawing_interpretation"]["source_sheet_ids"] = [
+                "not-in-the-attached-drawings"
+            ]
+            with self.assertRaisesRegex(phase2.DatasetError, "cite the supplied source sheets"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_mechanical_drawing_domain_cannot_use_architecture_only_designer_contract(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="mechanical_detail_to_native_cad",
+                                 domain="mechanical_design")
+            record["task"]["domain"] = "mechanical_design"
+            with self.assertRaisesRegex(phase2.DatasetError, "requires the native action-plan contract"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
 
     def test_sft_user_context_does_not_leak_after_state_or_native_results(self):
         with tempfile.TemporaryDirectory() as temp:
