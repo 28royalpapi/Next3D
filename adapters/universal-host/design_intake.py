@@ -149,22 +149,6 @@ def _residential_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "bedrooms per unit, bathrooms per unit and separate guest toilets per unit. "
                     "For example: two 2-bedroom apartments, each with 2 bathrooms and 1 separate WC."
                 )}
-    if not _unit_room_breakdown_valid(brief):
-        return {"field": "residential_unit_mix",
-                "question": (
-                    "For each apartment type, state how many master bedrooms, how many en-suite bathrooms, "
-                    "how many shared bathrooms, living rooms and kitchens it needs. Also name the exact "
-                    "bedrooms that should be en-suite, such as [Master Bedroom 1] or [Master Bedroom 1, Bedroom 2]. "
-                    "I must know which bedroom owns each private bathroom."
-                )}
-    if int(brief.get("residential_unit_count", 1) or 1) > 1 and not _unit_arrangement_valid(brief):
-        return {"field": "residential_unit_arrangement",
-                "question": (
-                    "How should the apartments be arranged on this floor: side-by-side; one facing the road/front "
-                    "and the other facing the rear; mirrored around a shared central corridor/stair; courtyard; "
-                    "or a custom arrangement? State which side faces the access road and where the shared stair "
-                    "or corridor should sit. I will keep each apartment's rooms grouped as its own unit."
-                )}
     return None
 
 
@@ -968,6 +952,31 @@ def explicit_storey_updates(
     return result
 
 
+def _residential_layout_questions(brief: Mapping[str, Any]) -> dict[str, str] | None:
+    building_type = str(brief.get("building_type", "")).casefold()
+    if building_type not in {"residential", "mixed_use"}:
+        return None
+    if str(brief.get("space_program_mode", "")).casefold() != "guided":
+        return None
+    if not _unit_room_breakdown_valid(brief):
+        return {"field": "residential_unit_mix",
+                "question": (
+                    "For each apartment type, state the master-bedroom count, the number of en-suite and shared "
+                    "bathrooms, living rooms and kitchens. Then name the exact bedrooms that should be en-suite, "
+                    "for example [Master Bedroom 1] or [Master Bedroom 1, Bedroom 2]. I need to know which "
+                    "bedroom owns each private bathroom."
+                )}
+    if int(brief.get("residential_unit_count", 1) or 1) > 1 and not _unit_arrangement_valid(brief):
+        return {"field": "residential_unit_arrangement",
+                "question": (
+                    "How should the apartments be arranged on this floor: side-by-side; one facing the access "
+                    "road/front and the other facing the rear; mirrored around a shared central corridor/stair; "
+                    "courtyard; or a custom arrangement? State which side faces the road and where shared circulation "
+                    "should sit. I will keep each apartment's rooms grouped as its own unit."
+                )}
+    return None
+
+
 def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
     """Return one conditional interview question, never a generic all-fields questionnaire."""
     for key, question in (
@@ -1064,6 +1073,10 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if not _valid_dimensions(brief.get("site_dimensions_mm")):
             return {"field": "site_dimensions_mm",
                     "question": "What approximate building footprint width × depth should fit inside that plot? Give metres or millimetres; these are proposed, not surveyed."}
+
+    residential_layout_question = _residential_layout_questions(brief)
+    if residential_layout_question:
+        return residential_layout_question
 
     try:
         layout_storeys = int(brief.get("storeys", 1))
@@ -1672,15 +1685,27 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
                     str(value).strip().casefold()
                     for value in item.get("ensuite_bedrooms", [])
                 ]
-                for index, bedroom_label in enumerate(selected_ensuite_bedrooms):
-                    attached_to = bedroom_ids[bedroom_label]
-                    schedule.append({
-                        "id": f"unit-{unit_number}-ensuite-{index+1}",
-                        "name": f"{label} — {bedroom_label.title()} En-suite",
-                        "space_type": "ensuite",
-                        "unit": unit_number,
-                        "attached_to": attached_to,
-                    })
+                if len(selected_ensuite_bedrooms) == ensuites:
+                    for index, bedroom_label in enumerate(selected_ensuite_bedrooms):
+                        attached_to = bedroom_ids[bedroom_label]
+                        schedule.append({
+                            "id": f"unit-{unit_number}-ensuite-{index+1}",
+                            "name": f"{label} — {bedroom_label.title()} En-suite",
+                            "space_type": "ensuite",
+                            "unit": unit_number,
+                            "attached_to": attached_to,
+                        })
+                else:
+                    # Legacy previews may describe the count before bedroom ownership
+                    # is confirmed. The interview blocks native creation until the
+                    # selected bedroom links are supplied.
+                    for index in range(ensuites):
+                        schedule.append({
+                            "id": f"unit-{unit_number}-ensuite-{index+1}",
+                            "name": f"{label} — En-suite Bathroom {index+1}",
+                            "space_type": "ensuite",
+                            "unit": unit_number,
+                        })
                 for index in range(bathrooms - ensuites):
                     schedule.append({"id": f"unit-{unit_number}-shared-bathroom-{index+1}",
                                      "name": f"{label} — Shared Bathroom {index+1}", "unit": unit_number})
