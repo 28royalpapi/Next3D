@@ -28,11 +28,18 @@ jobs:
       - name: Compile Phase 2 processor and unit tests
         run: |
           python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
+          python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
       - name: Run Phase 2 evidence-gate tests
         run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
-      - name: Verify CLI entrypoint is available
+      - name: Verify Phase 2 dataset builder CLI
         run: python training/nextai/operator_phase2/phase2_dataset.py --help
+      - name: Verify trainer exposes a separate adapter warm-start path
+        run: |
+          python training/nextai/train_nextai.py --help > phase2-trainer-help.txt
+          grep -q -- "--initial-adapter" phase2-trainer-help.txt
+          grep -q -- "--confirm-cross-host-mep-allocation" phase2-trainer-help.txt
+          echo "PHASE2_FRESH_OPTIMIZER_WARM_START=AVAILABLE"
       - name: Explicitly record that this workflow performs no Kaggle action
         run: |
           echo "PHASE2_PREFLIGHT=CPU_ONLY"
