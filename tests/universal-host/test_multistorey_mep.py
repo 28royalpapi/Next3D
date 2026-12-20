@@ -123,7 +123,7 @@ class MultiStoreyMEPTests(unittest.TestCase):
     def test_clear_ceiling_fallback_uses_the_current_floor_plan_not_an_undefined_variable(self):
         source = (ROOT / "adapters" / "universal-host" / "multistorey_mep.py").read_text(encoding="utf-8")
         self.assertIn('floor_plan.get("wall_height_mm", 0)', source)
-        self.assertNotIn('plan.get("wall_height_mm", 0)', source)
+        self.assertIsNone(__import__("re").search(r'(?<!floor_)\\bplan\\.get\\("wall_height_mm", 0\\)', source))
 
     def test_creates_separate_floor_and_discipline_sheets(self):
         stack, plans, approvals, briefs = self.inputs()
