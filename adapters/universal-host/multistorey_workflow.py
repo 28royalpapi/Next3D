@@ -284,7 +284,7 @@ def create_upper_floor_seed(
     validated.update({
         "circulation": candidate["circulation"],
         "derived_from": candidate["derived_from"],
-        "floor_plate": candidate.get("floor_plate", floor_plate),
+        "floor_plate": floor_plate,
         "approval_required": True,
         "dimension_status": candidate["dimension_status"],
         "storey_name": upper_floor_name,
