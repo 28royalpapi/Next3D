@@ -83,6 +83,7 @@ New implementation:
 - `training/nextai/operator_phase2/native-operator-trace-v1.schema.json`
 - `tests/nextai/test_operator_phase2_dataset.py`
 - `.github/workflows/nextai-operator-phase2-preflight.yml`
+- `training/nextai/OPERATOR_PHASE2_HANDOFF.md` (this durable handoff)
 
 The processor is fail-closed. It expects actual native trace records with:
 - active host and application version, actual process/session identity;
@@ -113,14 +114,27 @@ The required Phase 2 initialization is:
 
 The 8,000 records at effective batch size 8 would be about 64,000 record presentations in 8,000 optimizer steps; optimizer steps are not unique native tasks or proof of performance.
 
+### Trainer warm-start code added (not yet GPU-smoke-tested)
+
+`training/nextai/train_nextai.py` now exposes:
+- `--initial-adapter`: initializes Phase 2 from the saved Phase 1 adapter directory instead of restoring a Trainer checkpoint (the old Trainer optimizer/scheduler state is not loaded).
+- `--confirm-cross-host-mep-allocation`: required because the proposed 400 records are not user-approved.
+- Exactly 8,000 Phase 2 optimizer steps and at least 4,096 sequence tokens are required in this mode.
+- Dataset manifest must be PASS for the exact four-host + proposed cross-host quota; adapter config and weights hashes are recorded; loaded model must expose trainable LoRA parameters.
+
+The CPU preflight verified compilation and CLI options only. It has **not** loaded the actual 6,000-step adapter on a GPU, so adapter compatibility and fresh optimizer behaviour still need a controlled smoke test after native records exist. Do not treat the code path as hardware-validated.
+
 ## Kaggle run stop — current known status
 
 The incorrect training run was not stopped by the automation attempt:
 
-- Stop workflow: https://github.com/28royalpapi/Next3D/actions/runs/50626208871
-- It completed with failure: the authenticated Kaggle cancellation SDK request returned 403 Forbidden for the two guessed version values. The status audit still reported the target kernel and versions 4 and 5 as RUNNING at 2026-12-20 12:38:59 UTC (13:38:59 WAT).
-- Earlier raw HTTP cancellation attempts returned 404.
-- The GitHub/Kaggle actions available to this session can query status, but the authenticated cancellation route was not authorised. No claim that the session has stopped is allowed until a fresh status query verifies it.
+- Failed initial stop workflow: https://github.com/28royalpapi/Next3D/actions/runs/50626208871 (raw endpoint returned 404).
+- Later official Kaggle SDK cancellation attempt: GitHub run https://github.com/28royalpapi/Next3D/actions/runs/50626003051 (SDK call returned 403 Forbidden for attempted version IDs).
+- **Latest verified live status:** read-only audit workflow https://github.com/28royalpapi/Next3D/actions/runs/50628108463 succeeded. At 2026-12-20 12:57:49 UTC (13:57:49 WAT), the unversioned kernel, version 4 and version 5 all reported `KernelWorkerStatus.RUNNING`.
+- At that same audit Kaggle quota showed 6.23h used and 23.77h remaining (30h total; refresh 2026-12-26T00:00:00Z).
+- The version 4 and version 5 log commands returned empty output; no optimizer step or loss progress is confirmed.
+- **The Kaggle notebook itself has NOT been stopped.** The current GitHub/Kaggle authenticated API route returns 403 for the cancellation request. Do not claim the GPU run is stopped.
+- Manual stop still required: open the target Kaggle notebook's Active Events panel or its running version and use the Cancel control. Do not delete the notebook. Afterward re-run the read-only audit and confirm the CLI reports no RUNNING/QUEUED state.
 - Manual stop: in Kaggle, open the target notebook's Active Events panel or its running version and use its Cancel control. Do not delete the notebook.
 - No new Phase 2 Kaggle kernel push or GPU training submission has been made by this Phase 2 implementation.
 
@@ -142,3 +156,34 @@ Do not submit Phase 2 to Kaggle until all of these are true:
 - [ ] Post-training evaluation, package size checks and Windows host tests are required in the completion receipt.
 
 **Current decision: NO KAGGLE SUBMISSION.** A new notebook is not to be pushed merely because the data processor exists or the CI tests pass. The data and host acceptance evidence must exist first.
+
+
+## Latest repository evidence (2026-12-20)
+
+### Completed and verified
+
+- Phase 2 contract/preflight run **50628148435**: success. JSON schema valid; Python compilation passed; all 13 Phase 2 processor tests passed; dataset CLI and fresh-adapter trainer CLI checks passed. Log: https://github.com/28royalpapi/Next3D/actions/runs/50628148435
+- Phase 2 preflight run **50628253709**: success after MEP split-coverage and project-lineage metadata updates. https://github.com/28royalpapi/Next3D/actions/runs/50628253709
+- Old accidental 1,000-to-3,000-step GitHub workflow **50627874644** was cancelled. Its actual Kaggle submission step was skipped. Cancellation workflow **50627995428** succeeded.
+- The old continuation workflow file is disabled at job level (`if: false`); workflow run **50628037661** was skipped.
+- Additional unintended legacy Windows packaging, 6k export, and broad-corpus workflow runs were cancelled or failed before publication: cancellation workflow **50628420716** succeeded; Windows package **50628340827** and compact export **50628340769** were cancelled before their upload/download stages; broad corpus build **50628276366** failed before publishing.
+- No Phase 2 dataset was uploaded to Kaggle, and no new Phase 2 Kaggle kernel was pushed.
+- A Python schema literal bug in `adapters/nextcad-ai/NextAI/next_ai/tool_registry.py` was corrected (JSON `false/true` changed to Python `False/True`) in commit `582ae3e9306d815ec51b40b4617f8999dabf1ff9`. A full project re-run is still required to confirm all downstream tests.
+
+### Still not completed
+
+1. The live Kaggle notebook remains RUNNING, see the exact audit above. The session must be manually cancelled in Kaggle.
+2. The Phase 2 processor does not collect native actions. Host-side live recorders/exporters and evidence receipts still need implementation for all four applications.
+3. No native operator dataset currently satisfies the 3,200 / 3,200 / 600 / 600 allocation. The 400 MEP balance remains proposed only.
+4. AutoCAD/Revit/FreeCAD/BIMCraft model-driven varied-plot tests, distinct floor-plan tests, upper-floor updates, stairs/openings and save-close-reopen evidence remain incomplete.
+5. MEP native execution and integration into the main Designer Control path remain incomplete.
+6. The Phase 1 adapter warm-start path has not yet been tested on a GPU.
+7. Do not invoke any Kaggle push or dataset-publish action while any of these gates remain open.
+
+### Immediate next engineering tasks
+
+1. Implement per-host live trace recorder/exporter that captures the actual Designer Control input/output, discovered tool schemas, approved native actions, native result/object IDs, app/version/session/process identity, pre/post state snapshots, saved-file hashes, and close/reopen verification.
+2. Wire the recorder into AutoCAD, Revit, FreeCAD and BIMCraft at the native connector boundary; never synthesize a successful trace from an intended plan.
+3. Expand native design acceptance to run the same user prompts with at least two different explicit plots on each host, then genuinely distinct ground and first floor proposals with room changes, stair/door/window objects, native save, close, reopen and independent state checks.
+4. Build distinct MEP acceptance in all four hosts; record electrical, mechanical and plumbing actions as separate service domains and verify cross-level routes/connections. Keep schematic output clearly labelled until engineering sizing/code checks exist.
+5. Only then generate the train/validation/test datasets, run the fail-closed 8,000 allocation validator, smoke-test warm-start using Phase 1 adapter weights with a fresh optimizer, and request the user's approval for the 400-record remainder.
