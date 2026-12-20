@@ -771,10 +771,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 kind = "architectural_floor_plan",
                 media_type = System.IO.Path.GetExtension(path).ToLowerInvariant()
             }).ToArray(),
-            // Read-only capture of the actual Autodesk ribbon surface in this
-            // running AutoCAD/Revit process. Ribbon items are discovery evidence,
-            // never executable tool calls or permission to mutate the model.
-            native_ui_catalog = NativeRibbonCatalog.Capture(_hostId, _hostVersion),
             user_message = question
         });
 
