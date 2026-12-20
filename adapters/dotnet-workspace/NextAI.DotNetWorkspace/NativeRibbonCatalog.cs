@@ -46,6 +46,15 @@ public static class NativeRibbonCatalog
             ["item_count"] = 0
         };
 
+        if (!hostId.Equals("autocad", StringComparison.OrdinalIgnoreCase) &&
+            !hostId.Equals("revit", StringComparison.OrdinalIgnoreCase))
+        {
+            result["capture_status"] = "not_applicable_to_this_host";
+            result["message"] = "This collector only reads Autodesk AutoCAD/Revit ribbon UI. Other hosts must use their own live UI discovery API.";
+            result["catalogue_sha256"] = Fingerprint(result);
+            return result;
+        }
+
         try
         {
             Type? componentManager = FindComponentManager();
