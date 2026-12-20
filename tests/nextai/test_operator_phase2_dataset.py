@@ -368,6 +368,7 @@ class OperatorPhase2RecordTests(unittest.TestCase):
                 "contract": "nextai_action_plan.v2",
                 "input": {
                     "host_context": {"host_id": "autocad"},
+                    "service_discipline": "electrical",
                     "available_native_tools": [
                         {"host": "autocad", "tool_id": "native_create", "schema_version": "schema-v1",
                          "schema": {"type": "object", "properties": {"length_mm": {"type": "number"}}}}
