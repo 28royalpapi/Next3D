@@ -330,8 +330,23 @@ def _gui_collection(Gui, method_name: str, fallback):
 
 
 def discover_capabilities(query: str = ""):
-    """Discover optional GUI commands when available; native typed tools work headlessly."""
+    """Discover commands and the real live Qt toolbar without invoking UI actions."""
     App, Gui = _apps()
+    try:
+        from .native_ui_catalog import capture_freecad_ui_catalog
+        native_ui_catalog = capture_freecad_ui_catalog(Gui, App) if Gui is not None else {
+            "schema_version": "1.0.0", "host_id": "freecad",
+            "discovery_source": {"toolbars": "unavailable", "read_only": True, "actions_invoked": False},
+            "toolbars": [], "toolbar_count": 0, "toolbar_action_count": 0,
+            "registered_commands": [], "registered_command_count": 0,
+        }
+    except Exception as exc:
+        native_ui_catalog = {
+            "schema_version": "1.0.0", "host_id": "freecad",
+            "discovery_source": {"toolbars": "capture_failed", "read_only": True, "actions_invoked": False},
+            "capture_error": str(exc)[:300],
+            "toolbars": [], "toolbar_count": 0, "toolbar_action_count": 0,
+        }
     workbenches = _gui_collection(Gui, "listWorkbenches", {})
     commands = _gui_collection(Gui, "listCommands", [])
     if isinstance(workbenches, dict):
@@ -360,6 +375,7 @@ def discover_capabilities(query: str = ""):
         "command_count": len(command_ids),
         "commands": selected_commands,
         "commands_truncated": len(command_ids) > len(selected_commands),
+        "native_ui_catalog": native_ui_catalog,
         "native_formats": [
             "FCStd", "STEP", "IGES", "BREP", "STL", "OBJ", "DXF", "SVG", "IFC"
         ],
