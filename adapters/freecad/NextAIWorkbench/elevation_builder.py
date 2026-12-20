@@ -7,6 +7,7 @@ walls/openings/slabs/stairs and the roof attached to the top level.
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 from typing import Iterable
 
@@ -16,21 +17,52 @@ class ElevationError(ValueError):
 
 
 def _template_path(App) -> Path:
-    try:
-        resource_root = Path(App.getResourceDir())
-    except Exception as exc:
-        raise ElevationError("FreeCAD did not expose its resource directory for TechDraw templates.") from exc
+    """Find the official TechDraw template across installed and portable layouts."""
+    roots: list[Path] = []
+    configured = os.environ.get("NEXTAI_TECHDRAW_TEMPLATE_DIR", "").strip()
+    if configured:
+        roots.append(Path(configured).expanduser())
+    for getter in ("getResourceDir", "getHomePath", "getUserAppDataDir"):
+        try:
+            value = getattr(App, getter)()
+            if value:
+                roots.append(Path(value).expanduser())
+        except Exception:
+            # Not every supported FreeCAD build exposes all three getters.
+            continue
 
-    candidates = (
-        resource_root / "Mod" / "TechDraw" / "Templates" / "A3_LandscapeTD.svg",
-        resource_root / "Mod" / "TechDraw" / "Templates" / "A4_LandscapeTD.svg",
-    )
+    template_names = ("A3_LandscapeTD.svg", "A4_LandscapeTD.svg")
+    candidates: list[Path] = []
+    seen_roots: set[str] = set()
+    for root in roots:
+        try:
+            resolved = root.resolve()
+        except OSError:
+            continue
+        key = str(resolved).casefold()
+        if key in seen_roots or not resolved.is_dir():
+            continue
+        seen_roots.add(key)
+        # Resource APIs vary between an installation root, its data directory,
+        # and the Mod directory itself. Check the official layouts explicitly.
+        candidates.extend(
+            base / "Mod" / "TechDraw" / "Templates" / name
+            for base in (resolved, resolved / "data", resolved / "share")
+            for name in template_names
+        )
+        candidates.extend(
+            resolved / "TechDraw" / "Templates" / name for name in template_names
+        )
+        if resolved.name.casefold() == "templates":
+            candidates.extend(resolved / name for name in template_names)
     for candidate in candidates:
         if candidate.is_file() and not candidate.is_symlink():
             return candidate
+
     raise ElevationError(
-        "The FreeCAD TechDraw A3/A4 landscape template was not found. "
-        "Install/enable the official TechDraw workbench; no elevation sheet was created."
+        "The official FreeCAD TechDraw A3/A4 landscape template was not found in "
+        "NEXTAI_TECHDRAW_TEMPLATE_DIR, getResourceDir(), getHomePath() or "
+        "getUserAppDataDir(); no elevation sheet was created."
     )
 
 
