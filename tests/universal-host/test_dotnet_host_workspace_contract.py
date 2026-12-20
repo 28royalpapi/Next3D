@@ -81,8 +81,13 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
 
     def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
-        self.assertIn("creates one storey/level per approved plan", source)
-        self.assertIn("coordinated levels, stairs, vertical circulation", source)
+        # Assert the current deterministic validator guards the full per-storey
+        # brief rather than a retired wording fragment from the earlier prompt.
+        self.assertIn("HasValidLevelRoomPrograms(storeyCount)", source)
+        self.assertIn("HasValidLevelFloorPlates(storeyCount)", source)
+        self.assertIn("HasValidLevelOpeningCounts(storeyCount)", source)
+        self.assertIn("A multi-storey architectural building must include a staircase", source)
+        self.assertIn("floor_to_floor_height_mm", source)
 
 
 if __name__ == "__main__":
