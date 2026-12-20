@@ -97,6 +97,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly TextBox _input;
     private readonly Button _send;
     private readonly Button _approve;
+    private readonly Button _attachDrawings;
+    private readonly Button _clearDrawings;
+    private readonly TextBlock _attachmentStatus;
+    private readonly List<string> _attachedDrawingPaths = new();
     private readonly TextBlock _status;
     private readonly ProgressBar _busyIndicator;
     private readonly Canvas _preview;
@@ -246,6 +250,40 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             BorderThickness = new Thickness(1),
             ToolTip = "Describe the engineering task. NextAI will ask one missing question at a time."
         };
+        var drawingRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        _attachDrawings = new Button
+        {
+            Content = "Attach drawing image(s)",
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Attach up to three PNG, JPEG or WebP architectural drawing sheets for local visual interpretation."
+        };
+        _clearDrawings = new Button
+        {
+            Content = "Clear",
+            Padding = new Thickness(8, 5, 8, 5),
+            IsEnabled = false,
+            ToolTip = "Remove attached drawing sheets from the next model request."
+        };
+        _attachmentStatus = new TextBlock
+        {
+            Text = "No drawing image attached",
+            FontSize = 9,
+            Foreground = Brushes.DimGray,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(6, 0, 0, 0)
+        };
+        _attachDrawings.Click += (_, _) => AttachDrawingImages();
+        _clearDrawings.Click += (_, _) => ClearDrawingImages();
+        drawingRow.Children.Add(_attachDrawings);
+        drawingRow.Children.Add(_clearDrawings);
+        drawingRow.Children.Add(_attachmentStatus);
+
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         _send = new Button
         {
@@ -273,6 +311,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _approve.Click += (_, _) => ApprovePlan();
         buttons.Children.Add(_send);
         buttons.Children.Add(_approve);
+        footer.Children.Add(drawingRow);
         footer.Children.Add(_input);
         footer.Children.Add(buttons);
         Grid.SetRow(footer, 4);
@@ -315,6 +354,64 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _busyIndicator.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         _busyIndicator.IsIndeterminate = busy;
         _send.Content = busy ? "Working…" : "Send";
+    }
+
+    private void AttachDrawingImages()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Attach architectural drawing sheets",
+            Filter = "Drawing images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() != true) return;
+        if (dialog.FileNames.Length > 3)
+        {
+            MessageBox.Show("Attach no more than three drawing sheets in one request.",
+                "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        long totalBytes = 0;
+        foreach (string file in dialog.FileNames)
+        {
+            string extension = Path.GetExtension(file).ToLowerInvariant();
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp"))
+            {
+                MessageBox.Show("Only PNG, JPEG and WebP drawing images are supported.",
+                    "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var info = new FileInfo(file);
+            if (!info.Exists || info.Length <= 0)
+            {
+                MessageBox.Show("A selected drawing image is missing or empty: " + file,
+                    "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            totalBytes += info.Length;
+        }
+        if (totalBytes > 15L * 1024L * 1024L)
+        {
+            MessageBox.Show("The combined drawing-image size must not exceed 15 MB.",
+                "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _attachedDrawingPaths.Clear();
+        _attachedDrawingPaths.AddRange(dialog.FileNames);
+        _attachmentStatus.Text = _attachedDrawingPaths.Count + " sheet(s): " +
+            string.Join(", ", _attachedDrawingPaths.Select(Path.GetFileName));
+        _clearDrawings.IsEnabled = true;
+        ReportProgress("Attached drawing images will be sent to the local vision model with your next message.");
+    }
+
+    private void ClearDrawingImages()
+    {
+        _attachedDrawingPaths.Clear();
+        _attachmentStatus.Text = "No drawing image attached";
+        _clearDrawings.IsEnabled = false;
     }
 
     private async Task SendAsync()
@@ -666,6 +763,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
             confirmed_brief = _brief.ToDictionary(item => item.Key, item => item.Value),
+            drawing_sheets = _attachedDrawingPaths.Select((path, index) => new
+            {
+                sheet_id = "attached-sheet-" + (index + 1).ToString(CultureInfo.InvariantCulture),
+                title = Path.GetFileNameWithoutExtension(path),
+                discipline = "architecture",
+                kind = "architectural_floor_plan",
+                media_type = Path.GetExtension(path).ToLowerInvariant()
+            }).ToArray(),
             user_message = question
         });
 
@@ -677,6 +782,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
             HostOperationProfile(_hostId);
+        if (_attachedDrawingPaths.Count > 0)
+        {
+            activeSystemPrompt += Environment.NewLine +
+                "VISUAL DRAWING INPUT CONTRACT: The user attached one or more architectural drawing sheets as image pixels. " +
+                "Read the actual pixels; do not infer the drawing from its filename. Identify room labels, dimensions, walls, " +
+                "doors, windows, stairs, level identifiers, symbols, notes and relationships that are visibly present. " +
+                "Use the images as source evidence when preparing the native floor_plan or building_spec. Preserve explicit " +
+                "dimensions and labels. Mark uncertain or unreadable information as unknown and ask one concise clarification " +
+                "when it is essential. Do not silently invent obscured geometry, scale, room sizes or missing upper-floor details. " +
+                "This attached-image mode is for architectural floor-plan references; mechanical, electrical and plumbing " +
+                "drawing execution requires the separate native engineering action-plan path and must not be claimed here.";
+        }
         if (confirmedGridMode)
         {
             activeSystemPrompt += Environment.NewLine +
@@ -693,7 +810,32 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         foreach (var item in _history.Skip(Math.Max(0, _history.Count - 10)))
             messages.Add(new { role = item.Role, content = item.Content });
-        messages.Add(new { role = "user", content = userMessage });
+        if (_attachedDrawingPaths.Count == 0)
+        {
+            messages.Add(new { role = "user", content = userMessage });
+        }
+        else
+        {
+            var userContent = new List<object>();
+            foreach (string imagePath in _attachedDrawingPaths)
+            {
+                byte[] bytes = File.ReadAllBytes(imagePath);
+                if (bytes.Length == 0 || bytes.Length > 15L * 1024L * 1024L)
+                    throw new InvalidDataException("Attached drawing image is empty or exceeds the 15 MB request limit: " + imagePath);
+                string extension = Path.GetExtension(imagePath).ToLowerInvariant();
+                string mime = extension switch
+                {
+                    ".png" => "image/png",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".webp" => "image/webp",
+                    _ => throw new InvalidDataException("Unsupported drawing image format: " + extension)
+                };
+                string dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes);
+                userContent.Add(new { type = "image_url", image_url = new { url = dataUrl, detail = "high" } });
+            }
+            userContent.Add(new { type = "text", text = userMessage });
+            messages.Add(new { role = "user", content = userContent });
+        }
 
         int requestedRoomCount = 1;
         if (_brief.TryGetValue("room_program", out JsonElement currentRoomProgram) &&
