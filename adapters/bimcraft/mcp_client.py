@@ -146,6 +146,7 @@ class BIMCraftMCPClient:
         self._notify("notifications/initialized", {})
         self._tools = self._load_tools()
         server = initialized.get("serverInfo") or {}
+        self.server_info = dict(server)
         server_version = str(server.get("version") or "").strip()
         negotiated_protocol = str(initialized.get("protocolVersion") or "").strip()
         if not server_version:
@@ -281,6 +282,37 @@ class BIMCraftMCPClient:
 
     def desktop_context(self) -> Any:
         return self.call_tool("desktop_context")
+
+    def capture_live_surface(self) -> dict[str, Any]:
+        """Capture live MCP tools, native commands and project state without mutation."""
+        if self._process is None or self._process.poll() is not None:
+            raise BIMCraftMCPError("BIMCraft must be connected to its live desktop process.")
+        tools = [
+            {
+                "name": item.get("name"),
+                "description": item.get("description", ""),
+                "input_schema": item.get("inputSchema", {}),
+            }
+            for item in self._tools.values()
+        ]
+        return {
+            "schema_version": "1.0.0",
+            "host_id": "bimcraft",
+            "server": dict(getattr(self, "server_info", {}) or {}),
+            "protocol_version": self.protocol_version,
+            "read_only": True,
+            "actions_invoked": False,
+            "discovery_source": {
+                "mcp_tools": "live MCP tools/list",
+                "native_commands": "live BIMCraft list_commands",
+                "project_state": "live BIMCraft inspect_model",
+                "read_only": True,
+                "actions_invoked": False,
+            },
+            "mcp_tools": tools,
+            "native_command_catalog": self.list_commands(),
+            "project_snapshot": self.inspect_model(),
+        }
 
     def execute_atomic(
         self,
