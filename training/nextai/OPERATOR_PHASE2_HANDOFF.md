@@ -118,7 +118,7 @@ The processor requires each image to be a local, hash-verified raster file with 
 
 The SFT builder inserts real image placeholders into the model's user message and places the corresponding image paths in the `images` field, which the vision collator resolves to pixels. The visual sheet manifest gives the model the sheet/level/discipline metadata. The CPU tests must verify that the actual raster bytes are present, distinct, readable and correctly ordered.
 
-**Important status:** the visual-input validator and multimodal SFT wiring have been added, but there are no approved/licensed 8,000-record source images or native trace records yet. The current CPU preflight is still being brought to a passing state; do not claim visual training data is collected or complete.
+**Important status:** visual-input validation and multimodal SFT wiring are implemented. The CPU preflight passed all 13 Phase 2 processor tests, including checks for raster bytes, hashes, image size, source permissions, separate ground/first images and the multimodal user-message format. No approved/licensed 8,000-record source images or native trace records have been collected; passing tests do not mean the training corpus exists.
 
 ## Phase 2 dataset processor — what exists and what does not
 
@@ -175,8 +175,8 @@ The incorrect training run was not stopped by the automation attempt:
 
 - Failed initial stop workflow: https://github.com/28royalpapi/Next3D/actions/runs/50626208871 (raw endpoint returned 404).
 - Later official Kaggle SDK cancellation attempt: GitHub run https://github.com/28royalpapi/Next3D/actions/runs/50626003051 (SDK call returned 403 Forbidden for attempted version IDs).
-- **Latest verified live status:** read-only audit workflow https://github.com/28royalpapi/Next3D/actions/runs/50628108463 succeeded. At 2026-12-20 12:57:49 UTC (13:57:49 WAT), the unversioned kernel, version 4 and version 5 all reported `KernelWorkerStatus.RUNNING`.
-- At that same audit Kaggle quota showed 6.23h used and 23.77h remaining (30h total; refresh 2026-12-26T00:00:00Z).
+- **Latest verified live status:** read-only audit workflow https://github.com/28royalpapi/Next3D/actions/runs/50630040159 succeeded. At 2026-12-20 13:16:27 UTC (14:16:27 WAT), the unversioned kernel reported `KernelWorkerStatus.RUNNING`; version 4 and version 5 also reported RUNNING.
+- At that same audit Kaggle quota showed 6.85h used and 23.15h remaining (30h total; refresh 2026-12-26T00:00:00Z).
 - The version 4 and version 5 log commands returned empty output; no optimizer step or loss progress is confirmed.
 - **The Kaggle notebook itself has NOT been stopped.** The current GitHub/Kaggle authenticated API route returns 403 for the cancellation request. Do not claim the GPU run is stopped.
 - Manual stop still required: open the target Kaggle notebook's Active Events panel or its running version and use the Cancel control. Do not delete the notebook. Afterward re-run the read-only audit and confirm the CLI reports no RUNNING/QUEUED state.
@@ -203,11 +203,19 @@ Do not submit Phase 2 to Kaggle until all of these are true:
 **Current decision: NO KAGGLE SUBMISSION.** A new notebook is not to be pushed merely because the data processor exists or the CI tests pass. The data and host acceptance evidence must exist first.
 
 
+## Visual intake and drawing-to-native workflow audit
+
+The live `NextAIDesignerControl.cs` system prompt has been source-reviewed. It already asks for building type/form, storey intent/count, per-dwelling bedrooms/master bedrooms/bathrooms/en-suite bathrooms/separate WCs, scaled versus schematic dimensions, stair configuration/location/width, vertical dimensions and independent floor plates, upper-floor strategy, and separately requested architectural/electrical/mechanical/plumbing services. It also prohibits claims of native MEP or multi-storey success without a host validation receipt.
+
+That interview prompt is the brief-gathering layer. Phase 2 visual training adds the drawing-reading layer: image sheet(s) + title/scale/level/discipline metadata + the confirmed user brief become multimodal input. The model produces the deployed structured floor-plan/building proposal; the native host adapter executes it after approval; an independently captured trace validates and records the native objects and saved project.
+
+Each two-storey record must include separate ground and first-floor raster inputs with different hashes and explicit level IDs. MEP records have one service discipline per record (electrical, mechanical or plumbing), the matching discipline drawing image, and architectural/coordination context. The validator checks each of the three disciplines on every host for training, validation and held-out test. A plan image or web link without its licensed local raster asset and linked native result is not an accepted operator training record.
+
 ## Latest repository evidence (2026-12-20)
 
 ### Completed and verified
 
-- Phase 2 contract/preflight run **50628148435**: success. JSON schema valid; Python compilation passed; all 13 Phase 2 processor tests passed; dataset CLI and fresh-adapter trainer CLI checks passed. Log: https://github.com/28royalpapi/Next3D/actions/runs/50628148435
+- Phase 2 contract/preflight run **50630009277**: success after multimodal image validation was added. JSON schema valid; Python compilation passed; all 13 Phase 2 processor tests passed; the dataset CLI and fresh-adapter trainer CLI checks passed. The tests verify actual PNG image bytes, unique floor-sheet images, distinct level IDs, image/license hashes and image-plus-text multimodal message composition. Log: https://github.com/28royalpapi/Next3D/actions/runs/50630009277
 - Phase 2 preflight run **50628253709**: success after MEP split-coverage and project-lineage metadata updates. https://github.com/28royalpapi/Next3D/actions/runs/50628253709
 - Old accidental 1,000-to-3,000-step GitHub workflow **50627874644** was cancelled. Its actual Kaggle submission step was skipped. Cancellation workflow **50627995428** succeeded.
 - The old continuation workflow file is disabled at job level (`if: false`); workflow run **50628037661** was skipped.
