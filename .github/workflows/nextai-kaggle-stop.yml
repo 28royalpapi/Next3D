@@ -53,7 +53,7 @@ jobs:
 
           cancellations = []
           for version_id in VERSION_IDS:
-              url = f"https://api.kaggle.com/api/v1/kernels/cancel-session/{version_id}"
+              url = f"https://kaggle.com/api/v1/kernels/cancel-session/{version_id}"
               try:
                   # Kaggle's generated SDK serializes kernelSessionId in the JSON
                   # request body as well as placing it in the REST path.
