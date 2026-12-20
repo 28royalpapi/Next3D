@@ -61,38 +61,69 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "before_state_sha256": before_hash if sequence == 0 else after_hash,
             "after_state_sha256": after_hash,
         })
-    model_target = {
-        "message": "I have prepared the confirmed two-bedroom proposal.",
-        "brief_updates": {},
-        "floor_plan": {
+    def make_floor_plan(width: int, depth: int, *, upper: bool = False):
+        rooms = [
+            {"id": "bedroom-1", "name": "Bedroom 1", "space_type": "bedroom",
+             "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 3500, "depth_mm": 4000}},
+            {"id": "bedroom-2", "name": "Bedroom 2", "space_type": "bedroom",
+             "rect": {"x_mm": 3500, "y_mm": 0, "width_mm": 3500, "depth_mm": 4000}},
+            {"id": "living", "name": "Living Room" if not upper else "Family Lounge",
+             "space_type": "living",
+             "rect": {"x_mm": 0, "y_mm": 4000, "width_mm": 5000, "depth_mm": 4000}},
+        ]
+        if upper:
+            rooms[0]["rect"]["x_mm"] = 500
+            rooms[1]["rect"]["x_mm"] = 4000
+            rooms[2]["rect"] = {"x_mm": 0, "y_mm": 4000, "width_mm": 4500, "depth_mm": 3500}
+        return {
             "schema_version": "1.0.0",
             "units": "mm",
-            "envelope": {"width_mm": 12000, "depth_mm": 9000},
+            "plot": {"width_mm": 20000, "depth_mm": 15000},
+            "floor_plate": {"x_mm": 0 if not upper else 1000, "y_mm": 0 if not upper else 1000,
+                            "width_mm": width, "depth_mm": depth},
+            "envelope": {"width_mm": width, "depth_mm": depth},
             "wall_height_mm": 3000,
             "wall_thickness_mm": 200,
             "grid": None,
-            "rooms": [
-                {"id": "bedroom-1", "name": "Bedroom 1", "space_type": "bedroom",
-                 "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
-                {"id": "bedroom-2", "name": "Bedroom 2", "space_type": "bedroom",
-                 "rect": {"x_mm": 4000, "y_mm": 0, "width_mm": 4000, "depth_mm": 4000}},
-            ],
+            "rooms": rooms,
             "openings": [],
             "roof": {"type": "flat", "pitch_degrees": 0, "thickness_mm": 150, "overhang_mm": 0,
                      "ridge_direction": "x"},
-        },
+        }
+
+    model_target = {
+        "message": "I have prepared the confirmed two-bedroom proposal.",
+        "brief_updates": {},
+        "floor_plan": make_floor_plan(12000, 9000),
         "building_spec": None,
     }
     if family == "distinct_ground_first_floor":
+        ground_plan = make_floor_plan(12000, 9000)
+        upper_plan = make_floor_plan(10000, 8000, upper=True)
         model_target["floor_plan"] = None
         model_target["building_spec"] = {
             "schema_version": "1.0.0",
             "units": "mm",
+            "plot": {"width_mm": 20000, "depth_mm": 15000},
             "levels": [
-                {"level_id": "ground", "floor_plan": {"rooms": ["ground-specific"]}},
-                {"level_id": "first", "floor_plan": {"rooms": ["first-specific"]}},
+                {"level_id": "ground", "level_name": "Ground Floor",
+                 "floor_plate": {"x_mm": 0, "y_mm": 0, "width_mm": 12000, "depth_mm": 9000},
+                 "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2800,
+                 "slab_thickness_mm": 200, "ceiling_service_zone_mm": 100,
+                 "floor_plan": ground_plan},
+                {"level_id": "first", "level_name": "First Floor",
+                 "floor_plate": {"x_mm": 1000, "y_mm": 1000, "width_mm": 10000, "depth_mm": 8000},
+                 "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2800,
+                 "slab_thickness_mm": 200, "ceiling_service_zone_mm": 100,
+                 "floor_plan": upper_plan},
             ],
+            "staircases": [{
+                "source_level_id": "ground", "upper_level_id": "first", "type": "dog_leg",
+                "clear_width_mm": 1000, "tread_depth_mm": 280, "landing_depth_mm": 1000,
+                "stairwell_rect": {"x_mm": 4000, "y_mm": 3000, "width_mm": 3000, "depth_mm": 4000},
+            }],
         }
+
 
     return {
         "schema_version": "nextai.native-operator-trace.v1",
