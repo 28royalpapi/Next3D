@@ -82,7 +82,7 @@ class ResidentialTopologyTests(unittest.TestCase):
 
     def test_rejects_a_bedroom_window_on_an_internal_wall(self):
         plan = four_bedroom_plan()
-        next(item for item in plan["openings"] if item["id"] == "bed4-window")["wall"] = "west"
+        next(item for item in plan["openings"] if item["id"] == "bed4-window")["wall"] = "west"; next(item for item in plan["openings"] if item["id"] == "bed4-window")["offset_mm"] = 100
         with self.assertRaisesRegex(FloorPlanError, "true exterior wall"):
             validate_residential_topology(plan)
 
