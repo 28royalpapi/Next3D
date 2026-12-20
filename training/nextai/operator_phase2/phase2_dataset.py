@@ -17,16 +17,26 @@ from typing import Any
 import sys
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
-BUCKET_TARGETS = {
+HOST_BUCKET_TARGETS = {
     "autocad": 3200,
     "revit": 3200,
     "freecad": 600,
     "bimcraft": 600,
-    # The 400-record remainder is explicitly reserved for multi-host MEP
-    # coordination and cross-application recovery, not silently discarded.
-    "cross_host_mep": 400,
 }
-TOTAL_TRAIN_TARGET = sum(BUCKET_TARGETS.values())
+CROSS_HOST_MEP_TARGET = 400
+# Kept as a full reference map for reports/tests; preparation defaults to the
+# four host buckets only and requires an explicit user-approved CLI opt-in
+# before it accepts or counts the additional cross-host MEP bucket.
+BUCKET_TARGETS = {**HOST_BUCKET_TARGETS, "cross_host_mep": CROSS_HOST_MEP_TARGET}
+TOTAL_HOST_TRAIN_TARGET = sum(HOST_BUCKET_TARGETS.values())
+TOTAL_TRAIN_TARGET = TOTAL_HOST_TRAIN_TARGET + CROSS_HOST_MEP_TARGET
+
+
+def allocation_targets(*, confirm_cross_host_mep_allocation: bool = False) -> dict[str, int]:
+    targets = dict(HOST_BUCKET_TARGETS)
+    if confirm_cross_host_mep_allocation:
+        targets["cross_host_mep"] = CROSS_HOST_MEP_TARGET
+    return targets
 SPLITS = ("train", "validation", "test")
 VISUAL_IMAGE_KINDS = {
     "architectural_floor_plan", "electrical_plan", "mechanical_plan",
@@ -371,6 +381,7 @@ def validate_record(
     evidence_root: Path,
     *,
     allow_test_fixture: bool = False,
+    confirm_cross_host_mep_allocation: bool = False,
 ) -> dict[str, Any]:
     """Validate one real host trace and verify the hashes of its saved evidence."""
     _require(isinstance(record, dict), "record must be a JSON object")
@@ -382,7 +393,12 @@ def validate_record(
     _require(split in SPLITS, f"{record_id}: split must be train, validation or test")
 
     bucket = record.get("allocation_bucket")
-    _require(bucket in BUCKET_TARGETS, f"{record_id}: unknown allocation_bucket {bucket!r}")
+    _require(
+        bucket in HOST_BUCKET_TARGETS
+        or (bucket == "cross_host_mep" and confirm_cross_host_mep_allocation),
+        f"{record_id}: allocation bucket {bucket!r} is not enabled; the 400-record "
+        "cross_host_mep bucket requires explicit --confirm-cross-host-mep-allocation approval",
+    )
     host_scope = record.get("host_scope")
     _require(isinstance(host_scope, list) and host_scope, f"{record_id}: host_scope is required")
     _require(len(host_scope) == len(set(host_scope)), f"{record_id}: host_scope contains duplicates")
@@ -756,20 +772,38 @@ def _validate_split_lineage(reports: dict[str, list[dict[str, Any]]]) -> None:
             seen[lineage] = split
 
 
-def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+def _check_coverage(
+    reports: dict[str, list[dict[str, Any]]],
+    *,
+    confirm_cross_host_mep_allocation: bool = False,
+) -> dict[str, Any]:
     train = reports["train"]
     val = reports["validation"]
     test = reports["test"]
+    targets = allocation_targets(
+        confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
+    )
     bucket_counts = Counter(item["allocation_bucket"] for item in train)
-    for bucket, target in BUCKET_TARGETS.items():
+    unexpected = set(bucket_counts) - set(targets)
+    _require(
+        not unexpected,
+        "training records contain allocation bucket(s) that are not enabled: "
+        f"{sorted(unexpected)}. The 400-record cross_host_mep bucket requires "
+        "explicit --confirm-cross-host-mep-allocation approval.",
+    )
+    for bucket, target in targets.items():
         _require(bucket_counts[bucket] == target,
                  f"training allocation {bucket}: expected exactly {target}, found {bucket_counts[bucket]}")
-    _require(len(train) == TOTAL_TRAIN_TARGET,
-             f"training set must contain exactly {TOTAL_TRAIN_TARGET} unique native traces; found {len(train)}")
+    target_total = sum(targets.values())
+    _require(len(train) == target_total,
+             f"training set must contain exactly {target_total} unique native traces; found {len(train)}")
 
     for split, items in (("validation", val), ("test", test)):
         buckets = {item["allocation_bucket"] for item in items}
-        missing = set(BUCKET_TARGETS) - buckets
+        missing = set(targets) - buckets
+        unexpected_split_buckets = buckets - set(targets)
+        _require(not unexpected_split_buckets,
+                 f"{split} contains disabled allocation bucket(s): {sorted(unexpected_split_buckets)}")
         _require(not missing, f"{split} set has no native evidence for allocation bucket(s): {sorted(missing)}")
 
     domain_counts_by_host: dict[str, dict[str, int]] = {}
@@ -808,21 +842,22 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             _require(len(distinct_plots) >= 2,
                      f"{host} {split_name} two-bedroom tests must use at least two different confirmed plot dimensions")
 
-    mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
-    mep_val = [item for item in val if item["allocation_bucket"] == "cross_host_mep"]
-    mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
-    for split_name, items in (("training", mep_train), ("validation", mep_val), ("held-out test", mep_test)):
-        _require(set(host for item in items for host in item["host_scope"]) == set(HOSTS),
-                 f"{split_name} MEP coordination traces must exercise all four host tool surfaces")
-        for host in HOSTS:
-            service_coverage = {
-                item["service_discipline"] for item in items
-                if item["allocation_bucket"] == "cross_host_mep" and host in item["host_scope"]
-            }
-            _require(set(MEP_DISCIPLINES).issubset(service_coverage),
-                     f"{split_name} MEP traces for {host} must cover electrical, mechanical and plumbing separately")
-    _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
-             "held-out set must include a real cross-host MEP coordination test")
+    if confirm_cross_host_mep_allocation:
+        mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
+        mep_val = [item for item in val if item["allocation_bucket"] == "cross_host_mep"]
+        mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
+        for split_name, items in (("training", mep_train), ("validation", mep_val), ("held-out test", mep_test)):
+            _require(set(host for item in items for host in item["host_scope"]) == set(HOSTS),
+                     f"{split_name} MEP coordination traces must exercise all four host tool surfaces")
+            for host in HOSTS:
+                service_coverage = {
+                    item["service_discipline"] for item in items
+                    if item["allocation_bucket"] == "cross_host_mep" and host in item["host_scope"]
+                }
+                _require(set(MEP_DISCIPLINES).issubset(service_coverage),
+                         f"{split_name} MEP traces for {host} must cover electrical, mechanical and plumbing separately")
+        _require(any(item["scenario_family"] == "mep_coordination" for item in mep_test),
+                 "held-out set must include a real cross-host MEP coordination test")
 
     return {
         "train": dict(sorted(bucket_counts.items())),
@@ -1074,7 +1109,13 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = False) -> dict[str, Any]:
+def prepare_dataset(
+    input_dir: Path,
+    output_dir: Path,
+    *,
+    validate_only: bool = False,
+    confirm_cross_host_mep_allocation: bool = False,
+) -> dict[str, Any]:
     input_dir = input_dir.resolve()
     reports: dict[str, list[dict[str, Any]]] = {}
     rows_by_split: dict[str, list[dict[str, Any]]] = {}
@@ -1086,7 +1127,10 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
             _require(row.get("split") == split,
                      f"{row.get('record_id', '<missing>')}: row is in the wrong split file")
             row["_evidence_root"] = str(input_dir)
-            summary = validate_record(row, input_dir)
+            summary = validate_record(
+                row, input_dir,
+                confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation,
+            )
             _require(summary["record_id"] not in seen_ids,
                      f"duplicate record_id across splits: {summary['record_id']}")
             seen_ids.add(summary["record_id"])
@@ -1095,7 +1139,12 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
         rows_by_split[split] = rows
 
     _validate_split_lineage(reports)
-    coverage = _check_coverage(reports)
+    coverage = _check_coverage(
+        reports, confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
+    )
+    targets = allocation_targets(
+        confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
+    )
     manifest = {
         "schema_version": "nextai.operator-phase2-dataset.v1",
         "status": "PASS",
@@ -1104,7 +1153,8 @@ def prepare_dataset(input_dir: Path, output_dir: Path, *, validate_only: bool = 
         "training_record_count": len(reports["train"]),
         "validation_record_count": len(reports["validation"]),
         "test_record_count": len(reports["test"]),
-        "training_allocation_target": BUCKET_TARGETS,
+        "training_allocation_target": targets,
+        "cross_host_mep_allocation_confirmed": confirm_cross_host_mep_allocation,
         "training_allocation_actual": coverage["train"],
         "split_allocation_counts": coverage,
         "unique_record_ids": len(seen_ids),
@@ -1159,8 +1209,17 @@ def main() -> int:
                         help="Output directory for prepared SFT splits and evidence sidecars.")
     parser.add_argument("--validate-only", action="store_true",
                         help="Validate all source traces and quotas without writing SFT data.")
+    parser.add_argument(
+        "--confirm-cross-host-mep-allocation",
+        action="store_true",
+        help="Explicitly approve adding the proposed 400 cross-host MEP records to the 7,600 host-specific records.",
+    )
     args = parser.parse_args()
-    result = prepare_dataset(args.input_dir, args.output_dir, validate_only=args.validate_only)
+    result = prepare_dataset(
+        args.input_dir, args.output_dir,
+        validate_only=args.validate_only,
+        confirm_cross_host_mep_allocation=args.confirm_cross_host_mep_allocation,
+    )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
 
