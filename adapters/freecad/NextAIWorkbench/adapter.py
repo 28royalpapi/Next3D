@@ -21,6 +21,11 @@ for candidate in CORE_PATHS:
 from nextai_host_core import HostIdentity, broker_token  # noqa: E402
 from host_version_support import resolve_freecad  # noqa: E402
 
+UI_CATALOG_PATH = HERE.parents[1] / "nextcad-ai" / "NextAI" / "next_ai"
+if UI_CATALOG_PATH.is_dir() and str(UI_CATALOG_PATH) not in sys.path:
+    sys.path.insert(0, str(UI_CATALOG_PATH))
+from native_ui_catalog import capture_freecad_ui_catalog  # noqa: E402
+
 BROKER = "http://127.0.0.1:8020"
 
 
@@ -65,9 +70,12 @@ CAPABILITIES = [
 
 def register_with_broker() -> dict:
     identity = host_identity()
+    App, Gui, _Part = _app_modules()
+    ui_catalog = capture_freecad_ui_catalog(Gui, App)
     payload = {
         "host": identity.to_dict(),
         "capabilities": CAPABILITIES,
+        "native_ui_catalog": ui_catalog,
     }
     request = Request(
         BROKER + "/v1/hosts/register",
