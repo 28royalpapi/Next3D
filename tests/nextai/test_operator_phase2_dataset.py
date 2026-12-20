@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import struct
 import tempfile
+import zlib
 import unittest
 from pathlib import Path
 
@@ -18,6 +20,40 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def write_test_png(path: Path, seed: int) -> str:
+    """Create a deterministic, drawing-like 512px raster for CPU unit tests."""
+    width = height = 512
+    rows = []
+    for y in range(height):
+        row = bytearray([0])
+        for x in range(width):
+            wall = (
+                x in (32, 480) or y in (32, 480)
+                or (x == 256 and 32 < y < 480)
+                or (y == 256 and 32 < x < 480)
+                or (x == 160 + (seed % 5) * 8 and 80 < y < 420)
+                or (y == 160 + (seed % 7) * 6 and 80 < x < 420)
+            )
+            text_stroke = (
+                50 <= y <= 62 and (x + seed * 3) % 19 < 12
+            ) or (
+                450 <= y <= 462 and (x + seed * 5) % 23 < 14
+            )
+            value = 0 if wall or text_stroke else 255
+            row.extend((value, value, value))
+        rows.append(bytes(row))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    payload = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr)
+    payload += chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    return digest(path)
+
+
 def make_record(root: Path, *, source_type="native_application_session", bucket="autocad",
                 host_scope=None, family="two_bedroom_variable_plot", split="test",
                 domain="architecture"):
@@ -30,6 +66,40 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
     receipt.write_text(json.dumps({"host_process_seen": True}), encoding="utf-8")
     before_hash = "1" * 64
     after_hash = "2" * 64
+    visual_inputs = []
+
+    def add_visual(sheet_id, kind, discipline, level_id=None):
+        visual_path = root / "visuals" / f"{sheet_id}.png"
+        image_hash = write_test_png(visual_path, seed=len(visual_inputs) + len(sheet_id))
+        visual_inputs.append({
+            "sheet_id": sheet_id,
+            "kind": kind,
+            "discipline": discipline,
+            "level_id": level_id,
+            "title": sheet_id.replace("-", " ").title(),
+            "scale": "1:100",
+            "artifact": {
+                "path": str(visual_path.relative_to(root)),
+                "sha256": image_hash,
+            },
+            "source": {
+                "source_type": "user_owned",
+                "terms_reviewed": True,
+                "permission_status": "granted",
+                "license": "test-fixture-only",
+                "user_consent": True,
+            },
+        })
+
+    if family == "distinct_ground_first_floor":
+        add_visual("ground-plan", "architectural_floor_plan", "architecture", "ground")
+        add_visual("first-plan", "architectural_floor_plan", "architecture", "first")
+    else:
+        add_visual("ground-plan", "architectural_floor_plan", "architecture", "ground")
+    if bucket == "cross_host_mep":
+        service = "electrical"
+        add_visual("electrical-plan", "electrical_plan", service, "ground")
+
     host_runtime = {
         host: {
             "application_version": "test-version",
@@ -137,10 +207,12 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "task_type": "create",
             "domain": domain,
             "scenario_family": family,
+            "service_discipline": "electrical" if bucket == "cross_host_mep" else None,
             "confirmed_specification": {"plot_width_mm": 20000, "plot_depth_mm": 15000},
             "acceptance_requirements": ["native_recompute", "save_close_reopen"],
         },
         "runtime": {"hosts": host_runtime, "available_tools": available_tools},
+        "visual_inputs": visual_inputs,
         "model_io": {
             "contract": "nextai_designer_control.v1",
             "input": {
@@ -318,6 +390,7 @@ class OperatorPhase2RecordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             record = make_record(root)
+            record["_evidence_root"] = str(root)
             example = phase2._to_sft(record)
             user_context = json.loads(example["messages"][1]["content"])
             assistant_target = json.loads(example["messages"][2]["content"])
