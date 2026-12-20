@@ -376,7 +376,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         long totalBytes = 0;
         foreach (string file in dialog.FileNames)
         {
-            string extension = Path.GetExtension(file).ToLowerInvariant();
+            string extension = System.IO.Path.GetExtension(file).ToLowerInvariant();
             if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp"))
             {
                 MessageBox.Show("Only PNG, JPEG and WebP drawing images are supported.",
@@ -766,10 +766,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             drawing_sheets = _attachedDrawingPaths.Select((path, index) => new
             {
                 sheet_id = "attached-sheet-" + (index + 1).ToString(CultureInfo.InvariantCulture),
-                title = Path.GetFileNameWithoutExtension(path),
+                title = System.IO.Path.GetFileNameWithoutExtension(path),
                 discipline = "architecture",
                 kind = "architectural_floor_plan",
-                media_type = Path.GetExtension(path).ToLowerInvariant()
+                media_type = System.IO.Path.GetExtension(path).ToLowerInvariant()
             }).ToArray(),
             user_message = question
         });
@@ -822,7 +822,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 byte[] bytes = File.ReadAllBytes(imagePath);
                 if (bytes.Length == 0 || bytes.Length > 15L * 1024L * 1024L)
                     throw new InvalidDataException("Attached drawing image is empty or exceeds the 15 MB request limit: " + imagePath);
-                string extension = Path.GetExtension(imagePath).ToLowerInvariant();
+                string extension = System.IO.Path.GetExtension(imagePath).ToLowerInvariant();
                 string mime = extension switch
                 {
                     ".png" => "image/png",
