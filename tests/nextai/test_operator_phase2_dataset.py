@@ -96,6 +96,8 @@ def make_record(root: Path, *, source_type="native_application_session", bucket=
             "checks": [
                 {"check_id": "native_recompute", "status": "PASS"},
                 {"check_id": "save_close_reopen", "status": "PASS"},
+                {"check_id": "two_bedrooms_exact", "status": "PASS"},
+                {"check_id": "plot_dimensions_respected", "status": "PASS"},
             ],
         },
         "provenance": {
@@ -131,6 +133,29 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             record = make_record(root, source_type="synthetic")
             with self.assertRaisesRegex(phase2.DatasetError, "synthetic/authored"):
                 phase2.validate_record(record, root)
+
+    def test_two_bedroom_scenario_requires_actual_room_count_and_plot_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root)
+            record["validation"]["checks"] = [
+                {"check_id": "native_recompute", "status": "PASS"},
+                {"check_id": "save_close_reopen", "status": "PASS"},
+            ]
+            with self.assertRaisesRegex(phase2.DatasetError, "two_bedrooms_exact"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
+
+    def test_distinct_floor_family_requires_distinct_native_floor_plate_checks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="distinct_ground_first_floor")
+            record["validation"]["checks"].extend([
+                {"check_id": "ground_floor_native_plan", "status": "PASS"},
+                {"check_id": "first_floor_native_plan", "status": "PASS"},
+                {"check_id": "stair_connects_levels", "status": "PASS"},
+            ])
+            with self.assertRaisesRegex(phase2.DatasetError, "floor_plate_geometry_distinct"):
+                phase2.validate_record(record, root, allow_test_fixture=True)
 
     def test_rejects_plan_without_live_application_process(self):
         with tempfile.TemporaryDirectory() as temp:
