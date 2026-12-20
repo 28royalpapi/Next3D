@@ -397,6 +397,32 @@ class OperatorPhase2RecordTests(unittest.TestCase):
             with self.assertRaisesRegex(phase2.DatasetError, "synthetic/authored"):
                 phase2.validate_record(record, root)
 
+    def test_four_bedroom_training_family_rejects_two_bedroom_geometry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="four_bedroom_apartment_design")
+            target = record["model_io"]["target"]
+            with self.assertRaisesRegex(phase2.DatasetError, "exactly 4 bedrooms"):
+                phase2._validate_designer_target(record, target)
+
+    def test_paired_dogleg_family_requires_explicit_identical_upper_floor_request(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="distinct_ground_first_floor")
+            record["task"]["scenario_family"] = "paired_three_bedroom_dogleg_identical_upper"
+            record["task"]["confirmed_specification"]["upper_floor_strategy"] = "independently_designed"
+            with self.assertRaisesRegex(phase2.DatasetError, "requires explicit user confirmation"):
+                phase2._validate_designer_target(record, record["model_io"]["target"])
+
+    def test_paired_dogleg_family_rejects_floors_without_six_bedrooms(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = make_record(root, family="distinct_ground_first_floor")
+            record["task"]["scenario_family"] = "paired_three_bedroom_dogleg_identical_upper"
+            record["task"]["confirmed_specification"]["upper_floor_strategy"] = "identical_repeat"
+            with self.assertRaisesRegex(phase2.DatasetError, "exactly six bedrooms"):
+                phase2._validate_designer_target(record, record["model_io"]["target"])
+
     def test_two_bedroom_scenario_requires_actual_room_count_and_plot_checks(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
