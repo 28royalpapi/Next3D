@@ -240,3 +240,77 @@ Each two-storey record must include separate ground and first-floor raster input
 3. Expand native design acceptance to run the same user prompts with at least two different explicit plots on each host, then genuinely distinct ground and first floor proposals with room changes, stair/door/window objects, native save, close, reopen and independent state checks.
 4. Build distinct MEP acceptance in all four hosts; record electrical, mechanical and plumbing actions as separate service domains and verify cross-level routes/connections. Keep schematic output clearly labelled until engineering sizing/code checks exist.
 5. Only then generate the train/validation/test datasets, run the fail-closed 8,000 allocation validator, smoke-test warm-start using Phase 1 adapter weights with a fresh optimizer, and request the user's approval for the 400-record remainder.
+
+
+
+## Latest clarification and engineering changes (2026-12-20, 15:15 UTC)
+
+### User's full operator requirement — authoritative
+
+Phase 2 is **not another engineering-knowledge course**. Phase 1's 6,000 optimizer steps already established the initial engineering knowledge baseline. The next phase must teach NextAI to perform the complete visual-drawing-to-native-application workflow:
+
+1. Receive an actual drawing image or an image/snapshot of the active workspace. Do not treat a URL, web description, or visual imitation as completion.
+2. Read the sheet: title block, scale, units, views, dimensions, room labels, symbols, legends, line types, annotations, callouts, terminology, component relationships and revisions. Preserve source-sheet references and distinguish visible facts from uncertain or missing information.
+3. Understand the user's purpose and the requested change. Ask a concise question when a critical input is missing; do not fabricate dimensions, tolerances, standards, loads, ratings, equipment capacities or tool arguments.
+4. Inspect the active native application, identify its actual version/document and discover the exact tools and argument schemas available in that live session.
+5. Plan and execute ordered native operations through the correct host, after user approval for changes. Inspect the resulting native geometry/BIM objects and correct failed operations.
+6. Save, close and reopen the actual project. Verify native state and saved-file identity after reopening. Only the measured receipt counts as success.
+
+The scope includes:
+- Architecture: residential floorplans on different plot dimensions; room names and room/en-suite relationships; doors, windows and circulation; independent ground and first-floor designs; levels, stairs and upper-floor changes; duplexes, apartments, mansions and other building forms.
+- Mechanical engineering: common student and practitioner drawings, including orthographic and isometric views, sectional/detail views, dimensions, centre/hidden lines, symbols and terminology; parts such as shafts, holes/bores, threads, gears, bearings, fasteners and brackets; fits/tolerances, surface finish, weld notation, assembly relationships, parts lists and balloons where shown. The required result is a native CAD drawing/model, not a prose explanation.
+- Electrical drawings: lighting, switching, socket/power, distribution panels, circuit IDs, symbols, routes and schedules.
+- Plumbing drawings: fixtures, cold/hot water, soil/waste/vent, drainage, pipes/fittings, slopes and risers.
+- Mechanical building services/HVAC: plant, supply/return/exhaust, ducts and terminals.
+- Cross-discipline coordination: shared rooms, levels, shafts, ceilings/service zones and routes, with uncalculated work labelled schematic until engineering basis/checks exist.
+
+The primary hosts remain AutoCAD, Revit, FreeCAD and BIMCraft. AutoCAD is especially important for general 2D mechanical, electrical and plumbing drafting; Revit and BIMCraft for building/BIM tasks where their live tools support them; FreeCAD for parametric mechanical and architectural work. Do not claim any host capability based solely on a static profile or training label.
+
+### Allocation — do not silently resolve the 400
+
+The agreed approximate host allocations remain AutoCAD 3,200, Revit 3,200, FreeCAD 600 and BIMCraft 600 = 7,600 records. The 400-record remainder is not user-confirmed. Existing Phase-2 code proposes a `cross_host_mep: 400` bucket, but the trainer requires an explicit `--confirm-cross-host-mep-allocation` flag. Keep the flag absent until the user expressly approves the proposal or supplies another allocation. Never fabricate the missing 400 examples.
+
+### Code changes made in this conversation
+
+- `training/nextai/operator_phase2/phase2_dataset.py` now recognises separate `mechanical_design`, `electrical_design` and `plumbing_design` domains; defines host-specific training/test family coverage; requires matching engineering drawing imagery; distinguishes the architectural Designer Control response from the general native action-plan v2 contract; and checks that action-plan training inputs exactly match the captured live host tool catalogue. The action-plan target includes a structured `drawing_interpretation` with source-sheet IDs, symbols, terminology, dimensions, relationships and uncertainties, and every operation is bound to a discovered tool/schema and explicit approval policy.
+- The action-plan system instruction now covers mechanical drawing views/dimensions/tolerances/fits/threads/welds/assemblies, electrical symbols/routes, plumbing networks, HVAC and architectural plans.
+- `training/nextai/operator_phase2/native-operator-trace-v1.schema.json` accepts the new engineering drawing domains and optional discipline/drawing-type/standard metadata.
+- `tests/nextai/test_operator_phase2_dataset.py` now covers image-grounded mechanical action plans, cited source sheets, required symbol/terminology interpretation and rejection of mechanical drawings through the architecture-only response contract.
+- Current code commits (latest first): test fixture fix `fb3ec6a8fae2393645ff3263d21c7c1976861813`; test additions `6ee7436979a4832779459c261ea3180e8cc9ebc6`; native trace schema extension `623d83267da4796cbfbd8f10a54d2d32cd275e57`; processor extension `197763dadb208f0eb56891d3063b99bd9b315b9a` and `88c5dd7cd5bf930e27703abcea5d6c0710d9f65e`.
+- CPU preflight `50642407595` passed on commit `fb3ec6a8fae2393645ff3263d21c7c1976861813`: 17 Phase-2 dataset tests, 10 native trace recorder tests, 10 native collection/converter tests, schema validation, Python compilation and CLI checks passed. This job explicitly reports `KAGGLE_KERNEL_SUBMITTED=false`, `GPU_TRAINING_STARTED=false`, `NATIVE_TRACE_DATA_COLLECTED=false`. It proves the contract tests, not actual host operation.
+
+### Critical runtime gap found by code review
+
+The above changes are **not yet an end-to-end operator implementation**. Current deployed `NextAIDesignerControl` in `adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs` sends a text-only request to the local model and constrains output to the four-field architectural response (`message`, `brief_updates`, `floor_plan`, `building_spec`). The panel has no drawing-image attachment input and does not consume `nextai_action_plan.v2`. The dataset now describes image-plus-action-plan supervision, so a corresponding inference/UI path and native execution path are still required before that supervision can be used by the installed app.
+
+Host code review at this date found:
+- AutoCAD's broker registration advertises only `autocad.inspect_drawing`, `autocad.create_line` and `autocad.create_layer`; its current Designer Control handoff consumes a floor-plan JSON, and the receipt explicitly says save/reopen was not performed.
+- Revit's broker registration advertises only `revit.inspect_project` and `revit.create_wall`. Its multi-storey builder creates levels, walls, rooms, hosted door/window family instances and 2D stair-plan detail curves, but explicitly does not create a native 3D Revit Stair, slabs or roofs.
+- FreeCAD's broker prototype advertises only inspect/create-box/create-line. Its existing Workbench queue does contain native floorplan/building and MEP-sheet builders, but its shown result states `save_reopen: not_performed`.
+- BIMCraft's live MCP route discovers its native commands, but the current residential builder rejects door/window openings and the multi-storey path also rejects them; its receipt states save/reopen not performed. Its code describes per-element room/geometry verification as still required.
+- The common Python native trace recorder is strict and unit-tested, but it is not yet wired into each of the four host connectors to automatically capture model input/output, image evidence, live tool schemas, actions, state hashes and save-close-reopen receipts.
+
+Therefore do not train against imaginary capabilities or count the static tool profiles as working tools. The host tools, model/UI action-plan route, and recorder must be completed and exercised in the real applications.
+
+### Kaggle stop state — latest verified
+
+- The targeted old kernel is `habeeblateef/nextai-qwen3-5-engineering-operator-8000-step`, versions 4 and 5.
+- SDK cancellation attempt run `50641431683` failed with HTTP 403 Forbidden.
+- Read-only status evidence run `50642285412` succeeded but is **not** a cancellation. At `2026-12-20T15:13:40Z`, unversioned, `/4` and `/5` each reported `KernelWorkerStatus.RUNNING`; logs returned empty text; quota was not exposed by the attempted CLI listing. Evidence artifact ID `17372252304`.
+- Stop/status workflow file: `.github/workflows/nextai-kaggle-stop.yml`, commit `0a55911d35dd7962fdad1158b0458e84fb23bb7c`. It is read-only now. It does not cancel, delete or submit anything.
+- The old runs must be stopped manually in Kaggle's **Active Events** panel. Do not delete the notebook; preserve historical versions and outputs.
+- No new Kaggle Phase-2 dataset was built or pushed. No new Phase-2 Kaggle kernel was submitted.
+
+### Hard no-submit gates — remain in force
+
+1. Confirm old Kaggle sessions are stopped; no new run while they remain active.
+2. Finish the image-capable application UI/inference route and a general native action-plan execution route.
+3. Implement/wire real per-host capture and trace export for all four hosts. Never synthesize success receipts.
+4. Bring each host up to the capabilities needed for its required families. In particular, fix BIMCraft native openings/multi-storey operations and save/reopen; Revit's actual native stairs/slabs and MEP requirements; AutoCAD general mechanical/electrical/plumbing geometry and save/reopen; FreeCAD mechanical parametric/drawing tasks and round-trip verification.
+5. Run the same prompt-driven tasks inside all four desktop applications: at least two distinct plot dimensions per host; genuinely distinct ground/first floor plans; room/ensuite allocation; stairs/doors/windows; mechanical drawing reconstruction; electrical and plumbing coverage as allocated; MEP/levels/shafts/routes where supported.
+6. Each acceptance must prove real active application process/version, live-discovered native tools, successful action transactions/object IDs, geometry and semantic checks, save, close, reopen and matching state/file hashes. A successful CLI fixture, generated preview or code-only test is not native application acceptance.
+7. Capture enough unique, licensed, real native traces to meet the exact 3,200/3,200/600/600 split plus an explicitly approved 400-record remainder. Keep project lineages separate between train/validation/test.
+8. Verify Phase-1 adapter warm-start on GPU with fresh optimizer/scheduler, then run the full independent held-out evaluation after training.
+9. Only after every gate is PASS may any new Kaggle submission occur. A step count or falling loss alone is not a release criterion.
+
+**Current decision remains NO KAGGLE SUBMISSION.** The latest successful CI run is only a CPU data-contract preflight. Continue from this handoff in a new chat; do not revert to the old 337,195-row Phase-1 curriculum or treat its 8,000-step continuation as operator training.
