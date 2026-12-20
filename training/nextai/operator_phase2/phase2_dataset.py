@@ -38,11 +38,14 @@ REQUIRED_TEST_FAMILIES = (
     "distinct_ground_first_floor",
     "stairs_doors_windows",
     "native_save_close_reopen",
+    "drawing_to_native_reconstruction",
 )
 REQUIRED_TRAIN_FAMILIES = (
     "workspace_inspection",
     "tool_discovery",
     "design_intake",
+    "drawing_symbol_terminology_to_native",
+    "drawing_to_native_reconstruction",
     "floor_plan_create",
     "floor_plan_modify",
     "distinct_ground_first_floor",
@@ -50,6 +53,47 @@ REQUIRED_TRAIN_FAMILIES = (
     "native_save_close_reopen",
     "error_recovery",
 )
+# Host-specific obligations prevent an architecture-only dataset from passing
+# merely because every application has a floor-plan label. These are minimum
+# *evidence families*, not synthetic examples or claims that a host exposes a
+# capability; every positive record still needs live-discovered tools and a
+# native save/reopen receipt.
+REQUIRED_HOST_TRAIN_FAMILIES = {
+    "autocad": set(REQUIRED_TRAIN_FAMILIES) | {
+        "mechanical_detail_to_native_cad", "mechanical_assembly_to_native_cad",
+        "electrical_plan_to_native_dwg", "plumbing_plan_to_native_dwg",
+    },
+    "revit": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination"},
+    "freecad": set(REQUIRED_TRAIN_FAMILIES) | {
+        "mechanical_detail_to_native_cad", "mechanical_assembly_to_native_cad",
+    },
+    "bimcraft": set(REQUIRED_TRAIN_FAMILIES) | {"mep_coordination"},
+}
+REQUIRED_HOST_TEST_FAMILIES = {
+    "autocad": set(REQUIRED_TEST_FAMILIES) | {
+        "mechanical_detail_to_native_cad", "electrical_plan_to_native_dwg",
+        "plumbing_plan_to_native_dwg",
+    },
+    "revit": set(REQUIRED_TEST_FAMILIES),
+    "freecad": set(REQUIRED_TEST_FAMILIES) | {"mechanical_detail_to_native_cad"},
+    "bimcraft": set(REQUIRED_TEST_FAMILIES),
+}
+REQUIRED_HOST_DOMAINS = {
+    "autocad": {"architecture", "mechanical_design", "electrical_design", "plumbing_design"},
+    "revit": {"architecture", "mep_coordination"},
+    "freecad": {"architecture", "mechanical_design"},
+    "bimcraft": {"architecture", "mep_coordination"},
+}
+TASK_DOMAINS = {
+    "architecture", "mechanical_design", "electrical_design", "plumbing_design",
+    "mep", "mep_coordination", "architecture_mep", "workflow",
+}
+FAMILY_VISUAL_DISCIPLINES = {
+    "mechanical_detail_to_native_cad": {"mechanical"},
+    "mechanical_assembly_to_native_cad": {"mechanical"},
+    "electrical_plan_to_native_dwg": {"electrical"},
+    "plumbing_plan_to_native_dwg": {"plumbing"},
+}
 FAMILY_REQUIRED_CHECKS = {
     "two_bedroom_variable_plot": {"two_bedrooms_exact", "plot_dimensions_respected"},
     "distinct_ground_first_floor": {
@@ -58,6 +102,26 @@ FAMILY_REQUIRED_CHECKS = {
     },
     "stairs_doors_windows": {"stair_connects_levels", "doors_present", "windows_present"},
     "native_save_close_reopen": {"native_recompute", "save_close_reopen"},
+    "drawing_to_native_reconstruction": {
+        "drawing_interpretation_complete", "native_geometry_matches_reference",
+    },
+    "drawing_symbol_terminology_to_native": {"drawing_interpretation_complete"},
+    "mechanical_detail_to_native_cad": {
+        "drawing_interpretation_complete", "critical_dimensions_preserved",
+        "native_geometry_matches_reference",
+    },
+    "mechanical_assembly_to_native_cad": {
+        "drawing_interpretation_complete", "assembly_components_present",
+        "assembly_relationships_preserved", "native_geometry_matches_reference",
+    },
+    "electrical_plan_to_native_dwg": {
+        "drawing_interpretation_complete", "electrical_symbols_mapped",
+        "electrical_routes_connected", "native_geometry_matches_reference",
+    },
+    "plumbing_plan_to_native_dwg": {
+        "drawing_interpretation_complete", "plumbing_symbols_mapped",
+        "plumbing_network_connected", "native_geometry_matches_reference",
+    },
     "mep_coordination": {
         "mep_routes_connected", "mep_vertical_riser_continuity", "mep_floor_sheet_coverage",
     },
@@ -338,7 +402,7 @@ def validate_record(
     family = str(task.get("scenario_family") or "")
     _require(family, f"{record_id}: scenario_family is required")
     domain = str(task.get("domain") or "")
-    _require(domain in {"architecture", "mep", "mep_coordination", "architecture_mep", "workflow"},
+    _require(domain in TASK_DOMAINS,
              f"{record_id}: unsupported task domain")
     specification = task.get("confirmed_specification")
     _require(isinstance(specification, dict), f"{record_id}: confirmed specification must be an object")
@@ -349,6 +413,13 @@ def validate_record(
                  f"{record_id}: cross_host_mep bucket must contain MEP coordination work")
         _require(task.get("service_discipline") in MEP_DISCIPLINES,
                  f"{record_id}: MEP trace must name electrical, mechanical or plumbing service_discipline")
+    family_visuals = FAMILY_VISUAL_DISCIPLINES.get(family)
+    if family_visuals:
+        _require(family_visuals.issubset(visual_disciplines),
+                 f"{record_id}: {family} requires matching {sorted(family_visuals)} drawing imagery")
+    if domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
+        _require(model_io_contract_placeholder := True,
+                 f"{record_id}: invalid drawing-domain contract")
 
     model_io = record.get("model_io") or {}
     model_contract = model_io.get("contract")
@@ -356,9 +427,14 @@ def validate_record(
     model_target = model_io.get("target")
     _require(isinstance(model_input, dict), f"{record_id}: model_io.input must be an object")
     _require(isinstance(model_target, dict), f"{record_id}: model_io.target must be an object")
+    if domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
+        _require(model_contract == "nextai_action_plan.v2",
+                 f"{record_id}: mechanical/electrical/plumbing drawing reconstruction requires the native action-plan contract")
     if model_contract == "nextai_designer_control.v1":
         _require(bucket != "cross_host_mep",
                  f"{record_id}: the current Designer Control contract cannot supervise MEP host execution")
+        _require(domain not in {"mechanical_design", "electrical_design", "plumbing_design"},
+                 f"{record_id}: Designer Control is architectural; use the native action-plan contract for engineering drawings")
         _require(isinstance(model_input.get("host_context"), dict),
                  f"{record_id}: Designer Control host_context is missing")
         model_host = str(model_input["host_context"].get("host_id") or "")
@@ -390,31 +466,106 @@ def validate_record(
             _require(isinstance(target_levels, list) and len(target_levels) >= 2,
                      f"{record_id}: building_spec must contain separate level plans")
     elif model_contract == "nextai_action_plan.v2":
-        _require(bucket == "cross_host_mep",
-                 f"{record_id}: action-plan v2 is currently reserved for MEP coordination examples")
-        _require(len(model_input.get("available_native_tools", [])) > 0,
-                 f"{record_id}: MEP action plan must be grounded in live-discovered host tools")
-        _require(model_input.get("host_context", {}).get("host_id") == host_scope[0],
-                 f"{record_id}: MEP action plan must target the active native host")
+        _require(len(host_scope) == 1,
+                 f"{record_id}: one action-plan turn must target exactly one active native host")
+        host_id = host_scope[0]
+        host_context = model_input.get("host_context")
+        _require(isinstance(host_context, dict) and host_context.get("host_id") == host_id,
+                 f"{record_id}: action plan must identify the active native host")
+        _require(str(model_input.get("user_message") or "").strip(),
+                 f"{record_id}: action-plan user_message is missing")
+        _require(isinstance(model_input.get("confirmed_specification"), dict),
+                 f"{record_id}: action-plan confirmed_specification is missing")
+        _require(isinstance(model_input.get("available_native_tools"), list)
+                 and model_input["available_native_tools"],
+                 f"{record_id}: action plan must be grounded in live-discovered host tools")
         plan = model_target
-        _require(str(model_input.get("service_discipline") or "") == task.get("service_discipline"),
-                 f"{record_id}: MEP model input must name the confirmed service_discipline")
         _require(plan.get("schema_version") == "2.0.0",
-                 f"{record_id}: MEP target must use native action-plan schema 2.0.0")
-        _require(plan.get("host", {}).get("host_id") == host_scope[0],
-                 f"{record_id}: MEP action plan host differs from active native host")
+                 f"{record_id}: target must use native action-plan schema 2.0.0")
+        _require(plan.get("host", {}).get("host_id") == host_id,
+                 f"{record_id}: action-plan host differs from the active native host")
         _require(isinstance(plan.get("steps"), list) and plan["steps"],
-                 f"{record_id}: MEP action plan must contain native operations")
+                 f"{record_id}: action plan must contain executed native operations")
+        if task.get("service_discipline") is not None:
+            _require(model_input.get("service_discipline") == task.get("service_discipline"),
+                     f"{record_id}: action-plan input must name the confirmed MEP service discipline")
+        if bucket == "cross_host_mep":
+            _require(model_input.get("service_discipline") in MEP_DISCIPLINES,
+                     f"{record_id}: cross-host MEP action plan must name electrical, mechanical or plumbing")
+        elif domain in {"mechanical_design", "electrical_design", "plumbing_design"}:
+            expected_discipline = {
+                "mechanical_design": "mechanical",
+                "electrical_design": "electrical",
+                "plumbing_design": "plumbing",
+            }[domain]
+            _require(model_input.get("drawing_discipline") == expected_discipline,
+                     f"{record_id}: drawing_discipline must match the requested engineering drawing domain")
+
+        runtime_tools = [
+            item for item in (record.get("runtime") or {}).get("available_tools", [])
+            if item.get("host") == host_id
+        ]
+        input_tool_index = {
+            (item.get("tool_id"), item.get("schema_version")): item.get("schema")
+            for item in model_input["available_native_tools"]
+            if item.get("host") == host_id
+        }
+        runtime_tool_index = {
+            (item.get("tool_id"), item.get("schema_version")): item.get("schema")
+            for item in runtime_tools
+        }
+        _require(bool(runtime_tool_index) and input_tool_index == runtime_tool_index,
+                 f"{record_id}: model input tool catalogue must exactly match the captured live host catalogue")
+
+        interpretation = plan.get("drawing_interpretation")
+        _require(isinstance(interpretation, dict),
+                 f"{record_id}: action plan must include a structured drawing_interpretation")
+        visual_sheet_ids = {str(item.get("sheet_id")) for item in visual_inputs}
+        cited_sheets = interpretation.get("source_sheet_ids")
+        _require(isinstance(cited_sheets, list) and cited_sheets
+                 and set(cited_sheets).issubset(visual_sheet_ids),
+                 f"{record_id}: drawing interpretation must cite the supplied source sheets")
+        for field, required_fields in (
+            ("symbols", ("symbol", "meaning", "source_sheet_id")),
+            ("terminology", ("term", "meaning", "source_sheet_id")),
+            ("dimensions", ("value", "unit", "meaning", "source_sheet_id")),
+        ):
+            items = interpretation.get(field)
+            _require(isinstance(items, list) and items,
+                     f"{record_id}: drawing interpretation must include non-empty {field}")
+            for index, item in enumerate(items):
+                _require(isinstance(item, dict)
+                         and all(item.get(key) is not None and str(item.get(key)).strip()
+                                 for key in required_fields),
+                         f"{record_id}: drawing interpretation {field}[{index}] is incomplete")
+                _require(item.get("source_sheet_id") in cited_sheets,
+                         f"{record_id}: drawing interpretation {field}[{index}] cites an unknown sheet")
+        relationships = interpretation.get("relationships")
+        uncertainties = interpretation.get("uncertainties")
+        _require(isinstance(relationships, list) and isinstance(uncertainties, list),
+                 f"{record_id}: drawing interpretation must include relationships and uncertainties arrays")
+
         discovered = {
             (item.get("tool_id"), item.get("schema_version"))
-            for item in (record.get("runtime") or {}).get("available_tools", [])
-            if item.get("host") == host_scope[0]
+            for item in runtime_tools
         }
-        for step in plan["steps"]:
+        mutating_steps = False
+        valid_risks = {"read_only", "reversible_change", "project_change", "external_effect", "engineering_analysis"}
+        for step_index, step in enumerate(plan["steps"]):
             _require((step.get("tool"), step.get("tool_schema_version")) in discovered,
-                     f"{record_id}: action-plan step is not in the live host tool catalogue")
+                     f"{record_id}: action-plan step {step_index} is not in the live host tool catalogue")
             _require(isinstance(step.get("arguments"), dict),
-                     f"{record_id}: action-plan step arguments must be an object")
+                     f"{record_id}: action-plan step {step_index} arguments must be an object")
+            risk = step.get("risk")
+            _require(risk in valid_risks,
+                     f"{record_id}: action-plan step {step_index} has an invalid risk classification")
+            if risk != "read_only":
+                mutating_steps = True
+                _require(step.get("confirmation") in {"before_step", "before_plan_execution"},
+                         f"{record_id}: mutating action-plan steps require explicit confirmation policy")
+        if mutating_steps:
+            _require(plan.get("approved_by_user") is True,
+                     f"{record_id}: mutating action-plan requires explicit user approval")
     else:
         raise DatasetError(
             f"{record_id}: model_io.contract must match the app runtime (Designer Control v1 "
@@ -550,17 +701,26 @@ def validate_record(
     capture_receipt = provenance.get("capture_receipt") or {}
     _artifact(evidence_root, capture_receipt, f"{record_id}.capture_receipt")
 
+    plot_width = specification.get("plot_width_mm")
+    plot_depth = specification.get("plot_depth_mm")
+    plot_dimensions = (
+        (float(plot_width), float(plot_depth))
+        if isinstance(plot_width, (int, float)) and isinstance(plot_depth, (int, float))
+        else None
+    )
     return {
         "record_id": record_id,
         "split": split,
         "allocation_bucket": bucket,
         "project_lineage_id": lineage,
         "scenario_family": family,
+        "domain": domain,
         "host_scope": list(host_scope),
         "action_count": len(actions),
         "tool_ids": sorted({str(item.get("tool_id")) for item in actions}),
         "visual_disciplines": visual_disciplines,
         "service_discipline": task.get("service_discipline"),
+        "plot_dimensions_mm": plot_dimensions,
     }
 
 
@@ -605,16 +765,43 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         buckets = {item["allocation_bucket"] for item in items}
         missing = set(BUCKET_TARGETS) - buckets
         _require(not missing, f"{split} set has no native evidence for allocation bucket(s): {sorted(missing)}")
+
+    domain_counts_by_host: dict[str, dict[str, int]] = {}
     for host in HOSTS:
-        train_families = {item["scenario_family"] for item in train
-                          if item["allocation_bucket"] == host}
-        missing_train = set(REQUIRED_TRAIN_FAMILIES) - train_families
+        host_train = [item for item in train if host in item["host_scope"]]
+        host_test = [item for item in test if host in item["host_scope"]]
+        train_families = {item["scenario_family"] for item in host_train}
+        missing_train = REQUIRED_HOST_TRAIN_FAMILIES[host] - train_families
         _require(not missing_train,
-                 f"{host} training data lacks operator task families: {sorted(missing_train)}")
-        test_families = {item["scenario_family"] for item in test if host in item["host_scope"]}
-        missing_test = set(REQUIRED_TEST_FAMILIES) - test_families
+                 f"{host} training data lacks required native operator families: {sorted(missing_train)}")
+        test_families = {item["scenario_family"] for item in host_test}
+        missing_test = REQUIRED_HOST_TEST_FAMILIES[host] - test_families
         _require(not missing_test,
-                 f"{host} held-out tests lack required acceptance scenario families: {sorted(missing_test)}")
+                 f"{host} held-out native tests lack required task families: {sorted(missing_test)}")
+
+        host_train_domains = {item.get("domain") for item in host_train}
+        host_test_domains = {item.get("domain") for item in host_test}
+        missing_train_domains = REQUIRED_HOST_DOMAINS[host] - host_train_domains
+        missing_test_domains = REQUIRED_HOST_DOMAINS[host] - host_test_domains
+        _require(not missing_train_domains,
+                 f"{host} training set lacks drawing/application domains: {sorted(missing_train_domains)}")
+        _require(not missing_test_domains,
+                 f"{host} held-out set lacks drawing/application domains: {sorted(missing_test_domains)}")
+        domain_counts_by_host[host] = dict(sorted(Counter(
+            item.get("domain", "unknown") for item in host_train
+        ).items()))
+
+        for split_name, host_rows in (("training", host_train), ("held-out", host_test)):
+            plot_cases = [
+                item.get("plot_dimensions_mm")
+                for item in host_rows
+                if item["scenario_family"] == "two_bedroom_variable_plot"
+                and item.get("plot_dimensions_mm") is not None
+            ]
+            distinct_plots = {tuple(value) for value in plot_cases}
+            _require(len(distinct_plots) >= 2,
+                     f"{host} {split_name} two-bedroom tests must use at least two different confirmed plot dimensions")
+
     mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
     mep_val = [item for item in val if item["allocation_bucket"] == "cross_host_mep"]
     mep_test = [item for item in test if item["allocation_bucket"] == "cross_host_mep"]
@@ -635,16 +822,20 @@ def _check_coverage(reports: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "train": dict(sorted(bucket_counts.items())),
         "validation": dict(sorted(Counter(item["allocation_bucket"] for item in val).items())),
         "test": dict(sorted(Counter(item["allocation_bucket"] for item in test).items())),
+        "domain_counts_by_host": domain_counts_by_host,
     }
 
 
 SYSTEM_PROMPT = (
-    "You are NextAI, a native CAD/BIM application operator. Inspect the supplied active-host "
-    "state and the exact discovered tool schemas. Convert the user's confirmed specification "
-    "into ordered, typed native tool calls. Use only tools present in the supplied catalogue. "
-    "Preserve units and confirmed dimensions. Never invent missing constraints or claim that "
-    "an operation was executed. If a critical input is missing, ask a concise question and "
-    "return an empty steps array. The host adapter executes your steps and returns native results."
+    "You are NextAI, a native CAD/BIM and engineering-drawing operator. Read the supplied "
+    "drawing images rather than describing them: identify views, dimensions, units, symbols, "
+    "legends, callouts, terminology, component/room relationships and the user's intended result. "
+    "Inspect the active host and its exact live-discovered tool schemas. Convert the confirmed "
+    "specification into ordered, typed native operations for that host only. Preserve dimensions "
+    "and distinguish observed facts from assumptions. Never invent symbols, dimensions, tolerances, "
+    "loads, ratings, tool names or unsupported engineering values. Ask one concise question when "
+    "a critical input is missing. Never claim an operation was executed until the native host "
+    "returns a successful receipt and the saved project has been reopened and checked."
 )
 
 
@@ -782,13 +973,24 @@ def _validate_designer_target(record: dict[str, Any], target: dict[str, Any]) ->
 
 
 ACTION_PLAN_SYSTEM_PROMPT = (
-    "You are NextAI, a native CAD/BIM operation planner. Inspect the live host identity, "
-    "current native document state and exact available tool catalogue. Return one valid "
-    "host-neutral native action plan schema 2.0.0. Select only tools in the discovered "
-    "catalogue and preserve their exact argument schemas. Never emit code, macros, shell "
-    "commands, invented tools or unsupported engineering values. Ask for missing critical "
-    "information instead of guessing. Mutating operations require explicit user approval. "
-    "The native host connector executes the approved action plan and returns measured results."
+    "You are NextAI, a visual engineering-drawing reader and native CAD/BIM operator. "
+    "Inspect every supplied sheet: read its title, scale, views, dimensions, units, notes, "
+    "symbols, legend entries, callouts, component labels, terminology and relationships. "
+    "For mechanical engineering drawings, distinguish front/top/side/isometric views, hidden "
+    "and centre lines, section/detail markers, dimensions, tolerances, fits, threads, surface "
+    "finish, weld symbols, parts lists and assembly balloons. For electrical drawings, map "
+    "lighting, switching, sockets, panels, circuit references and cable routes. For plumbing, "
+    "map fixtures, hot/cold water, soil/waste/vent, drainage, pipe sizes, fittings, slopes and "
+    "risers. For HVAC/mechanical services, map plant, supply/return/exhaust, ducts and terminals. "
+    "For architecture, map rooms, walls, openings, stairs, levels and independent floor plans. "
+    "Return a host-neutral native action plan schema 2.0.0 with a drawing_interpretation object "
+    "that cites source_sheet_ids and records symbols, terminology, dimensions, relationships and "
+    "uncertainties. Inspect the live host identity, current native document state and exact live "
+    "tool catalogue; every step must use a discovered tool and its exact schema version. "
+    "Never emit code, macros, shell commands, invented tools or unsupported engineering values. "
+    "Ask one concise question when a critical requirement or drawing detail is missing; do not "
+    "guess. Mutating operations require explicit user approval and a confirmation policy. The "
+    "native host adapter executes the approved plan and returns measured native results."
 )
 
 
