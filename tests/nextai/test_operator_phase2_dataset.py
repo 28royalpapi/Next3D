@@ -368,6 +368,18 @@ def attach_native_action_plan(record, *, domain, drawing_discipline, service_dis
 
 
 class OperatorPhase2RecordTests(unittest.TestCase):
+    def test_hvac_is_a_distinct_required_drawing_and_coordination_family(self):
+        self.assertIn("hvac_plan_to_native_dwg", phase2.REQUIRED_TRAIN_FAMILIES)
+        self.assertIn("hvac_plan_to_native_dwg", phase2.REQUIRED_TEST_FAMILIES)
+        self.assertIn("hvac_plan_to_native_dwg", phase2.REQUIRED_HOST_TRAIN_FAMILIES["autocad"])
+        self.assertIn("hvac_plan_to_native_dwg", phase2.REQUIRED_HOST_TRAIN_FAMILIES["freecad"])
+        self.assertIn("hvac_coordination", phase2.REQUIRED_HOST_TRAIN_FAMILIES["revit"])
+        self.assertIn("hvac_coordination", phase2.REQUIRED_HOST_TRAIN_FAMILIES["bimcraft"])
+        self.assertIn("hvac_coordination", phase2.REQUIRED_HOST_TEST_FAMILIES["revit"])
+        self.assertIn("hvac_coordination", phase2.REQUIRED_HOST_TEST_FAMILIES["bimcraft"])
+        self.assertIn("hvac_design", phase2.TASK_DOMAINS)
+        self.assertEqual(phase2.DOMAIN_VISUAL_DISCIPLINES["hvac_design"], {"mechanical"})
+
     def test_accepts_trace_with_native_process_tool_and_roundtrip_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
