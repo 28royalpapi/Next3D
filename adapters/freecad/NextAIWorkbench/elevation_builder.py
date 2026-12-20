@@ -32,7 +32,9 @@ def _template_path(App) -> Path:
             continue
 
     template_names = ("A3_LandscapeTD.svg", "A4_LandscapeTD.svg")
-    candidates: list[Path] = []
+    candidates: list[Path] = [
+        Path(__file__).resolve().parent / "templates" / "NextAI_A3_Landscape.svg"
+    ]
     seen_roots: set[str] = set()
     for root in roots:
         try:
