@@ -351,17 +351,19 @@ def validate_training_splits(
 
 
 
-CURRICULUM_STAGE_ORDER = (
-    # Put the highest-frequency native CAD/BIM workflows first. The next
-    # stage teaches observe-plan-execute-verify and guided design intake.
-    # Broader engineering foundations and disciplines follow, with integrated
-    # projects last. This is a curriculum-order change, not a scope reduction.
+PHASE2_CURRICULUM_PATH = Path(__file__).with_name("operator_phase2") / "operator_step_curriculum.v1.json"
+PHASE2_CURRICULUM = json.loads(PHASE2_CURRICULUM_PATH.read_text(encoding="utf-8"))
+PHASE2_STAGE_ORDER = tuple(PHASE2_CURRICULUM["curriculum_stage_order"])
+# Retain legacy stages for non-Phase-2 callers; verified Phase 2 records must
+# carry one of the seven explicit operator stages and cannot fall back here.
+LEGACY_CURRICULUM_STAGES = (
     "cad_bim_fluency",
     "operator_methods",
     "foundations",
     "engineering_disciplines",
     "integrated_projects",
 )
+CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
 
 
 def curriculum_stage_for_record(row: dict[str, Any]) -> str:
@@ -369,6 +371,11 @@ def curriculum_stage_for_record(row: dict[str, Any]) -> str:
     explicit = str(row.get("curriculum_stage") or "").strip()
     if explicit in CURRICULUM_STAGE_ORDER:
         return explicit
+    if row.get("phase") == "operator_phase2":
+        raise ValueError(
+            "Phase 2 native operator record is missing an explicit staged curriculum label: "
+            + str(row.get("record_id") or "<unknown>")
+        )
 
     domain = str(row.get("domain") or "unknown").strip().lower()
     foundation_prefixes = (
@@ -439,10 +446,28 @@ def build_progressive_curriculum_order(
     domain_counts: dict[str, dict[str, int]] = {
         stage: {} for stage in CURRICULUM_STAGE_ORDER
     }
+    host_stage_counts: dict[str, dict[str, int]] = {
+        host: {stage: 0 for stage in PHASE2_STAGE_ORDER}
+        for host in ("autocad", "revit", "freecad", "bimcraft")
+    }
+    phase2_record_count = 0
+    non_phase2_record_count = 0
     record_fingerprint = hashlib.sha256()
     for index, row in enumerate(rows):
         stage = curriculum_stage_for_record(row)
         stage_indices[stage].append(index)
+        if row.get("phase") == "operator_phase2":
+            phase2_record_count += 1
+            if stage not in PHASE2_STAGE_ORDER:
+                raise ValueError(
+                    f"Phase 2 record {row.get('record_id', index)!r} uses non-operator stage {stage!r}."
+                )
+            for host in row.get("host_scope", []):
+                host_id = str(host).strip().lower()
+                if host_id in host_stage_counts:
+                    host_stage_counts[host_id][stage] += 1
+        else:
+            non_phase2_record_count += 1
         domain = str(row.get("domain") or "unknown")
         domain_counts[stage][domain] = domain_counts[stage].get(domain, 0) + 1
         # Hash the full canonical JSON record so a resumed checkpoint cannot
@@ -486,6 +511,24 @@ def build_progressive_curriculum_order(
         }
         prior_indices.extend(current)
 
+    if phase2_record_count and non_phase2_record_count:
+        raise RuntimeError(
+            "The Phase 2 native operator corpus cannot be mixed with non-Phase-2 training records."
+        )
+    if phase2_record_count:
+        missing_host_stages = {
+            host: [stage for stage, count in stages.items() if count == 0]
+            for host, stages in host_stage_counts.items()
+        }
+        missing_host_stages = {
+            host: missing for host, missing in missing_host_stages.items() if missing
+        }
+        if missing_host_stages:
+            raise RuntimeError(
+                "Phase 2 curriculum lacks one or more stages for a supported host: "
+                + json.dumps(missing_host_stages, ensure_ascii=False, sort_keys=True)
+            )
+
     assigned_record_count = sum(len(stage_indices[stage]) for stage in CURRICULUM_STAGE_ORDER)
     if assigned_record_count != unique_row_count:
         raise RuntimeError(
@@ -502,6 +545,10 @@ def build_progressive_curriculum_order(
     manifest = {
         "schedule_version": 1,
         "stage_order": list(CURRICULUM_STAGE_ORDER),
+        "phase2_operator_stage_order": list(PHASE2_STAGE_ORDER),
+        "phase2_host_stage_record_counts": host_stage_counts,
+        "phase2_schedule_reference": str(PHASE2_CURRICULUM_PATH.name),
+        "optimizer_step_windows_are_targets_not_guaranteed": True,
         "stages": stage_reports,
         "unique_training_records": len(rows),
         "training_records_sha256": record_fingerprint.hexdigest(),
