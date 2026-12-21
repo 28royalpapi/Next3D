@@ -49,7 +49,7 @@
       },
       "share": 14,
       "objectives": [
-        "LINE/ARC/PLINE/region/dimensions/edit/selection in AutoCAD",
+        "LINE/ARC/polyline/region/dimensions/edit/selection in AutoCAD",
         "Sketcher lines/arcs/circles and constraints in FreeCAD",
         "Revit detail/model curves and native selection",
         "BIMCraft detail_line/fillet/trim_extend/selection using live schemas"
