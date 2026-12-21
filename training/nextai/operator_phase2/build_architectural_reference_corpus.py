@@ -370,9 +370,14 @@ def _collect_rows(
     except Exception:
         shuffled = dataset
 
-    candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    # Scan only graph columns first. Do not retain thousands of decoded images
+    # while scoring diversity; fetch pixels for the selected 200/40/50 records only.
+    graph_view = shuffled.remove_columns(
+        [name for name in ("struct_in", "full_out") if name in shuffled.column_names]
+    )
+    candidates: list[tuple[int, dict[str, Any]]] = []
     seen_plans: set[tuple[int, int, int]] = set()
-    for row in shuffled:
+    for shuffled_index, row in enumerate(graph_view):
         candidate = _plan_candidate(row)
         building = candidate["building_key"]
         plan_key = candidate["plan_key"]
@@ -380,7 +385,7 @@ def _collect_rows(
             continue
         if candidate["primary_elevation_m"] is None:
             continue
-        candidates.append((dict(row), candidate))
+        candidates.append((shuffled_index, candidate))
         seen_plans.add(plan_key)
 
     if len(candidates) < count:
@@ -388,21 +393,21 @@ def _collect_rows(
             f"Could collect only {len(candidates)} distinct eligible {split} plans; {count} are required."
         )
 
-    selected: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    selected: list[tuple[int, dict[str, Any]]] = []
     selected_plan_keys: set[tuple[int, int, int]] = set()
     pair_group_by_plan: dict[tuple[int, int, int], tuple[str, str]] = {}
 
-    def add(row: dict[str, Any], meta: dict[str, Any]) -> None:
+    def add(row_index: int, meta: dict[str, Any]) -> None:
         key = meta["plan_key"]
         if key in selected_plan_keys or len(selected) >= count:
             return
-        selected.append((row, meta))
+        selected.append((row_index, meta))
         selected_plan_keys.add(key)
 
     if split == "train":
-        by_building: dict[tuple[int, int], list[tuple[dict[str, Any], dict[str, Any]]]] = {}
-        for row, meta in candidates:
-            by_building.setdefault(meta["building_key"], []).append((row, meta))
+        by_building: dict[tuple[int, int], list[tuple[int, dict[str, Any]]]] = {}
+        for row_index, meta in candidates:
+            by_building.setdefault(meta["building_key"], []).append((row_index, meta))
         pair_options = []
         for building, members in by_building.items():
             ordered = sorted(
@@ -441,7 +446,7 @@ def _collect_rows(
                 if int(item.get("bedrooms", 0)) >= 1
             )
         }
-        for row, meta in candidates:
+        for row_index, meta in candidates:
             if len(known_signatures) >= 30:
                 break
             if meta["plan_key"] in selected_plan_keys:
@@ -452,7 +457,7 @@ def _collect_rows(
                 if int(item.get("bedrooms", 0)) >= 1
             }
             if signatures - known_signatures:
-                add(row, meta)
+                add(row_index, meta)
                 known_signatures.update(signatures)
         if len(known_signatures) < 30:
             raise ReferenceCorpusError(
@@ -468,7 +473,7 @@ def _collect_rows(
         for bedroom_count in (1, 2, 3):
             if bedroom_count not in bedroom_coverage:
                 choice = next((
-                    (row, meta) for row, meta in candidates
+                    (row_index, meta) for row_index, meta in candidates
                     if meta["plan_key"] not in selected_plan_keys
                     and any(int(item.get("bedrooms", 0)) == bedroom_count
                             for item in meta["apartment_typologies"])
@@ -482,21 +487,21 @@ def _collect_rows(
             )
 
         stair_records = sum(1 for _row, meta in selected if meta["staircase_count"] > 0)
-        for row, meta in candidates:
+        for row_index, meta in candidates:
             if stair_records >= 30:
                 break
             if meta["plan_key"] not in selected_plan_keys and meta["staircase_count"] > 0:
-                add(row, meta)
+                add(row_index, meta)
                 stair_records += 1
         if stair_records < 30:
             raise ReferenceCorpusError(
                 f"Only {stair_records} stair-containing floorplans were selected; 30 are required."
             )
 
-    for row, meta in candidates:
+    for row_index, meta in candidates:
         if len(selected) >= count:
             break
-        add(row, meta)
+        add(row_index, meta)
     if len(selected) != count:
         raise ReferenceCorpusError(
             f"Could collect only {len(selected)} of {count} distinct {split} plans."
@@ -504,7 +509,8 @@ def _collect_rows(
 
     chosen: list[tuple[dict[str, Any], bytes]] = []
     seen_hashes: set[str] = set()
-    for row, meta in selected:
+    for row_index, meta in selected:
+        row = dict(shuffled[int(row_index)])
         image_bytes = _serialise_image(row.get("struct_in"))
         digest = sha256_bytes(image_bytes)
         if digest in seen_hashes:
