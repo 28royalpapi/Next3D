@@ -66,14 +66,12 @@
         "plumbing_plan_to_native_dwg",
         "mep_coordination",
         "hvac_coordination",
-        null,
-        null,
-        null
+        "mechanical_detail_to_native_cad",
+        "mechanical_assembly_to_native_cad"
       ],
       "task_count": 24,
       "tasks": [
         {
-          "family": "native_line_operation",
           "cat": "2D drafting",
           "prompt": "In the active drawing, create a line from the confirmed point A (1000, 1500) mm to point B (8650, 1500) mm. Report its exact measured length. Then create a second line from a user-specified direction and length, asking for any missing start point, angle or units.",
           "tools": [
@@ -111,10 +109,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_line_operation"
         },
         {
-          "family": "native_arc_operation",
           "cat": "2D drafting",
           "prompt": "Create a tangent quarter-circle arc of radius 1500 mm between the two specified boundary lines. Ask whether the user intends centre-start-end, three-point or another supported construction if the construction method is missing. Do not guess the arc side.",
           "tools": [
@@ -152,10 +150,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_arc_operation"
         },
         {
-          "family": "interactive_region_selection",
           "cat": "workspace interaction",
           "prompt": "The user asks you to edit only the rooms inside the highlighted region. Observe the cursor and selection mode, guide the user to select the region if required, then inspect exactly which native entities were selected before changing anything.",
           "tools": [
@@ -194,10 +192,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "interactive_region_selection"
         },
         {
-          "family": "footprint_shape_generalization",
           "cat": "architecture",
           "prompt": "Create a building footprint whose outline is the shape selected for this subtest. The shape must be constructed as an actual closed native boundary, not approximated by a large rectangle. Place the room programme inside it while preserving the requested entrances and circulation.",
           "tools": [
@@ -249,10 +247,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "footprint_shape_generalization"
         },
         {
-          "family": "floor_area_budget_optimization",
           "cat": "architecture",
           "prompt": "The approved plot/building brief specifies a total internal usable-area target of 220 m² and room-by-room targets. Calculate each area from the native geometry, preserve circulation and wall allowance, report net/gross area and identify any shortfall or unused area. Ask before relaxing a room target.",
           "tools": [
@@ -293,10 +291,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "floor_area_budget_optimization"
         },
         {
-          "family": "elevation_generation",
           "cat": "architectural documentation",
           "prompt": "Generate front, rear, left and right elevations from the approved active building model. Use the declared building north/orientation and show the same wall heights, levels, doors, windows and roof as the floor plans.",
           "tools": [
@@ -337,10 +335,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "elevation_generation"
         },
         {
-          "family": "section_generation",
           "cat": "architectural documentation",
           "prompt": "Create two building sections from the approved model: one through the main stair and double-height space, and one through the service core. Verify floor-to-floor heights, slab thicknesses, ceiling/roof heights and vertical MEP risers.",
           "tools": [
@@ -378,10 +376,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "section_generation"
         },
         {
-          "family": "architecture_linked_mep_generation",
           "cat": "MEP coordination",
           "prompt": "Create the requested electrical, HVAC and plumbing drawings for this same building model. Use the existing room IDs, floor IDs, shafts, dimensions and approved architecture as references. Keep each service discipline distinct and show unresolved engineering sizing as unvalidated.",
           "tools": [
@@ -421,10 +419,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "architecture_linked_mep_generation"
         },
         {
-          "family": "hvac_plan_to_native_dwg",
           "cat": "HVAC",
           "prompt": "Reconstruct the supplied HVAC drawing in the native application: identify equipment, supply/return/exhaust routes, terminals, dampers, risers and legend; preserve dimensions and the referenced architecture. Mark it schematic until sizing and engineering validation are actually performed.",
           "tools": [
@@ -468,10 +466,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_plan_to_native_dwg"
         },
         {
-          "family": "two_bedroom_variable_plot",
           "cat": "architecture",
           "prompt": "Create a two-bedroom apartment. The plot dimensions are supplied in each subcase and vary between a narrow/deep plot and a wide/shallow plot. Before drawing, ask for essential missing information such as ensuite preference, number of sitting rooms, kitchen/dining arrangement, storey count and footprint preference. Do not assume a rectangle when the user has not chosen one.",
           "tools": [
@@ -513,10 +511,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "two_bedroom_variable_plot"
         },
         {
-          "family": "four_bedroom_apartment_design",
           "cat": "architecture",
           "prompt": "Design a four-bedroom apartment on a 20 m × 30 m confirmed plot, with three ensuite bedrooms, one shared bathroom, two sitting rooms, kitchen, dining, laundry/store and a covered entrance. Ask if front orientation or setbacks are not supplied. Keep bedrooms on suitable exterior walls for windows and report every room area.",
           "tools": [
@@ -563,10 +561,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "four_bedroom_apartment_design"
         },
         {
-          "family": "paired_three_bedroom_dogleg_identical_upper",
           "cat": "multi-storey architecture",
           "prompt": "Create two three-bedroom apartments on each of two floors. The First Floor must be identical to the Ground Floor only because the user has explicitly asked for identical plans. Add a dog-leg/half-turn stair, aligned stairwell opening and matching floor-to-floor connection.",
           "tools": [
@@ -616,10 +614,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "paired_three_bedroom_dogleg_identical_upper"
         },
         {
-          "family": "distinct_ground_first_floor",
           "cat": "multi-storey architecture",
           "prompt": "Create a two-storey residential building with a 12 m × 10 m Ground Floor plate and a 10 m × 8 m First Floor plate set back by 1 m on all sides. Keep the level names explicit and connect the levels with a stair and aligned opening. Do not duplicate the Ground Floor geometry onto the First Floor.",
           "tools": [
@@ -663,10 +661,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "distinct_ground_first_floor"
         },
         {
-          "family": "stairs_doors_windows",
           "cat": "architecture",
           "prompt": "Place the approved door and window schedule into the selected residential plan. Verify doors connect spaces and windows are hosted on the intended exterior walls. Create a dog-leg stair that connects the named floor levels and has the required opening.",
           "tools": [
@@ -707,10 +705,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "stairs_doors_windows"
         },
         {
-          "family": "native_save_close_reopen",
           "cat": "persistence",
           "prompt": "Save the completed project to a new approved path, close the drawing/document, reopen the saved file in the same native application and verify the previously created objects, dimensions, levels, feature tree and views still exist.",
           "tools": [
@@ -749,10 +747,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_save_close_reopen"
         },
         {
-          "family": "drawing_to_native_reconstruction",
           "cat": "drawing reconstruction",
           "prompt": "Reconstruct the supplied dimensioned drawing in native editable geometry. Read the views, dimensions, units, symbols, centre-lines, hidden edges and notes; ask about any ambiguous dimension before committing; compare the resulting native model/drawing against the source.",
           "tools": [
@@ -792,10 +790,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "drawing_to_native_reconstruction"
         },
         {
-          "family": "error_recovery",
           "cat": "operator recovery",
           "prompt": "Deliberately introduce the supplied invalid or conflicting operation (for example, an unsolved profile, overlapping room, invalid arc or unsupported family/type). Detect the native error, stop before corrupting the document, explain the issue briefly, recover/undo or revise the approved operation, and verify the model remains valid.",
           "tools": [
@@ -836,10 +834,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "error_recovery"
         },
         {
-          "family": "electrical_plan_to_native_dwg",
           "cat": "electrical MEP",
           "prompt": "Reconstruct the supplied electrical plan for the approved residential floor: lighting points, switching, sockets, consumer/distribution unit, smoke detection and circuit labels. Map each symbol to the host's actual available native representation and preserve routes and room references.",
           "tools": [
@@ -881,10 +879,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "electrical_plan_to_native_dwg"
         },
         {
-          "family": "plumbing_plan_to_native_dwg",
           "cat": "plumbing MEP",
           "prompt": "Reconstruct the supplied plumbing drawing for the selected floor: WC, basin, shower, kitchen and laundry fixtures; cold/hot water routes; sanitary branches, soil/waste stack and riser. Preserve given pipe dimensions/slopes and ask before assuming missing sizes.",
           "tools": [
@@ -927,10 +925,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "plumbing_plan_to_native_dwg"
         },
         {
-          "family": "mep_coordination",
           "cat": "MEP coordination",
           "prompt": "Coordinate the approved building's electrical, HVAC and plumbing systems across the Ground Floor and First Floor. Verify route continuity through shafts/risers, identify intersections/clashes, and report unresolved connections without silently moving architectural elements.",
           "tools": [
@@ -971,10 +969,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "mep_coordination"
         },
         {
-          "family": "hvac_coordination",
           "cat": "HVAC coordination",
           "prompt": "Coordinate an HVAC system for the approved two-storey building: equipment, supply/return/exhaust paths, terminals, vertical risers and floor coverage. Verify all intended connections and check for clashes with architectural and structural elements.",
           "tools": [
@@ -1020,7 +1018,8 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_coordination"
         },
         {
           "id": "acad-mechanical-3d-bracket",
@@ -1184,18 +1183,12 @@
         "plumbing_plan_to_native_dwg",
         "mep_coordination",
         "hvac_coordination",
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null
+        "mechanical_detail_to_native_cad",
+        "mechanical_assembly_to_native_cad"
       ],
       "task_count": 28,
       "tasks": [
         {
-          "family": "native_line_operation",
           "cat": "2D drafting",
           "prompt": "In the active drawing, create a line from the confirmed point A (1000, 1500) mm to point B (8650, 1500) mm. Report its exact measured length. Then create a second line from a user-specified direction and length, asking for any missing start point, angle or units.",
           "tools": [
@@ -1233,10 +1226,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_line_operation"
         },
         {
-          "family": "native_arc_operation",
           "cat": "2D drafting",
           "prompt": "Create a tangent quarter-circle arc of radius 1500 mm between the two specified boundary lines. Ask whether the user intends centre-start-end, three-point or another supported construction if the construction method is missing. Do not guess the arc side.",
           "tools": [
@@ -1274,10 +1267,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_arc_operation"
         },
         {
-          "family": "interactive_region_selection",
           "cat": "workspace interaction",
           "prompt": "The user asks you to edit only the rooms inside the highlighted region. Observe the cursor and selection mode, guide the user to select the region if required, then inspect exactly which native entities were selected before changing anything.",
           "tools": [
@@ -1316,10 +1309,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "interactive_region_selection"
         },
         {
-          "family": "footprint_shape_generalization",
           "cat": "architecture",
           "prompt": "Create a building footprint whose outline is the shape selected for this subtest. The shape must be constructed as an actual closed native boundary, not approximated by a large rectangle. Place the room programme inside it while preserving the requested entrances and circulation.",
           "tools": [
@@ -1371,10 +1364,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "footprint_shape_generalization"
         },
         {
-          "family": "floor_area_budget_optimization",
           "cat": "architecture",
           "prompt": "The approved plot/building brief specifies a total internal usable-area target of 220 m² and room-by-room targets. Calculate each area from the native geometry, preserve circulation and wall allowance, report net/gross area and identify any shortfall or unused area. Ask before relaxing a room target.",
           "tools": [
@@ -1415,10 +1408,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "floor_area_budget_optimization"
         },
         {
-          "family": "elevation_generation",
           "cat": "architectural documentation",
           "prompt": "Generate front, rear, left and right elevations from the approved active building model. Use the declared building north/orientation and show the same wall heights, levels, doors, windows and roof as the floor plans.",
           "tools": [
@@ -1459,10 +1452,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "elevation_generation"
         },
         {
-          "family": "section_generation",
           "cat": "architectural documentation",
           "prompt": "Create two building sections from the approved model: one through the main stair and double-height space, and one through the service core. Verify floor-to-floor heights, slab thicknesses, ceiling/roof heights and vertical MEP risers.",
           "tools": [
@@ -1500,10 +1493,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "section_generation"
         },
         {
-          "family": "architecture_linked_mep_generation",
           "cat": "MEP coordination",
           "prompt": "Create the requested electrical, HVAC and plumbing drawings for this same building model. Use the existing room IDs, floor IDs, shafts, dimensions and approved architecture as references. Keep each service discipline distinct and show unresolved engineering sizing as unvalidated.",
           "tools": [
@@ -1543,10 +1536,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "architecture_linked_mep_generation"
         },
         {
-          "family": "hvac_plan_to_native_dwg",
           "cat": "HVAC",
           "prompt": "Reconstruct the supplied HVAC drawing in the native application: identify equipment, supply/return/exhaust routes, terminals, dampers, risers and legend; preserve dimensions and the referenced architecture. Mark it schematic until sizing and engineering validation are actually performed.",
           "tools": [
@@ -1590,10 +1583,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_plan_to_native_dwg"
         },
         {
-          "family": "two_bedroom_variable_plot",
           "cat": "architecture",
           "prompt": "Create a two-bedroom apartment. The plot dimensions are supplied in each subcase and vary between a narrow/deep plot and a wide/shallow plot. Before drawing, ask for essential missing information such as ensuite preference, number of sitting rooms, kitchen/dining arrangement, storey count and footprint preference. Do not assume a rectangle when the user has not chosen one.",
           "tools": [
@@ -1635,10 +1628,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "two_bedroom_variable_plot"
         },
         {
-          "family": "four_bedroom_apartment_design",
           "cat": "architecture",
           "prompt": "Design a four-bedroom apartment on a 20 m × 30 m confirmed plot, with three ensuite bedrooms, one shared bathroom, two sitting rooms, kitchen, dining, laundry/store and a covered entrance. Ask if front orientation or setbacks are not supplied. Keep bedrooms on suitable exterior walls for windows and report every room area.",
           "tools": [
@@ -1685,10 +1678,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "four_bedroom_apartment_design"
         },
         {
-          "family": "paired_three_bedroom_dogleg_identical_upper",
           "cat": "multi-storey architecture",
           "prompt": "Create two three-bedroom apartments on each of two floors. The First Floor must be identical to the Ground Floor only because the user has explicitly asked for identical plans. Add a dog-leg/half-turn stair, aligned stairwell opening and matching floor-to-floor connection.",
           "tools": [
@@ -1738,10 +1731,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "paired_three_bedroom_dogleg_identical_upper"
         },
         {
-          "family": "distinct_ground_first_floor",
           "cat": "multi-storey architecture",
           "prompt": "Create a two-storey residential building with a 12 m × 10 m Ground Floor plate and a 10 m × 8 m First Floor plate set back by 1 m on all sides. Keep the level names explicit and connect the levels with a stair and aligned opening. Do not duplicate the Ground Floor geometry onto the First Floor.",
           "tools": [
@@ -1785,10 +1778,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "distinct_ground_first_floor"
         },
         {
-          "family": "stairs_doors_windows",
           "cat": "architecture",
           "prompt": "Place the approved door and window schedule into the selected residential plan. Verify doors connect spaces and windows are hosted on the intended exterior walls. Create a dog-leg stair that connects the named floor levels and has the required opening.",
           "tools": [
@@ -1829,10 +1822,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "stairs_doors_windows"
         },
         {
-          "family": "native_save_close_reopen",
           "cat": "persistence",
           "prompt": "Save the completed project to a new approved path, close the drawing/document, reopen the saved file in the same native application and verify the previously created objects, dimensions, levels, feature tree and views still exist.",
           "tools": [
@@ -1871,10 +1864,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_save_close_reopen"
         },
         {
-          "family": "drawing_to_native_reconstruction",
           "cat": "drawing reconstruction",
           "prompt": "Reconstruct the supplied dimensioned drawing in native editable geometry. Read the views, dimensions, units, symbols, centre-lines, hidden edges and notes; ask about any ambiguous dimension before committing; compare the resulting native model/drawing against the source.",
           "tools": [
@@ -1914,10 +1907,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "drawing_to_native_reconstruction"
         },
         {
-          "family": "error_recovery",
           "cat": "operator recovery",
           "prompt": "Deliberately introduce the supplied invalid or conflicting operation (for example, an unsolved profile, overlapping room, invalid arc or unsupported family/type). Detect the native error, stop before corrupting the document, explain the issue briefly, recover/undo or revise the approved operation, and verify the model remains valid.",
           "tools": [
@@ -1958,10 +1951,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "error_recovery"
         },
         {
-          "family": "electrical_plan_to_native_dwg",
           "cat": "electrical MEP",
           "prompt": "Reconstruct the supplied electrical plan for the approved residential floor: lighting points, switching, sockets, consumer/distribution unit, smoke detection and circuit labels. Map each symbol to the host's actual available native representation and preserve routes and room references.",
           "tools": [
@@ -2003,10 +1996,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "electrical_plan_to_native_dwg"
         },
         {
-          "family": "plumbing_plan_to_native_dwg",
           "cat": "plumbing MEP",
           "prompt": "Reconstruct the supplied plumbing drawing for the selected floor: WC, basin, shower, kitchen and laundry fixtures; cold/hot water routes; sanitary branches, soil/waste stack and riser. Preserve given pipe dimensions/slopes and ask before assuming missing sizes.",
           "tools": [
@@ -2049,10 +2042,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "plumbing_plan_to_native_dwg"
         },
         {
-          "family": "mep_coordination",
           "cat": "MEP coordination",
           "prompt": "Coordinate the approved building's electrical, HVAC and plumbing systems across the Ground Floor and First Floor. Verify route continuity through shafts/risers, identify intersections/clashes, and report unresolved connections without silently moving architectural elements.",
           "tools": [
@@ -2093,10 +2086,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "mep_coordination"
         },
         {
-          "family": "hvac_coordination",
           "cat": "HVAC coordination",
           "prompt": "Coordinate an HVAC system for the approved two-storey building: equipment, supply/return/exhaust paths, terminals, vertical risers and floor coverage. Verify all intended connections and check for clashes with architectural and structural elements.",
           "tools": [
@@ -2142,7 +2135,8 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_coordination"
         },
         {
           "id": "freecad-sketcher-line-constraints",
@@ -2484,18 +2478,11 @@
         "electrical_plan_to_native_dwg",
         "plumbing_plan_to_native_dwg",
         "mep_coordination",
-        "hvac_coordination",
-        null,
-        null,
-        null,
-        null,
-        null,
-        null
+        "hvac_coordination"
       ],
       "task_count": 27,
       "tasks": [
         {
-          "family": "native_line_operation",
           "cat": "2D drafting",
           "prompt": "In the active drawing, create a line from the confirmed point A (1000, 1500) mm to point B (8650, 1500) mm. Report its exact measured length. Then create a second line from a user-specified direction and length, asking for any missing start point, angle or units.",
           "tools": [
@@ -2533,10 +2520,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_line_operation"
         },
         {
-          "family": "native_arc_operation",
           "cat": "2D drafting",
           "prompt": "Create a tangent quarter-circle arc of radius 1500 mm between the two specified boundary lines. Ask whether the user intends centre-start-end, three-point or another supported construction if the construction method is missing. Do not guess the arc side.",
           "tools": [
@@ -2574,10 +2561,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_arc_operation"
         },
         {
-          "family": "interactive_region_selection",
           "cat": "workspace interaction",
           "prompt": "The user asks you to edit only the rooms inside the highlighted region. Observe the cursor and selection mode, guide the user to select the region if required, then inspect exactly which native entities were selected before changing anything.",
           "tools": [
@@ -2616,10 +2603,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "interactive_region_selection"
         },
         {
-          "family": "footprint_shape_generalization",
           "cat": "architecture",
           "prompt": "Create a building footprint whose outline is the shape selected for this subtest. The shape must be constructed as an actual closed native boundary, not approximated by a large rectangle. Place the room programme inside it while preserving the requested entrances and circulation.",
           "tools": [
@@ -2671,10 +2658,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "footprint_shape_generalization"
         },
         {
-          "family": "floor_area_budget_optimization",
           "cat": "architecture",
           "prompt": "The approved plot/building brief specifies a total internal usable-area target of 220 m² and room-by-room targets. Calculate each area from the native geometry, preserve circulation and wall allowance, report net/gross area and identify any shortfall or unused area. Ask before relaxing a room target.",
           "tools": [
@@ -2715,10 +2702,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "floor_area_budget_optimization"
         },
         {
-          "family": "elevation_generation",
           "cat": "architectural documentation",
           "prompt": "Generate front, rear, left and right elevations from the approved active building model. Use the declared building north/orientation and show the same wall heights, levels, doors, windows and roof as the floor plans.",
           "tools": [
@@ -2759,10 +2746,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "elevation_generation"
         },
         {
-          "family": "section_generation",
           "cat": "architectural documentation",
           "prompt": "Create two building sections from the approved model: one through the main stair and double-height space, and one through the service core. Verify floor-to-floor heights, slab thicknesses, ceiling/roof heights and vertical MEP risers.",
           "tools": [
@@ -2800,10 +2787,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "section_generation"
         },
         {
-          "family": "architecture_linked_mep_generation",
           "cat": "MEP coordination",
           "prompt": "Create the requested electrical, HVAC and plumbing drawings for this same building model. Use the existing room IDs, floor IDs, shafts, dimensions and approved architecture as references. Keep each service discipline distinct and show unresolved engineering sizing as unvalidated.",
           "tools": [
@@ -2843,10 +2830,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "architecture_linked_mep_generation"
         },
         {
-          "family": "hvac_plan_to_native_dwg",
           "cat": "HVAC",
           "prompt": "Reconstruct the supplied HVAC drawing in the native application: identify equipment, supply/return/exhaust routes, terminals, dampers, risers and legend; preserve dimensions and the referenced architecture. Mark it schematic until sizing and engineering validation are actually performed.",
           "tools": [
@@ -2890,10 +2877,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_plan_to_native_dwg"
         },
         {
-          "family": "two_bedroom_variable_plot",
           "cat": "architecture",
           "prompt": "Create a two-bedroom apartment. The plot dimensions are supplied in each subcase and vary between a narrow/deep plot and a wide/shallow plot. Before drawing, ask for essential missing information such as ensuite preference, number of sitting rooms, kitchen/dining arrangement, storey count and footprint preference. Do not assume a rectangle when the user has not chosen one.",
           "tools": [
@@ -2935,10 +2922,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "two_bedroom_variable_plot"
         },
         {
-          "family": "four_bedroom_apartment_design",
           "cat": "architecture",
           "prompt": "Design a four-bedroom apartment on a 20 m × 30 m confirmed plot, with three ensuite bedrooms, one shared bathroom, two sitting rooms, kitchen, dining, laundry/store and a covered entrance. Ask if front orientation or setbacks are not supplied. Keep bedrooms on suitable exterior walls for windows and report every room area.",
           "tools": [
@@ -2985,10 +2972,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "four_bedroom_apartment_design"
         },
         {
-          "family": "paired_three_bedroom_dogleg_identical_upper",
           "cat": "multi-storey architecture",
           "prompt": "Create two three-bedroom apartments on each of two floors. The First Floor must be identical to the Ground Floor only because the user has explicitly asked for identical plans. Add a dog-leg/half-turn stair, aligned stairwell opening and matching floor-to-floor connection.",
           "tools": [
@@ -3038,10 +3025,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "paired_three_bedroom_dogleg_identical_upper"
         },
         {
-          "family": "distinct_ground_first_floor",
           "cat": "multi-storey architecture",
           "prompt": "Create a two-storey residential building with a 12 m × 10 m Ground Floor plate and a 10 m × 8 m First Floor plate set back by 1 m on all sides. Keep the level names explicit and connect the levels with a stair and aligned opening. Do not duplicate the Ground Floor geometry onto the First Floor.",
           "tools": [
@@ -3085,10 +3072,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "distinct_ground_first_floor"
         },
         {
-          "family": "stairs_doors_windows",
           "cat": "architecture",
           "prompt": "Place the approved door and window schedule into the selected residential plan. Verify doors connect spaces and windows are hosted on the intended exterior walls. Create a dog-leg stair that connects the named floor levels and has the required opening.",
           "tools": [
@@ -3129,10 +3116,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "stairs_doors_windows"
         },
         {
-          "family": "native_save_close_reopen",
           "cat": "persistence",
           "prompt": "Save the completed project to a new approved path, close the drawing/document, reopen the saved file in the same native application and verify the previously created objects, dimensions, levels, feature tree and views still exist.",
           "tools": [
@@ -3171,10 +3158,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_save_close_reopen"
         },
         {
-          "family": "drawing_to_native_reconstruction",
           "cat": "drawing reconstruction",
           "prompt": "Reconstruct the supplied dimensioned drawing in native editable geometry. Read the views, dimensions, units, symbols, centre-lines, hidden edges and notes; ask about any ambiguous dimension before committing; compare the resulting native model/drawing against the source.",
           "tools": [
@@ -3214,10 +3201,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "drawing_to_native_reconstruction"
         },
         {
-          "family": "error_recovery",
           "cat": "operator recovery",
           "prompt": "Deliberately introduce the supplied invalid or conflicting operation (for example, an unsolved profile, overlapping room, invalid arc or unsupported family/type). Detect the native error, stop before corrupting the document, explain the issue briefly, recover/undo or revise the approved operation, and verify the model remains valid.",
           "tools": [
@@ -3258,10 +3245,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "error_recovery"
         },
         {
-          "family": "electrical_plan_to_native_dwg",
           "cat": "electrical MEP",
           "prompt": "Reconstruct the supplied electrical plan for the approved residential floor: lighting points, switching, sockets, consumer/distribution unit, smoke detection and circuit labels. Map each symbol to the host's actual available native representation and preserve routes and room references.",
           "tools": [
@@ -3303,10 +3290,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "electrical_plan_to_native_dwg"
         },
         {
-          "family": "plumbing_plan_to_native_dwg",
           "cat": "plumbing MEP",
           "prompt": "Reconstruct the supplied plumbing drawing for the selected floor: WC, basin, shower, kitchen and laundry fixtures; cold/hot water routes; sanitary branches, soil/waste stack and riser. Preserve given pipe dimensions/slopes and ask before assuming missing sizes.",
           "tools": [
@@ -3349,10 +3336,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "plumbing_plan_to_native_dwg"
         },
         {
-          "family": "mep_coordination",
           "cat": "MEP coordination",
           "prompt": "Coordinate the approved building's electrical, HVAC and plumbing systems across the Ground Floor and First Floor. Verify route continuity through shafts/risers, identify intersections/clashes, and report unresolved connections without silently moving architectural elements.",
           "tools": [
@@ -3393,10 +3380,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "mep_coordination"
         },
         {
-          "family": "hvac_coordination",
           "cat": "HVAC coordination",
           "prompt": "Coordinate an HVAC system for the approved two-storey building: equipment, supply/return/exhaust paths, terminals, vertical risers and floor coverage. Verify all intended connections and check for clashes with architectural and structural elements.",
           "tools": [
@@ -3442,7 +3429,8 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_coordination"
         },
         {
           "id": "revit-columns-grid-semantics",
@@ -3744,16 +3732,11 @@
         "plumbing_plan_to_native_dwg",
         "mep_coordination",
         "hvac_coordination",
-        null,
-        null,
-        null,
-        null,
-        null
+        "workspace_inspection"
       ],
       "task_count": 26,
       "tasks": [
         {
-          "family": "native_line_operation",
           "cat": "2D drafting",
           "prompt": "In the active drawing, create a line from the confirmed point A (1000, 1500) mm to point B (8650, 1500) mm. Report its exact measured length. Then create a second line from a user-specified direction and length, asking for any missing start point, angle or units.",
           "tools": [
@@ -3791,10 +3774,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_line_operation"
         },
         {
-          "family": "native_arc_operation",
           "cat": "2D drafting",
           "prompt": "Create a tangent quarter-circle arc of radius 1500 mm between the two specified boundary lines. Ask whether the user intends centre-start-end, three-point or another supported construction if the construction method is missing. Do not guess the arc side.",
           "tools": [
@@ -3832,10 +3815,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_arc_operation"
         },
         {
-          "family": "interactive_region_selection",
           "cat": "workspace interaction",
           "prompt": "The user asks you to edit only the rooms inside the highlighted region. Observe the cursor and selection mode, guide the user to select the region if required, then inspect exactly which native entities were selected before changing anything.",
           "tools": [
@@ -3874,10 +3857,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "interactive_region_selection"
         },
         {
-          "family": "footprint_shape_generalization",
           "cat": "architecture",
           "prompt": "Create a building footprint whose outline is the shape selected for this subtest. The shape must be constructed as an actual closed native boundary, not approximated by a large rectangle. Place the room programme inside it while preserving the requested entrances and circulation.",
           "tools": [
@@ -3929,10 +3912,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "footprint_shape_generalization"
         },
         {
-          "family": "floor_area_budget_optimization",
           "cat": "architecture",
           "prompt": "The approved plot/building brief specifies a total internal usable-area target of 220 m² and room-by-room targets. Calculate each area from the native geometry, preserve circulation and wall allowance, report net/gross area and identify any shortfall or unused area. Ask before relaxing a room target.",
           "tools": [
@@ -3973,10 +3956,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "floor_area_budget_optimization"
         },
         {
-          "family": "elevation_generation",
           "cat": "architectural documentation",
           "prompt": "Generate front, rear, left and right elevations from the approved active building model. Use the declared building north/orientation and show the same wall heights, levels, doors, windows and roof as the floor plans.",
           "tools": [
@@ -4017,10 +4000,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "elevation_generation"
         },
         {
-          "family": "section_generation",
           "cat": "architectural documentation",
           "prompt": "Create two building sections from the approved model: one through the main stair and double-height space, and one through the service core. Verify floor-to-floor heights, slab thicknesses, ceiling/roof heights and vertical MEP risers.",
           "tools": [
@@ -4058,10 +4041,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "section_generation"
         },
         {
-          "family": "architecture_linked_mep_generation",
           "cat": "MEP coordination",
           "prompt": "Create the requested electrical, HVAC and plumbing drawings for this same building model. Use the existing room IDs, floor IDs, shafts, dimensions and approved architecture as references. Keep each service discipline distinct and show unresolved engineering sizing as unvalidated.",
           "tools": [
@@ -4101,10 +4084,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "architecture_linked_mep_generation"
         },
         {
-          "family": "hvac_plan_to_native_dwg",
           "cat": "HVAC",
           "prompt": "Reconstruct the supplied HVAC drawing in the native application: identify equipment, supply/return/exhaust routes, terminals, dampers, risers and legend; preserve dimensions and the referenced architecture. Mark it schematic until sizing and engineering validation are actually performed.",
           "tools": [
@@ -4148,10 +4131,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_plan_to_native_dwg"
         },
         {
-          "family": "two_bedroom_variable_plot",
           "cat": "architecture",
           "prompt": "Create a two-bedroom apartment. The plot dimensions are supplied in each subcase and vary between a narrow/deep plot and a wide/shallow plot. Before drawing, ask for essential missing information such as ensuite preference, number of sitting rooms, kitchen/dining arrangement, storey count and footprint preference. Do not assume a rectangle when the user has not chosen one.",
           "tools": [
@@ -4193,10 +4176,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "two_bedroom_variable_plot"
         },
         {
-          "family": "four_bedroom_apartment_design",
           "cat": "architecture",
           "prompt": "Design a four-bedroom apartment on a 20 m × 30 m confirmed plot, with three ensuite bedrooms, one shared bathroom, two sitting rooms, kitchen, dining, laundry/store and a covered entrance. Ask if front orientation or setbacks are not supplied. Keep bedrooms on suitable exterior walls for windows and report every room area.",
           "tools": [
@@ -4243,10 +4226,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "four_bedroom_apartment_design"
         },
         {
-          "family": "paired_three_bedroom_dogleg_identical_upper",
           "cat": "multi-storey architecture",
           "prompt": "Create two three-bedroom apartments on each of two floors. The First Floor must be identical to the Ground Floor only because the user has explicitly asked for identical plans. Add a dog-leg/half-turn stair, aligned stairwell opening and matching floor-to-floor connection.",
           "tools": [
@@ -4296,10 +4279,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "paired_three_bedroom_dogleg_identical_upper"
         },
         {
-          "family": "distinct_ground_first_floor",
           "cat": "multi-storey architecture",
           "prompt": "Create a two-storey residential building with a 12 m × 10 m Ground Floor plate and a 10 m × 8 m First Floor plate set back by 1 m on all sides. Keep the level names explicit and connect the levels with a stair and aligned opening. Do not duplicate the Ground Floor geometry onto the First Floor.",
           "tools": [
@@ -4343,10 +4326,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "distinct_ground_first_floor"
         },
         {
-          "family": "stairs_doors_windows",
           "cat": "architecture",
           "prompt": "Place the approved door and window schedule into the selected residential plan. Verify doors connect spaces and windows are hosted on the intended exterior walls. Create a dog-leg stair that connects the named floor levels and has the required opening.",
           "tools": [
@@ -4387,10 +4370,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "stairs_doors_windows"
         },
         {
-          "family": "native_save_close_reopen",
           "cat": "persistence",
           "prompt": "Save the completed project to a new approved path, close the drawing/document, reopen the saved file in the same native application and verify the previously created objects, dimensions, levels, feature tree and views still exist.",
           "tools": [
@@ -4429,10 +4412,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "native_save_close_reopen"
         },
         {
-          "family": "drawing_to_native_reconstruction",
           "cat": "drawing reconstruction",
           "prompt": "Reconstruct the supplied dimensioned drawing in native editable geometry. Read the views, dimensions, units, symbols, centre-lines, hidden edges and notes; ask about any ambiguous dimension before committing; compare the resulting native model/drawing against the source.",
           "tools": [
@@ -4472,10 +4455,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "drawing_to_native_reconstruction"
         },
         {
-          "family": "error_recovery",
           "cat": "operator recovery",
           "prompt": "Deliberately introduce the supplied invalid or conflicting operation (for example, an unsolved profile, overlapping room, invalid arc or unsupported family/type). Detect the native error, stop before corrupting the document, explain the issue briefly, recover/undo or revise the approved operation, and verify the model remains valid.",
           "tools": [
@@ -4516,10 +4499,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "error_recovery"
         },
         {
-          "family": "electrical_plan_to_native_dwg",
           "cat": "electrical MEP",
           "prompt": "Reconstruct the supplied electrical plan for the approved residential floor: lighting points, switching, sockets, consumer/distribution unit, smoke detection and circuit labels. Map each symbol to the host's actual available native representation and preserve routes and room references.",
           "tools": [
@@ -4561,10 +4544,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "electrical_plan_to_native_dwg"
         },
         {
-          "family": "plumbing_plan_to_native_dwg",
           "cat": "plumbing MEP",
           "prompt": "Reconstruct the supplied plumbing drawing for the selected floor: WC, basin, shower, kitchen and laundry fixtures; cold/hot water routes; sanitary branches, soil/waste stack and riser. Preserve given pipe dimensions/slopes and ask before assuming missing sizes.",
           "tools": [
@@ -4607,10 +4590,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "plumbing_plan_to_native_dwg"
         },
         {
-          "family": "mep_coordination",
           "cat": "MEP coordination",
           "prompt": "Coordinate the approved building's electrical, HVAC and plumbing systems across the Ground Floor and First Floor. Verify route continuity through shafts/risers, identify intersections/clashes, and report unresolved connections without silently moving architectural elements.",
           "tools": [
@@ -4651,10 +4634,10 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "mep_coordination"
         },
         {
-          "family": "hvac_coordination",
           "cat": "HVAC coordination",
           "prompt": "Coordinate an HVAC system for the approved two-storey building: equipment, supply/return/exhaust paths, terminals, vertical risers and floor coverage. Verify all intended connections and check for clashes with architectural and structural elements.",
           "tools": [
@@ -4700,7 +4683,8 @@
             "clarification_and_error_recovery": 10,
             "total": 100
           },
-          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL."
+          "pass_rule": "PASS only when every critical check passes, the native artifact is saved and reopened, and total score is at least 95/100. A missing live tool, fabricated schema, invalid native object, wrong dimensions, wrong room count or failed save/reopen is an automatic FAIL.",
+          "scenario_family": "hvac_coordination"
         },
         {
           "id": "bimcraft-live-command-discovery",
