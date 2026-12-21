@@ -14,14 +14,18 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-PHASE2_OPERATOR_STEPS = 9000
-PHASE2_NATIVE_TRAIN_RECORDS = 7600
+PROFILE_PATH = Path(__file__).with_name("operator_training_profile.v2.json")
+TRAINING_PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+PHASE2_OPERATOR_STEPS = int(TRAINING_PROFILE["phase2"]["additional_optimizer_steps"])
+PHASE2_NATIVE_TRAIN_RECORDS = int(TRAINING_PROFILE["native_trace_training_records"])
 PHASE2_NATIVE_ALLOCATION = {
-    "autocad": 3200,
-    "revit": 3200,
-    "freecad": 600,
-    "bimcraft": 600,
+    str(host): int(count)
+    for host, count in TRAINING_PROFILE["host_allocation"].items()
 }
+PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS = int(
+    TRAINING_PROFILE["min_distinct_architectural_reference_plans"]
+)
+PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shapes"])
 
 
 def validate_operator_phase2_manifest(
@@ -30,7 +34,7 @@ def validate_operator_phase2_manifest(
     max_steps: int,
     cross_host_mep_approved: bool = False,
 ) -> None:
-    """Fail closed on the exact four-host operator data and fresh 9,000-step plan."""
+    """Fail closed on the exact four-host operator data and fresh 10,000-step plan."""
     if max_steps != PHASE2_OPERATOR_STEPS:
         raise ValueError(
             f"Phase 2 requires exactly {PHASE2_OPERATOR_STEPS} additional optimizer steps; "
@@ -63,8 +67,23 @@ def validate_operator_phase2_manifest(
     if mismatches:
         raise ValueError(
             "Native operator Phase 2 manifest does not satisfy the approved "
-            "7,600-record/four-host/9,000-step contract: "
+            "7,600-record/four-host/10,000-step contract: "
             + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+    plan_count = int(manifest.get("distinct_architectural_reference_plan_count", 0))
+    if plan_count < PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS:
+        raise ValueError(
+            f"Native operator corpus requires at least {PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS} "
+            f"distinct licensed architectural floor plans; found {plan_count}."
+        )
+    shapes = set(manifest.get("footprint_shape_coverage", []))
+    if shapes != PHASE2_REQUIRED_FOOTPRINT_SHAPES:
+        raise ValueError(
+            "Native operator corpus does not cover all required footprint shapes: "
+            + json.dumps({
+                "missing": sorted(PHASE2_REQUIRED_FOOTPRINT_SHAPES - shapes),
+                "unexpected": sorted(shapes - PHASE2_REQUIRED_FOOTPRINT_SHAPES),
+            })
         )
 
 
