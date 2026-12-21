@@ -19,31 +19,27 @@ class OperatorTrainingContractTests(unittest.TestCase):
             "freecad": 1140,
             "bimcraft": 1140,
         }
-        desktop_acceptance = {
-            "status": "PASS",
-            "actual_desktop_acceptance": True,
-            "simulation": False,
-            "host_results": {
-                host: {
-                    "application_version": "test-host-version",
-                    "addon_version": "test-addon-version",
-                    "required_test_families": ["native_smoke"],
-                    "observed_test_families": ["native_smoke"],
-                }
-                for host in ("autocad", "revit", "freecad", "bimcraft")
-            },
-        }
         return {
             "schema_version": "nextai.operator-phase2-dataset.v1",
-            "native_host_acceptance_status": "PASS",
-            "native_host_acceptance_actual_desktop": True,
-            "native_host_acceptance": desktop_acceptance,
             "status": "PASS",
             "training_is_operator_only": True,
-            "native_trace_evidence_required": True,
+            "training_evidence_class": "reference_derived_native_operation_procedure",
             "training_record_count": 7600,
             "training_allocation_actual": dict(allocation),
             "training_allocation_target": dict(allocation),
+            "native_trace_training_records": 0,
+            "reference_derived_operation_training_records": 7600,
+            "operation_reference_records_are_native_traces": False,
+            "native_trace_evidence_required": False,
+            "native_execution_evidence": False,
+            "native_execution_trace_count": 0,
+            "execution_receipts_present": False,
+            "native_host_acceptance_status": "DEFERRED_POST_TRAINING",
+            "native_host_acceptance_actual_desktop": False,
+            "native_host_acceptance_required_before_gpu_submission": False,
+            "training_requires_post_training_desktop_release_gate": True,
+            "architectural_reference_pack_status": "PASS",
+            "architectural_reference_license": "CC-BY-4.0",
             "cross_host_mep_allocation_confirmed": False,
             "phase_two_optimizer_steps_target": 10000,
             "distinct_architectural_reference_plan_count": 200,
@@ -51,10 +47,20 @@ class OperatorTrainingContractTests(unittest.TestCase):
                 "rectangular", "l_shaped", "c_shaped", "u_shaped", "t_shaped",
                 "stepped", "irregular_polygon", "asymmetric", "cut_through",
             ],
+            "operation_reference_catalog_sha256": "a" * 64,
+            "source_register": [
+                {"id": "autocad-line", "url": "https://help.autodesk.com/line"}
+            ],
         }
 
-    def test_accepts_exact_7600_native_traces_and_10000_steps(self):
+    def test_accepts_exact_7600_reference_derived_operation_records_and_10000_steps(self):
         trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=10000)
+
+    def test_accepts_training_with_desktop_acceptance_deferred(self):
+        manifest = self.manifest()
+        self.assertEqual(manifest["native_trace_training_records"], 0)
+        self.assertEqual(manifest["native_host_acceptance_status"], "DEFERRED_POST_TRAINING")
+        trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
     def test_rejects_disqualified_8000_and_superseded_9000_step_targets(self):
         for steps in (8000, 9000):
@@ -80,7 +86,7 @@ class OperatorTrainingContractTests(unittest.TestCase):
                 self.manifest(), max_steps=10000, cross_host_mep_approved=True
             )
 
-    def test_rejects_knowledge_corpus_or_incomplete_native_dataset(self):
+    def test_rejects_knowledge_corpus_or_incomplete_operator_dataset(self):
         manifest = self.manifest()
         manifest["training_is_operator_only"] = False
         with self.assertRaisesRegex(ValueError, "operator-only"):
@@ -90,6 +96,24 @@ class OperatorTrainingContractTests(unittest.TestCase):
         manifest = self.manifest()
         manifest["training_allocation_actual"]["autocad"] = 3199
         with self.assertRaisesRegex(ValueError, "training_allocation_actual"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_false_native_trace_labelling(self):
+        manifest = self.manifest()
+        manifest["native_trace_training_records"] = 7600
+        with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_operation_source_register(self):
+        manifest = self.manifest()
+        manifest["source_register"] = []
+        with self.assertRaisesRegex(ValueError, "source register"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_architectural_pack_license(self):
+        manifest = self.manifest()
+        manifest["architectural_reference_license"] = "unknown"
+        with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
             trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
 
