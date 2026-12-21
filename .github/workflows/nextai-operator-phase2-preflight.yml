@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-deep-training
+      - nextai-native-operator-10000
     paths:
       - "training/nextai/operator_phase2/**"
       - "tests/nextai/test_operator_phase2_dataset.py"
@@ -52,7 +53,7 @@ jobs:
           python -m py_compile tests/nextai/test_native_trace_recorder.py
       - name: Run Phase 2 evidence-gate tests
         run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
-      - name: Test the approved 7,600-record, 9,000-step fresh-optimizer contract
+      - name: Test the approved 7,600-record, 10,000-step fresh-optimizer contract
         run: python -m unittest discover -s tests/nextai -p 'test_operator_training_contract.py' -v
       - name: Parse and validate the separate Kaggle operator notebook
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
