@@ -294,10 +294,18 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
     # these when the enhanced apartment-aware builder is used.
     typology_count = int(plan_manifest.get("distinct_apartment_typology_count", 0))
     paired_count = int(plan_manifest.get("paired_storey_group_count", 0))
-    if typology_count and typology_count < 30:
-        raise ValueError(f"Need 30 distinct apartment typologies; found {typology_count}.")
-    if paired_count and paired_count < 30:
-        raise ValueError(f"Need 30 paired-storey building references; found {paired_count}.")
+    bedroom_coverage = set(int(value) for value in plan_manifest.get("apartment_bedroom_count_coverage", []))
+    stair_count = int(plan_manifest.get("staircase_reference_records", 0))
+    if typology_count < 30:
+        raise ValueError(f"Need at least 30 distinct apartment typologies; found {typology_count}.")
+    if paired_count < 30:
+        raise ValueError(f"Need at least 30 paired-storey building references; found {paired_count}.")
+    if bedroom_coverage != {1, 2, 3}:
+        raise ValueError(f"Reference pack must include 1BR, 2BR and 3BR apartments; found {sorted(bedroom_coverage)}.")
+    if stair_count < 30:
+        raise ValueError(f"Reference pack must include at least 30 stair-containing floorplans; found {stair_count}.")
+    if plan_manifest.get("paired_storeys_are_same_duplex_unit") is not False:
+        raise ValueError("Paired storey references must not be mislabelled as a verified duplex apartment.")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     splits: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -366,7 +374,10 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         "architectural_reference_license": "CC-BY-4.0",
         "distinct_architectural_reference_plan_count": plan_count,
         "distinct_apartment_typology_count": typology_count,
+        "apartment_bedroom_count_coverage": sorted(bedroom_coverage),
         "paired_storey_group_count": paired_count,
+        "staircase_reference_records": stair_count,
+        "paired_storeys_are_same_duplex_unit": False,
         "footprint_shape_coverage": list(SHAPES),
         "required_footprint_shapes": list(SHAPES),
         "host_footprint_shape_coverage": {host: sorted(values) for host, values in all_shape_coverage.items()},
