@@ -172,7 +172,13 @@
       "operator_dialogue_corpus_appended_without_counting_as_execution_evidence",
       "200_plan_image_and_geometry_interpretation_examples_appended_to_SFT",
       "train_validation_and_test_splits_hash_verified_without_identity_or_building_group_leakage",
-      "verified_6000_step_phase1_adapter_weights_available_for_warmstart"
+      "verified_6000_step_phase1_adapter_weights_available_for_warmstart",
+      "200_distinct_apartment_unit_plans_exported_from_room_wall_door_window_geometry_with_SHA256",
+      "30_distinct_observed_apartment_typologies_with_explicit_1_2_3_BHK_coverage",
+      "30_same_building_paired_lower_upper_storey_floorplate_groups",
+      "30_stair_containing_multi_apartment_floorplates",
+      "mechanical_drawing_reference_pack_with_licensed_images_and_train_validation_test_lineage",
+      "operation_reference_records_not_mislabelled_as_native_execution_traces"
     ],
     "required_after_training": [
       "exact_10000_phase2_optimizer_steps_verified",
@@ -202,7 +208,18 @@
       "desktop_acceptance_status": "DEFERRED_POST_TRAINING",
       "native_host_acceptance_report_present": false,
       "kaggle_gpu_submission_authorized": false,
-      "reason": "The reference-derived corpus and licensed plan pack must be generated and validated in the Kaggle notebook first. Desktop acceptance is a post-training release gate; reference examples are not real execution traces."
+      "reason": "The reference builders and validators are defined, but their source assets have not yet been downloaded into a verified package. Desktop acceptance is a post-training release gate; reference examples are not real execution traces.",
+      "apartment_unit_plans_ingested": 0,
+      "apartment_unit_plans_target": 200,
+      "distinct_apartment_typologies_ingested": 0,
+      "distinct_apartment_typologies_target": 30,
+      "paired_storey_reference_groups_ingested": 0,
+      "stair_containing_floorplans_ingested": 0,
+      "mechanical_reference_records_ingested": 0,
+      "mechanical_reference_records_target": 1342,
+      "operation_reference_builder_defined": true,
+      "apartment_unit_reference_builder_defined": true,
+      "mechanical_reference_builder_defined": true
     }
   },
   "operator_curriculum_enforcement": {
@@ -266,8 +283,68 @@
       "train": 200,
       "validation": 40,
       "test": 50
+    },
+    "apartment_unit_geometry_config": "geometries",
+    "apartment_unit_pack": {
+      "builder": "build_apartment_unit_plan_corpus.py",
+      "target": {
+        "train": 200,
+        "validation": 40,
+        "test": 50
+      },
+      "representations": [
+        "source-derived individual apartment plan raster",
+        "lossless source polygon geometry JSON",
+        "editable vector SVG rendering"
+      ],
+      "content": [
+        "individual apartment IDs",
+        "room polygons and room-type labels",
+        "wall separator geometry",
+        "door and window opening geometry",
+        "bedroom/bathroom/kitchen/living/dining/balcony counts"
+      ],
+      "minimum_distinct_training_typologies": 30,
+      "required_bedroom_count_coverage": [
+        1,
+        2,
+        3
+      ],
+      "coordinate_policy": "Retain the source geometry values; source coordinate units are not established and must not be converted or labelled as mm or m².",
+      "native_execution_evidence": false,
+      "counts_toward_7600_operation_reference_quota": false
+    },
+    "multi_storey_coverage": {
+      "paired_same_building_floorplates": 30,
+      "stair_containing_floorplates": 30,
+      "paired_storeys_are_same_duplex_unit": false,
+      "note": "Same-building distinct-elevation plan references establish a multi-storey relationship; do not claim that they are the two floors of one duplex apartment."
     }
   },
   "native_operation_reference_training_records": 7600,
-  "host_allocation_evidence_class": "reference_derived_native_operation_procedure_not_executed_desktop_trace"
+  "host_allocation_evidence_class": "reference_derived_native_operation_procedure_not_executed_desktop_trace",
+  "min_distinct_apartment_unit_plans": 200,
+  "min_distinct_apartment_unit_typologies": 30,
+  "required_apartment_bedroom_counts": [
+    1,
+    2,
+    3
+  ],
+  "min_paired_storey_reference_groups": 30,
+  "min_stair_reference_floorplans": 30,
+  "mechanical_drawing_reference_corpus": {
+    "dataset_id": "Rokala/as9100d-asme-y145-vlm-dataset",
+    "pinned_revision": "aae6781d732c4d53383ed7e56213f61a5184e288",
+    "license": "MIT",
+    "selected_counts": {
+      "train": 1342,
+      "validation": 335,
+      "test": 212
+    },
+    "unique_base_step_assembly_families": 17,
+    "scope": "Parametrically generated mechanical drawing and assembly interpretation references. They are not original production drawing provenance or native target-host execution history.",
+    "builder": "build_mechanical_reference_corpus.py",
+    "native_execution_evidence": false,
+    "counts_toward_7600_operation_reference_quota": false
+  }
 }
