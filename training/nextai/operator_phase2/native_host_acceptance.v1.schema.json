@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.dev/schemas/nextai-native-host-acceptance.v1.schema.json",
+  "title": "NextAI Actual Desktop Native Host Acceptance Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "captured_at_utc",
+    "actual_desktop_acceptance",
+    "simulation",
+    "hosts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.native-host-acceptance.v1"
+    },
+    "status": {
+      "const": "PASS"
+    },
+    "captured_at_utc": {
+      "type": "string",
+      "minLength": 10
+    },
+    "actual_desktop_acceptance": {
+      "const": true
+    },
+    "simulation": {
+      "const": false
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operating_system",
+        "capture_tool_version"
+      ],
+      "properties": {
+        "operating_system": {
+          "const": "windows"
+        },
+        "capture_tool_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "hosts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autocad",
+        "freecad",
+        "revit",
+        "bimcraft"
+      ],
+      "properties": {
+        "autocad": {
+          "$ref": "#/$defs/host"
+        },
+        "freecad": {
+          "$ref": "#/$defs/host"
+        },
+        "revit": {
+          "$ref": "#/$defs/host"
+        },
+        "bimcraft": {
+          "$ref": "#/$defs/host"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application_version",
+        "addon_version",
+        "actual_desktop_run",
+        "simulation",
+        "host_process_observed",
+        "host_process_id",
+        "active_document",
+        "units",
+        "live_tool_catalogue",
+        "test_runs"
+      ],
+      "properties": {
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "addon_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actual_desktop_run": {
+          "const": true
+        },
+        "simulation": {
+          "const": false
+        },
+        "host_process_observed": {
+          "const": true
+        },
+        "host_process_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "active_document": {
+          "type": "string",
+          "minLength": 1
+        },
+        "units": {
+          "type": "string",
+          "minLength": 1
+        },
+        "live_tool_catalogue": {
+          "$ref": "#/$defs/artifact"
+        },
+        "test_runs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/testRun"
+          }
+        }
+      }
+    },
+    "testRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "test_id",
+        "capability_family",
+        "status",
+        "actual_desktop_run",
+        "host_process_observed",
+        "native_result_verified",
+        "geometry_validation_pass",
+        "tools_used",
+        "native_execution_receipt",
+        "saved_project",
+        "save_close_reopen"
+      ],
+      "properties": {
+        "test_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capability_family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "PASS"
+        },
+        "actual_desktop_run": {
+          "const": true
+        },
+        "host_process_observed": {
+          "const": true
+        },
+        "native_result_verified": {
+          "const": true
+        },
+        "geometry_validation_pass": {
+          "const": true
+        },
+        "tools_used": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "native_execution_receipt": {
+          "$ref": "#/$defs/artifact"
+        },
+        "saved_project": {
+          "$ref": "#/$defs/artifact"
+        },
+        "save_close_reopen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "save_pass",
+            "close_confirmed",
+            "reopen_confirmed",
+            "post_reopen_validation_pass"
+          ],
+          "properties": {
+            "save_pass": {
+              "const": true
+            },
+            "close_confirmed": {
+              "const": true
+            },
+            "reopen_confirmed": {
+              "const": true
+            },
+            "post_reopen_validation_pass": {
+              "const": true
+            }
+          }
+        }
+      }
+    }
+  }
+}
