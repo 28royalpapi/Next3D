@@ -61,6 +61,11 @@ def make_pack(root: Path) -> dict:
             image_path.parent.mkdir(parents=True, exist_ok=True)
             image_path.write_bytes(b"PNG-TEST-FIXTURE-" + str(dataset_row_id).encode("ascii"))
             digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+            full_image_rel = Path("images") / split / f"msd-full-{dataset_row_id}.png"
+            full_image_path = root / full_image_rel
+            full_image_path.parent.mkdir(parents=True, exist_ok=True)
+            full_image_path.write_bytes(b"PNG-FULL-PLAN-FIXTURE-" + str(dataset_row_id).encode("ascii"))
+            full_digest = hashlib.sha256(full_image_path.read_bytes()).hexdigest()
             if split == "train":
                 # First 60 plan rows are 30 distinct lower/upper floor pairs.
                 if index < 60:
@@ -100,6 +105,11 @@ def make_pack(root: Path) -> dict:
                 "image_bytes": image_path.stat().st_size,
                 "image_width": 32,
                 "image_height": 32,
+                "full_plan_image_path": full_image_rel.as_posix(),
+                "full_plan_image_sha256": full_digest,
+                "full_plan_image_bytes": full_image_path.stat().st_size,
+                "full_plan_image_width": 32,
+                "full_plan_image_height": 32,
                 "floor_elevation_m": elevation,
                 "apartment_typologies": typologies,
                 "apartment_typology_signatures": signatures,
@@ -269,7 +279,8 @@ class ArchitecturalReferenceCorpusTests(unittest.TestCase):
                 {row["application"] for row in plans},
                 {"autocad", "revit", "freecad", "bimcraft"},
             )
-            self.assertTrue(all((sft / row["images"][0]).is_file() for row in plans))
+            self.assertTrue(all(len(row["images"]) == 2 for row in plans))
+            self.assertTrue(all(all((sft / image).is_file() for image in row["images"]) for row in plans))
 
     def test_reference_augmentation_is_idempotent_and_detects_mutation(self):
         with tempfile.TemporaryDirectory() as temporary:
