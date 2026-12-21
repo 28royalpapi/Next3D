@@ -226,40 +226,735 @@
       "publisher": "BIMCraft source repository",
       "source_kind": "official_product_documentation_or_api_reference",
       "license_note": "Product documentation only; actual repository licence terms govern reuse of code."
+    },
+    {
+      "id": "acad_command_index_2027",
+      "host": "autocad",
+      "title": "AutoCAD 2027 command index",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?page=commands&q=%2A",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_hatch_2027",
+      "host": "autocad",
+      "title": "HATCH command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FACD%2F2014%2FENU%2Ffiles%2FGUID-27C104F2-B687-4025-B50B-A58E37329832-htm.html",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_insert_2027",
+      "host": "autocad",
+      "title": "INSERT command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-BB831F94-6385-4490-8DE9-7C565CD1B639",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_extrude_2027",
+      "host": "autocad",
+      "title": "EXTRUDE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-85FD1106-8F10-4EE8-B0FB-99F1E3AEE405.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_revolve_2027",
+      "host": "autocad",
+      "title": "REVOLVE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENG/AutoCAD-Core/files/GUID-6FF936FD-99BA-432A-A43B-4573FD924AF3.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_sweep_2026",
+      "host": "autocad",
+      "title": "SWEEP command",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-2391CE97-3794-402C-8BC1-E2DCB452DD13.htm",
+      "publisher": "Autodesk AutoCAD 2026 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_subtract_2027",
+      "host": "autocad",
+      "title": "SUBTRACT command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FCIV3D%2F2014%2FENU%2FfilesACD%2FGUID-14872FC1-8827-4D3B-978E-20936F9A78E5-htm.html",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_intersect_2027",
+      "host": "autocad",
+      "title": "INTERSECT command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-904008EB-D92A-4B69-B79F-6C3A033DB3DF.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_stairsrun_2026",
+      "host": "revit",
+      "title": "StairsRun.CreateStraightRun",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/54fd7462-c16c-41bf-705f-ede3af0bc572.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_conduit_2026",
+      "host": "revit",
+      "title": "Conduit.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/d54ff31b-353b-eb13-337c-cee8abb021f7.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_cabletray_2026",
+      "host": "revit",
+      "title": "CableTray.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9c48be09-8466-3ad1-85a4-c0ac1eb0f9ed.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_pad",
+      "host": "freecad",
+      "title": "PartDesign Pad workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Pad",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_pocket",
+      "host": "freecad",
+      "title": "PartDesign Pocket workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Pocket",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_revolution",
+      "host": "freecad",
+      "title": "PartDesign Revolution workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Revolution",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_fillet",
+      "host": "freecad",
+      "title": "PartDesign Fillet workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Fillet",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_chamfer",
+      "host": "freecad",
+      "title": "PartDesign Chamfer workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Chamfer",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_draft_wire",
+      "host": "freecad",
+      "title": "Draft Wire tool reference",
+      "url": "https://wiki.freecad.org/Draft_Wire",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_draft_rectangle",
+      "host": "freecad",
+      "title": "Draft Rectangle tool reference",
+      "url": "https://wiki.freecad.org/Draft_Rectangle",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_part_box",
+      "host": "freecad",
+      "title": "Part Box primitive reference",
+      "url": "https://wiki.freecad.org/Part_Box",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_techdraw_workbench",
+      "host": "freecad",
+      "title": "TechDraw workbench reference",
+      "url": "https://wiki.freecad.org/TechDraw_Workbench",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_all_commands",
+      "host": "bimcraft",
+      "title": "BIMCraft All Commands",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/All-Commands",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_desktop_tour",
+      "host": "bimcraft",
+      "title": "BIMCraft Desktop Tour",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Desktop-Tour",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_doors_windows",
+      "host": "bimcraft",
+      "title": "BIMCraft Doors and Windows",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Doors-and-Windows",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
     }
   ],
   "host_ui_surfaces": {
     "autocad": [
-      "Home ribbon Draw",
-      "Home ribbon Modify",
-      "Annotate Dimensions",
-      "Command line",
-      "Properties and Layers"
+      {
+        "name": "Home ribbon — Draw",
+        "tools": [
+          "LINE",
+          "PLINE",
+          "ARC",
+          "CIRCLE",
+          "RECTANG",
+          "POLYGON",
+          "SPLINE",
+          "HATCH",
+          "BOUNDARY",
+          "REGION"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027",
+          "acad_hatch_2027"
+        ]
+      },
+      {
+        "name": "Home ribbon — Modify",
+        "tools": [
+          "MOVE",
+          "COPY",
+          "ROTATE",
+          "MIRROR",
+          "OFFSET",
+          "TRIM",
+          "EXTEND",
+          "FILLET",
+          "CHAMFER",
+          "ARRAY",
+          "JOIN",
+          "BREAK",
+          "STRETCH",
+          "EXPLODE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Annotate ribbon",
+        "tools": [
+          "DIMLINEAR",
+          "DIMALIGNED",
+          "DIMRADIUS",
+          "DIMDIAMETER",
+          "DIMANGULAR",
+          "MLEADER",
+          "MTEXT",
+          "TEXT",
+          "TABLE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Layers and Properties",
+        "tools": [
+          "LAYER",
+          "PROPERTIES",
+          "MATCHPROP",
+          "LIST"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Insert ribbon",
+        "tools": [
+          "INSERT",
+          "XREF",
+          "ATTACH",
+          "IMAGE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_insert_2027",
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "3D modelling",
+        "tools": [
+          "EXTRUDE",
+          "REVOLVE",
+          "SWEEP",
+          "LOFT",
+          "PRESSPULL",
+          "UNION",
+          "SUBTRACT",
+          "INTERSECT",
+          "SLICE",
+          "SOLIDEDIT"
+        ],
+        "version_scope": "AutoCAD product/version dependent; not all LT editions expose the same solids",
+        "source_ids": [
+          "acad_extrude_2027",
+          "acad_revolve_2027",
+          "acad_sweep_2026",
+          "acad_subtract_2027",
+          "acad_intersect_2027"
+        ]
+      },
+      {
+        "name": "Command line and .NET API",
+        "tools": [
+          "Editor.GetSelection",
+          "Database.Transaction",
+          "Entity/DBObject lifecycle",
+          "Document save APIs"
+        ],
+        "version_scope": "Versioned .NET API; exact assemblies/runtime must match host version",
+        "source_ids": [
+          "acad_selection",
+          "acad_transaction"
+        ]
+      }
     ],
     "revit": [
-      "Architecture ribbon",
-      "Structure ribbon",
-      "Systems ribbon",
-      "Annotate/View/Insert",
-      "Properties palette",
-      "Project Browser"
+      {
+        "name": "Architecture ribbon",
+        "tools": [
+          "Wall",
+          "Door",
+          "Window",
+          "Component",
+          "Column",
+          "Floor",
+          "Ceiling",
+          "Roof",
+          "Stair",
+          "Ramp",
+          "Railing",
+          "Room",
+          "Area",
+          "Shaft Opening",
+          "Curtain System"
+        ],
+        "version_scope": "Ribbon and API surfaces vary by Revit release",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor",
+          "revit_room",
+          "revit_hosted",
+          "revit_stairs",
+          "revit_roof"
+        ]
+      },
+      {
+        "name": "Structure ribbon",
+        "tools": [
+          "Structural Column",
+          "Beam",
+          "Brace",
+          "Foundation",
+          "Rebar",
+          "Structural Floor"
+        ],
+        "version_scope": "Ribbon and licensed feature availability vary by release",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor"
+        ]
+      },
+      {
+        "name": "Systems — HVAC/Plumbing",
+        "tools": [
+          "Duct",
+          "Duct Fitting",
+          "Duct Accessory",
+          "Air Terminal",
+          "Pipe",
+          "Pipe Fitting",
+          "Pipe Accessory",
+          "Plumbing Fixture",
+          "Mechanical Equipment",
+          "Space"
+        ],
+        "version_scope": "MEP templates, families, system types and connectors must exist in the project",
+        "source_ids": [
+          "revit_duct",
+          "revit_pipe"
+        ]
+      },
+      {
+        "name": "Systems — Electrical",
+        "tools": [
+          "Conduit",
+          "Cable Tray",
+          "Wire",
+          "Lighting Fixture",
+          "Electrical Equipment",
+          "Device",
+          "Circuit"
+        ],
+        "version_scope": "Electrical system types and loaded families must exist in the project",
+        "source_ids": [
+          "revit_conduit_2026",
+          "revit_cabletray_2026"
+        ]
+      },
+      {
+        "name": "View / Annotate / Insert",
+        "tools": [
+          "Section",
+          "Elevation",
+          "Callout",
+          "Sheet",
+          "View",
+          "Dimension",
+          "Tag",
+          "Schedule",
+          "Import CAD",
+          "Link Revit"
+        ],
+        "version_scope": "View/annotation API behaviour and permissions vary by document state",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor"
+        ]
+      },
+      {
+        "name": "Properties palette / Project Browser / Modify",
+        "tools": [
+          "Element properties",
+          "Type selector",
+          "Level assignment",
+          "Host relationships",
+          "Move",
+          "Copy",
+          "Rotate",
+          "Mirror",
+          "Align",
+          "Trim/Extend",
+          "Join"
+        ],
+        "version_scope": "UI labels and availability depend on selection and active view",
+        "source_ids": [
+          "revit_hosted",
+          "revit_room"
+        ]
+      }
     ],
     "freecad": [
-      "Workbench selector",
-      "Draft",
-      "Sketcher",
-      "Part",
-      "Part Design",
-      "BIM/Arch",
-      "TechDraw",
-      "Model tree"
+      {
+        "name": "Draft workbench",
+        "tools": [
+          "Line",
+          "Wire",
+          "Rectangle",
+          "Circle",
+          "Arc",
+          "BSpline",
+          "Offset",
+          "Trimex",
+          "Join",
+          "Move",
+          "Rotate",
+          "Clone",
+          "Array"
+        ],
+        "version_scope": "Workbench/command names differ across FreeCAD releases",
+        "source_ids": [
+          "freecad_line",
+          "freecad_draft_wire",
+          "freecad_draft_rectangle"
+        ]
+      },
+      {
+        "name": "Sketcher workbench",
+        "tools": [
+          "Create geometry",
+          "Coincident",
+          "Horizontal/Vertical",
+          "Tangent",
+          "Equal",
+          "Distance",
+          "Radius",
+          "Angle",
+          "Fully constrain"
+        ],
+        "version_scope": "Toolbars vary by workbench preference and FreeCAD release",
+        "source_ids": [
+          "freecad_sketch"
+        ]
+      },
+      {
+        "name": "Part workbench",
+        "tools": [
+          "Box",
+          "Cylinder",
+          "Sphere",
+          "Extrude",
+          "Revolve",
+          "Sweep",
+          "Loft",
+          "Fuse",
+          "Cut",
+          "Common",
+          "Fillet",
+          "Chamfer"
+        ],
+        "version_scope": "Part workbench and shape-kernel support vary by release",
+        "source_ids": [
+          "freecad_line",
+          "freecad_part_box"
+        ]
+      },
+      {
+        "name": "Part Design workbench",
+        "tools": [
+          "Body",
+          "Sketch",
+          "Pad",
+          "Pocket",
+          "Revolution",
+          "Groove",
+          "Fillet",
+          "Chamfer",
+          "Pattern",
+          "Hole",
+          "Dress-up"
+        ],
+        "version_scope": "Feature support and property schemas vary by FreeCAD release",
+        "source_ids": [
+          "freecad_partdesign",
+          "freecad_partdesign_pad",
+          "freecad_partdesign_pocket",
+          "freecad_partdesign_revolution",
+          "freecad_partdesign_fillet",
+          "freecad_partdesign_chamfer"
+        ]
+      },
+      {
+        "name": "BIM / Arch workbench",
+        "tools": [
+          "Wall",
+          "Window",
+          "Door",
+          "Structure",
+          "Building Part",
+          "Stairs",
+          "Roof",
+          "Site",
+          "Space",
+          "IFC"
+        ],
+        "version_scope": "Arch/BIM workbench naming evolved; inspect installed workbenches and API",
+        "source_ids": [
+          "freecad_wall",
+          "freecad_window"
+        ]
+      },
+      {
+        "name": "TechDraw workbench",
+        "tools": [
+          "Page",
+          "View",
+          "Projection Group",
+          "Section View",
+          "Detail View",
+          "Dimension",
+          "Annotation",
+          "Export"
+        ],
+        "version_scope": "Drawing view and page-template features vary by FreeCAD release",
+        "source_ids": [
+          "freecad_techdraw",
+          "freecad_techdraw_workbench"
+        ]
+      }
     ],
     "bimcraft": [
-      "Tools palette",
-      "Architecture tools",
-      "Revit-style UI profile",
-      "Ctrl+K command search",
-      "MCP tools/list and list_commands"
+      {
+        "name": "File and Projects",
+        "tools": [
+          "new",
+          "open",
+          "save",
+          "export",
+          "recover",
+          "publish"
+        ],
+        "version_scope": "Use the live BIMCraft release catalogue",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      },
+      {
+        "name": "Architecture",
+        "tools": [
+          "wall",
+          "door",
+          "window",
+          "column",
+          "component",
+          "floor",
+          "ceiling",
+          "roof",
+          "stair",
+          "ramp",
+          "railing",
+          "room",
+          "shaft",
+          "dormer",
+          "level",
+          "grid"
+        ],
+        "version_scope": "Documented commands; exact MCP input schema is discovered from the running host",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start",
+          "bimcraft_doors_windows"
+        ]
+      },
+      {
+        "name": "Structure",
+        "tools": [
+          "beam",
+          "footing",
+          "strip_footing",
+          "structural_column",
+          "rebar",
+          "reinforce"
+        ],
+        "version_scope": "Availability depends on installed BIMCraft build/project settings",
+        "source_ids": [
+          "bimcraft_all_commands"
+        ]
+      },
+      {
+        "name": "MEP disciplines",
+        "tools": [
+          "pipe",
+          "conduit",
+          "device",
+          "conductors",
+          "cabling",
+          "plumbing",
+          "electrical",
+          "lightning protection",
+          "data"
+        ],
+        "version_scope": "Discover exact live MEP operations before execution",
+        "source_ids": [
+          "bimcraft_desktop_tour",
+          "bimcraft_all_commands"
+        ]
+      },
+      {
+        "name": "Annotate and document",
+        "tools": [
+          "dimension",
+          "text",
+          "tag",
+          "spot",
+          "spot_coordinate",
+          "detail",
+          "filled_region",
+          "group",
+          "schedule"
+        ],
+        "version_scope": "Tool names and schemas can vary by installed build",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_desktop_tour"
+        ]
+      },
+      {
+        "name": "Views and sheets",
+        "tools": [
+          "section",
+          "elevation",
+          "render",
+          "sheet",
+          "place",
+          "title_block",
+          "schedule",
+          "view_template"
+        ],
+        "version_scope": "Resolve valid active views/sheets and live schemas",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      },
+      {
+        "name": "Modify and inspect",
+        "tools": [
+          "move",
+          "copy",
+          "rotate",
+          "mirror",
+          "align",
+          "trim",
+          "split",
+          "offset",
+          "delete",
+          "inspect",
+          "undo",
+          "redo",
+          "filter_selection"
+        ],
+        "version_scope": "Resolve tools and target IDs from live model inspection",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      }
     ]
   },
   "operations": [
@@ -981,6 +1676,1428 @@
           "true for preview; execute only after approval"
         ]
       ]
+    },
+    {
+      "id": "acad.circle",
+      "host": "autocad",
+      "label": "Create native circle",
+      "native_identifier": "CIRCLE",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Draw",
+      "parameters": [
+        [
+          "center",
+          "point"
+        ],
+        [
+          "radius_or_diameter",
+          "explicit measured value"
+        ]
+      ]
+    },
+    {
+      "id": "acad.hatch",
+      "host": "autocad",
+      "label": "Hatch a closed room or section region",
+      "native_identifier": "HATCH",
+      "source_ids": [
+        "acad_hatch_2027"
+      ],
+      "ui_surface": "Home ribbon > Draw / Hatch Creation",
+      "parameters": [
+        [
+          "boundary",
+          "closed native boundary or picked interior point"
+        ],
+        [
+          "pattern",
+          "approved pattern or solid"
+        ],
+        [
+          "island_detection",
+          "explicit option"
+        ]
+      ]
+    },
+    {
+      "id": "acad.block_insert",
+      "host": "autocad",
+      "label": "Insert a reusable block or drawing reference",
+      "native_identifier": "-INSERT",
+      "source_ids": [
+        "acad_insert_2027"
+      ],
+      "ui_surface": "Insert ribbon / command line",
+      "parameters": [
+        [
+          "block_name_or_file",
+          "block definition or drawing"
+        ],
+        [
+          "insertion_point",
+          "point"
+        ],
+        [
+          "scale",
+          "x/y/z scale"
+        ],
+        [
+          "rotation",
+          "angle"
+        ]
+      ]
+    },
+    {
+      "id": "acad.move",
+      "host": "autocad",
+      "label": "Move selected native entities",
+      "native_identifier": "MOVE",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "actual selected object IDs"
+        ],
+        [
+          "base_point",
+          "point"
+        ],
+        [
+          "destination_or_displacement",
+          "point/vector"
+        ]
+      ]
+    },
+    {
+      "id": "acad.copy",
+      "host": "autocad",
+      "label": "Copy selected native entities",
+      "native_identifier": "COPY",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "actual selected object IDs"
+        ],
+        [
+          "base_point",
+          "point"
+        ],
+        [
+          "destination_or_displacement",
+          "point/vector"
+        ]
+      ]
+    },
+    {
+      "id": "acad.rotate",
+      "host": "autocad",
+      "label": "Rotate selected entities",
+      "native_identifier": "ROTATE",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "actual selected object IDs"
+        ],
+        [
+          "base_point",
+          "point"
+        ],
+        [
+          "angle",
+          "confirmed angle and direction"
+        ]
+      ]
+    },
+    {
+      "id": "acad.mirror",
+      "host": "autocad",
+      "label": "Mirror selected entities",
+      "native_identifier": "MIRROR",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "actual selected object IDs"
+        ],
+        [
+          "mirror_line_start",
+          "point"
+        ],
+        [
+          "mirror_line_end",
+          "point"
+        ],
+        [
+          "erase_source",
+          "explicit boolean"
+        ]
+      ]
+    },
+    {
+      "id": "acad.offset",
+      "host": "autocad",
+      "label": "Create parallel or concentric geometry",
+      "native_identifier": "OFFSET",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_id",
+          "selected curve"
+        ],
+        [
+          "offset_distance",
+          "measured value"
+        ],
+        [
+          "side_point",
+          "point selecting side"
+        ]
+      ]
+    },
+    {
+      "id": "acad.trim",
+      "host": "autocad",
+      "label": "Trim crossing or bounded geometry",
+      "native_identifier": "TRIM",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "cutting_edges",
+          "selected boundary entity IDs"
+        ],
+        [
+          "target_entities",
+          "selected IDs or explicit all"
+        ],
+        [
+          "mode",
+          "edge/extend setting"
+        ]
+      ]
+    },
+    {
+      "id": "acad.extend",
+      "host": "autocad",
+      "label": "Extend entities to boundaries",
+      "native_identifier": "EXTEND",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "boundary_entities",
+          "selected IDs"
+        ],
+        [
+          "target_entities",
+          "selected IDs"
+        ]
+      ]
+    },
+    {
+      "id": "acad.fillet",
+      "host": "autocad",
+      "label": "Apply a measured 2D/3D fillet",
+      "native_identifier": "FILLET",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids_or_edges",
+          "selected native objects"
+        ],
+        [
+          "radius",
+          "confirmed radius"
+        ],
+        [
+          "trim_mode",
+          "explicit mode"
+        ]
+      ]
+    },
+    {
+      "id": "acad.chamfer",
+      "host": "autocad",
+      "label": "Apply a measured chamfer",
+      "native_identifier": "CHAMFER",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids_or_edges",
+          "selected native objects"
+        ],
+        [
+          "distance_1",
+          "measured value"
+        ],
+        [
+          "distance_2",
+          "measured value or angle"
+        ]
+      ]
+    },
+    {
+      "id": "acad.array",
+      "host": "autocad",
+      "label": "Create a parametric object array",
+      "native_identifier": "ARRAY",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "selected objects"
+        ],
+        [
+          "array_type",
+          "rectangular/path/polar"
+        ],
+        [
+          "rows_columns_or_count",
+          "explicit counts"
+        ],
+        [
+          "spacing_or_path",
+          "explicit geometry"
+        ]
+      ]
+    },
+    {
+      "id": "acad.join",
+      "host": "autocad",
+      "label": "Join compatible curve segments",
+      "native_identifier": "JOIN",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_ids",
+          "compatible line/arc/polyline IDs"
+        ],
+        [
+          "tolerance",
+          "approved join tolerance"
+        ]
+      ]
+    },
+    {
+      "id": "acad.break",
+      "host": "autocad",
+      "label": "Break geometry at specified points",
+      "native_identifier": "BREAK",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Modify",
+      "parameters": [
+        [
+          "entity_id",
+          "selected object"
+        ],
+        [
+          "first_point",
+          "point"
+        ],
+        [
+          "second_point",
+          "point"
+        ]
+      ]
+    },
+    {
+      "id": "acad.mtext",
+      "host": "autocad",
+      "label": "Create multiline drawing annotation",
+      "native_identifier": "MTEXT",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Annotate ribbon > Text",
+      "parameters": [
+        [
+          "insertion_point",
+          "point"
+        ],
+        [
+          "width",
+          "measured width"
+        ],
+        [
+          "text",
+          "approved annotation"
+        ],
+        [
+          "style",
+          "valid text style"
+        ]
+      ]
+    },
+    {
+      "id": "acad.aligned_dimension",
+      "host": "autocad",
+      "label": "Place aligned dimensions",
+      "native_identifier": "DIMALIGNED",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Annotate ribbon > Dimensions",
+      "parameters": [
+        [
+          "extension_point_1",
+          "point"
+        ],
+        [
+          "extension_point_2",
+          "point"
+        ],
+        [
+          "dimension_line_location",
+          "point"
+        ]
+      ]
+    },
+    {
+      "id": "acad.layer",
+      "host": "autocad",
+      "label": "Create or modify drawing layers",
+      "native_identifier": "LAYER",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Home ribbon > Layers / Layer Properties",
+      "parameters": [
+        [
+          "layer_name",
+          "unique name"
+        ],
+        [
+          "properties",
+          "colour, linetype, lineweight, plot, visibility"
+        ]
+      ]
+    },
+    {
+      "id": "acad.extrude",
+      "host": "autocad",
+      "label": "Create a solid/surface from a closed profile",
+      "native_identifier": "EXTRUDE",
+      "source_ids": [
+        "acad_extrude_2027"
+      ],
+      "ui_surface": "Solid ribbon > Create",
+      "parameters": [
+        [
+          "profile_entity_ids",
+          "closed curve/region"
+        ],
+        [
+          "height_or_path",
+          "measured height or path"
+        ],
+        [
+          "taper_angle",
+          "optional confirmed angle"
+        ]
+      ]
+    },
+    {
+      "id": "acad.revolve",
+      "host": "autocad",
+      "label": "Revolve a profile around an axis",
+      "native_identifier": "REVOLVE",
+      "source_ids": [
+        "acad_revolve_2027"
+      ],
+      "ui_surface": "Solid ribbon > Create",
+      "parameters": [
+        [
+          "profile_entity_ids",
+          "closed/open profile"
+        ],
+        [
+          "axis_start",
+          "point"
+        ],
+        [
+          "axis_end",
+          "point"
+        ],
+        [
+          "angle",
+          "angle"
+        ]
+      ]
+    },
+    {
+      "id": "acad.sweep",
+      "host": "autocad",
+      "label": "Sweep a profile along a path",
+      "native_identifier": "SWEEP",
+      "source_ids": [
+        "acad_sweep_2026"
+      ],
+      "ui_surface": "Solid ribbon > Create",
+      "parameters": [
+        [
+          "profile_entity_ids",
+          "profile"
+        ],
+        [
+          "path_entity_id",
+          "valid path"
+        ],
+        [
+          "alignment",
+          "explicit option"
+        ]
+      ]
+    },
+    {
+      "id": "acad.union",
+      "host": "autocad",
+      "label": "Unite overlapping solids or regions",
+      "native_identifier": "UNION",
+      "source_ids": [
+        "acad_command_index_2027"
+      ],
+      "ui_surface": "Solid ribbon > Boolean",
+      "parameters": [
+        [
+          "solid_or_region_ids",
+          "overlapping native objects"
+        ]
+      ]
+    },
+    {
+      "id": "acad.subtract",
+      "host": "autocad",
+      "label": "Subtract solids or regions",
+      "native_identifier": "SUBTRACT",
+      "source_ids": [
+        "acad_subtract_2027"
+      ],
+      "ui_surface": "Solid ribbon > Boolean",
+      "parameters": [
+        [
+          "keep_entity_ids",
+          "objects to keep"
+        ],
+        [
+          "subtract_entity_ids",
+          "objects to subtract"
+        ]
+      ]
+    },
+    {
+      "id": "acad.intersect",
+      "host": "autocad",
+      "label": "Create a common-volume solid/region",
+      "native_identifier": "INTERSECT",
+      "source_ids": [
+        "acad_intersect_2027"
+      ],
+      "ui_surface": "Solid ribbon > Boolean",
+      "parameters": [
+        [
+          "entity_ids",
+          "overlapping solids/surfaces/regions"
+        ]
+      ]
+    },
+    {
+      "id": "revit.stair_run",
+      "host": "revit",
+      "label": "Create a straight native stair run",
+      "native_identifier": "StairsRun.CreateStraightRun",
+      "source_ids": [
+        "revit_stairsrun_2026",
+        "revit_stairs"
+      ],
+      "ui_surface": "Architecture > Circulation > Stair edit mode",
+      "parameters": [
+        [
+          "document",
+          "active document"
+        ],
+        [
+          "stairs_id",
+          "valid stair element"
+        ],
+        [
+          "location_path",
+          "bound horizontal line at base elevation"
+        ],
+        [
+          "justification",
+          "valid enum"
+        ],
+        [
+          "landing",
+          "separately created/validated landing"
+        ]
+      ]
+    },
+    {
+      "id": "revit.conduit",
+      "host": "revit",
+      "label": "Create native electrical conduit",
+      "native_identifier": "Autodesk.Revit.DB.Electrical.Conduit.Create",
+      "source_ids": [
+        "revit_conduit_2026"
+      ],
+      "ui_surface": "Systems > Electrical > Conduit",
+      "parameters": [
+        [
+          "document",
+          "active document"
+        ],
+        [
+          "conduit_type_id",
+          "valid conduit type"
+        ],
+        [
+          "start_point",
+          "XYZ"
+        ],
+        [
+          "end_point",
+          "XYZ"
+        ],
+        [
+          "level_id",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "revit.cabletray",
+      "host": "revit",
+      "label": "Create native cable tray",
+      "native_identifier": "Autodesk.Revit.DB.Electrical.CableTray.Create",
+      "source_ids": [
+        "revit_cabletray_2026"
+      ],
+      "ui_surface": "Systems > Electrical > Cable Tray",
+      "parameters": [
+        [
+          "document",
+          "active document"
+        ],
+        [
+          "cabletray_type_id",
+          "valid cable tray type"
+        ],
+        [
+          "start_point",
+          "XYZ"
+        ],
+        [
+          "end_point",
+          "XYZ"
+        ],
+        [
+          "level_id",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.pad",
+      "host": "freecad",
+      "label": "Pad a constrained sketch into a solid feature",
+      "native_identifier": "PartDesign::Pad",
+      "source_ids": [
+        "freecad_partdesign_pad"
+      ],
+      "ui_surface": "Part Design workbench > Pad",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "closed supported sketch"
+        ],
+        [
+          "length",
+          "confirmed pad length"
+        ],
+        [
+          "reversed_or_symmetric",
+          "explicit feature option"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.pocket",
+      "host": "freecad",
+      "label": "Pocket a sketch into an existing body",
+      "native_identifier": "PartDesign::Pocket",
+      "source_ids": [
+        "freecad_partdesign_pocket"
+      ],
+      "ui_surface": "Part Design workbench > Pocket",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "supported sketch"
+        ],
+        [
+          "length_or_type",
+          "confirmed depth or through-all"
+        ],
+        [
+          "reversed",
+          "explicit direction"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.revolution",
+      "host": "freecad",
+      "label": "Revolve a sketch/profile around an axis",
+      "native_identifier": "PartDesign::Revolution",
+      "source_ids": [
+        "freecad_partdesign_revolution"
+      ],
+      "ui_surface": "Part Design workbench > Revolution",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "closed supported sketch"
+        ],
+        [
+          "axis",
+          "sketch axis or datum axis"
+        ],
+        [
+          "angle",
+          "confirmed angle"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.fillet",
+      "host": "freecad",
+      "label": "Fillet selected solid edges",
+      "native_identifier": "PartDesign::Fillet",
+      "source_ids": [
+        "freecad_partdesign_fillet"
+      ],
+      "ui_surface": "Part Design workbench > Fillet",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "edge_references",
+          "valid edge subelements"
+        ],
+        [
+          "radius",
+          "measured radius"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.chamfer",
+      "host": "freecad",
+      "label": "Chamfer selected solid edges",
+      "native_identifier": "PartDesign::Chamfer",
+      "source_ids": [
+        "freecad_partdesign_chamfer"
+      ],
+      "ui_surface": "Part Design workbench > Chamfer",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "edge_references",
+          "valid edge subelements"
+        ],
+        [
+          "distance",
+          "measured chamfer distance"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.part_box",
+      "host": "freecad",
+      "label": "Create a parametric box primitive",
+      "native_identifier": "Part::Box",
+      "source_ids": [
+        "freecad_part_box"
+      ],
+      "ui_surface": "Part workbench > Primitives",
+      "parameters": [
+        [
+          "length",
+          "explicit length"
+        ],
+        [
+          "width",
+          "explicit width"
+        ],
+        [
+          "height",
+          "explicit height"
+        ],
+        [
+          "placement",
+          "explicit placement"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.draft_wire",
+      "host": "freecad",
+      "label": "Create Draft wire geometry",
+      "native_identifier": "Draft.make_wire / Draft.makeWire",
+      "source_ids": [
+        "freecad_draft_wire"
+      ],
+      "ui_surface": "Draft workbench > Wire",
+      "parameters": [
+        [
+          "points",
+          "ordered 3D points"
+        ],
+        [
+          "closed",
+          "boolean"
+        ],
+        [
+          "face",
+          "explicit boolean"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.draft_rectangle",
+      "host": "freecad",
+      "label": "Create a Draft rectangle",
+      "native_identifier": "Draft.make_rectangle / Draft.makeRectangle",
+      "source_ids": [
+        "freecad_draft_rectangle"
+      ],
+      "ui_surface": "Draft workbench > Rectangle",
+      "parameters": [
+        [
+          "length",
+          "measured length"
+        ],
+        [
+          "height",
+          "measured height"
+        ],
+        [
+          "placement",
+          "explicit placement"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.techdraw_view",
+      "host": "freecad",
+      "label": "Create projected drawing views from model geometry",
+      "native_identifier": "TechDraw workbench",
+      "source_ids": [
+        "freecad_techdraw_workbench"
+      ],
+      "ui_surface": "TechDraw workbench > Insert View",
+      "parameters": [
+        [
+          "source_objects",
+          "native document objects"
+        ],
+        [
+          "page_template",
+          "available page template"
+        ],
+        [
+          "projection",
+          "orthographic projection"
+        ],
+        [
+          "scale",
+          "confirmed scale"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.new",
+      "host": "bimcraft",
+      "label": "Create a new BIMCraft project/model",
+      "native_identifier": "new {name?, language?} / new_model",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "File > New Project",
+      "parameters": [
+        [
+          "name",
+          "project name"
+        ],
+        [
+          "language",
+          "optional project language"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.level",
+      "host": "bimcraft",
+      "label": "Create or manage building levels",
+      "native_identifier": "level",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Level",
+      "parameters": [
+        [
+          "name",
+          "storey name"
+        ],
+        [
+          "elevation",
+          "explicit project-unit elevation"
+        ],
+        [
+          "height",
+          "optional level height"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.grid",
+      "host": "bimcraft",
+      "label": "Create a structural/architectural grid",
+      "native_identifier": "grid",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Grid",
+      "parameters": [
+        [
+          "axis_or_curve",
+          "grid definition"
+        ],
+        [
+          "label",
+          "grid reference"
+        ],
+        [
+          "extent",
+          "view/model extent"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.column",
+      "host": "bimcraft",
+      "label": "Place a native architectural column",
+      "native_identifier": "column",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Column",
+      "parameters": [
+        [
+          "type",
+          "valid column type"
+        ],
+        [
+          "location",
+          "coordinate"
+        ],
+        [
+          "base_level",
+          "valid level"
+        ],
+        [
+          "top_level",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.ceiling",
+      "host": "bimcraft",
+      "label": "Create a ceiling on a level",
+      "native_identifier": "ceiling",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Ceiling",
+      "parameters": [
+        [
+          "level",
+          "target level"
+        ],
+        [
+          "boundary",
+          "room/level ceiling boundary"
+        ],
+        [
+          "type",
+          "valid ceiling type"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.stair",
+      "host": "bimcraft",
+      "label": "Create a native stair",
+      "native_identifier": "stair",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Stair",
+      "parameters": [
+        [
+          "base_level",
+          "valid base level"
+        ],
+        [
+          "top_level",
+          "valid top level"
+        ],
+        [
+          "runs_and_landings",
+          "valid stair layout"
+        ],
+        [
+          "geometry",
+          "confirmed run/landing dimensions"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.ramp",
+      "host": "bimcraft",
+      "label": "Create a native ramp",
+      "native_identifier": "ramp",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Ramp",
+      "parameters": [
+        [
+          "base_level",
+          "valid base level"
+        ],
+        [
+          "top_level",
+          "valid top level"
+        ],
+        [
+          "run_geometry",
+          "valid ramp geometry"
+        ],
+        [
+          "slope",
+          "confirmed slope"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.railing",
+      "host": "bimcraft",
+      "label": "Create a railing hosted/associated with circulation geometry",
+      "native_identifier": "railing",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Railing",
+      "parameters": [
+        [
+          "path",
+          "valid stair/edge path"
+        ],
+        [
+          "type",
+          "valid railing type"
+        ],
+        [
+          "height",
+          "confirmed height"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.shaft",
+      "host": "bimcraft",
+      "label": "Create a vertical shaft opening",
+      "native_identifier": "shaft",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Shaft",
+      "parameters": [
+        [
+          "boundary",
+          "closed shaft boundary"
+        ],
+        [
+          "base_level",
+          "valid level"
+        ],
+        [
+          "top_level",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.dormer",
+      "host": "bimcraft",
+      "label": "Create a dormer roof opening/component",
+      "native_identifier": "dormer",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Architecture > Dormer",
+      "parameters": [
+        [
+          "roof_id",
+          "target roof"
+        ],
+        [
+          "profile",
+          "valid dormer profile"
+        ],
+        [
+          "placement",
+          "host-relative placement"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.beam",
+      "host": "bimcraft",
+      "label": "Create a structural beam",
+      "native_identifier": "beam",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Structure > Beam",
+      "parameters": [
+        [
+          "type",
+          "valid beam type"
+        ],
+        [
+          "start",
+          "XYZ"
+        ],
+        [
+          "end",
+          "XYZ"
+        ],
+        [
+          "level",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.footing",
+      "host": "bimcraft",
+      "label": "Create an isolated footing",
+      "native_identifier": "footing",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Structure > Isolated Footing",
+      "parameters": [
+        [
+          "type",
+          "valid footing type"
+        ],
+        [
+          "location",
+          "coordinate"
+        ],
+        [
+          "host_column_or_point",
+          "valid host/reference"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.pipe",
+      "host": "bimcraft",
+      "label": "Create a plumbing pipe segment",
+      "native_identifier": "pipe",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Plumbing tab",
+      "parameters": [
+        [
+          "pipe_type",
+          "valid pipe type"
+        ],
+        [
+          "system",
+          "valid system"
+        ],
+        [
+          "start",
+          "point/connector"
+        ],
+        [
+          "end",
+          "point/connector"
+        ],
+        [
+          "level",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.conduit",
+      "host": "bimcraft",
+      "label": "Create an electrical conduit segment",
+      "native_identifier": "conduit",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Electrical tab",
+      "parameters": [
+        [
+          "conduit_type",
+          "valid conduit type"
+        ],
+        [
+          "start",
+          "point/connector"
+        ],
+        [
+          "end",
+          "point/connector"
+        ],
+        [
+          "level",
+          "valid level"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.section",
+      "host": "bimcraft",
+      "label": "Create a section view",
+      "native_identifier": "section {start,end,…}",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "View > Section",
+      "parameters": [
+        [
+          "start",
+          "section-line start"
+        ],
+        [
+          "end",
+          "section-line end"
+        ],
+        [
+          "direction",
+          "view direction"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.elevation",
+      "host": "bimcraft",
+      "label": "Create an elevation view",
+      "native_identifier": "elevation",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "View > Elevation",
+      "parameters": [
+        [
+          "position",
+          "elevation marker location"
+        ],
+        [
+          "direction",
+          "view direction"
+        ],
+        [
+          "extent",
+          "view depth/extent"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.sheet",
+      "host": "bimcraft",
+      "label": "Create a drawing sheet",
+      "native_identifier": "sheet {…}",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "View > Sheet",
+      "parameters": [
+        [
+          "sheet_number",
+          "unique sheet number"
+        ],
+        [
+          "title",
+          "sheet title"
+        ],
+        [
+          "title_block",
+          "available title block"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.place_view",
+      "host": "bimcraft",
+      "label": "Place a view on a sheet",
+      "native_identifier": "place {…}",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "View > Place View",
+      "parameters": [
+        [
+          "sheet_id",
+          "target sheet"
+        ],
+        [
+          "view_id",
+          "source view"
+        ],
+        [
+          "placement",
+          "sheet coordinates"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.export",
+      "host": "bimcraft",
+      "label": "Export model or sheets",
+      "native_identifier": "export",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "File > Export",
+      "parameters": [
+        [
+          "format",
+          "supported export format"
+        ],
+        [
+          "path",
+          "destination"
+        ],
+        [
+          "scope",
+          "model/sheet/view"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.render",
+      "host": "bimcraft",
+      "label": "Render/inspect an active model view",
+      "native_identifier": "render {view?,…}",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "View / 3D Quick Access",
+      "parameters": [
+        [
+          "view",
+          "active view"
+        ],
+        [
+          "mode",
+          "supported render/visual mode"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.undo",
+      "host": "bimcraft",
+      "label": "Undo last native model operation",
+      "native_identifier": "undo",
+      "source_ids": [
+        "bimcraft_all_commands"
+      ],
+      "ui_surface": "Quick Access / Modify",
+      "parameters": [
+        [
+          "operation_count",
+          "explicit count"
+        ]
+      ]
     }
-  ]
+  ],
+  "inventory_metadata": {
+    "schema_version": "nextai.native-ui-surface-inventory.v1",
+    "updated_utc": "2026-12-21",
+    "evidence_class": "published_product_documentation_and_source_api_references",
+    "live_runtime_catalogue_status": "NOT_CAPTURED",
+    "instruction": "This inventory represents documented ribbon/workbench/palette surfaces, not proof that every command exists in every installed version. Before each native action, inspect host identity/version and discover the live executable tool catalogue and exact input schemas.",
+    "host_version_policy": {
+      "autocad": "Resolve API assemblies, command prompts and ribbon differences for each installed AutoCAD year; do not infer 2014-2027 compatibility from 2027 docs.",
+      "revit": "Resolve the exact Revit API assembly/runtime and overloads for the installed major version; avoid compiling one API target and declaring all releases supported.",
+      "freecad": "Inspect the installed FreeCAD version and available workbenches; feature class/property names may change between major versions.",
+      "bimcraft": "Call the running MCP tools/list and list_commands; static wiki command examples do not replace the live inputSchema."
+    }
+  }
 }
