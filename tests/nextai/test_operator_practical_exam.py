@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import unittest
 from pathlib import Path
@@ -150,6 +151,39 @@ class NativeOperatorPracticalExamTests(unittest.TestCase):
         self.assertIn("action_events=0", auto["size"])
         self.assertEqual(freecad["status"], "hold_skip_large_no_action_trace")
         self.assertIn("action_events=0", freecad["size"])
+
+
+    def test_every_required_train_scenario_has_one_explicit_curriculum_stage(self):
+        mapping = SCHEDULE["scenario_family_to_stage"]
+        required = set(PROFILE["required_train_families"])
+        self.assertTrue(required.issubset(set(mapping)))
+        for family in required:
+            with self.subTest(family=family):
+                self.assertIn(mapping[family], SCHEDULE["curriculum_stage_order"])
+        for stage in SCHEDULE["curriculum_stage_order"]:
+            self.assertTrue(any(value == stage for value in mapping.values()), stage)
+
+    def test_dataset_builder_and_trainer_use_the_same_operator_stage_map(self):
+        builder_path = PHASE2 / "phase2_dataset.py"
+        trainer_path = ROOT / "training/nextai/train_nextai.py"
+        builder_spec = importlib.util.spec_from_file_location("phase2_curriculum_builder", builder_path)
+        builder = importlib.util.module_from_spec(builder_spec)
+        assert builder_spec and builder_spec.loader
+        builder_spec.loader.exec_module(builder)
+        trainer_spec = importlib.util.spec_from_file_location("phase2_curriculum_trainer", trainer_path)
+        trainer = importlib.util.module_from_spec(trainer_spec)
+        assert trainer_spec and trainer_spec.loader
+        trainer_spec.loader.exec_module(trainer)
+        for family, stage in SCHEDULE["scenario_family_to_stage"].items():
+            with self.subTest(family=family):
+                self.assertEqual(builder.curriculum_stage_for_scenario(family), stage)
+        self.assertEqual(list(trainer.PHASE2_STAGE_ORDER), SCHEDULE["curriculum_stage_order"])
+        self.assertEqual(
+            list(trainer.CURRICULUM_STAGE_ORDER[:len(SCHEDULE["curriculum_stage_order"])]),
+            SCHEDULE["curriculum_stage_order"],
+        )
+        with self.assertRaisesRegex(ValueError, "missing an explicit staged curriculum label"):
+            trainer.curriculum_stage_for_record({"phase": "operator_phase2", "record_id": "missing-stage"})
 
     def test_report_schema_requires_four_host_results_and_external_exam(self):
         self.assertEqual(REPORT_SCHEMA["properties"]["schema_version"]["const"], "1.0.0")
