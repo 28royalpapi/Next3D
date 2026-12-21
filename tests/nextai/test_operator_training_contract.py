@@ -96,7 +96,7 @@ class OperatorTrainingContractTests(unittest.TestCase):
     def test_rejects_knowledge_corpus_or_incomplete_operator_dataset(self):
         manifest = self.manifest()
         manifest["training_is_operator_only"] = False
-        with self.assertRaisesRegex(ValueError, "operator-only"):
+        with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
             trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
     def test_rejects_missing_host_allocation(self):
