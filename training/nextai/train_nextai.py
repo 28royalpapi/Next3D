@@ -53,6 +53,8 @@ def validate_operator_phase2_manifest(
         "status": "PASS",
         "training_is_operator_only": True,
         "native_trace_evidence_required": True,
+        "native_host_acceptance_status": "PASS",
+        "native_host_acceptance_actual_desktop": True,
         "training_record_count": PHASE2_NATIVE_TRAIN_RECORDS,
         "training_allocation_actual": PHASE2_NATIVE_ALLOCATION,
         "training_allocation_target": PHASE2_NATIVE_ALLOCATION,
@@ -70,6 +72,23 @@ def validate_operator_phase2_manifest(
             "7,600-record/four-host/10,000-step contract: "
             + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
         )
+    desktop_acceptance = manifest.get("native_host_acceptance")
+    if not isinstance(desktop_acceptance, dict) or desktop_acceptance.get("status") != "PASS":
+        raise ValueError("Native operator training requires PASS actual desktop acceptance for all four hosts.")
+    host_results = desktop_acceptance.get("host_results")
+    if not isinstance(host_results, dict) or set(host_results) != {"autocad", "freecad", "revit", "bimcraft"}:
+        raise ValueError("Desktop acceptance must report AutoCAD, FreeCAD, Revit and BIMCraft exactly.")
+    for host, result in host_results.items():
+        if not isinstance(result, dict) or not result.get("application_version") or not result.get("addon_version"):
+            raise ValueError(f"Desktop acceptance is missing native host/version evidence for {host}.")
+        required_families = set(result.get("required_test_families", []))
+        observed_families = set(result.get("observed_test_families", []))
+        if not required_families or not required_families.issubset(observed_families):
+            raise ValueError(
+                f"Desktop acceptance for {host} is missing required capabilities: "
+                + json.dumps(sorted(required_families - observed_families))
+            )
+
     plan_count = int(manifest.get("distinct_architectural_reference_plan_count", 0))
     if plan_count < PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS:
         raise ValueError(
