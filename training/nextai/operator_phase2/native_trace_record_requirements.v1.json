@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Minimum record contract for genuine demonstrations used to train NextAI as an operator of the four target desktop applications.",
+  "host_ids": [
+    "autocad",
+    "freecad",
+    "revit",
+    "bimcraft"
+  ],
+  "required_top_level_sections": [
+    "provenance",
+    "user_interaction",
+    "host_context",
+    "native_tool_catalogue",
+    "design_intent",
+    "ordered_native_actions",
+    "verification",
+    "persistence",
+    "split"
+  ],
+  "fields": {
+    "provenance": {
+      "required": [
+        "record_id",
+        "source_uri",
+        "source_asset_path",
+        "source_asset_sha256",
+        "license_id",
+        "attribution",
+        "dataset_revision",
+        "ingestion_review_status"
+      ],
+      "rule": "No source enters the corpus without provenance and a reproducible hash."
+    },
+    "user_interaction": {
+      "required": [
+        "original_user_request",
+        "clarification_turns",
+        "final_approved_requirements"
+      ],
+      "optional": [
+        "cursor_guidance",
+        "user_selection_actions",
+        "cancelled_actions",
+        "user_corrections"
+      ],
+      "rule": "Keep clarifications and revisions that materially affect layout, dimensions, room programme or tool choices."
+    },
+    "host_context": {
+      "required": [
+        "host_id",
+        "application_version",
+        "nextai_addon_version",
+        "document_state",
+        "document_units",
+        "active_view_or_workbench",
+        "coordinate_context",
+        "selection_context",
+        "active_command_or_task"
+      ],
+      "rule": "A host-specific demonstration must identify the real running application/version and current document context."
+    },
+    "native_tool_catalogue": {
+      "required": [
+        "catalogue_capture_source",
+        "catalogue_timestamp",
+        "catalogue_sha256",
+        "tools_used"
+      ],
+      "tool_schema_required": [
+        "tool_id",
+        "description",
+        "input_schema",
+        "schema_version",
+        "executable_status"
+      ],
+      "rule": "Capture the live tool schema used for the action. Do not substitute a generic or static schema when live discovery is available."
+    },
+    "design_intent": {
+      "required": [
+        "design_type",
+        "dimensions_and_units",
+        "geometry_requirements",
+        "constraints",
+        "room_or_part_programme",
+        "expected_native_object_types"
+      ],
+      "optional": [
+        "area_budget_m2",
+        "footprint_family",
+        "storey_schedule",
+        "column_grid_assumptions",
+        "mep_requirements",
+        "drawing_projection_requirements"
+      ],
+      "rule": "Record the interpreted engineering intent separately from the drawing commands that implement it."
+    },
+    "ordered_native_actions": {
+      "required": [
+        "sequence_index",
+        "tool_id",
+        "exact_arguments",
+        "approval_state",
+        "native_response",
+        "resulting_object_ids"
+      ],
+      "optional": [
+        "dry_run_receipt",
+        "selection_target",
+        "error",
+        "recovery_action",
+        "undo_or_rollback_receipt"
+      ],
+      "rule": "Only actions executed in the real host count as successful native demonstrations."
+    },
+    "verification": {
+      "required": [
+        "inspection_method",
+        "native_object_semantics",
+        "geometry_validation",
+        "dimension_validation",
+        "relationship_validation",
+        "warnings"
+      ],
+      "optional": [
+        "area_report_m2",
+        "solid_volume_mm3",
+        "bounding_box_mm",
+        "room_connectivity",
+        "host_relationships",
+        "column_grid_deviation_mm",
+        "mep_connectivity",
+        "clash_report"
+      ],
+      "rule": "A success message is not sufficient. Inspect the resulting native model and verify expected geometry and semantics."
+    },
+    "persistence": {
+      "required": [
+        "save_path_or_artifact_id",
+        "save_receipt",
+        "closed_application_document",
+        "reopen_receipt",
+        "post_reopen_validation"
+      ],
+      "rule": "A trace is not complete until the actual native project has been saved, closed/reopened and checked again."
+    },
+    "split": {
+      "required": [
+        "split_name",
+        "source_family_id",
+        "building_or_part_group_id"
+      ],
+      "allowed_values": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "rule": "Keep all variants, views, crops, derived outputs and native reconstructions of one source family in the same split."
+    }
+  },
+  "disqualifying_cases": [
+    "Invented tool names or argument schemas.",
+    "A screenshot of a toolbar without a real action receipt.",
+    "A text-only explanation of how an action could be performed.",
+    "A generated raster image without an editable native project.",
+    "A native file that was created but not independently inspected.",
+    "A native file that was not saved and reopened.",
+    "Synthetic action traces presented as real host demonstrations.",
+    "Any held-out test item used for gradient updates."
+  ]
+}
