@@ -155,7 +155,7 @@ FAMILY_REQUIRED_CHECKS = {
     "native_line_operation": {"native_line_created", "line_dimensions_verified", "live_tool_schema_used"},
     "native_arc_operation": {"native_arc_created", "arc_geometry_verified", "arc_construction_method_confirmed", "live_tool_schema_used"},
     "interactive_region_selection": {"workspace_selection_observed", "cursor_region_selection_confirmed", "selected_entities_verified"},
-    "footprint_shape_generalization": {"footprint_topology_valid", "footprint_shape_matches_confirmed_intent", "non_rectangular_geometry_verified"},
+    "footprint_shape_generalization": {"footprint_topology_valid", "footprint_shape_matches_confirmed_intent", "footprint_boundary_geometry_verified"},
     "floor_area_budget_optimization": {"room_area_targets_verified", "net_gross_area_budget_checked", "remaining_area_reported_or_confirmed_intentionally_unused"},
     "elevation_generation": {"front_elevation_generated", "rear_elevation_generated", "left_elevation_generated", "right_elevation_generated", "building_orientation_verified"},
     "section_generation": {"section_cut_valid", "level_heights_and_vertical_relationships_verified"},
@@ -492,6 +492,9 @@ def validate_record(
     if domain in {"mechanical_design", "electrical_design", "plumbing_design", "hvac_design"}:
         _require(model_contract == "nextai_action_plan.v2",
                  f"{record_id}: mechanical/electrical/plumbing/HVAC drawing reconstruction requires the native action-plan contract")
+    if family == "footprint_shape_generalization":
+        _require(model_contract == "nextai_action_plan.v2",
+                 f"{record_id}: footprint-shape generalisation must use the native action-plan contract; the current Designer Control floor-plan schema only supports a rectangular envelope and rectangular rooms.")
     if model_contract == "nextai_designer_control.v1":
         _require(bucket != "cross_host_mep",
                  f"{record_id}: the current Designer Control contract cannot supervise MEP host execution")
@@ -734,7 +737,9 @@ def validate_record(
              f"{record_id}: native recompute acceptance evidence is missing")
     _require("save_close_reopen" in check_ids,
              f"{record_id}: save-close-reopen acceptance evidence is missing")
-    required_checks = FAMILY_REQUIRED_CHECKS.get(family, set())
+    required_checks = set(FAMILY_REQUIRED_CHECKS.get(family, set()))
+    if family == "footprint_shape_generalization" and footprint_shape != "rectangular":
+        required_checks.add("non_rectangular_geometry_verified")
     missing_checks = required_checks - check_ids
     _require(not missing_checks,
              f"{record_id}: scenario family {family!r} lacks native acceptance checks: {sorted(missing_checks)}")
