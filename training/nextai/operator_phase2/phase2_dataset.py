@@ -374,6 +374,28 @@ def _validate_native_host_acceptance(root: Path) -> dict[str, Any]:
                      f"{label}: successful execution has no resulting native object/selection IDs.")
             _require(receipt.get("geometry_validation") == "PASS",
                      f"{label}: native geometry validation did not pass.")
+            operations = receipt.get("operations")
+            _require(isinstance(operations, list) and operations,
+                     f"{label}: receipt must retain the ordered native operation arguments.")
+            operation_tool_ids: set[str] = set()
+            for operation_index, operation in enumerate(operations):
+                operation_label = f"{label}.operations[{operation_index}]"
+                _require(isinstance(operation, dict), f"{operation_label} must be an object.")
+                operation_tool_id = str(operation.get("tool_id") or "").strip()
+                _require(operation_tool_id in tool_schemas,
+                         f"{operation_label}: native operation tool was not discovered live.")
+                _require(isinstance(operation.get("arguments"), dict),
+                         f"{operation_label}: exact native operation arguments are missing.")
+                _require(operation.get("schema_sha256") == tool_schemas[operation_tool_id],
+                         f"{operation_label}: native operation schema hash does not match live discovery.")
+                _require(operation.get("status") == "succeeded",
+                         f"{operation_label}: native operation did not succeed.")
+                operation_object_ids = operation.get("native_object_ids")
+                _require(isinstance(operation_object_ids, list) and operation_object_ids,
+                         f"{operation_label}: native operation has no resulting object IDs.")
+                operation_tool_ids.add(operation_tool_id)
+            _require(operation_tool_ids == set(used_tools),
+                     f"{label}: tools_used does not match the actual ordered operation receipt.")
 
             _artifact(root, run.get("saved_project"), f"{label}.saved_project")
             round_trip = run.get("save_close_reopen")
