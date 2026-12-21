@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-PROFILE_PATH = Path(__file__).with_name("operator_training_profile.v2.json")
+PROFILE_PATH = Path(__file__).with_name("operator_phase2") / "operator_training_profile.v2.json"
 TRAINING_PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE2_OPERATOR_STEPS = int(TRAINING_PROFILE["phase2"]["additional_optimizer_steps"])
 PHASE2_NATIVE_TRAIN_RECORDS = int(TRAINING_PROFILE["native_trace_training_records"])
