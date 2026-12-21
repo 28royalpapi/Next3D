@@ -1,0 +1,986 @@
+{
+  "schema_version": "nextai.native-operation-reference-catalog.v1",
+  "purpose": "Host-specific reference-derived native operation learning catalog; not native execution evidence.",
+  "runtime_policy": {
+    "identify_live_host_version": true,
+    "inspect_live_workspace_before_mutation": true,
+    "discover_live_callable_schema_before_each_operation": true,
+    "resolve_documented_native_api_or_command_to_live_adapter_tool": true,
+    "never_assume_ui_visibility_means_executable": true,
+    "never_claim_reference_example_was_executed": true,
+    "never_reuse_host_command_across_hosts_without_mapping": true
+  },
+  "sources": [
+    {
+      "id": "acad_line",
+      "host": "autocad",
+      "title": "LINE command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_pline",
+      "host": "autocad",
+      "title": "PLINE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_arc",
+      "host": "autocad",
+      "title": "ARC command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_rectang",
+      "host": "autocad",
+      "title": "RECTANG command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FCIV3D%2F2014%2FfilesACD%2FGUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75-htm.html",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_modify",
+      "host": "autocad",
+      "title": "OFFSET TRIM EXTEND FILLET operations",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-GettingStarted/files/GUID-29B2169B-01D9-429B-9DCD-5D3552E5E68E.htm",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_dimension",
+      "host": "autocad",
+      "title": "DIMLINEAR command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-E908848F-4621-43D2-B377-FD3FBC2B8848",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_selection",
+      "host": "autocad",
+      "title": "Editor.GetSelection SelectionFilter",
+      "url": "https://help.autodesk.com/view/OARX/2027/ENU/?guid=OARX-ManagedRefGuide-Autodesk_AutoCAD_EditorInput_Editor_GetSelection_SelectionFilter",
+      "publisher": "Autodesk AutoCAD .NET 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_transaction",
+      "host": "autocad",
+      "title": "Transaction.AddNewlyCreatedDBObject",
+      "url": "https://help.autodesk.com/view/OARX/2027/ENU/?guid=OARX-ManagedRefGuide-Autodesk_AutoCAD_DatabaseServices_Transaction_AddNewlyCreatedDBObject_DBObject__MarshalAsUnmanagedType_U1__bool",
+      "publisher": "Autodesk AutoCAD .NET 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_wall",
+      "host": "revit",
+      "title": "Wall.Create overloads",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/0ce4c555-4cee-f5fd-2e84-43cacf34ac5c.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_floor",
+      "host": "revit",
+      "title": "Floor.Create curve-loop overload",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/a9c74a9f-46eb-a1b7-608e-2039f06be579.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_room",
+      "host": "revit",
+      "title": "Document.NewRoom Level UV",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/28262c8c-d18a-338c-eb17-f406438949d8.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_hosted",
+      "host": "revit",
+      "title": "NewFamilyInstance hosted overload",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/168d4c67-73dd-d7c8-4969-12846eeaddfa.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_stairs",
+      "host": "revit",
+      "title": "StairsEditScope.Start",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/3cc137bd-4b9c-e0c8-f93a-14536a11bd18.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_roof",
+      "host": "revit",
+      "title": "Document.NewFootPrintRoof",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/110741bf-b041-9f78-0832-ec9f5892cebc.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_pipe",
+      "host": "revit",
+      "title": "Pipe.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9550265f-5760-3c28-d023-d0373285855b.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_duct",
+      "host": "revit",
+      "title": "Duct.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9d345e78-2051-1452-e9b4-34432fb91088.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_line",
+      "host": "freecad",
+      "title": "Part.makeLine",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD Python API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_sketch",
+      "host": "freecad",
+      "title": "Sketcher SketchObject.addGeometry",
+      "url": "https://freecad.github.io/SourceDoc/d9/dad/classSketcher_1_1SketchObject.html",
+      "publisher": "FreeCAD Sketcher API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_wall",
+      "host": "freecad",
+      "title": "ArchWall.makeWall",
+      "url": "https://freecad.github.io/SourceDoc/d2/d8e/namespaceArchWall.html",
+      "publisher": "FreeCAD Arch API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_window",
+      "host": "freecad",
+      "title": "ArchWindow.makeWindow",
+      "url": "https://freecad.github.io/SourceDoc/d3/db7/namespaceArchWindow.html",
+      "publisher": "FreeCAD Arch API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_partdesign",
+      "host": "freecad",
+      "title": "PartDesign Body and feature classes",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD PartDesign API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_techdraw",
+      "host": "freecad",
+      "title": "TechDraw workbench and drawing views",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD TechDraw API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "bimcraft_start",
+      "host": "bimcraft",
+      "title": "BIMCraft Getting Started",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Getting-Started",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Product documentation only; actual repository licence terms govern reuse of code."
+    },
+    {
+      "id": "bimcraft_readme",
+      "host": "bimcraft",
+      "title": "BIMCraft CLI and MCP command reference",
+      "url": "https://github.com/IPedrax/bimcraft",
+      "publisher": "BIMCraft source repository",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Product documentation only; actual repository licence terms govern reuse of code."
+    }
+  ],
+  "host_ui_surfaces": {
+    "autocad": [
+      "Home ribbon Draw",
+      "Home ribbon Modify",
+      "Annotate Dimensions",
+      "Command line",
+      "Properties and Layers"
+    ],
+    "revit": [
+      "Architecture ribbon",
+      "Structure ribbon",
+      "Systems ribbon",
+      "Annotate/View/Insert",
+      "Properties palette",
+      "Project Browser"
+    ],
+    "freecad": [
+      "Workbench selector",
+      "Draft",
+      "Sketcher",
+      "Part",
+      "Part Design",
+      "BIM/Arch",
+      "TechDraw",
+      "Model tree"
+    ],
+    "bimcraft": [
+      "Tools palette",
+      "Architecture tools",
+      "Revit-style UI profile",
+      "Ctrl+K command search",
+      "MCP tools/list and list_commands"
+    ]
+  },
+  "operations": [
+    {
+      "id": "acad.line",
+      "host": "autocad",
+      "label": "Create native line segments",
+      "native_identifier": "LINE",
+      "source_ids": [
+        "acad_line"
+      ],
+      "parameters": [
+        [
+          "start",
+          "2D/3D point"
+        ],
+        [
+          "end",
+          "2D/3D point"
+        ],
+        [
+          "drawing_units",
+          "confirmed active drawing units"
+        ]
+      ]
+    },
+    {
+      "id": "acad.polyline",
+      "host": "autocad",
+      "label": "Create connected polyline boundary",
+      "native_identifier": "PLINE",
+      "source_ids": [
+        "acad_pline"
+      ],
+      "parameters": [
+        [
+          "vertices",
+          "ordered points"
+        ],
+        [
+          "segments",
+          "line/arc sequence"
+        ],
+        [
+          "closed",
+          "boolean"
+        ]
+      ]
+    },
+    {
+      "id": "acad.arc",
+      "host": "autocad",
+      "label": "Create arc with selected construction method",
+      "native_identifier": "ARC",
+      "source_ids": [
+        "acad_arc"
+      ],
+      "parameters": [
+        [
+          "method",
+          "3-point/center-start-end/radius-angle"
+        ],
+        [
+          "points",
+          "method-specific points"
+        ],
+        [
+          "direction",
+          "clockwise/counterclockwise"
+        ]
+      ]
+    },
+    {
+      "id": "acad.rectangle",
+      "host": "autocad",
+      "label": "Create rectangular polyline",
+      "native_identifier": "RECTANG",
+      "source_ids": [
+        "acad_rectang"
+      ],
+      "parameters": [
+        [
+          "first_corner",
+          "point"
+        ],
+        [
+          "opposite_corner",
+          "point"
+        ],
+        [
+          "rotation",
+          "angle"
+        ]
+      ]
+    },
+    {
+      "id": "acad.modify",
+      "host": "autocad",
+      "label": "Offset/trim/extend/fillet native geometry",
+      "native_identifier": "OFFSET / TRIM / EXTEND / FILLET",
+      "source_ids": [
+        "acad_modify"
+      ],
+      "parameters": [
+        [
+          "operation",
+          "specific edit"
+        ],
+        [
+          "source_entity_ids",
+          "selected native object IDs"
+        ],
+        [
+          "distance_or_radius",
+          "measured value when required"
+        ]
+      ]
+    },
+    {
+      "id": "acad.dimension",
+      "host": "autocad",
+      "label": "Place linear dimensions",
+      "native_identifier": "DIMLINEAR",
+      "source_ids": [
+        "acad_dimension"
+      ],
+      "parameters": [
+        [
+          "extension_point_1",
+          "point"
+        ],
+        [
+          "extension_point_2",
+          "point"
+        ],
+        [
+          "dimension_line_location",
+          "point"
+        ]
+      ]
+    },
+    {
+      "id": "acad.selection",
+      "host": "autocad",
+      "label": "Select objects using native selection filters",
+      "native_identifier": "Editor.GetSelection(SelectionFilter)",
+      "source_ids": [
+        "acad_selection"
+      ],
+      "parameters": [
+        [
+          "selection_filter",
+          "typed DXF/object filter"
+        ],
+        [
+          "selection_mode",
+          "window/crossing/pick"
+        ]
+      ]
+    },
+    {
+      "id": "acad.transaction",
+      "host": "autocad",
+      "label": "Register and commit database entities",
+      "native_identifier": "Transaction.AddNewlyCreatedDBObject",
+      "source_ids": [
+        "acad_transaction"
+      ],
+      "parameters": [
+        [
+          "entity",
+          "new DBObject"
+        ],
+        [
+          "transaction",
+          "active transaction"
+        ],
+        [
+          "add",
+          "true"
+        ]
+      ]
+    },
+    {
+      "id": "revit.wall",
+      "host": "revit",
+      "label": "Create typed wall on a level",
+      "native_identifier": "Autodesk.Revit.DB.Wall.Create",
+      "source_ids": [
+        "revit_wall"
+      ],
+      "parameters": [
+        [
+          "document",
+          "active Revit Document"
+        ],
+        [
+          "curve",
+          "bound location curve"
+        ],
+        [
+          "wall_type_id",
+          "valid WallType ElementId"
+        ],
+        [
+          "level_id",
+          "base Level ElementId"
+        ],
+        [
+          "height",
+          "internal length units"
+        ],
+        [
+          "base_offset",
+          "internal length units"
+        ]
+      ]
+    },
+    {
+      "id": "revit.floor",
+      "host": "revit",
+      "label": "Create a floor from closed curve loops",
+      "native_identifier": "Autodesk.Revit.DB.Floor.Create",
+      "source_ids": [
+        "revit_floor"
+      ],
+      "parameters": [
+        [
+          "document",
+          "active Revit Document"
+        ],
+        [
+          "profile",
+          "validated IList<CurveLoop>"
+        ],
+        [
+          "floor_type_id",
+          "FloorType ElementId"
+        ],
+        [
+          "level_id",
+          "Level ElementId"
+        ]
+      ]
+    },
+    {
+      "id": "revit.room",
+      "host": "revit",
+      "label": "Place semantic room at point on level",
+      "native_identifier": "Document.Create.NewRoom(Level, UV)",
+      "source_ids": [
+        "revit_room"
+      ],
+      "parameters": [
+        [
+          "level",
+          "Level object"
+        ],
+        [
+          "point",
+          "UV point inside enclosed room boundary"
+        ],
+        [
+          "room_boundary",
+          "closed room-bounding elements"
+        ]
+      ]
+    },
+    {
+      "id": "revit.hosted",
+      "host": "revit",
+      "label": "Place hosted door/window family instance",
+      "native_identifier": "Document.Create.NewFamilyInstance",
+      "source_ids": [
+        "revit_hosted"
+      ],
+      "parameters": [
+        [
+          "point",
+          "XYZ insertion point"
+        ],
+        [
+          "family_symbol",
+          "activated FamilySymbol"
+        ],
+        [
+          "host",
+          "valid wall host"
+        ],
+        [
+          "level",
+          "Level"
+        ],
+        [
+          "structural_type",
+          "StructuralType"
+        ]
+      ]
+    },
+    {
+      "id": "revit.stairs",
+      "host": "revit",
+      "label": "Create stair within edit scope between levels",
+      "native_identifier": "StairsEditScope.Start",
+      "source_ids": [
+        "revit_stairs"
+      ],
+      "parameters": [
+        [
+          "base_level_id",
+          "base Level ElementId"
+        ],
+        [
+          "top_level_id",
+          "top Level ElementId"
+        ],
+        [
+          "runs_and_landings",
+          "native stair run/landing components"
+        ],
+        [
+          "stairwell_void",
+          "matching floor opening"
+        ]
+      ]
+    },
+    {
+      "id": "revit.roof",
+      "host": "revit",
+      "label": "Create roof from a footprint profile",
+      "native_identifier": "Document.NewFootPrintRoof",
+      "source_ids": [
+        "revit_roof"
+      ],
+      "parameters": [
+        [
+          "profile",
+          "closed CurveArray"
+        ],
+        [
+          "level",
+          "roof base Level"
+        ],
+        [
+          "roof_type",
+          "RoofType"
+        ],
+        [
+          "slope_edges",
+          "selected profile curves"
+        ]
+      ]
+    },
+    {
+      "id": "revit.pipe",
+      "host": "revit",
+      "label": "Create native pipe segment",
+      "native_identifier": "Autodesk.Revit.DB.Plumbing.Pipe.Create",
+      "source_ids": [
+        "revit_pipe"
+      ],
+      "parameters": [
+        [
+          "system_type_id",
+          "PipingSystemType ElementId"
+        ],
+        [
+          "pipe_type_id",
+          "PipeType ElementId"
+        ],
+        [
+          "level_id",
+          "Level ElementId"
+        ],
+        [
+          "start",
+          "XYZ or connector"
+        ],
+        [
+          "end",
+          "XYZ or connector"
+        ]
+      ]
+    },
+    {
+      "id": "revit.duct",
+      "host": "revit",
+      "label": "Create native duct segment",
+      "native_identifier": "Autodesk.Revit.DB.Mechanical.Duct.Create",
+      "source_ids": [
+        "revit_duct"
+      ],
+      "parameters": [
+        [
+          "system_type_id",
+          "MechanicalSystemType ElementId"
+        ],
+        [
+          "duct_type_id",
+          "DuctType ElementId"
+        ],
+        [
+          "level_id",
+          "Level ElementId"
+        ],
+        [
+          "start",
+          "XYZ or connector"
+        ],
+        [
+          "end",
+          "XYZ or connector"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.line",
+      "host": "freecad",
+      "label": "Create line geometry",
+      "native_identifier": "Part.makeLine",
+      "source_ids": [
+        "freecad_line"
+      ],
+      "parameters": [
+        [
+          "start",
+          "FreeCAD Vector"
+        ],
+        [
+          "end",
+          "FreeCAD Vector"
+        ],
+        [
+          "document_object",
+          "Part::Feature or appropriate container"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.sketch",
+      "host": "freecad",
+      "label": "Add constrained geometry to Sketcher object",
+      "native_identifier": "Sketcher::SketchObject.addGeometry",
+      "source_ids": [
+        "freecad_sketch"
+      ],
+      "parameters": [
+        [
+          "geometry",
+          "LineSegment/Circle/ArcOfCircle"
+        ],
+        [
+          "construction",
+          "boolean"
+        ],
+        [
+          "constraints",
+          "coincident/dimensional/geometric constraints"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.wall",
+      "host": "freecad",
+      "label": "Create native Arch wall from base object",
+      "native_identifier": "ArchWall.makeWall",
+      "source_ids": [
+        "freecad_wall"
+      ],
+      "parameters": [
+        [
+          "base_object",
+          "closed wire/face or base object"
+        ],
+        [
+          "width",
+          "explicit document units"
+        ],
+        [
+          "height",
+          "explicit document units"
+        ],
+        [
+          "align",
+          "left/center/right"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.window",
+      "host": "freecad",
+      "label": "Create hosted Arch window component/opening",
+      "native_identifier": "ArchWindow.makeWindow",
+      "source_ids": [
+        "freecad_window"
+      ],
+      "parameters": [
+        [
+          "base_object",
+          "window preset/base object"
+        ],
+        [
+          "host_wall",
+          "valid Arch wall"
+        ],
+        [
+          "placement",
+          "host-relative placement"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.partdesign",
+      "host": "freecad",
+      "label": "Create parametric solid feature in PartDesign body",
+      "native_identifier": "PartDesign::Body / PartDesign feature classes",
+      "source_ids": [
+        "freecad_partdesign"
+      ],
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "closed sketch/shape"
+        ],
+        [
+          "feature",
+          "pad/pocket/revolve etc; inspect version tools first"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.techdraw",
+      "host": "freecad",
+      "label": "Create drawing views and sheets",
+      "native_identifier": "TechDraw workbench (resolve exact command/API live)",
+      "source_ids": [
+        "freecad_techdraw"
+      ],
+      "parameters": [
+        [
+          "source_objects",
+          "native model objects"
+        ],
+        [
+          "page_template",
+          "available TechDraw template"
+        ],
+        [
+          "projection",
+          "orthographic view/scale"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.inspect",
+      "host": "bimcraft",
+      "label": "Inspect current BIMCraft model",
+      "native_identifier": "MCP inspect_model",
+      "source_ids": [
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "part",
+          "model/levels/types/elements/all; exact MCP schema must be discovered"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.catalogue",
+      "host": "bimcraft",
+      "label": "Discover live tool and command catalogue",
+      "native_identifier": "MCP tools/list and list_commands",
+      "source_ids": [
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "filter",
+          "optional native command category"
+        ],
+        [
+          "details",
+          "boolean"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.wall",
+      "host": "bimcraft",
+      "label": "Create architectural walls from ordered points",
+      "native_identifier": "wall {points, closed, type}",
+      "source_ids": [
+        "bimcraft_start",
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "points",
+          "ordered [x,y] points"
+        ],
+        [
+          "closed",
+          "boolean"
+        ],
+        [
+          "type",
+          "valid wall type"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.openings",
+      "host": "bimcraft",
+      "label": "Place door/window hosted on wall",
+      "native_identifier": "door {at}; window {at,sill}",
+      "source_ids": [
+        "bimcraft_start",
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "at",
+          "point located on wall"
+        ],
+        [
+          "sill",
+          "optional sill height for window"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.room",
+      "host": "bimcraft",
+      "label": "Create room from enclosed wall boundaries",
+      "native_identifier": "room {point,name}",
+      "source_ids": [
+        "bimcraft_start",
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "point",
+          "interior point within closed room"
+        ],
+        [
+          "name",
+          "room label"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.floor_roof",
+      "host": "bimcraft",
+      "label": "Create floor and roof from wall outline",
+      "native_identifier": "floor {}; roof {}",
+      "source_ids": [
+        "bimcraft_start",
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "level",
+          "current/target level"
+        ],
+        [
+          "outline",
+          "wall-derived outline or validated profile"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.views",
+      "host": "bimcraft",
+      "label": "Create sections, elevations and sheets",
+      "native_identifier": "section/sheet/place commands (resolve live IDs)",
+      "source_ids": [
+        "bimcraft_start",
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "view_line",
+          "section/elevation line"
+        ],
+        [
+          "sheet",
+          "active sheet layout"
+        ],
+        [
+          "placements",
+          "view placements"
+        ]
+      ]
+    },
+    {
+      "id": "bimcraft.execute",
+      "host": "bimcraft",
+      "label": "Preview and execute atomic command batch",
+      "native_identifier": "MCP script {text,atomic,dry_run}",
+      "source_ids": [
+        "bimcraft_readme"
+      ],
+      "parameters": [
+        [
+          "text",
+          "one command per line, id then JSON params"
+        ],
+        [
+          "atomic",
+          "true"
+        ],
+        [
+          "dry_run",
+          "true for preview; execute only after approval"
+        ]
+      ]
+    }
+  ]
+}
