@@ -25,6 +25,13 @@ PHASE2_NATIVE_ALLOCATION = {
 PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS = int(
     TRAINING_PROFILE["min_distinct_architectural_reference_plans"]
 )
+PHASE2_MIN_APARTMENT_UNIT_PLANS = int(TRAINING_PROFILE.get("min_distinct_apartment_unit_plans", 200))
+PHASE2_MIN_APARTMENT_UNIT_TYPOLOGIES = int(TRAINING_PROFILE.get("min_distinct_apartment_unit_typologies", 30))
+PHASE2_REQUIRED_APARTMENT_BEDROOM_COUNTS = set(
+    int(value) for value in TRAINING_PROFILE.get("required_apartment_bedroom_counts", [1, 2, 3])
+)
+PHASE2_MIN_PAIRED_STOREY_GROUPS = int(TRAINING_PROFILE.get("min_paired_storey_reference_groups", 30))
+PHASE2_MIN_STAIR_REFERENCE_PLANS = int(TRAINING_PROFILE.get("min_stair_reference_floorplans", 30))
 PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shapes"])
 
 
@@ -90,6 +97,44 @@ def validate_operator_phase2_manifest(
             f"Operator corpus requires at least {PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS} "
             f"distinct licensed architectural floor plans; found {plan_count}."
         )
+    apartment_count = int(manifest.get("selected_apartment_unit_count", 0))
+    if apartment_count < PHASE2_MIN_APARTMENT_UNIT_PLANS:
+        raise ValueError(
+            f"Operator corpus requires at least {PHASE2_MIN_APARTMENT_UNIT_PLANS} "
+            f"individual apartment unit plans; found {apartment_count}."
+        )
+    apartment_typology_count = int(manifest.get("distinct_apartment_unit_typology_count", 0))
+    if apartment_typology_count < PHASE2_MIN_APARTMENT_UNIT_TYPOLOGIES:
+        raise ValueError(
+            f"Operator corpus requires at least {PHASE2_MIN_APARTMENT_UNIT_TYPOLOGIES} "
+            f"distinct apartment unit typologies; found {apartment_typology_count}."
+        )
+    bedroom_coverage = set(
+        int(value) for value in manifest.get("apartment_unit_bedroom_count_coverage", [])
+    )
+    if not PHASE2_REQUIRED_APARTMENT_BEDROOM_COUNTS.issubset(bedroom_coverage):
+        raise ValueError(
+            "Apartment unit corpus must include one-, two- and three-bedroom plans: "
+            + json.dumps(sorted(bedroom_coverage))
+        )
+    paired_storey_groups = int(manifest.get("paired_storey_group_count", 0))
+    if paired_storey_groups < PHASE2_MIN_PAIRED_STOREY_GROUPS:
+        raise ValueError(
+            f"Operator corpus requires at least {PHASE2_MIN_PAIRED_STOREY_GROUPS} "
+            f"same-building paired storey references; found {paired_storey_groups}."
+        )
+    stair_plans = int(manifest.get("staircase_reference_records", 0))
+    if stair_plans < PHASE2_MIN_STAIR_REFERENCE_PLANS:
+        raise ValueError(
+            f"Operator corpus requires at least {PHASE2_MIN_STAIR_REFERENCE_PLANS} "
+            f"stair-containing floorplans; found {stair_plans}."
+        )
+    unit_manifest_hash = str(manifest.get("apartment_unit_reference_manifest_sha256") or "")
+    if len(unit_manifest_hash) != 64 or any(ch not in "0123456789abcdef" for ch in unit_manifest_hash.lower()):
+        raise ValueError("The 200-plan apartment-unit manifest must be SHA-256 pinned.")
+    paired_duplex_claim = manifest.get("paired_storeys_are_same_duplex_unit")
+    if paired_duplex_claim is not False:
+        raise ValueError("Paired storeys must not be misrepresented as a verified duplex apartment.")
     shapes = set(manifest.get("footprint_shape_coverage", []))
     if shapes != PHASE2_REQUIRED_FOOTPRINT_SHAPES:
         raise ValueError(
