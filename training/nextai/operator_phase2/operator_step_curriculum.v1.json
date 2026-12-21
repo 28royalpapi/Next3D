@@ -1,0 +1,192 @@
+{
+  "schema_version": "nextai.operator-step-curriculum.v1",
+  "additional_optimizer_steps": 10000,
+  "cumulative_optimizer_steps_target": 16000,
+  "phase1_initialization": "exact verified 6,000-step LoRA adapter weights only; new optimizer/scheduler; no old optimizer/scheduler/RNG restore",
+  "effective_batch_size": 8,
+  "max_sequence_length": 4096,
+  "checkpoint_interval": 100,
+  "host_sampling_share": {
+    "autocad": 35,
+    "revit": 35,
+    "freecad": 15,
+    "bimcraft": 15
+  },
+  "ordered_stages": [
+    {
+      "name": "workspace_and_native_tool_fluency",
+      "steps": {
+        "start": 1,
+        "end": 900,
+        "count": 900
+      },
+      "share": 9,
+      "objectives": [
+        "observe active workspace and cursor/selection",
+        "identify host/version/document/units/UCS or planes/view",
+        "discover live tool schemas",
+        "ask for missing dimensions and construction modes",
+        "execute parameterized line/arc and verify"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "2d_drafting_sketching_and_selection",
+      "steps": {
+        "start": 901,
+        "end": 2300,
+        "count": 1400
+      },
+      "share": 14,
+      "objectives": [
+        "LINE/ARC/PLINE/region/dimensions/edit/selection in AutoCAD",
+        "Sketcher lines/arcs/circles and constraints in FreeCAD",
+        "Revit detail/model curves and native selection",
+        "BIMCraft detail_line/fillet/trim_extend/selection using live schemas"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "architectural_reasoning_and_native_building",
+      "steps": {
+        "start": 2301,
+        "end": 4900,
+        "count": 2600
+      },
+      "share": 26,
+      "objectives": [
+        "design intake and clarification",
+        "2/3/4 bedroom programmes, ensuites, living rooms, room areas and adjacency",
+        "nine non-rectangular footprint families",
+        "levels and distinct floorplates, stairs/voids, doors/windows, roof",
+        "architectural and structural column/grid semantics",
+        "front/rear/left/right elevations and sections"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "coordinated_mep",
+      "steps": {
+        "start": 4901,
+        "end": 6700,
+        "count": 1800
+      },
+      "share": 18,
+      "objectives": [
+        "electrical symbols/devices/panels/circuits/wires/conduits",
+        "HVAC equipment, supply/return/exhaust ducts and terminals",
+        "plumbing fixtures, water pipes, sanitary drainage and risers",
+        "same-building/level/room/shaft references and clash/connectivity checks",
+        "clear schematic-versus-engineered validation boundary"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "mechanical_geometry_and_assemblies",
+      "steps": {
+        "start": 6701,
+        "end": 8200,
+        "count": 1500
+      },
+      "share": 15,
+      "objectives": [
+        "dimensioned mechanical drawing interpretation",
+        "AutoCAD native 2D drawing and 3D solid tools",
+        "FreeCAD Sketcher constraints and PartDesign Body/Pad/Pocket/Revolution/Fillet/Chamfer",
+        "validity, solid count, volume, bounding box and feature/assembly relationships",
+        "use BIM-family components only where the BIM host actually exposes them"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "freecad",
+        "revit",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "image_to_native_reconstruction_and_recovery",
+      "steps": {
+        "start": 8201,
+        "end": 9400,
+        "count": 1200
+      },
+      "share": 12,
+      "objectives": [
+        "image/blueprint to native geometry",
+        "preserve dimensions, symbols, hidden lines, topology and annotations",
+        "different floor plates and all drawing outputs derived from the same model",
+        "detect invalid geometry, roll back, repair and verify"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    {
+      "name": "integrated_operator_and_persistence",
+      "steps": {
+        "start": 9401,
+        "end": 10000,
+        "count": 600
+      },
+      "share": 6,
+      "objectives": [
+        "complete design brief through native execution",
+        "re-observe between every action batch",
+        "measure and inspect native result",
+        "save, close, reopen and verify",
+        "never claim unsupported operations or engineering certification"
+      ],
+      "must_include_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    }
+  ],
+  "record_sampling_policy": {
+    "unique_native_training_records": 7600,
+    "allocation": {
+      "autocad": 2660,
+      "revit": 2660,
+      "freecad": 1140,
+      "bimcraft": 1140
+    },
+    "every_stage_must_represent_all_four_hosts": true,
+    "no_stage_may_be_filled_with_text_only_knowledge_or_generated_tool_calls": true,
+    "minimum_distinct_architectural_reference_plans": 200,
+    "all_nine_footprint_shapes_required_per_host": true,
+    "held_out_validation_and_test_records_excluded_from_gradient_updates": true,
+    "spaced_replay": "Use the deterministic progressive-order sampler only after verifying that the 7,600 native traces carry correct stage labels; never create replay examples from held-out items."
+  },
+  "mandatory_data_contracts": [
+    "native_trace_record_requirements.v1.json",
+    "native_host_capability_audit.v1.json",
+    "native_tool_map.v1.json",
+    "curated_source_register.v1.json"
+  ],
+  "important_note": "This schedule is a curriculum specification. The trainer must validate the stage tags/host distribution and report actual consumed record counts by step window; the file alone does not make training data or host tools ready."
+}
