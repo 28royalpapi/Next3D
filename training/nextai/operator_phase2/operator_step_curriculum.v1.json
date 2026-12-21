@@ -99,7 +99,8 @@
         "distinct_ground_first_floor",
         "stairs_doors_windows",
         "four_bedroom_apartment_design",
-        "paired_three_bedroom_dogleg_identical_upper"
+        "paired_three_bedroom_dogleg_identical_upper",
+        "two_bedroom_variable_plot"
       ]
     },
     {
@@ -263,7 +264,8 @@
     "mechanical_assembly_to_native_cad": "mechanical_geometry_and_assemblies",
     "drawing_to_native_reconstruction": "image_to_native_reconstruction_and_recovery",
     "error_recovery": "image_to_native_reconstruction_and_recovery",
-    "native_save_close_reopen": "integrated_operator_and_persistence"
+    "native_save_close_reopen": "integrated_operator_and_persistence",
+    "two_bedroom_variable_plot": "architectural_reasoning_and_native_building"
   },
   "curriculum_stage_order": [
     "workspace_and_native_tool_fluency",
