@@ -87,10 +87,26 @@ def _validate_corpus(corpus: dict[str, Any], curriculum: dict[str, Any]) -> list
             roles.add(role)
         if not {"user", "assistant"}.issubset(roles):
             raise DialogueDatasetError(f"{example_id}: both user and assistant turns are required.")
-        # An auxiliary dialogue record must not masquerade as a native action receipt.
-        forbidden = ("native_result", "native_object_ids", "transaction_id", "tool_schema")
-        serialised = json.dumps(example, ensure_ascii=False).casefold()
-        if any(token in serialised for token in forbidden):
+        # Reject actual evidence-shaped fields, not ordinary prose that may discuss
+        # tool schemas, object IDs or execution receipts as concepts.
+        forbidden_fields = {
+            "native_result", "native_object_ids", "transaction_id",
+            "tool_schema", "tool_schema_hash", "native_execution_receipt",
+            "execution_receipt", "native_action_receipt",
+        }
+
+        def contains_evidence_field(value: Any) -> bool:
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    if str(key).casefold() in forbidden_fields:
+                        return True
+                    if contains_evidence_field(child):
+                        return True
+            elif isinstance(value, list):
+                return any(contains_evidence_field(child) for child in value)
+            return False
+
+        if contains_evidence_field(example):
             raise DialogueDatasetError(f"{example_id}: dialogue-only examples cannot contain native execution evidence.")
         split_counts[split] += 1
         if split == "train":
