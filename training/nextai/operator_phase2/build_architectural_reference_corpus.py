@@ -732,15 +732,25 @@ def validate_reference_pack(pack_dir: Path) -> dict[str, Any]:
         for item in training for apartment in item.get("apartment_typologies", [])
         if int(apartment.get("bedrooms", 0)) in {1, 2, 3}
     }
-    pair_members: dict[str, set[str]] = {}
+    pair_members: dict[str, list[dict[str, Any]]] = {}
     for item in training:
         group_id = item.get("paired_storey_group_id")
         if group_id:
-            pair_members.setdefault(str(group_id), set()).add(str(item.get("paired_storey_role")))
-    paired_group_count = sum(
-        1 for roles in pair_members.values()
-        if roles == {"lower_storey_reference", "upper_storey_reference"}
-    )
+            pair_members.setdefault(str(group_id), []).append(item)
+    valid_pair_groups = []
+    for group_id, members in pair_members.items():
+        roles = {str(item.get("paired_storey_role")) for item in members}
+        buildings = {(int(item["site_id"]), int(item["building_id"])) for item in members}
+        elevations = {float(item.get("floor_elevation_m")) for item in members if item.get("floor_elevation_m") is not None}
+        if len(members) == 2 and roles == {"lower_storey_reference", "upper_storey_reference"} and len(buildings) == 1 and len(elevations) == 2:
+            valid_pair_groups.append(group_id)
+        else:
+            raise ReferenceCorpusError(
+                f"Paired storey group {group_id!r} must contain exactly two different elevations from the same source building."
+            )
+    paired_group_count = len(valid_pair_groups)
+    if manifest.get("paired_storeys_are_same_duplex_unit") is not False:
+        raise ReferenceCorpusError("Related building floorplates must not be falsely labelled as a verified duplex unit.")
     staircase_records = sum(1 for item in training if int(item.get("staircase_count", 0)) > 0)
     if len(train_typologies) < 30:
         raise ReferenceCorpusError(f"Only {len(train_typologies)} distinct apartment typologies are verified; 30 are required.")
