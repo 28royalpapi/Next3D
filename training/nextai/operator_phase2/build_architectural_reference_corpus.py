@@ -327,6 +327,10 @@ def _record_metadata(row: dict[str, Any], split: str, image_bytes: bytes, path: 
         item["typology_signature"] for item in apartment_typologies
         if int(item.get("bedrooms", 0)) >= 1
     })
+    full_image_bytes = row.get("_nextai_full_out_bytes")
+    if not isinstance(full_image_bytes, bytes) or not full_image_bytes:
+        raise ReferenceCorpusError(f"Plan {row.get('id')} has no full floor-plan output image.")
+    full_image_path = f"images/{split}/msd-full-{int(row['id'])}.png"
     return {
         "sheet_id": f"msd-floor-{int(row['id'])}",
         "dataset_row_id": int(row["id"]),
@@ -340,6 +344,11 @@ def _record_metadata(row: dict[str, Any], split: str, image_bytes: bytes, path: 
         "image_bytes": len(image_bytes),
         "image_width": 512,
         "image_height": 512,
+        "full_plan_image_path": full_image_path,
+        "full_plan_image_sha256": sha256_bytes(full_image_bytes),
+        "full_plan_image_bytes": len(full_image_bytes),
+        "full_plan_image_width": int(getattr(row.get("full_out"), "width", 512) or 512),
+        "full_plan_image_height": int(getattr(row.get("full_out"), "height", 512) or 512),
         "floor_elevation_m": row.get("_nextai_primary_elevation_m"),
         "apartment_typologies": apartment_typologies,
         "apartment_typology_signatures": signatures,
@@ -512,7 +521,12 @@ def _collect_rows(
     for row_index, meta in selected:
         row = dict(shuffled[int(row_index)])
         image_bytes = _serialise_image(row.get("struct_in"))
+        full_image_bytes = _serialise_image(row.get("full_out"))
         digest = sha256_bytes(image_bytes)
+        full_digest = sha256_bytes(full_image_bytes)
+        if digest == full_digest:
+            raise ReferenceCorpusError("The structural input and full floor-plan output must be distinct source images.")
+        row["_nextai_full_out_bytes"] = full_image_bytes
         if digest in seen_hashes:
             raise ReferenceCorpusError("Two selected floorplan records contain identical image bytes.")
         seen_hashes.add(digest)
@@ -627,6 +641,13 @@ def build_reference_pack(output_dir: Path, *, train_count: int = 200, validation
             if sha256_file(target) != sha256_bytes(image_bytes):
                 raise ReferenceCorpusError(f"Image hash mismatch after export for {sheet_id}.")
             record = _record_metadata(row, split, image_bytes, relative.as_posix())
+            full_relative = Path("images") / split / f"msd-full-{int(row['id'])}.png"
+            full_target = output_dir / full_relative
+            full_target.parent.mkdir(parents=True, exist_ok=True)
+            full_bytes = row["_nextai_full_out_bytes"]
+            full_target.write_bytes(full_bytes)
+            if sha256_file(full_target) != sha256_bytes(full_bytes):
+                raise ReferenceCorpusError(f"Full floor-plan image hash mismatch for {sheet_id}.")
             record["interpretation_target"] = _describe_plan(row)
             manifest["records"].append(record)
 
@@ -714,9 +735,19 @@ def validate_reference_pack(pack_dir: Path) -> dict[str, Any]:
         digest = sha256_file(image_path)
         if digest != item.get("image_sha256"):
             raise ReferenceCorpusError(f"Architectural reference image hash mismatch: {relative}")
-        if digest in all_image_hashes:
-            raise ReferenceCorpusError("Duplicate architectural reference image bytes cannot appear in any split.")
+        full_relative = Path(str(item.get("full_plan_image_path") or ""))
+        if full_relative.is_absolute() or ".." in full_relative.parts:
+            raise ReferenceCorpusError("Full plan image path must remain inside the architectural pack.")
+        full_image_path = (pack_dir / full_relative).resolve()
+        if pack_dir not in full_image_path.parents or not full_image_path.is_file():
+            raise ReferenceCorpusError(f"Full architectural plan image is missing: {full_relative}")
+        full_digest = sha256_file(full_image_path)
+        if full_digest != item.get("full_plan_image_sha256"):
+            raise ReferenceCorpusError(f"Full architectural plan image hash mismatch: {full_relative}")
+        if digest in all_image_hashes or full_digest in all_image_hashes or digest == full_digest:
+            raise ReferenceCorpusError("Duplicate architectural reference image bytes cannot appear in any split or image role.")
         all_image_hashes.add(digest)
+        all_image_hashes.add(full_digest)
         if item.get("split") == "train":
             if digest in seen_hashes:
                 raise ReferenceCorpusError("Duplicate training plan image hashes are not allowed.")
@@ -830,9 +861,21 @@ def _make_sft_row(item: dict[str, Any], pack_dir: Path, sft_dir: Path) -> dict[s
         "paired_storeys_are_same_duplex_unit": False,
     }
     target = item["interpretation_target"]
+    full_source = (pack_dir / item["full_plan_image_path"]).resolve()
+    full_digest = item["full_plan_image_sha256"]
+    full_relative = Path("assets") / f"{full_digest}.png"
+    full_asset = sft_dir / full_relative
+    full_asset.parent.mkdir(parents=True, exist_ok=True)
+    if full_asset.exists():
+        if sha256_file(full_asset) != full_digest:
+            raise ReferenceCorpusError(f"SFT full-plan asset hash mismatch for {full_relative}.")
+    else:
+        import shutil
+        shutil.copyfile(full_source, full_asset)
     messages = [
         {"role": "system", "content": _system_prompt(host)},
         {"role": "user", "content": [
+            {"type": "image"},
             {"type": "image"},
             {"type": "text", "text": json.dumps(prompt_context, ensure_ascii=False, sort_keys=True)},
         ]},
@@ -865,7 +908,7 @@ def _make_sft_row(item: dict[str, Any], pack_dir: Path, sft_dir: Path) -> dict[s
             "geometry_interpretation",
         ],
         "evidence_record_id": f"msd-reference-{item['dataset_row_id']}",
-        "images": [asset_relative.as_posix()],
+        "images": [asset_relative.as_posix(), full_relative.as_posix()],
         "messages": messages,
     }
 
