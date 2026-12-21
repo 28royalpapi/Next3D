@@ -83,6 +83,31 @@ REQUIRED_HOST_TEST_FAMILIES = {
     "freecad": set(REQUIRED_TEST_FAMILIES) | {"mechanical_detail_to_native_cad"},
     "bimcraft": set(REQUIRED_TEST_FAMILIES) | {"hvac_coordination"},
 }
+REQUIRED_DESKTOP_ACCEPTANCE_FAMILIES = {
+    "autocad": {
+        "live_tool_discovery", "native_line", "native_arc", "native_polyline",
+        "interactive_selection", "dimensions_and_editing", "architectural_floorplan",
+        "architectural_multistorey_plan", "electrical_plan", "plumbing_plan",
+        "hvac_plan", "mechanical_3d", "save_close_reopen",
+    },
+    "freecad": {
+        "live_tool_discovery", "sketcher_geometry", "sketcher_constraints",
+        "partdesign_pad_pocket_revolution", "partdesign_fillet_chamfer",
+        "mechanical_drawing_to_solid", "architectural_floorplan",
+        "multistorey_roof_elevation", "mep_schematic", "save_close_reopen",
+    },
+    "revit": {
+        "live_tool_discovery", "levels_grids_walls_rooms", "hosted_doors_windows",
+        "architectural_structural_columns", "native_3d_stairs", "roof_elevation_section",
+        "hvac_system", "plumbing_system", "electrical_system", "save_close_reopen",
+    },
+    "bimcraft": {
+        "live_tool_discovery", "architecture_wall_room_door_window",
+        "architectural_and_structural_columns", "multistorey_stair_roof_views",
+        "electrical_system", "plumbing_system", "hvac_system",
+        "detail_line_arc_selection", "save_close_reopen",
+    },
+}
 REQUIRED_HOST_DOMAINS = {
     "autocad": {"architecture", "mechanical_design", "electrical_design", "plumbing_design", "hvac_design"},
     "revit": {"architecture", "mep_coordination", "hvac_design"},
@@ -223,6 +248,161 @@ def _artifact(root: Path, item: dict[str, Any], label: str) -> Path:
     actual = sha256_file(target)
     _require(actual == expected, f"{label} SHA-256 does not match the actual file: {relative}")
     return target
+
+
+def _validate_native_host_acceptance(root: Path) -> dict[str, Any]:
+    """Require independent native desktop acceptance for all four supported hosts."""
+    report_path = root / "native_host_acceptance.v1.json"
+    _require(
+        report_path.is_file(),
+        "Actual four-host desktop acceptance is missing: native_host_acceptance.v1.json",
+    )
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetError(f"Native host acceptance report is not valid JSON: {exc}") from exc
+
+    _require(
+        report.get("schema_version") == "nextai.native-host-acceptance.v1",
+        "Unsupported native host acceptance report schema.",
+    )
+    _require(report.get("status") == "PASS", "Native host acceptance report status must be PASS.")
+    _require(report.get("actual_desktop_acceptance") is True,
+             "Acceptance must have been executed in the actual desktop applications.")
+    _require(report.get("simulation") is False,
+             "Simulated/CI-only host results cannot satisfy desktop acceptance.")
+    captured_at = str(report.get("captured_at_utc") or "").strip()
+    _require(captured_at, "Native host acceptance report needs captured_at_utc.")
+
+    hosts = report.get("hosts")
+    _require(isinstance(hosts, dict) and set(hosts) == set(HOSTS),
+             "Desktop acceptance must contain exactly AutoCAD, FreeCAD, Revit and BIMCraft.")
+    host_summaries: dict[str, Any] = {}
+
+    for host in HOSTS:
+        entry = hosts.get(host)
+        _require(isinstance(entry, dict), f"{host}: desktop acceptance entry is missing.")
+        for field in ("application_version", "addon_version", "active_document", "units"):
+            _require(str(entry.get(field) or "").strip(), f"{host}: {field} is required.")
+        _require(entry.get("actual_desktop_run") is True,
+                 f"{host}: acceptance did not confirm an actual desktop run.")
+        _require(entry.get("simulation") is False,
+                 f"{host}: simulated acceptance is not allowed.")
+        _require(entry.get("host_process_observed") is True,
+                 f"{host}: native host process was not observed.")
+        process_id = entry.get("host_process_id")
+        _require(isinstance(process_id, int) and process_id > 0,
+                 f"{host}: a real host process ID is required.")
+
+        catalogue_path = _artifact(root, entry.get("live_tool_catalogue"), f"{host}.live_tool_catalogue")
+        try:
+            catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise DatasetError(f"{host}: live native tool catalogue is not valid JSON: {exc}") from exc
+        _require(catalogue.get("host_id") == host,
+                 f"{host}: live tool catalogue belongs to a different host.")
+        _require(catalogue.get("capture_mode") == "live_application",
+                 f"{host}: tool catalogue must be captured from the live application.")
+        _require(catalogue.get("host_version") == entry.get("application_version"),
+                 f"{host}: tool catalogue application version does not match the host report.")
+        tool_items = catalogue.get("tools")
+        _require(isinstance(tool_items, list) and tool_items,
+                 f"{host}: live tool catalogue is empty.")
+        tool_schemas: dict[str, str] = {}
+        for tool in tool_items:
+            _require(isinstance(tool, dict), f"{host}: live tool catalogue has a malformed tool.")
+            tool_id = str(tool.get("tool_id") or "").strip()
+            _require(tool_id, f"{host}: a live tool is missing tool_id.")
+            _require(tool.get("executable") is True,
+                     f"{host}: tool {tool_id!r} is not marked executable by its native adapter.")
+            _require(isinstance(tool.get("input_schema"), dict),
+                     f"{host}: tool {tool_id!r} is missing its exact input_schema.")
+            tool_schemas[tool_id] = _sha(
+                tool.get("schema_sha256"), f"{host}.tools[{tool_id}].schema_sha256"
+            )
+
+        runs = entry.get("test_runs")
+        _require(isinstance(runs, list) and runs,
+                 f"{host}: no actual desktop acceptance test runs were supplied.")
+        observed_families: set[str] = set()
+        seen_test_ids: set[str] = set()
+        for index, run in enumerate(runs):
+            label = f"{host}.test_runs[{index}]"
+            _require(isinstance(run, dict), f"{label} must be an object.")
+            test_id = str(run.get("test_id") or "").strip()
+            _require(test_id and test_id not in seen_test_ids,
+                     f"{label}: test_id must be non-empty and unique.")
+            seen_test_ids.add(test_id)
+            family = str(run.get("capability_family") or "").strip()
+            _require(family in REQUIRED_DESKTOP_ACCEPTANCE_FAMILIES[host],
+                     f"{label}: unexpected desktop acceptance family {family!r}.")
+            _require(run.get("status") == "PASS", f"{label}: test did not pass.")
+            for field in ("actual_desktop_run", "host_process_observed",
+                          "native_result_verified", "geometry_validation_pass"):
+                _require(run.get(field) is True, f"{label}: {field} must be true.")
+            _require(run.get("host_process_id") == process_id,
+                     f"{label}: test run is not tied to the observed native host process.")
+
+            used_tools = run.get("tools_used")
+            _require(isinstance(used_tools, list) and used_tools,
+                     f"{label}: tools_used must list actual native operations.")
+            schema_hashes = run.get("tool_schema_hashes")
+            _require(isinstance(schema_hashes, dict),
+                     f"{label}: exact live tool schema hashes are missing.")
+            for tool_id in used_tools:
+                _require(tool_id in tool_schemas,
+                         f"{label}: tool {tool_id!r} was not present in the live host catalogue.")
+                _require(
+                    schema_hashes.get(tool_id) == tool_schemas[tool_id],
+                    f"{label}: the action schema hash for {tool_id!r} does not match live discovery.",
+                )
+
+            receipt_path = _artifact(root, run.get("native_execution_receipt"), f"{label}.native_execution_receipt")
+            try:
+                receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise DatasetError(f"{label}: native execution receipt is not valid JSON: {exc}") from exc
+            _require(receipt.get("host_id") == host and receipt.get("test_id") == test_id,
+                     f"{label}: native execution receipt host/test identity mismatch.")
+            _require(receipt.get("application_version") == entry.get("application_version"),
+                     f"{label}: native execution receipt application version mismatch.")
+            _require(receipt.get("host_process_id") == process_id,
+                     f"{label}: native execution receipt came from a different host process.")
+            _require(receipt.get("status") == "succeeded",
+                     f"{label}: native execution receipt is not a successful native result.")
+            _require(isinstance(receipt.get("native_object_ids"), list) and receipt["native_object_ids"],
+                     f"{label}: successful execution has no resulting native object/selection IDs.")
+            _require(receipt.get("geometry_validation") == "PASS",
+                     f"{label}: native geometry validation did not pass.")
+
+            _artifact(root, run.get("saved_project"), f"{label}.saved_project")
+            round_trip = run.get("save_close_reopen")
+            _require(isinstance(round_trip, dict), f"{label}: save_close_reopen receipt is missing.")
+            for field in ("save_pass", "close_confirmed", "reopen_confirmed", "post_reopen_validation_pass"):
+                _require(round_trip.get(field) is True, f"{label}: {field} must be true.")
+
+            observed_families.add(family)
+
+        missing = REQUIRED_DESKTOP_ACCEPTANCE_FAMILIES[host] - observed_families
+        _require(not missing, f"{host}: required desktop acceptance tests are missing: {sorted(missing)}")
+        host_summaries[host] = {
+            "application_version": entry["application_version"],
+            "addon_version": entry["addon_version"],
+            "live_tool_count": len(tool_schemas),
+            "passed_test_count": len(runs),
+            "required_test_families": sorted(REQUIRED_DESKTOP_ACCEPTANCE_FAMILIES[host]),
+            "observed_test_families": sorted(observed_families),
+            "host_process_id": process_id,
+        }
+
+    return {
+        "status": "PASS",
+        "report_sha256": sha256_file(report_path),
+        "captured_at_utc": captured_at,
+        "host_results": host_summaries,
+        "actual_desktop_acceptance": True,
+        "simulation": False,
+    }
 
 
 def _image_dimensions(path: Path) -> tuple[int, int, str]:
