@@ -66,6 +66,13 @@ def make_acceptance_report(root: Path, *, omit_family: tuple[str, str] | None = 
                 "status": "succeeded",
                 "native_object_ids": [f"{host}-object-{index}"],
                 "geometry_validation": "PASS",
+                "operations": [{
+                    "tool_id": tool_id,
+                    "arguments": {"target": f"{host}-acceptance-target-{index}"},
+                    "schema_sha256": schema_hash,
+                    "status": "succeeded",
+                    "native_object_ids": [f"{host}-object-{index}"],
+                }],
             }
             receipt_ref = write_artifact(
                 root,
