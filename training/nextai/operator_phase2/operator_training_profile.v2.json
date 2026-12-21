@@ -128,7 +128,7 @@
     "native_tool_map": "native_tool_map.v1.json",
     "operator_step_curriculum": "operator_step_curriculum.v1.json",
     "operator_practical_exam": "operator_practical_exam.v1.json",
-    "final_posttraining_report_schema": "../../../../schemas/nextai-posttraining-native-operator-report.v1.schema.json"
+    "final_posttraining_report_schema": "../../../schemas/nextai-posttraining-native-operator-report.v1.schema.json"
   },
   "practical_exam_acceptance": {
     "hosts": [
@@ -185,5 +185,14 @@
       "real_desktop_acceptance_runs_verified": 0,
       "kaggle_gpu_submission_authorized": false
     }
+  },
+  "operator_curriculum_enforcement": {
+    "configuration": "operator_step_curriculum.v1.json",
+    "enforced_in_phase2_dataset_builder": true,
+    "enforced_in_trainer": true,
+    "exact_scenario_family_stage_mapping_required": true,
+    "all_four_hosts_must_have_records_in_each_operator_stage": true,
+    "mixed_non_phase2_records_rejected": true,
+    "step_ranges_are_targeted_curriculum_windows_not_guaranteed_step_boundaries": true
   }
 }
