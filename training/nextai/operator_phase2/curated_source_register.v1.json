@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.0.0",
+  "reviewed_on": "2026-12-21",
+  "purpose": "A small, license-conscious source shortlist. These are reference assets only until downloaded, hashed, provenance-checked and reconstructed inside the target native application. None of these records is itself a target-host operation trace.",
+  "ingestion_status": "No source assets in this register have been downloaded, hashed or added to the NextAI training corpus by this review.",
+  "selected_candidates": [
+    {
+      "id": "modified-swiss-dwellings-enriched",
+      "source": "https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched",
+      "license": "CC-BY-4.0",
+      "size": "5,372 plan-level samples (4,572 train, 800 test), with associated geometry/access graph data",
+      "use_scope": "Select about 20–40 diverse TRAIN partition examples for room geometry, spatial adjacency, circulation/access graphs and multi-apartment floorplate reasoning. Preserve attribution and dataset revision.",
+      "do_not_use_for": "Direct AutoCAD/Revit/FreeCAD/BIMCraft action sequences; local Nigeria-specific building-code assumptions.",
+      "split_policy": "Only source train partition may enter training. Keep source test partition out of fine-tuning; use for independent comparison only if licensing and evaluation policy permit.",
+      "status": "selected_small_subset_candidate",
+      "caution": "This dataset is multi-unit residential building geometry and access-graph data, not a complete set of construction-ready residential house drawings."
+    },
+    {
+      "id": "floorplan-sketch-to-dxf-samples",
+      "source": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "size": "5 paired source inputs and converted DWG/DXF outputs; repository storage about 8.6 MB",
+      "use_scope": "Select 01 apartment plan, 02 hand-drawn sketch, 03 scanned elevation and 05 CNC bracket. Optionally retain 04 office plan as a second architectural layout. Use source images as small reconstruction/inspection prompts.",
+      "do_not_use_for": "Native operation traces or ground-truth proof that NextAI executed AutoCAD tools.",
+      "status": "selected_small_subset_candidate",
+      "caution": "The paired DXF/DWG outputs were produced by the PixCAD conversion service. Treat them as secondary vector references; independently inspect geometry and rebuild in the actual target host."
+    },
+    {
+      "id": "innerscene-hvac-office-plan",
+      "source": "https://www.innerscene.com/tools/library/drawings/hvac-layout-plan-open-plan-office-30-x-20-m-fcus-72900efc",
+      "license": "CC0",
+      "size": "One 30 x 20 m office HVAC plan DXF, 297 KB",
+      "use_scope": "One HVAC challenge covering six FCUs, supply/return ducts, diffusers, fresh air, condensate drains, chilled-water flow/return, structural grid, legend and schedule.",
+      "do_not_use_for": "Engineering certification or proof of duct sizing compliance.",
+      "status": "selected_reference_candidate",
+      "caution": "Source page says verify against local codes and the actual product before construction."
+    },
+    {
+      "id": "innerscene-hvac-plant-room",
+      "source": "https://www.innerscene.com/tools/library/drawings/hvac-plant-room-ahu-ductwork-plan-and-section-0b737b84",
+      "license": "CC0",
+      "size": "One 7 x 5 m plant-room plan and section DXF, 241 KB",
+      "use_scope": "One HVAC challenge for AHU, intake/return/supply paths, dampers, chilled-water connections, condensate and plan-to-section interpretation.",
+      "do_not_use_for": "Engineering certification.",
+      "status": "selected_reference_candidate",
+      "caution": "Source page identifies it as a generic nominal layout and says to verify before construction."
+    },
+    {
+      "id": "innerscene-electrical-apartment-plan",
+      "source": "https://www.innerscene.com/tools/library/drawings/sample-electrical-layout-apartment-1-50-b795a7e1",
+      "license": "CC0",
+      "size": "One 10 x 8 m two-bedroom apartment electrical plan DXF, 213 KB",
+      "use_scope": "One electrical plan challenge for sockets, switching lines, lighting, smoke detection, fan, consumer unit and symbol legend.",
+      "do_not_use_for": "Electrical load calculations, code certification or installation authorization.",
+      "status": "selected_reference_candidate",
+      "caution": "The source is a generic drawing; NextAI must separately verify circuit logic and local rules."
+    },
+    {
+      "id": "innerscene-two-storey-power-plans",
+      "source": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+      "license": "CC0",
+      "size": "Ground- and first-floor power-plan DXF for an 8 x 12 m house, 115 KB",
+      "use_scope": "One cross-storey electrical challenge to check that ground/first floor plans stay separately identified and circuit references remain coordinated.",
+      "do_not_use_for": "Electrical design certification.",
+      "status": "selected_reference_candidate"
+    },
+    {
+      "id": "innerscene-plumbing-enlarged-plans",
+      "source": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
+      "license": "CC0",
+      "size": "One kitchen and bathroom plumbing detail DXF, 58 KB",
+      "use_scope": "One plumbing challenge for hot/cold connections, fixture placement, drain sizes/slopes and enlarged-detail drafting.",
+      "do_not_use_for": "Plumbing code compliance certification.",
+      "status": "selected_reference_candidate"
+    },
+    {
+      "id": "innerscene-sanitary-drainage",
+      "source": "https://www.innerscene.com/tools/library/drawings/single-storey-house-sanitary-drainage-plan-plano-sanitario-1-d45aeab7",
+      "license": "CC0",
+      "size": "One 10 x 15 m residential sanitary drainage plan DXF, 63 KB",
+      "use_scope": "One plumbing/drainage challenge for collector, fixture branches, flow arrows, slope notes and vent stacks.",
+      "do_not_use_for": "Drain sizing certification or construction release.",
+      "status": "selected_reference_candidate"
+    },
+    {
+      "id": "cadsy-cad-technical-drawings",
+      "source": "https://huggingface.co/datasets/cadsy/cad-technical-drawings",
+      "license": "Apache-2.0 sample dataset; upstream Zero-to-CAD-100k source-model licence must also be checked per selected record",
+      "size": "65 STEP models, 130 generated ASME/ISO drawings and annotation files; about 18.6 MB repository storage",
+      "use_scope": "Select 5–10 mechanically distinct examples after upstream per-record licence checks, preferably brackets, shafts, flanges, housings and other clearly dimensioned parts.",
+      "do_not_use_for": "Native AutoCAD or FreeCAD operation traces; the drawings are programmatically generated from STEP models.",
+      "status": "selected_small_subset_candidate",
+      "caution": "Preserve source_row, UUID and upstream licence/provenance for every chosen part."
+    },
+    {
+      "id": "op-cad",
+      "source": "https://huggingface.co/datasets/Biabai/op-cad",
+      "license": "MIT",
+      "size": "128,449 operation records; repository storage about 14.97 GB",
+      "use_scope": "At most a small sample of extrude, revolve, chamfer and fillet sequences to help teach operation intent and feature order.",
+      "do_not_use_for": "Native FreeCAD PartDesign/Sketcher or AutoCAD command traces; underlying code/tool semantics are not the target desktop apps.",
+      "status": "supplementary_only",
+      "caution": "Do not download the full multi-GB dataset for this objective."
+    }
+  ],
+  "hold_or_skip": [
+    {
+      "id": "MechAtlas",
+      "source": "https://huggingface.co/datasets/XUXU666/MechAtlas",
+      "license": "CC-BY-4.0",
+      "status": "hold_manual_access",
+      "reason": "49,662 drawing/PNG/STEP/CadQuery pairs, about 69.2 GB repository storage, with a manual access gate. The CadQuery examples are not original native operation histories. Not needed for the first curated corpus."
+    },
+    {
+      "id": "CADFS",
+      "source": "https://huggingface.co/datasets/VladPyatov/CADFS",
+      "license": "CC-BY-4.0",
+      "status": "skip_for_this_phase",
+      "reason": "About 97.6 GB and based on Onshape FeatureScript. Not one of the four supported applications and not their native action traces."
+    },
+    {
+      "id": "OpenCAD-MultiView",
+      "source": "https://huggingface.co/datasets/beibeifeng/opencad-multiview",
+      "license": "other; per-record source licences",
+      "status": "hold_per_record_audit",
+      "reason": "OpenSCAD parametric sources, not target-host operations; each source file needs licence verification."
+    },
+    {
+      "id": "DraftForge",
+      "source": "https://huggingface.co/datasets/dattasid/draftforge-cad-engineering-drawings",
+      "license": "CC-BY-4.0",
+      "status": "skip_for_this_phase",
+      "reason": "Synthetic drawing-to-CadQuery data; about 9.58 GB and not native target-application traces."
+    },
+    {
+      "id": "CubiCasa5K-original",
+      "source": "https://www.openconstruction.org/datasets/resource-cubicasa5k-9a032838.html",
+      "license": "CC-BY-NC-SA-4.0",
+      "status": "exclude_from_commercial_training",
+      "reason": "Non-commercial licence. Do not treat third-party mirrors that declare a different licence as overriding the original source licence."
+    },
+    {
+      "id": "FloorPlanCAD",
+      "source": "https://floorplancad.github.io/",
+      "license": "CC-BY-NC-4.0 for annotations; underlying drawing copyright remains with their owners",
+      "status": "exclude_from_commercial_training",
+      "reason": "Non-commercial terms and unresolved underlying drawing rights."
+    },
+    {
+      "id": "ResPlan",
+      "source": "https://github.com/m-agour/ResPlan",
+      "license": "CC-BY-NC-SA-4.0",
+      "status": "exclude_from_commercial_training",
+      "reason": "Non-commercial/share-alike licence."
+    },
+    {
+      "id": "OrlaMechCAD-Nano",
+      "source": "https://huggingface.co/datasets/OrlaLabs/OrlaMechCAD-Nano",
+      "license": "CC-BY-NC-4.0",
+      "status": "exclude_from_commercial_training",
+      "reason": "Useful paired drawing/BRep sample but non-commercial licence."
+    },
+    {
+      "id": "Autodesk-Revit-sample-projects",
+      "source": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm",
+      "license": "Autodesk sample-content terms must be reviewed",
+      "status": "desktop_test_fixture_candidate_only",
+      "reason": "Official architecture, structural, electrical, HVAC and plumbing Revit sample projects are valuable native test fixtures. Do not ingest their geometry/images into training weights until the applicable reuse and training rights are confirmed."
+    }
+  ],
+  "curation_rules": [
+    "Select only a small representative subset; no whole-dataset ingestion by default.",
+    "Keep input image/drawing, annotations, STEP/DXF/IFC/RVT reference, dataset row ID and source licence together.",
+    "Store exact source URLs, dataset revisions, file SHA-256 hashes and attribution records.",
+    "Use original licence terms, not relabelled mirrors, as the authority.",
+    "Keep non-commercial resources out of any commercial model release unless separate written permission exists.",
+    "Treat generated/converted reference outputs as geometric comparisons only; they are never evidence of actual native tool execution.",
+    "For every selected source drawing, create new target-host traces by executing the reconstruction in the actual desktop application and capturing receipts plus save-close-reopen verification.",
+    "Keep all derived images and geometry from the same source drawing in one split to prevent leakage."
+  ],
+  "target_gap": {
+    "proposed_architectural_reference_target_in_existing_profile": 200,
+    "verified_licensed_architectural_plan_sheets_ingested": 0,
+    "verified_native_operation_traces_ingested": 0,
+    "note": "The shortlist contains candidates, not ingested data. The 200-sheet target and the 7,600 native-trace target are not yet met or proven."
+  }
+}
