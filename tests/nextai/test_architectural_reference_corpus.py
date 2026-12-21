@@ -198,5 +198,17 @@ class ArchitecturalReferenceCorpusTests(unittest.TestCase):
                 append_reference_examples(pack, sft)
 
 
+    def test_rejects_manifest_hash_tampering(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_pack(root)
+            manifest_path = root / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["selected_training_plan_count"] = 201
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ReferenceCorpusError, "manifest SHA-256 mismatch"):
+                validate_reference_pack(root)
+
+
 if __name__ == "__main__":
     unittest.main()

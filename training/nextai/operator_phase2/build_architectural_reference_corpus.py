@@ -398,7 +398,7 @@ def validate_reference_pack(pack_dir: Path) -> dict[str, Any]:
     if manifest.get("dataset_id") != DATASET_ID or manifest.get("dataset_revision") != DATASET_REVISION:
         raise ReferenceCorpusError("Architectural reference dataset ID/revision does not match the approved source.")
     if manifest.get("license") != DATASET_LICENSE or manifest.get("native_execution_evidence") is not False:
-        raise ReferenceCorpusError("Architectural reference provenance is not approved.")
+        raise ReferenceCorpusError("Architectural reference licence or native-evidence provenance is not approved.")
     records = manifest.get("records")
     if not isinstance(records, list):
         raise ReferenceCorpusError("Architectural reference records must be a list.")
