@@ -96,7 +96,9 @@
         "footprint_shapes_by_host",
         "cross_split_leakage_count",
         "licence_audit_pass",
-        "native_evidence_pass"
+        "native_evidence_pass",
+        "native_host_acceptance_pass",
+        "native_host_acceptance_report_sha256"
       ],
       "properties": {
         "manifest_sha256": {
@@ -147,6 +149,13 @@
         },
         "rejected_record_count": {
           "type": "integer"
+        },
+        "native_host_acceptance_pass": {
+          "type": "boolean"
+        },
+        "native_host_acceptance_report_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     },
@@ -294,7 +303,8 @@
         "all_four_hosts_pass",
         "external_exam_pass",
         "persistence_pass",
-        "release_approved"
+        "release_approved",
+        "native_host_acceptance_pass"
       ],
       "properties": {
         "training_complete": {
@@ -320,8 +330,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "native_host_acceptance_pass": {
+          "type": "boolean"
         }
-      }
+      },
+      "description": "No release is approved unless the pretraining desktop acceptance gate and all post-training native operator examinations pass."
     }
   },
   "$defs": {
