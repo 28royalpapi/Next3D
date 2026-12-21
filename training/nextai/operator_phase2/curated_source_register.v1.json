@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "reviewed_on": "2026-12-21",
-  "purpose": "A small, license-conscious source shortlist. These are reference assets only until downloaded, hashed, provenance-checked and reconstructed inside the target native application. None of these records is itself a target-host operation trace.",
+  "purpose": "A small, license-conscious source shortlist. These are reference assets only until downloaded, hashed, provenance-checked and reconstructed inside the target native application. None of these records is itself a target-host operation trace. The latest review added a separate external residential design benchmark and additional mechanical drawing sources; source references still do not count as native target-host traces.",
   "ingestion_status": "No source assets in this register have been downloaded, hashed or added to the NextAI training corpus by this review.",
   "selected_candidates": [
     {
@@ -101,6 +101,59 @@
       "do_not_use_for": "Native FreeCAD PartDesign/Sketcher or AutoCAD command traces; underlying code/tool semantics are not the target desktop apps.",
       "status": "supplementary_only",
       "caution": "Do not download the full multi-GB dataset for this objective."
+    },
+    {
+      "id": "architect-ai-boomi",
+      "source": "https://huggingface.co/datasets/tzachi2222/architect-ai-boomi",
+      "license": "Apache-2.0",
+      "size": "67,560 structured brief-to-architectural-spec rows (54,044 train, 6,756 validation, 6,760 test)",
+      "use_scope": "Optional small sample of 30–50 canonical TRAIN source-plan records for design-intake behavior: brief, plot, target area, bedroom/bathroom count, constraints, room programme, zones, relationships and circulation.",
+      "do_not_use_for": "Native geometry operations, actual floor plan output, drawing interpretation or application command demonstrations.",
+      "split_policy": "Select only a few unique source_plan_id values from the source train partition; deduplicate the four difficulty variants to one canonical plan. Do not train on source validation/test.",
+      "status": "optional_small_intake_subset",
+      "caution": "The card explicitly says geometry, coordinates, walls and openings are out of scope, and its scope is single-floor residential. It must only teach the intake/specification stage."
+    },
+    {
+      "id": "cad-cua-autocad-sample",
+      "source": "https://huggingface.co/datasets/spacetime-ml/cad-cua",
+      "license": "CC-BY-4.0",
+      "size": "63 public metadata rows; only one AutoCAD row was found in data/train.jsonl. Its archive is about 4.28 MB, has_native_cad=true, 4 deliverables, but action_events=0.",
+      "use_scope": "Optional single source/geometry reference for mechanical CAD drawing comprehension after checking the native deliverables and matching blueprint.",
+      "do_not_use_for": "Native AutoCAD operation traces: the only AutoCAD row has zero recorded action events, so it cannot teach or prove a command sequence.",
+      "status": "reference_only_not_native_trace",
+      "caution": "A native deliverable without an action history is not a tool-operation demonstration. Keep its CC-BY attribution and verify SHA-256 before any ingestion."
+    },
+    {
+      "id": "cad-cua-freecad-sample",
+      "source": "https://huggingface.co/datasets/spacetime-ml/cad-cua",
+      "license": "CC-BY-4.0",
+      "size": "One FreeCAD row was found in data/train.jsonl; its archive is about 1.785 GB, has_native_cad=true, 6 deliverables, but action_events=0.",
+      "use_scope": "Do not download in this phase. Record only as a possible future mechanical geometry reference if a much smaller relevant extract is available.",
+      "do_not_use_for": "Native FreeCAD Sketcher/PartDesign operation traces: no action events were recorded for this FreeCAD row.",
+      "status": "hold_skip_large_no_action_trace",
+      "caution": "The repo's general description advertises many CAD episodes, but the inspected manifest contains just one FreeCAD entry and it has no recorded action events."
+    },
+    {
+      "id": "housebench-planexam",
+      "source": "https://huggingface.co/datasets/nixuygnay/HouseBench_Taskbooks",
+      "license": "CC-BY-4.0",
+      "size": "300 out-of-distribution residential design briefs, each with site outline, entrance, room schedule, area targets and spatial relations.",
+      "use_scope": "Use as a separate post-training held-out floor-plan exam only. Feed its task books as test prompts to each native host, export the completed native plans and evaluate with HouseBench PlanGrader.",
+      "do_not_use_for": "Fine-tuning, prompt rehearsal, synthetic action creation, or native trace counts. The repo is explicitly the public test task suite and hides ground-truth interior layouts to prevent leakage.",
+      "split_policy": "Keep all 300 cases out of Phase 2 gradient updates and out of training prompt templates. Preserve a versioned copy for independent post-training exams.",
+      "status": "selected_external_heldout_exam",
+      "caution": "HouseBench is a floor-planning benchmark, not a desktop CAD/BIM operation benchmark. A good PlanGrader score does not prove native object semantics, toolbar use or save/reopen."
+    },
+    {
+      "id": "rokala-as9100d-asme-y145-mechanical",
+      "source": "https://huggingface.co/datasets/Rokala/as9100d-asme-y145-vlm-dataset",
+      "license": "MIT",
+      "size": "1,889 multimodal engineering drawing conversations (1,342 train, 335 validation, 212 test) and 17 STEP assembly models.",
+      "use_scope": "Select at most 10–20 carefully reviewed TRAIN drawing/conversation examples and 2–4 STEP assemblies for mechanical blueprint reading, GD&T, BOM, datum and assembly reasoning. Rebuild chosen examples with native AutoCAD/FreeCAD tools to create target-host traces.",
+      "do_not_use_for": "Native host operation sequences or as a substitute for a native mechanical model history.",
+      "split_policy": "Only selected source train records may be used for drawing comprehension; keep source validation/test out of training. Split all variants from the same assembly together.",
+      "status": "selected_small_mechanical_reasoning_candidate",
+      "caution": "STEP files are OpenCASCADE/Build123d-derived assembly models, not AutoCAD or FreeCAD native feature histories. The dataset should be used sparingly and not as a tool-call corpus."
     }
   ],
   "hold_or_skip": [
@@ -166,6 +219,27 @@
       "license": "Autodesk sample-content terms must be reviewed",
       "status": "desktop_test_fixture_candidate_only",
       "reason": "Official architecture, structural, electrical, HVAC and plumbing Revit sample projects are valuable native test fixtures. Do not ingest their geometry/images into training weights until the applicable reuse and training rights are confirmed."
+    },
+    {
+      "id": "spacetime-cad-cua-as-full-training-source",
+      "source": "https://huggingface.co/datasets/spacetime-ml/cad-cua",
+      "license": "CC-BY-4.0",
+      "status": "do_not_count_as_four_host_native_trace_corpus",
+      "reason": "The full 63-row manifest was inspected. Only one AutoCAD and one FreeCAD entry appear; both have action_events=0. There are no Revit or BIMCraft episodes. The source is not a complete four-host operation-trace set."
+    },
+    {
+      "id": "OmniMech",
+      "source": "https://huggingface.co/datasets/OmniEDA/OmniMech",
+      "license": "MIT, subject to separately identified third-party material licences",
+      "status": "skip_full_dataset_for_this_phase",
+      "reason": "5,000 SOLIDWORKS-native part packages with drawings, STEP, feature data and videos require about 24 GB and automatic access gating. It is not native AutoCAD/FreeCAD/Revit/BIMCraft operation data; only revisit for a very small mechanical reference subset if needed."
+    },
+    {
+      "id": "HouseBench-PlanExam-train-contamination",
+      "source": "https://huggingface.co/datasets/nixuygnay/HouseBench_Taskbooks",
+      "license": "CC-BY-4.0",
+      "status": "strictly_held_out",
+      "reason": "All 300 taskbooks are the benchmark's public test suite. Keep them out of Phase 2 training, manual prompt tuning and scenario templating; use only for post-training independent evaluation."
     }
   ],
   "curation_rules": [
@@ -176,7 +250,11 @@
     "Keep non-commercial resources out of any commercial model release unless separate written permission exists.",
     "Treat generated/converted reference outputs as geometric comparisons only; they are never evidence of actual native tool execution.",
     "For every selected source drawing, create new target-host traces by executing the reconstruction in the actual desktop application and capturing receipts plus save-close-reopen verification.",
-    "Keep all derived images and geometry from the same source drawing in one split to prevent leakage."
+    "Keep all derived images and geometry from the same source drawing in one split to prevent leakage.",
+    "Treat CAD-CUA records as native action traces only when the specific row has a nonzero, inspectable action-event stream and the target software is one of the four supported hosts; the inspected AutoCAD and FreeCAD rows do not pass that requirement.",
+    "HouseBench PlanExam is an external held-out exam, not a training source. Never copy its 300 prompts or derived layouts into the training corpus.",
+    "Only a tiny number of intake/specification examples may be taken from BOOMI; the native host traces remain the main supervision signal.",
+    "All mechanical STEP/drawing pairs must be rebuilt using native AutoCAD or FreeCAD actions before being considered operator training examples."
   ],
   "target_gap": {
     "proposed_architectural_reference_target_in_existing_profile": 200,
