@@ -12,6 +12,7 @@ on:
       - "tests/nextai/test_operator_phase2_dataset.py"
       - "tests/nextai/test_operator_training_contract.py"
       - "tests/nextai/test_operator_kaggle_notebook.py"
+      - "tests/nextai/test_operator_dialogue_dataset.py"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
