@@ -19,15 +19,58 @@ from build_native_operation_reference_dataset import (  # noqa: E402
 
 def make_plan_pack(root: Path) -> None:
     unit_root = root / "apartment_units"
-    unit_root.mkdir(parents=True)
+    records = []
+    for split, count in (("train", 200), ("validation", 40), ("test", 50)):
+        for index in range(count):
+            apartment_id = f"{split}-unit-{index:04d}"
+            bedroom_count = index % 3 + 1 if split == "train" else 2
+            signature = f"{bedroom_count}BR-{(index % 4) + 1}BA-1K-1L-{index % 3}D-{index % 5}B"
+            stem = f"{split}-{index:04d}"
+            paths = {
+                "image_path": Path("images") / split / f"{stem}.png",
+                "svg_path": Path("svg") / split / f"{stem}.svg",
+                "geometry_path": Path("geometry") / split / f"{stem}.json",
+            }
+            hashes = {}
+            for key, relative in paths.items():
+                target = unit_root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((f"{key}-{apartment_id}").encode())
+                hash_key = {
+                    "image_path": "image_sha256",
+                    "svg_path": "svg_sha256",
+                    "geometry_path": "geometry_sha256",
+                }[key]
+                hashes[hash_key] = hashlib.sha256(target.read_bytes()).hexdigest()
+            records.append({
+                "record_id": f"unit-{stem}",
+                "split": split,
+                "apartment_id": apartment_id,
+                "site_id": {"train": 1, "validation": 2, "test": 3}[split],
+                "building_id": index + 1,
+                "plan_id": index + 1,
+                "floor_id": index + 100,
+                "source_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+                "license": "CC-BY-4.0",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+                "typology_signature": signature,
+                "bedrooms": bedroom_count,
+                **{key: relative.as_posix() for key, relative in paths.items()},
+                **hashes,
+            })
     unit_manifest = {
         "schema_version": "nextai.apartment-unit-reference-pack.v1",
         "status": "PASS",
+        "dataset_id": "philippds/modified-swiss-dwellings-enriched",
+        "dataset_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+        "license": "CC-BY-4.0",
         "training_apartment_unit_count": 200,
-        "records": [],
+        "records": records,
     }
     canonical = json.dumps(unit_manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     unit_manifest["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
+    unit_root.mkdir(parents=True, exist_ok=True)
     (unit_root / "manifest.json").write_text(json.dumps(unit_manifest), encoding="utf-8")
     manifest = {
         "schema_version": "nextai.architectural-reference-pack.v1",
@@ -45,7 +88,6 @@ def make_plan_pack(root: Path) -> None:
         "apartment_unit_reference_manifest_sha256": unit_manifest["manifest_sha256"],
     }
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-
 
 def make_catalog(path: Path) -> dict:
     catalog = {
