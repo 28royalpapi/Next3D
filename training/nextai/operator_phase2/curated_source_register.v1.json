@@ -9,11 +9,11 @@
       "source": "https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched",
       "license": "CC-BY-4.0",
       "size": "5,372 plan-level samples (4,572 train, 800 test), with associated geometry/access graph data",
-      "use_scope": "Select about 20–40 diverse TRAIN partition examples for room geometry, spatial adjacency, circulation/access graphs and multi-apartment floorplate reasoning. Preserve attribution and dataset revision.",
+      "use_scope": "Select 200 distinct TRAIN plan IDs (a small ~4.4% subset of the 4,572 train plan rows) for floor-plan topology, room geometry, adjacency, circulation/access graphs and multi-apartment floorplates. Preserve plan_id, dataset revision, attribution and per-image SHA-256. Keep every geometry/image variant from one plan in one split.",
       "do_not_use_for": "Direct AutoCAD/Revit/FreeCAD/BIMCraft action sequences; local Nigeria-specific building-code assumptions.",
       "split_policy": "Only source train partition may enter training. Keep source test partition out of fine-tuning; use for independent comparison only if licensing and evaluation policy permit.",
       "status": "selected_small_subset_candidate",
-      "caution": "This dataset is multi-unit residential building geometry and access-graph data, not a complete set of construction-ready residential house drawings."
+      "caution": "This dataset is multi-unit residential building geometry and access-graph data, not a complete construction-ready detached-house drawing set. Use it for spatial principles and geometric references, then reconstruct in each target host."
     },
     {
       "id": "floorplan-sketch-to-dxf-samples",
@@ -154,6 +154,46 @@
       "split_policy": "Only selected source train records may be used for drawing comprehension; keep source validation/test out of training. Split all variants from the same assembly together.",
       "status": "selected_small_mechanical_reasoning_candidate",
       "caution": "STEP files are OpenCASCADE/Build123d-derived assembly models, not AutoCAD or FreeCAD native feature histories. The dataset should be used sparingly and not as a tool-call corpus."
+    },
+    {
+      "id": "innerscene-2bhk-floor-plan",
+      "source": "https://www.innerscene.com/tools/library/drawings/2bhk-apartment-plan-drawing-fa91d145",
+      "license": "CC0",
+      "size": "One 11 × 9 m (99 m² gross) two-bedroom plan DXF, with PDF/SVG equivalents.",
+      "use_scope": "A small native reconstruction prompt for a 2-bedroom apartment: walls, doors/swings, windows, bathrooms, wardrobes, kitchen/bathroom fittings, dimensions, north arrow, grid axes, section and room schedule.",
+      "do_not_use_for": "Native operation traces or an assumption that all layouts should be rectangular.",
+      "status": "selected_reference_candidate",
+      "caution": "Generic CC0 source drawing. Inspect the drawing and dimensions; do not use its design as a universal bedroom-layout template."
+    },
+    {
+      "id": "innerscene-kitchen-bath-electrical",
+      "source": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-electrical-layouts-1-50-4054ecb5",
+      "license": "CC0",
+      "size": "One kitchen and bathroom enlarged electrical layout DXF, 103 KB.",
+      "use_scope": "Small electrical detail challenge for appliance outlets, cooker isolator, hood spur, extract fan, bathroom lighting, bathroom zones, RCD-protected circuit references and mounting-height table.",
+      "do_not_use_for": "Electrical design sign-off or proof of local code compliance.",
+      "status": "selected_reference_candidate",
+      "caution": "Generic source drawing; verify against applicable standards and approved design basis."
+    },
+    {
+      "id": "innerscene-electrical-single-line",
+      "source": "https://www.innerscene.com/tools/library/drawings/electrical-single-line-diagram-diagrama-unifilar-8481e884",
+      "license": "CC0",
+      "size": "One A3 electrical single-line diagram DXF, 79 KB.",
+      "use_scope": "Electrical diagram challenge covering utility supply, fuse, meter, main switch, SPD, RCD groups, feeder, sub-panel and outgoing circuits.",
+      "do_not_use_for": "Electrical calculations, protection coordination certification or construction release.",
+      "status": "selected_reference_candidate",
+      "caution": "Treat as a symbol/diagram comprehension sample, not a ready-to-build design."
+    },
+    {
+      "id": "innerscene-2bhk-ifc-reference",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/two-bedroom-apartment-80-m2-ifc-c65f7013",
+      "license": "CC0",
+      "size": "One 80 m² two-bedroom apartment IFC model, approximately 29 KB.",
+      "use_scope": "Optional IFC import/reference fixture to inspect whether building, walls, spaces/openings and levels map correctly into Revit/BIMCraft/FreeCAD workflows. Hash and inspect IFC entities before use.",
+      "do_not_use_for": "Native Revit/BIMCraft command sequences, target-host operation traces or structural compliance.",
+      "status": "desktop_import_fixture_candidate",
+      "caution": "Small nominal 10 × 8 m example. Imported IFC elements are not proof that the target host generated the same objects natively."
     }
   ],
   "hold_or_skip": [
@@ -254,7 +294,9 @@
     "Treat CAD-CUA records as native action traces only when the specific row has a nonzero, inspectable action-event stream and the target software is one of the four supported hosts; the inspected AutoCAD and FreeCAD rows do not pass that requirement.",
     "HouseBench PlanExam is an external held-out exam, not a training source. Never copy its 300 prompts or derived layouts into the training corpus.",
     "Only a tiny number of intake/specification examples may be taken from BOOMI; the native host traces remain the main supervision signal.",
-    "All mechanical STEP/drawing pairs must be rebuilt using native AutoCAD or FreeCAD actions before being considered operator training examples."
+    "All mechanical STEP/drawing pairs must be rebuilt using native AutoCAD or FreeCAD actions before being considered operator training examples.",
+    "Where one CC0 drawing is paired with DXF/PDF/IFC exports, keep the source drawing and every representation under one source_group_sha256/split group; a converted output is not a second independent example.",
+    "For architectural plans, the 200-plan count is based on distinct source plan IDs/hashes, not multiple exports or crops of the same plan."
   ],
   "target_gap": {
     "proposed_architectural_reference_target_in_existing_profile": 200,
