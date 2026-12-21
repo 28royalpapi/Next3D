@@ -33,6 +33,11 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "workspace_inspection",
+        "tool_discovery",
+        "design_intake"
       ]
     },
     {
@@ -54,6 +59,12 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "native_line_operation",
+        "native_arc_operation",
+        "interactive_region_selection",
+        "drawing_symbol_terminology_to_native"
       ]
     },
     {
@@ -77,6 +88,18 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "floor_plan_create",
+        "floor_plan_modify",
+        "floor_area_budget_optimization",
+        "footprint_shape_generalization",
+        "elevation_generation",
+        "section_generation",
+        "distinct_ground_first_floor",
+        "stairs_doors_windows",
+        "four_bedroom_apartment_design",
+        "paired_three_bedroom_dogleg_identical_upper"
       ]
     },
     {
@@ -99,6 +122,14 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "architecture_linked_mep_generation",
+        "hvac_plan_to_native_dwg",
+        "electrical_plan_to_native_dwg",
+        "plumbing_plan_to_native_dwg",
+        "mep_coordination",
+        "hvac_coordination"
       ]
     },
     {
@@ -121,6 +152,10 @@
         "freecad",
         "revit",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "mechanical_detail_to_native_cad",
+        "mechanical_assembly_to_native_cad"
       ]
     },
     {
@@ -142,6 +177,10 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "drawing_to_native_reconstruction",
+        "error_recovery"
       ]
     },
     {
@@ -164,6 +203,9 @@
         "revit",
         "freecad",
         "bimcraft"
+      ],
+      "scenario_families": [
+        "native_save_close_reopen"
       ]
     }
   ],
@@ -180,7 +222,11 @@
     "minimum_distinct_architectural_reference_plans": 200,
     "all_nine_footprint_shapes_required_per_host": true,
     "held_out_validation_and_test_records_excluded_from_gradient_updates": true,
-    "spaced_replay": "Use the deterministic progressive-order sampler only after verifying that the 7,600 native traces carry correct stage labels; never create replay examples from held-out items."
+    "spaced_replay": "Use the deterministic progressive-order sampler only after verifying that the 7,600 native traces carry correct stage labels; never create replay examples from held-out items.",
+    "scenario_family_to_stage_is_required": true,
+    "every_host_must_have_records_in_every_stage": true,
+    "all_profile_training_families_must_be_mapped": true,
+    "stage_order_controls_record_exposure_order_not_exact_optimizer_step_boundaries": true
   },
   "mandatory_data_contracts": [
     "native_trace_record_requirements.v1.json",
@@ -188,5 +234,44 @@
     "native_tool_map.v1.json",
     "curated_source_register.v1.json"
   ],
-  "important_note": "This schedule is a curriculum specification. The trainer must validate the stage tags/host distribution and report actual consumed record counts by step window; the file alone does not make training data or host tools ready."
+  "important_note": "This schedule is a curriculum specification. The trainer must validate the stage tags/host distribution and report actual consumed record counts by step window; the file alone does not make training data or host tools ready.",
+  "scenario_family_to_stage": {
+    "workspace_inspection": "workspace_and_native_tool_fluency",
+    "tool_discovery": "workspace_and_native_tool_fluency",
+    "design_intake": "workspace_and_native_tool_fluency",
+    "native_line_operation": "2d_drafting_sketching_and_selection",
+    "native_arc_operation": "2d_drafting_sketching_and_selection",
+    "interactive_region_selection": "2d_drafting_sketching_and_selection",
+    "drawing_symbol_terminology_to_native": "2d_drafting_sketching_and_selection",
+    "floor_plan_create": "architectural_reasoning_and_native_building",
+    "floor_plan_modify": "architectural_reasoning_and_native_building",
+    "floor_area_budget_optimization": "architectural_reasoning_and_native_building",
+    "footprint_shape_generalization": "architectural_reasoning_and_native_building",
+    "elevation_generation": "architectural_reasoning_and_native_building",
+    "section_generation": "architectural_reasoning_and_native_building",
+    "distinct_ground_first_floor": "architectural_reasoning_and_native_building",
+    "stairs_doors_windows": "architectural_reasoning_and_native_building",
+    "four_bedroom_apartment_design": "architectural_reasoning_and_native_building",
+    "paired_three_bedroom_dogleg_identical_upper": "architectural_reasoning_and_native_building",
+    "architecture_linked_mep_generation": "coordinated_mep",
+    "hvac_plan_to_native_dwg": "coordinated_mep",
+    "electrical_plan_to_native_dwg": "coordinated_mep",
+    "plumbing_plan_to_native_dwg": "coordinated_mep",
+    "mep_coordination": "coordinated_mep",
+    "hvac_coordination": "coordinated_mep",
+    "mechanical_detail_to_native_cad": "mechanical_geometry_and_assemblies",
+    "mechanical_assembly_to_native_cad": "mechanical_geometry_and_assemblies",
+    "drawing_to_native_reconstruction": "image_to_native_reconstruction_and_recovery",
+    "error_recovery": "image_to_native_reconstruction_and_recovery",
+    "native_save_close_reopen": "integrated_operator_and_persistence"
+  },
+  "curriculum_stage_order": [
+    "workspace_and_native_tool_fluency",
+    "2d_drafting_sketching_and_selection",
+    "architectural_reasoning_and_native_building",
+    "coordinated_mep",
+    "mechanical_geometry_and_assemblies",
+    "image_to_native_reconstruction_and_recovery",
+    "integrated_operator_and_persistence"
+  ]
 }
