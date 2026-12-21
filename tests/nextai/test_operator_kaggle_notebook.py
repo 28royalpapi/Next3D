@@ -93,11 +93,12 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("OPERATOR_DIALOGUE_DATASET_FAILED", self.all_code)
         self.assertIn('"train": 68, "validation": 28, "test": 28', self.all_code)
         self.assertIn('"native_execution_records_added"] == 0', self.all_code)
-        self.assertIn("operator_dialogue_examples.v1.json", "".join(
-            cell.get("source", [])
+        markdown = "\n".join(
+            "".join(cell.get("source", []))
             for cell in self.cells
             if cell.get("cell_type") == "markdown"
-        ))
+        )
+        self.assertIn("operator_dialogue_examples.v1.json", markdown)
 
 
 if __name__ == "__main__":
