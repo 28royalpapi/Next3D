@@ -110,5 +110,11 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("architectural_reference_pack_manifest_sha256", self.all_code)
 
 
+    def test_notebook_checks_native_trace_attachment_before_reference_download(self):
+        native_root_check = self.all_code.index('configured = os.environ.get("NEXTAI_NATIVE_TRACE_INPUT_DIR"')
+        reference_download = self.all_code.index("reference_build = subprocess.run(")
+        self.assertLess(native_root_check, reference_download)
+
+
 if __name__ == "__main__":
     unittest.main()
