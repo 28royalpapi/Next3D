@@ -2,8 +2,8 @@
 """Add first-party dialogue-only examples to a validated native operator SFT corpus.
 
 The dialogue examples teach communication, terminology and clarification behaviour.
-They are deliberately separate from native execution receipts and never increase the
-7,600-record native-operation count in dataset_manifest.json.
+They are deliberately separate from execution evidence and never increase the
+7,600 reference-derived native-operation learning record count in dataset_manifest.json.
 """
 from __future__ import annotations
 
@@ -167,17 +167,21 @@ def append_dialogue_examples(
     dialogue_manifest_path = data_dir / "dialogue_augmentation_manifest.json"
     native_manifest = _read_json(manifest_path)
     if native_manifest.get("schema_version") != "nextai.operator-phase2-dataset.v1":
-        raise DialogueDatasetError("Input must be a prepared Phase 2 native-operator dataset.")
+        raise DialogueDatasetError("Input must be a prepared Phase 2 operator dataset.")
     if native_manifest.get("status") != "PASS":
-        raise DialogueDatasetError("Native Phase 2 dataset manifest is not PASS.")
+        raise DialogueDatasetError("Phase 2 operator dataset manifest is not PASS.")
     if native_manifest.get("training_record_count") != 7600:
-        raise DialogueDatasetError("Expected exactly 7,600 native-operation training traces.")
+        raise DialogueDatasetError("Expected exactly 7,600 reference-derived native operation learning records.")
     if native_manifest.get("training_allocation_actual") != EXPECTED_NATIVE_ALLOCATION:
-        raise DialogueDatasetError("Native training host allocation does not match 35/35/15/15.")
-    if native_manifest.get("native_host_acceptance_status") != "PASS":
-        raise DialogueDatasetError("Actual four-host desktop acceptance must pass before dialogue augmentation.")
-    if native_manifest.get("native_host_acceptance_actual_desktop") is not True:
-        raise DialogueDatasetError("Simulation or CI-only host acceptance cannot authorize training.")
+        raise DialogueDatasetError("Operation reference host allocation does not match 35/35/15/15.")
+    if native_manifest.get("training_evidence_class") != "reference_derived_native_operation_procedure":
+        raise DialogueDatasetError("Dialogue augmentation requires the approved reference-derived operator corpus.")
+    if native_manifest.get("native_trace_training_records") != 0:
+        raise DialogueDatasetError("Reference-derived dialogue augmentation must not relabel documentation examples as native executions.")
+    if native_manifest.get("native_host_acceptance_status") != "DEFERRED_POST_TRAINING":
+        raise DialogueDatasetError("Desktop acceptance must remain an explicit post-training release gate.")
+    if native_manifest.get("native_host_acceptance_actual_desktop") is not False:
+        raise DialogueDatasetError("Do not fabricate actual desktop acceptance for the reference-derived training corpus.")
 
     corpus = _read_json(corpus_path)
     curriculum = _read_json(CURRICULUM_PATH)
@@ -273,6 +277,8 @@ def append_dialogue_examples(
         "status": "PASS",
         "dialogue_corpus_sha256": corpus_hash,
         "native_operation_training_records": 7600,
+        "native_trace_training_records": 0,
+        "training_evidence_class": "reference_derived_native_operation_procedure",
         "native_host_allocation": EXPECTED_NATIVE_ALLOCATION,
         "native_execution_records_added": 0,
         "dialogue_source_scenarios": len(examples),
