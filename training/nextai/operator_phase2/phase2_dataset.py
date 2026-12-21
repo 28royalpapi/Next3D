@@ -1063,6 +1063,7 @@ def _check_coverage(
     reports: dict[str, list[dict[str, Any]]],
     *,
     confirm_cross_host_mep_allocation: bool = False,
+    supplemental_architectural_plan_hashes: set[str] | None = None,
 ) -> dict[str, Any]:
     train = reports["train"]
     val = reports["validation"]
@@ -1087,6 +1088,8 @@ def _check_coverage(
     unique_architectural_plans = {
         digest for item in train for digest in item.get("architectural_plan_hashes", [])
     }
+    if supplemental_architectural_plan_hashes:
+        unique_architectural_plans.update(supplemental_architectural_plan_hashes)
     _require(
         len(unique_architectural_plans) >= MIN_DISTINCT_ARCHITECTURAL_PLANS,
         f"training set needs at least {MIN_DISTINCT_ARCHITECTURAL_PLANS} distinct, hash-verified, licensed architectural floor-plan sheets; found {len(unique_architectural_plans)}",
@@ -1571,14 +1574,122 @@ def materialize_training_images(
     return rewritten
 
 
+def _validate_architectural_reference_pack(pack_dir: Path | None) -> dict[str, Any]:
+    """Verify a separate openly licensed 200-plan reference pack and its image hashes."""
+    if pack_dir is None:
+        return {"status": "NOT_PROVIDED", "plan_hashes": set(), "manifest_sha256": None}
+    root = pack_dir.expanduser().resolve()
+    manifest_path = root / "manifest.json"
+    _require(manifest_path.is_file(), "Architectural reference pack manifest.json is missing.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetError(f"Architectural reference pack manifest is invalid: {exc}") from exc
+    _require(manifest.get("schema_version") == "nextai.architectural-reference-pack.v1",
+             "Unsupported architectural reference pack schema.")
+    _require(manifest.get("status") == "PASS", "Architectural reference pack status must be PASS.")
+    _require(manifest.get("dataset_id") == "philippds/modified-swiss-dwellings-enriched",
+             "Architectural reference pack must use the reviewed Modified Swiss Dwellings source.")
+    _require(manifest.get("dataset_revision") == "fcf10091b7f8133a984cd5eb7778d48579f87673",
+             "Architectural reference pack must use the pinned reviewed dataset revision.")
+    _require(manifest.get("license") == "CC-BY-4.0",
+             "Architectural reference pack licence must be CC-BY-4.0.")
+    _require(manifest.get("native_execution_evidence") is False and
+             manifest.get("counts_toward_native_trace_quota") is False,
+             "Architectural reference material cannot be counted as native operation evidence.")
+    declared_manifest_hash = str(manifest.get("manifest_sha256") or "")
+    manifest_without_hash = dict(manifest)
+    manifest_without_hash.pop("manifest_sha256", None)
+    actual_manifest_hash = hashlib.sha256(
+        json.dumps(manifest_without_hash, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    _require(declared_manifest_hash == actual_manifest_hash,
+             "Architectural reference manifest SHA-256 mismatch.")
+    records = manifest.get("records")
+    _require(isinstance(records, list), "Architectural reference pack records must be a list.")
+    training = [item for item in records if item.get("split") == "train"]
+    _require(len(training) >= MIN_DISTINCT_ARCHITECTURAL_PLANS,
+             f"Architectural reference pack needs at least {MIN_DISTINCT_ARCHITECTURAL_PLANS} training plans; found {len(training)}.")
+    hashes: set[str] = set()
+    all_hashes: set[str] = set()
+    split_plan_hashes: dict[str, set[str]] = {
+        "train": set(), "validation": set(), "test": set()
+    }
+    training_building_groups: set[tuple[int, int]] = set()
+    building_splits: dict[tuple[int, int], str] = {};
+    plan_ids: set[tuple[int, int, int]] = set()
+    for item in records:
+        split_name = str(item.get("split") or "")
+        _require(split_name in split_plan_hashes, "Architectural reference record has an unsupported split.")
+        _require(item.get("license") == "CC-BY-4.0" and
+                 item.get("terms_reviewed") is True and
+                 item.get("permission_status") == "granted",
+                 "Architectural reference record has missing licence, terms or permission evidence.")
+        _require(str(item.get("source_uri") or "").startswith("https://"),
+                 "Architectural reference record needs a public source URI.")
+        attribution = item.get("attribution")
+        _require(isinstance(attribution, list) and len(attribution) >= 2,
+                 "Architectural reference record must retain MSD and Swiss Dwellings attribution.")
+        group = (int(item["site_id"]), int(item["building_id"]))
+        previous_split = building_splits.get(group)
+        _require(previous_split is None or previous_split == item.get("split"),
+                 "Architectural reference building lineage leaks between splits.")
+        building_splits[group] = str(item.get("split"))
+        plan_key = (int(item["site_id"]), int(item["building_id"]), int(item["plan_id"]))
+        _require(plan_key not in plan_ids, "Duplicate source plan IDs are not allowed in the reference pack.")
+        plan_ids.add(plan_key)
+        digest = str(item.get("image_sha256") or "")
+        _require(len(digest) == 64 and all(ch in "0123456789abcdef" for ch in digest),
+                 "Architectural reference image has an invalid SHA-256.")
+        relative = Path(str(item.get("image_path") or ""))
+        _require(not relative.is_absolute() and ".." not in relative.parts,
+                 "Architectural reference image path must be relative.")
+        image_path = (root / relative).resolve()
+        try:
+            image_path.relative_to(root)
+        except ValueError as exc:
+            raise DatasetError("Architectural reference image path escapes its pack.") from exc
+        _require(image_path.is_file(), f"Architectural reference image is missing: {relative}")
+        _require(sha256_file(image_path) == digest,
+                 f"Architectural reference image hash mismatch: {relative}")
+        _require(digest not in all_hashes,
+                 "Duplicate architectural reference image bytes cannot appear in any split.")
+        all_hashes.add(digest)
+        split_plan_hashes[split_name].add(digest)
+        if split_name == "train":
+            _require(digest not in hashes, "Duplicate training architectural reference image hashes are not allowed.")
+            hashes.add(digest)
+            training_building_groups.add(group)
+    _require(len(hashes) >= MIN_DISTINCT_ARCHITECTURAL_PLANS,
+             f"Only {len(hashes)} unique training plan hashes were verified.")
+    manifest_hash = hashlib.sha256(
+        json.dumps(manifest, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return {
+        "status": "PASS",
+        "dataset_id": manifest["dataset_id"],
+        "dataset_revision": manifest["dataset_revision"],
+        "license": manifest["license"],
+        "training_plan_count": len(training),
+        "distinct_training_plan_hash_count": len(hashes),
+        "training_building_group_count": len(training_building_groups),
+        "manifest_sha256": declared_manifest_hash,
+        "native_execution_evidence": False,
+        "plan_hashes": hashes,
+        "split_plan_hashes": split_plan_hashes,
+    }
+
+
 def prepare_dataset(
     input_dir: Path,
     output_dir: Path,
     *,
     validate_only: bool = False,
     confirm_cross_host_mep_allocation: bool = False,
+    architectural_reference_pack: Path | None = None,
 ) -> dict[str, Any]:
     input_dir = input_dir.resolve()
+    reference_pack_summary = _validate_architectural_reference_pack(architectural_reference_pack)
     desktop_acceptance = _validate_native_host_acceptance(input_dir)
     reports: dict[str, list[dict[str, Any]]] = {}
     rows_by_split: dict[str, list[dict[str, Any]]] = {}
@@ -1603,8 +1714,28 @@ def prepare_dataset(
 
     _validate_split_lineage(reports)
     _validate_visual_split_leakage(reports)
+    reference_split_hashes = reference_pack_summary.get("split_plan_hashes", {})
+    native_plan_hashes_by_split = {
+        split: {
+            digest for item in reports[split]
+            for digest in item.get("architectural_plan_hashes", [])
+        }
+        for split in SPLITS
+    }
+    for source_split in SPLITS:
+        for target_split in SPLITS:
+            if source_split == target_split:
+                continue
+            overlap = reference_split_hashes.get(source_split, set()) & native_plan_hashes_by_split[target_split]
+            _require(
+                not overlap,
+                f"Architectural reference plan image lineage leaks from reference {source_split} into native {target_split}: "
+                + json.dumps(sorted(overlap)[:5]),
+            )
     coverage = _check_coverage(
-        reports, confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
+        reports,
+        confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation,
+        supplemental_architectural_plan_hashes=reference_pack_summary["plan_hashes"],
     )
     targets = allocation_targets(
         confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
@@ -1631,7 +1762,11 @@ def prepare_dataset(
         }),
         "distinct_architectural_reference_plan_count": len({
             digest for item in reports["train"] for digest in item.get("architectural_plan_hashes", [])
-        }),
+        } | set(reference_pack_summary["plan_hashes"])),
+        "architectural_reference_pack": {
+            key: value for key, value in reference_pack_summary.items()
+            if key not in {"plan_hashes", "split_plan_hashes"}
+        },
         "required_distinct_architectural_reference_plan_count": MIN_DISTINCT_ARCHITECTURAL_PLANS,
         "footprint_shape_coverage": sorted({
             item.get("footprint_shape") for item in reports["train"]
@@ -1694,11 +1829,18 @@ def main() -> int:
         action="store_true",
         help="Explicitly approve adding the proposed 400 cross-host MEP records to the 7,600 host-specific records.",
     )
+    parser.add_argument(
+        "--architectural-reference-pack",
+        type=Path,
+        default=None,
+        help="Optional, independently verified, openly licensed architectural reference pack (must contain 200 unique training plans).",
+    )
     args = parser.parse_args()
     result = prepare_dataset(
         args.input_dir, args.output_dir,
         validate_only=args.validate_only,
         confirm_cross_host_mep_allocation=args.confirm_cross_host_mep_allocation,
+        architectural_reference_pack=args.architectural_reference_pack,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0

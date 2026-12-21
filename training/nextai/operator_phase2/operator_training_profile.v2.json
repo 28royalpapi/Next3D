@@ -172,7 +172,8 @@
       "independent_native_geometry_and_persistence_validation",
       "old_disqualified_8000_step_kaggle_run_confirmed_stopped",
       "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
-      "validated_operator_dialogue_corpus_appended_to_sft_splits_without_counting_it_as_native_execution_evidence"
+      "validated_operator_dialogue_corpus_appended_to_sft_splits_without_counting_it_as_native_execution_evidence",
+      "pinned_200_plan_architectural_reference_pack_downloaded_hash_verified_and_appended_to_sft_splits"
     ],
     "required_after_training": [
       "exact_10000_phase2_optimizer_steps_verified",
@@ -189,7 +190,10 @@
       "kaggle_gpu_submission_authorized": false,
       "native_host_acceptance_report_present": false,
       "operator_dialogue_corpus_defined_in_source": true,
-      "operator_dialogue_sft_ingested": false
+      "operator_dialogue_sft_ingested": false,
+      "architectural_reference_pack_builder_defined": true,
+      "architectural_reference_pack_ingested": false,
+      "architectural_reference_sft_ingested": false
     }
   },
   "operator_curriculum_enforcement": {
@@ -221,5 +225,32 @@
       "drawing interpretation, error recovery and save/reopen conversation"
     ],
     "evidence_policy": "Dialogue-only examples are auxiliary language/intent supervision. They are not native execution traces, desktop tests, tool receipts or proof of any CAD/BIM operation."
+  },
+  "auxiliary_architectural_reference_corpus": {
+    "dataset_id": "philippds/modified-swiss-dwellings-enriched",
+    "pinned_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+    "license": "CC-BY-4.0",
+    "attribution": [
+      "van Engelenburg et al., MSD: A Benchmark Dataset for Floor Plan Generation of Building Complexes, ECCV 2024, https://arxiv.org/abs/2407.10121",
+      "Standfest et al., Swiss Dwellings v3.0.0, Zenodo (2023), https://doi.org/10.5281/zenodo.7788422"
+    ],
+    "selected_counts": {
+      "train": 200,
+      "validation": 40,
+      "test": 50
+    },
+    "content": [
+      "512x512 structural floor-plan masks",
+      "room type and subtype labels",
+      "room polygon geometry",
+      "door, passage and entrance access graph",
+      "storey elevation and element height metadata"
+    ],
+    "scope_limitation": "Primarily medium-to-large multi-apartment building complexes. These are plan-reading/geometry references, not construction-ready detached-house drawings.",
+    "coordinate_policy": "Source polygon coordinate units are not established by the dataset card; never infer millimetres or square metres.",
+    "native_execution_evidence": false,
+    "counts_toward_7600_native_trace_quota": false,
+    "builder": "build_architectural_reference_corpus.py",
+    "augmentation": "architectural_reference_interpretation_only"
   }
 }

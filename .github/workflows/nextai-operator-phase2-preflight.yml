@@ -13,6 +13,8 @@ on:
       - "tests/nextai/test_operator_training_contract.py"
       - "tests/nextai/test_operator_kaggle_notebook.py"
       - "tests/nextai/test_operator_dialogue_dataset.py"
+      - "tests/nextai/test_architectural_reference_corpus.py"
+      - "tests/nextai/test_architectural_reference_pack_gate.py"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
@@ -53,11 +55,14 @@ jobs:
         run: |
           python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
           python -m py_compile training/nextai/operator_phase2/build_operator_dialogue_dataset.py
+          python -m py_compile training/nextai/operator_phase2/build_architectural_reference_corpus.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
           python -m py_compile tests/nextai/test_operator_kaggle_notebook.py
           python -m py_compile tests/nextai/test_operator_dialogue_dataset.py
+          python -m py_compile tests/nextai/test_architectural_reference_corpus.py
+          python -m py_compile tests/nextai/test_architectural_reference_pack_gate.py
           python -m py_compile tests/nextai/test_operator_practical_exam.py
           python -m py_compile tests/nextai/test_native_host_acceptance_gate.py
           python -m py_compile tests/nextai/test_residential_topology.py adapters/universal-host/residential_topology.py
@@ -75,6 +80,10 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
       - name: Validate auxiliary operator dialogue examples and augmentation safety
         run: python -m unittest discover -s tests/nextai -p 'test_operator_dialogue_dataset.py' -v
+      - name: Validate 200-plan architectural reference pack and SFT augmentation
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_architectural_reference_corpus.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_reference_pack_gate.py' -v
       - name: Check actual residential room access, exterior doors and bedroom windows
         run: python -m unittest discover -s tests/nextai -p 'test_residential_topology.py' -v
       - name: Compile corrected native tool registry and regression-test native SFT converter
@@ -94,6 +103,7 @@ jobs:
         run: |
           python training/nextai/operator_phase2/phase2_dataset.py --help > phase2-dataset-help.txt
           grep -q -- "--confirm-cross-host-mep-allocation" phase2-dataset-help.txt
+          grep -q -- "--architectural-reference-pack" phase2-dataset-help.txt
           python training/nextai/operator_phase2/phase2_dataset.py --help
       - name: Verify trainer exposes a separate adapter warm-start path
         run: |

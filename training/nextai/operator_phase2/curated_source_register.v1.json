@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "reviewed_on": "2026-12-21",
   "purpose": "A small, license-conscious source shortlist. These are reference assets only until downloaded, hashed, provenance-checked and reconstructed inside the target native application. None of these records is itself a target-host operation trace. The latest review added a separate external residential design benchmark and additional mechanical drawing sources; source references still do not count as native target-host traces.",
-  "ingestion_status": "No source assets in this register have been downloaded, hashed or added to the NextAI training corpus by this review.",
+  "ingestion_status": "The licensed Modified Swiss Dwellings source is pinned and an automated pack builder is present in the active branch; source plan images are not counted as ingested until the builder has run and its manifest/image hashes are verified. No native operation trace or actual desktop acceptance is implied.",
   "selected_candidates": [
     {
       "id": "modified-swiss-dwellings-enriched",
@@ -12,8 +12,16 @@
       "use_scope": "Select 200 distinct TRAIN plan IDs (a small ~4.4% subset of the 4,572 train plan rows) for floor-plan topology, room geometry, adjacency, circulation/access graphs and multi-apartment floorplates. Preserve plan_id, dataset revision, attribution and per-image SHA-256. Keep every geometry/image variant from one plan in one split.",
       "do_not_use_for": "Direct AutoCAD/Revit/FreeCAD/BIMCraft action sequences; local Nigeria-specific building-code assumptions.",
       "split_policy": "Only source train partition may enter training. Keep source test partition out of fine-tuning; use for independent comparison only if licensing and evaluation policy permit.",
-      "status": "selected_small_subset_candidate",
-      "caution": "This dataset is multi-unit residential building geometry and access-graph data, not a complete construction-ready detached-house drawing set. Use it for spatial principles and geometric references, then reconstruct in each target host."
+      "status": "automated_pack_builder_added_not_yet_ingested",
+      "caution": "This dataset is multi-unit residential building geometry and access-graph data, not a complete construction-ready detached-house drawing set. Use it for spatial principles and geometric references, then reconstruct in each target host. The pack builder exports and validates unique image bytes and source plan IDs, but the 200-plan count remains zero in project readiness until an actual pack manifest has been produced and ingested. Source geometry coordinate units are not stated as mm or m².",
+      "pinned_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+      "prepared_pack_target": {
+        "train": 200,
+        "validation": 40,
+        "held_out_test": 50
+      },
+      "representation": "512x512 structural floor-plan masks, room classes/subtypes, room polygon geometry, access graph and floor/element elevation metadata",
+      "automated_builder": "build_architectural_reference_corpus.py"
     },
     {
       "id": "floorplan-sketch-to-dxf-samples",
@@ -302,6 +310,13 @@
     "proposed_architectural_reference_target_in_existing_profile": 200,
     "verified_licensed_architectural_plan_sheets_ingested": 0,
     "verified_native_operation_traces_ingested": 0,
-    "note": "The shortlist contains candidates, not ingested data. The 200-sheet target and the 7,600 native-trace target are not yet met or proven."
+    "note": "The shortlist contains candidates, not ingested data. The 200-sheet target and the 7,600 native-trace target are not yet met or proven.",
+    "architectural_reference_pack_builder_code_committed": true,
+    "architectural_reference_pack_target": {
+      "train": 200,
+      "validation": 40,
+      "held_out_test": 50
+    },
+    "architectural_reference_pack_manifest_verified": false
   }
 }

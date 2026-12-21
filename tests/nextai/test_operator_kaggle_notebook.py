@@ -101,5 +101,14 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("operator_dialogue_examples.v1.json", markdown)
 
 
+    def test_notebook_builds_and_appends_licensed_architectural_reference_examples(self):
+        self.assertIn("build_architectural_reference_corpus.py", self.all_code)
+        self.assertIn('"--train-count", "200"', self.all_code)
+        self.assertIn('"--architectural-reference-pack"', self.all_code)
+        self.assertIn('"train": 200, "validation": 40, "test": 50', self.all_code)
+        self.assertIn('"native_operation_training_records_added"] == 0', self.all_code)
+        self.assertIn("architectural_reference_pack_manifest_sha256", self.all_code)
+
+
 if __name__ == "__main__":
     unittest.main()

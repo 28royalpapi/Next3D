@@ -104,17 +104,34 @@ The seven-stage curriculum is defined in `operator_phase2/operator_step_curricul
 The training record sampler uses the seven-stage order and deterministic spaced rehearsal. The step windows above are curriculum targets, not a promise that the Trainer will stop at an exact stage boundary: records are ordered by stage and the trainer's measured exposure report is retained. The 35/35/15/15 host sampling target remains unchanged.
 
 
+
+## Pinned architectural reference plan pack
+
+The Kaggle notebook now has a separate plan-reading corpus preparation step based on **Modified Swiss Dwellings (MSD), enriched**:
+
+- Dataset: `philippds/modified-swiss-dwellings-enriched`.
+- Pinned data revision: `fcf10091b7f8133a984cd5eb7778d48579f87673`.
+- Declared licence: CC BY 4.0. Required attribution is to both the MSD ECCV 2024 paper (van Engelenburg et al., https://arxiv.org/abs/2407.10121) and Swiss Dwellings v3.0.0 (Standfest et al., Zenodo DOI 10.5281/zenodo.7788422).
+- Prepared pack target: 200 train, 40 validation and 50 held-out reference plans. The builder exports unique image bytes, source plan IDs, room class/subtype counts, access graph summaries, geometry metadata, file hashes and a pack-manifest hash. Source building groups must not cross splits.
+- The source provides structural plan masks, room polygons and door/passage/entrance graphs. It is principally medium-to-large multi-apartment building-complex data, not 200 detached residential construction drawings.
+- The source coordinate system is not established as millimetres or square metres. The model is instructed not to invent units, plot dimensions or area values.
+- The notebook appends 200 plan-reading/interpretation examples to training, 40 to validation and 50 to the held-out plan-reading split. They are explicitly `architectural_reference_interpretation_only`, with `native_execution_evidence=false` and `native_trace_record=false`. They contribute zero to the 7,600 native-operation trace quota.
+- Phase 2 dataset validation accepts the optional pack only after checking the pinned dataset ID/revision, licence, attribution, manifest integrity, image hashes and cross-split building lineage. It combines the pack's distinct image hashes with any architectural floor-plan sheets captured in the native trace corpus to meet the 200-plan reference requirement.
+
+This pack builder is executable in the Kaggle notebook, but **the selected images are not considered ingested until the Kaggle preparation cell has actually completed and its manifest is produced**. The readiness profile remains false until that evidence exists.
+
+
 ## Auxiliary operator conversation and object semantics
 
 The notebook now appends a separate first-party conversational corpus after the verified native trace SFT has been built:
 
-- Source: \`operator_phase2/operator_dialogue_examples.v1.json\`.
-- Builder: \`operator_phase2/build_operator_dialogue_dataset.py\`.
+- Source: `operator_phase2/operator_dialogue_examples.v1.json`.
+- Builder: `operator_phase2/build_operator_dialogue_dataset.py`.
 - 31 authored source scenarios are expanded across AutoCAD, Revit, FreeCAD and BIMCraft: 124 host-specific dialogue records in total.
 - The split is 68 training, 28 validation and 28 held-out dialogue examples.
 - The conversations teach staged design intake (including a watchtower example), line/arc clarification, windows and their wall openings, doors/double doors and swing, room semantics and area budgeting, footprint reasoning, dog-leg stairs, columns versus stanchions, car/mechanical assemblies, MEP terminology, drawing ambiguity, recovery and save/reopen communication.
 - The builder checks that every host has at least two dialogue examples in each of the seven operator curriculum stages. The notebook runs this builder before the trainer.
-- These 124 records are explicitly marked \`operator_dialogue_only\`, with \`native_execution_evidence=false\`. They do **not** increase the 7,600 verified native-operation trace count, and they do not replace the 105-case desktop practical exam or the live four-host acceptance report.
+- These 124 records are explicitly marked `operator_dialogue_only`, with `native_execution_evidence=false`. They do **not** increase the 7,600 verified native-operation trace count, and they do not replace the 105-case desktop practical exam or the live four-host acceptance report.
 
 The dialogue material is a first-party authored supplement, not a claim that each example has been executed in AutoCAD, Revit, FreeCAD or BIMCraft. The notebook remains fail-closed until the separate actual 7,600-record native corpus and real desktop acceptance evidence are supplied.
 
