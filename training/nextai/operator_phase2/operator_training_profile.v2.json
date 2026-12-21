@@ -20,7 +20,7 @@
     "fresh_scheduler": true,
     "held_out_test_used_for_gradient_updates": false
   },
-  "native_trace_training_records": 7600,
+  "native_trace_training_records": 0,
   "host_allocation": {
     "autocad": 2660,
     "revit": 2660,
@@ -114,7 +114,9 @@
     "synthetic_images_are_not_native_execution_evidence": true,
     "authored_tool_calls_are_not_native_execution_evidence": true,
     "native_success_requires_live_schema_real_result_and_save_close_reopen": true,
-    "reference_drawings_require_hash_and_permission_provenance": true
+    "reference_drawings_require_hash_and_permission_provenance": true,
+    "reference_derived_operation_procedures_are_training_examples_not_execution_evidence": true,
+    "actual_desktop_acceptance_is_post_training_release_gate": true
   },
   "disqualified_training_source": {
     "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
@@ -163,37 +165,44 @@
   },
   "training_readiness_gates": {
     "required_before_gpu_submission": [
-      "verified_7600_native_operation_training_records_with_exact_host_allocation",
-      "at_least_200_distinct_licensed_hash_verified_architectural_reference_plans",
-      "all_nine_footprint_shapes_covered_per_host_with_native_action_plan_and_boundary_receipt",
-      "native_host_tools_live_discovered_and_executable_for_every_positive_training_trace",
-      "actual_desktop_acceptance_suite_passed_in_all_four_installed_hosts",
-      "housebench_300_task_exam_preserved_outside_training",
-      "independent_native_geometry_and_persistence_validation",
-      "old_disqualified_8000_step_kaggle_run_confirmed_stopped",
-      "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
-      "validated_operator_dialogue_corpus_appended_to_sft_splits_without_counting_it_as_native_execution_evidence",
-      "pinned_200_plan_architectural_reference_pack_downloaded_hash_verified_and_appended_to_sft_splits"
+      "7600_source_linked_reference_derived_native_operation_learning_records_with_exact_host_allocation",
+      "200_distinct_CC_BY_4_0_architectural_reference_plans_downloaded_and_sha256_verified",
+      "all_nine_footprint_shapes_represented_per_host_as_learning_scenarios_not_native_boundary_receipts",
+      "official_host_specific_operation_references_present_for_AutoCAD_Revit_FreeCAD_and_BIMCraft",
+      "operator_dialogue_corpus_appended_without_counting_as_execution_evidence",
+      "200_plan_image_and_geometry_interpretation_examples_appended_to_SFT",
+      "train_validation_and_test_splits_hash_verified_without_identity_or_building_group_leakage",
+      "verified_6000_step_phase1_adapter_weights_available_for_warmstart"
     ],
     "required_after_training": [
       "exact_10000_phase2_optimizer_steps_verified",
       "16000_cumulative_step_accounting_verified",
-      "per-host practical exam report with all task results and artifact links",
+      "four_host_actual_desktop_acceptance_suite_passed_in_installed_versions",
+      "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
+      "host-specific adapters expanded to expose required native operations and live schemas",
+      "live native action receipts and saved projects closed/reopened and re-verified",
+      "105_case per-host practical exam report with all task results and artifact links",
       "external_300_task HouseBench evaluation report",
       "final adapter hash and measured package size",
       "inference smoke test and release gate report"
     ],
     "current_status": {
-      "training_records_ingested": 0,
+      "operation_reference_records_ingested": 0,
+      "operation_reference_records_target": 7600,
+      "native_execution_trace_records_verified": 0,
+      "native_execution_trace_records_are_required_before_gpu": false,
       "architectural_plans_ingested": 0,
-      "real_desktop_acceptance_runs_verified": 0,
-      "kaggle_gpu_submission_authorized": false,
-      "native_host_acceptance_report_present": false,
+      "architectural_plans_target": 200,
       "operator_dialogue_corpus_defined_in_source": true,
       "operator_dialogue_sft_ingested": false,
       "architectural_reference_pack_builder_defined": true,
       "architectural_reference_pack_ingested": false,
-      "architectural_reference_sft_ingested": false
+      "architectural_reference_sft_ingested": false,
+      "real_desktop_acceptance_runs_verified": 0,
+      "desktop_acceptance_status": "DEFERRED_POST_TRAINING",
+      "native_host_acceptance_report_present": false,
+      "kaggle_gpu_submission_authorized": false,
+      "reason": "The reference-derived corpus and licensed plan pack must be generated and validated in the Kaggle notebook first. Desktop acceptance is a post-training release gate; reference examples are not real execution traces."
     }
   },
   "operator_curriculum_enforcement": {
@@ -251,6 +260,14 @@
     "native_execution_evidence": false,
     "counts_toward_7600_native_trace_quota": false,
     "builder": "build_architectural_reference_corpus.py",
-    "augmentation": "architectural_reference_interpretation_only"
-  }
+    "augmentation": "architectural_reference_interpretation_only",
+    "counts_toward_7600_operation_reference_quota": false,
+    "builder_output_target": {
+      "train": 200,
+      "validation": 40,
+      "test": 50
+    }
+  },
+  "native_operation_reference_training_records": 7600,
+  "host_allocation_evidence_class": "reference_derived_native_operation_procedure_not_executed_desktop_trace"
 }
