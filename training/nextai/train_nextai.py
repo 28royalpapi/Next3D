@@ -17,7 +17,7 @@ from typing import Any, Iterable
 PROFILE_PATH = Path(__file__).with_name("operator_phase2") / "operator_training_profile.v2.json"
 TRAINING_PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE2_OPERATOR_STEPS = int(TRAINING_PROFILE["phase2"]["additional_optimizer_steps"])
-PHASE2_NATIVE_TRAIN_RECORDS = int(TRAINING_PROFILE["native_trace_training_records"])
+PHASE2_OPERATION_REFERENCE_TRAIN_RECORDS = int(TRAINING_PROFILE["native_operation_reference_training_records"])
 PHASE2_NATIVE_ALLOCATION = {
     str(host): int(count)
     for host, count in TRAINING_PROFILE["host_allocation"].items()
@@ -34,30 +34,41 @@ def validate_operator_phase2_manifest(
     max_steps: int,
     cross_host_mep_approved: bool = False,
 ) -> None:
-    """Fail closed on the exact four-host operator data and fresh 10,000-step plan."""
+    """Validate the reference-derived pretraining corpus and defer desktop evidence to release.
+
+    Reference-derived operation procedures are deliberately not native execution
+    traces. A separate actual desktop acceptance suite remains mandatory after
+    model training and before release.
+    """
     if max_steps != PHASE2_OPERATOR_STEPS:
         raise ValueError(
             f"Phase 2 requires exactly {PHASE2_OPERATOR_STEPS} additional optimizer steps; "
             f"received {max_steps}."
         )
     if cross_host_mep_approved:
-        raise ValueError(
-            "The extra 400-record cross-host MEP allocation has not been approved."
-        )
-    if manifest.get("training_is_operator_only") is not True:
-        raise ValueError(
-            "Dataset must be native operator-only; broad engineering knowledge/lesson corpora are rejected."
-        )
+        raise ValueError("The extra 400-record cross-host MEP allocation has not been approved.")
+
     expected = {
         "schema_version": "nextai.operator-phase2-dataset.v1",
         "status": "PASS",
         "training_is_operator_only": True,
-        "native_trace_evidence_required": True,
-        "native_host_acceptance_status": "PASS",
-        "native_host_acceptance_actual_desktop": True,
-        "training_record_count": PHASE2_NATIVE_TRAIN_RECORDS,
+        "training_evidence_class": "reference_derived_native_operation_procedure",
+        "training_record_count": PHASE2_OPERATION_REFERENCE_TRAIN_RECORDS,
         "training_allocation_actual": PHASE2_NATIVE_ALLOCATION,
         "training_allocation_target": PHASE2_NATIVE_ALLOCATION,
+        "native_trace_training_records": 0,
+        "reference_derived_operation_training_records": PHASE2_OPERATION_REFERENCE_TRAIN_RECORDS,
+        "operation_reference_records_are_native_traces": False,
+        "native_trace_evidence_required": False,
+        "native_execution_evidence": False,
+        "native_execution_trace_count": 0,
+        "execution_receipts_present": False,
+        "native_host_acceptance_status": "DEFERRED_POST_TRAINING",
+        "native_host_acceptance_actual_desktop": False,
+        "native_host_acceptance_required_before_gpu_submission": False,
+        "training_requires_post_training_desktop_release_gate": True,
+        "architectural_reference_pack_status": "PASS",
+        "architectural_reference_license": "CC-BY-4.0",
         "cross_host_mep_allocation_confirmed": False,
         "phase_two_optimizer_steps_target": PHASE2_OPERATOR_STEPS,
     }
@@ -68,42 +79,35 @@ def validate_operator_phase2_manifest(
     }
     if mismatches:
         raise ValueError(
-            "Native operator Phase 2 manifest does not satisfy the approved "
+            "Reference-derived operator Phase 2 manifest does not satisfy the "
             "7,600-record/four-host/10,000-step contract: "
             + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
         )
-    desktop_acceptance = manifest.get("native_host_acceptance")
-    if not isinstance(desktop_acceptance, dict) or desktop_acceptance.get("status") != "PASS":
-        raise ValueError("Native operator training requires PASS actual desktop acceptance for all four hosts.")
-    host_results = desktop_acceptance.get("host_results")
-    if not isinstance(host_results, dict) or set(host_results) != {"autocad", "freecad", "revit", "bimcraft"}:
-        raise ValueError("Desktop acceptance must report AutoCAD, FreeCAD, Revit and BIMCraft exactly.")
-    for host, result in host_results.items():
-        if not isinstance(result, dict) or not result.get("application_version") or not result.get("addon_version"):
-            raise ValueError(f"Desktop acceptance is missing native host/version evidence for {host}.")
-        required_families = set(result.get("required_test_families", []))
-        observed_families = set(result.get("observed_test_families", []))
-        if not required_families or not required_families.issubset(observed_families):
-            raise ValueError(
-                f"Desktop acceptance for {host} is missing required capabilities: "
-                + json.dumps(sorted(required_families - observed_families))
-            )
 
     plan_count = int(manifest.get("distinct_architectural_reference_plan_count", 0))
     if plan_count < PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS:
         raise ValueError(
-            f"Native operator corpus requires at least {PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS} "
+            f"Operator corpus requires at least {PHASE2_MIN_DISTINCT_ARCHITECTURAL_PLANS} "
             f"distinct licensed architectural floor plans; found {plan_count}."
         )
     shapes = set(manifest.get("footprint_shape_coverage", []))
     if shapes != PHASE2_REQUIRED_FOOTPRINT_SHAPES:
         raise ValueError(
-            "Native operator corpus does not cover all required footprint shapes: "
+            "Operator corpus does not cover all required footprint shapes: "
             + json.dumps({
                 "missing": sorted(PHASE2_REQUIRED_FOOTPRINT_SHAPES - shapes),
                 "unexpected": sorted(shapes - PHASE2_REQUIRED_FOOTPRINT_SHAPES),
             })
         )
+    catalog_hash = str(manifest.get("operation_reference_catalog_sha256") or "")
+    if len(catalog_hash) != 64 or any(ch not in "0123456789abcdef" for ch in catalog_hash.lower()):
+        raise ValueError("Operation reference catalog must be SHA-256 pinned in the dataset manifest.")
+    if not manifest.get("source_register"):
+        raise ValueError("Reference-derived operations must retain their source register.")
+    if len({item.get("id") for item in manifest["source_register"] if isinstance(item, dict)}) != len(manifest["source_register"]):
+        raise ValueError("Operation reference source register contains duplicate or malformed entries.")
+    if any(not isinstance(item, dict) or not str(item.get("url", "")).startswith("https://") for item in manifest["source_register"]):
+        raise ValueError("Every operation reference source must retain a valid HTTPS URL.")
 
 
 class IndexedJSONL:
