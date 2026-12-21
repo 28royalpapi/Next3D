@@ -76,6 +76,59 @@ The separate 10,000 figure is optimizer steps, not dataset records. The dataset 
 
 Every host must have training and held-out examples for line operations, arc operations, cursor-region selection, all nine footprint families, floor-area budgeting, front/rear/left/right elevations, sections, distinct ground/first floors and architecture-linked MEP. Existing host-specific mechanical and service tasks remain required.
 
+## Host-native tool map and execution rules
+
+The host-specific mapping now lives in `training/nextai/operator_phase2/native_tool_map.v1.json`. It maps the user's engineering intent to the native commands/APIs that must be discovered and invoked in each installed application:
+
+- **AutoCAD:** parameterized LINE, ARC, PLINE, closed REGION, real Editor selection, dimensions and editing operations, plus native 3D solid creation/boolean/edge operations where the installed edition supports them.
+- **FreeCAD:** Sketcher geometry and explicit constraints/solver state; PartDesign Body, Pad, Pocket, Revolution, Fillet and Chamfer; then Arch/BIM, TechDraw and MEP specialist operations.
+- **Revit:** levels and grids, Walls/Rooms/hosted openings, floors/roofs, separate architectural and structural column categories, actual 3D Stairs, elevations/sections, and connected HVAC/plumbing/electrical systems.
+- **BIMCraft:** live MCP tool schemas and live `list_commands`, including separate `column` and `structural_column` operations, architecture, detail lines, dimensions, views and service-network commands.
+
+The map is a reference contract, not a static permission list. The live host's tool catalogue and exact schema are authoritative. A ribbon/menu/toolbar observation is not executable evidence. The native application must return actual object IDs and a verifiable result for every positive training operation.
+
+## Enforced 10,000-step curriculum
+
+The seven-stage curriculum is defined in `operator_phase2/operator_step_curriculum.v1.json` and is now read by both the Phase 2 dataset builder and the trainer. Every scenario family in the training profile maps to a stage; Phase 2 rows missing a stage label are rejected. The trainer rejects a Phase 2 corpus that is mixed with non-Phase-2 training rows or that lacks at least one record for each of the seven stages on each of the four hosts.
+
+| Stage | Target step window | Main learning objectives |
+|---|---:|---|
+| Workspace and native tool fluency | 1–900 | Workspace observation, live tool discovery, clarifications, measured line/arc and selection |
+| 2D drafting, sketching and selection | 901–2,300 | AutoCAD drafting/editing, FreeCAD Sketcher constraints, Revit/BIMCraft detail operations |
+| Architectural reasoning and native building | 2,301–4,900 | Room programmes, areas, footprints, columns/grids, levels, floors, stairs, roofs, elevations and sections |
+| Coordinated MEP | 4,901–6,700 | Electrical, HVAC and plumbing systems, same-building references and connectivity |
+| Mechanical geometry and assemblies | 6,701–8,200 | Mechanical drawings, FreeCAD PartDesign feature history and AutoCAD 3D solids |
+| Image-to-native reconstruction and recovery | 8,201–9,400 | Reconstruct drawings, compare dimensions/topology, detect errors and recover |
+| Integrated operation and persistence | 9,401–10,000 | End-to-end design, verification, save, close, reopen and post-reopen inspection |
+
+The training record sampler uses the seven-stage order and deterministic spaced rehearsal. The step windows above are curriculum targets, not a promise that the Trainer will stop at an exact stage boundary: records are ordered by stage and the trainer's measured exposure report is retained. The 35/35/15/15 host sampling target remains unchanged.
+
+## Required held-out practical exam and final report
+
+The independent application exam is in `operator_phase2/operator_practical_exam.v1.json`:
+
+| Host | Practical cases |
+|---|---:|
+| AutoCAD | 24 |
+| FreeCAD | 28 |
+| Revit | 27 |
+| BIMCraft | 26 |
+| **Total** | **105** |
+
+Each host's bank includes every test family in the training profile and all nine footprint-shape cases. It includes line/arc/selection, building design, room-area budgeting, elevations, sections, multi-storey stairs, MEP, mechanical work where relevant, error recovery and save-close-reopen. Cases are run inside the actual installed desktop application after training. Each case needs live tool schemas, native receipts, resulting object IDs, geometry/relationship checks and native-project round-trip evidence. Every host and the overall result must score at least 95/100 and all critical checks must pass. A single critical failure blocks release.
+
+The separate **HouseBench PlanExam** suite contains 300 public residential taskbooks and is strictly held out for post-training floor-plan examination. Do not fine-tune on its taskbooks or reuse them for prompt tuning. Its floor-plan score supplements—but does not replace—the 105 native desktop tests.
+
+The final report is governed by `schemas/nextai-posttraining-native-operator-report.v1.schema.json`. It must report actual optimizer steps, cumulative-step accounting, dataset counts and hashes, licence and leakage audits, per-host test counts and every PASS/FAIL/BLOCKED case with evidence links, HouseBench results, final adapter hash and measured package size. Training loss alone is not an acceptance report.
+
+## Curated sources and current data reality
+
+The updated `curated_source_register.v1.json` selects a small subset, not wholesale downloads: 200 distinct training-partition plan IDs from Modified Swiss Dwellings for spatial geometry/access-graph reasoning; selected CC0 architectural and MEP drawings; a few dimensioned mechanical drawing/STEP pairs after upstream licence review; and a very small optional architectural-intake subset. It also records what is excluded or held.
+
+An audit of the public CAD-CUA source found one AutoCAD and one FreeCAD row, but both have zero recorded action events. They are therefore reference-only, not native operation demonstrations. The 300 HouseBench taskbooks are held out. Non-commercial sources such as OrlaMechCAD-Nano remain excluded from commercial training.
+
+**None of these candidate images/drawings has yet been ingested into the NextAI corpus in this review.** The register is a selection and rights plan, not proof that 200 plans or 7,600 native traces exist. Every chosen drawing still needs a new genuine operation trace captured in the target application.
+
 ## Optimizer and checkpoint configuration
 
 - Base model: `Qwen/Qwen3.5-0.8B`.
