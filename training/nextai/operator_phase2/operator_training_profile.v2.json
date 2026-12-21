@@ -171,7 +171,8 @@
       "housebench_300_task_exam_preserved_outside_training",
       "independent_native_geometry_and_persistence_validation",
       "old_disqualified_8000_step_kaggle_run_confirmed_stopped",
-      "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families"
+      "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
+      "validated_operator_dialogue_corpus_appended_to_sft_splits_without_counting_it_as_native_execution_evidence"
     ],
     "required_after_training": [
       "exact_10000_phase2_optimizer_steps_verified",
@@ -186,7 +187,9 @@
       "architectural_plans_ingested": 0,
       "real_desktop_acceptance_runs_verified": 0,
       "kaggle_gpu_submission_authorized": false,
-      "native_host_acceptance_report_present": false
+      "native_host_acceptance_report_present": false,
+      "operator_dialogue_corpus_defined_in_source": true,
+      "operator_dialogue_sft_ingested": false
     }
   },
   "operator_curriculum_enforcement": {
@@ -197,5 +200,26 @@
     "all_four_hosts_must_have_records_in_each_operator_stage": true,
     "mixed_non_phase2_records_rejected": true,
     "step_ranges_are_targeted_curriculum_windows_not_guaranteed_step_boundaries": true
+  },
+  "auxiliary_dialogue_corpus": {
+    "corpus": "operator_dialogue_examples.v1.json",
+    "builder": "build_operator_dialogue_dataset.py",
+    "source_scenarios": 31,
+    "host_expanded_examples": 124,
+    "split_expansion": {
+      "train": 68,
+      "validation": 28,
+      "test": 28
+    },
+    "native_operation_traces_added": 0,
+    "purpose": [
+      "conversational design intake and one-question-at-a-time clarification",
+      "host-aware understanding of windows, doors, double doors, walls, rooms, stairs, columns and stanchions",
+      "architectural room programming, adjacency, circulation and area-budget reasoning",
+      "electrical, HVAC and plumbing terminology and same-model coordination",
+      "mechanical part and assembly terminology",
+      "drawing interpretation, error recovery and save/reopen conversation"
+    ],
+    "evidence_policy": "Dialogue-only examples are auxiliary language/intent supervision. They are not native execution traces, desktop tests, tool receipts or proof of any CAD/BIM operation."
   }
 }

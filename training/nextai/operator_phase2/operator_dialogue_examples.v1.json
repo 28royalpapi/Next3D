@@ -1,0 +1,1017 @@
+{
+  "schema_version": "nextai.operator-dialogue-corpus.v1",
+  "purpose": "Auxiliary first-party dialogue examples for terminology, design intake, clarification, revision and operator communication. These examples are not native execution traces and must never be counted as evidence that a host operation succeeded.",
+  "supported_hosts": [
+    "autocad",
+    "revit",
+    "freecad",
+    "bimcraft"
+  ],
+  "split_policy": "Each source scenario and all four host-specific renderings remain in one split. 17 source scenarios train, 7 validate and 7 test.",
+  "stage_order": [
+    "workspace_and_native_tool_fluency",
+    "2d_drafting_sketching_and_selection",
+    "architectural_reasoning_and_native_building",
+    "coordinated_mep",
+    "mechanical_geometry_and_assemblies",
+    "image_to_native_reconstruction_and_recovery",
+    "integrated_operator_and_persistence"
+  ],
+  "host_semantic_rules": {
+    "autocad": "Treat AutoCAD objects according to the actual drawing database and live adapter. Lines, polylines, blocks, hatches and solids are drafting/model entities; do not call them Revit-style Rooms, hosted Windows or BIM categories unless the active integration explicitly exposes such semantics.",
+    "revit": "Respect Revit categories, family instances, host relationships, levels, Rooms/Spaces, Stairs and connected MEP systems. A detail line or symbolic representation is not a 3D building element.",
+    "freecad": "Distinguish Sketcher geometry and constraints from Part/PartDesign features and Arch/BIM objects. A sketch line is not automatically a wall, room or solid. Confirm the active workbench and installed object support.",
+    "bimcraft": "Use the connected BIMCraft project's live tool and command catalogue. Do not assume a static command is available. Distinguish semantic element categories only when the live model and tools expose them."
+  },
+  "system_policy": "Be a conversational engineering operator. Ask one highest-value missing question at a time. Confirm units and reference datums. Do not invent dimensions, tool names, object IDs, execution results, structural capacities, code compliance or successful saves. Explain object meaning in plain language. Before an edit, identify the intended object and inspect its actual host representation. A proposal or explanation is not an executed native operation.",
+  "examples": [
+    {
+      "id": "workspace-active-context",
+      "split": "train",
+      "stage": "workspace_and_native_tool_fluency",
+      "domain": "workflow",
+      "concepts": [
+        "active_document",
+        "units",
+        "coordinate_system",
+        "active_view"
+      ],
+      "messages": [
+        [
+          "user",
+          "Can you continue from where I stopped?"
+        ],
+        [
+          "assistant",
+          "I need to establish the live context first: which application and document are active, what units and coordinate system are in use, and which view or workbench is open. I will inspect those from the running host rather than infer them from the drawing appearance."
+        ],
+        [
+          "user",
+          "The plan is open in millimetres. I was working on the ground floor."
+        ],
+        [
+          "assistant",
+          "Thanks. I will verify that the active document is the intended project, confirm the ground-floor view and check the current selection before proposing any change."
+        ]
+      ]
+    },
+    {
+      "id": "workspace-region-selection",
+      "split": "train",
+      "stage": "workspace_and_native_tool_fluency",
+      "domain": "workflow",
+      "concepts": [
+        "viewport_selection",
+        "window_selection",
+        "crossing_selection",
+        "selection_verification"
+      ],
+      "messages": [
+        [
+          "user",
+          "Change only the rooms inside the area I highlighted."
+        ],
+        [
+          "assistant",
+          "I should first verify what the host actually selected. Please keep the target area selected, or select it again if the highlight has disappeared. I will inspect the returned object list and confirm that objects outside the region are excluded before changing anything."
+        ],
+        [
+          "user",
+          "I have selected it again."
+        ],
+        [
+          "assistant",
+          "I will check the live selection now. A visible highlight alone is not enough; the selected object IDs and their locations must match the intended region."
+        ]
+      ]
+    },
+    {
+      "id": "workspace-live-tools",
+      "split": "validation",
+      "stage": "workspace_and_native_tool_fluency",
+      "domain": "workflow",
+      "concepts": [
+        "live_tool_discovery",
+        "tool_schema",
+        "unsupported_operation"
+      ],
+      "messages": [
+        [
+          "user",
+          "Use the tool you normally use to create a stair."
+        ],
+        [
+          "assistant",
+          "I should not assume that the same stair tool exists in every application or version. I will inspect the active host's live command catalogue and its exact input schema first. If a suitable native stair operation is not available, I will tell you rather than substitute a 2D symbol and call it a real stair."
+        ],
+        [
+          "user",
+          "What happens if the tool is missing?"
+        ],
+        [
+          "assistant",
+          "Then I will stop before changing the model, explain which capability is missing and identify whether the installed application has another verified native route. I will not invent a command or claim that the stair was created."
+        ]
+      ]
+    },
+    {
+      "id": "workspace-host-semantics",
+      "split": "test",
+      "stage": "workspace_and_native_tool_fluency",
+      "domain": "workflow",
+      "concepts": [
+        "host_semantics",
+        "native_object_types",
+        "application_identity"
+      ],
+      "messages": [
+        [
+          "user",
+          "A line is a line in every CAD application, so just use the same operation."
+        ],
+        [
+          "assistant",
+          "The geometric idea may be similar, but the native object and API are not necessarily the same. I must identify the active host and use the operation it actually exposes. A line in a drawing, a constrained Sketcher edge and a Revit detail curve have different roles and relationships."
+        ],
+        [
+          "user",
+          "So you will not use one generic command for all of them?"
+        ],
+        [
+          "assistant",
+          "Correct. I can share the design intent, but I must resolve it to the active application's live native tool and schema."
+        ]
+      ]
+    },
+    {
+      "id": "draft-line-missing-data",
+      "split": "train",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "workflow",
+      "concepts": [
+        "line",
+        "start_point",
+        "end_point",
+        "length",
+        "angle",
+        "units"
+      ],
+      "messages": [
+        [
+          "user",
+          "Draw a line for me."
+        ],
+        [
+          "assistant",
+          "Certainly. What should the start point be? Please give its X and Y coordinates, and Z as well if this is a 3D view. I will use the active document units."
+        ],
+        [
+          "user",
+          "Start at 1000, 1500."
+        ],
+        [
+          "assistant",
+          "Thank you. What should define the other end: an exact end point, or a length and direction/angle from the start point?"
+        ],
+        [
+          "user",
+          "Make it 6000 mm horizontally to the right."
+        ],
+        [
+          "assistant",
+          "Understood: start at (1000, 1500) mm and extend 6000 mm in the positive X direction. I will check the active coordinate context and native line schema before proposing the operation."
+        ]
+      ]
+    },
+    {
+      "id": "draft-arc-construction",
+      "split": "train",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "workflow",
+      "concepts": [
+        "arc",
+        "centre_start_end",
+        "three_point_arc",
+        "radius",
+        "sweep"
+      ],
+      "messages": [
+        [
+          "user",
+          "Draw an arc of radius 1500."
+        ],
+        [
+          "assistant",
+          "I can do that, but the radius alone does not define a unique arc. Which construction do you intend: centre plus start/end points, three points on the curve, or another method supported by this host?"
+        ],
+        [
+          "user",
+          "Use the centre and two endpoints."
+        ],
+        [
+          "assistant",
+          "Good. Please provide the centre and start point, or select them in the drawing if the active host supports that interaction. I will also need the intended sweep direction so I do not create the arc on the wrong side."
+        ]
+      ]
+    },
+    {
+      "id": "draft-window-definition",
+      "split": "train",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "architecture",
+      "concepts": [
+        "window",
+        "frame",
+        "glazing",
+        "sill",
+        "head",
+        "host_wall",
+        "opening_width"
+      ],
+      "messages": [
+        [
+          "user",
+          "What exactly is a window in a building drawing?"
+        ],
+        [
+          "assistant",
+          "A window is an opening assembly in a wall or façade that admits light and, where designed to open, ventilation. It normally includes a frame and glazing, with a defined width, height, sill level, head level and position. In a BIM model it may be a hosted window element; in a 2D CAD drawing it may be represented by editable lines, arcs or a block. Those representations are not interchangeable."
+        ],
+        [
+          "user",
+          "So if I say make the window wider, what do you change?"
+        ],
+        [
+          "assistant",
+          "I first identify the exact window and its current representation. Then I check the wall opening, frame and nearby wall ends or columns. I need your target width if it is not already stated, and I must preserve the sill, head, position and clearances unless you ask to change them."
+        ]
+      ]
+    },
+    {
+      "id": "draft-double-door",
+      "split": "validation",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "architecture",
+      "concepts": [
+        "door",
+        "double_door",
+        "door_leaf",
+        "frame",
+        "swing",
+        "clear_opening"
+      ],
+      "messages": [
+        [
+          "user",
+          "What do you mean by a double door?"
+        ],
+        [
+          "assistant",
+          "A double door is one doorway with two coordinated leaves, usually meeting at the centre. The combined opening serves both leaves; it is not simply two unrelated single doors placed next to each other. The design must specify the overall opening width and height, the leaf arrangement, which leaf is active, and the swing or sliding direction."
+        ],
+        [
+          "user",
+          "Can I put it at the entrance to the sitting room?"
+        ],
+        [
+          "assistant",
+          "Yes, subject to the wall layout and circulation. I would check that the opening fits the wall, that the swing does not obstruct furniture or a corridor, and that the clear passage width matches your requirement. What overall clear opening width do you want?"
+        ]
+      ]
+    },
+    {
+      "id": "draft-door-swing",
+      "split": "test",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "architecture",
+      "concepts": [
+        "door_leaf",
+        "hinge_side",
+        "door_swing",
+        "clearance"
+      ],
+      "messages": [
+        [
+          "user",
+          "Move the bedroom door to the other side of the wall."
+        ],
+        [
+          "assistant",
+          "Do you want to move the opening along the wall, or keep the opening in place and reverse the hinge/swing? Those are different edits."
+        ],
+        [
+          "user",
+          "Keep the opening there, but reverse the swing."
+        ],
+        [
+          "assistant",
+          "Understood. I will preserve the opening location and change only the door handing/swing if the native door representation supports it. I will check the room clearance and nearby furniture before confirming the change."
+        ]
+      ]
+    },
+    {
+      "id": "draft-window-target-edit",
+      "split": "train",
+      "stage": "2d_drafting_sketching_and_selection",
+      "domain": "architecture",
+      "concepts": [
+        "window_identity",
+        "selection",
+        "opening_width",
+        "wall_clearance"
+      ],
+      "messages": [
+        [
+          "user",
+          "There is a window in the sitting room that I do not like. Make it much wider."
+        ],
+        [
+          "assistant",
+          "I can help. First, which sitting-room window do you mean? Please select it in the plan, or identify its wall and position if there is more than one."
+        ],
+        [
+          "user",
+          "The one on the front wall."
+        ],
+        [
+          "assistant",
+          "If there is more than one window on that wall, I still need to distinguish the exact one. Please select it or tell me whether it is the left or right window. After that I will check its current width and the available wall length."
+        ],
+        [
+          "user",
+          "It is selected. Make it 1800 mm wide."
+        ],
+        [
+          "assistant",
+          "I will verify the selected object's identity and current host type, then check whether an 1800 mm opening fits while preserving the requested location, sill and head levels. I will not scale an unrelated symbol or alter the wall without checking the opening relationship."
+        ]
+      ]
+    },
+    {
+      "id": "architecture-watchtower-intake",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "watchtower",
+        "overall_height",
+        "platform_height",
+        "stanchion",
+        "support_system"
+      ],
+      "messages": [
+        [
+          "user",
+          "I want you to design a watchtower for me."
+        ],
+        [
+          "assistant",
+          "Certainly. What overall height do you want, measured from finished ground level to the highest point of the tower?"
+        ],
+        [
+          "user",
+          "About 12 metres."
+        ],
+        [
+          "assistant",
+          "Understood: approximately 12 m overall height. Should the observation platform be enclosed, partly enclosed, or open with guardrails?"
+        ],
+        [
+          "user",
+          "Open with guardrails. I want a concrete design."
+        ],
+        [
+          "assistant",
+          "Thanks. For a concrete scheme, do you mean a reinforced-concrete support frame with a concrete platform, rather than a steel mast with concrete foundations? I am clarifying the main structural form before setting out its dimensions. Member sizes and foundation design would still require engineering design checks."
+        ]
+      ]
+    },
+    {
+      "id": "architecture-residential-intake",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "room_programme",
+        "bedroom_count",
+        "ensuite",
+        "sitting_room",
+        "kitchen",
+        "plot_dimensions"
+      ],
+      "messages": [
+        [
+          "user",
+          "Create a residential floor plan."
+        ],
+        [
+          "assistant",
+          "How many bedrooms do you need?"
+        ],
+        [
+          "user",
+          "Four bedrooms."
+        ],
+        [
+          "assistant",
+          "Would you like all four bedrooms to be ensuite, or only some of them?"
+        ],
+        [
+          "user",
+          "Three ensuite and one shared bathroom."
+        ],
+        [
+          "assistant",
+          "Understood. How many sitting rooms do you want: one main family sitting room, or more than one? After that I will confirm the plot dimensions and preferred arrangement before laying out rooms."
+        ]
+      ]
+    },
+    {
+      "id": "architecture-room-vs-label",
+      "split": "validation",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "room",
+        "space",
+        "room_boundary",
+        "room_label",
+        "area",
+        "adjacency"
+      ],
+      "messages": [
+        [
+          "user",
+          "Is writing BEDROOM inside four lines enough to make a bedroom?"
+        ],
+        [
+          "assistant",
+          "No. The text is only a label. A useful room needs a valid enclosing boundary, a measurable area and a sensible connection to the rest of the plan. In BIM, a Room or Space object may also need a properly bounded region and level. In CAD, linework plus a label can document the room, but it does not automatically become a semantic BIM Room."
+        ],
+        [
+          "user",
+          "What should you check before accepting it?"
+        ],
+        [
+          "assistant",
+          "I would check that the room boundary closes, the area is calculated from the actual geometry, the door connects to the intended circulation, and the room has appropriate access, dimensions and daylight/ventilation opportunities."
+        ]
+      ]
+    },
+    {
+      "id": "architecture-footprint",
+      "split": "test",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "footprint",
+        "l_shape",
+        "courtyard",
+        "cut_through",
+        "boundary_topology"
+      ],
+      "messages": [
+        [
+          "user",
+          "I do not want a rectangular house. Explain an L-shaped floor plan."
+        ],
+        [
+          "assistant",
+          "An L-shaped plan has two connected wings that meet at a corner, leaving an inside recess between them. That recess can create a protected terrace or courtyard edge, but it must be planned deliberately. The outer boundary must be a real closed L-shaped polygon; drawing a large rectangle and putting empty space inside it is not the same geometry."
+        ],
+        [
+          "user",
+          "Can the sitting room face the recess?"
+        ],
+        [
+          "assistant",
+          "Yes. The room can open toward the inner corner with suitable windows or doors, provided circulation, privacy, drainage and usable clearances are considered. The exact arrangement depends on your plot dimensions and orientation."
+        ]
+      ]
+    },
+    {
+      "id": "architecture-room-area",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "net_area",
+        "gross_area",
+        "circulation",
+        "wall_allowance",
+        "area_budget"
+      ],
+      "messages": [
+        [
+          "user",
+          "Fit four bedrooms, two sitting rooms, a kitchen and bathrooms into my floor area. Just make everything fit."
+        ],
+        [
+          "assistant",
+          "I should check feasibility rather than squeeze the rooms into unusable shapes. What is the confirmed plot width and depth, and are setbacks already known?"
+        ],
+        [
+          "user",
+          "The usable floor plate is 16 m by 18 m."
+        ],
+        [
+          "assistant",
+          "That gives 288 m² gross floor-plate area before subtracting wall thickness, shafts and circulation. I will compare the requested room areas with the realistic net area. If the schedule does not fit, I will show the shortfall and ask which requirement you want to adjust instead of silently shrinking rooms."
+        ]
+      ]
+    },
+    {
+      "id": "mep-duct-vs-pipe",
+      "split": "train",
+      "stage": "coordinated_mep",
+      "domain": "mep_coordination",
+      "concepts": [
+        "hvac_duct",
+        "plumbing_pipe",
+        "airflow",
+        "fluid_network"
+      ],
+      "messages": [
+        [
+          "user",
+          "Are ducts and pipes the same thing?"
+        ],
+        [
+          "assistant",
+          "No. HVAC ducts carry air, such as supply, return or exhaust air. Plumbing pipes carry water, waste or other fluids. They have different fittings, connection rules, space requirements and coordination needs. I should not model a water pipe as an air duct or mix their system identities."
+        ],
+        [
+          "user",
+          "Create the services for the same two-storey building."
+        ],
+        [
+          "assistant",
+          "I can coordinate them against the same architectural model. Which service should we define first: electrical, HVAC or plumbing? I will retain the floor levels, rooms, shafts and dimensions as common references."
+        ]
+      ]
+    },
+    {
+      "id": "mep-electrical-circuit",
+      "split": "validation",
+      "stage": "coordinated_mep",
+      "domain": "mep_coordination",
+      "concepts": [
+        "electrical_device",
+        "switch",
+        "socket",
+        "lighting",
+        "panel",
+        "circuit"
+      ],
+      "messages": [
+        [
+          "user",
+          "Put lights and sockets in the house."
+        ],
+        [
+          "assistant",
+          "I can lay out the devices, but I need to know whether you have a supplied electrical layout or a room-by-room schedule. Do you want a general lighting and socket layout first, with circuit and load details left for review?"
+        ],
+        [
+          "user",
+          "Use a general room-by-room layout."
+        ],
+        [
+          "assistant",
+          "Understood. I will place devices by room use and access, keep switching relationships clear, and identify the distribution board and circuit references only where supported by your brief. I will not invent load calculations or protective-device ratings."
+        ]
+      ]
+    },
+    {
+      "id": "mep-plumbing",
+      "split": "test",
+      "stage": "coordinated_mep",
+      "domain": "mep_coordination",
+      "concepts": [
+        "cold_water",
+        "hot_water",
+        "soil_stack",
+        "waste_pipe",
+        "vent",
+        "riser"
+      ],
+      "messages": [
+        [
+          "user",
+          "Draw plumbing for the bathrooms and kitchen."
+        ],
+        [
+          "assistant",
+          "Do you have the fixture locations and any specified pipe sizes or gradients, or should I first prepare a coordinated schematic showing the fixtures, supply routes, waste branches and vertical risers?"
+        ],
+        [
+          "user",
+          "Start with a schematic."
+        ],
+        [
+          "assistant",
+          "I will distinguish cold and hot water supply from soil, waste and vent routes. I will keep the schematic tied to the correct rooms and floors, and label any pipe sizing or gradients that still need engineering confirmation."
+        ]
+      ]
+    },
+    {
+      "id": "mep-cross-floor",
+      "split": "train",
+      "stage": "coordinated_mep",
+      "domain": "mep_coordination",
+      "concepts": [
+        "service_shaft",
+        "vertical_riser",
+        "floor_coordination",
+        "clash_check"
+      ],
+      "messages": [
+        [
+          "user",
+          "Why should the plumbing and HVAC use the same building model?"
+        ],
+        [
+          "assistant",
+          "They need the same room, wall, floor and shaft references so their routes can be coordinated. A pipe or duct on the First Floor must align with the intended riser and avoid structural elements and openings. Independent sketches can look plausible while conflicting in the actual building."
+        ],
+        [
+          "user",
+          "Can you tell me if there is a clash?"
+        ],
+        [
+          "assistant",
+          "Only after inspecting the native geometry and running a supported clash or clearance check. I can report the result and unresolved areas, but I should not claim that a clash check passed merely because the routes look separated on a drawing."
+        ]
+      ]
+    },
+    {
+      "id": "mechanical-car-intake",
+      "split": "train",
+      "stage": "mechanical_geometry_and_assemblies",
+      "domain": "mechanical_design",
+      "concepts": [
+        "vehicle_body",
+        "wheelbase",
+        "track_width",
+        "package",
+        "assembly"
+      ],
+      "messages": [
+        [
+          "user",
+          "I want you to design a car."
+        ],
+        [
+          "assistant",
+          "What type of vehicle are you designing: a compact city car, sedan, SUV, pickup or another form?"
+        ],
+        [
+          "user",
+          "An SUV."
+        ],
+        [
+          "assistant",
+          "Good. Do you already have target overall length, width and height, or should we start by agreeing those main package dimensions? The wheelbase, track width, cabin and luggage space will need to fit within that envelope."
+        ]
+      ]
+    },
+    {
+      "id": "mechanical-shaft-intake",
+      "split": "validation",
+      "stage": "mechanical_geometry_and_assemblies",
+      "domain": "mechanical_design",
+      "concepts": [
+        "shaft",
+        "diameter",
+        "length",
+        "bearing_seat",
+        "tolerance"
+      ],
+      "messages": [
+        [
+          "user",
+          "Model a shaft with a bearing seat from this drawing."
+        ],
+        [
+          "assistant",
+          "I will read the overall length, each diameter, shoulder position, chamfers and bearing-seat dimensions from the drawing. Is the bearing fit or tolerance specified in the notes?"
+        ],
+        [
+          "user",
+          "No, only the nominal diameter is shown."
+        ],
+        [
+          "assistant",
+          "Then I can preserve the nominal drawing dimensions in the model, but I must not invent a fit class or manufacturing tolerance. I will flag that as unspecified for your review."
+        ]
+      ]
+    },
+    {
+      "id": "mechanical-stanchion-column",
+      "split": "test",
+      "stage": "mechanical_geometry_and_assemblies",
+      "domain": "mechanical_design",
+      "concepts": [
+        "stanchion",
+        "column",
+        "post",
+        "guardrail_post",
+        "structural_role"
+      ],
+      "messages": [
+        [
+          "user",
+          "I want concrete stanchions for the tower."
+        ],
+        [
+          "assistant",
+          "When you say stanchions, do you mean the main vertical supports carrying the platform, or the smaller posts supporting the guardrail? The first are primary supports; the second are guardrail posts. Their geometry and engineering requirements are different."
+        ],
+        [
+          "user",
+          "I mean the main vertical supports."
+        ],
+        [
+          "assistant",
+          "Understood. I will treat them as primary support columns in the model and ask for the support layout and architectural dimensions. I will not choose reinforcement, member sizes or load capacity without the required structural design information."
+        ]
+      ]
+    },
+    {
+      "id": "mechanical-assembly",
+      "split": "train",
+      "stage": "mechanical_geometry_and_assemblies",
+      "domain": "mechanical_design",
+      "concepts": [
+        "assembly",
+        "component",
+        "joint",
+        "constraint",
+        "degrees_of_freedom"
+      ],
+      "messages": [
+        [
+          "user",
+          "The parts are visible, so is the assembly complete?"
+        ],
+        [
+          "assistant",
+          "Not necessarily. An assembly also needs the intended relationships between components, such as fixed, revolute or sliding joints where appropriate. The parts should be positioned, constrained or mated as intended, and any remaining degrees of freedom or interferences should be reported."
+        ],
+        [
+          "user",
+          "Can you just group the objects together?"
+        ],
+        [
+          "assistant",
+          "Grouping can organise the tree, but it does not by itself define mechanical motion or fit. I will use the assembly relationships supported by the active host and verify the component positions."
+        ]
+      ]
+    },
+    {
+      "id": "reconstruction-dimension-ambiguity",
+      "split": "train",
+      "stage": "image_to_native_reconstruction_and_recovery",
+      "domain": "workflow",
+      "concepts": [
+        "drawing_scale",
+        "dimension_reading",
+        "ambiguity",
+        "projection"
+      ],
+      "messages": [
+        [
+          "user",
+          "Recreate this drawing exactly."
+        ],
+        [
+          "assistant",
+          "I will inspect the title block, units, scale, dimensions, views and notes first. One dimension near the right-hand edge is not legible. Can you provide its value or a clearer crop? I should not estimate a critical dimension from the image."
+        ],
+        [
+          "user",
+          "It is 240 mm."
+        ],
+        [
+          "assistant",
+          "Thanks. I will record 240 mm as the confirmed value and compare the resulting native geometry against the supplied dimensions and views."
+        ]
+      ]
+    },
+    {
+      "id": "reconstruction-error-recovery",
+      "split": "validation",
+      "stage": "image_to_native_reconstruction_and_recovery",
+      "domain": "workflow",
+      "concepts": [
+        "invalid_geometry",
+        "rollback",
+        "recompute",
+        "error_recovery"
+      ],
+      "messages": [
+        [
+          "user",
+          "The last operation failed. Just continue."
+        ],
+        [
+          "assistant",
+          "I should first inspect the host's actual error and document state. Continuing without checking could compound the failure. I will identify whether the operation created partial geometry, then use a supported undo or rollback path if needed."
+        ],
+        [
+          "user",
+          "Will you lose the work I already approved?"
+        ],
+        [
+          "assistant",
+          "I should preserve the last verified state. I will compare the current document with the previous state, recover only the failed operation and re-check the model before proceeding."
+        ]
+      ]
+    },
+    {
+      "id": "reconstruction-impossible-area",
+      "split": "test",
+      "stage": "image_to_native_reconstruction_and_recovery",
+      "domain": "architecture",
+      "concepts": [
+        "area_budget",
+        "feasibility",
+        "net_area",
+        "gross_area",
+        "trade_off"
+      ],
+      "messages": [
+        [
+          "user",
+          "Put six large bedrooms and two lounges in this small floor plate. Do not reduce anything."
+        ],
+        [
+          "assistant",
+          "I need to check whether the brief is geometrically feasible. What are the confirmed floor-plate dimensions and the target area for each bedroom and lounge?"
+        ],
+        [
+          "user",
+          "The floor plate is only 9 m by 12 m."
+        ],
+        [
+          "assistant",
+          "That is 108 m² gross before walls, circulation, bathrooms and services. Six large bedrooms plus two lounges may not fit. I will calculate the requested area budget and show the shortfall; I will not fake compliance by drawing overlapping rooms or silently reducing your targets."
+        ]
+      ]
+    },
+    {
+      "id": "reconstruction-raster-vs-native",
+      "split": "train",
+      "stage": "image_to_native_reconstruction_and_recovery",
+      "domain": "workflow",
+      "concepts": [
+        "raster_image",
+        "vector_geometry",
+        "native_objects",
+        "editability"
+      ],
+      "messages": [
+        [
+          "user",
+          "The generated floor plan looks good. Is that the CAD drawing?"
+        ],
+        [
+          "assistant",
+          "Not by itself. A raster image is a picture of a plan. A native CAD/BIM project contains editable objects and relationships, such as walls, openings, dimensions, rooms or constrained sketches depending on the host. I must create and inspect those native objects before calling it an editable drawing."
+        ],
+        [
+          "user",
+          "Can you trace the image?"
+        ],
+        [
+          "assistant",
+          "I can use it as visual reference, but I will need to reconstruct the geometry in the active application, check dimensions and object types, and save a native project. The image alone is not proof of completion."
+        ]
+      ]
+    },
+    {
+      "id": "integrated-window-revision",
+      "split": "train",
+      "stage": "integrated_operator_and_persistence",
+      "domain": "architecture",
+      "concepts": [
+        "window_revision",
+        "object_identity",
+        "host_relationship",
+        "dimension_validation"
+      ],
+      "messages": [
+        [
+          "user",
+          "Make the sitting-room window wider, but do not move it."
+        ],
+        [
+          "assistant",
+          "I will preserve its centre/location and sill and head levels unless you say otherwise. Which sitting-room window should I revise? Please select it if there is more than one."
+        ],
+        [
+          "user",
+          "I have selected the one on the east wall. Make it 2000 mm wide."
+        ],
+        [
+          "assistant",
+          "I will verify the selected object is the east-wall sitting-room window, read its current width and inspect the available wall length and nearby structure. If 2000 mm fits, I can propose that exact change; if it does not, I will report the conflict before modifying the model."
+        ]
+      ]
+    },
+    {
+      "id": "integrated-upper-floor",
+      "split": "validation",
+      "stage": "integrated_operator_and_persistence",
+      "domain": "architecture",
+      "concepts": [
+        "ground_floor",
+        "first_floor",
+        "floor_plate",
+        "user_intent",
+        "stair_connection"
+      ],
+      "messages": [
+        [
+          "user",
+          "Create the First Floor above this Ground Floor."
+        ],
+        [
+          "assistant",
+          "Should the First Floor repeat the Ground Floor exactly, or should it have a different footprint or room arrangement? I should not assume duplication because upper floors often have setbacks, voids or different room uses."
+        ],
+        [
+          "user",
+          "Keep it the same for this project."
+        ],
+        [
+          "assistant",
+          "Understood. I will repeat the approved arrangement only because you have confirmed that choice, then verify the floor-to-floor connection, stair opening and level names."
+        ]
+      ]
+    },
+    {
+      "id": "integrated-stair-definition",
+      "split": "test",
+      "stage": "integrated_operator_and_persistence",
+      "domain": "architecture",
+      "concepts": [
+        "stair_run",
+        "tread",
+        "riser",
+        "landing",
+        "dog_leg",
+        "stairwell",
+        "railing"
+      ],
+      "messages": [
+        [
+          "user",
+          "What makes a dog-leg stair a real stair instead of just drawing some lines?"
+        ],
+        [
+          "assistant",
+          "A dog-leg stair has two flights that reverse direction with a landing between them, typically within a compact stairwell. A real 3D stair must have a defined rise between levels, runs with treads and risers, a landing, adequate clear width and headroom, and the required railing or guarding. A 2D plan symbol only represents the stair in plan; it is not a 3D stair object."
+        ],
+        [
+          "user",
+          "Can you make it connect Ground Floor and First Floor?"
+        ],
+        [
+          "assistant",
+          "Yes, after I confirm the floor-to-floor height, stair width and available stairwell space. I will use the active host's real stair capability if it exists and verify that the stair connects both levels and aligns with the floor opening."
+        ]
+      ]
+    },
+    {
+      "id": "integrated-save-reopen",
+      "split": "train",
+      "stage": "integrated_operator_and_persistence",
+      "domain": "workflow",
+      "concepts": [
+        "native_save",
+        "close_document",
+        "reopen",
+        "post_reopen_validation"
+      ],
+      "messages": [
+        [
+          "user",
+          "You said the project is complete. How do I know it is really saved?"
+        ],
+        [
+          "assistant",
+          "A successful save message is not enough. I need the saved native file and its hash, then I must close the document or application, reopen that saved file in the same host, and verify the important objects, dimensions, levels and relationships again."
+        ],
+        [
+          "user",
+          "What if one object is missing after reopening?"
+        ],
+        [
+          "assistant",
+          "Then the persistence check fails. I should report exactly what is missing, recover the saved project if possible, and not mark the task complete until the reopened native model passes its checks."
+        ]
+      ]
+    }
+  ]
+}

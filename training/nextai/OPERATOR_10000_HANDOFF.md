@@ -103,6 +103,21 @@ The seven-stage curriculum is defined in `operator_phase2/operator_step_curricul
 
 The training record sampler uses the seven-stage order and deterministic spaced rehearsal. The step windows above are curriculum targets, not a promise that the Trainer will stop at an exact stage boundary: records are ordered by stage and the trainer's measured exposure report is retained. The 35/35/15/15 host sampling target remains unchanged.
 
+
+## Auxiliary operator conversation and object semantics
+
+The notebook now appends a separate first-party conversational corpus after the verified native trace SFT has been built:
+
+- Source: \`operator_phase2/operator_dialogue_examples.v1.json\`.
+- Builder: \`operator_phase2/build_operator_dialogue_dataset.py\`.
+- 31 authored source scenarios are expanded across AutoCAD, Revit, FreeCAD and BIMCraft: 124 host-specific dialogue records in total.
+- The split is 68 training, 28 validation and 28 held-out dialogue examples.
+- The conversations teach staged design intake (including a watchtower example), line/arc clarification, windows and their wall openings, doors/double doors and swing, room semantics and area budgeting, footprint reasoning, dog-leg stairs, columns versus stanchions, car/mechanical assemblies, MEP terminology, drawing ambiguity, recovery and save/reopen communication.
+- The builder checks that every host has at least two dialogue examples in each of the seven operator curriculum stages. The notebook runs this builder before the trainer.
+- These 124 records are explicitly marked \`operator_dialogue_only\`, with \`native_execution_evidence=false\`. They do **not** increase the 7,600 verified native-operation trace count, and they do not replace the 105-case desktop practical exam or the live four-host acceptance report.
+
+The dialogue material is a first-party authored supplement, not a claim that each example has been executed in AutoCAD, Revit, FreeCAD or BIMCraft. The notebook remains fail-closed until the separate actual 7,600-record native corpus and real desktop acceptance evidence are supplied.
+
 ## Required held-out practical exam and final report
 
 The independent application exam is in `operator_phase2/operator_practical_exam.v1.json`:

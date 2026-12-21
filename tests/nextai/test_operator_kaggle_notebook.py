@@ -88,5 +88,17 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_16000", self.all_code)
 
 
+    def test_notebook_adds_dialogue_training_without_inflating_native_trace_count(self):
+        self.assertIn("build_operator_dialogue_dataset.py", self.all_code)
+        self.assertIn("OPERATOR_DIALOGUE_DATASET_FAILED", self.all_code)
+        self.assertIn('"train": 68, "validation": 28, "test": 28', self.all_code)
+        self.assertIn('"native_execution_records_added"] == 0', self.all_code)
+        self.assertIn("operator_dialogue_examples.v1.json", "".join(
+            cell.get("source", [])
+            for cell in self.cells
+            if cell.get("cell_type") == "markdown"
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
