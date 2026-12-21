@@ -177,6 +177,13 @@ class NativeOperatorPracticalExamTests(unittest.TestCase):
         for family, stage in SCHEDULE["scenario_family_to_stage"].items():
             with self.subTest(family=family):
                 self.assertEqual(builder.curriculum_stage_for_scenario(family), stage)
+        self.assertTrue(set(builder.FAMILY_REQUIRED_CHECKS).issubset(
+            set(SCHEDULE["scenario_family_to_stage"])
+        ))
+        self.assertEqual(
+            builder.curriculum_stage_for_scenario("two_bedroom_variable_plot"),
+            "architectural_reasoning_and_native_building",
+        )
         self.assertEqual(list(trainer.PHASE2_STAGE_ORDER), SCHEDULE["curriculum_stage_order"])
         self.assertEqual(
             list(trainer.CURRICULUM_STAGE_ORDER[:len(SCHEDULE["curriculum_stage_order"])]),
