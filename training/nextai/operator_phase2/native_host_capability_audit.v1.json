@@ -1,0 +1,295 @@
+{
+  "schema_version": "1.0.0",
+  "reviewed_on": "2026-12-21",
+  "purpose": "Evidence-based audit of what the four supported desktop hosts can currently do, what the existing code exposes, and what must be added before collecting training traces.",
+  "supported_hosts": [
+    "autocad",
+    "freecad",
+    "revit",
+    "bimcraft"
+  ],
+  "excluded_hosts": [
+    "nextcad"
+  ],
+  "status_definitions": {
+    "declared": "Present in the adapter's capability declaration.",
+    "implemented_limited": "Native implementation exists but has material parameter, geometry, or workflow limits.",
+    "implemented_specialist_builder": "A specialised native builder exists, but is not yet exposed as a complete general-purpose operator tool.",
+    "reference_catalogue_only": "A source-derived tool list exists; live installed-host catalogue and schemas remain authoritative.",
+    "not_demonstrated": "No matching native operation was confirmed in the inspected code.",
+    "desktop_verified": "Must only be assigned after executing in the actual installed desktop application and verifying the result."
+  },
+  "host_findings": {
+    "autocad": {
+      "inspected_files": [
+        "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs",
+        "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs",
+        "adapters/autocad/NextAI.AutoCAD/MEPDrawingBuilder.cs",
+        "adapters/autocad/NextAI.AutoCAD/NextAIHostAcceptanceCommands.cs"
+      ],
+      "declared_capabilities": [
+        {
+          "id": "autocad.inspect_drawing",
+          "status": "declared"
+        },
+        {
+          "id": "autocad.create_line",
+          "status": "implemented_limited",
+          "limitation": "The inspected command creates one fixed 1000-unit line from the origin; it does not accept arbitrary start/end points, direction, length, or a live selection."
+        },
+        {
+          "id": "autocad.create_layer",
+          "status": "declared"
+        }
+      ],
+      "verified_in_source": [
+        "Native editable 2D floor-plan builder creates wall strips, openings, room labels and dimensions.",
+        "The inspected floor-plan contract uses a rectangular building envelope and rectangular room records.",
+        "A separate multi-storey builder creates separate 2D storey plans in model space; stair representation is native 2D plan detail, not a 3D stair/building model.",
+        "MEP builder creates editable schematic layers, device symbols and route polylines; its own messages state the result is not an engineered or construction-approved design.",
+        "A host acceptance command exists in source and is designed to create, save, reopen and inspect a sample DWG."
+      ],
+      "required_native_tool_families": [
+        "Parameterized LINE, ARC, PLINE, CIRCLE, RECTANG, POLYGON and closed-boundary/region creation.",
+        "Object snaps, coordinate input, relative coordinates, ortho/polar modes and unit-aware dimension input.",
+        "Selection by click/window/crossing/fence, selection inspection, region selection and reliable selection receipts.",
+        "OFFSET, TRIM, EXTEND, FILLET, CHAMFER, MOVE, COPY, ROTATE, MIRROR, SCALE, ARRAY, JOIN, BREAK and HATCH.",
+        "Layers, blocks, symbols, text, leaders, dimensions, tables, layouts and plotting.",
+        "3D solid operations appropriate to the installed AutoCAD edition: EXTRUDE, REVOLVE, SWEEP, LOFT, UNION, SUBTRACT, INTERSECT, FILLET and CHAMFER, plus view/UCS control.",
+        "Architectural, MEP and mechanical drawing generation from dimensions and source references.",
+        "Drawing inspection, geometric validation, undo/recovery and save-close-reopen verification."
+      ],
+      "gaps": [
+        "Current adapter declaration is far smaller than the native command families required.",
+        "The fixed LINE command is not a teachable general line tool.",
+        "The inspected floor-plan path cannot represent general L/C/U/T/stepped/irregular perimeter geometry through its rectangular envelope/room contract.",
+        "Multi-storey drawing sheets and stair plan details must not be described as a native 3D building or 3D stair.",
+        "MEP output is schematic and needs separate engineering validation.",
+        "The inspected builders do not demonstrate native 3D mechanical feature modelling, elevation/section production or column-grid reasoning."
+      ],
+      "desktop_acceptance_required": [
+        "Parameterized line and every supported arc construction mode in the installed AutoCAD version.",
+        "Polyline with straight and arc segments, close boundary, selection modes and edit/undo.",
+        "Two- and three-dimensional mechanical-part tasks with native editable entities/solids.",
+        "Architectural plan with dimensions, doors/windows, layers, area checks and at least one non-rectangular footprint.",
+        "MEP source drawing reconstruction and layer/entity checks.",
+        "Save, close, reopen and inspect the resulting DWG."
+      ]
+    },
+    "freecad": {
+      "inspected_files": [
+        "adapters/freecad/NextAIWorkbench/adapter.py",
+        "adapters/freecad/NextAIWorkbench/floorplan_builder.py",
+        "adapters/freecad/NextAIWorkbench/nextai_panel.py",
+        "adapters/freecad/NextAIWorkbench/elevation_builder.py",
+        "adapters/freecad/NextAIWorkbench/mep_native_builder.py",
+        "adapters/nextcad-ai/NextAI/next_ai/native_ui_catalog.py"
+      ],
+      "declared_capabilities": [
+        {
+          "id": "freecad.inspect_document",
+          "status": "declared"
+        },
+        {
+          "id": "freecad.create_box",
+          "status": "declared"
+        },
+        {
+          "id": "freecad.create_line",
+          "status": "declared"
+        }
+      ],
+      "verified_in_source": [
+        "A specialist Arch builder creates native Arch walls, Spaces, openings, labels and dimensions.",
+        "A separate multi-storey building path assembles native levels, building parts, slabs, staircase objects, roof objects and TechDraw elevation views.",
+        "A separate MEP path creates editable native schematic objects and multi-storey MEP sheets.",
+        "The multi-storey receipt reports native solid validation, but save/reopen is explicitly reported as not performed.",
+        "The existing UI catalogue helper reads live FreeCAD commands and toolbar actions; reading a toolbar item does not execute it."
+      ],
+      "required_native_tool_families": [
+        "Sketcher::SketchObject creation, line/arc/circle geometry and fully parameterized geometric/dimensional constraints.",
+        "Constraint inspection, degrees-of-freedom reporting, solver diagnostics and edit/recompute operations.",
+        "PartDesign Body and native additive/subtractive feature history: Pad, Pocket, Revolution, Groove, Additive/Subtractive Loft, Sweep/Pipe, Fillet and Chamfer.",
+        "Part primitives and Boolean operations where appropriate, plus shape validity, solid count, volume and bounding-box checks.",
+        "Draft 2D architectural drafting, dimensions, layers, arrays, wires, face-boundary operations and TechDraw projections.",
+        "Arch walls, spaces, doors/windows, levels, slabs, roofs, stairs, elevations and sections.",
+        "Native MEP drawing objects and route/connectivity validation.",
+        "Selection, active workbench/view, current document, units, task panel and save-close-reopen observation."
+      ],
+      "gaps": [
+        "The general adapter only advertises inspect, box and line; it does not expose Sketcher constraints or PartDesign feature operations.",
+        "The inspected architectural builders are specialist paths, not proof that the general operator can plan and execute arbitrary Sketcher/PartDesign sequences.",
+        "The single-storey floor-plan builder rejects multiple levels in one operation; multi-storey construction uses a separate workflow.",
+        "MEP objects are explicitly marked schematic-only unless a separate engineering-calculation/review package is supplied.",
+        "The builder receipt still says save/reopen was not performed."
+      ],
+      "desktop_acceptance_required": [
+        "Build and fully constrain a dimensioned native sketch; edit one dimension and confirm dependent geometry updates.",
+        "Create a PartDesign Body from a sketch and execute Pad, Pocket, Revolution, Fillet and Chamfer with feature history intact.",
+        "Reconstruct a dimensioned mechanical drawing from a 2D source and produce native editable solids plus TechDraw views.",
+        "Create a multi-storey architectural model and verify walls, spaces, hosted openings, slabs, stairs, roof and elevations.",
+        "Create an MEP schematic linked to the same architecture and inspect native objects and routes.",
+        "Save, close, reopen and revalidate the FreeCAD document."
+      ]
+    },
+    "revit": {
+      "inspected_files": [
+        "adapters/revit/NextAI.Revit/NextAIApplication.cs",
+        "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs"
+      ],
+      "declared_capabilities": [
+        {
+          "id": "revit.inspect_project",
+          "status": "declared"
+        },
+        {
+          "id": "revit.create_wall",
+          "status": "declared"
+        }
+      ],
+      "verified_in_source": [
+        "The single-level builder creates native Revit Walls, bounded Room elements, Room Tags and hosted Door/Window FamilyInstances when required families are loaded.",
+        "The multi-storey builder creates native levels, wall/room/opening objects and distinct floor-plate offsets.",
+        "The current multi-storey stair implementation creates 2D detail curves on connected floor plans and explicitly reports that it does not create a 3D Revit Stair element."
+      ],
+      "required_native_tool_families": [
+        "Levels, grids, walls, room-bounding boundaries, Rooms, areas, doors, windows and room tags.",
+        "Native floors/slabs, roof footprints and roof elements.",
+        "Native Revit Stairs, landings, runs, railings and stair openings.",
+        "Architectural and structural columns, beams and grid/level alignment tools.",
+        "Front/rear/left/right elevations, building sections, callouts, dimensions, tags and sheets.",
+        "Native HVAC ducts/fittings/terminals/mechanical systems; plumbing pipes/fittings/fixtures/piping systems; electrical devices, panels, circuits, wire and cable tray.",
+        "Family/type discovery, family-symbol activation, parameter reads/writes, element selection and relationship inspection.",
+        "Document transactions, rollback, regeneration, warnings, save-close-reopen and element-ID validation."
+      ],
+      "gaps": [
+        "The inspected application capability declaration exposes only project inspection and wall creation.",
+        "The inspected multi-storey builder has 2D stair details, not true 3D Revit Stairs.",
+        "The multi-storey receipt states floor slabs are not generated, roof is not generated and combined elevations are not generated.",
+        "No native column/grid placement, section/elevation workflow or MEP systems operation was confirmed in the inspected NextAI builders."
+      ],
+      "desktop_acceptance_required": [
+        "Create a two-storey Revit building with distinct floorplates, native floors, an actual Revit Stair, landings, railings and shaft/opening.",
+        "Place doors/windows as hosted families and inspect their host relationships.",
+        "Place architectural and structural columns on a user-approved grid and verify alignment and levels.",
+        "Create a roof, four elevations and at least two sections.",
+        "Create linked duct, pipe and electrical systems with native components and connection checks.",
+        "Save, close, reopen and inspect native element counts, IDs, levels and system connectivity."
+      ]
+    },
+    "bimcraft": {
+      "inspected_files": [
+        "adapters/bimcraft/mcp_client.py",
+        "docs/next-ai/catalogs/BIMCRAFT_NATIVE_COMMANDS.v1.json"
+      ],
+      "declared_capabilities": [
+        {
+          "id": "bimcraft.live_mcp_tools",
+          "status": "reference_catalogue_only",
+          "detail": "The client obtains live MCP tools and native commands from the running BIMCraft process."
+        },
+        {
+          "id": "bimcraft.execute_atomic",
+          "status": "implemented_limited",
+          "detail": "The client refreshes the live command catalogue, validates command IDs, requests an atomic dry run and only executes after approval."
+        }
+      ],
+      "verified_in_source": [
+        "The branch contains a source-derived reference catalogue with 215 commands.",
+        "The client can capture the live MCP tool schemas, native command catalogue and project inspection without mutating the project.",
+        "The client distinguishes architectural column from structural_column.",
+        "The reference catalogue includes walls, rooms, doors/windows, levels, floors, roofs, stairs, railings, grids, elevations, sections, detail lines, dimensions, ducts, pipes, conduits, cable trays, wires, circuits and panels."
+      ],
+      "required_native_tool_families": [
+        "Live tool/schema discovery and BIMCraft version/project/unit/level/view/selection context capture.",
+        "Architectural walls, rooms, openings, floors, ceilings, roofs, stairs, railings, elevations and sections.",
+        "Grids, architectural columns and separate structural columns; beam and footing operations where available.",
+        "Line/detail-line/arc/polyline operations, dimensions, trim/extend, fillet, offset, move/copy/rotate/mirror and selection.",
+        "Duct, pipe, conduit, cable tray, wire, circuit, panel, connection/network and schedule operations.",
+        "Project inspection, warnings, geometry queries, schedules, atomic dry-run, explicit approval, execution receipt and save/reopen."
+      ],
+      "gaps": [
+        "The 215-command source-derived file cannot replace the live list_commands response from the installed BIMCraft version.",
+        "No live BIMCraft installation or actual desktop operation was exercised during this repository audit.",
+        "Each command must be checked against its live schema, project context, dry-run result and actual post-execution geometry."
+      ],
+      "desktop_acceptance_required": [
+        "Capture live host version, project state, MCP tool list and complete native command schemas.",
+        "Create and inspect architectural wall/room/door/window/floor/roof/stair/column operations.",
+        "Verify architectural column and structural column are handled as separate object types.",
+        "Create linked MEP networks and check connectivity/diagnostics.",
+        "Create detail line/arc geometry, dimensions and selection operations.",
+        "Run dry-run, approve, execute, inspect, save, close, reopen and revalidate a native .bimc project."
+      ]
+    }
+  },
+  "cross_host_requirements": {
+    "design_intake": [
+      "Ask project type and intended use.",
+      "Ask site/plot dimensions, units, orientation, setbacks and access constraints where relevant.",
+      "Ask requested bedroom count, ensuite policy, bathrooms, living/sitting rooms, kitchen/dining arrangement and any special rooms.",
+      "Ask storey count, named storeys, floor-to-floor heights, distinct floorplate requirements and double-height/void requirements.",
+      "Ask for footprint preference: rectangle, L, C, U, T, stepped, asymmetric or free polygon; do not silently force a non-rectangular request into a rectangle.",
+      "Ask desired total/room area budget in square metres and clarify any conflicts between required rooms and available area.",
+      "Ask stair type and location; distinguish a dog-leg/half-turn plan from an actual 3D BIM stair element.",
+      "Ask about column/grid assumptions and whether the user has an engineer-approved structural grid or column schedule."
+    ],
+    "architecture_validation": [
+      "Room count and room functions match the brief.",
+      "Rooms are enclosed, non-overlapping and within the site/building boundary.",
+      "Room areas and total floor area are recomputed from model geometry and reported in square metres.",
+      "Doors are hosted by walls and provide valid circulation; windows are hosted by the intended walls.",
+      "Circulation connects the entrance, living areas, bedrooms and service spaces.",
+      "Stairs connect named levels and the opening/void is coordinated across floorplates.",
+      "Columns are placed against an explicit grid/structural concept; placement alone is not a structural adequacy certificate.",
+      "Elevations and sections are generated from the same building model and show consistent levels/openings/roof.",
+      "MEP routes and fixtures reference the same building/floor context and report clashes or unresolved connections."
+    ],
+    "mechanical_validation": [
+      "Source views and dimensions are reconciled before modelling.",
+      "Sketches retain editable geometry and explicit constraints where supported.",
+      "PartDesign feature order and references remain editable.",
+      "Solids are valid, closed as required, and checked for solid count, volume and bounding box.",
+      "Dimensioned 2D projections are generated from the native solid when required.",
+      "The reopened file preserves feature history, geometry and dimensions."
+    ],
+    "structural_safety_boundary": "NextAI may propose column grids and place user-approved architectural/structural column objects. It must not claim column sizes, load paths, reinforcement, foundations or code adequacy have been engineered unless separately validated by the required structural calculations and qualified review."
+  },
+  "trace_record_minimum": {
+    "record_must_contain": [
+      "Original user request and every clarification/answer that affected geometry.",
+      "Source image/drawing with provenance, licence, SHA-256 and split group.",
+      "Exact host, application version, add-on version, document state, units, active view/workbench and selection context.",
+      "Live native tool catalogue snapshot and the exact argument schema for every tool used.",
+      "Ordered operations with exact arguments, user approvals, native responses, created object IDs and error/recovery steps.",
+      "Post-operation model inspection and geometry/dimension/relationship validation results.",
+      "Native project artifact, save result, close result, reopen result and post-reopen verification."
+    ],
+    "rejection_rules": [
+      "Reject fabricated tool calls or examples created only by writing a prompt/action sequence.",
+      "Reject a toolbar screenshot or menu label as proof that a tool is executable.",
+      "Reject a generated image as proof of an editable native drawing/model.",
+      "Reject successful creation receipts without independent geometry and persistence checks.",
+      "Split by source drawing/building family and related derived assets to prevent train/test leakage."
+    ]
+  },
+  "training_readiness": {
+    "existing_phase2_profile_trace_target": 7600,
+    "existing_phase2_host_allocation": {
+      "autocad": 2660,
+      "revit": 2660,
+      "freecad": 1140,
+      "bimcraft": 1140
+    },
+    "verified_native_trace_count_in_this_audit": 0,
+    "live_desktop_acceptance_runs_verified_in_this_audit": 0,
+    "preflight_workflow": {
+      "run_id": 50764008262,
+      "status": "success",
+      "scope": "data-contract and software preflight only; not native desktop application acceptance"
+    },
+    "gpu_submission_authorized": false,
+    "reason": "The current adapter coverage and actual desktop evidence are not yet sufficient to certify the four-host operator. Do not start the additional 10,000 optimizer steps on the basis of schema/CI success alone."
+  },
+  "source_code_commit_reviewed": "4a448b9f1863d8bfdea606586d9ed8f2cc8b8485"
+}
