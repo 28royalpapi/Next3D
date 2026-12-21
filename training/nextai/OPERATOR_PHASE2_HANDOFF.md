@@ -1,5 +1,8 @@
 # NextAI Phase 2 — native CAD/BIM operator handoff
 
+> Superseded for the current training target by [OPERATOR_10000_HANDOFF.md](OPERATOR_10000_HANDOFF.md). This older document records the historical 8,000-step proposal and must not be used to configure the new Kaggle run.
+
+
 **Status: design and data-contract implementation in progress. No Phase 2 GPU run is approved or submitted.**
 
 This file is the durable handoff for future chats and contributors. Read it before changing the NextAI training workflow.
