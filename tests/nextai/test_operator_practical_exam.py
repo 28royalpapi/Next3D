@@ -131,11 +131,16 @@ class NativeOperatorPracticalExamTests(unittest.TestCase):
 
     def test_housebench_is_external_held_out_and_never_a_training_source(self):
         housebench = next(
-            item for item in SOURCES["hold_or_skip"]
+            item for item in SOURCES["selected_candidates"]
             if item["id"] == "housebench-planexam"
         )
-        self.assertEqual(housebench["status"], "strictly_held_out")
-        self.assertIn("never fine-tune", housebench["reason"].lower())
+        contamination_hold = next(
+            item for item in SOURCES["hold_or_skip"]
+            if item["id"] == "HouseBench-PlanExam-train-contamination"
+        )
+        self.assertEqual(housebench["status"], "selected_external_heldout_exam")
+        self.assertEqual(contamination_hold["status"], "strictly_held_out")
+        self.assertIn("never fine-tune", contamination_hold["reason"].lower())
         self.assertTrue(EXAM["exam_policy"]["train_test_isolation"].lower().find("housebench") >= 0)
 
     def test_cad_cua_zero_action_event_rows_are_not_native_traces(self):
