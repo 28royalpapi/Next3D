@@ -296,6 +296,9 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
     paired_count = int(plan_manifest.get("paired_storey_group_count", 0))
     bedroom_coverage = set(int(value) for value in plan_manifest.get("apartment_bedroom_count_coverage", []))
     stair_count = int(plan_manifest.get("staircase_reference_records", 0))
+    apartment_unit_count = int(plan_manifest.get("selected_apartment_unit_count", 0))
+    apartment_unit_typologies = int(plan_manifest.get("distinct_apartment_unit_typology_count", 0))
+    apartment_bedroom_coverage = set(int(value) for value in plan_manifest.get("apartment_unit_bedroom_count_coverage", []))
     if typology_count < 30:
         raise ValueError(f"Need at least 30 distinct apartment typologies; found {typology_count}.")
     if paired_count < 30:
@@ -306,6 +309,18 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         raise ValueError(f"Reference pack must include at least 30 stair-containing floorplans; found {stair_count}.")
     if plan_manifest.get("paired_storeys_are_same_duplex_unit") is not False:
         raise ValueError("Paired storey references must not be mislabelled as a verified duplex apartment.")
+    if apartment_unit_count < 200:
+        raise ValueError(f"Need 200 individual source-derived apartment unit plans; found {apartment_unit_count}.")
+    if apartment_unit_typologies < 30:
+        raise ValueError(f"Need 30 distinct individual apartment typologies; found {apartment_unit_typologies}.")
+    if apartment_bedroom_coverage != {1, 2, 3}:
+        raise ValueError(f"Apartment unit plans must include 1BR, 2BR and 3BR; found {sorted(apartment_bedroom_coverage)}.")
+    unit_manifest_path = plan_pack / "apartment_units" / "manifest.json"
+    if not unit_manifest_path.is_file():
+        raise ValueError("Verified individual apartment unit plan manifest is missing.")
+    unit_manifest = json.loads(unit_manifest_path.read_text(encoding="utf-8"))
+    if unit_manifest.get("status") != "PASS" or int(unit_manifest.get("training_apartment_unit_count", 0)) < 200:
+        raise ValueError("Individual apartment unit pack did not pass its 200-plan validation gate.")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     splits: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -375,6 +390,10 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         "distinct_architectural_reference_plan_count": plan_count,
         "distinct_apartment_typology_count": typology_count,
         "apartment_bedroom_count_coverage": sorted(bedroom_coverage),
+        "selected_apartment_unit_count": apartment_unit_count,
+        "distinct_apartment_unit_typology_count": apartment_unit_typologies,
+        "apartment_unit_bedroom_count_coverage": sorted(apartment_bedroom_coverage),
+        "apartment_unit_reference_manifest_sha256": unit_manifest.get("manifest_sha256"),
         "paired_storey_group_count": paired_count,
         "staircase_reference_records": stair_count,
         "paired_storeys_are_same_duplex_unit": False,
