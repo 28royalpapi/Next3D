@@ -1,0 +1,1063 @@
+{
+  "schema_version": "nextai.native-ui-surface-inventory.v1",
+  "updated_utc": "2026-12-21",
+  "evidence_class": "published_product_documentation_and_source_api_references",
+  "live_runtime_catalogue_status": "NOT_CAPTURED",
+  "supported_hosts": [
+    "autocad",
+    "revit",
+    "freecad",
+    "bimcraft"
+  ],
+  "instruction": "This is a documentation-derived map of user-visible command surfaces and operation references. It does not assert that a toolbar button is callable in every software version. Before native execution, inspect the live host identity/version and discover its executable command list and exact argument schemas.",
+  "host_version_policy": {
+    "autocad": "Resolve API assemblies, command prompts and ribbon differences for each installed AutoCAD year; do not infer 2014-2027 compatibility from 2027 docs.",
+    "revit": "Resolve the exact Revit API assembly/runtime and overloads for the installed major version; avoid compiling one API target and declaring all releases supported.",
+    "freecad": "Inspect the installed FreeCAD version and available workbenches; feature class/property names may change between major versions.",
+    "bimcraft": "Call the running MCP tools/list and list_commands; static wiki command examples do not replace the live inputSchema."
+  },
+  "host_ui_surfaces": {
+    "autocad": [
+      {
+        "name": "Home ribbon — Draw",
+        "tools": [
+          "LINE",
+          "PLINE",
+          "ARC",
+          "CIRCLE",
+          "RECTANG",
+          "POLYGON",
+          "SPLINE",
+          "HATCH",
+          "BOUNDARY",
+          "REGION"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027",
+          "acad_hatch_2027"
+        ]
+      },
+      {
+        "name": "Home ribbon — Modify",
+        "tools": [
+          "MOVE",
+          "COPY",
+          "ROTATE",
+          "MIRROR",
+          "OFFSET",
+          "TRIM",
+          "EXTEND",
+          "FILLET",
+          "CHAMFER",
+          "ARRAY",
+          "JOIN",
+          "BREAK",
+          "STRETCH",
+          "EXPLODE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Annotate ribbon",
+        "tools": [
+          "DIMLINEAR",
+          "DIMALIGNED",
+          "DIMRADIUS",
+          "DIMDIAMETER",
+          "DIMANGULAR",
+          "MLEADER",
+          "MTEXT",
+          "TEXT",
+          "TABLE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Layers and Properties",
+        "tools": [
+          "LAYER",
+          "PROPERTIES",
+          "MATCHPROP",
+          "LIST"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "Insert ribbon",
+        "tools": [
+          "INSERT",
+          "XREF",
+          "ATTACH",
+          "IMAGE"
+        ],
+        "version_scope": "AutoCAD product/version dependent",
+        "source_ids": [
+          "acad_insert_2027",
+          "acad_command_index_2027"
+        ]
+      },
+      {
+        "name": "3D modelling",
+        "tools": [
+          "EXTRUDE",
+          "REVOLVE",
+          "SWEEP",
+          "LOFT",
+          "PRESSPULL",
+          "UNION",
+          "SUBTRACT",
+          "INTERSECT",
+          "SLICE",
+          "SOLIDEDIT"
+        ],
+        "version_scope": "AutoCAD product/version dependent; not all LT editions expose the same solids",
+        "source_ids": [
+          "acad_extrude_2027",
+          "acad_revolve_2027",
+          "acad_sweep_2026",
+          "acad_subtract_2027",
+          "acad_intersect_2027"
+        ]
+      },
+      {
+        "name": "Command line and .NET API",
+        "tools": [
+          "Editor.GetSelection",
+          "Database.Transaction",
+          "Entity/DBObject lifecycle",
+          "Document save APIs"
+        ],
+        "version_scope": "Versioned .NET API; exact assemblies/runtime must match host version",
+        "source_ids": [
+          "acad_selection",
+          "acad_transaction"
+        ]
+      }
+    ],
+    "revit": [
+      {
+        "name": "Architecture ribbon",
+        "tools": [
+          "Wall",
+          "Door",
+          "Window",
+          "Component",
+          "Column",
+          "Floor",
+          "Ceiling",
+          "Roof",
+          "Stair",
+          "Ramp",
+          "Railing",
+          "Room",
+          "Area",
+          "Shaft Opening",
+          "Curtain System"
+        ],
+        "version_scope": "Ribbon and API surfaces vary by Revit release",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor",
+          "revit_room",
+          "revit_hosted",
+          "revit_stairs",
+          "revit_roof"
+        ]
+      },
+      {
+        "name": "Structure ribbon",
+        "tools": [
+          "Structural Column",
+          "Beam",
+          "Brace",
+          "Foundation",
+          "Rebar",
+          "Structural Floor"
+        ],
+        "version_scope": "Ribbon and licensed feature availability vary by release",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor"
+        ]
+      },
+      {
+        "name": "Systems — HVAC/Plumbing",
+        "tools": [
+          "Duct",
+          "Duct Fitting",
+          "Duct Accessory",
+          "Air Terminal",
+          "Pipe",
+          "Pipe Fitting",
+          "Pipe Accessory",
+          "Plumbing Fixture",
+          "Mechanical Equipment",
+          "Space"
+        ],
+        "version_scope": "MEP templates, families, system types and connectors must exist in the project",
+        "source_ids": [
+          "revit_duct",
+          "revit_pipe"
+        ]
+      },
+      {
+        "name": "Systems — Electrical",
+        "tools": [
+          "Conduit",
+          "Cable Tray",
+          "Wire",
+          "Lighting Fixture",
+          "Electrical Equipment",
+          "Device",
+          "Circuit"
+        ],
+        "version_scope": "Electrical system types and loaded families must exist in the project",
+        "source_ids": [
+          "revit_conduit_2026",
+          "revit_cabletray_2026"
+        ]
+      },
+      {
+        "name": "View / Annotate / Insert",
+        "tools": [
+          "Section",
+          "Elevation",
+          "Callout",
+          "Sheet",
+          "View",
+          "Dimension",
+          "Tag",
+          "Schedule",
+          "Import CAD",
+          "Link Revit"
+        ],
+        "version_scope": "View/annotation API behaviour and permissions vary by document state",
+        "source_ids": [
+          "revit_wall",
+          "revit_floor"
+        ]
+      },
+      {
+        "name": "Properties palette / Project Browser / Modify",
+        "tools": [
+          "Element properties",
+          "Type selector",
+          "Level assignment",
+          "Host relationships",
+          "Move",
+          "Copy",
+          "Rotate",
+          "Mirror",
+          "Align",
+          "Trim/Extend",
+          "Join"
+        ],
+        "version_scope": "UI labels and availability depend on selection and active view",
+        "source_ids": [
+          "revit_hosted",
+          "revit_room"
+        ]
+      }
+    ],
+    "freecad": [
+      {
+        "name": "Draft workbench",
+        "tools": [
+          "Line",
+          "Wire",
+          "Rectangle",
+          "Circle",
+          "Arc",
+          "BSpline",
+          "Offset",
+          "Trimex",
+          "Join",
+          "Move",
+          "Rotate",
+          "Clone",
+          "Array"
+        ],
+        "version_scope": "Workbench/command names differ across FreeCAD releases",
+        "source_ids": [
+          "freecad_line",
+          "freecad_draft_wire",
+          "freecad_draft_rectangle"
+        ]
+      },
+      {
+        "name": "Sketcher workbench",
+        "tools": [
+          "Create geometry",
+          "Coincident",
+          "Horizontal/Vertical",
+          "Tangent",
+          "Equal",
+          "Distance",
+          "Radius",
+          "Angle",
+          "Fully constrain"
+        ],
+        "version_scope": "Toolbars vary by workbench preference and FreeCAD release",
+        "source_ids": [
+          "freecad_sketch"
+        ]
+      },
+      {
+        "name": "Part workbench",
+        "tools": [
+          "Box",
+          "Cylinder",
+          "Sphere",
+          "Extrude",
+          "Revolve",
+          "Sweep",
+          "Loft",
+          "Fuse",
+          "Cut",
+          "Common",
+          "Fillet",
+          "Chamfer"
+        ],
+        "version_scope": "Part workbench and shape-kernel support vary by release",
+        "source_ids": [
+          "freecad_line",
+          "freecad_part_box"
+        ]
+      },
+      {
+        "name": "Part Design workbench",
+        "tools": [
+          "Body",
+          "Sketch",
+          "Pad",
+          "Pocket",
+          "Revolution",
+          "Groove",
+          "Fillet",
+          "Chamfer",
+          "Pattern",
+          "Hole",
+          "Dress-up"
+        ],
+        "version_scope": "Feature support and property schemas vary by FreeCAD release",
+        "source_ids": [
+          "freecad_partdesign",
+          "freecad_partdesign_pad",
+          "freecad_partdesign_pocket",
+          "freecad_partdesign_revolution",
+          "freecad_partdesign_fillet",
+          "freecad_partdesign_chamfer"
+        ]
+      },
+      {
+        "name": "BIM / Arch workbench",
+        "tools": [
+          "Wall",
+          "Window",
+          "Door",
+          "Structure",
+          "Building Part",
+          "Stairs",
+          "Roof",
+          "Site",
+          "Space",
+          "IFC"
+        ],
+        "version_scope": "Arch/BIM workbench naming evolved; inspect installed workbenches and API",
+        "source_ids": [
+          "freecad_wall",
+          "freecad_window"
+        ]
+      },
+      {
+        "name": "TechDraw workbench",
+        "tools": [
+          "Page",
+          "View",
+          "Projection Group",
+          "Section View",
+          "Detail View",
+          "Dimension",
+          "Annotation",
+          "Export"
+        ],
+        "version_scope": "Drawing view and page-template features vary by FreeCAD release",
+        "source_ids": [
+          "freecad_techdraw",
+          "freecad_techdraw_workbench"
+        ]
+      }
+    ],
+    "bimcraft": [
+      {
+        "name": "File and Projects",
+        "tools": [
+          "new",
+          "open",
+          "save",
+          "export",
+          "recover",
+          "publish"
+        ],
+        "version_scope": "Use the live BIMCraft release catalogue",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      },
+      {
+        "name": "Architecture",
+        "tools": [
+          "wall",
+          "door",
+          "window",
+          "column",
+          "component",
+          "floor",
+          "ceiling",
+          "roof",
+          "stair",
+          "ramp",
+          "railing",
+          "room",
+          "shaft",
+          "dormer",
+          "level",
+          "grid"
+        ],
+        "version_scope": "Documented commands; exact MCP input schema is discovered from the running host",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start",
+          "bimcraft_doors_windows"
+        ]
+      },
+      {
+        "name": "Structure",
+        "tools": [
+          "beam",
+          "footing",
+          "strip_footing",
+          "structural_column",
+          "rebar",
+          "reinforce"
+        ],
+        "version_scope": "Availability depends on installed BIMCraft build/project settings",
+        "source_ids": [
+          "bimcraft_all_commands"
+        ]
+      },
+      {
+        "name": "MEP disciplines",
+        "tools": [
+          "pipe",
+          "conduit",
+          "device",
+          "conductors",
+          "cabling",
+          "plumbing",
+          "electrical",
+          "lightning protection",
+          "data"
+        ],
+        "version_scope": "Discover exact live MEP operations before execution",
+        "source_ids": [
+          "bimcraft_desktop_tour",
+          "bimcraft_all_commands"
+        ]
+      },
+      {
+        "name": "Annotate and document",
+        "tools": [
+          "dimension",
+          "text",
+          "tag",
+          "spot",
+          "spot_coordinate",
+          "detail",
+          "filled_region",
+          "group",
+          "schedule"
+        ],
+        "version_scope": "Tool names and schemas can vary by installed build",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_desktop_tour"
+        ]
+      },
+      {
+        "name": "Views and sheets",
+        "tools": [
+          "section",
+          "elevation",
+          "render",
+          "sheet",
+          "place",
+          "title_block",
+          "schedule",
+          "view_template"
+        ],
+        "version_scope": "Resolve valid active views/sheets and live schemas",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      },
+      {
+        "name": "Modify and inspect",
+        "tools": [
+          "move",
+          "copy",
+          "rotate",
+          "mirror",
+          "align",
+          "trim",
+          "split",
+          "offset",
+          "delete",
+          "inspect",
+          "undo",
+          "redo",
+          "filter_selection"
+        ],
+        "version_scope": "Resolve tools and target IDs from live model inspection",
+        "source_ids": [
+          "bimcraft_all_commands",
+          "bimcraft_start"
+        ]
+      }
+    ]
+  },
+  "documented_native_operation_ids": {
+    "autocad": [
+      "acad.line",
+      "acad.polyline",
+      "acad.arc",
+      "acad.rectangle",
+      "acad.modify",
+      "acad.dimension",
+      "acad.selection",
+      "acad.transaction",
+      "acad.circle",
+      "acad.hatch",
+      "acad.block_insert",
+      "acad.move",
+      "acad.copy",
+      "acad.rotate",
+      "acad.mirror",
+      "acad.offset",
+      "acad.trim",
+      "acad.extend",
+      "acad.fillet",
+      "acad.chamfer",
+      "acad.array",
+      "acad.join",
+      "acad.break",
+      "acad.mtext",
+      "acad.aligned_dimension",
+      "acad.layer",
+      "acad.extrude",
+      "acad.revolve",
+      "acad.sweep",
+      "acad.union",
+      "acad.subtract",
+      "acad.intersect"
+    ],
+    "revit": [
+      "revit.wall",
+      "revit.floor",
+      "revit.room",
+      "revit.hosted",
+      "revit.stairs",
+      "revit.roof",
+      "revit.pipe",
+      "revit.duct",
+      "revit.stair_run",
+      "revit.conduit",
+      "revit.cabletray"
+    ],
+    "freecad": [
+      "freecad.line",
+      "freecad.sketch",
+      "freecad.wall",
+      "freecad.window",
+      "freecad.partdesign",
+      "freecad.techdraw",
+      "freecad.pad",
+      "freecad.pocket",
+      "freecad.revolution",
+      "freecad.fillet",
+      "freecad.chamfer",
+      "freecad.part_box",
+      "freecad.draft_wire",
+      "freecad.draft_rectangle",
+      "freecad.techdraw_view"
+    ],
+    "bimcraft": [
+      "bimcraft.inspect",
+      "bimcraft.catalogue",
+      "bimcraft.wall",
+      "bimcraft.openings",
+      "bimcraft.room",
+      "bimcraft.floor_roof",
+      "bimcraft.views",
+      "bimcraft.execute",
+      "bimcraft.new",
+      "bimcraft.level",
+      "bimcraft.grid",
+      "bimcraft.column",
+      "bimcraft.ceiling",
+      "bimcraft.stair",
+      "bimcraft.ramp",
+      "bimcraft.railing",
+      "bimcraft.shaft",
+      "bimcraft.dormer",
+      "bimcraft.beam",
+      "bimcraft.footing",
+      "bimcraft.pipe",
+      "bimcraft.conduit",
+      "bimcraft.section",
+      "bimcraft.elevation",
+      "bimcraft.sheet",
+      "bimcraft.place_view",
+      "bimcraft.export",
+      "bimcraft.render",
+      "bimcraft.undo"
+    ]
+  },
+  "sources": [
+    {
+      "id": "acad_line",
+      "host": "autocad",
+      "title": "LINE command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_pline",
+      "host": "autocad",
+      "title": "PLINE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-11883C70-6435-4F80-8FB4-F6E933B8FD94.htm",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_arc",
+      "host": "autocad",
+      "title": "ARC command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-30ECFD30-A1D6-4D60-9DD1-B487603F6772",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_rectang",
+      "host": "autocad",
+      "title": "RECTANG command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FCIV3D%2F2014%2FfilesACD%2FGUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75-htm.html",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_modify",
+      "host": "autocad",
+      "title": "OFFSET TRIM EXTEND FILLET operations",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-GettingStarted/files/GUID-29B2169B-01D9-429B-9DCD-5D3552E5E68E.htm",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_dimension",
+      "host": "autocad",
+      "title": "DIMLINEAR command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-E908848F-4621-43D2-B377-FD3FBC2B8848",
+      "publisher": "Autodesk AutoCAD 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_selection",
+      "host": "autocad",
+      "title": "Editor.GetSelection SelectionFilter",
+      "url": "https://help.autodesk.com/view/OARX/2027/ENU/?guid=OARX-ManagedRefGuide-Autodesk_AutoCAD_EditorInput_Editor_GetSelection_SelectionFilter",
+      "publisher": "Autodesk AutoCAD .NET 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "acad_transaction",
+      "host": "autocad",
+      "title": "Transaction.AddNewlyCreatedDBObject",
+      "url": "https://help.autodesk.com/view/OARX/2027/ENU/?guid=OARX-ManagedRefGuide-Autodesk_AutoCAD_DatabaseServices_Transaction_AddNewlyCreatedDBObject_DBObject__MarshalAsUnmanagedType_U1__bool",
+      "publisher": "Autodesk AutoCAD .NET 2027",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_wall",
+      "host": "revit",
+      "title": "Wall.Create overloads",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/0ce4c555-4cee-f5fd-2e84-43cacf34ac5c.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_floor",
+      "host": "revit",
+      "title": "Floor.Create curve-loop overload",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/a9c74a9f-46eb-a1b7-608e-2039f06be579.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_room",
+      "host": "revit",
+      "title": "Document.NewRoom Level UV",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/28262c8c-d18a-338c-eb17-f406438949d8.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_hosted",
+      "host": "revit",
+      "title": "NewFamilyInstance hosted overload",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/168d4c67-73dd-d7c8-4969-12846eeaddfa.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_stairs",
+      "host": "revit",
+      "title": "StairsEditScope.Start",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/3cc137bd-4b9c-e0c8-f93a-14536a11bd18.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_roof",
+      "host": "revit",
+      "title": "Document.NewFootPrintRoof",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/110741bf-b041-9f78-0832-ec9f5892cebc.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_pipe",
+      "host": "revit",
+      "title": "Pipe.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9550265f-5760-3c28-d023-d0373285855b.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_duct",
+      "host": "revit",
+      "title": "Duct.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9d345e78-2051-1452-e9b4-34432fb91088.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_line",
+      "host": "freecad",
+      "title": "Part.makeLine",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD Python API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_sketch",
+      "host": "freecad",
+      "title": "Sketcher SketchObject.addGeometry",
+      "url": "https://freecad.github.io/SourceDoc/d9/dad/classSketcher_1_1SketchObject.html",
+      "publisher": "FreeCAD Sketcher API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_wall",
+      "host": "freecad",
+      "title": "ArchWall.makeWall",
+      "url": "https://freecad.github.io/SourceDoc/d2/d8e/namespaceArchWall.html",
+      "publisher": "FreeCAD Arch API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_window",
+      "host": "freecad",
+      "title": "ArchWindow.makeWindow",
+      "url": "https://freecad.github.io/SourceDoc/d3/db7/namespaceArchWindow.html",
+      "publisher": "FreeCAD Arch API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_partdesign",
+      "host": "freecad",
+      "title": "PartDesign Body and feature classes",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD PartDesign API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_techdraw",
+      "host": "freecad",
+      "title": "TechDraw workbench and drawing views",
+      "url": "https://freecad.github.io/SourceDoc/",
+      "publisher": "FreeCAD TechDraw API",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "bimcraft_start",
+      "host": "bimcraft",
+      "title": "BIMCraft Getting Started",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Getting-Started",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Product documentation only; actual repository licence terms govern reuse of code."
+    },
+    {
+      "id": "bimcraft_readme",
+      "host": "bimcraft",
+      "title": "BIMCraft CLI and MCP command reference",
+      "url": "https://github.com/IPedrax/bimcraft",
+      "publisher": "BIMCraft source repository",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Product documentation only; actual repository licence terms govern reuse of code."
+    },
+    {
+      "id": "acad_command_index_2027",
+      "host": "autocad",
+      "title": "AutoCAD 2027 command index",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?page=commands&q=%2A",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_hatch_2027",
+      "host": "autocad",
+      "title": "HATCH command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FACD%2F2014%2FENU%2Ffiles%2FGUID-27C104F2-B687-4025-B50B-A58E37329832-htm.html",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_insert_2027",
+      "host": "autocad",
+      "title": "INSERT command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?guid=GUID-BB831F94-6385-4490-8DE9-7C565CD1B639",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_extrude_2027",
+      "host": "autocad",
+      "title": "EXTRUDE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-85FD1106-8F10-4EE8-B0FB-99F1E3AEE405.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_revolve_2027",
+      "host": "autocad",
+      "title": "REVOLVE command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENG/AutoCAD-Core/files/GUID-6FF936FD-99BA-432A-A43B-4573FD924AF3.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_sweep_2026",
+      "host": "autocad",
+      "title": "SWEEP command",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-2391CE97-3794-402C-8BC1-E2DCB452DD13.htm",
+      "publisher": "Autodesk AutoCAD 2026 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_subtract_2027",
+      "host": "autocad",
+      "title": "SUBTRACT command",
+      "url": "https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FCIV3D%2F2014%2FENU%2FfilesACD%2FGUID-14872FC1-8827-4D3B-978E-20936F9A78E5-htm.html",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "acad_intersect_2027",
+      "host": "autocad",
+      "title": "INTERSECT command",
+      "url": "https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-904008EB-D92A-4B69-B79F-6C3A033DB3DF.htm",
+      "publisher": "Autodesk AutoCAD 2027 command reference",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_stairsrun_2026",
+      "host": "revit",
+      "title": "StairsRun.CreateStraightRun",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/54fd7462-c16c-41bf-705f-ede3af0bc572.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_conduit_2026",
+      "host": "revit",
+      "title": "Conduit.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/d54ff31b-353b-eb13-337c-cee8abb021f7.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_cabletray_2026",
+      "host": "revit",
+      "title": "CableTray.Create",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/9c48be09-8466-3ad1-85a4-c0ac1eb0f9ed.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_pad",
+      "host": "freecad",
+      "title": "PartDesign Pad workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Pad",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_pocket",
+      "host": "freecad",
+      "title": "PartDesign Pocket workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Pocket",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_revolution",
+      "host": "freecad",
+      "title": "PartDesign Revolution workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Revolution",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_fillet",
+      "host": "freecad",
+      "title": "PartDesign Fillet workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Fillet",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_partdesign_chamfer",
+      "host": "freecad",
+      "title": "PartDesign Chamfer workbench reference",
+      "url": "https://wiki.freecad.org/PartDesign_Chamfer",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_draft_wire",
+      "host": "freecad",
+      "title": "Draft Wire tool reference",
+      "url": "https://wiki.freecad.org/Draft_Wire",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_draft_rectangle",
+      "host": "freecad",
+      "title": "Draft Rectangle tool reference",
+      "url": "https://wiki.freecad.org/Draft_Rectangle",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_part_box",
+      "host": "freecad",
+      "title": "Part Box primitive reference",
+      "url": "https://wiki.freecad.org/Part_Box",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "freecad_techdraw_workbench",
+      "host": "freecad",
+      "title": "TechDraw workbench reference",
+      "url": "https://wiki.freecad.org/TechDraw_Workbench",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_all_commands",
+      "host": "bimcraft",
+      "title": "BIMCraft All Commands",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/All-Commands",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_desktop_tour",
+      "host": "bimcraft",
+      "title": "BIMCraft Desktop Tour",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Desktop-Tour",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "bimcraft_doors_windows",
+      "host": "bimcraft",
+      "title": "BIMCraft Doors and Windows",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Doors-and-Windows",
+      "publisher": "BIMCraft official wiki",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    }
+  ]
+}
