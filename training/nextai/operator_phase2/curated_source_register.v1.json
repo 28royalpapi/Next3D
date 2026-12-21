@@ -279,7 +279,7 @@
       "source": "https://huggingface.co/datasets/nixuygnay/HouseBench_Taskbooks",
       "license": "CC-BY-4.0",
       "status": "strictly_held_out",
-      "reason": "All 300 taskbooks are the benchmark's public test suite. Keep them out of Phase 2 training, manual prompt tuning and scenario templating; use only for post-training independent evaluation."
+      "reason": "Never fine-tune, prompt-tune or train on these 300 taskbooks or any derived layouts. They are the benchmark's public test suite; keep them out of Phase 2 training, manual prompt tuning and scenario templating, and use only for post-training independent evaluation."
     }
   ],
   "curation_rules": [
