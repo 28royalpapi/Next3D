@@ -48,6 +48,18 @@ Mechanical CAD includes dimensioned components, car/body components, headlight d
 - Region/object selection: guide the user to position the cursor and select the intended region when supported; inspect the actual host selection result before modification.
 - Workspace awareness: observe selection changes, active view, active command, drawing changes and native tool responses rather than assuming user actions occurred.
 
+## Native application readiness gaps discovered during review
+
+The training contract is intentionally stricter than the present adapter implementations. Repository inspection found these current limitations:
+
+- AutoCAD currently advertises a small executable capability surface, including a fixed sample line operation and dedicated floor-plan/MEP commands; it does not yet expose a full measured line/arc/cursor-region selection tool suite through the broker.
+- Revit currently advertises a small capability list centred on native wall creation and floor-plan handoff; separate general line/arc/region-selection operations are not exposed as a complete NextAI action catalogue.
+- FreeCAD currently advertises native line and box creation; its toolbar/workbench inventory is read-only observation and is not itself an executable command API. Arc creation and interactive region-selection capabilities still need reviewed broker exposure.
+- BIMCraft supports live MCP `tools/list` and native `list_commands` discovery, but the actual command set is installation/project dependent and must be inspected and safely typed before it can count as an executable training operation.
+- The shared `floorplan_contract.py` currently defines a rectangular envelope and rectangular room geometries. It does not yet encode general polygon boundary loops. Therefore non-rectangular footprint training is forced through `nextai_action_plan.v2` native operations and must carry explicit independent evidence IDs for footprint topology, shape matching and boundary geometry. The older Designer Control floor-plan schema is not accepted for this family.
+
+These are implementation gates, not reasons to fabricate examples. The 10,000-step notebook remains fail-closed until genuine per-host traces prove the required tools and geometry in the real desktop applications. The training run cannot, by itself, create missing adapter capabilities or replace native host acceptance.
+
 ## Training-data admission requirements
 
 Phase 2 retains the established 7,600 distinct native operator-trace target, with host records distributed in the stated 35/35/15/15 proportions:
