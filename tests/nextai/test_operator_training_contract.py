@@ -60,20 +60,20 @@ class OperatorTrainingContractTests(unittest.TestCase):
     def test_rejects_unapproved_cross_host_mep_allocation(self):
         with self.assertRaisesRegex(ValueError, "not been approved"):
             trainer.validate_operator_phase2_manifest(
-                self.manifest(), max_steps=9000, cross_host_mep_approved=True
+                self.manifest(), max_steps=10000, cross_host_mep_approved=True
             )
 
     def test_rejects_knowledge_corpus_or_incomplete_native_dataset(self):
         manifest = self.manifest()
         manifest["training_is_operator_only"] = False
         with self.assertRaisesRegex(ValueError, "operator-only"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=9000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
     def test_rejects_missing_host_allocation(self):
         manifest = self.manifest()
         manifest["training_allocation_actual"]["autocad"] = 3199
         with self.assertRaisesRegex(ValueError, "training_allocation_actual"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=9000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
 
 if __name__ == "__main__":
