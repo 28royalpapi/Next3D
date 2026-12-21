@@ -1,0 +1,819 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Host-specific mapping from user-visible native CAD/BIM tool families to the actual native command/API surface. This is a reviewed reference map, not a permission to invent or invoke a tool. The running application's live catalog/schema and installed version always win.",
+  "supported_hosts": [
+    "autocad",
+    "freecad",
+    "revit",
+    "bimcraft"
+  ],
+  "excluded_hosts": [
+    "nextcad"
+  ],
+  "execution_rules": [
+    "At session start capture exact host name, product version, adapter version, current project/document, units, coordinate system, active view/workbench, selection and current command.",
+    "Capture live native command/tool names and their full argument schemas from the running application. Match every action to one of those schemas.",
+    "A toolbar, ribbon, menu label or screenshot is only an observation. It is not proof that a callable mutation exists.",
+    "For each mutation keep user approval, exact arguments, transaction/undo receipt, resulting native object IDs and post-operation inspection.",
+    "Never silently substitute a tool from another application. A host may use a different native object and different workflow for the same engineering intent.",
+    "If a required capability is absent, report it as unavailable and block the task rather than generating a fake action or pretending the task passed."
+  ],
+  "host_tools": {
+    "autocad": {
+      "discovery": "Inspect actual AutoCAD version, active MDI document, database units, current UCS, layer state, active command and Editor selection. Capture the installed command/managed API surface for that release.",
+      "drafting_commands": [
+        {
+          "intent": "line",
+          "commands": [
+            "LINE"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Line",
+            "Autodesk.AutoCAD.Geometry.Point3d"
+          ],
+          "required_parameters": [
+            "start_point",
+            "end_point",
+            "units",
+            "coordinate_context"
+          ]
+        },
+        {
+          "intent": "arc",
+          "commands": [
+            "ARC"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Arc"
+          ],
+          "construction_modes": [
+            "three_point",
+            "start_center_end",
+            "start_center_angle",
+            "start_center_length",
+            "start_end_radius"
+          ],
+          "required_parameters": [
+            "construction_mode",
+            "points_or_center",
+            "radius_or_angle_if_required",
+            "units"
+          ]
+        },
+        {
+          "intent": "polyline",
+          "commands": [
+            "PLINE",
+            "PEDIT"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Polyline"
+          ],
+          "required_parameters": [
+            "ordered_vertices",
+            "bulge_or_arc_segments",
+            "closed",
+            "elevation"
+          ]
+        },
+        {
+          "intent": "circle_and_profile",
+          "commands": [
+            "CIRCLE",
+            "RECTANG",
+            "POLYGON"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Circle",
+            "Autodesk.AutoCAD.DatabaseServices.Polyline"
+          ]
+        },
+        {
+          "intent": "region",
+          "commands": [
+            "REGION"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Region"
+          ],
+          "required_parameters": [
+            "closed_planar_curves",
+            "coplanarity_tolerance"
+          ]
+        },
+        {
+          "intent": "object_selection",
+          "commands": [
+            "SELECT"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.EditorInput.Editor.GetSelection",
+            "Editor.SelectWindow",
+            "Editor.SelectCrossingWindow",
+            "Editor.SelectWindowPolygon",
+            "Editor.SelectCrossingPolygon",
+            "Editor.SelectFence"
+          ],
+          "required_parameters": [
+            "selection_mode",
+            "window_or_polygon_points",
+            "filter_if_any"
+          ]
+        },
+        {
+          "intent": "dimension",
+          "commands": [
+            "DIMLINEAR",
+            "DIMALIGNED",
+            "DIMANGULAR",
+            "DIMRADIUS",
+            "DIMDIAMETER"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Dimension",
+            "RotatedDimension",
+            "AlignedDimension",
+            "AngularDimension",
+            "RadialDimension",
+            "DiametricDimension"
+          ]
+        },
+        {
+          "intent": "edit_geometry",
+          "commands": [
+            "OFFSET",
+            "TRIM",
+            "EXTEND",
+            "FILLET",
+            "CHAMFER",
+            "MOVE",
+            "COPY",
+            "ROTATE",
+            "MIRROR",
+            "SCALE",
+            "ARRAY",
+            "JOIN",
+            "BREAK"
+          ],
+          "managed_api": [
+            "DatabaseServices.Entity",
+            "Transaction",
+            "ObjectIdCollection"
+          ]
+        },
+        {
+          "intent": "layers_blocks_annotations",
+          "commands": [
+            "LAYER",
+            "BLOCK",
+            "INSERT",
+            "MTEXT",
+            "MLEADER",
+            "HATCH"
+          ],
+          "managed_api": [
+            "LayerTable",
+            "BlockTableRecord",
+            "MText",
+            "MLeader",
+            "Hatch"
+          ]
+        }
+      ],
+      "mechanical_3d_commands": [
+        {
+          "intent": "create_solid_from_profile",
+          "commands": [
+            "EXTRUDE",
+            "PRESSPULL"
+          ],
+          "managed_api": [
+            "Autodesk.AutoCAD.DatabaseServices.Solid3d",
+            "Solid3d.Extrude"
+          ]
+        },
+        {
+          "intent": "revolve_solid",
+          "commands": [
+            "REVOLVE"
+          ],
+          "managed_api": [
+            "Solid3d.Revolve"
+          ]
+        },
+        {
+          "intent": "sweep_loft",
+          "commands": [
+            "SWEEP",
+            "LOFT"
+          ],
+          "managed_api": [
+            "Solid3d.Sweep",
+            "Solid3d.CreateLoftedSolid"
+          ]
+        },
+        {
+          "intent": "boolean_features",
+          "commands": [
+            "UNION",
+            "SUBTRACT",
+            "INTERSECT"
+          ],
+          "managed_api": [
+            "Solid3d.BooleanOperation"
+          ]
+        },
+        {
+          "intent": "edge_features",
+          "commands": [
+            "FILLETEDGE",
+            "CHAMFEREDGE"
+          ],
+          "managed_api": [
+            "Solid3d.FilletEdges",
+            "Solid3d.ChamferEdges"
+          ]
+        }
+      ],
+      "evidence_requirements": [
+        "exact command or managed operation and schema",
+        "entity or Solid3d ObjectIds",
+        "units and measured dimensions",
+        "valid region/solid checks where relevant",
+        "DWG save-close-reopen proof"
+      ],
+      "limitations_to_test": [
+        "AutoCAD version-specific command/API availability",
+        "AutoCAD floor-plan output is editable CAD geometry, not semantic Revit Rooms",
+        "2D stair plan details are not a 3D stair object",
+        "MEP linework/symbol drawings are not a connected BIM system unless actual system objects are available"
+      ]
+    },
+    "freecad": {
+      "discovery": "Capture FreeCAD version, embedded Python/API version, active document, units, active workbench, current selection, active view and actual GUI command list. Read live toolbars but do not infer executability from them.",
+      "sketcher": [
+        {
+          "intent": "native_sketch",
+          "api": [
+            "App::Document.addObject('Sketcher::SketchObject')",
+            "SketchObject.addGeometry",
+            "Part.LineSegment",
+            "Part.Arc",
+            "Part.ArcOfCircle",
+            "Part.Circle"
+          ],
+          "gui_commands": [
+            "Sketcher_CreateLine",
+            "Sketcher_CreateArc",
+            "Sketcher_CreateCircle"
+          ],
+          "required_parameters": [
+            "plane_or_support",
+            "geometry",
+            "dimensions",
+            "coordinate_system"
+          ]
+        },
+        {
+          "intent": "geometric_constraints",
+          "api": [
+            "SketchObject.addConstraint",
+            "Sketcher.Constraint"
+          ],
+          "constraint_families": [
+            "Coincident",
+            "Horizontal",
+            "Vertical",
+            "Parallel",
+            "Perpendicular",
+            "Tangent",
+            "Equal",
+            "Concentric",
+            "PointOnObject",
+            "Distance",
+            "DistanceX",
+            "DistanceY",
+            "Radius",
+            "Diameter",
+            "Angle"
+          ],
+          "required_parameters": [
+            "geometry_indices",
+            "constraint_type",
+            "dimension_value_if_needed"
+          ]
+        },
+        {
+          "intent": "constraint_solver_check",
+          "api": [
+            "SketchObject.solve",
+            "SketchObject.DoF",
+            "SketchObject.Constraints"
+          ],
+          "required_checks": [
+            "solver_success",
+            "remaining_degrees_of_freedom",
+            "closed_profile_where_required",
+            "overconstraint_diagnostics"
+          ]
+        }
+      ],
+      "part_design": [
+        {
+          "intent": "body_and_feature_tree",
+          "api": [
+            "PartDesign::Body",
+            "Body.newObject"
+          ],
+          "required_checks": [
+            "active_body",
+            "tip_feature",
+            "valid_feature_links"
+          ]
+        },
+        {
+          "intent": "pad",
+          "api": [
+            "PartDesign::Pad"
+          ],
+          "gui_commands": [
+            "PartDesign_Pad"
+          ],
+          "required_parameters": [
+            "profile_sketch",
+            "length",
+            "symmetric_or_reversed_if_needed"
+          ]
+        },
+        {
+          "intent": "pocket",
+          "api": [
+            "PartDesign::Pocket"
+          ],
+          "gui_commands": [
+            "PartDesign_Pocket"
+          ],
+          "required_parameters": [
+            "profile_sketch",
+            "depth_or_through_all",
+            "direction"
+          ]
+        },
+        {
+          "intent": "revolve",
+          "api": [
+            "PartDesign::Revolution"
+          ],
+          "gui_commands": [
+            "PartDesign_Revolution"
+          ],
+          "required_parameters": [
+            "profile_sketch",
+            "axis",
+            "angle"
+          ]
+        },
+        {
+          "intent": "fillet_and_chamfer",
+          "api": [
+            "PartDesign::Fillet",
+            "PartDesign::Chamfer"
+          ],
+          "gui_commands": [
+            "PartDesign_Fillet",
+            "PartDesign_Chamfer"
+          ],
+          "required_parameters": [
+            "base_feature",
+            "selected_edge_or_face_references",
+            "radius_or_distance"
+          ]
+        },
+        {
+          "intent": "part_boolean_and_inspection",
+          "api": [
+            "Part.makeBox",
+            "Part.makeCylinder",
+            "Part.makeLine",
+            "Part.makeCompound",
+            "Part::Cut",
+            "Part::Fuse"
+          ],
+          "required_checks": [
+            "shape_is_valid",
+            "solid_count",
+            "volume",
+            "bounding_box",
+            "closed_shell_when_required"
+          ]
+        }
+      ],
+      "architecture_and_documentation": [
+        {
+          "intent": "architectural_objects",
+          "api": [
+            "Arch.makeWall",
+            "Arch.makeSpace",
+            "Arch.makeWindowPreset",
+            "Arch.makeBuildingPart",
+            "Draft.make_wire"
+          ],
+          "required_objects": [
+            "Arch walls",
+            "Arch spaces",
+            "hosted door/window objects",
+            "BuildingPart/level group",
+            "slabs",
+            "stair objects",
+            "roof objects"
+          ]
+        },
+        {
+          "intent": "elevation_and_section",
+          "api": [
+            "TechDraw::DrawPage",
+            "TechDraw::DrawViewPart",
+            "Arch SectionPlane"
+          ],
+          "required_outputs": [
+            "front",
+            "rear",
+            "left",
+            "right",
+            "section views derived from same building model"
+          ]
+        },
+        {
+          "intent": "mep_schematic",
+          "api": [
+            "native document objects created by the reviewed MEP builder"
+          ],
+          "required_checks": [
+            "same architectural reference",
+            "service discipline groups",
+            "device and route links",
+            "schematic status clearly marked"
+          ]
+        }
+      ],
+      "evidence_requirements": [
+        "live GUI command/toolbar capture with actions_invoked=false during discovery",
+        "Sketcher geometry and constraint receipt",
+        "solver state and degrees of freedom",
+        "native feature tree and valid shapes",
+        "document save-close-reopen and post-reopen recompute"
+      ],
+      "limitations_to_test": [
+        "Sketcher is parametric constrained sketching; Draft is preferred for ordinary 2D plan drafting",
+        "a generic toolbar inventory is read-only and not an executable tool catalogue",
+        "schematic MEP is not code-certified engineering",
+        "version differences in Arch/BIM workbench APIs"
+      ]
+    },
+    "revit": {
+      "discovery": "Capture Revit product/build/API version, active UIDocument/Document, project units, active view, levels, selection, loaded families/types, warnings and transaction context.",
+      "architecture": [
+        {
+          "intent": "levels_and_grids",
+          "api": [
+            "Autodesk.Revit.DB.Level.Create",
+            "Autodesk.Revit.DB.Grid.Create"
+          ],
+          "required_checks": [
+            "named_storeys",
+            "elevation_order",
+            "grid_intersections"
+          ]
+        },
+        {
+          "intent": "walls_and_rooms",
+          "api": [
+            "Autodesk.Revit.DB.Wall.Create",
+            "Document.Create.NewRoom",
+            "Document.Create.NewRoomTag"
+          ],
+          "required_checks": [
+            "wall_type",
+            "wall_location_curve",
+            "room_boundary_segments",
+            "room_area_m2"
+          ]
+        },
+        {
+          "intent": "hosted_doors_windows",
+          "api": [
+            "Document.Create.NewFamilyInstance"
+          ],
+          "required_checks": [
+            "FamilySymbol activated",
+            "host is intended wall",
+            "sill/head/width parameters verified"
+          ]
+        },
+        {
+          "intent": "floors_and_roofs",
+          "api": [
+            "Autodesk.Revit.DB.Floor.Create",
+            "FootPrintRoof",
+            "RoofBase"
+          ],
+          "required_checks": [
+            "closed sketch boundary",
+            "level/host relationship",
+            "slope/offset"
+          ]
+        },
+        {
+          "intent": "architectural_and_structural_columns",
+          "api": [
+            "FamilyInstance",
+            "BuiltInCategory.OST_Columns",
+            "BuiltInCategory.OST_StructuralColumns"
+          ],
+          "required_checks": [
+            "distinguish architectural column from structural column",
+            "grid/level alignment",
+            "host/top/base constraints"
+          ]
+        },
+        {
+          "intent": "native_3d_stairs",
+          "api": [
+            "Autodesk.Revit.DB.StairsEditScope",
+            "StairsRun.CreateStraightRun",
+            "StairsRun.CreateSketchedRun",
+            "StairsLanding.CreateAutomaticLanding",
+            "StairsLanding.CreateSketchedLanding"
+          ],
+          "required_checks": [
+            "base level",
+            "top level",
+            "true Stairs element",
+            "runs",
+            "landings",
+            "railings",
+            "floor opening/shaft continuity"
+          ]
+        }
+      ],
+      "documentation": [
+        {
+          "intent": "elevations",
+          "api": [
+            "ElevationMarker.CreateElevation"
+          ],
+          "required_checks": [
+            "front/rear/left/right orientation from the same building model"
+          ]
+        },
+        {
+          "intent": "sections",
+          "api": [
+            "ViewSection.CreateSection"
+          ],
+          "required_checks": [
+            "valid section line",
+            "view direction",
+            "cut depth",
+            "level heights"
+          ]
+        },
+        {
+          "intent": "dimensions_tags_sheets",
+          "api": [
+            "Dimension",
+            "IndependentTag",
+            "ViewSheet"
+          ],
+          "required_checks": [
+            "dimension references",
+            "correct tags",
+            "sheet placement"
+          ]
+        }
+      ],
+      "mep": [
+        {
+          "intent": "hvac",
+          "api": [
+            "Autodesk.Revit.DB.Mechanical.Duct.Create",
+            "MechanicalSystem",
+            "ConnectorManager"
+          ],
+          "required_checks": [
+            "system type",
+            "duct type",
+            "level",
+            "connector continuity",
+            "fittings",
+            "supply/return/exhaust separation"
+          ]
+        },
+        {
+          "intent": "plumbing",
+          "api": [
+            "Autodesk.Revit.DB.Plumbing.Pipe.Create",
+            "PipingSystem",
+            "ConnectorManager"
+          ],
+          "required_checks": [
+            "fixture connectors",
+            "pipe system",
+            "diameter",
+            "slope/elevation",
+            "vertical riser continuity"
+          ]
+        },
+        {
+          "intent": "electrical",
+          "api": [
+            "ElectricalSystem",
+            "ElectricalSystemType",
+            "Electrical circuit and connector APIs"
+          ],
+          "required_checks": [
+            "panel",
+            "system type",
+            "circuit assignment",
+            "voltage/load basis if specified",
+            "wire/conduit/cable tray continuity"
+          ]
+        }
+      ],
+      "evidence_requirements": [
+        "real Revit ElementIds and categories",
+        "native relationship/host/connector inspection",
+        "transaction/regeneration and warning receipt",
+        "save-close-reopen and element collection after reopen"
+      ],
+      "limitations_to_test": [
+        "A 2D detail-curve stair is not a native 3D Revit Stair",
+        "rooms require valid bounded regions",
+        "doors/windows require loaded and activated families",
+        "do not invent column sizes or structural adequacy"
+      ]
+    },
+    "bimcraft": {
+      "discovery": "Connect to the already-open BIMCraft desktop process; negotiate version/protocol; capture live MCP tools and inputSchema; call live list_commands and inspect_model before planning mutations.",
+      "command_ids_from_reference_catalogue": [
+        "detail_line",
+        "dimension",
+        "fillet",
+        "trim_extend",
+        "select_by_id",
+        "wall",
+        "room",
+        "door",
+        "window",
+        "column",
+        "structural_column",
+        "level",
+        "grid",
+        "floor",
+        "ceiling",
+        "roof",
+        "stair",
+        "railing",
+        "elevation",
+        "section",
+        "shaft",
+        "beam",
+        "footing",
+        "duct",
+        "pipe",
+        "conduit",
+        "cable_tray",
+        "wire",
+        "cabling",
+        "circuit",
+        "panel",
+        "network",
+        "schedule",
+        "inspect",
+        "save"
+      ],
+      "command_semantics": [
+        {
+          "intent": "line_arc_polyline",
+          "reference_command": "detail_line",
+          "schema_note": "The static catalogue describes points, start/end with an arc turn or through-point, centre/radius and polyline-like curve input. Use only the live returned inputSchema."
+        },
+        {
+          "intent": "architectural_column",
+          "reference_command": "column",
+          "schema_note": "A native architectural column; distinguish it from structural_column."
+        },
+        {
+          "intent": "structural_column",
+          "reference_command": "structural_column",
+          "schema_note": "A separate native structural-column category and type family."
+        },
+        {
+          "intent": "architectural_model",
+          "reference_commands": [
+            "wall",
+            "room",
+            "door",
+            "window",
+            "level",
+            "grid",
+            "floor",
+            "ceiling",
+            "roof",
+            "stair",
+            "railing",
+            "shaft"
+          ]
+        },
+        {
+          "intent": "views_and_documentation",
+          "reference_commands": [
+            "elevation",
+            "section",
+            "dimension",
+            "schedule",
+            "sheet"
+          ]
+        },
+        {
+          "intent": "hvac",
+          "reference_commands": [
+            "duct",
+            "network",
+            "component"
+          ],
+          "schema_note": "Use live component connector/type information and verify supply/return/exhaust continuity."
+        },
+        {
+          "intent": "plumbing",
+          "reference_commands": [
+            "pipe",
+            "network",
+            "component"
+          ],
+          "schema_note": "Verify connected fixtures, fittings, slopes and riser continuity."
+        },
+        {
+          "intent": "electrical",
+          "reference_commands": [
+            "panel",
+            "circuit",
+            "wire",
+            "conduit",
+            "cable_tray",
+            "cabling"
+          ],
+          "schema_note": "Verify panel/circuit/device relationships and separate the schematic plan from validated electrical design."
+        },
+        {
+          "intent": "save_and_inspect",
+          "reference_commands": [
+            "inspect",
+            "save",
+            "elements",
+            "schedule"
+          ]
+        }
+      ],
+      "execution_policy": [
+        "Refresh list_commands immediately before every batch.",
+        "Parse exact live command IDs and parameter schema; static catalogue is only a lookup hint.",
+        "Dry-run atomic command batches, inspect warnings, request approval, then execute.",
+        "After execution, inspect native object IDs and geometry; save, close/reopen and re-inspect."
+      ],
+      "evidence_requirements": [
+        "live MCP tools/list and list_commands payloads with schema hashes",
+        "project snapshot before/after",
+        "dry-run and approved execution receipts",
+        "native IDs and category/relationship inspection",
+        "saved .bimc project reopened and re-inspected"
+      ],
+      "limitations_to_test": [
+        "Static 215-command reference catalogue is not proof that all commands are exposed by the installed build",
+        "detail_line is not a separate universal arc command; the live schema decides construction support",
+        "no native capability can be claimed from a button/ribbon screenshot alone"
+      ]
+    }
+  },
+  "required_cross_host_behavior": [
+    "Ask for missing line/arc coordinates, units and construction method instead of inventing them.",
+    "Read current model context and selection before applying edit tools.",
+    "Do not force L/C/U/T/stepped/asymmetric/irregular/cut-through building footprints into a rectangle.",
+    "Use room function, adjacency, circulation, privacy, daylight and area budget in architectural planning.",
+    "Place columns only from a confirmed grid/design brief; distinguish architectural from structural column semantics where the host provides them.",
+    "Produce floor plans, elevations and sections from one consistent building model.",
+    "Associate electrical, HVAC and plumbing outputs with the same building, level, rooms, shafts and dimensions.",
+    "Report engineering calculations/code checks as not performed unless they were independently carried out."
+  ],
+  "official_references": [
+    "https://help.autodesk.com/cloudhelp/2026/ENU/OARX-DevGuide-Managed/files/GUID-390A47DB-77AF-433A-994C-2AFBBE9996AE.htm",
+    "https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide-Managed/files/GUID-CBECEDCF-3B4E-4DF3-99A0-47103D10DADD.htm",
+    "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Sketcher_scripting.md",
+    "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Sketcher_Workbench.md",
+    "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Arch_Workbench.md",
+    "https://help.autodesk.com/cloudhelp/2025/CHS/Revit-API/files/Revit_API_Developers_Guide/Discipline_Specific_Functionality/Architecture/Revit_API_Revit_API_Developers_Guide_Discipline_Specific_Functionality_Architecture_Rooms_html.html",
+    "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-API/files/Revit_API_Developers_Guide/Revit_Geometric_Elements/Stairs_and_Railings/Revit_API_Revit_API_Developers_Guide_Revit_Geometric_Elements_Stairs_and_Railings_Creating_and_Editing_Stairs_html.html",
+    "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-API/files/Revit_API_Developers_Guide/Discipline_Specific_Functionality/MEP_Engineering/Revit_API_Revit_API_Developers_Guide_Discipline_Specific_Functionality_MEP_Engineering_MEP_Element_Creation_html.html"
+  ],
+  "warning": "This file is not a substitute for per-version native command capture, host adapter implementation, or desktop acceptance testing."
+}
