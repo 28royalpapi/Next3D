@@ -1,0 +1,124 @@
+{
+  "schema_version": "nextai-native-operator-training-profile.v2",
+  "phase": "operator_phase2",
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "phase1_initialization": {
+    "optimizer_steps": 6000,
+    "checkpoint_selector": "exact_verified_checkpoint_6000",
+    "load_mode": "lora_adapter_weights_only",
+    "restore_optimizer": false,
+    "restore_scheduler": false,
+    "restore_rng_state": false
+  },
+  "phase2": {
+    "additional_optimizer_steps": 10000,
+    "cumulative_optimizer_steps_target": 16000,
+    "effective_batch_size": 8,
+    "max_sequence_length": 4096,
+    "checkpoint_interval_steps": 100,
+    "fresh_optimizer": true,
+    "fresh_scheduler": true,
+    "held_out_test_used_for_gradient_updates": false
+  },
+  "native_trace_training_records": 7600,
+  "host_allocation": {
+    "autocad": 2660,
+    "revit": 2660,
+    "freecad": 1140,
+    "bimcraft": 1140
+  },
+  "host_priority_percent": {
+    "autocad": 35,
+    "revit": 35,
+    "freecad": 15,
+    "bimcraft": 15
+  },
+  "min_distinct_architectural_reference_plans": 200,
+  "required_footprint_shapes": [
+    "rectangular",
+    "l_shaped",
+    "c_shaped",
+    "u_shaped",
+    "t_shaped",
+    "stepped",
+    "irregular_polygon",
+    "asymmetric",
+    "cut_through"
+  ],
+  "required_train_families": [
+    "workspace_inspection",
+    "tool_discovery",
+    "design_intake",
+    "native_line_operation",
+    "native_arc_operation",
+    "interactive_region_selection",
+    "drawing_symbol_terminology_to_native",
+    "drawing_to_native_reconstruction",
+    "floor_plan_create",
+    "floor_plan_modify",
+    "floor_area_budget_optimization",
+    "footprint_shape_generalization",
+    "elevation_generation",
+    "section_generation",
+    "architecture_linked_mep_generation",
+    "hvac_plan_to_native_dwg",
+    "distinct_ground_first_floor",
+    "stairs_doors_windows",
+    "four_bedroom_apartment_design",
+    "paired_three_bedroom_dogleg_identical_upper",
+    "native_save_close_reopen",
+    "error_recovery"
+  ],
+  "required_test_families": [
+    "native_line_operation",
+    "native_arc_operation",
+    "interactive_region_selection",
+    "footprint_shape_generalization",
+    "floor_area_budget_optimization",
+    "elevation_generation",
+    "section_generation",
+    "architecture_linked_mep_generation",
+    "two_bedroom_variable_plot",
+    "four_bedroom_apartment_design",
+    "paired_three_bedroom_dogleg_identical_upper",
+    "distinct_ground_first_floor",
+    "stairs_doors_windows",
+    "native_save_close_reopen",
+    "drawing_to_native_reconstruction",
+    "hvac_plan_to_native_dwg"
+  ],
+  "operator_loop": [
+    "observe_live_workspace_and_viewport",
+    "identify_host_version_document_units_coordinate_system_active_view_selection_and_command",
+    "discover_current_native_tools_and_exact_argument_schemas",
+    "ask_for_missing_information_and_guide_cursor_selection",
+    "plan_typed_native_operations",
+    "request_confirmation_for_mutating_operations",
+    "execute_through_reviewed_host_adapter",
+    "observe_actual_native_response_and_workspace_again",
+    "correct_errors_or_continue",
+    "verify_geometry_dimensions_relationships_and_save_close_reopen"
+  ],
+  "required_architectural_outputs": [
+    "dimensioned_floor_plans",
+    "front_elevation",
+    "rear_elevation",
+    "left_elevation",
+    "right_elevation",
+    "building_sections",
+    "ground_floor_and_first_floor_named_separately",
+    "distinct_floor_plate_and_stair_transitions",
+    "electrical_mechanical_and_plumbing_drawings_linked_to_same_architecture"
+  ],
+  "evidence_policy": {
+    "synthetic_images_are_not_native_execution_evidence": true,
+    "authored_tool_calls_are_not_native_execution_evidence": true,
+    "native_success_requires_live_schema_real_result_and_save_close_reopen": true,
+    "reference_drawings_require_hash_and_permission_provenance": true
+  },
+  "disqualified_training_source": {
+    "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+    "use_as_checkpoint": false,
+    "use_as_training_source": false
+  }
+}
