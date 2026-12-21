@@ -1557,6 +1557,7 @@ def prepare_dataset(
     confirm_cross_host_mep_allocation: bool = False,
 ) -> dict[str, Any]:
     input_dir = input_dir.resolve()
+    desktop_acceptance = _validate_native_host_acceptance(input_dir)
     reports: dict[str, list[dict[str, Any]]] = {}
     rows_by_split: dict[str, list[dict[str, Any]]] = {}
     seen_ids: set[str] = set()
@@ -1591,6 +1592,9 @@ def prepare_dataset(
         "status": "PASS",
         "phase": "operator_phase2",
         "native_trace_evidence_required": True,
+        "native_host_acceptance_status": desktop_acceptance["status"],
+        "native_host_acceptance_actual_desktop": desktop_acceptance["actual_desktop_acceptance"],
+        "native_host_acceptance": desktop_acceptance,
         "training_record_count": len(reports["train"]),
         "validation_record_count": len(reports["validation"]),
         "test_record_count": len(reports["test"]),
@@ -1658,7 +1662,7 @@ def prepare_dataset(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, required=True,
-                        help="Directory containing train.jsonl, validation.jsonl, test.jsonl and native evidence files.")
+                        help="Directory containing train/validation/test JSONL, native evidence files and native_host_acceptance.v1.json.")
     parser.add_argument("--output-dir", type=Path, required=True,
                         help="Output directory for prepared SFT splits and evidence sidecars.")
     parser.add_argument("--validate-only", action="store_true",
