@@ -152,13 +152,13 @@ class NativeOperatorPracticalExamTests(unittest.TestCase):
         self.assertIn("action_events=0", freecad["size"])
 
     def test_report_schema_requires_four_host_results_and_external_exam(self):
-        self.assertEqual(REPORT_SCHEMA["schema_version"] if "schema_version" in REPORT_SCHEMA else REPORT_SCHEMA["$id"].split("/")[-1],
-                         "1.0.0" if "schema_version" in REPORT_SCHEMA else "nextai-posttraining-native-operator-report.v1.schema.json")
+        self.assertEqual(REPORT_SCHEMA["properties"]["schema_version"]["const"], "1.0.0")
         required = set(REPORT_SCHEMA["required"])
         self.assertTrue({"training_run", "dataset", "training_metrics", "host_acceptance", "external_floorplan_exam", "package", "release_gate"}.issubset(required))
         host_report = REPORT_SCHEMA["properties"]["host_acceptance"]["properties"]
         self.assertEqual(set(host_report) - {"all_critical_cases_pass"}, set(HOSTS))
-        self.assertIn("cases", host_report["autocad"]["$ref"].lower() if isinstance(host_report["autocad"]["$ref"], str) else "")
+        self.assertIn("cases", REPORT_SCHEMA["$defs"]["host_report"]["required"])
+        self.assertIn("save_reopen_pass", REPORT_SCHEMA["$defs"]["host_report"]["required"])
 
 
 if __name__ == "__main__":
