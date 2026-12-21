@@ -111,6 +111,84 @@ def _polygon_area_raw(value: Any) -> float | None:
     return round(area, 4) if math.isfinite(area) else None
 
 
+def _apartment_typologies(row: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract apartment-level room programmes from aligned building-graph arrays."""
+    room_types = _json_list(row.get("graph_out_room_type"))
+    usages = _json_list(row.get("graph_out_unit_usage"))
+    apartment_ids = _json_list(row.get("graph_out_apartment_id"))
+    elevations = _json_list(row.get("graph_out_elevation"))
+    grouped: dict[str, dict[str, Any]] = {}
+    for index in range(max(len(room_types), len(usages), len(apartment_ids))):
+        usage = str(usages[index]) if index < len(usages) and usages[index] is not None else ""
+        apartment_id = apartment_ids[index] if index < len(apartment_ids) else None
+        if usage != "RESIDENTIAL" or apartment_id is None:
+            continue
+        key = str(apartment_id)
+        item = grouped.setdefault(key, {
+            "bedrooms": 0, "bathrooms": 0, "living_rooms": 0, "kitchens": 0,
+            "dining_rooms": 0, "corridors": 0, "storerooms": 0, "balconies": 0,
+            "elevations_m": [],
+        })
+        type_code = _safe_int(room_types[index]) if index < len(room_types) else None
+        if type_code == 0:
+            item["bedrooms"] += 1
+        elif type_code == 1:
+            item["living_rooms"] += 1
+        elif type_code == 2:
+            item["kitchens"] += 1
+        elif type_code == 3:
+            item["dining_rooms"] += 1
+        elif type_code == 4:
+            item["corridors"] += 1
+        elif type_code == 6:
+            item["storerooms"] += 1
+        elif type_code == 7:
+            item["bathrooms"] += 1
+        elif type_code == 8:
+            item["balconies"] += 1
+        if index < len(elevations) and isinstance(elevations[index], (int, float)):
+            item["elevations_m"].append(round(float(elevations[index]), 3))
+    result = []
+    for index, item in enumerate(grouped.values(), 1):
+        floor_values = sorted(set(item.pop("elevations_m")))
+        item["unit_index_in_source_plan"] = index
+        if floor_values:
+            item["floor_elevations_m"] = floor_values
+        item["typology_signature"] = (
+            f'{item["bedrooms"]}BR-{item["bathrooms"]}BA-'
+            f'{item["kitchens"]}K-{item["living_rooms"]}L-'
+            f'{item["dining_rooms"]}D-{item["balconies"]}B'
+        )
+        result.append(item)
+    return result
+
+
+def _plan_candidate(row: dict[str, Any]) -> dict[str, Any]:
+    elevations = sorted({
+        round(float(value), 3)
+        for value in _json_list(row.get("graph_out_elevation"))
+        if isinstance(value, (int, float)) and math.isfinite(float(value))
+    })
+    room_types = _json_list(row.get("graph_out_room_type"))
+    subtypes = _json_list(row.get("graph_out_subtype"))
+    staircase_count = sum(
+        1 for index, value in enumerate(room_types)
+        if _safe_int(value) == 5
+        or (index < len(subtypes) and str(subtypes[index]).upper() == "STAIRCASE")
+    )
+    site_id = _safe_int(row.get("site_id"))
+    building_id = _safe_int(row.get("building_id"))
+    plan_id = _safe_int(row.get("plan_id"))
+    return {
+        "building_key": (site_id, building_id),
+        "plan_key": (site_id, building_id, plan_id),
+        "elevations": elevations,
+        "primary_elevation_m": elevations[0] if elevations else None,
+        "apartment_typologies": _apartment_typologies(row),
+        "staircase_count": staircase_count,
+    }
+
+
 def _describe_plan(row: dict[str, Any]) -> dict[str, Any]:
     room_types = _json_list(row.get("graph_out_room_type"))
     subtypes = _json_list(row.get("graph_out_subtype"))
@@ -209,6 +287,16 @@ def _describe_plan(row: dict[str, Any]) -> dict[str, Any]:
         "storey_or_element_heights_m": heights_unique,
         "node_count": node_count,
         "apartment_count": len(residential_apartments),
+        "apartment_typologies": _apartment_typologies(row),
+        "apartment_typology_signatures": sorted({
+            item["typology_signature"] for item in _apartment_typologies(row)
+            if int(item.get("bedrooms", 0)) >= 1
+        }),
+        "staircase_count": sum(
+            1 for index, value in enumerate(room_types)
+            if _safe_int(value) == 5
+            or (index < len(subtypes) and str(subtypes[index]).upper() == "STAIRCASE")
+        ),
         "room_type_counts": dict(sorted(class_counts.items())),
         "source_subtype_counts": dict(sorted(subtype_counts.items())),
         "residential_subtype_counts": dict(sorted(residential_counts.items())),
@@ -234,6 +322,11 @@ def _serialise_image(image: Any) -> bytes:
 
 
 def _record_metadata(row: dict[str, Any], split: str, image_bytes: bytes, path: str) -> dict[str, Any]:
+    apartment_typologies = row.get("_nextai_apartment_typologies") or _apartment_typologies(row)
+    signatures = sorted({
+        item["typology_signature"] for item in apartment_typologies
+        if int(item.get("bedrooms", 0)) >= 1
+    })
     return {
         "sheet_id": f"msd-floor-{int(row['id'])}",
         "dataset_row_id": int(row["id"]),
@@ -247,6 +340,13 @@ def _record_metadata(row: dict[str, Any], split: str, image_bytes: bytes, path: 
         "image_bytes": len(image_bytes),
         "image_width": 512,
         "image_height": 512,
+        "floor_elevation_m": row.get("_nextai_primary_elevation_m"),
+        "apartment_typologies": apartment_typologies,
+        "apartment_typology_signatures": signatures,
+        "staircase_count": int(row.get("_nextai_staircase_count", 0)),
+        "paired_storey_group_id": row.get("_nextai_paired_storey_group_id"),
+        "paired_storey_role": row.get("_nextai_paired_storey_role"),
+        "paired_storeys_are_same_duplex_unit": False,
         "source_uri": DATASET_URL,
         "dataset_card_uri": DATASET_CARD_URL,
         "source_revision": DATASET_REVISION,
@@ -257,37 +357,167 @@ def _record_metadata(row: dict[str, Any], split: str, image_bytes: bytes, path: 
     }
 
 
-def _collect_rows(dataset: Any, *, count: int, excluded_buildings: set[tuple[int, int]], split: str) -> list[tuple[dict[str, Any], bytes]]:
-    chosen: list[tuple[dict[str, Any], bytes]] = []
-    seen_plans: set[tuple[int, int, int]] = set()
-    seen_image_hashes: set[str] = set()
+def _collect_rows(
+    dataset: Any,
+    *,
+    count: int,
+    excluded_buildings: set[tuple[int, int]],
+    split: str,
+) -> list[tuple[dict[str, Any], bytes]]:
+    """Select diverse apartment typologies and same-building multi-storey references."""
     try:
         shuffled = dataset.shuffle(seed=3407 if split == "train" else (9011 if split == "validation" else 17713))
     except Exception:
         shuffled = dataset
+
+    candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    seen_plans: set[tuple[int, int, int]] = set()
     for row in shuffled:
-        building = (_safe_int(row.get("site_id")), _safe_int(row.get("building_id")))
-        if None in building or building in excluded_buildings:
+        candidate = _plan_candidate(row)
+        building = candidate["building_key"]
+        plan_key = candidate["plan_key"]
+        if None in building or None in plan_key or building in excluded_buildings or plan_key in seen_plans:
             continue
-        plan_key = (building[0], building[1], _safe_int(row.get("plan_id")))
-        if plan_key in seen_plans:
+        if candidate["primary_elevation_m"] is None:
             continue
+        candidates.append((dict(row), candidate))
+        seen_plans.add(plan_key)
+
+    if len(candidates) < count:
+        raise ReferenceCorpusError(
+            f"Could collect only {len(candidates)} distinct eligible {split} plans; {count} are required."
+        )
+
+    selected: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    selected_plan_keys: set[tuple[int, int, int]] = set()
+    pair_group_by_plan: dict[tuple[int, int, int], tuple[str, str]] = {}
+
+    def add(row: dict[str, Any], meta: dict[str, Any]) -> None:
+        key = meta["plan_key"]
+        if key in selected_plan_keys or len(selected) >= count:
+            return
+        selected.append((row, meta))
+        selected_plan_keys.add(key)
+
+    if split == "train":
+        by_building: dict[tuple[int, int], list[tuple[dict[str, Any], dict[str, Any]]]] = {}
+        for row, meta in candidates:
+            by_building.setdefault(meta["building_key"], []).append((row, meta))
+        pair_options = []
+        for building, members in by_building.items():
+            ordered = sorted(
+                members,
+                key=lambda entry: (entry[1]["primary_elevation_m"], entry[1]["plan_key"][2]),
+            )
+            lower = ordered[0]
+            upper = next(
+                (item for item in reversed(ordered[1:])
+                 if item[1]["primary_elevation_m"] > lower[1]["primary_elevation_m"]),
+                None,
+            )
+            if upper is not None:
+                pair_options.append((building, lower, upper))
+        for building, lower, upper in pair_options:
+            if len({lower[1]["primary_elevation_m"], upper[1]["primary_elevation_m"]}) < 2:
+                continue
+            group_id = f"msd-storey-pair-{building[0]}-{building[1]}"
+            add(*lower)
+            add(*upper)
+            pair_group_by_plan[lower[1]["plan_key"]] = (group_id, "lower_storey_reference")
+            pair_group_by_plan[upper[1]["plan_key"]] = (group_id, "upper_storey_reference")
+            if len(pair_group_by_plan) >= 60:
+                break
+        actual_pairs = len({value[0] for value in pair_group_by_plan.values()})
+        if actual_pairs < 30:
+            raise ReferenceCorpusError(
+                f"Only {actual_pairs} same-building multi-storey plan pairs were found; 30 are required."
+            )
+
+        known_signatures = {
+            signature
+            for row, _meta in selected
+            for signature in (
+                item["typology_signature"] for item in _apartment_typologies(row)
+                if int(item.get("bedrooms", 0)) >= 1
+            )
+        }
+        for row, meta in candidates:
+            if len(known_signatures) >= 30:
+                break
+            if meta["plan_key"] in selected_plan_keys:
+                continue
+            signatures = {
+                item["typology_signature"]
+                for item in meta["apartment_typologies"]
+                if int(item.get("bedrooms", 0)) >= 1
+            }
+            if signatures - known_signatures:
+                add(row, meta)
+                known_signatures.update(signatures)
+        if len(known_signatures) < 30:
+            raise ReferenceCorpusError(
+                f"Only {len(known_signatures)} distinct apartment programmes were selected; 30 are required."
+            )
+
+        bedroom_coverage = {
+            int(item["bedrooms"])
+            for row, _meta in selected
+            for item in _apartment_typologies(row)
+            if int(item.get("bedrooms", 0)) in {1, 2, 3}
+        }
+        for bedroom_count in (1, 2, 3):
+            if bedroom_count not in bedroom_coverage:
+                choice = next((
+                    (row, meta) for row, meta in candidates
+                    if meta["plan_key"] not in selected_plan_keys
+                    and any(int(item.get("bedrooms", 0)) == bedroom_count
+                            for item in meta["apartment_typologies"])
+                ), None)
+                if choice:
+                    add(*choice)
+                    bedroom_coverage.add(bedroom_count)
+        if bedroom_coverage != {1, 2, 3}:
+            raise ReferenceCorpusError(
+                f"Apartment bedroom-count coverage is incomplete: {sorted(bedroom_coverage)}."
+            )
+
+        stair_records = sum(1 for _row, meta in selected if meta["staircase_count"] > 0)
+        for row, meta in candidates:
+            if stair_records >= 30:
+                break
+            if meta["plan_key"] not in selected_plan_keys and meta["staircase_count"] > 0:
+                add(row, meta)
+                stair_records += 1
+        if stair_records < 30:
+            raise ReferenceCorpusError(
+                f"Only {stair_records} stair-containing floorplans were selected; 30 are required."
+            )
+
+    for row, meta in candidates:
+        if len(selected) >= count:
+            break
+        add(row, meta)
+    if len(selected) != count:
+        raise ReferenceCorpusError(
+            f"Could collect only {len(selected)} of {count} distinct {split} plans."
+        )
+
+    chosen: list[tuple[dict[str, Any], bytes]] = []
+    seen_hashes: set[str] = set()
+    for row, meta in selected:
         image_bytes = _serialise_image(row.get("struct_in"))
         digest = sha256_bytes(image_bytes)
-        if digest in seen_image_hashes:
-            continue
-        chosen.append((dict(row), image_bytes))
-        seen_plans.add(plan_key)
-        seen_image_hashes.add(digest)
-        if len(chosen) >= count:
-            break
-    if len(chosen) != count:
-        raise ReferenceCorpusError(
-            f"Could collect only {len(chosen)} of {count} distinct {split} reference plans "
-            "after filtering cross-split building lineage, duplicate plan IDs and image hashes."
-        )
+        if digest in seen_hashes:
+            raise ReferenceCorpusError("Two selected floorplan records contain identical image bytes.")
+        seen_hashes.add(digest)
+        row["_nextai_apartment_typologies"] = meta["apartment_typologies"]
+        row["_nextai_staircase_count"] = meta["staircase_count"]
+        row["_nextai_primary_elevation_m"] = meta["primary_elevation_m"]
+        pair = pair_group_by_plan.get(meta["plan_key"])
+        row["_nextai_paired_storey_group_id"] = pair[0] if pair else None
+        row["_nextai_paired_storey_role"] = pair[1] if pair else None
+        chosen.append((row, image_bytes))
     return chosen
-
 
 def build_reference_pack(output_dir: Path, *, train_count: int = 200, validation_count: int = 40, test_count: int = 50) -> dict[str, Any]:
     """Download the pinned public dataset and export unique plan images with hashes."""
@@ -346,12 +576,35 @@ def build_reference_pack(output_dir: Path, *, train_count: int = 200, validation
         "license": DATASET_LICENSE,
         "license_review": "Dataset card and source attribution sections checked; both MSD and Swiss Dwellings v3.0.0 are attributed.",
         "attribution": [MSD_CITATION, SWISS_DWELLINGS_CITATION],
-        "plan_scope": "Reference geometry/access-graph examples from medium-to-large multi-apartment building-complex floor plans. Not a collection of construction-ready residential house drawing sheets.",
+        "plan_scope": "200 structural floorplate images from multi-apartment building complexes, selected to include at least 30 distinct observed apartment room-programme signatures, 1/2/3-bedroom coverage, 30 same-building paired storey references and 30 stair-containing floorplates. These are not construction-ready detached-house or duplex drawing sets; paired storeys are not asserted to belong to the same duplex unit.",
         "selected_training_plan_count": train_count,
         "selected_validation_plan_count": validation_count,
         "selected_held_out_plan_count": test_count,
         "unique_training_building_groups": len(train_buildings),
         "unique_validation_building_groups": len(val_buildings),
+        "distinct_apartment_typology_count": len({
+            signature for row, _image in train_rows
+            for signature in (
+                item["typology_signature"] for item in _apartment_typologies(row)
+                if int(item.get("bedrooms", 0)) >= 1
+            )
+        }),
+        "minimum_required_apartment_typology_count": 30,
+        "apartment_bedroom_count_coverage": sorted({
+            int(item["bedrooms"])
+            for row, _image in train_rows
+            for item in _apartment_typologies(row)
+            if int(item.get("bedrooms", 0)) in {1, 2, 3}
+        }),
+        "staircase_reference_records": sum(
+            1 for row, _image in train_rows if int(row.get("_nextai_staircase_count", 0)) > 0
+        ),
+        "paired_storey_group_count": len({
+            row.get("_nextai_paired_storey_group_id")
+            for row, _image in train_rows if row.get("_nextai_paired_storey_group_id")
+        }),
+        "minimum_required_paired_storey_group_count": 30,
+        "paired_storeys_are_same_duplex_unit": False,
         "records": [],
         "native_execution_evidence": False,
         "counts_toward_native_trace_quota": False,
@@ -465,11 +718,42 @@ def validate_reference_pack(pack_dir: Path) -> dict[str, Any]:
             training_buildings.add((int(item["site_id"]), int(item["building_id"])))
     if len(seen_hashes) < 200:
         raise ReferenceCorpusError(f"Only {len(seen_hashes)} distinct plan hashes are verified; 200 are required.")
+    train_typologies = {
+        signature for item in training for signature in item.get("apartment_typology_signatures", [])
+    }
+    bedroom_coverage = {
+        int(apartment.get("bedrooms", 0))
+        for item in training for apartment in item.get("apartment_typologies", [])
+        if int(apartment.get("bedrooms", 0)) in {1, 2, 3}
+    }
+    pair_members: dict[str, set[str]] = {}
+    for item in training:
+        group_id = item.get("paired_storey_group_id")
+        if group_id:
+            pair_members.setdefault(str(group_id), set()).add(str(item.get("paired_storey_role")))
+    paired_group_count = sum(
+        1 for roles in pair_members.values()
+        if roles == {"lower_storey_reference", "upper_storey_reference"}
+    )
+    staircase_records = sum(1 for item in training if int(item.get("staircase_count", 0)) > 0)
+    if len(train_typologies) < 30:
+        raise ReferenceCorpusError(f"Only {len(train_typologies)} distinct apartment typologies are verified; 30 are required.")
+    if bedroom_coverage != {1, 2, 3}:
+        raise ReferenceCorpusError(f"Apartment coverage must include 1BR, 2BR and 3BR; found {sorted(bedroom_coverage)}.")
+    if paired_group_count < 30:
+        raise ReferenceCorpusError(f"Only {paired_group_count} paired storey groups are verified; 30 are required.")
+    if staircase_records < 30:
+        raise ReferenceCorpusError(f"Only {staircase_records} stair-containing plans are verified; 30 are required.")
     return {
         "status": "PASS",
         "training_plan_count": len(training),
         "distinct_training_plan_hashes": len(seen_hashes),
         "training_building_groups": len(training_buildings),
+        "distinct_apartment_typology_count": len(train_typologies),
+        "apartment_bedroom_count_coverage": sorted(bedroom_coverage),
+        "paired_storey_group_count": paired_group_count,
+        "staircase_reference_records": staircase_records,
+        "paired_storeys_are_same_duplex_unit": False,
         "manifest_sha256": manifest.get("manifest_sha256"),
     }
 
@@ -518,10 +802,16 @@ def _make_sft_row(item: dict[str, Any], pack_dir: Path, sft_dir: Path) -> dict[s
         "requested_output": [
             "room type and subtype counts",
             "residential apartment count",
+            "per-apartment bedroom/bathroom/kitchen/living/dining/balcony programme",
             "door, entrance and passage connectivity summary",
             "observed floor elevations and element heights",
+            "common staircase/lift/corridor presence",
+            "paired storey reference role where supplied (not proof of one duplex apartment)",
             "limits and ambiguities in the source coordinate units",
         ],
+        "paired_storey_group_id": item.get("paired_storey_group_id"),
+        "paired_storey_role": item.get("paired_storey_role"),
+        "paired_storeys_are_same_duplex_unit": False,
     }
     target = item["interpretation_target"]
     messages = [
