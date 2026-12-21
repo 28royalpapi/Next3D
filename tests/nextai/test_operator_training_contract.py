@@ -14,10 +14,10 @@ SPEC.loader.exec_module(trainer)
 class OperatorTrainingContractTests(unittest.TestCase):
     def manifest(self):
         allocation = {
-            "autocad": 3200,
-            "revit": 3200,
-            "freecad": 600,
-            "bimcraft": 600,
+            "autocad": 2660,
+            "revit": 2660,
+            "freecad": 1140,
+            "bimcraft": 1140,
         }
         return {
             "schema_version": "nextai.operator-phase2-dataset.v1",
@@ -28,15 +28,34 @@ class OperatorTrainingContractTests(unittest.TestCase):
             "training_allocation_actual": dict(allocation),
             "training_allocation_target": dict(allocation),
             "cross_host_mep_allocation_confirmed": False,
-            "phase_two_optimizer_steps_target": 9000,
+            "phase_two_optimizer_steps_target": 10000,
+            "distinct_architectural_reference_plan_count": 200,
+            "footprint_shape_coverage": [
+                "rectangular", "l_shaped", "c_shaped", "u_shaped", "t_shaped",
+                "stepped", "irregular_polygon", "asymmetric", "cut_through",
+            ],
         }
 
-    def test_accepts_exact_7600_native_traces_and_9000_steps(self):
-        trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=9000)
+    def test_accepts_exact_7600_native_traces_and_10000_steps(self):
+        trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=10000)
 
-    def test_rejects_old_8000_step_target(self):
-        with self.assertRaisesRegex(ValueError, "exactly 9000"):
-            trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=8000)
+    def test_rejects_disqualified_8000_and_superseded_9000_step_targets(self):
+        for steps in (8000, 9000):
+            with self.subTest(steps=steps):
+                with self.assertRaisesRegex(ValueError, "exactly 10000"):
+                    trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=steps)
+
+    def test_rejects_missing_architectural_reference_corpus(self):
+        manifest = self.manifest()
+        manifest["distinct_architectural_reference_plan_count"] = 199
+        with self.assertRaisesRegex(ValueError, "at least 200"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_footprint_shape_family(self):
+        manifest = self.manifest()
+        manifest["footprint_shape_coverage"].remove("t_shaped")
+        with self.assertRaisesRegex(ValueError, "all required footprint shapes"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
     def test_rejects_unapproved_cross_host_mep_allocation(self):
         with self.assertRaisesRegex(ValueError, "not been approved"):
