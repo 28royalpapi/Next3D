@@ -128,7 +128,8 @@
     "native_tool_map": "native_tool_map.v1.json",
     "operator_step_curriculum": "operator_step_curriculum.v1.json",
     "operator_practical_exam": "operator_practical_exam.v1.json",
-    "final_posttraining_report_schema": "../../../schemas/nextai-posttraining-native-operator-report.v1.schema.json"
+    "final_posttraining_report_schema": "../../../schemas/nextai-posttraining-native-operator-report.v1.schema.json",
+    "native_host_acceptance_schema": "native_host_acceptance.v1.schema.json"
   },
   "practical_exam_acceptance": {
     "hosts": [
@@ -169,7 +170,8 @@
       "actual_desktop_acceptance_suite_passed_in_all_four_installed_hosts",
       "housebench_300_task_exam_preserved_outside_training",
       "independent_native_geometry_and_persistence_validation",
-      "old_disqualified_8000_step_kaggle_run_confirmed_stopped"
+      "old_disqualified_8000_step_kaggle_run_confirmed_stopped",
+      "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families"
     ],
     "required_after_training": [
       "exact_10000_phase2_optimizer_steps_verified",
@@ -183,7 +185,8 @@
       "training_records_ingested": 0,
       "architectural_plans_ingested": 0,
       "real_desktop_acceptance_runs_verified": 0,
-      "kaggle_gpu_submission_authorized": false
+      "kaggle_gpu_submission_authorized": false,
+      "native_host_acceptance_report_present": false
     }
   },
   "operator_curriculum_enforcement": {
