@@ -20,6 +20,13 @@ import sys
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 PROFILE_PATH = Path(__file__).with_name("operator_training_profile.v2.json")
 TRAINING_PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+CURRICULUM_PATH = Path(__file__).with_name("operator_step_curriculum.v1.json")
+OPERATOR_CURRICULUM = json.loads(CURRICULUM_PATH.read_text(encoding="utf-8"))
+SCENARIO_FAMILY_TO_STAGE = {
+    str(family): str(stage)
+    for family, stage in OPERATOR_CURRICULUM["scenario_family_to_stage"].items()
+}
+OPERATOR_STAGE_ORDER = tuple(OPERATOR_CURRICULUM["curriculum_stage_order"])
 HOST_BUCKET_TARGETS = {
     str(host): int(count)
     for host, count in TRAINING_PROFILE["host_allocation"].items()
@@ -165,6 +172,21 @@ FAMILY_REQUIRED_CHECKS = {
 
 class DatasetError(ValueError):
     """Raised when the phase-two native evidence or its allocation is invalid."""
+
+
+def curriculum_stage_for_scenario(scenario_family: str) -> str:
+    """Map one verified native task family to its reviewed Phase 2 learning stage."""
+    family = str(scenario_family or "").strip()
+    stage = SCENARIO_FAMILY_TO_STAGE.get(family)
+    if stage is None:
+        raise DatasetError(
+            f"Scenario family {family!r} has no explicit Phase 2 curriculum stage."
+        )
+    if stage not in OPERATOR_STAGE_ORDER:
+        raise DatasetError(
+            f"Scenario family {family!r} maps to unknown curriculum stage {stage!r}."
+        )
+    return stage
 
 
 def sha256_file(path: Path) -> str:
@@ -1293,7 +1315,7 @@ def _to_sft(record: dict[str, Any]) -> dict[str, Any]:
         "split_group": record["project_lineage_id"],
         "application": record["allocation_bucket"],
         "domain": task["domain"],
-        "curriculum_stage": "operator_methods",
+        "curriculum_stage": curriculum_stage_for_scenario(task["scenario_family"]),
         "host_scope": record["host_scope"],
         "split": record["split"],
         "scenario_family": task["scenario_family"],
