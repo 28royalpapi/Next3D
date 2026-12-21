@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.dev/schemas/nextai-posttraining-native-operator-report.v1.schema.json",
+  "title": "NextAI 10,000-Step Native Operator Training and Desktop Acceptance Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "training_run",
+    "dataset",
+    "training_metrics",
+    "host_acceptance",
+    "external_floorplan_exam",
+    "package",
+    "release_gate"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "training_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kernel_id",
+        "run_id",
+        "status",
+        "phase1_steps_verified",
+        "phase2_steps_completed",
+        "cumulative_steps",
+        "base_model",
+        "adapter_sha256",
+        "start_time",
+        "finish_time"
+      ],
+      "properties": {
+        "kernel_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "phase1_steps_verified": {
+          "const": 6000
+        },
+        "phase2_steps_completed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "cumulative_steps": {
+          "type": "integer",
+          "minimum": 6000,
+          "maximum": 16000
+        },
+        "base_model": {
+          "const": "Qwen/Qwen3.5-0.8B"
+        },
+        "adapter_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "start_time": {
+          "type": "string"
+        },
+        "finish_time": {
+          "type": "string"
+        },
+        "gpu_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phase1_adapter_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_sha256",
+        "native_trace_count",
+        "host_counts",
+        "unique_plan_count",
+        "footprint_shapes_by_host",
+        "cross_split_leakage_count",
+        "licence_audit_pass",
+        "native_evidence_pass"
+      ],
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "native_trace_count": {
+          "type": "integer"
+        },
+        "host_counts": {
+          "type": "object",
+          "required": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ],
+          "properties": {
+            "autocad": {
+              "type": "integer"
+            },
+            "revit": {
+              "type": "integer"
+            },
+            "freecad": {
+              "type": "integer"
+            },
+            "bimcraft": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false
+        },
+        "unique_plan_count": {
+          "type": "integer"
+        },
+        "footprint_shapes_by_host": {
+          "type": "object"
+        },
+        "cross_split_leakage_count": {
+          "type": "integer"
+        },
+        "licence_audit_pass": {
+          "type": "boolean"
+        },
+        "native_evidence_pass": {
+          "type": "boolean"
+        },
+        "rejected_record_count": {
+          "type": "integer"
+        }
+      }
+    },
+    "training_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "optimizer_step_receipt",
+        "train_loss_start",
+        "train_loss_end",
+        "validation_loss_start",
+        "validation_loss_end",
+        "validation_metrics",
+        "checkpoint_integrity_pass",
+        "test_split_used_for_gradient_updates"
+      ],
+      "properties": {
+        "optimizer_step_receipt": {
+          "type": "string"
+        },
+        "train_loss_start": {
+          "type": "number"
+        },
+        "train_loss_end": {
+          "type": "number"
+        },
+        "validation_loss_start": {
+          "type": "number"
+        },
+        "validation_loss_end": {
+          "type": "number"
+        },
+        "validation_metrics": {
+          "type": "object"
+        },
+        "checkpoint_integrity_pass": {
+          "type": "boolean"
+        },
+        "test_split_used_for_gradient_updates": {
+          "const": false
+        },
+        "stage_consumption_by_window": {
+          "type": "object"
+        }
+      }
+    },
+    "host_acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autocad",
+        "freecad",
+        "revit",
+        "bimcraft",
+        "all_critical_cases_pass"
+      ],
+      "properties": {
+        "autocad": {
+          "$ref": "#/$defs/host_report"
+        },
+        "freecad": {
+          "$ref": "#/$defs/host_report"
+        },
+        "revit": {
+          "$ref": "#/$defs/host_report"
+        },
+        "bimcraft": {
+          "$ref": "#/$defs/host_report"
+        },
+        "all_critical_cases_pass": {
+          "type": "boolean"
+        }
+      }
+    },
+    "external_floorplan_exam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "benchmark_id",
+        "task_count",
+        "passed",
+        "failed",
+        "plan_grader_metrics",
+        "kept_out_of_training"
+      ],
+      "properties": {
+        "benchmark_id": {
+          "type": "string"
+        },
+        "task_count": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "plan_grader_metrics": {
+          "type": "object"
+        },
+        "kept_out_of_training": {
+          "const": true
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_uri",
+        "file_sha256",
+        "measured_size_bytes",
+        "quantization",
+        "inference_smoke_test"
+      ],
+      "properties": {
+        "artifact_uri": {
+          "type": "string"
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "measured_size_bytes": {
+          "type": "integer"
+        },
+        "quantization": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inference_smoke_test": {
+          "type": "boolean"
+        }
+      }
+    },
+    "release_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "training_complete",
+        "dataset_gate_pass",
+        "all_four_hosts_pass",
+        "external_exam_pass",
+        "persistence_pass",
+        "release_approved"
+      ],
+      "properties": {
+        "training_complete": {
+          "type": "boolean"
+        },
+        "dataset_gate_pass": {
+          "type": "boolean"
+        },
+        "all_four_hosts_pass": {
+          "type": "boolean"
+        },
+        "external_exam_pass": {
+          "type": "boolean"
+        },
+        "persistence_pass": {
+          "type": "boolean"
+        },
+        "release_approved": {
+          "type": "boolean"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "host_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application_version",
+        "addon_version",
+        "test_count",
+        "passed",
+        "failed",
+        "score_percent",
+        "native_semantics_pass",
+        "save_reopen_pass",
+        "cases"
+      ],
+      "properties": {
+        "application_version": {
+          "type": "string"
+        },
+        "addon_version": {
+          "type": "string"
+        },
+        "test_count": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "score_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "native_semantics_pass": {
+          "type": "boolean"
+        },
+        "save_reopen_pass": {
+          "type": "boolean"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "test_id",
+              "status",
+              "score",
+              "critical_checks",
+              "evidence"
+            ],
+            "properties": {
+              "test_id": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "PASS",
+                  "FAIL",
+                  "BLOCKED"
+                ]
+              },
+              "score": {
+                "type": "number"
+              },
+              "critical_checks": {
+                "type": "object"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "failure_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}
