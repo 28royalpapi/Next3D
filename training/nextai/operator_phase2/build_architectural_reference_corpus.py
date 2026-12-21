@@ -440,9 +440,9 @@ def _collect_rows(
 
         known_signatures = {
             signature
-            for row, _meta in selected
+            for _row_index, meta in selected
             for signature in (
-                item["typology_signature"] for item in _apartment_typologies(row)
+                item["typology_signature"] for item in meta["apartment_typologies"]
                 if int(item.get("bedrooms", 0)) >= 1
             )
         }
@@ -466,8 +466,8 @@ def _collect_rows(
 
         bedroom_coverage = {
             int(item["bedrooms"])
-            for row, _meta in selected
-            for item in _apartment_typologies(row)
+            for _row_index, meta in selected
+            for item in meta["apartment_typologies"]
             if int(item.get("bedrooms", 0)) in {1, 2, 3}
         }
         for bedroom_count in (1, 2, 3):
