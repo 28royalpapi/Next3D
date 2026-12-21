@@ -123,5 +123,20 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
                 append_dialogue_examples(root)
 
 
+    def test_dialogue_prose_may_discuss_schemas_but_execution_receipt_fields_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.make_native_sft_fixture(root)
+            corpus_path = (
+                PHASE2_DIR / "operator_dialogue_examples.v1.json"
+            )
+            corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+            corpus["examples"][0]["native_result"] = {"object_id": "not-allowed"}
+            bad_corpus = root / "bad-dialogue-corpus.json"
+            bad_corpus.write_text(json.dumps(corpus), encoding="utf-8")
+            with self.assertRaisesRegex(DialogueDatasetError, "cannot contain native execution evidence"):
+                append_dialogue_examples(root, bad_corpus)
+
+
 if __name__ == "__main__":
     unittest.main()
