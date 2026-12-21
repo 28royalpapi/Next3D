@@ -18,12 +18,17 @@ from typing import Any
 import sys
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+PROFILE_PATH = Path(__file__).with_name("operator_training_profile.v2.json")
+TRAINING_PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
 HOST_BUCKET_TARGETS = {
-    "autocad": 3200,
-    "revit": 3200,
-    "freecad": 600,
-    "bimcraft": 600,
+    str(host): int(count)
+    for host, count in TRAINING_PROFILE["host_allocation"].items()
 }
+MIN_DISTINCT_ARCHITECTURAL_PLANS = int(
+    TRAINING_PROFILE["min_distinct_architectural_reference_plans"]
+)
+REQUIRED_FOOTPRINT_SHAPES = tuple(TRAINING_PROFILE["required_footprint_shapes"])
+OPERATOR_STEPS_TARGET = int(TRAINING_PROFILE["phase2"]["additional_optimizer_steps"])
 CROSS_HOST_MEP_TARGET = 400
 # Kept as a full reference map for reports/tests; preparation defaults to the
 # four host buckets only and requires an explicit user-approved CLI opt-in
@@ -44,32 +49,8 @@ VISUAL_IMAGE_KINDS = {
     "plumbing_plan", "workspace_snapshot", "legend_or_schedule", "detail",
 }
 MEP_DISCIPLINES = ("electrical", "mechanical", "plumbing")
-REQUIRED_TEST_FAMILIES = (
-    "two_bedroom_variable_plot",
-    "four_bedroom_apartment_design",
-    "paired_three_bedroom_dogleg_identical_upper",
-    "distinct_ground_first_floor",
-    "stairs_doors_windows",
-    "native_save_close_reopen",
-    "drawing_to_native_reconstruction",
-    "hvac_plan_to_native_dwg",
-)
-REQUIRED_TRAIN_FAMILIES = (
-    "workspace_inspection",
-    "tool_discovery",
-    "design_intake",
-    "drawing_symbol_terminology_to_native",
-    "drawing_to_native_reconstruction",
-    "floor_plan_create",
-    "floor_plan_modify",
-    "hvac_plan_to_native_dwg",
-    "distinct_ground_first_floor",
-    "stairs_doors_windows",
-    "four_bedroom_apartment_design",
-    "paired_three_bedroom_dogleg_identical_upper",
-    "native_save_close_reopen",
-    "error_recovery",
-)
+REQUIRED_TEST_FAMILIES = tuple(TRAINING_PROFILE["required_test_families"])
+REQUIRED_TRAIN_FAMILIES = tuple(TRAINING_PROFILE["required_train_families"])
 # Host-specific obligations prevent an architecture-only dataset from passing
 # merely because every application has a floor-plan label. These are minimum
 # *evidence families*, not synthetic examples or claims that a host exposes a
@@ -171,6 +152,14 @@ FAMILY_REQUIRED_CHECKS = {
     "mep_coordination": {
         "mep_routes_connected", "mep_vertical_riser_continuity", "mep_floor_sheet_coverage",
     },
+    "native_line_operation": {"native_line_created", "line_dimensions_verified", "live_tool_schema_used"},
+    "native_arc_operation": {"native_arc_created", "arc_geometry_verified", "arc_construction_method_confirmed", "live_tool_schema_used"},
+    "interactive_region_selection": {"workspace_selection_observed", "cursor_region_selection_confirmed", "selected_entities_verified"},
+    "footprint_shape_generalization": {"footprint_topology_valid", "footprint_shape_matches_confirmed_intent", "non_rectangular_geometry_verified"},
+    "floor_area_budget_optimization": {"room_area_targets_verified", "net_gross_area_budget_checked", "remaining_area_reported_or_confirmed_intentionally_unused"},
+    "elevation_generation": {"front_elevation_generated", "rear_elevation_generated", "left_elevation_generated", "right_elevation_generated", "building_orientation_verified"},
+    "section_generation": {"section_cut_valid", "level_heights_and_vertical_relationships_verified"},
+    "architecture_linked_mep_generation": {"mep_service_discipline_identified", "mep_routes_connected", "architectural_reference_link_verified", "mep_geometry_matches_same_floor_plan"},
 }
 
 
@@ -377,7 +366,9 @@ def _validate_visual_inputs(
     family = str(task.get("scenario_family") or "")
     domain = str(task.get("domain") or "")
     if domain in {"architecture", "architecture_mep"} or family in {
-        "two_bedroom_variable_plot", "distinct_ground_first_floor", "stairs_doors_windows"
+        "two_bedroom_variable_plot", "distinct_ground_first_floor", "stairs_doors_windows",
+        "floor_plan_create", "floor_plan_modify", "footprint_shape_generalization",
+        "floor_area_budget_optimization", "elevation_generation", "section_generation",
     }:
         _require("architecture" in disciplines,
                  f"{record_id}: architectural operator task has no architectural drawing image")
@@ -394,6 +385,14 @@ def _validate_visual_inputs(
                  f"{record_id}: distinct ground/first floor training needs separate ground and first floor images")
         _require(len({item["image_sha256"] for item in floor_sheets}) == len(floor_sheets),
                  f"{record_id}: ground and upper-floor visual sheets must contain distinct image evidence")
+    if family == "architecture_linked_mep_generation":
+        service = str(task.get("service_discipline") or "")
+        _require(service in MEP_DISCIPLINES,
+                 f"{record_id}: architecture-linked MEP task must identify electrical, mechanical or plumbing")
+        _require(any(item["kind"] == f"{service}_plan" for item in normalized),
+                 f"{record_id}: architecture-linked MEP task needs its matching service drawing")
+        _require("architecture" in disciplines,
+                 f"{record_id}: MEP training must reference the same architectural floor plan")
     if bucket := record.get("allocation_bucket"):
         if bucket == "cross_host_mep":
             service = str(task.get("service_discipline") or "")
@@ -453,6 +452,16 @@ def validate_record(
     }, f"{record_id}: task_type is not an operator task")
     family = str(task.get("scenario_family") or "")
     _require(family, f"{record_id}: scenario_family is required")
+    specification = task.get("confirmed_specification") or {}
+    if family == "footprint_shape_generalization":
+        footprint_shape = str(specification.get("footprint_shape") or "").strip().lower()
+        _require(footprint_shape in set(REQUIRED_FOOTPRINT_SHAPES),
+                 f"{record_id}: footprint_shape_generalization must name one of {list(REQUIRED_FOOTPRINT_SHAPES)}")
+    else:
+        footprint_shape = None
+    if family == "architecture_linked_mep_generation":
+        _require(task.get("service_discipline") in MEP_DISCIPLINES,
+                 f"{record_id}: architecture-linked MEP trace must identify electrical, mechanical or plumbing")
     domain = str(task.get("domain") or "")
     _require(domain in TASK_DOMAINS,
              f"{record_id}: unsupported task domain")
@@ -775,6 +784,11 @@ def validate_record(
         "visual_disciplines": visual_disciplines,
         "service_discipline": task.get("service_discipline"),
         "plot_dimensions_mm": plot_dimensions,
+        "footprint_shape": footprint_shape,
+        "architectural_plan_hashes": sorted({
+            item["image_sha256"] for item in visual_inputs
+            if item["kind"] == "architectural_floor_plan"
+        }),
     }
 
 
@@ -804,6 +818,18 @@ def _validate_split_lineage(reports: dict[str, list[dict[str, Any]]]) -> None:
             seen[lineage] = split
 
 
+def _validate_visual_split_leakage(reports: dict[str, list[dict[str, Any]]]) -> None:
+    """Prevent the same architectural reference sheet leaking across data splits."""
+    seen: dict[str, str] = {}
+    for split, items in reports.items():
+        for item in items:
+            for digest in item.get("architectural_plan_hashes", []):
+                prior = seen.get(digest)
+                _require(prior is None or prior == split,
+                         f"architectural reference image {digest} leaks between {prior} and {split}")
+                seen[digest] = split
+
+
 def _check_coverage(
     reports: dict[str, list[dict[str, Any]]],
     *,
@@ -829,6 +855,13 @@ def _check_coverage(
     target_total = sum(targets.values())
     _require(len(train) == target_total,
              f"training set must contain exactly {target_total} unique native traces; found {len(train)}")
+    unique_architectural_plans = {
+        digest for item in train for digest in item.get("architectural_plan_hashes", [])
+    }
+    _require(
+        len(unique_architectural_plans) >= MIN_DISTINCT_ARCHITECTURAL_PLANS,
+        f"training set needs at least {MIN_DISTINCT_ARCHITECTURAL_PLANS} distinct, hash-verified, licensed architectural floor-plan sheets; found {len(unique_architectural_plans)}",
+    )
 
     for split, items in (("validation", val), ("test", test)):
         buckets = {item["allocation_bucket"] for item in items}
@@ -873,6 +906,13 @@ def _check_coverage(
             distinct_plots = {tuple(value) for value in plot_cases}
             _require(len(distinct_plots) >= 2,
                      f"{host} {split_name} two-bedroom tests must use at least two different confirmed plot dimensions")
+            shapes = {
+                item.get("footprint_shape") for item in host_rows
+                if item["scenario_family"] == "footprint_shape_generalization"
+            }
+            missing_shapes = set(REQUIRED_FOOTPRINT_SHAPES) - shapes
+            _require(not missing_shapes,
+                     f"{host} {split_name} footprint generalization lacks shapes: {sorted(missing_shapes)}")
 
     if confirm_cross_host_mep_allocation:
         mep_train = [item for item in train if item["allocation_bucket"] == "cross_host_mep"]
@@ -1156,7 +1196,15 @@ ACTION_PLAN_SYSTEM_PROMPT = (
     "lighting, switching, sockets, panels, circuit references and cable routes. For plumbing, "
     "map fixtures, hot/cold water, soil/waste/vent, drainage, pipe sizes, fittings, slopes and "
     "risers. For HVAC/mechanical services, map plant, supply/return/exhaust, ducts and terminals. "
-    "For architecture, map rooms, walls, openings, stairs, levels and independent floor plans. "
+    "For architecture, map rooms, walls, openings, stairs, levels, independent floor plans, elevations and sections. "
+    "Recognize rectangular, L-shaped, C-shaped, U-shaped, T-shaped, stepped, irregular-polygon, asymmetric and cut-through footprints; never force an irregular footprint into a rectangle. "
+    "Keep ground floor, first floor and higher levels explicitly named and geometrically related, with distinct floor plates, voids, setbacks and stair transitions where requested. "
+    "Calculate room areas and total usable area; verify room-area targets, circulation, walls and remaining area instead of filling space arbitrarily. "
+    "For line requests, discover the live line operation and ask for missing start point, endpoint or length, direction/angle and units. "
+    "For arc requests, discover the exact native arc construction methods available in the active application, ask which supported method the user intends, and collect only the parameters required by that method. "
+    "For region or object selection, guide the user to move the cursor and select the intended region when the host exposes interactive selection; observe the actual selection result before editing. "
+    "Generate front, rear, left and right elevations and building sections from the same verified building model, preserving orientation, levels, openings and heights. "
+    "Generate electrical, mechanical/HVAC and plumbing drawings from and linked to the same architectural floor plan, dimensions, rooms, shafts and levels. "
     "Return a host-neutral native action plan schema 2.0.0 with a drawing_interpretation object "
     "that cites source_sheet_ids and records symbols, terminology, dimensions, relationships and "
     "uncertainties. Inspect the live host identity, current native document state and exact live "
@@ -1324,6 +1372,7 @@ def prepare_dataset(
         rows_by_split[split] = rows
 
     _validate_split_lineage(reports)
+    _validate_visual_split_leakage(reports)
     coverage = _check_coverage(
         reports, confirm_cross_host_mep_allocation=confirm_cross_host_mep_allocation
     )
@@ -1347,14 +1396,26 @@ def prepare_dataset(
             item["project_lineage_id"]
             for split_rows in reports.values() for item in split_rows
         }),
+        "distinct_architectural_reference_plan_count": len({
+            digest for item in reports["train"] for digest in item.get("architectural_plan_hashes", [])
+        }),
+        "required_distinct_architectural_reference_plan_count": MIN_DISTINCT_ARCHITECTURAL_PLANS,
+        "footprint_shape_coverage": sorted({
+            item.get("footprint_shape") for item in reports["train"]
+            if item.get("footprint_shape")
+        }),
+        "required_footprint_shapes": list(REQUIRED_FOOTPRINT_SHAPES),
         "training_is_operator_only": True,
         "optimizer_steps_are_not_record_counts": True,
         "runtime_contracts": [
             "nextai_designer_control.v1: exact four-property message/brief_updates/floor_plan/building_spec output",
             "nextai_action_plan.v2: single-host action plan grounded in live-discovered tools; MEP broker integration must pass native acceptance",
         ],
-        "model_initialization": "NextAI phase-one 6000-step adapter; phase-two optimizer/scheduler start fresh",
-        "phase_two_optimizer_steps_target": 9000,
+        "operator_loop": TRAINING_PROFILE["operator_loop"],
+        "required_architectural_outputs": TRAINING_PROFILE["required_architectural_outputs"],
+        "host_priority_percent": TRAINING_PROFILE["host_priority_percent"],
+        "model_initialization": "NextAI phase-one 6000-step adapter weights only; phase-two optimizer/scheduler start fresh",
+        "phase_two_optimizer_steps_target": OPERATOR_STEPS_TARGET,
     }
     if validate_only:
         return manifest
