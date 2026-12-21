@@ -43,6 +43,13 @@ class OperatorTrainingContractTests(unittest.TestCase):
             "cross_host_mep_allocation_confirmed": False,
             "phase_two_optimizer_steps_target": 10000,
             "distinct_architectural_reference_plan_count": 200,
+            "selected_apartment_unit_count": 200,
+            "distinct_apartment_unit_typology_count": 30,
+            "apartment_unit_bedroom_count_coverage": [1, 2, 3],
+            "paired_storey_group_count": 30,
+            "staircase_reference_records": 30,
+            "paired_storeys_are_same_duplex_unit": False,
+            "apartment_unit_reference_manifest_sha256": "b" * 64,
             "footprint_shape_coverage": [
                 "rectangular", "l_shaped", "c_shaped", "u_shaped", "t_shaped",
                 "stepped", "irregular_polygon", "asymmetric", "cut_through",
@@ -96,6 +103,28 @@ class OperatorTrainingContractTests(unittest.TestCase):
         manifest = self.manifest()
         manifest["training_allocation_actual"]["autocad"] = 3199
         with self.assertRaisesRegex(ValueError, "training_allocation_actual"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_apartment_unit_plan_diversity(self):
+        manifest = self.manifest()
+        manifest["selected_apartment_unit_count"] = 199
+        with self.assertRaisesRegex(ValueError, "individual apartment unit plans"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_one_two_three_bedroom_coverage(self):
+        manifest = self.manifest()
+        manifest["apartment_unit_bedroom_count_coverage"] = [2, 3]
+        with self.assertRaisesRegex(ValueError, "one-, two- and three-bedroom"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+
+    def test_rejects_missing_paired_storeys_or_stairs(self):
+        manifest = self.manifest()
+        manifest["paired_storey_group_count"] = 29
+        with self.assertRaisesRegex(ValueError, "paired storey references"):
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+        manifest = self.manifest()
+        manifest["staircase_reference_records"] = 29
+        with self.assertRaisesRegex(ValueError, "stair-containing floorplans"):
             trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
 
     def test_rejects_false_native_trace_labelling(self):
