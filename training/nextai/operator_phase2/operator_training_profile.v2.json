@@ -120,5 +120,70 @@
     "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
     "use_as_checkpoint": false,
     "use_as_training_source": false
+  },
+  "native_operator_artifacts": {
+    "native_host_capability_audit": "native_host_capability_audit.v1.json",
+    "curated_source_register": "curated_source_register.v1.json",
+    "native_trace_record_requirements": "native_trace_record_requirements.v1.json",
+    "native_tool_map": "native_tool_map.v1.json",
+    "operator_step_curriculum": "operator_step_curriculum.v1.json",
+    "operator_practical_exam": "operator_practical_exam.v1.json",
+    "final_posttraining_report_schema": "../../../../schemas/nextai-posttraining-native-operator-report.v1.schema.json"
+  },
+  "practical_exam_acceptance": {
+    "hosts": [
+      "autocad",
+      "freecad",
+      "revit",
+      "bimcraft"
+    ],
+    "excluded_hosts": [
+      "nextcad"
+    ],
+    "task_counts": {
+      "autocad": 24,
+      "freecad": 28,
+      "revit": 27,
+      "bimcraft": 26
+    },
+    "every_host_must_cover_all_required_test_families": true,
+    "every_host_must_cover_all_nine_footprint_shapes": true,
+    "every_case_requires_live_tool_schema_and_native_execution_receipt": true,
+    "every_case_requires_saved_native_artifact_and_close_reopen_check": true,
+    "minimum_score_each_host_percent": 95,
+    "minimum_overall_score_percent": 95,
+    "all_critical_checks_must_pass": true,
+    "external_floorplan_benchmark": {
+      "id": "nixuygnay/HouseBench_Taskbooks",
+      "tasks": 300,
+      "use": "held_out_post_training_exam_only",
+      "training_or_prompt_tuning_use": false
+    }
+  },
+  "training_readiness_gates": {
+    "required_before_gpu_submission": [
+      "verified_7600_native_operation_training_records_with_exact_host_allocation",
+      "at_least_200_distinct_licensed_hash_verified_architectural_reference_plans",
+      "all_nine_footprint_shapes_covered_per_host_with_native_action_plan_and_boundary_receipt",
+      "native_host_tools_live_discovered_and_executable_for_every_positive_training_trace",
+      "actual_desktop_acceptance_suite_passed_in_all_four_installed_hosts",
+      "housebench_300_task_exam_preserved_outside_training",
+      "independent_native_geometry_and_persistence_validation",
+      "old_disqualified_8000_step_kaggle_run_confirmed_stopped"
+    ],
+    "required_after_training": [
+      "exact_10000_phase2_optimizer_steps_verified",
+      "16000_cumulative_step_accounting_verified",
+      "per-host practical exam report with all task results and artifact links",
+      "external_300_task HouseBench evaluation report",
+      "final adapter hash and measured package size",
+      "inference smoke test and release gate report"
+    ],
+    "current_status": {
+      "training_records_ingested": 0,
+      "architectural_plans_ingested": 0,
+      "real_desktop_acceptance_runs_verified": 0,
+      "kaggle_gpu_submission_authorized": false
+    }
   }
 }
