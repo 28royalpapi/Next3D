@@ -7,7 +7,7 @@ from pathlib import Path
 
 NOTEBOOK = (
     Path(__file__).resolve().parents[2]
-    / "training/nextai/kaggle-operator-v2/nextai_native_engineering_operator_9000.ipynb"
+    / "training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_10000.ipynb"
 )
 METADATA = NOTEBOOK.with_name("kernel-metadata.json")
 
@@ -32,20 +32,24 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
                 continue
             ast.parse(source, filename=f"operator_notebook_cell_{index}")
 
-    def test_notebook_targets_exactly_9000_additional_steps(self):
-        self.assertIn('"--max-steps", "9000"', self.all_code)
+    def test_notebook_targets_exactly_10000_additional_steps(self):
+        self.assertIn('"--max-steps", "10000"', self.all_code)
         self.assertIn('"--max-seq-length", "4096"', self.all_code)
         self.assertIn("phase2_steps_requested", self.all_code)
 
-    def test_notebook_requires_7600_genuine_native_records(self):
+    def test_notebook_requires_7600_genuine_native_records_and_floor_plan_coverage(self):
         self.assertIn("nextai.native-operator-trace.v1", self.all_code)
-        self.assertIn('"autocad": 3200', self.all_code)
-        self.assertIn('"revit": 3200', self.all_code)
-        self.assertIn('"freecad": 600', self.all_code)
-        self.assertIn('"bimcraft": 600', self.all_code)
+        self.assertIn('"autocad": 2660', self.all_code)
+        self.assertIn('"revit": 2660', self.all_code)
+        self.assertIn('"freecad": 1140', self.all_code)
+        self.assertIn('"bimcraft": 1140', self.all_code)
         self.assertIn("training_record_count", self.all_code) 
         self.assertIn("== 7600", self.all_code)
         self.assertIn("NATIVE_TRACE_VALIDATION_FAILED", self.all_code)
+        self.assertIn("distinct_architectural_reference_plan_count", self.all_code)
+        self.assertIn(">= 200", self.all_code)
+        for shape in ("t_shaped", "irregular_polygon", "asymmetric", "cut_through"):
+            self.assertIn(shape, self.all_code)
 
     def test_notebook_does_not_approve_the_extra_400_record_bucket(self):
         self.assertIn("cross_host_mep_allocation_confirmed", self.all_code)
@@ -53,10 +57,11 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
 
     def test_metadata_does_not_submit_or_reference_the_obsolete_kernel(self):
         metadata = json.loads(METADATA.read_text(encoding="utf-8"))
-        self.assertEqual(metadata["id"], "habeeblateef/nextai-native-engineering-operator-9000")
+        self.assertEqual(metadata["id"], "habeeblateef/nextai-native-engineering-operator-10000")
         self.assertTrue(metadata["enable_gpu"])
         self.assertTrue(metadata["enable_internet"])
         self.assertNotIn("nextai-qwen3-5-engineering-operator-8000-step", json.dumps(metadata))
+        self.assertEqual(metadata["id"], "habeeblateef/nextai-native-engineering-operator-10000")
 
     def test_notebook_requires_6000_step_adapter_and_keeps_optimizer_fresh(self):
         self.assertIn("training_config.json", self.all_code)
@@ -78,9 +83,9 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn('"optimizer_state_restored": False', self.all_code)
 
     def test_notebook_checks_saved_checkpoint_and_measured_step_count(self):
-        self.assertIn("checkpoint-9000", self.all_code)
-        self.assertIn("PHASE2_STEP_COUNT_NOT_9000", self.all_code)
-        self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_15000", self.all_code)
+        self.assertIn("checkpoint-10000", self.all_code)
+        self.assertIn("PHASE2_STEP_COUNT_NOT_10000", self.all_code)
+        self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_16000", self.all_code)
 
 
 if __name__ == "__main__":
