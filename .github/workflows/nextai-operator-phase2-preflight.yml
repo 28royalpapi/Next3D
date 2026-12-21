@@ -51,10 +51,12 @@ jobs:
       - name: Compile Phase 2 processor and unit tests
         run: |
           python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
+          python -m py_compile training/nextai/operator_phase2/build_operator_dialogue_dataset.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
           python -m py_compile tests/nextai/test_operator_kaggle_notebook.py
+          python -m py_compile tests/nextai/test_operator_dialogue_dataset.py
           python -m py_compile tests/nextai/test_operator_practical_exam.py
           python -m py_compile tests/nextai/test_native_host_acceptance_gate.py
           python -m py_compile tests/nextai/test_residential_topology.py adapters/universal-host/residential_topology.py
@@ -70,6 +72,8 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_operator_practical_exam.py' -v
       - name: Parse and validate the separate Kaggle operator notebook
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
+      - name: Validate auxiliary operator dialogue examples and augmentation safety
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_dialogue_dataset.py' -v
       - name: Check actual residential room access, exterior doors and bedroom windows
         run: python -m unittest discover -s tests/nextai -p 'test_residential_topology.py' -v
       - name: Compile corrected native tool registry and regression-test native SFT converter
