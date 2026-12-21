@@ -19,8 +19,25 @@ class OperatorTrainingContractTests(unittest.TestCase):
             "freecad": 1140,
             "bimcraft": 1140,
         }
+        desktop_acceptance = {
+            "status": "PASS",
+            "actual_desktop_acceptance": True,
+            "simulation": False,
+            "host_results": {
+                host: {
+                    "application_version": "test-host-version",
+                    "addon_version": "test-addon-version",
+                    "required_test_families": ["native_smoke"],
+                    "observed_test_families": ["native_smoke"],
+                }
+                for host in ("autocad", "revit", "freecad", "bimcraft")
+            },
+        }
         return {
             "schema_version": "nextai.operator-phase2-dataset.v1",
+            "native_host_acceptance_status": "PASS",
+            "native_host_acceptance_actual_desktop": True,
+            "native_host_acceptance": desktop_acceptance,
             "status": "PASS",
             "training_is_operator_only": True,
             "native_trace_evidence_required": True,
