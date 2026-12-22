@@ -242,7 +242,7 @@ jobs:
           (root / "README_KAGGLE_INPUT.txt").write_text(chr(10).join([
               "NextAI Phase 2 materialized data bundle",
               "Status: PASS after source download, image hashing, split validation and exact operation-record counting.",
-              "Attach the archive as a Kaggle dataset and extract it so native-sft/ is available to the notebook.",
+              "Attach the archive and its SHA-256 file as a Kaggle dataset; the notebook verifies and safely extracts the archive automatically.",
               "The required 200 whole-building floorplate images include source room graphs, apartment typologies, stairs and storey references.",
               "Separately rendered apartment-unit crops are an optional enhancement and are not required for the validated 200-plan pack.",
               "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.",
