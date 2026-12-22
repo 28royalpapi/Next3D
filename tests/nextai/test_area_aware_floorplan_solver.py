@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -31,7 +32,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             ],
         }
         result = solve_floorplan(brief)
-        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
         self.assertEqual(len(result["placements"]), 7)  # four rooms + three spatial reserve zones
         by_id = {item["id"]: item for item in result["placements"]}
         self.assertAlmostEqual(by_id["living"]["area_m2"], 25.0, places=3)
