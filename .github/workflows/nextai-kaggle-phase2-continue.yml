@@ -1,0 +1,241 @@
+name: NextAI Phase 2 Kaggle continuation
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-kaggle-phase2-continue.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-phase2-continuation
+  cancel-in-progress: false
+
+jobs:
+  continue-submission:
+    name: Verify existing private dataset, run CPU and T4 preflights, submit 10k steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+      GH_TOKEN: \${{ github.token }}
+      DATASET_REF: habeeblateef/nextai-native-operator-phase2-10000-20261222
+      PHASE2_SOURCE_SHA: 558451a218bfc6cbdaf0ff65826902340d2f8605
+      PHASE2_MATERIALIZATION_RUN_ID: "51036843820"
+    steps:
+      - name: Check out the training notebook and preflight kernels
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Kaggle CLI and verify account and quota
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install "kaggle==2.2.6"
+          kaggle whoami
+          kaggle quota
+
+      - name: Verify the already-uploaded private dataset and source artifact
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-phase2-submit-evidence
+          mkdir -p "$RUNNER_TEMP/phase2-artifact"
+          gh run download "$PHASE2_MATERIALIZATION_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name nextai-phase2-kaggle-input \
+            --dir "$RUNNER_TEMP/phase2-artifact"
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "phase2-artifact"
+          def locate(name):
+              hits = list(root.rglob(name))
+              if len(hits) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_{name}: {len(hits)}")
+              return hits[0]
+
+          archive = locate("nextai-phase2-kaggle-input.tar.gz")
+          checksum = locate("nextai-phase2-kaggle-input.sha256")
+          manifest = json.loads(locate("final_training_data_manifest.json").read_text(encoding="utf-8"))
+          expected = checksum.read_text(encoding="utf-8").strip().split()[0]
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit("PHASE2_SOURCE_ARCHIVE_SHA256_MISMATCH")
+          if manifest.get("source_commit") != os.environ["PHASE2_SOURCE_SHA"]:
+              raise SystemExit("PHASE2_SOURCE_COMMIT_MISMATCH")
+          if manifest.get("status") != "PASS" or manifest.get("training_ready") is not True:
+              raise SystemExit("PHASE2_SOURCE_MANIFEST_NOT_TRAINING_READY")
+          if manifest.get("operation_learning_train_records") != 7600:
+              raise SystemExit("PHASE2_SOURCE_OPERATION_RECORD_COUNT_MISMATCH")
+          print("PHASE2_SOURCE_ARTIFACT=VERIFIED")
+          print("PHASE2_SOURCE_COMMIT=" + manifest["source_commit"])
+          print("PHASE2_SOURCE_ARCHIVE_SHA256=" + actual)
+          PY
+
+      - name: Push the Kaggle CPU dataset and Phase 1 checkpoint preflight
+        run: |
+          set -euo pipefail
+          PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-preflight"
+          mkdir -p kaggle-phase2-submit-evidence
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-10000/preflight \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-push.log
+          python - <<'PY'
+          import subprocess, time
+          ref = "habeeblateef/nextai-native-operator-phase2-preflight"
+          deadline = time.time() + 90 * 60
+          success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          while time.time() < deadline:
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_CPU_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(x in upper for x in failure):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_FAILED: " + output)
+              if any(x in upper for x in success):
+                  break
+              if result.returncode and not any(x in upper for x in ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING")):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(30)
+          else:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-cpu-output"
+          kaggle kernels output "$PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-cpu-output"
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "phase2-cpu-output"
+          hits = list(root.rglob("nextai_phase2_preflight_receipt.json"))
+          if len(hits) != 1:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_MISSING_OR_AMBIGUOUS")
+          receipt = json.loads(hits[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "PASS":
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_NOT_PASS")
+          if receipt.get("phase2_source_commit") != os.environ["PHASE2_SOURCE_SHA"]:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_SOURCE_COMMIT_MISMATCH")
+          if receipt.get("phase1_optimizer_steps") != 6000:
+              raise SystemExit("KAGGLE_PHASE1_CHECKPOINT_PREFLIGHT_MISMATCH")
+          if receipt.get("operation_learning_records", {}).get("train", {}).get("operation_procedures") != 7600:
+              raise SystemExit("KAGGLE_OPERATION_PROCEDURE_COUNT_MISMATCH")
+          destination = Path(os.environ["GITHUB_WORKSPACE"]) / "kaggle-phase2-submit-evidence"
+          shutil.copy2(hits[0], destination / hits[0].name)
+          print("KAGGLE_PHASE2_CPU_PREFLIGHT=PASS")
+          print(json.dumps(receipt, indent=2))
+          PY
+
+      - name: Refuse duplicate or conflicting active NextAI GPU kernels
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import subprocess
+          refs = [
+              "habeeblateef/nextai-native-engineering-operator-10000",
+              "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
+              "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
+          ]
+          active = ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE", "WAITING")
+          for ref in refs:
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              print(f"KAGGLE_EXISTING_KERNEL_STATUS[{ref}]={output or 'NO STATUS TEXT'}")
+              upper = output.upper()
+              if any(marker in upper for marker in active):
+                  raise SystemExit("ACTIVE_NEXTAI_KERNEL_FOUND; refusing second GPU run: " + ref)
+              if result.returncode and not any(marker in upper for marker in ("NOT FOUND", "404", "DOES NOT EXIST")):
+                  raise SystemExit("KAGGLE_KERNEL_STATUS_UNVERIFIABLE: " + ref + " " + output)
+          print("NO_CONFLICTING_ACTIVE_NEXTAI_KERNEL=PASS")
+          PY
+
+      - name: Push and verify a separate Kaggle T4 GPU preflight
+        run: |
+          set -euo pipefail
+          GPU_PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-10000/gpu-preflight \
+            --accelerator NvidiaTeslaT4 \
+            --timeout 1800 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-gpu-preflight-push.log
+          python - <<'PY'
+          import subprocess, time
+          ref = "habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          deadline = time.time() + 90 * 60
+          success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          while time.time() < deadline:
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_T4_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(x in upper for x in failure):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_FAILED: " + output)
+              if any(x in upper for x in success):
+                  break
+              if result.returncode and not any(x in upper for x in ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING")):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(20)
+          else:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-gpu-output"
+          kaggle kernels output "$GPU_PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-gpu-output"
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "phase2-gpu-output"
+          hits = list(root.rglob("nextai_phase2_gpu_preflight_receipt.json"))
+          if len(hits) != 1:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_RECEIPT_MISSING_OR_AMBIGUOUS")
+          receipt = json.loads(hits[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "PASS" or receipt.get("preflight_only") is not True:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_RECEIPT_NOT_PASS")
+          if receipt.get("training_started") is not False or receipt.get("optimizer_steps") != 0:
+              raise SystemExit("GPU_PREFLIGHT_MUST_NOT_START_TRAINING")
+          if "T4" not in str(receipt.get("gpu_name", "")).upper():
+              raise SystemExit("KAGGLE_DID_NOT_ASSIGN_NVIDIA_T4")
+          if int(receipt.get("gpu_vram_bytes", 0)) < 12 * 1024**3:
+              raise SystemExit("KAGGLE_T4_VRAM_PREFLIGHT_FAILED")
+          if receipt.get("cuda_matmul_smoke_test") != "PASS":
+              raise SystemExit("KAGGLE_CUDA_SMOKE_TEST_FAILED")
+          if len(receipt.get("attached_kaggle_datasets", [])) < 2:
+              raise SystemExit("KAGGLE_PHASE1_PHASE2_DATASETS_NOT_ATTACHED")
+          destination = Path(os.environ["GITHUB_WORKSPACE"]) / "kaggle-phase2-submit-evidence"
+          shutil.copy2(hits[0], destination / hits[0].name)
+          print("KAGGLE_T4_GPU_PREFLIGHT=PASS")
+          print(json.dumps(receipt, indent=2))
+          PY
+
+      - name: Submit the private 10,000-step NextAI Phase 2 T4 kernel
+        run: |
+          set -euo pipefail
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-10000 \
+            --accelerator NvidiaTeslaT4 \
+            --timeout 43200 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-training-push.log
+          echo "KAGGLE_TRAINING_KERNEL_PUSH=ACCEPTED"
+          echo "KAGGLE_TRAINING_KERNEL_REF=habeeblateef/nextai-native-engineering-operator-10000"
+          kaggle kernels status habeeblateef/nextai-native-engineering-operator-10000 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-training-initial-status.txt
+
+      - name: Preserve Kaggle continuation receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-kaggle-continuation-evidence
+          path: kaggle-phase2-submit-evidence/
+          if-no-files-found: warn
+          retention-days: 30
