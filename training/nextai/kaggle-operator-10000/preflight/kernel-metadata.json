@@ -1,6 +1,6 @@
 {
-  "id": "habeeblateef/nextai-native-operator-phase2-preflight",
-  "title": "NextAI Phase 2 — Dataset and Checkpoint Preflight",
+  "id": "habeeblateef/nextai-op10k-cpu-preflight-20261222",
+  "title": "NextAI 10k — CPU Dataset Preflight",
   "code_file": "nextai_phase2_kaggle_preflight.ipynb",
   "language": "python",
   "kernel_type": "notebook",
