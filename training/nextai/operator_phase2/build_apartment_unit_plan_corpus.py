@@ -361,6 +361,23 @@ def _select_units(candidates: list[dict[str, Any]], split: str, count: int) -> l
     return selected[:count]
 
 
+def _selected_geometry_source_keys(
+    source_split: str,
+    selected_plans: dict[str, dict[tuple[int, int, int], bool]],
+) -> tuple[set[tuple[int, int, int]], tuple[str, ...]]:
+    if source_split == "train":
+        return (
+            set(selected_plans["train"].keys()) | set(selected_plans["validation"].keys()),
+            ("geometries/train-00000-of-00001.parquet",),
+        )
+    if source_split == "test":
+        return (
+            set(selected_plans["test"].keys()),
+            ("geometries/test-00000-of-00001.parquet",),
+        )
+    raise ApartmentUnitPackError(f"Unsupported geometry source split: {source_split}")
+
+
 def _download_and_scan_selected_geometry(
     *,
     source_split: str,
@@ -380,21 +397,7 @@ def _download_and_scan_selected_geometry(
     except ImportError as exc:
         raise RuntimeError("Install pyarrow and huggingface_hub for the pinned geometry scan.") from exc
 
-    if source_split == "train":
-        allowed_keys = (
-            set(selected_plans["train"].keys())
-            | set(selected_plans["validation"].keys())
-        )
-        shard_names = (
-            "geometries/train-00000-of-00001.parquet",
-        )
-    elif source_split == "test":
-        allowed_keys = set(selected_plans["test"].keys())
-        shard_names = (
-            "geometries/test-00000-of-00001.parquet",
-        )
-    else:
-        raise ApartmentUnitPackError(f"Unsupported geometry source split: {source_split}")
+    allowed_keys, shard_names = _selected_geometry_source_keys(source_split, selected_plans)
 
     if not allowed_keys:
         return
