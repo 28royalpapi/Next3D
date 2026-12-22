@@ -49,6 +49,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
             "build_mep_reference_corpus.py",
             "mep_drawing_sources.v1.json",
             "build_cadsy_mechanical_drawing_corpus.py",
+            "build_draftforge_mechanical_drawing_corpus.py",
             "build_operator_dialogue_dataset.py",
         ):
             self.assertIn(builder, self.all_code)
@@ -61,6 +62,10 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("MEP_DRAWING_REFERENCE_BUILD", self.all_code)
         self.assertIn("CADSY_MECHANICAL_DRAWING_BUILD", self.all_code)
         self.assertIn("CADSY_MECHANICAL_SFT_AUGMENTATION_FAILED", self.all_code)
+        self.assertIn("DRAFTFORGE_MECHANICAL_DRAWING_BUILD", self.all_code)
+        self.assertIn("DRAFTFORGE_MECHANICAL_SFT_AUGMENTATION_FAILED", self.all_code)
+        self.assertIn('"total_records_added"] == 2400', self.all_code)
+        self.assertIn('"drawing_count"] == 600', self.all_code)
         self.assertIn('"total_records_added"] == 520', self.all_code)
         self.assertIn('"drawing_count"] == 130', self.all_code)
         self.assertIn("MEP_REFERENCE_SFT_AUGMENTATION_FAILED", self.all_code)
