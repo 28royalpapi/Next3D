@@ -1263,9 +1263,11 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         else:
             question_text = (
                 "For each storey, give the requested room sizes in square metres and any exact width/depth dimensions "
-                "you already know. I will derive a separate, floor-local room-box layout for that level, check that "
-                "the rooms fit without overlap, calculate the remaining area, and show the proposed plan for your "
-                "approval before any native drawing is created. The upper floor may have a smaller footprint and a different layout."
+                "you already know. I will derive a separate, floor-local room-box layout and check room areas, non-overlap, "
+                "adjacency and remaining area before showing the plan for approval. These room-boxes are space allocations, "
+                "not separate closed wall boxes. The floor plate has one four-sided external perimeter; adjoining rooms "
+                "share one internal partition, drawn only once. Never draw nested room rectangles inside the outer boundary. "
+                "The upper floor may have a smaller footprint and a different layout."
             )
         return {"field": "level_grid_layouts", "question": question_text}
 
