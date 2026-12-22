@@ -1,0 +1,89 @@
+{
+  "schema_version": "nextai.mep-drawing-source-catalog.v1",
+  "purpose": "Real CC0 building-services DXF drawing references for HVAC, electrical and plumbing interpretation. These are source drawing examples, not native execution traces or construction approval.",
+  "publisher": "Innerscene original drawing library",
+  "license": "CC0-1.0",
+  "sources": [
+    {
+      "id": "hvac-m101",
+      "discipline": "hvac",
+      "split": "train",
+      "title": "House drafting set M-101: HVAC plan",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
+      "download_url": "https://www.innerscene.com/api/library/house-drafting-set-m-101-hvac-plan-52ca880f/download",
+      "description": "A1:100 HVAC plan showing a furnace in a mud room, supply trunk and branch ducts to registers, return grille and outdoor condensing unit. Generic no-address example; DXF in millimetres with named layers."
+    },
+    {
+      "id": "hvac-3br-vrf",
+      "discipline": "hvac",
+      "split": "validation",
+      "title": "HVAC layout plan, 3-bedroom apartment, VRF / split",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/hvac-layout-plan-3-bedroom-apartment-vrf-split-10bb46d8",
+      "download_url": "https://www.innerscene.com/api/library/hvac-layout-plan-3-bedroom-apartment-vrf-split-10bb46d8/download",
+      "description": "A3 HVAC plan for a generic three-bedroom apartment with four indoor units, refrigerant liquid/gas pairs and branch joints, condensate runs, outdoor unit on balcony, room names, doors/windows, legend, equipment schedule and notes. DXF in millimetres."
+    },
+    {
+      "id": "hvac-plant-room",
+      "discipline": "hvac",
+      "split": "test",
+      "title": "HVAC plant room, AHU ductwork plan and section",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/hvac-plant-room-ahu-ductwork-plan-and-section-0b737b84",
+      "download_url": "https://www.innerscene.com/api/library/hvac-plant-room-ahu-ductwork-plan-and-section-0b737b84/download",
+      "description": "A3 plant-room plan and section A-A showing an air-handling unit, mixing box, filter, cooling coil, fan, supply, return and outdoor-air ducts, dampers, fire damper, chilled-water connections, condensate trap, duct schedule and notes. DXF in millimetres."
+    },
+    {
+      "id": "electrical-e101",
+      "discipline": "electrical",
+      "split": "train",
+      "title": "House drafting set E-101: electrical and lighting plan",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
+      "download_url": "https://www.innerscene.com/api/library/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32/download",
+      "description": "A1:100 house electrical and lighting plan with ceiling lights, duplex outlets, switches, smoke/CO alarms, exterior lights, ground-floor panel and symbol legend. Generic no-address example; DXF in millimetres."
+    },
+    {
+      "id": "electrical-house-combined",
+      "discipline": "electrical",
+      "split": "validation",
+      "title": "Single-storey house combined electrical floor plan 1:100",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/single-storey-house-combined-electrical-floor-plan-plano-ele-c42ab0c2",
+      "download_url": "https://www.innerscene.com/api/library/single-storey-house-combined-electrical-floor-plan-plano-ele-c42ab0c2/download",
+      "description": "A3 combined electrical plan for a generic 10 x 15 m house, including lighting and switching, sockets with circuit tags, TV/data outlets, bell push, meter, panel and symbol key. DXF in millimetres."
+    },
+    {
+      "id": "electrical-single-line",
+      "discipline": "electrical",
+      "split": "test",
+      "title": "Electrical single-line diagram",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/electrical-single-line-diagram-diagrama-unifilar-8481e884",
+      "download_url": "https://www.innerscene.com/api/library/electrical-single-line-diagram-diagrama-unifilar-8481e884/download",
+      "description": "A3 single-line diagram showing utility supply, service fuse, meter, main switch, surge protective device, RCD groups, outgoing circuits, feeder to a sub-panel, sub-panel circuits and earthing. DXF in millimetres."
+    },
+    {
+      "id": "plumbing-water-supply",
+      "discipline": "plumbing",
+      "split": "train",
+      "title": "Water supply plan blocks 1:20",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/water-supply-plan-blocks-1-20-a8efe0ee",
+      "download_url": "https://www.innerscene.com/api/library/water-supply-plan-blocks-1-20-a8efe0ee/download",
+      "description": "A3 bathroom hot/cold water-supply plan and plumbing blocks, including cylinder, basin, WC, shower, hot and cold pipe conventions, risers, H/C labels, stop/check/pressure-reducing/mixing valves, meter and manifold. DXF in millimetres."
+    },
+    {
+      "id": "plumbing-kitchen-bath",
+      "discipline": "plumbing",
+      "split": "validation",
+      "title": "Kitchen and bathroom enlarged plumbing plans 1:25",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
+      "download_url": "https://www.innerscene.com/api/library/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa/download",
+      "description": "A3 enlarged kitchen and bathroom plumbing plans with fixtures, hot/cold connections, drains with stated sizes and slopes, floor drain and dimensions. Generic no-address example; DXF in millimetres."
+    },
+    {
+      "id": "plumbing-sanitary-drainage",
+      "discipline": "plumbing",
+      "split": "test",
+      "title": "Single-storey house sanitary drainage plan 1:100",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/single-storey-house-sanitary-drainage-plan-plano-sanitario-1-d45aeab7",
+      "download_url": "https://www.innerscene.com/api/library/single-storey-house-sanitary-drainage-plan-plano-sanitario-1-d45aeab7/download",
+      "description": "A3 sanitary drainage plan for a generic 10 x 15 m house with a 110 mm collector, stated 2 percent slope, inspection chambers, sewer connection, 110/50 mm fixture branches, flow arrows and vent stacks. DXF in millimetres."
+    }
+  ]
+}
