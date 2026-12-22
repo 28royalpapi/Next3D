@@ -196,18 +196,28 @@ jobs:
       - name: Build paired CADSY STEP models and ASME ISO drawings
         timeout-minutes: 60
         run: |
-          set -euo pipefail
-          python training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/cadsy-mechanical-drawing-pack"             > "$RUNNER_TEMP/cadsy-build.json"             2> "$RUNNER_TEMP/cadsy-build.log"
+          set -uo pipefail
+          BUILD_STDOUT="$RUNNER_TEMP/cadsy-build.json"
+          BUILD_LOG="$RUNNER_TEMP/cadsy-build.log"
+          set +e
+          python training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/cadsy-mechanical-drawing-pack"             > "$BUILD_STDOUT" 2> "$BUILD_LOG"
+          BUILD_STATUS=$?
+          set -e
+          echo "CADSY_BUILDER_EXIT_CODE=$BUILD_STATUS"
+          tail -n 120 "$BUILD_LOG" || true
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "CADSY_REFERENCE_BUILD_FAILED"
+            exit "$BUILD_STATUS"
+          fi
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
-          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "cadsy-build.json").read_text())
+          value = json.loads((Path(os.environ["RUNNER_TEMP"]) / "cadsy-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "part_count", "drawing_count",
               "drawing_split_counts", "license",
           )}, indent=2))
           PY
-          tail -n 30 "$RUNNER_TEMP/cadsy-build.log" || true
 
       - name: Build clean parametric DraftForge mechanical drawings
         timeout-minutes: 60
