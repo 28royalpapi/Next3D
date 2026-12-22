@@ -22,10 +22,10 @@ on:
       - "tests/nextai/test_design_intake.py"
       - "tests/nextai/test_architectural_design.py"
       - "tests/nextai/test_operator_curriculum.py"
-      - "training/nextai/operator_phase2/mep_drawing_sources.v1.json",
-      "training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py",
-      "tests/nextai/test_draftforge_mechanical_drawing_corpus.py",
-      "adapters/universal-host/design_intake.py"
+      - "training/nextai/operator_phase2/mep_drawing_sources.v1.json"
+      - "training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py"
+      - "tests/nextai/test_draftforge_mechanical_drawing_corpus.py"
+      - "adapters/universal-host/design_intake.py"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
