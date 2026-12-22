@@ -404,9 +404,16 @@ jobs:
           probe = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
           output = ((probe.stdout or "") + "\\n" + (probe.stderr or "")).strip()
           upper = output.upper()
+          owner_scoped_absence = (
+              GPU_PREFLIGHT_REF.startswith("habeeblateef/")
+              and "CANNOT ACCESS KERNEL" in upper
+              and "PERMISSION 'KERNELS.GET' WAS DENIED" in upper
+              and f"'{GPU_PREFLIGHT_REF.upper()}'" in upper
+          )
           if any(marker in upper for marker in known):
               print("KAGGLE_T4_EXISTING_PREFLIGHT_REUSED=" + output, flush=True)
-          elif any(marker in upper for marker in missing):
+          elif any(marker in upper for marker in missing) or owner_scoped_absence:
+              print("KAGGLE_T4_PREFLIGHT_KERNEL_ABSENT_FOR_AUTHENTICATED_OWNER=" + GPU_PREFLIGHT_REF, flush=True)
               pushed = subprocess.run(
                   [
                       "kaggle", "kernels", "push",
