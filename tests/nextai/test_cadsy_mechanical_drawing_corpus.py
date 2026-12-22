@@ -123,6 +123,11 @@ class CadsyMechanicalDrawingTests(unittest.TestCase):
         self.assertEqual(set.union(*splits.values()), {row["part_id"] for row in rows})
         self.assertEqual(set.intersection(*splits.values()), set())
 
+    def test_annotation_types_accept_both_iso_first_angle_and_asme_third_angle(self):
+        self.assertIn("projection_first_angle", ANNOTATION_TYPES)
+        self.assertIn("projection_third_angle", ANNOTATION_TYPES)
+        self.assertNotIn("projection_second_angle", ANNOTATION_TYPES)
+
     def test_pack_validates_and_adds_520_host_specific_interpretation_rows(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
