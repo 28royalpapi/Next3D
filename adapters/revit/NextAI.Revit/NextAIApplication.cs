@@ -25,6 +25,8 @@ public sealed class NextAIApplication : IExternalApplication
     private static int _startupPaneAttempts;
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
+    private static int _brokerRegistered;
+    private static int _brokerRegistrationInFlight;
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -47,11 +49,6 @@ public sealed class NextAIApplication : IExternalApplication
         };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff(application.ControlledApplication.VersionNumber);
         _handoffTimer.Start();
-        application.ControlledApplication.ApplicationInitialized += async (_, _) =>
-        {
-            try { await BrokerRegistration.RegisterAsync(application.ControlledApplication.VersionNumber); }
-            catch { /* Revit startup must remain usable when the optional local broker is absent. */ }
-        };
         return Result.Succeeded;
     }
 
@@ -79,6 +76,7 @@ public sealed class NextAIApplication : IExternalApplication
 
     private static void PollApprovedHandoff(string version)
     {
+        TryRegisterBroker(version);
         try
         {
             HostHandoffStore.WriteConnectorStatus("revit", "Autodesk Revit", version, "revit-dotnet", "0.1.0");
@@ -94,6 +92,19 @@ public sealed class NextAIApplication : IExternalApplication
         {
             // Revit remains usable if no standalone NextAI queue is installed or reachable.
         }
+    }
+
+    private static void TryRegisterBroker(string version)
+    {
+        if (System.Threading.Volatile.Read(ref _brokerRegistered) == 1 ||
+            System.Threading.Interlocked.CompareExchange(ref _brokerRegistrationInFlight, 1, 0) != 0)
+            return;
+        _ = BrokerRegistration.RegisterAsync(version).ContinueWith(task =>
+        {
+            if (task.Status == TaskStatus.RanToCompletion)
+                System.Threading.Interlocked.Exchange(ref _brokerRegistered, 1);
+            System.Threading.Interlocked.Exchange(ref _brokerRegistrationInFlight, 0);
+        }, TaskScheduler.Default);
     }
 
     internal static void HandoffFinished() => _handoffQueued = false;
