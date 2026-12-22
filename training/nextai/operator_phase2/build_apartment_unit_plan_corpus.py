@@ -361,11 +361,113 @@ def _select_units(candidates: list[dict[str, Any]], split: str, count: int) -> l
     return selected[:count]
 
 
+def _download_and_scan_selected_geometry(
+    *,
+    source_split: str,
+    selected_plans: dict[str, dict[tuple[int, int, int], bool]],
+):
+    """Read only selected plan rows from the pinned local Parquet geometry files.
+
+    Hugging Face streaming over the entire 925k-row geometry split is slow and
+    provides no progress signal. Download the pinned Parquet shard once into the
+    Hub cache, then let Arrow push the selected site/building/plan filters down
+    into the Parquet scanner. Exact composite plan keys are checked again in
+    Python before a row is yielded.
+    """
+    try:
+        import pyarrow.dataset as ds
+        from huggingface_hub import hf_hub_download
+    except ImportError as exc:
+        raise RuntimeError("Install pyarrow and huggingface_hub for the pinned geometry scan.") from exc
+
+    if source_split == "train":
+        allowed_keys = (
+            set(selected_plans["train"].keys())
+            | set(selected_plans["validation"].keys())
+        )
+        shard_names = (
+            "geometries/train-00000-of-00001.parquet",
+        )
+    elif source_split == "test":
+        allowed_keys = set(selected_plans["test"].keys())
+        shard_names = (
+            "geometries/test-00000-of-00001.parquet",
+        )
+    else:
+        raise ApartmentUnitPackError(f"Unsupported geometry source split: {source_split}")
+
+    if not allowed_keys:
+        return
+
+    print(
+        f"APARTMENT_GEOMETRY_SCAN_START source_split={source_split} "
+        f"selected_plans={len(allowed_keys)}",
+        flush=True,
+    )
+    parquet_paths = []
+    for filename in shard_names:
+        local_path = hf_hub_download(
+            repo_id=DATASET_ID,
+            filename=filename,
+            repo_type="dataset",
+            revision=DATASET_REVISION,
+        )
+        parquet_paths.append(local_path)
+        print(
+            f"APARTMENT_GEOMETRY_SHARD_READY source_split={source_split} "
+            f"file={filename} bytes={Path(local_path).stat().st_size}",
+            flush=True,
+        )
+
+    plan_ids = sorted({key[2] for key in allowed_keys})
+    site_ids = sorted({key[0] for key in allowed_keys})
+    building_ids = sorted({key[1] for key in allowed_keys})
+    predicate = (
+        ds.field("plan_id").isin(plan_ids)
+        & ds.field("site_id").isin(site_ids)
+        & ds.field("building_id").isin(building_ids)
+    )
+    columns = [
+        "apartment_id", "site_id", "building_id", "plan_id", "floor_id",
+        "unit_id", "area_id", "unit_usage", "entity_type", "entity_subtype",
+        "geom", "elevation", "height", "roomtype",
+    ]
+    dataset = ds.dataset(parquet_paths, format="parquet")
+    scanner = dataset.scanner(
+        columns=columns,
+        filter=predicate,
+        batch_size=8192,
+        use_threads=True,
+    )
+    matched_rows = 0
+    for batch_number, batch in enumerate(scanner.to_batches(), 1):
+        values = batch.to_pydict()
+        for offset in range(batch.num_rows):
+            row = {name: column[offset] for name, column in values.items()}
+            key = _plan_key(row)
+            if key not in allowed_keys:
+                continue
+            matched_rows += 1
+            if matched_rows % 50000 == 0:
+                print(
+                    f"APARTMENT_GEOMETRY_SCAN_PROGRESS source_split={source_split} "
+                    f"matched_rows={matched_rows} batches={batch_number}",
+                    flush=True,
+                )
+            yield row
+    print(
+        f"APARTMENT_GEOMETRY_SCAN_COMPLETE source_split={source_split} "
+        f"matched_rows={matched_rows}",
+        flush=True,
+    )
+
+
 def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
     try:
-        from datasets import load_dataset
+        import pyarrow.dataset as _dataset  # noqa: F401
+        from huggingface_hub import hf_hub_download as _hf_download  # noqa: F401
     except ImportError as exc:
-        raise RuntimeError("Install datasets to read the pinned MSD geometry table.") from exc
+        raise RuntimeError("Install pyarrow and huggingface_hub to scan the pinned MSD geometry Parquet files.") from exc
     try:
         from shapely import wkt as _wkt  # noqa: F401
     except ImportError as exc:
@@ -392,19 +494,13 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
         }
         for split in SPLITS
     }
-    train_geometry = load_dataset(
-        DATASET_ID, "geometries", split="train", revision=DATASET_REVISION,
-        streaming=True, trust_remote_code=False,
-    )
-    test_geometry = load_dataset(
-        DATASET_ID, "geometries", split="test", revision=DATASET_REVISION,
-        streaming=True, trust_remote_code=False,
-    )
-
     grouped: dict[tuple[str, int, int, int, int, str], list[dict[str, Any]]] = defaultdict(list)
     split_source_counts = Counter()
-    for source_split, dataset in (("train", train_geometry), ("test", test_geometry)):
-        for row in dataset:
+    for source_split in ("train", "test"):
+        for row in _download_and_scan_selected_geometry(
+            source_split=source_split,
+            selected_plans=selected_plans,
+        ):
             key = _plan_key(row)
             if key is None:
                 continue
@@ -423,6 +519,11 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
                 continue
             grouped[unit_key].append(dict(row))
             split_source_counts[target_split] += 1
+    print(
+        "APARTMENT_GEOMETRY_SELECTED_SOURCE_ROWS="
+        + json.dumps(dict(split_source_counts), sort_keys=True),
+        flush=True,
+    )
 
     candidates_by_split: dict[str, list[dict[str, Any]]] = {split: [] for split in SPLITS}
     for unit_key, rows in grouped.items():
