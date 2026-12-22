@@ -25,7 +25,7 @@ ALLOWED_BRIEF_FIELDS = {
     "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
     "door_count", "window_count", "level_opening_counts", "opening_placement_mode", "opening_schedule",
-    "building_floor_plate", "area_reallocation_proposals",
+    "building_floor_plate", "area_reserves_m2", "area_reallocation_proposals",
     "level_room_programs", "level_grid_layouts",
 }
 
