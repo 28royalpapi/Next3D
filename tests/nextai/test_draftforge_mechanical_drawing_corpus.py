@@ -46,7 +46,7 @@ class DraftForgeCorpusTests(unittest.TestCase):
  def test_lazy_image_payload_is_decoded_only_when_requested(self):
   payload=tiny_png(width=20,height=20,marker=7)
   encoded=_image_bytes({"bytes":payload,"path":None})
-  self.assertTrue(encoded.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+  self.assertTrue(encoded.startswith(b"\x89PNG\r\n\x1a\n"))
 
  def make_pack(self,root):
   records=[]

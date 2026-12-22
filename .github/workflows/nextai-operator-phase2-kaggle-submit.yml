@@ -1,5 +1,6 @@
 name: NextAI Phase 2 — gated Kaggle T4 submission
 # Require CPU dataset admission, then a separate real T4 CUDA preflight before training.
+# Keep the smoke-test receipt as a hard admission gate before optimizer submission.
 
 on:
   push:
