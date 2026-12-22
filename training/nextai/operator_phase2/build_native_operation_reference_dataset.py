@@ -302,7 +302,12 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
     # Do not confuse those embedded source summaries with separately rendered
     # apartment-unit crop images, which are an optional second-stage enhancement.
     embedded_apartment_count = sum(
-        int(record.get("apartment_count", 0) or 0)
+        int(
+            record.get(
+                "apartment_count",
+                len(record.get("apartment_typologies") or []),
+            ) or 0
+        )
         for record in plan_manifest.get("records", [])
         if record.get("split") == "train"
     )
