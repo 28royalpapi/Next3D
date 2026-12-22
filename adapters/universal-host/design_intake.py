@@ -1047,6 +1047,9 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
             question = _residential_questions(brief)
             if question:
                 return question
+            question = _residential_layout_questions(brief)
+            if question:
+                return question
         if building_type in {"commercial", "mixed_use"}:
             question = _commercial_questions(brief)
             if question:
