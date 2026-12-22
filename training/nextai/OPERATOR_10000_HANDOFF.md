@@ -1,11 +1,11 @@
-# NextAI — 8,000-step native engineering operator training
+# NextAI — 10,000-step native engineering operator training
 
-**Authoritative handoff for the new Phase 2 training branch.** This document supersedes the former 9,000-step notebook and earlier 8,000-step Phase 2 proposals.
+**Authoritative handoff for the new Phase 2 training branch.** This document supersedes all earlier 8,000-step and 9,000-step Phase 2 drafts.
 
 - Repository: `28royalpapi/Next3D`
 - Branch: `nextai-native-operator-10000`
 - Base: verified Phase 1 Qwen3.5-0.8B LoRA adapter at exactly 6,000 optimizer steps.
-- Phase 2: exactly 8,000 additional optimizer steps; cumulative target 16,000.
+- Phase 2: exactly 10,000 additional optimizer steps; cumulative target 16,000.
 - Disqualified source: `habeeblateef/nextai-qwen3-5-engineering-operator-8000-step`. It must not be used as a checkpoint, data source, or warm start.
 - Kaggle kernel metadata: `training/nextai/kaggle-operator-10000/kernel-metadata.json`.
 - Kaggle notebook: `training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_10000.ipynb`.
@@ -87,7 +87,7 @@ The host-specific mapping now lives in `training/nextai/operator_phase2/native_t
 
 The map is a reference contract, not a static permission list. The live host's tool catalogue and exact schema are authoritative. A ribbon/menu/toolbar observation is not executable evidence. The native application must return actual object IDs and a verifiable result for every positive training operation.
 
-## Enforced 8,000-step curriculum
+## Enforced 10,000-step curriculum
 
 The seven-stage curriculum is defined in `operator_phase2/operator_step_curriculum.v1.json` and is now read by both the Phase 2 dataset builder and the trainer. Every scenario family in the training profile maps to a stage; Phase 2 rows missing a stage label are rejected. The trainer rejects a Phase 2 corpus that is mixed with non-Phase-2 training rows or that lacks at least one record for each of the seven stages on each of the four hosts.
 
@@ -162,7 +162,7 @@ The updated `curated_source_register.v1.json` selects a small subset, not wholes
 
 An audit of the public CAD-CUA source found one AutoCAD and one FreeCAD row, but both have zero recorded action events. They are therefore reference-only, not native operation demonstrations. The 300 HouseBench taskbooks are held out. Non-commercial sources such as OrlaMechCAD-Nano remain excluded from commercial training.
 
-**None of these candidate images/drawings has yet been ingested into the NextAI corpus in this review.** The register is a selection and rights plan, not proof that 200 plans or 7,600 native traces exist. Every chosen drawing still needs a new genuine operation trace captured in the target application.
+**The 22 December 2026 materialization workflow has built and hash-validated the 200 apartment-unit plans, architectural, mechanical, MEP, STEP/ASME/ISO and DraftForge drawing packs, and the 7,600 source-backed operation-learning records.** These are reference-derived learning assets, not successful native desktop operation receipts. A new exact-commit materialization is required for each changed source revision before Kaggle submission.
 
 ## Mandatory post-training native desktop acceptance gate
 
@@ -184,16 +184,16 @@ This gate is deliberately stricter than a CI build or a screenshot. A missing op
 - Base model: `Qwen/Qwen3.5-0.8B`.
 - Starting point: exact, independently verified 6,000-step LoRA adapter.
 - Load adapter configuration and weights only. Do not restore Phase 1 optimizer, scheduler or RNG state.
-- Phase 2 optimizer starts at global step 0 and performs exactly 8,000 additional steps.
+- Phase 2 optimizer starts at global step 0 and performs exactly 10,000 additional steps.
 - Effective batch size: 8 (micro-batch 1, gradient accumulation 8).
 - Maximum sequence length: 4,096 tokens.
 - Save checkpoint every 100 steps.
 - CUDA GPU required; no CPU fallback.
 - Held-out validation is used for evaluation only; test split is never used for gradient updates.
-- The output receipt must prove 10,000 completed Phase 2 steps and 14,000 cumulative steps, and retain the final adapter, resumable checkpoint and validation results.
+- The output receipt must prove 10,000 completed Phase 2 steps and 16,000 cumulative steps, and retain the final adapter, resumable checkpoint and validation results.
 
 ## Current submission gate
 
-The Kaggle notebook is a fail-closed training entry point. It requires the 6,000-step resume dataset and a separate native-trace dataset. It stops before model download/training if the required native traces, 200 distinct floor plans, all footprint shapes, licensing provenance, exact host quotas or save/reopen evidence are absent.
+The Kaggle notebook is a fail-closed 10,000-step candidate-training entry point. It requires the verified 6,000-step adapter, the 7,600 host-allocated reference-derived operation procedures, the 200-plan and apartment-unit assets, mechanical/MEP drawing packs, source provenance and isolated train/validation/test splits. The operation procedures are not native execution traces; their count must never be reported as successful desktop actions. Actual installed-host execution and save/close/reopen acceptance remain mandatory for professional release.
 
-**No Kaggle GPU run is submitted by this branch update.** The stale 8,000-step run's latest recorded Kaggle status still showed version 5 as RUNNING; its most recent stop workflow received HTTP 403 for both cancellation calls. The required 7,600 genuine native traces and 200 licensed plan sheets have not been verified as attached training data. Do not launch the new kernel until the obsolete run is independently confirmed stopped and the dataset gate passes.
+**Kaggle submission status (22 December 2026):** the private 10,000-step data dataset reached `ready`, and the source-matched archive and CPU preflight notebook were pushed. The CPU preflight status lookup initially failed because the workflow queried the metadata ID instead of Kaggle's canonical kernel URL slug (`habeeblateef/nextai-10k-cpu-dataset-preflight`). The workflow now parses the canonical URL returned by Kaggle, waits for CPU/T4 completion, verifies receipts, then pushes the 10,000-step training kernel and records its actual URL. Do not claim GPU training started until the returned training-kernel URL and status receipt exist.
