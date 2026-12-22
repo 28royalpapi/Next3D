@@ -6,7 +6,7 @@
  * The LLM supplies intent; this deterministic bridge owns room placement.
  */
 import fs from "node:fs";
-import { solve, parseAndValidateIntent, compile } from "../../research/vendor/planscript/dist/index.js";
+import { solve, parseAndValidateIntent, compile } from "./planscript_spatial_solver.mjs";
 
 function fail(message) {
   process.stderr.write(String(message) + "\n");
