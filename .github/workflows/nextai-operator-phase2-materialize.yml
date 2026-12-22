@@ -9,6 +9,8 @@ on:
       - "training/nextai/operator_phase2/**"
       - "training/nextai/train_nextai.py"
       - "training/nextai/operator_dialogue_examples.v1.json"
+      - ".github/workflows/nextai-operator-phase2-kaggle-submit.yml"
+      - "training/nextai/kaggle-operator-10000/**"
   workflow_dispatch:
 
 permissions:
