@@ -1,6 +1,6 @@
 {
-  "id": "habeeblateef/nextai-native-engineering-operator-10000",
-  "title": "NextAI Native Engineering Operator — 10,000 Steps",
+  "id": "habeeblateef/nextai-four-host-operator-phase2-8000",
+  "title": "NextAI Four-Host Native Operator — 8,000 Steps",
   "code_file": "nextai_native_engineering_operator_10000.ipynb",
   "language": "python",
   "kernel_type": "notebook",
@@ -10,7 +10,7 @@
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": [
     "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
-    "habeeblateef/nextai-native-operator-phase2-10000-20261222"
+    "habeeblateef/nextai-four-host-operator-phase2-8000-20261222"
   ],
   "competition_sources": [],
   "kernel_sources": [],
