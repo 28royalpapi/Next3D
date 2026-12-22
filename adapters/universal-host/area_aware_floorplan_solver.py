@@ -15,7 +15,10 @@ import re
 from dataclasses import dataclass, asdict
 from typing import Any, Iterable, Mapping
 
-from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments as build_wall_segments
+from floorplan_contract import (
+    FloorPlanError, _clean_boundary_polygon, _polygon_area_m2, _rect_inside_polygon,
+    validate_floor_plan, wall_segments as build_wall_segments,
+)
 
 SCHEMA_VERSION = "nextai.area-aware-floorplan-layout.v1"
 EPSILON_MM = 1e-6
@@ -175,7 +178,70 @@ def _prune_free_rectangles(rectangles: list[Rect]) -> list[Rect]:
     return keep
 
 
-def _pack(items: list[dict[str, Any]], width: float, depth: float) -> dict[str, Rect] | None:
+def _polygon_scanline_intervals(
+    polygon: list[dict[str, float]], y_mm: float,
+) -> list[tuple[float, float]]:
+    intersections = []
+    vertices = [(point["x_mm"], point["y_mm"]) for point in polygon]
+    for index, first in enumerate(vertices):
+        second = vertices[(index + 1) % len(vertices)]
+        y1, y2 = first[1], second[1]
+        # Half-open crossing rule avoids counting a polygon vertex twice.
+        if (y1 <= y_mm < y2) or (y2 <= y_mm < y1):
+            x = first[0] + (y_mm - y1) * (second[0] - first[0]) / (y2 - y1)
+            intersections.append(x)
+    intersections.sort()
+    return [
+        (intersections[index], intersections[index + 1])
+        for index in range(0, len(intersections) - 1, 2)
+        if intersections[index + 1] - intersections[index] > EPSILON_MM
+    ]
+
+
+def _polygon_candidate_positions(
+    free_area: Rect,
+    candidate_width: float,
+    candidate_depth: float,
+    polygon: list[dict[str, float]],
+) -> list[tuple[float, float]]:
+    """Generate deterministic axis-aligned room candidates inside a polygon."""
+    x_values = {free_area.x_mm, free_area.right - candidate_width}
+    y_values = {free_area.y_mm, free_area.top - candidate_depth}
+    vertices = [(point["x_mm"], point["y_mm"]) for point in polygon]
+    for x, y in vertices:
+        x_values.update((x, x - candidate_width))
+        y_values.update((y, y - candidate_depth))
+
+    candidates: set[tuple[float, float]] = set()
+    polygon_top = max(point["y_mm"] for point in polygon)
+    for y in sorted(y_values):
+        if y < free_area.y_mm - EPSILON_MM or y + candidate_depth > free_area.top + EPSILON_MM:
+            continue
+        if y < -EPSILON_MM or y + candidate_depth > polygon_top + EPSILON_MM:
+            continue
+        sample_offset = min(0.1, candidate_depth / 100.0)
+        lower_intervals = _polygon_scanline_intervals(polygon, y + sample_offset)
+        upper_intervals = _polygon_scanline_intervals(polygon, y + candidate_depth - sample_offset)
+        for lower_left, lower_right in lower_intervals:
+            for upper_left, upper_right in upper_intervals:
+                left = max(lower_left, upper_left, free_area.x_mm)
+                right = min(lower_right, upper_right, free_area.right)
+                if right - left >= candidate_width - EPSILON_MM:
+                    x_values.update((left, right - candidate_width))
+        for x in sorted(x_values):
+            if x < free_area.x_mm - EPSILON_MM or x + candidate_width > free_area.right + EPSILON_MM:
+                continue
+            if _rect_inside_polygon(x, y, candidate_width, candidate_depth, polygon):
+                candidates.add((round(x, 6), round(y, 6)))
+    return sorted(candidates, key=lambda point: (point[1], point[0]))
+
+
+def _pack(
+    items: list[dict[str, Any]],
+    width: float,
+    depth: float,
+    boundary_polygon: list[dict[str, float]] | None = None,
+) -> dict[str, Rect] | None:
     free = [Rect(0.0, 0.0, width, depth)]
     placed: dict[str, Rect] = {}
     for item in items:
@@ -183,13 +249,21 @@ def _pack(items: list[dict[str, Any]], width: float, depth: float) -> dict[str, 
         candidates = []
         for free_index, area in enumerate(free):
             for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
-                if candidate_width <= area.width_mm + EPSILON_MM and candidate_depth <= area.depth_mm + EPSILON_MM:
+                if candidate_width > area.width_mm + EPSILON_MM or candidate_depth > area.depth_mm + EPSILON_MM:
+                    continue
+                if boundary_polygon is None:
+                    positions = [(area.x_mm, area.y_mm)]
+                else:
+                    positions = _polygon_candidate_positions(
+                        area, candidate_width, candidate_depth, boundary_polygon
+                    )
+                for x, y in positions:
                     leftover_w = area.width_mm - candidate_width
                     leftover_d = area.depth_mm - candidate_depth
                     short_fit = min(leftover_w, leftover_d)
                     long_fit = max(leftover_w, leftover_d)
                     candidates.append((
-                        short_fit, long_fit, area.y_mm, area.x_mm, rotated,
+                        short_fit, long_fit, y, x, rotated,
                         free_index, candidate_width, candidate_depth,
                     ))
         if not candidates:
@@ -225,7 +299,9 @@ def _touches_side(rect: Rect, width: float, depth: float, side: str) -> bool:
     }.get(side, False)
 
 
-def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _prepare_items(
+    spec: Mapping[str, Any], width: float, depth: float, footprint_area_m2: float | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     room_program = spec.get("room_program")
     reserves = spec.get("area_reserves_m2", {})
     if not isinstance(room_program, list) or not room_program:
@@ -293,7 +369,7 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
 
     room_area = sum(item["area_m2"] for item in rooms)
     reserve_area = sum(_number(v, f"area_reserves_m2.{k}") for k, v in reserves.items())
-    gross = width * depth / 1_000_000.0
+    gross = footprint_area_m2 if footprint_area_m2 is not None else width * depth / 1_000_000.0
     remaining = gross - room_area - reserve_area
     return rooms + spatial_zones, {
         "gross_floor_plate_area_m2": gross,
@@ -317,7 +393,14 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     width = _number(plate.get("width_mm"), "floor_plate.width_mm", minimum=1500.0)
     depth = _number(plate.get("depth_mm"), "floor_plate.depth_mm", minimum=1500.0)
     try:
-        items, budget = _prepare_items(spec, width, depth)
+        boundary_polygon = _clean_boundary_polygon(
+            plate.get("boundary_polygon_mm"), width, depth
+        )
+    except FloorPlanError as exc:
+        raise FloorplanSolveError(f"Invalid irregular floor-plate boundary: {exc}") from exc
+    footprint_area = _polygon_area_m2(boundary_polygon) if boundary_polygon else None
+    try:
+        items, budget = _prepare_items(spec, width, depth, footprint_area)
     except FloorplanGeometryFitError as exc:
         return {
             "schema_version": SCHEMA_VERSION,
@@ -369,7 +452,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     ]
     candidates = []
     for ordering in orderings:
-        placements = _pack(ordering, width, depth)
+        placements = _pack(ordering, width, depth, boundary_polygon)
         if placements is None:
             continue
         adjacency = []
@@ -473,7 +556,10 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "building_name": str(spec.get("building_name") or "NextAI Area-Aware Floor Plan"),
         "building_type": str(spec.get("building_type") or "residential"),
         "storey_name": str(spec.get("storey_name") or "Ground Floor"),
-        "envelope": {"width_mm": width, "depth_mm": depth},
+        "envelope": {
+            "width_mm": width, "depth_mm": depth,
+            **({"boundary_polygon_mm": boundary_polygon} if boundary_polygon else {}),
+        },
         "wall_height_mm": spec.get("wall_height_mm", 3000),
         "wall_thickness_mm": spec.get("wall_thickness_mm", 200),
         "rooms": [
@@ -510,7 +596,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         }
 
     exterior_wall_count = sum(item["kind"] == "exterior" for item in native_walls)
-    if exterior_wall_count != 4:
+    expected_exterior_edges = len(boundary_polygon) if boundary_polygon else 4
+    if exterior_wall_count != expected_exterior_edges:
         return {
             "schema_version": SCHEMA_VERSION,
             "status": "NATIVE_WALL_TOPOLOGY_FAILED",
@@ -518,14 +605,17 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "area_budget": budget,
             "placements": placement_records,
             "automatic_room_resizing": False,
-            "reason": f"Expected one four-sided external perimeter; produced {exterior_wall_count} exterior segments.",
+            "reason": f"Expected one external perimeter with {expected_exterior_edges} boundary edges; produced {exterior_wall_count} exterior segments.",
         }
 
     return {
         "schema_version": SCHEMA_VERSION,
         "status": status,
-        "layout_kind": "rectangular_concept_layout",
-        "floor_plate": {"width_mm": width, "depth_mm": depth, "entry_side": entry_side},
+        "layout_kind": "polygon_constrained_rectangular_rooms" if boundary_polygon else "rectangular_concept_layout",
+        "floor_plate": {
+            "width_mm": width, "depth_mm": depth, "entry_side": entry_side,
+            **({"boundary_polygon_mm": boundary_polygon} if boundary_polygon else {}),
+        },
         "area_budget": {
             **{key: round(value, 4) if isinstance(value, (int, float)) else value
                for key, value in budget.items() if key != "distributed_reserves_m2"},
@@ -543,8 +633,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "one_external_envelope_only": True,
             "shared_internal_boundaries_are_deduplicated": True,
             "geometry_rule": (
-                "Build the four-sided external perimeter once. Create interior partitions "
-                "only on room-space boundaries inside that perimeter, and emit each shared "
+                "Build the supplied external polygon perimeter once. Create interior partitions "
+                "only on room-space boundaries inside the footprint, and emit each shared "
                 "collinear boundary once. Never draw a closed wall rectangle around every room."
             ),
         },
@@ -565,6 +655,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "requires_user_approval_for_reallocation": True,
         "needs_architectural_review": True,
         "scope_limitations": [
+            "Room and spatial-reserve zones remain axis-aligned rectangles constrained to the supplied polygon footprint; diagonal boundary wedges may remain unallocated and need architectural review.",
             "Room and spatial-reserve rectangles are conceptual placement zones, not wall-centreline construction geometry.",
             "Distributed wall/partition/structure reserves are counted in area but are not represented as room-shaped objects.",
             "Door openings, door swings, windows, daylight, fire escape, accessibility, structure and MEP routing are not validated by this packer.",

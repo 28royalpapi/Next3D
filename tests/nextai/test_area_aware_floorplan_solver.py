@@ -135,6 +135,58 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             600.0,
         )
 
+    def test_concave_l_shaped_footprint_constrains_room_placement_and_emits_one_polygon_shell(self):
+        boundary = [
+            {"x_mm": 0, "y_mm": 0},
+            {"x_mm": 10000, "y_mm": 0},
+            {"x_mm": 10000, "y_mm": 4000},
+            {"x_mm": 6000, "y_mm": 4000},
+            {"x_mm": 6000, "y_mm": 10000},
+            {"x_mm": 0, "y_mm": 10000},
+        ]
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000, "boundary_polygon_mm": boundary},
+            "entry_room_id": "foyer",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "foyer", "name": "Entrance Foyer", "target_area_m2": 10},
+            ],
+        })
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"}, json.dumps(result, indent=2))
+        self.assertEqual(result["layout_kind"], "polygon_constrained_rectangular_rooms")
+        self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 76.0, places=3)
+        self.assertEqual(result["wall_topology"]["external_wall_segment_count"], 6)
+        self.assertEqual(len(result["native_floor_plan_contract"]["envelope"]["boundary_polygon_mm"]), 6)
+        item = result["placements"][0]
+        self.assertTrue(0 <= item["x_mm"] and item["x_mm"] + item["width_mm"] <= 10000)
+        self.assertTrue(0 <= item["y_mm"] and item["y_mm"] + item["depth_mm"] <= 10000)
+
+    def test_regular_pentagon_floor_plate_preserves_diagonal_exterior_edges(self):
+        boundary = [
+            {"x_mm": 0, "y_mm": 0},
+            {"x_mm": 10000, "y_mm": 0},
+            {"x_mm": 10000, "y_mm": 6000},
+            {"x_mm": 5000, "y_mm": 10000},
+            {"x_mm": 0, "y_mm": 6000},
+        ]
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000, "boundary_polygon_mm": boundary},
+            "entry_room_id": "foyer",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "foyer", "name": "Entrance Foyer", "target_area_m2": 20},
+            ],
+        })
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"}, json.dumps(result, indent=2))
+        self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 80.0, places=3)
+        exterior = [wall for wall in result["native_wall_segments"] if wall["kind"] == "exterior"]
+        self.assertEqual(len(exterior), 5)
+        self.assertTrue(any(
+            abs(wall["start_mm"][0] - wall["end_mm"][0]) > 1e-6
+            and abs(wall["start_mm"][1] - wall["end_mm"][1]) > 1e-6
+            for wall in exterior
+        ))
+
     def test_overallocated_room_programme_is_flagged_without_auto_shrinking(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},

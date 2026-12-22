@@ -7,8 +7,10 @@ on:
     paths:
       - "adapters/universal-host/design_intake.py"
       - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
       - "tests/nextai/test_design_intake.py"
       - "tests/nextai/test_irregular_floorplan_contract.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
       - ".github/workflows/nextai-engineering-intake-feature-tests.yml"
 
 permissions:
@@ -28,3 +30,4 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p "test_design_intake.py" -v
           python -m unittest discover -s tests/nextai -p "test_irregular_floorplan_contract.py" -v
+          python -m unittest discover -s tests/nextai -p "test_area_aware_floorplan_solver.py" -v
