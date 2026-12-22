@@ -6,6 +6,7 @@ on:
       - nextai-native-operator-10000
     paths:
       - ".github/workflows/nextai-operator-phase2-materialize.yml"
+      - ".github/workflows/nextai-operator-phase2-kaggle-submit.yml"
       - "training/nextai/operator_phase2/**"
       - "training/nextai/train_nextai.py"
       - "training/nextai/operator_dialogue_examples.v1.json"
