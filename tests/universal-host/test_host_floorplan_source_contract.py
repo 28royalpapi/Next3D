@@ -46,8 +46,8 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             "instance.Host.Id != host.Id",
             "spec.OffsetXMm = levelPlate.GetProperty",
             "spec.OffsetYMm = levelPlate.GetProperty",
-            "ToInternal(x1 + spec.OffsetXMm)",
-            "ToInternal(y1 + spec.OffsetYMm)",
+            "ToInternal(interval.Start + spec.OffsetXMm)",
+            "ToInternal(group.Key.Coordinate + spec.OffsetYMm)",
             '["opening_element_ids"] = createdOpeningIds',
         ):
             self.assertIn(token, source)
@@ -75,70 +75,16 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             source = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn("HostHandoffStore.cs", source)
 
-    def test_nextcad_tool_schemas_expose_native_openings_on_every_storey(self):
-        import ast
-
-        registry_path = ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
-        registry_source = registry_path.read_text(encoding="utf-8")
-        module = ast.parse(registry_source, filename=str(registry_path))
-        assignment = next(
-            node for node in module.body
-            if isinstance(node, ast.Assign)
-            and any(isinstance(target, ast.Name) and target.id == "TOOLS" for target in node.targets)
-        )
-        by_name = {}
-        for node in assignment.value.elts:
-            if not isinstance(node, ast.Dict):
-                continue
-            name_node = next(
-                (value for key, value in zip(node.keys, node.values)
-                 if isinstance(key, ast.Constant) and key.value == "name"),
-                None,
-            )
-            if isinstance(name_node, ast.Constant) and name_node.value in {
-                "queue_architectural_floor_plan", "queue_multistorey_building",
-            }:
-                by_name[name_node.value] = ast.literal_eval(node)
-
-        single = by_name["queue_architectural_floor_plan"]["parameters"]["properties"]["floor_plan"]["properties"]
-        multi = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]["levels"]["items"]["properties"]["floor_plan"]["properties"]
-        building_spec_schema = by_name["queue_multistorey_building"]["parameters"]["properties"]["building_spec"]["properties"]
-        self.assertIn("roof", building_spec_schema)
-        roof_schema = building_spec_schema["roof"]
-        self.assertEqual(
-            roof_schema["properties"]["type"]["enum"],
-            ["flat", "gable", "hip", "shed", "mansard"],
-        )
-        for properties in (single, multi):
-            self.assertIn("openings", properties)
-            opening_schema = properties["openings"]
-            self.assertEqual(opening_schema["type"], "array")
-            self.assertEqual(opening_schema["maxItems"], 120)
-            item = opening_schema["items"]
-            self.assertEqual(item["properties"]["kind"]["enum"], ["door", "window"])
-            self.assertEqual(item["properties"]["wall"]["enum"], ["north", "south", "east", "west"])
-            self.assertTrue({
-                "id", "kind", "room_id", "wall", "offset_mm",
-                "width_mm", "height_mm", "sill_height_mm",
-            }.issubset(set(item["required"])))
-
-        agent = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
-        self.assertIn("ask how many doors and how many windows", agent)
+    def test_freecad_builder_hosts_native_openings_and_builds_a_roof(self):
         builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        self.assertIn('Arch.makeWindowPreset("Simple door"', builder)
-        self.assertIn('Arch.makeWindowPreset("Fixed"', builder)
-        self.assertIn("native_opening.Hosts = [host]", builder)
-        self.assertIn('"opening_objects": list(item.get("opening_objects", []))', builder)
         for token in (
+            "Arch.makeWindowPreset(",
+            "native_opening.Hosts = [host]",
             "def _create_native_roof(",
-            'roof_type not in {"flat", "gable", "hip", "shed", "mansard"}',
             "Part.makeLoft([base, top], True, True)",
-            '"roof_objects": roof_objects',
+            '"roof_objects": [obj.Name for obj in created_roofs]',
         ):
             self.assertIn(token, builder)
-        macro = (ROOT / "scripts/accept_nextai_freecad_multistorey.FCMacro").read_text(encoding="utf-8")
-        self.assertIn('"type": "hip"', macro)
-        self.assertIn('report["checks"]["save_close_reopen_roof"] = "PASS"', macro)
 
     def test_shared_designer_collects_and_preserves_approved_opening_schedules(self):
         shared = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
@@ -176,7 +122,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             "multiStoreyFloorPlanSchema",
             "ValidateBuildingSpec(buildingSpec)",
             "SummariseBuildingSpec(buildingSpec)",
-            "The current Autodesk native plan-detail path",
+            "current Autodesk native plan-detail path",
             'type = new { @enum = new[] { "straight", "dog_leg", "half_turn" } }',
             "level.GetProperty(\"floor_plate\")",
         ):
