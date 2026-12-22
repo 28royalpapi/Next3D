@@ -344,12 +344,12 @@ def validate_native_trace_coverage(
     *,
     require: bool = False,
 ) -> dict[str, Any]:
-    """Summarize native trace coverage and optionally require all six evidence splits."""
+    """Require native operation traces across AutoCAD, Revit, FreeCAD and BIMCraft."""
     source_counts = corpus_manifest.get("native_execution_trace_records") or {}
     expected = ("train", "validation", "test")
     counts: dict[str, dict[str, int]] = {}
     missing: list[str] = []
-    for application in ("nextcad", "nextbim"):
+    for application in ("autocad", "revit", "freecad", "bimcraft"):
         app_counts = source_counts.get(application) or {}
         counts[application] = {}
         for split in expected:
@@ -603,7 +603,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--require-native-traces", action="store_true",
-        help="Require non-empty validated NextCAD and Next BIM native traces in all six app/split combinations before any model download or GPU use.",
+        help="Require non-empty validated AutoCAD, Revit, FreeCAD and BIMCraft native traces in all twelve app/split combinations before any model download or GPU use.",
     )
     parser.add_argument(
         "--allow-below-token-target",
@@ -611,6 +611,8 @@ def main() -> int:
         help="Allow a bounded pilot below an explicitly configured --target-text-tokens value.",
     )
     parser.add_argument("--resume-from-checkpoint", type=Path)
+    parser.add_argument("--initial-adapter", type=Path, help="Start operator Phase 2 from a trained LoRA adapter with a fresh optimizer.")
+    parser.add_argument("--initial-adapter-global-step", type=int, default=12000, help="Cumulative optimizer step represented by the initial adapter; recorded in the final receipt.")
     parser.add_argument("--llama-cpp-dir", type=Path)
     parser.add_argument("--skip-baseline-evaluation", action="store_true")
     parser.add_argument(
@@ -630,6 +632,18 @@ def main() -> int:
     args = apply_pilot_profile(parser.parse_args())
     if args.max_seq_length is None:
         args.max_seq_length = 4096
+
+    if args.initial_adapter is not None:
+        if args.resume_from_checkpoint is not None:
+            parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+        if args.max_steps != 9000:
+            parser.error("Native operator Phase 2 requires exactly 9000 additional optimizer steps.")
+        if args.max_seq_length < 4096:
+            parser.error("Native operator Phase 2 requires --max-seq-length of at least 4096.")
+        if args.initial_adapter_global_step < 1:
+            parser.error("--initial-adapter-global-step must be a positive cumulative step count.")
+        # Phase 2 is only valid with the four-host native execution trace gate.
+        args.require_native_traces = True
 
     try:
         validate_training_step_budget(args.max_steps, args.epochs)
@@ -802,6 +816,11 @@ def main() -> int:
     ]
     if args.resume_from_checkpoint:
         training_command += ["--resume-from-checkpoint", str(args.resume_from_checkpoint.resolve())]
+    if args.initial_adapter:
+        training_command += [
+            "--initial-adapter", str(args.initial_adapter.resolve()),
+            "--initial-adapter-global-step", str(args.initial_adapter_global_step),
+        ]
     if args.skip_in_training_evaluation:
         training_command.append("--skip-evaluation")
     # The bounded pilot preserves the LoRA adapter and merged checkpoint.
