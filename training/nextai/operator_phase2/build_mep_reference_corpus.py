@@ -73,9 +73,7 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
     try:
         import requests
         import ezdxf
-        import matplotlib.pyplot as plt
-        from ezdxf.addons.drawing import Frontend, RenderContext
-        from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+        from ezdxf.addons.drawing import matplotlib as ezdxf_matplotlib
     except ImportError as exc:
         raise MEPReferenceError(
             "Install requests, ezdxf and matplotlib to download and render MEP DXF references."
@@ -121,22 +119,40 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
         raise MEPReferenceError(f"{source['id']}: model space has only {entity_count} entities.")
 
     image_path.parent.mkdir(parents=True, exist_ok=True)
-    figure = plt.figure(figsize=(14, 10), dpi=150)
-    axes = figure.add_axes([0.015, 0.015, 0.97, 0.97])
-    backend = MatplotlibBackend(axes)
-    Frontend(RenderContext(document), backend).draw_layout(modelspace, finalize=True)
-    axes.set_aspect("equal", adjustable="datalim")
-    axes.autoscale()
-    axes.axis("off")
-    figure.savefig(image_path, dpi=150, bbox_inches="tight", pad_inches=0.12)
-    plt.close(figure)
+    # qsave uses the DXF drawing add-on's full layout/render pipeline. Explicit
+    # foreground/background colours prevent ACI-7 geometry disappearing when a
+    # source drawing's default background is dark or unspecified.
+    try:
+        ezdxf_matplotlib.qsave(
+            modelspace,
+            image_path,
+            bg="#FFFFFF",
+            fg="#111111",
+            dpi=150,
+            size_inches=(14, 10),
+        )
+    except Exception as exc:
+        raise MEPReferenceError(f"{source['id']}: DXF raster rendering failed: {exc}") from exc
 
     try:
-        from PIL import Image
+        from PIL import Image, ImageChops, ImageStat
         with Image.open(image_path) as image:
+            image.load()
             width, height = image.size
             if width < 500 or height < 350:
                 raise MEPReferenceError(f"{source['id']}: rendered sheet is too small: {image.size}.")
+            rgb = image.convert("RGB")
+            white = Image.new("RGB", rgb.size, (255, 255, 255))
+            difference = ImageChops.difference(rgb, white)
+            visible_bounds = difference.getbbox()
+            if visible_bounds is None:
+                raise MEPReferenceError(f"{source['id']}: rendered sheet is blank; no visible drawing pixels.")
+            mean_difference = sum(ImageStat.Stat(difference).mean) / 3.0
+            if mean_difference < 0.5:
+                raise MEPReferenceError(
+                    f"{source['id']}: rendered sheet has insufficient visible contrast "
+                    f"(mean RGB difference {mean_difference:.3f})."
+                )
             image.verify()
     except ImportError as exc:
         raise MEPReferenceError("Pillow is required to verify rendered DXF images.") from exc
