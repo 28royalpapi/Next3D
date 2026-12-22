@@ -52,6 +52,43 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
                 )
                 self.assertTrue(separated, (first, second))
 
+    def test_two_adjacent_spaces_create_one_outer_shell_and_one_shared_partition(self):
+        brief = {
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "entry",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "entry", "name": "Entrance Hall", "target_area_m2": 50,
+                 "preferred_aspect_ratio": 2.0, "must_be_adjacent_to": ["living"]},
+                {"id": "living", "name": "Living Room", "target_area_m2": 50,
+                 "preferred_aspect_ratio": 2.0, "must_be_adjacent_to": ["entry"]},
+            ],
+        }
+        result = solve_floorplan(brief)
+        self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
+        self.assertEqual(result["native_floor_plan_status"], "READY_FOR_HOST_APPROVAL")
+        self.assertTrue(result["wall_topology"]["room_rectangles_are_space_bounds_not_closed_wall_boxes"])
+        self.assertEqual(result["wall_topology"]["external_wall_segment_count"], 4)
+        self.assertEqual(result["wall_topology"]["internal_partition_segment_count"], 1)
+        self.assertEqual(len(result["native_wall_segments"]), 5)
+        partition = [wall for wall in result["native_wall_segments"] if wall["kind"] == "partition"]
+        self.assertEqual(len(partition), 1)
+        self.assertEqual(partition[0]["start_mm"], [0.0, 5000.0])
+        self.assertEqual(partition[0]["end_mm"], [10000.0, 5000.0])
+
+    def test_one_full_plate_space_does_not_get_an_inner_wall_box(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "open_plan",
+            "room_program": [
+                {"id": "open_plan", "name": "Open Plan Living", "target_area_m2": 100,
+                 "preferred_aspect_ratio": 1.0},
+            ],
+        })
+        self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
+        self.assertEqual(len(result["native_wall_segments"]), 4)
+        self.assertEqual({item["kind"] for item in result["native_wall_segments"]}, {"exterior"})
+
     def test_ten_bedroom_mansion_reports_room_area_and_places_room_rectangles(self):
         rooms = [
             {"id": "master", "name": "Master Bedroom", "target_area_m2": 26},
