@@ -139,6 +139,28 @@ class NativeOperationReferenceDatasetTests(unittest.TestCase):
             self.assertTrue(all(source_id in sources for source_id in operation["source_ids"]))
             self.assertTrue(all(sources[source_id]["url"].startswith("https://") for source_id in operation["source_ids"]))
 
+
+    def test_official_operation_catalog_has_broad_freecad_api_coverage(self):
+        catalog = json.loads(
+            (PHASE2 / "native_operation_reference_catalog.v1.json").read_text(encoding="utf-8")
+        )
+        freecad_operations = [item for item in catalog["operations"] if item.get("host") == "freecad"]
+        freecad_ids = {item["id"] for item in freecad_operations}
+        self.assertGreaterEqual(len(freecad_operations), 25)
+        self.assertTrue({
+            "freecad.sketch_geometry", "freecad.sketch_constraint", "freecad.body",
+            "freecad.additive_pipe", "freecad.hole", "freecad.subtractive_loft",
+            "freecad.draft_ortho_array", "freecad.draft_clone", "freecad.techdraw_page",
+            "freecad.techdraw_section", "freecad.techdraw_dimension", "freecad.step_export",
+        }.issubset(freecad_ids))
+        sources = {source["id"]: source for source in catalog["sources"]}
+        for operation in freecad_operations:
+            self.assertTrue(operation.get("native_identifier"))
+            self.assertTrue(operation.get("parameters"))
+            self.assertTrue(operation.get("source_ids"))
+            self.assertTrue(all(source_id in sources for source_id in operation["source_ids"]))
+            self.assertTrue(all(sources[source_id]["url"].startswith("https://") for source_id in operation["source_ids"]))
+
     def test_builds_exact_7600_reference_derived_records_without_native_trace_claims(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
