@@ -170,12 +170,12 @@ def _operation_for(host: str, stage: str, operations: list[dict[str, Any]], inde
         },
         "freecad": {
             STAGES[0]: {"freecad.line", "freecad.sketch"},
-            STAGES[1]: {"freecad.line", "freecad.sketch"},
-            STAGES[2]: {"freecad.wall", "freecad.window", "freecad.sketch", "freecad.line", "freecad.draft_wire", "freecad.draft_rectangle"},
+            STAGES[1]: {"freecad.line", "freecad.sketch", "freecad.sketch_geometry", "freecad.sketch_constraint", "freecad.body"},
+            STAGES[2]: {"freecad.wall", "freecad.window", "freecad.sketch", "freecad.line", "freecad.draft_wire", "freecad.draft_rectangle", "freecad.draft_ortho_array", "freecad.draft_clone"},
             STAGES[3]: {"freecad.line", "freecad.sketch", "freecad.techdraw", "freecad.draft_wire"},
-            STAGES[4]: {"freecad.partdesign", "freecad.sketch", "freecad.line", "freecad.pad", "freecad.pocket", "freecad.revolution", "freecad.fillet", "freecad.chamfer", "freecad.part_box"},
-            STAGES[5]: {"freecad.techdraw", "freecad.sketch", "freecad.partdesign", "freecad.pad", "freecad.pocket", "freecad.revolution", "freecad.techdraw_view"},
-            STAGES[6]: {"freecad.techdraw", "freecad.partdesign", "freecad.wall", "freecad.techdraw_view"},
+            STAGES[4]: {"freecad.partdesign", "freecad.sketch", "freecad.sketch_geometry", "freecad.sketch_constraint", "freecad.body", "freecad.pad", "freecad.pocket", "freecad.revolution", "freecad.fillet", "freecad.chamfer", "freecad.part_box", "freecad.additive_pipe", "freecad.hole", "freecad.subtractive_loft", "freecad.draft_ortho_array"},
+            STAGES[5]: {"freecad.techdraw", "freecad.sketch", "freecad.partdesign", "freecad.pad", "freecad.pocket", "freecad.revolution", "freecad.techdraw_view", "freecad.techdraw_page", "freecad.techdraw_section", "freecad.techdraw_dimension", "freecad.step_export"},
+            STAGES[6]: {"freecad.techdraw", "freecad.partdesign", "freecad.wall", "freecad.techdraw_view", "freecad.techdraw_page", "freecad.techdraw_section", "freecad.techdraw_dimension", "freecad.step_export", "freecad.draft_clone"},
         },
         "bimcraft": {
             STAGES[0]: {"bimcraft.inspect", "bimcraft.catalogue"},
