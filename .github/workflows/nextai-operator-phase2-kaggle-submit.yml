@@ -83,7 +83,26 @@ jobs:
           assert metadata["is_private"] == "true"
           assert metadata["enable_gpu"] == "true"
           assert metadata["machine_shape"] == "NvidiaTeslaT4"
-          assert metadata["dataset_sources"] == ["habeeblateef/nextai-qwen-priority-resume-6000-20261216"]
+          expected_datasets = [
+              "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "habeeblateef/nextai-native-operator-phase2-10000-20261222",
+          ]
+          assert metadata["dataset_sources"] == expected_datasets
+          preflight_dir = folder / "preflight"
+          preflight_metadata = json.loads((preflight_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
+          preflight_notebook = json.loads((preflight_dir / preflight_metadata["code_file"]).read_text(encoding="utf-8"))
+          assert preflight_metadata["id"] == "habeeblateef/nextai-native-operator-phase2-preflight"
+          assert preflight_metadata["is_private"] == "true"
+          assert preflight_metadata["enable_gpu"] == "false"
+          assert preflight_metadata["dataset_sources"] == expected_datasets
+          preflight_code = "\\n".join(
+              "".join(cell.get("source", [])) if isinstance(cell.get("source", []), list) else cell.get("source", "")
+              for cell in preflight_notebook.get("cells", [])
+              if cell.get("cell_type") == "code"
+          )
+          compile(preflight_code, "phase2_kaggle_preflight", "exec")
+          if any(token in preflight_code for token in ("torch.cuda", "--max-steps", "unsloth", "train_nextai.py")):
+              raise SystemExit("The Kaggle preflight notebook must not contain GPU training code.")
 
           checked = 0
           sources = []
@@ -229,6 +248,163 @@ jobs:
           PY
           kaggle --version
           kaggle quota
+
+      - name: Publish the exact Phase 2 bundle as a private Kaggle dataset
+        run: |
+          set -euo pipefail
+          export PHASE2_DATASET_ROOT="$RUNNER_TEMP/nextai-phase2-kaggle-dataset"
+          mkdir -p "$PHASE2_DATASET_ROOT"
+          python - <<'PY'
+          import hashlib, json, os, shutil, urllib.request, zipfile
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["PHASE2_MATERIALIZATION_RUN_ID"]
+          token = os.environ["GH_TOKEN"]
+          expected_sha = os.environ["GITHUB_SHA"]
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "NextAI-Phase2-Kaggle-Dataset",
+          }
+          api = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts"
+          with urllib.request.urlopen(urllib.request.Request(api, headers=headers), timeout=60) as response:
+              payload = json.load(response)
+          matches = [
+              item for item in payload.get("artifacts", [])
+              if item.get("name") == "nextai-phase2-kaggle-input"
+              and item.get("expired") is False
+              and int(item.get("size_in_bytes", 0)) > 0
+          ]
+          if len(matches) != 1:
+              raise SystemExit("EXPECTED_ONE_VERIFIED_PHASE2_ARTIFACT: " + json.dumps(matches))
+          artifact = matches[0]
+          download_url = f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact['id']}/zip"
+          with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=300) as response:
+              zip_bytes = response.read()
+
+          temp = Path(os.environ["RUNNER_TEMP"]) / "phase2-artifact-download"
+          temp.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(__import__("io").BytesIO(zip_bytes)) as archive:
+              for info in archive.infolist():
+                  name = Path(info.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit("UNSAFE_GITHUB_ARTIFACT_PATH: " + info.filename)
+              archive.extractall(temp)
+
+          def locate(filename):
+              hits = list(temp.rglob(filename))
+              if len(hits) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_ARTIFACT_FILE_{filename}: {len(hits)}")
+              return hits[0]
+
+          bundle = locate("nextai-phase2-kaggle-input.tar.gz")
+          checksum = locate("nextai-phase2-kaggle-input.sha256")
+          manifest_path = locate("final_training_data_manifest.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest.get("source_commit") != expected_sha:
+              raise SystemExit("PHASE2_ARTIFACT_SOURCE_COMMIT_MISMATCH")
+          if manifest.get("status") != "PASS" or manifest.get("training_ready") is not True:
+              raise SystemExit("PHASE2_ARTIFACT_NOT_TRAINING_READY")
+          if manifest.get("operation_learning_train_records") != 7600:
+              raise SystemExit("PHASE2_ARTIFACT_OPERATION_COUNT_MISMATCH")
+          expected_hosts = {"autocad": 2660, "revit": 2660, "freecad": 1140, "bimcraft": 1140}
+          if manifest.get("operation_learning_host_allocation") != expected_hosts:
+              raise SystemExit("PHASE2_ARTIFACT_HOST_ALLOCATION_MISMATCH")
+
+          expected_hash = checksum.read_text(encoding="utf-8").strip().split()[0]
+          digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+          if digest != expected_hash:
+              raise SystemExit("PHASE2_ARTIFACT_SHA256_MISMATCH")
+
+          destination = Path(os.environ["PHASE2_DATASET_ROOT"])
+          shutil.copy2(bundle, destination / bundle.name)
+          shutil.copy2(checksum, destination / checksum.name)
+          shutil.copy2(manifest_path, destination / manifest_path.name)
+          metadata = {
+              "title": "NextAI Phase 2 Native Engineering Operator Training Data",
+              "id": "habeeblateef/nextai-native-operator-phase2-10000-20261222",
+              "licenses": [{"name": "other"}],
+          }
+          (destination / "dataset-metadata.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+          )
+          print("PHASE2_DATASET_SOURCE_COMMIT=" + expected_sha)
+          print("PHASE2_DATASET_ARCHIVE_SHA256=" + digest)
+          print("PHASE2_DATASET_ARCHIVE_BYTES=" + str(bundle.stat().st_size))
+          print("PHASE2_DATASET_METADATA=PASS")
+          PY
+
+          DATASET_REF="habeeblateef/nextai-native-operator-phase2-10000-20261222"
+          set +e
+          kaggle datasets status "$DATASET_REF" >/dev/null 2>&1
+          DATASET_EXISTS=$?
+          set -e
+          if [ "$DATASET_EXISTS" -eq 0 ]; then
+            kaggle datasets version -p "$PHASE2_DATASET_ROOT" \
+              -m "Verified Phase 2 input for $GITHUB_SHA" --dir-mode zip
+          else
+            kaggle datasets create -p "$PHASE2_DATASET_ROOT" --dir-mode zip
+          fi
+          kaggle datasets status "$DATASET_REF"
+          kaggle datasets files "$DATASET_REF" | tee "$RUNNER_TEMP/phase2-kaggle-dataset-files.txt"
+          grep -F "nextai-phase2-kaggle-input.tar.gz" "$RUNNER_TEMP/phase2-kaggle-dataset-files.txt"
+          echo "KAGGLE_PHASE2_DATASET_UPLOAD=PASS"
+          echo "KAGGLE_PHASE2_DATASET_REF=$DATASET_REF" | tee -a "$GITHUB_ENV"
+
+      - name: Run the dataset and checkpoint preflight on Kaggle CPU
+        run: |
+          set -euo pipefail
+          PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-preflight"
+          mkdir -p "$GITHUB_WORKSPACE/kaggle-phase2-submit-evidence"
+          kaggle kernels push -p training/nextai/kaggle-operator-10000/preflight \
+            2>&1 | tee "$GITHUB_WORKSPACE/kaggle-phase2-submit-evidence/kaggle-preflight-push.log"
+          python - <<'PY'
+          import subprocess, time
+          ref = "habeeblateef/nextai-native-operator-phase2-preflight"
+          deadline = time.time() + 90 * 60
+          terminal_success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          terminal_failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          while time.time() < deadline:
+              result = subprocess.run(
+                  ["kaggle", "kernels", "status", ref],
+                  text=True, capture_output=True,
+              )
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_CPU_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(marker in upper for marker in terminal_failure):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_FAILED: " + output)
+              if any(marker in upper for marker in terminal_success):
+                  break
+              if result.returncode and not any(marker in upper for marker in ("RUNNING", "QUEUED", "PENDING", "STARTING")):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(30)
+          else:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-preflight-output"
+          kaggle kernels output "$PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-preflight-output"
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "phase2-preflight-output"
+          matches = list(root.rglob("nextai_phase2_preflight_receipt.json"))
+          if len(matches) != 1:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_MISSING_OR_AMBIGUOUS")
+          receipt = json.loads(matches[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "PASS":
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_NOT_PASS")
+          if receipt.get("phase1_optimizer_steps") != 6000:
+              raise SystemExit("KAGGLE_PHASE1_CHECKPOINT_PREFLIGHT_MISMATCH")
+          if len(receipt.get("operation_learning_records", {}).get("train", {}).get("host_allocation", {})) != 4:
+              raise SystemExit("KAGGLE_OPERATION_HOST_PREFLIGHT_MISMATCH")
+          destination = Path(os.environ["GITHUB_WORKSPACE"]) / "kaggle-phase2-submit-evidence"
+          shutil.copy2(matches[0], destination / matches[0].name)
+          print("KAGGLE_PHASE2_CPU_PREFLIGHT=PASS")
+          print(json.dumps(receipt, indent=2))
+          PY
 
       - name: Refuse duplicate or conflicting active NextAI GPU kernels
         run: |
