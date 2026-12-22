@@ -171,7 +171,8 @@ jobs:
           metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
           PY
           python - <<'PY'
-          import subprocess
+          import json, os, subprocess
+          from pathlib import Path
           ref = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           known = ("COMPLETE", "SUCCEEDED", "SUCCESS", "RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE")
           missing = ("NOT FOUND", "404", "DOES NOT EXIST")
