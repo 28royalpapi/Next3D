@@ -672,6 +672,10 @@ def main() -> int:
         help="Load an existing local LoRA adapter as Phase 2 initialization. This starts a fresh Trainer, optimizer and scheduler; it is not a Trainer resume.",
     )
     parser.add_argument(
+        "--initial-adapter-global-step", type=int, default=6000,
+        help="Cumulative optimizer step represented by the initial adapter (default: legacy 6000-step Phase 1).",
+    )
+    parser.add_argument(
         "--confirm-cross-host-mep-allocation", action="store_true",
         help="Explicitly approve the proposed 400-record cross-host MEP remainder in the operator dataset manifest.",
     )
@@ -705,6 +709,8 @@ def main() -> int:
         parser.error("max-steps must be -1 or positive, and epochs must be positive")
     if args.batch_size < 1 or args.gradient_accumulation < 1:
         parser.error("batch size and gradient accumulation must be positive")
+    if args.initial_adapter is not None and args.initial_adapter_global_step < 1:
+        parser.error("--initial-adapter-global-step must be positive when using --initial-adapter.")
 
     phase2_manifest = None
     initial_adapter_fingerprint = None
@@ -907,9 +913,9 @@ def main() -> int:
     run_config = {
         "base_model": args.base_model,
         "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
-        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
+        "phase1_optimizer_steps": args.initial_adapter_global_step if args.initial_adapter is not None else None,
         "phase2_optimizer_steps_target": args.max_steps if args.initial_adapter is not None else None,
-        "cumulative_optimizer_step_target": 6000 + args.max_steps if args.initial_adapter is not None else None,
+        "cumulative_optimizer_step_target": args.initial_adapter_global_step + args.max_steps if args.initial_adapter is not None else None,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
         "phase2_dataset_manifest_sha256": (
             hashlib.sha256((args.data_dir / "dataset_manifest.json").read_bytes()).hexdigest()
@@ -1044,10 +1050,10 @@ def main() -> int:
     result = {
         "base_model": args.base_model,
         "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
-        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
+        "phase1_optimizer_steps": args.initial_adapter_global_step if args.initial_adapter is not None else None,
         "phase2_optimizer_steps_completed": int(trainer.state.global_step),
         "cumulative_optimizer_steps_completed": (
-            6000 + int(trainer.state.global_step) if args.initial_adapter is not None
+            args.initial_adapter_global_step + int(trainer.state.global_step) if args.initial_adapter is not None
             else int(trainer.state.global_step)
         ),
         "optimizer_state_restored": False if args.initial_adapter is not None else None,
