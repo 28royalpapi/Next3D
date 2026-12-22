@@ -18,6 +18,7 @@ on:
       - "tests/nextai/test_native_operation_reference_dataset.py"
       - "tests/nextai/test_mechanical_reference_corpus.py"
       - "tests/nextai/test_mep_reference_corpus.py"
+      - "tests/nextai/test_cadsy_mechanical_drawing_corpus.py"
       - "tests/nextai/test_design_intake.py"
       - "tests/nextai/test_architectural_design.py"
       - "tests/nextai/test_operator_curriculum.py"
@@ -67,6 +68,7 @@ jobs:
           python -m py_compile training/nextai/operator_phase2/build_native_operation_reference_dataset.py
           python -m py_compile training/nextai/operator_phase2/build_mechanical_reference_corpus.py
           python -m py_compile training/nextai/operator_phase2/build_mep_reference_corpus.py
+          python -m py_compile training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
@@ -100,6 +102,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_native_operation_reference_dataset.py' -v
           python -m unittest discover -s tests/nextai -p 'test_mechanical_reference_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_mep_reference_corpus.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_cadsy_mechanical_drawing_corpus.py' -v
       - name: Validate room-area mathematics and residential design contracts
         run: |
           python -m unittest discover -s tests/nextai -p 'test_design_intake.py' -v
