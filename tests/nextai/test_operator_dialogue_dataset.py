@@ -65,7 +65,7 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
                 if line.strip()
             ]
             dialogue_rows = [row for row in train_rows if row.get("record_type") == "operator_dialogue_only"]
-            self.assertEqual(len(dialogue_rows), 68)
+            self.assertEqual(len(dialogue_rows), 76)
             self.assertTrue(all(row["native_execution_evidence"] is False for row in dialogue_rows))
             self.assertTrue(all(row["native_trace_record"] is False for row in dialogue_rows))
             self.assertTrue(all(row["messages"][0]["role"] == "system" for row in dialogue_rows))
