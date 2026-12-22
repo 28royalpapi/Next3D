@@ -214,7 +214,7 @@ class NativeOperationReferenceDatasetTests(unittest.TestCase):
             )
             self.assertEqual(unit_manifest["training_apartment_unit_count"], 200)
             self.assertTrue({1, 2, 3, 4, 5}.issubset(
-                set(result["apartment_unit_validation"]["bedroom_count_coverage"])
+                set(unit_manifest["training_bedroom_count_coverage"])
             ))
 
     def test_small_fixture_exercises_split_and_per_host_shape_coverage(self):
