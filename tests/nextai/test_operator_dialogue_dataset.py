@@ -114,6 +114,21 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
             with self.assertRaisesRegex(DialogueDatasetError, "allocation"):
                 append_dialogue_examples(root)
 
+    def test_mansion_intake_distinguishes_plot_area_envelope_coverage_and_gfa(self):
+        corpus_path = PHASE2_DIR / "operator_dialogue_examples.v1.json"
+        corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+        example = next(
+            item for item in corpus["examples"]
+            if item["id"] == "ten-bedroom-mansion-plot-to-floorplate-and-gfa"
+        )
+        dialogue = "\\n".join(message[1] for message in example["messages"])
+        self.assertIn("2,000 m²", dialogue)
+        self.assertIn("1,320 m²", dialogue)
+        self.assertIn("700 m²", dialogue)
+        self.assertIn("FAR", dialogue)
+        self.assertIn("does not establish total gross floor area", dialogue)
+        self.assertIn("five bedrooms on each level", dialogue)
+
     def test_dialogue_prose_may_discuss_schemas_but_execution_receipt_fields_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
