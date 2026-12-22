@@ -45,6 +45,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
             "build_native_operation_reference_dataset.py",
             "build_architectural_reference_corpus.py",
             "build_apartment_unit_plan_corpus.py",
+            "test_apartment_unit_plan_corpus.py",
             "build_mechanical_reference_corpus.py",
             "build_mep_reference_corpus.py",
             "mep_drawing_sources.v1.json",
