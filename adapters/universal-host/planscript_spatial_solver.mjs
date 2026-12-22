@@ -198,9 +198,11 @@ function roomDimensions(room, width, depth) {
 }
 
 function coordinateSet(values, min, max) {
-  return [...new Set(values.filter(value => Number.isFinite(value) &&
-    value >= min - EPS && value <= max + EPS).map(value => Number(value.toFixed(4)))]
-  ].sort((a, b) => a - b);
+  return [...new Set(
+    values.filter(value => Number.isFinite(value) &&
+      value >= min - EPS && value <= max + EPS
+    ).map(value => Number(value.toFixed(4)))
+  )].sort((a, b) => a - b);
 }
 
 function bandPenalty(room, rect, xBands, yBands) {
