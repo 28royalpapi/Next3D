@@ -172,14 +172,34 @@ function nextAIPlanToIntent(plan) {
     // Keep circulation flexible so an oversized generated corridor cannot make
     // an otherwise feasible family home impossible to place.
     const hallTargetArea = Math.min(width * depth * 0.12, Math.max(6, Math.min(area, 24)));
+    const hasConfirmedTargetArea = room.target_area_m2 != null;
+    const confirmedTargetArea = hasConfirmedTargetArea ? Number(room.target_area_m2) : null;
+    if (hasConfirmedTargetArea && (!Number.isFinite(confirmedTargetArea) || confirmedTargetArea <= 0)) {
+      throw new Error("Room '" + String(room.name || room.id) + "' has an invalid confirmed target_area_m2.");
+    }
+    const targetArea = hasConfirmedTargetArea
+      ? confirmedTargetArea
+      : (type === "hall" ? Number(hallTargetArea.toFixed(2)) : Number(area.toFixed(2)));
+    const areaTolerance = Math.max(0.25, targetArea * 0.15);
+    const requestedMinimum = room.min_area_m2 == null ? null : Number(room.min_area_m2);
+    const requestedMaximum = room.max_area_m2 == null ? null : Number(room.max_area_m2);
+    if (requestedMinimum != null && (!Number.isFinite(requestedMinimum) || requestedMinimum <= 0)) {
+      throw new Error("Room '" + String(room.name || room.id) + "' has an invalid min_area_m2.");
+    }
+    if (requestedMaximum != null && (!Number.isFinite(requestedMaximum) || requestedMaximum <= 0)) {
+      throw new Error("Room '" + String(room.name || room.id) + "' has an invalid max_area_m2.");
+    }
+    if (requestedMinimum != null && requestedMaximum != null && requestedMinimum > requestedMaximum) {
+      throw new Error("Room '" + String(room.name || room.id) + "' has min_area_m2 above max_area_m2.");
+    }
     const spec = {
       id: String(room.id),
       type,
       label: String(room.name || room.id),
-      minArea: type === "hall"
-        ? Math.max(2, Math.min(hallTargetArea * 0.5, 10))
-        : Math.max(2, Number((area * 0.62).toFixed(2))),
-      targetArea: type === "hall" ? Number(hallTargetArea.toFixed(2)) : Number(area.toFixed(2)),
+      minArea: requestedMinimum != null
+        ? requestedMinimum
+        : Math.max(2, targetArea - areaTolerance),
+      targetArea,
       minWidth: type === "hall" ? 1.2 : Math.max(0.9, Number((roomWidth * 0.65).toFixed(2))),
       minHeight: type === "hall" ? 1.2 : Math.max(0.9, Number((roomDepth * 0.65).toFixed(2))),
       maxWidth: type === "hall" ? width : Math.min(width, Math.max(roomWidth * 1.45, roomWidth + 0.75)),
@@ -451,14 +471,23 @@ function run(intentSource, options = {}) {
   for (const required of intent.rooms) {
     if (!byId.has(required.id)) throw new Error("Solver omitted required room '" + required.id + "'.");
   }
-  const rooms = placed.map(room => ({
-    id: room.id,
-    name: room.label || room.id,
-    room_type: room.type,
-    rect: rectMm(room),
-    source: "deterministic_planscript_solver",
-    dimension_status: "proposed",
-  }));
+  const requestedRoomById = new Map(
+    sourceRooms.map(item => [String(item.room.id), item.room])
+  );
+  const rooms = placed.map(room => {
+    const requested = requestedRoomById.get(String(room.id)) || {};
+    return {
+      id: room.id,
+      name: room.label || room.id,
+      room_type: room.type,
+      rect: rectMm(room),
+      target_area_m2: requested.target_area_m2 == null ? null : Number(requested.target_area_m2),
+      min_area_m2: requested.min_area_m2 == null ? null : Number(requested.min_area_m2),
+      max_area_m2: requested.max_area_m2 == null ? null : Number(requested.max_area_m2),
+      source: "deterministic_planscript_solver",
+      dimension_status: "proposed",
+    };
+  });
   const minX = intent.footprint.min[0], minY = intent.footprint.min[1];
   const maxX = intent.footprint.max[0], maxY = intent.footprint.max[1];
   const openingRoomById = new Map(placed.map(room => [room.id, room]));
