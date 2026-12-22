@@ -14,7 +14,8 @@ import sys
 sys.path.insert(0, str(PHASE2))
 
 from build_mep_reference_corpus import (  # noqa: E402
-    DISCIPLINES, HOSTS, SPLITS, append_mep_examples, read_catalog, validate_mep_pack,
+    DISCIPLINES, HOSTS, SPLITS, _render_source_drawing,
+    append_mep_examples, read_catalog, validate_mep_pack,
 )
 
 
@@ -79,6 +80,44 @@ class MEPReferenceCorpusTests(unittest.TestCase):
         canonical = json.dumps(manifest, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
         manifest["manifest_sha256"] = hashlib.sha256(canonical).hexdigest()
         (root / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    def test_renderer_uses_in_memory_layer_visibility_fallback_without_mutating_source(self):
+        try:
+            import ezdxf
+        except ImportError:
+            self.skipTest("ezdxf is not installed in this environment.")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            document = ezdxf.new("R2010")
+            layer = document.layers.new("HVAC_DUCTS")
+            modelspace = document.modelspace()
+            modelspace.add_line((0, 0), (6000, 0), dxfattribs={"layer": layer.dxf.name})
+            modelspace.add_line((0, 0), (0, 4000), dxfattribs={"layer": layer.dxf.name})
+            layer.off()
+            image = root / "mep-layer-visibility.png"
+            result = _render_source_drawing(document, "hidden-layer-fixture", image)
+            self.assertEqual(result["render_layout_name"], "Model")
+            self.assertEqual(result["render_layer_visibility_mode"], "all_layers_visible_render_override")
+            self.assertGreater(result["visible_pixel_fraction"], 0.00001)
+            self.assertTrue(image.is_file())
+            self.assertTrue(layer.is_off(), "Rendering must not mutate the downloaded source document.")
+
+    def test_renderer_falls_back_to_a_nonempty_paperspace_layout(self):
+        try:
+            import ezdxf
+        except ImportError:
+            self.skipTest("ezdxf is not installed in this environment.")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            document = ezdxf.new("R2010")
+            paperspace = document.layouts.new("MEP-SHEET")
+            paperspace.add_line((0, 0), (6000, 0))
+            paperspace.add_line((0, 0), (0, 4000))
+            image = root / "mep-paperspace.png"
+            result = _render_source_drawing(document, "paperspace-fixture", image)
+            self.assertEqual(result["render_layout_name"], "MEP-SHEET")
+            self.assertGreater(result["visible_pixel_fraction"], 0.00001)
+            self.assertTrue(image.is_file())
 
     def test_catalog_has_all_disciplines_in_every_split_and_cc0_source_links(self):
         catalog = read_catalog()
