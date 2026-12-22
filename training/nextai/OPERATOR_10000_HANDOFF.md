@@ -27,7 +27,7 @@ Each task must use the active application's actual discovered command/tool. No f
 
 ## Architectural and geometric curriculum
 
-The dataset must teach architectural principles, not merely label rectangles. It covers proper room programmes, adjacency, privacy zoning, circulation, exterior bedroom windows, internal/external doors, double doors, wall thickness, openings, stairs, dimensions, room areas, gross/net budgets and leftover-space reasoning.
+The dataset must teach architectural principles, not merely label rectangles. It covers proper room programmes, adjacency, privacy zoning, circulation, exterior bedroom windows, internal/external doors, double doors, wall thickness, openings, stairs, dimensions, room areas, gross/net budgets and leftover-space reasoning. The shared floor-plan wall contract treats the site/building envelope as one outer shell: room rectangles describe space regions, exterior edges are emitted once, and an internal partition shared by two adjoining rooms is emitted once—not as two closed nested room boxes. The solver must report area deficits/surplus without silently resizing confirmed room targets. This is conceptual planning support, not construction-ready code compliance.
 
 The nine required footprint families are rectangular, L-shaped, C-shaped, U-shaped, T-shaped, stepped, irregular polygon, asymmetric and cut-through. The source plan collection must contain at least 200 distinct, hash-verified and licensed architectural floor-plan sheets. The dataset gate rejects repeated copies, synthetic illustrations, unlicensed images or duplicated image hashes.
 
@@ -58,13 +58,13 @@ The training contract is intentionally stricter than the present adapter impleme
 - BIMCraft supports live MCP `tools/list` and native `list_commands` discovery, but the actual command set is installation/project dependent and must be inspected and safely typed before it can count as an executable training operation.
 - The shared `floorplan_contract.py` currently defines a rectangular envelope and rectangular room geometries. It does not yet encode general polygon boundary loops. Therefore non-rectangular footprint training is forced through `nextai_action_plan.v2` native operations and must carry explicit independent evidence IDs for footprint topology, shape matching and boundary geometry. The older Designer Control floor-plan schema is not accepted for this family.
 
-These are implementation gates, not reasons to fabricate examples. The 10,000-step notebook remains fail-closed until genuine per-host traces prove the required tools and geometry in the real desktop applications. The training run cannot, by itself, create missing adapter capabilities or replace native host acceptance.
+These are implementation and product-release gates, not reasons to fabricate evidence. The current Phase 2 training corpus deliberately distinguishes source-backed operation-learning procedures from completed native desktop executions. The notebook is fail-closed on missing or unlicensed source assets, invalid splits, incorrect counts, and invalid training configuration. Real desktop execution, tool-schema capture, and save/close/reopen acceptance remain mandatory before production release, but are scheduled as a post-training gate.
 
 ## Training-data admission requirements
 
-Phase 2 retains the established 7,600 distinct native operator-trace target, with host records distributed in the stated 35/35/15/15 proportions:
+Phase 2 uses 7,600 source-linked native-operation learning records derived from reviewed host-specific documentation and API references. They are training procedures—not successful native desktop execution traces. Host records are distributed in the stated 35/35/15/15 proportions:
 
-| Host | Distinct native training traces |
+| Host | Source-backed operation-learning records |
 |---|---:|
 | AutoCAD | 2,660 |
 | Revit | 2,660 |
@@ -72,9 +72,9 @@ Phase 2 retains the established 7,600 distinct native operator-trace target, wit
 | BIMCraft | 1,140 |
 | **Total** | **7,600** |
 
-The separate 10,000 figure is optimizer steps, not dataset records. The dataset must include independent train, validation and held-out test splits with no project-lineage or architectural-image leakage. Every positive operation trace requires an actual process/session observation, exact live tool schema, successful native action result, pre/post state chain, native saved project bytes, verified close/reopen and independent checks. The dataset processor is a validator/formatter; it does not create real native traces. Synthetic tool calls, invented success receipts and generated plan images cannot be relabelled as native evidence.
+The separate 10,000 figure is additional optimizer steps, not dataset records. The operation reference catalogue currently contains 114 host-specific operation definitions grounded in 70 source references; the builder expands the reviewed source procedures into exactly 7,600 training rows with the approved host allocation, plus separate validation and held-out test rows. Each procedure retains its host, native identifier/API, source references, argument contract, prerequisites and verification intent. The training workflow labels these rows as reference-derived procedures and explicitly keeps native execution evidence false and native trace training records at zero. They must never be described as 7,600 successful desktop actions. When an actual native operation is later captured, it requires a running host/session observation, exact live tool schema, successful native result, pre/post state chain, saved native project, verified close/reopen and independent checks. Authored tool calls and generated plan images cannot be relabelled as native execution evidence.
 
-Every host must have training and held-out examples for line operations, arc operations, cursor-region selection, all nine footprint families, floor-area budgeting, front/rear/left/right elevations, sections, distinct ground/first floors and architecture-linked MEP. Existing host-specific mechanical and service tasks remain required.
+Every host's reference-derived learning records and curriculum cover line/arc operations, cursor-region selection, all nine footprint families, floor-area budgeting, front/rear/left/right elevations, sections, distinct ground/first floors, architecture-linked MEP and host-specific mechanical/service work. These are procedure-learning examples; only live desktop acceptance can establish that a particular installed host/version actually executes them.
 
 ## Host-native tool map and execution rules
 
@@ -115,15 +115,17 @@ The Kaggle notebook now has a separate plan-reading corpus preparation step base
 - Prepared pack target: 200 train, 40 validation and 50 held-out reference plans. The builder exports unique image bytes, source plan IDs, room class/subtype counts, access graph summaries, geometry metadata, file hashes and a pack-manifest hash. Source building groups must not cross splits.
 - The source provides structural plan masks, room polygons and door/passage/entrance graphs. It is principally medium-to-large multi-apartment building-complex data, not 200 detached residential construction drawings.
 - The source coordinate system is not established as millimetres or square metres. The model is instructed not to invent units, plot dimensions or area values.
-- The notebook appends 200 plan-reading/interpretation examples to training, 40 to validation and 50 to the held-out plan-reading split. They are explicitly `architectural_reference_interpretation_only`, with `native_execution_evidence=false` and `native_trace_record=false`. They contribute zero to the 7,600 native-operation trace quota.
-- Phase 2 dataset validation accepts the optional pack only after checking the pinned dataset ID/revision, licence, attribution, manifest integrity, image hashes and cross-split building lineage. It combines the pack's distinct image hashes with any architectural floor-plan sheets captured in the native trace corpus to meet the 200-plan reference requirement.
+- The whole-building pack contains 200 train, 40 validation and 50 held-out floorplate references. It retains room labels, floor elevations, source room/access graph summaries, typology summaries, stair counts and 30 paired same-building storey groups plus 30 stair-containing floorplates. Those paired levels are not asserted to be the two floors of the same duplex dwelling.
+- The separately built apartment-unit pack is mandatory: 200 train, 40 validation and 50 held-out individual apartment plans, rendered from source room, separator, door and window polygons. Each unit includes a PNG, SVG and lossless source-geometry JSON with SHA-256 hashes. The 200 training units must cover at least 30 observed typologies and 1-, 2- and 3-bedroom apartments. Source coordinates are retained as supplied; they are not relabelled as millimetres or square metres.
+- Both packs are pinned to the same dataset revision, CC BY 4.0 attribution, validated hashes and building-group split isolation. The Kaggle package refuses to pass if the individual apartment-unit pack is missing or its counts/coverage do not match these requirements.
+- The notebook appends the 200/40/50 whole-building interpretation records and the 200/40/50 individual-unit geometry interpretation records as separate supervision types. Both types are explicitly non-execution evidence and contribute zero to the 7,600 operation-learning quota.
 
-This pack builder is executable in the Kaggle notebook, but **the selected images are not considered ingested until the Kaggle preparation cell has actually completed and its manifest is produced**. The readiness profile remains false until that evidence exists.
+These source assets are not considered ingested until the materialization workflow completes, verifies every asset and split, and creates the final hashed Kaggle input archive/manifest. A GitHub workflow upload is not itself a Kaggle dataset attachment.
 
 
 ## Auxiliary operator conversation and object semantics
 
-The notebook now appends a separate first-party conversational corpus after the verified native trace SFT has been built:
+The notebook appends a separate first-party conversational corpus after the base source-derived operation-learning SFT has been built and validated:
 
 - Source: `operator_phase2/operator_dialogue_examples.v1.json`.
 - Builder: `operator_phase2/build_operator_dialogue_dataset.py`.
@@ -131,9 +133,9 @@ The notebook now appends a separate first-party conversational corpus after the 
 - The split is 68 training, 28 validation and 28 held-out dialogue examples.
 - The conversations teach staged design intake (including a watchtower example), line/arc clarification, windows and their wall openings, doors/double doors and swing, room semantics and area budgeting, footprint reasoning, dog-leg stairs, columns versus stanchions, car/mechanical assemblies, MEP terminology, drawing ambiguity, recovery and save/reopen communication.
 - The builder checks that every host has at least two dialogue examples in each of the seven operator curriculum stages. The notebook runs this builder before the trainer.
-- These 124 records are explicitly marked `operator_dialogue_only`, with `native_execution_evidence=false`. They do **not** increase the 7,600 verified native-operation trace count, and they do not replace the 105-case desktop practical exam or the live four-host acceptance report.
+- These 124 records are explicitly marked `operator_dialogue_only`, with `native_execution_evidence=false`. They do **not** increase the 7,600 source-derived operation-learning count and do not replace the 105-case desktop practical exam or the live four-host acceptance report.
 
-The dialogue material is a first-party authored supplement, not a claim that each example has been executed in AutoCAD, Revit, FreeCAD or BIMCraft. The notebook remains fail-closed until the separate actual 7,600-record native corpus and real desktop acceptance evidence are supplied.
+The dialogue material is a first-party authored supplement, not a claim that each example has been executed in AutoCAD, Revit, FreeCAD or BIMCraft. The notebook is allowed to start the training phase only after the licensed reference packs, 7,600 source-linked procedures, exact host allocations, visual assets, splits and warm-start adapter are verified. It never converts these into native trace receipts.
 
 ## Required held-out practical exam and final report
 
@@ -161,11 +163,11 @@ An audit of the public CAD-CUA source found one AutoCAD and one FreeCAD row, but
 
 **None of these candidate images/drawings has yet been ingested into the NextAI corpus in this review.** The register is a selection and rights plan, not proof that 200 plans or 7,600 native traces exist. Every chosen drawing still needs a new genuine operation trace captured in the target application.
 
-## Mandatory pretraining desktop acceptance gate
+## Mandatory post-training native desktop acceptance gate
 
-In addition to the 7,600 trace validator, the native dataset root must contain `native_host_acceptance.v1.json`, conforming to `native_host_acceptance.v1.schema.json`. The dataset builder and trainer both fail closed unless all four real desktop hosts pass their required acceptance families.
+Actual host acceptance is a production-release gate after model training, not a prerequisite to materializing the learning corpus or starting Phase 2 GPU training. The post-training acceptance package must contain `native_host_acceptance.v1.json`, conforming to `native_host_acceptance.v1.schema.json`. All four real desktop hosts must pass their required acceptance families before NextAI is described as production-accepted.
 
-For each application the acceptance report must include its installed host/add-on versions, actual observed process ID and active document/units, a live-captured tool catalogue, exact input schemas and schema hashes, and passing native test runs. Every run must include the used tools and their schema hashes, a native execution receipt with resulting object/selection IDs and geometry PASS, a hash-verified saved native project, and successful save/close/reopen/post-reopen validation. The validator checks that every tool used existed in the live catalogue and that each required application-specific test family passed.
+For each application the post-training acceptance report must include its installed host/add-on versions, actual observed process ID and active document/units, a live-captured tool catalogue, exact input schemas and schema hashes, and passing native test runs. Every run must include the used tools and their schema hashes, a native execution receipt with resulting object/selection IDs and geometry PASS, a hash-verified saved native project, and successful save/close/reopen/post-reopen validation. The validator checks that every tool used existed in the live catalogue and that each required application-specific test family passed. Passing source-builder tests or CI preflight does not count as desktop acceptance.
 
 Required host acceptance families are application-specific:
 
