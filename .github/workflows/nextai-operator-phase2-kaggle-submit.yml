@@ -4,7 +4,7 @@ name: NextAI 10k four-host Phase 2 — gated Kaggle T4 submission
 # Keep the preflight and materialization gates tied to this exact commit.
 # Re-run after restoring the notebook archive file-type permission mask.
 # Re-run after correcting the Kaggle notebook unit-test path.
-# Keep the operator step curriculum and trainer profile synchronized at 8k / 14k.
+# Keep the operator step curriculum and trainer profile synchronized at 10k / 16k.
 # Keep the smoke-test receipt as a hard admission gate before optimizer submission.
 
 on:
@@ -95,6 +95,29 @@ jobs:
               "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
           ]
           assert metadata["dataset_sources"] == expected_datasets
+          assert notebook.get("metadata", {}).get("kaggle", {}).get("isGpuEnabled") is True
+          assert notebook.get("metadata", {}).get("kaggle", {}).get("dataSources") == [
+              {"sourceId": source, "sourceType": "dataset"} for source in expected_datasets
+          ]
+          gpu_preflight_dir = folder / "gpu-preflight"
+          gpu_preflight_metadata = json.loads((gpu_preflight_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
+          gpu_preflight_notebook = json.loads((gpu_preflight_dir / gpu_preflight_metadata["code_file"]).read_text(encoding="utf-8"))
+          assert gpu_preflight_metadata["is_private"] == "true"
+          assert gpu_preflight_metadata["enable_gpu"] == "true"
+          assert gpu_preflight_metadata["machine_shape"] == "NvidiaTeslaT4"
+          assert gpu_preflight_metadata["dataset_sources"] == expected_datasets
+          assert gpu_preflight_notebook.get("metadata", {}).get("kaggle", {}).get("isGpuEnabled") is True
+          assert gpu_preflight_notebook.get("metadata", {}).get("kaggle", {}).get("dataSources") == [
+              {"sourceId": source, "sourceType": "dataset"} for source in expected_datasets
+          ]
+          gpu_preflight_code = "\\n".join(
+              "".join(cell.get("source", [])) if isinstance(cell.get("source", []), list) else cell.get("source", "")
+              for cell in gpu_preflight_notebook.get("cells", [])
+              if cell.get("cell_type") == "code"
+          )
+          compile(gpu_preflight_code, "phase2_t4_gpu_preflight", "exec")
+          if "torch.cuda.is_available()" not in gpu_preflight_code or "cuda_matmul_smoke_test" not in gpu_preflight_code:
+              raise SystemExit("T4_GPU_PREFLIGHT_MUST_TEST_REAL_CUDA")
           preflight_dir = folder / "preflight"
           preflight_metadata = json.loads((preflight_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
           preflight_notebook = json.loads((preflight_dir / preflight_metadata["code_file"]).read_text(encoding="utf-8"))
@@ -569,8 +592,8 @@ jobs:
               raise SystemExit("KAGGLE_T4_VRAM_PREFLIGHT_FAILED")
           if receipt.get("cuda_matmul_smoke_test") != "PASS":
               raise SystemExit("KAGGLE_CUDA_SMOKE_TEST_FAILED")
-          if len(receipt.get("attached_kaggle_datasets", [])) < 2:
-              raise SystemExit("KAGGLE_PHASE1_PHASE2_DATASETS_NOT_ATTACHED_TO_GPU_PREFLIGHT")
+          if not receipt.get("gpu_name") or not receipt.get("cuda_version"):
+              raise SystemExit("KAGGLE_T4_CUDA_DEVICE_DETAILS_MISSING")
           destination = Path(os.environ["GITHUB_WORKSPACE"]) / "kaggle-phase2-submit-evidence"
           shutil.copy2(matches[0], destination / matches[0].name)
           print("KAGGLE_T4_GPU_PREFLIGHT=PASS")
