@@ -15,9 +15,12 @@ import re
 from dataclasses import dataclass, asdict
 from typing import Any, Iterable, Mapping
 
+from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments as build_wall_segments
+
 SCHEMA_VERSION = "nextai.area-aware-floorplan-layout.v1"
 EPSILON_MM = 1e-6
 DEFAULT_MIN_ACCESS_MM = 900.0
+DEFAULT_MIN_ROOM_EDGE_MM = 900.0
 
 ROOM_ASPECTS = {
     "living": 1.60, "sitting": 1.60, "lounge": 1.55, "family": 1.55,
@@ -243,8 +246,12 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         area = _number(room.get("target_area_m2"), f"{room_id}.target_area_m2", minimum=0.01)
         aspect = _number(room.get("preferred_aspect_ratio", _aspect_for(name, room.get("room_type"))),
                          f"{room_id}.preferred_aspect_ratio", minimum=0.2)
-        min_width = _number(room.get("minimum_width_mm", 0), f"{room_id}.minimum_width_mm")
-        min_depth = _number(room.get("minimum_depth_mm", 0), f"{room_id}.minimum_depth_mm")
+        min_room_edge = _number(
+            spec.get("minimum_room_edge_mm", DEFAULT_MIN_ROOM_EDGE_MM),
+            "minimum_room_edge_mm", minimum=1.0,
+        )
+        min_width = _number(room.get("minimum_width_mm", min_room_edge), f"{room_id}.minimum_width_mm")
+        min_depth = _number(room.get("minimum_depth_mm", min_room_edge), f"{room_id}.minimum_depth_mm")
         base_width, base_depth = _make_dimensions(area, aspect, width, depth, min_width, min_depth)
         rooms.append({
             "id": room_id, "name": name, "kind": "room", "space_type": str(room.get("room_type") or "room"),
@@ -307,8 +314,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     plate = spec.get("floor_plate")
     if not isinstance(plate, Mapping):
         raise FloorplanSolveError("floor_plate with width_mm and depth_mm is required.")
-    width = _number(plate.get("width_mm"), "floor_plate.width_mm", minimum=1.0)
-    depth = _number(plate.get("depth_mm"), "floor_plate.depth_mm", minimum=1.0)
+    width = _number(plate.get("width_mm"), "floor_plate.width_mm", minimum=1500.0)
+    depth = _number(plate.get("depth_mm"), "floor_plate.depth_mm", minimum=1500.0)
     try:
         items, budget = _prepare_items(spec, width, depth)
     except FloorplanGeometryFitError as exc:
@@ -456,6 +463,64 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     status = "PASS" if required_ok and all_reachable and entry_touches else "CONCEPT_LAYOUT_REQUIRES_REVIEW"
     packed_area = sum(item["area_m2"] for item in items)
     geometric_remainder = budget["gross_floor_plate_area_m2"] - packed_area
+
+    # Room rectangles are space allocations, not independently closed wall boxes.
+    # Validate them against the shared host-neutral floor-plan contract and emit
+    # its single external perimeter plus deduplicated shared internal partitions.
+    native_plan_input = {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "building_name": str(spec.get("building_name") or "NextAI Area-Aware Floor Plan"),
+        "building_type": str(spec.get("building_type") or "residential"),
+        "storey_name": str(spec.get("storey_name") or "Ground Floor"),
+        "envelope": {"width_mm": width, "depth_mm": depth},
+        "wall_height_mm": spec.get("wall_height_mm", 3000),
+        "wall_thickness_mm": spec.get("wall_thickness_mm", 200),
+        "rooms": [
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "space_type": item["space_type"],
+                "is_entry": item["id"] == entry_id,
+                "target_area_m2": item["area_m2"],
+                "rect": {
+                    "x_mm": placements[item["id"]].x_mm,
+                    "y_mm": placements[item["id"]].y_mm,
+                    "width_mm": placements[item["id"]].width_mm,
+                    "depth_mm": placements[item["id"]].depth_mm,
+                },
+                "dimension_status": "proposed",
+            }
+            for item in items
+        ],
+        "openings": list(spec.get("openings") or []),
+    }
+    try:
+        native_plan = validate_floor_plan(native_plan_input)
+        native_walls = build_wall_segments(native_plan)
+    except FloorPlanError as exc:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "status": "NATIVE_WALL_TOPOLOGY_FAILED",
+            "floor_plate": {"width_mm": width, "depth_mm": depth},
+            "area_budget": budget,
+            "placements": placement_records,
+            "automatic_room_resizing": False,
+            "reason": f"The shared host-native floor-plan contract rejected the proposed layout: {exc}",
+        }
+
+    exterior_wall_count = sum(item["kind"] == "exterior" for item in native_walls)
+    if exterior_wall_count != 4:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "status": "NATIVE_WALL_TOPOLOGY_FAILED",
+            "floor_plate": {"width_mm": width, "depth_mm": depth},
+            "area_budget": budget,
+            "placements": placement_records,
+            "automatic_room_resizing": False,
+            "reason": f"Expected one four-sided external perimeter; produced {exterior_wall_count} exterior segments.",
+        }
+
     return {
         "schema_version": SCHEMA_VERSION,
         "status": status,
@@ -469,6 +534,23 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "geometric_remainder_after_placed_rooms_and_zones_m2": round(geometric_remainder, 4),
         },
         "placements": placement_records,
+        "native_floor_plan_contract": native_plan,
+        "native_wall_segments": native_walls,
+        "wall_topology": {
+            "external_wall_segment_count": exterior_wall_count,
+            "internal_partition_segment_count": sum(item["kind"] == "partition" for item in native_walls),
+            "room_rectangles_are_space_bounds_not_closed_wall_boxes": True,
+            "one_external_envelope_only": True,
+            "shared_internal_boundaries_are_deduplicated": True,
+            "geometry_rule": (
+                "Build the four-sided external perimeter once. Create interior partitions "
+                "only on room-space boundaries inside that perimeter, and emit each shared "
+                "collinear boundary once. Never draw a closed wall rectangle around every room."
+            ),
+        },
+        "native_floor_plan_status": (
+            "READY_FOR_HOST_APPROVAL" if status == "PASS" else "PREVIEW_ONLY_REVIEW_REQUIRED"
+        ),
         "shared_wall_adjacencies": adjacency,
         "required_adjacency_checks": required_pairs,
         "entry_access": {
