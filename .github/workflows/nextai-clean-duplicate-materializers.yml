@@ -205,6 +205,37 @@ jobs:
               upper = output.upper()
               print("KAGGLE_CPU_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
               if any(x in upper for x in failure):
+                  print("KAGGLE_CPU_PREFLIGHT_TERMINAL_STATUS=" + output, flush=True)
+                  diagnostic = Path(os.environ["RUNNER_TEMP"]) / "phase2-cpu-failed-output"
+                  diagnostic.mkdir(parents=True, exist_ok=True)
+                  pulled = subprocess.run(
+                      ["kaggle", "kernels", "output", ref, "-p", str(diagnostic), "--force"],
+                      text=True, capture_output=True,
+                  )
+                  print("KAGGLE_CPU_FAILED_OUTPUT_PULL_EXIT=" + str(pulled.returncode), flush=True)
+                  print(pulled.stdout or "", flush=True)
+                  print(pulled.stderr or "", flush=True)
+                  for item in sorted(diagnostic.rglob("*")):
+                      if not item.is_file():
+                          continue
+                      print(f"KAGGLE_CPU_FAILED_OUTPUT_FILE={item.relative_to(diagnostic)} bytes={item.stat().st_size}", flush=True)
+                      if item.suffix.casefold() in {".txt", ".log"}:
+                          print(item.read_text(encoding="utf-8", errors="replace")[-20000:], flush=True)
+                      elif item.suffix.casefold() == ".ipynb":
+                          try:
+                              notebook = json.loads(item.read_text(encoding="utf-8"))
+                              for cell_number, cell in enumerate(notebook.get("cells", []), 1):
+                                  for cell_output in cell.get("outputs", []):
+                                      if cell_output.get("output_type") == "error":
+                                          print("KAGGLE_CELL_ERROR=" + repr(cell_output), flush=True)
+                                      data = cell_output.get("data", {})
+                                      text_output = data.get("text/plain", "")
+                                      if isinstance(text_output, list):
+                                          text_output = "".join(text_output)
+                                      if text_output:
+                                          print(f"KAGGLE_CELL_OUTPUT[{cell_number}]=" + str(text_output)[-12000:], flush=True)
+                          except Exception as exc:
+                              print("KAGGLE_NOTEBOOK_OUTPUT_PARSE_ERROR=" + repr(exc), flush=True)
                   raise SystemExit("KAGGLE_CPU_PREFLIGHT_FAILED: " + output)
               if any(x in upper for x in success):
                   break
