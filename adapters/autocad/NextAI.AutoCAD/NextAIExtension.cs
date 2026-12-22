@@ -23,15 +23,13 @@ public sealed class NextAIExtension : IExtensionApplication
     private static bool _shownOnFirstDrawing;
     private static System.Windows.Forms.Timer? _handoffTimer;
     private static bool _handoffQueued;
+    private static int _brokerRegistered;
+    private static int _brokerRegistrationInFlight;
 
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
-        // Register the active AutoCAD process and its observed Ribbon surface.
-        // Failure to reach the optional local broker must not interrupt AutoCAD startup.
-        _ = BrokerRegistration.RegisterAsync().ContinueWith(
-            _ => { },
-            TaskScheduler.Default);
+        // Keep retrying until the local broker is ready; AutoCAD startup never blocks on it.
         _handoffTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         _handoffTimer.Tick += (_, _) => PollApprovedHandoff();
         _handoffTimer.Start();
@@ -70,6 +68,7 @@ public sealed class NextAIExtension : IExtensionApplication
 
     private static void PollApprovedHandoff()
     {
+        TryRegisterBroker();
         try
         {
             HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
@@ -85,6 +84,19 @@ public sealed class NextAIExtension : IExtensionApplication
         {
             // Never interrupt AutoCAD's UI loop because the optional NextAI handoff store is unavailable.
         }
+    }
+
+    private static void TryRegisterBroker()
+    {
+        if (System.Threading.Volatile.Read(ref _brokerRegistered) == 1 ||
+            System.Threading.Interlocked.CompareExchange(ref _brokerRegistrationInFlight, 1, 0) != 0)
+            return;
+        _ = BrokerRegistration.RegisterAsync().ContinueWith(task =>
+        {
+            if (task.Status == TaskStatus.RanToCompletion)
+                System.Threading.Interlocked.Exchange(ref _brokerRegistered, 1);
+            System.Threading.Interlocked.Exchange(ref _brokerRegistrationInFlight, 0);
+        }, TaskScheduler.Default);
     }
 
     internal static void HandoffFinished() => _handoffQueued = false;
