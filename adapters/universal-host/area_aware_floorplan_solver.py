@@ -366,17 +366,24 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         if placements is None:
             continue
         adjacency = []
-        graph = {item["id"]: set() for item in items}
+        # Shafts and service-only zones consume measured area, but are not
+        # occupiable rooms that need a 900 mm shared-wall access path.
+        access_space_ids = {
+            item["id"] for item in items
+            if item["kind"] == "room" or item.get("space_type") in {"stair", "lift", "corridor"}
+        }
+        graph = {space_id: set() for space_id in access_space_ids}
         for i, first in enumerate(items):
             for second in items[i + 1:]:
                 shared = _shared_wall(placements[first["id"]], placements[second["id"]])
                 if shared >= access_width:
-                    graph[first["id"]].add(second["id"])
-                    graph[second["id"]].add(first["id"])
                     adjacency.append({
                         "space_a": first["id"], "space_b": second["id"],
                         "shared_wall_mm": round(shared, 3),
                     })
+                    if first["id"] in graph and second["id"] in graph:
+                        graph[first["id"]].add(second["id"])
+                        graph[second["id"]].add(first["id"])
         required_pairs = []
         missing_required = []
         by_id = {item["id"]: item for item in items}
