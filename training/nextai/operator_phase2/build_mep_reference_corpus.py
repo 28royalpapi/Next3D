@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -85,10 +86,23 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
         headers={"User-Agent": "NextAI-Open-Source-Training-Corpus/1.0"},
         timeout=(20, 120),
     )
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except requests.HTTPError as exc:
+        content_type = response.headers.get("content-type", "unknown")
+        raise MEPReferenceError(
+            f"{source['id']}: DXF download failed with HTTP {response.status_code}; "
+            f"content-type={content_type}; url={source['download_url']}"
+        ) from exc
+    content_type = response.headers.get("content-type", "")
+    if "text/html" in content_type.casefold():
+        raise MEPReferenceError(
+            f"{source['id']}: download endpoint returned HTML instead of a DXF; "
+            f"url={source['download_url']}"
+        )
     payload = response.content
     if len(payload) < 256:
-        raise MEPReferenceError(f"{source['id']}: downloaded file is unexpectedly small.")
+        raise MEPReferenceError(f"{source['id']}: downloaded file is unexpectedly small ({len(payload)} bytes).")
     drawing_path.parent.mkdir(parents=True, exist_ok=True)
     drawing_path.write_bytes(payload)
 
@@ -152,10 +166,26 @@ def build_mep_pack(output_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
     records = []
     for source in catalog["sources"]:
         stem = source["id"]
+        print(
+            f"MEP_SOURCE_START id={stem} discipline={source['discipline']} split={source['split']}",
+            file=sys.stderr,
+            flush=True,
+        )
         drawing_rel = Path("drawings") / f"{stem}.dxf"
         image_rel = Path("images") / f"{stem}.png"
-        metadata = _download_and_render(
-            source, output_dir / drawing_rel, output_dir / image_rel
+        try:
+            metadata = _download_and_render(
+                source, output_dir / drawing_rel, output_dir / image_rel
+            )
+        except Exception as exc:
+            raise MEPReferenceError(
+                f"{stem}: source download/render/validation failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        print(
+            f"MEP_SOURCE_PASS id={stem} drawing_bytes={metadata['drawing_bytes']} "
+            f"image_bytes={metadata['image_bytes']} entities={metadata['modelspace_entity_count']}",
+            file=sys.stderr,
+            flush=True,
         )
         records.append({
             **source,
