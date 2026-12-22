@@ -50,7 +50,6 @@ def make_plan_pack(root: Path) -> None:
                     "site_id": 1,
                     "building_id": index + 1,
                     "plan_id": index + 1,
-                    "apartment_count": 1,
                     "apartment_typologies": [{
                         "bedrooms": bedroom_count,
                         "typology_signature": signature,
