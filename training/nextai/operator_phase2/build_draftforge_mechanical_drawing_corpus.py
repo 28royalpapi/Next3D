@@ -26,7 +26,7 @@ FAMILIES = (
 )
 SAMPLES_PER_FAMILY, TRAIN_PER_FAMILY, VALIDATION_PER_FAMILY, TEST_PER_FAMILY = 30,20,5,5
 # Keep the streaming shuffle bounded: each buffered row can retain a decoded drawing image.
-SHUFFLE_BUFFER_SIZE = 128
+DRAFTFORGE_SHUFFLE_BUFFER_SIZE = 128
 
 class DraftForgeError(ValueError): pass
 
@@ -96,7 +96,7 @@ def _selected_source_rows(max_rows: int|None=None) -> list[dict[str,Any]]:
   from datasets import load_dataset
  except ImportError as exc: raise RuntimeError("Install datasets and huggingface_hub to fetch DraftForge.") from exc
  dataset=load_dataset(DATASET_ID,"all",split="train",streaming=True,revision=DATASET_REVISION)
- dataset=dataset.shuffle(seed=20261222,buffer_size=SHUFFLE_BUFFER_SIZE)
+ dataset=dataset.shuffle(seed=20261222,buffer_size=DRAFTFORGE_SHUFFLE_BUFFER_SIZE)
  by_family={family:{} for family in FAMILIES}; scanned=0
  for row in dataset:
   scanned+=1
