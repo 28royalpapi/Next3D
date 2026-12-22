@@ -257,7 +257,7 @@ class NativeOperationReferenceDatasetTests(unittest.TestCase):
             self.assertTrue({1, 2, 3}.issubset(manifest["embedded_apartment_bedroom_count_coverage"]))
             self.assertEqual(manifest["apartment_unit_reference_pack_status"], "NOT_MATERIALIZED_OPTIONAL")
             self.assertEqual(manifest["selected_apartment_unit_count"], 0)
-            self.assertIsNone(manifest["apartment_unit_reference_manifest_sha256")
+            self.assertIsNone(manifest["apartment_unit_reference_manifest_sha256"])
 
     def test_larger_apartment_bedroom_programmes_are_allowed_alongside_1_2_3_bedroom_coverage(self):
         with tempfile.TemporaryDirectory() as temporary:
