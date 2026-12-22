@@ -373,13 +373,13 @@ def append_cadsy_drawing_examples(pack_dir: Path, sft_dir: Path) -> dict[str, An
             for kind in sorted(ANNOTATION_TYPES)
         }
         evidence_summary = {kind: values[:40] for kind, values in evidence_by_type.items() if values}
-        host_guidance = {
-            "autocad": "Translate the source sheet into DWG geometry, layers, blocks, text, dimensions and leaders only after the active drawing units and style are confirmed. Preserve view alignment and annotation positions.",
-            "revit": "Represent relevant equipment/parts as loaded FamilySymbols and FamilyInstances only where a suitable family exists; use native dimensions, detail components, views and sheets; do not model a manufacturing part as an architectural wall or generic mass.",
-            "freecad": "Use PartDesign/Sketcher features for editable solids and TechDraw for aligned orthographic/section views; preserve the paired STEP as source geometry and validate shape and feature history.",
-            "bimcraft": "Inspect the live project and MCP command catalogue. Use only supported native part/detail/component, view and sheet tools; do not assume an undocumented manufacturing-feature command.",
-        }[host]
         for host in HOSTS:
+            host_guidance = {
+                "autocad": "Translate the source sheet into DWG geometry, layers, blocks, text, dimensions and leaders only after the active drawing units and style are confirmed. Preserve view alignment and annotation positions.",
+                "revit": "Represent relevant equipment/parts as loaded FamilySymbols and FamilyInstances only where a suitable family exists; use native dimensions, detail components, views and sheets; do not model a manufacturing part as an architectural wall or generic mass.",
+                "freecad": "Use PartDesign/Sketcher features for editable solids and TechDraw for aligned orthographic/section views; preserve the paired STEP as source geometry and validate shape and feature history.",
+                "bimcraft": "Inspect the live project and MCP command catalogue. Use only supported native part/detail/component, view and sheet tools; do not assume an undocumented manufacturing-feature command.",
+            }[host]
             user_text = {
                 "task": "Interpret this mechanical technical drawing and its paired source STEP model; identify what is explicitly annotated and explain a host-appropriate reconstruction/verification strategy.",
                 "part_id": item["part_id"],
