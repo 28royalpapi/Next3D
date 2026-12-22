@@ -23,7 +23,7 @@ def make_plan_pack(root: Path) -> None:
     for split, count in (("train", 200), ("validation", 40), ("test", 50)):
         for index in range(count):
             apartment_id = f"{split}-unit-{index:04d}"
-            bedroom_count = index % 3 + 1 if split == "train" else 2
+            bedroom_count = index % 5 + 1 if split == "train" else 2
             signature = f"{bedroom_count}BR-{(index % 4) + 1}BA-1K-1L-{index % 3}D-{index % 5}B"
             stem = f"{split}-{index:04d}"
             paths = {
@@ -85,7 +85,7 @@ def make_plan_pack(root: Path) -> None:
         "paired_storeys_are_same_duplex_unit": False,
         "selected_apartment_unit_count": 200,
         "distinct_apartment_unit_typology_count": 30,
-        "apartment_unit_bedroom_count_coverage": [1, 2, 3],
+        "apartment_unit_bedroom_count_coverage": [1, 2, 3, 4, 5],
         "apartment_unit_reference_manifest_sha256": unit_manifest["manifest_sha256"],
     }
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -198,6 +198,24 @@ class NativeOperationReferenceDatasetTests(unittest.TestCase):
                 {"rectangular", "l_shaped", "c_shaped", "u_shaped", "t_shaped",
                  "stepped", "irregular_polygon", "asymmetric", "cut_through"},
             )
+
+
+    def test_larger_apartment_bedroom_programmes_are_allowed_alongside_1_2_3_bedroom_coverage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack = root / "plans"
+            pack.mkdir()
+            make_plan_pack(pack)
+            catalog = make_catalog(root / "catalog.json")
+            result = build_dataset(root / "catalog.json", pack, root / "sft")
+            self.assertEqual(result["status"], "PASS")
+            unit_manifest = json.loads(
+                (pack / "apartment_units" / "manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(unit_manifest["training_apartment_unit_count"], 200)
+            self.assertTrue({1, 2, 3, 4, 5}.issubset(
+                set(result["apartment_unit_validation"]["bedroom_count_coverage"])
+            ))
 
     def test_small_fixture_exercises_split_and_per_host_shape_coverage(self):
         with tempfile.TemporaryDirectory() as temporary:
