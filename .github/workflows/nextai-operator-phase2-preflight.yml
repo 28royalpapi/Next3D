@@ -14,6 +14,7 @@ on:
       - "tests/nextai/test_operator_kaggle_notebook.py"
       - "tests/nextai/test_operator_dialogue_dataset.py"
       - "tests/nextai/test_architectural_reference_corpus.py"
+      - "tests/nextai/test_apartment_unit_plan_corpus.py"
       - "tests/nextai/test_architectural_reference_pack_gate.py"
       - "tests/nextai/test_native_operation_reference_dataset.py"
       - "tests/nextai/test_mechanical_reference_corpus.py"
@@ -122,6 +123,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_architectural_reference_pack_gate.py' -v
       - name: Validate native operation, mechanical and MEP reference builders
         run: |
+          python -m unittest discover -s tests/nextai -p 'test_apartment_unit_plan_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_native_operation_reference_dataset.py' -v
           python -m unittest discover -s tests/nextai -p 'test_mechanical_reference_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_mep_reference_corpus.py' -v
