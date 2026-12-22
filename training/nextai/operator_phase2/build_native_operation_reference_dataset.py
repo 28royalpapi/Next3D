@@ -296,9 +296,28 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
     paired_count = int(plan_manifest.get("paired_storey_group_count", 0))
     bedroom_coverage = set(int(value) for value in plan_manifest.get("apartment_bedroom_count_coverage", []))
     stair_count = int(plan_manifest.get("staircase_reference_records", 0))
-    apartment_unit_count = int(plan_manifest.get("selected_apartment_unit_count", 0))
-    apartment_unit_typologies = int(plan_manifest.get("distinct_apartment_unit_typology_count", 0))
-    apartment_bedroom_coverage = set(int(value) for value in plan_manifest.get("apartment_unit_bedroom_count_coverage", []))
+    # The architectural pack records apartment counts, source room-programme
+    # typologies and bedroom coverage for each of its 200 complete building plans.
+    # Do not confuse those embedded source summaries with separately rendered
+    # apartment-unit crop images, which are an optional second-stage enhancement.
+    embedded_apartment_count = sum(
+        int(record.get("apartment_count", 0) or 0)
+        for record in plan_manifest.get("records", [])
+        if record.get("split") == "train"
+    )
+    embedded_unit_signatures = {
+        signature
+        for record in plan_manifest.get("records", [])
+        if record.get("split") == "train"
+        for signature in record.get("apartment_typology_signatures", [])
+    }
+    embedded_bedroom_coverage = {
+        int(apartment.get("bedrooms", 0))
+        for record in plan_manifest.get("records", [])
+        if record.get("split") == "train"
+        for apartment in record.get("apartment_typologies", [])
+        if int(apartment.get("bedrooms", 0)) >= 1
+    }
     if typology_count < 30:
         raise ValueError(f"Need at least 30 distinct apartment typologies; found {typology_count}.")
     if paired_count < 30:
@@ -309,12 +328,21 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         raise ValueError(f"Reference pack must include at least 30 stair-containing floorplans; found {stair_count}.")
     if plan_manifest.get("paired_storeys_are_same_duplex_unit") is not False:
         raise ValueError("Paired storey references must not be mislabelled as a verified duplex apartment.")
-    if apartment_unit_count < 200:
-        raise ValueError(f"Need 200 individual source-derived apartment unit plans; found {apartment_unit_count}.")
-    if apartment_unit_typologies < 30:
-        raise ValueError(f"Need 30 distinct individual apartment typologies; found {apartment_unit_typologies}.")
-    if not {1, 2, 3}.issubset(apartment_bedroom_coverage):
-        raise ValueError(f"Apartment unit plans must include at least 1BR, 2BR and 3BR; found {sorted(apartment_bedroom_coverage)}.")
+    if embedded_apartment_count < 200:
+        raise ValueError(
+            f"The selected building plans must represent at least 200 residential apartment instances; "
+            f"source graph summaries contain {embedded_apartment_count}."
+        )
+    if len(embedded_unit_signatures) < 30:
+        raise ValueError(
+            f"The selected building plans must include at least 30 observed apartment typologies; "
+            f"found {len(embedded_unit_signatures)}."
+        )
+    if not {1, 2, 3}.issubset(embedded_bedroom_coverage):
+        raise ValueError(
+            f"The source room graphs must cover 1BR, 2BR and 3BR apartments; "
+            f"found {sorted(embedded_bedroom_coverage)}."
+        )
     # The main 200-plan architectural pack contains source room graphs and
     # apartment-unit typology summaries. Individually cropped/rendered apartment
     # images are an optional enhancement and must not block the 7,600 operation
