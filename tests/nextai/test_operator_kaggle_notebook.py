@@ -52,7 +52,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         for count in ('"autocad": 2660', '"revit": 2660', '"freecad": 1140', '"bimcraft": 1140'):
             self.assertIn(count, self.all_code)
         self.assertIn("validate_operator_phase2_manifest", self.all_code)
-        self.assertIn("training_record_count") 
+        self.assertIn("training_record_count", self.all_code)
         self.assertIn("== 7600", self.all_code)
         self.assertIn("MECHANICAL_DRAWING_REFERENCE_BUILD", self.all_code)
         self.assertIn("native_trace_training_records", self.all_code)
@@ -75,12 +75,11 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("test_residential_topology.py", self.all_code)
 
     def test_live_desktop_acceptance_is_deferred_until_after_training(self):
-        self.assertIn('"native_host_acceptance_status": "DEFERRED_POST_TRAINING"', self.all_code)
-        self.assertIn('"native_host_acceptance_required_before_gpu_submission": False', self.all_code)
+        self.assertIn('operation_manifest["native_host_acceptance_status"] == "DEFERRED_POST_TRAINING"', self.all_code)
+        self.assertIn('operation_manifest["native_host_acceptance_required_before_gpu_submission"] is False', self.all_code)
         self.assertIn("DESKTOP_ACCEPTANCE = DEFERRED_POST_TRAINING", self.all_code)
 
     def test_notebook_does_not_approve_the_extra_400_record_bucket(self):
-        # The trainer itself continues to enforce the four-host-only allocation.
         profile = json.loads(
             (ROOT / "training/nextai/operator_phase2/operator_training_profile.v2.json").read_text(encoding="utf-8")
         )
@@ -111,7 +110,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("checkpoint-10000", self.all_code)
         self.assertIn("PHASE2_STEP_COUNT_NOT_10000", self.all_code)
         self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_16000", self.all_code)
-        self.assertIn('archive.add(SFT_DIR', self.all_code)
+        self.assertIn("archive.add(SFT_DIR", self.all_code)
         self.assertIn('"training-data"', self.all_code)
 
 
