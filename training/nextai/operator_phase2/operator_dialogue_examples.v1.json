@@ -1012,6 +1012,129 @@
           "Then the persistence check fails. I should report exactly what is missing, recover the saved project if possible, and not mark the task complete until the reopened native model passes its checks."
         ]
       ]
+    },
+    {
+      "id": "measured-room-area-budget-and-approved-reallocation",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "gross_floor_area",
+        "measured_area_reserves",
+        "room_area_schedule",
+        "area_balance",
+        "user_approved_reallocation"
+      ],
+      "messages": [
+        [
+          "user",
+          "My measured floorplate is 200 m². The measured reserves are 14 m² for walls and partitions, 6 m² for structure, 10 m² for stair and lift, 12 m² for circulation, and 8 m² for shafts and services. My room targets are living 32, dining 14, kitchen 16, master bedroom 18, bedrooms 2 and 3 at 14 each, family lounge 12, bathrooms 8 each, guest WC 3, and storage 5 m². How much is left?"
+        ],
+        [
+          "assistant",
+          "First I keep gross area and measured non-room reservations separate. The named reserves total 14 + 6 + 10 + 12 + 8 = 50 m², so the allocable area is 200 − 50 = 150 m². Your listed room targets total 144 m², leaving 150 − 144 = 6 m². This 6 m² is the balance after the reserves you supplied; I will not call it certified net usable area or assume that unlisted allowances are zero. We can keep it as a small utility/store area, widen a selected room, or improve a circulation space. Nothing is resized until you choose."
+        ],
+        [
+          "user",
+          "Increase the living room by 3 m², kitchen by 2 m² and one bathroom by 1 m²."
+        ],
+        [
+          "assistant",
+          "Those proposed increases total 3 + 2 + 1 = 6 m², exactly the available balance. The revised programme uses 150 m² of the 150 m² allocable budget and leaves 0 m² unallocated. I will prepare that as a proposed area schedule and ask you to approve it before moving walls or changing room geometry. The area check alone does not prove that the new room shapes, doors, windows or circulation will fit."
+        ]
+      ]
+    },
+    {
+      "id": "ten-bedroom-mansion-programme-and-scale-reasoning",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "ten_bedroom_mansion",
+        "large_space_programme",
+        "zoning",
+        "area_budget",
+        "circulation"
+      ],
+      "messages": [
+        [
+          "user",
+          "Can you plan a ten-bedroom mansion without just copying a small three-bedroom apartment ten times? The gross floorplate is 600 m². My measured reserves for walls and structure, stairs and lift, circulation, and shafts/services total 120 m². The room schedule is: one 26 m² master bedroom, nine 17 m² bedrooms, a 48 m² main sitting room, 32 m² family lounge, 26 m² dining room, 28 m² kitchen, 8 m² pantry, ten 5 m² ensuite bathrooms, a 4 m² guest WC, 20 m² office, 16 m² study, 10 m² laundry, 12 m² store and 24 m² gym. Check the area and explain how you would organise it."
+        ],
+        [
+          "assistant",
+          "The ten-bedroom count is one master bedroom plus nine other bedrooms. The ten bedrooms use 26 + (9 × 17) = 179 m². Adding the remaining listed spaces gives a total room target of 457 m². The measured reserves are 120 m², so the allocable room budget is 600 − 120 = 480 m². That leaves 480 − 457 = 23 m². This is a large-house programme, not a repeated small apartment: I would first organise public spaces (sitting, dining and kitchen), private bedroom zones, the master suite, office/study and service spaces around clear circulation. We still need confirmed orientation, footprint shape, entrance, privacy preferences and the exact location of the stairs before choosing the geometry. The 23 m² stays unassigned until you choose how to use it."
+        ],
+        [
+          "user",
+          "Can you use the remaining 23 m² to enlarge the family lounge by 10 and the kitchen by 5, then keep 8 for a utility space?"
+        ],
+        [
+          "assistant",
+          "Yes as an area proposal: 10 + 5 + 8 = 23 m², so the revised programme exactly uses the 480 m² allocable budget. The family lounge target becomes 42 m², the kitchen becomes 33 m², and a new 8 m² utility space is added. Before modelling, I would still test room adjacency, circulation, daylight, external openings and whether each room can achieve a usable shape within the actual footprint. Please approve the revised schedule before I alter the layout."
+        ]
+      ]
+    },
+    {
+      "id": "paired-three-bedroom-apartments-central-stair-area-programme",
+      "split": "validation",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "two_apartments",
+        "three_bedrooms_each",
+        "shared_central_stair",
+        "independent_entries",
+        "area_balance"
+      ],
+      "messages": [
+        [
+          "user",
+          "A floorplate is 300 m² gross. The measured reserves are 24 m² for walls and structure, 18 m² for the shared central stair and landing, 14 m² for shared circulation and lobby, and 14 m² for shafts and services. I want two separate three-bedroom apartments. For each apartment the room programme is living 24, dining 10, kitchen 12, master suite 24, two other bedrooms at 14 each, bathroom 7 and guest WC 3 m². Can you check the area and plan the arrangement?"
+        ],
+        [
+          "assistant",
+          "The named reserves total 70 m², leaving 300 − 70 = 230 m² allocable to the two private units and their other internal spaces. Each apartment's stated room targets total 24 + 10 + 12 + 24 + 14 + 14 + 7 + 3 = 108 m². Both apartments therefore require 216 m², leaving 230 − 216 = 14 m². The 18 m² shared stair and landing are already in the reserve total; I must not count them again inside either apartment. The layout should have two independent apartment entrances and circulation, with the shared stair centrally placed and connected to the next level. I must check that each room is connected to its own entry and that the stair opening aligns above. The remaining 14 m² needs your decision."
+        ],
+        [
+          "user",
+          "Keep the 14 m² for a shared utility and refuse area. Make the first floor repeat the same two apartments."
+        ],
+        [
+          "assistant",
+          "The requested shared utility/refuse allocation uses the remaining 14 m² exactly. I will record the two apartment schedules and the shared core as separate areas. I will repeat the first-floor apartment layout only because you explicitly requested it, then verify that the first-floor stair, stairwell opening, levels, walls and service shafts align with the ground floor. I still need the actual footprint dimensions and orientation before proposing room positions; the area totals alone do not determine a valid plan."
+        ]
+      ]
+    },
+    {
+      "id": "room-programme-over-allocates-the-measured-floorplate",
+      "split": "test",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "area_deficit",
+        "over_allocated_programme",
+        "increase_floorplate",
+        "room_area_tradeoff"
+      ],
+      "messages": [
+        [
+          "user",
+          "My gross floorplate is 180 m². The measured wall/structure reserve is 24 m², stair and lift reserve is 10 m², circulation reserve is 10 m² and service shaft reserve is 6 m². My room schedule totals 142 m². Can you fit everything?"
+        ],
+        [
+          "assistant",
+          "The measured reserves total 24 + 10 + 10 + 6 = 50 m², leaving 180 − 50 = 130 m² allocable for the room programme. Your requested rooms total 142 m², which exceeds that budget by 142 − 130 = 12 m². The brief is over-allocated by 12 m²; I must not compress rooms or ignore the circulation and service reservations to claim success. We can increase the floorplate by at least 12 m² before checking shape constraints, reduce selected room targets by a total of 12 m², or revise which spaces are included. Which room sizes are flexible?"
+        ],
+        [
+          "user",
+          "Do not change the dimensions yet. Just show me the exact deficit."
+        ],
+        [
+          "assistant",
+          "The exact area deficit is 12 m² based on the gross floorplate, the four measured reserves and the room schedule you gave. No room sizes or geometry have been changed. I will keep this as an over-allocated proposal until you approve a revised area programme or a larger floorplate."
+        ]
+      ]
     }
   ]
 }
