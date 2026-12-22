@@ -219,6 +219,23 @@ A separate BIM execution curriculum adds eight command-discovery workflows for n
 
 The shared local knowledge pack, design/design-execution.md, teaches staged creation, viewport feedback, editable feature history, object labels, component schedules, inspection and in-place modification. NextCAD's execution layer now recomputes and refreshes the native viewport after each approved operation while keeping the multi-step edit in one undo/rollback transaction. Its edit_native_property operation changes a restricted set of existing native dimensions or labels and validates the recomputed object. BIMCraft's existing assistant is being taught to perform work in visible batches using inspect_model, list_commands, execute, query_elements, modify and todo_write. This changes its native assistant guidance; it does not mean the Qwen student is already connected as BIMCraft's live provider.
 
+## Four-host native operator Phase 2
+
+The operator-only Phase 2 dataset is separate from the broader engineering curriculum. It accepts only validated native operation records for **AutoCAD, Revit, FreeCAD and BIMcraft**. Each accepted record must carry an exact application/version, typed native operations, provenance and permission status, privacy review, before/after native-state hashes, passing recompute and save/reopen evidence, and a held-out split assignment.
+
+Prepare the Phase 2 package from the approved native-record JSONL:
+
+```bash
+python training/nextai/prepare_native_sft.py \\
+  --input /workspace/approved-four-host-native-records.jsonl \\
+  --output-dir /workspace/nextai-operator-phase2 \\
+  --operator-phase2
+```
+
+The command fails unless the training split contains exactly **7,600 distinct accepted records** allocated as AutoCAD 3,200, Revit 3,200, FreeCAD 600 and BIMcraft 600. Every host must also have non-empty validation and held-out test splits. It writes both `manifest.json` and `dataset_manifest.json` for the training runner. It does not manufacture native operation traces; the input records must come from actual host execution and verification.
+
+Phase 2 starts from the trained Qwen3.5-0.8B adapter with a fresh optimizer/scheduler, not from a fabricated resume state. The runner accepts `--initial-adapter` and `--initial-adapter-global-step`; the approved contract is 9,000 additional optimizer steps, with a 4,096-token minimum context. Supply the actual cumulative step represented by the adapter. The runner requires native execution evidence from all four hosts before model download or GPU training. Keep candidate-vs-base held-out evaluation enabled for promotion; training loss or a completed Kaggle kernel alone is not a release pass.
+
 ## Train
 
 The trainer follows the official Unsloth Qwen3.5-0.8B vision recipe. It uses BF16 when the GPU supports it; on non-BF16 GPUs such as the Tesla T4, it leaves precision under Unsloth/model control rather than forcing FP16, which the recorded Qwen3.5 runtime rejected. It applies rank-16 LoRA to both vision and language pathways while preserving the original base checkpoint weights; it does not use QLoRA. The curriculum covers 2D drafting and coordinate systems; sketch constraint diagnosis; parametric feature trees, booleans, surface operations, topology and mesh quality; assemblies, technical drawings, FEM and CAM preparation; BIM spatial/type/property/IFC relationships, room boundaries, georeferencing, phases, asset handover and change impact; plus structural, reinforced-concrete, geotechnical, water, surveying, site coordination, project controls, 4D scheduling, quantities, quality, safety and standards-aware workflows. The authored lessons also include worked, unit-checked examples for simply supported beam reactions, a two-node axial-bar FEM element, pipe continuity and concrete volume; each states its idealisations and what the calculation does not prove. These are original teaching examples and structured plans, not native application traces or certified engineering designs. The default notebook completes one full pass over the sampled training set; use `--max-steps 100` for a short memory/throughput smoke test before the full pass. It selects BF16 where the GPU supports it, otherwise FP16. The Unsloth guide reports about 3 GB VRAM for a basic 0.8B BF16 LoRA recipe; multi-view CAD and 4K context can need more headroom, so the notebook checks actual GPU memory and should be adjusted if it runs out.
