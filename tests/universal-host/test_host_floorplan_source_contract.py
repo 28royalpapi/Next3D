@@ -72,6 +72,9 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn("allowedAreaDeviation", designer)
         self.assertIn("min_area_m2", designer)
         self.assertIn("max_area_m2", designer)
+        self.assertIn('"area_reserves_m2"', designer)
+        self.assertIn("distributed_reserve_areas_m2", designer)
+        self.assertIn("remaining_unallocated_area_m2", designer)
         self.assertIn("The plan was rejected", designer)
 
     def test_bimcraft_writes_are_based_on_live_command_discovery_and_dry_run(self):
