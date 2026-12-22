@@ -195,7 +195,17 @@ jobs:
               raise SystemExit("KAGGLE_CPU_PREFLIGHT_TIMEOUT")
           PY
           mkdir -p "$RUNNER_TEMP/phase2-cpu-output"
-          kaggle kernels output "$PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-cpu-output"
+          echo "KAGGLE_CPU_OUTPUT_FILE_LIST_BEGIN"
+          kaggle kernels files "$PREFLIGHT_REF" --page-size 100 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-output-files.log
+          grep -F "nextai_phase2_preflight_receipt.json" kaggle-phase2-submit-evidence/kaggle-cpu-preflight-output-files.log
+          echo "KAGGLE_CPU_OUTPUT_FILE_LIST_PASS"
+          kaggle kernels output "$PREFLIGHT_REF" \
+            -p "$RUNNER_TEMP/phase2-cpu-output" \
+            --file-pattern "^nextai_phase2_preflight_receipt\\.json$" \
+            --page-size 1 --force --quiet \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-output-download.log
+          echo "KAGGLE_CPU_OUTPUT_FILE_DOWNLOAD_PASS"
           python - <<'PY'
           import json, os, shutil
           from pathlib import Path
