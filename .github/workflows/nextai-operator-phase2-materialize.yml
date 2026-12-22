@@ -58,6 +58,7 @@ jobs:
         run: |
           git rev-parse HEAD | tee "$RUNNER_TEMP/nextai-source-commit.txt"
           python -m py_compile             training/nextai/operator_phase2/build_architectural_reference_corpus.py             training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             training/nextai/operator_phase2/build_native_operation_reference_dataset.py             training/nextai/operator_phase2/build_mechanical_reference_corpus.py             training/nextai/operator_phase2/build_mep_reference_corpus.py             training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_operator_dialogue_dataset.py
+          python -m unittest discover -s tests/nextai -p "test_cadsy_mechanical_drawing_corpus.py" -v
 
       - name: Build architectural floorplate reference pack
         timeout-minutes: 90
@@ -207,6 +208,10 @@ jobs:
           tail -n 120 "$BUILD_LOG" || true
           if [ "$BUILD_STATUS" -ne 0 ]; then
             echo "CADSY_REFERENCE_BUILD_FAILED"
+            echo "----- CADSY BUILDER STDOUT -----"
+            cat "$BUILD_STDOUT" || true
+            echo "----- CADSY BUILDER STDERR -----"
+            cat "$BUILD_LOG" || true
             exit "$BUILD_STATUS"
           fi
           python - <<'PY'
