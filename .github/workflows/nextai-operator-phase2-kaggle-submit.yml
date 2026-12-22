@@ -72,8 +72,8 @@ jobs:
               '"--batch-size", "1"',
               '"--gradient-accumulation", "8"',
               'torch.cuda.is_available()',
-              'config.get("optimizer_state_restored") is False',
-              'result.get("test_set_used_for_training") is False',
+              'config.get("optimizer_state_restored") is not False',
+              'result.get("test_set_used_for_training") is not False',
           ]
           missing = [item for item in required if item not in all_code]
           if missing:
@@ -92,15 +92,13 @@ jobs:
       - name: Wait for successful materialization on the exact Phase 2 source commit
         run: |
           set -euo pipefail
-          SOURCE_SHA="$(git rev-parse HEAD^)"
+          SOURCE_SHA="$GITHUB_SHA"
           echo "PHASE2_SOURCE_SHA=$SOURCE_SHA" | tee -a "$GITHUB_ENV"
           python - <<'PY'
           import json, os, subprocess, time, urllib.request
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
-          parent_sha = subprocess.check_output(
-              ["git", "rev-parse", "HEAD^"], text=True
-          ).strip()
+          source_sha = os.environ["GITHUB_SHA"]
           endpoint = f"https://api.github.com/repos/{repo}/actions/runs?branch=nextai-native-operator-10000&per_page=100"
           headers = {
               "Accept": "application/vnd.github+json",
@@ -117,7 +115,7 @@ jobs:
               matches = [
                   item for item in payload.get("workflow_runs", [])
                   if item.get("name") == "NextAI Phase 2 data materialization"
-                  and item.get("head_sha") == parent_sha
+                  and item.get("head_sha") == source_sha
               ]
               if matches:
                   selected = max(matches, key=lambda item: item.get("created_at", ""))
@@ -129,11 +127,11 @@ jobs:
                           raise SystemExit("PHASE2_MATERIALIZATION_FAILED; Kaggle submission blocked.")
                       break
               else:
-                  print("WAITING_FOR_EXACT_COMMIT_MATERIALIZATION=" + parent_sha, flush=True)
+                  print("WAITING_FOR_EXACT_COMMIT_MATERIALIZATION=" + source_sha, flush=True)
               time.sleep(30)
           else:
               raise SystemExit("PHASE2_MATERIALIZATION_TIMEOUT; Kaggle submission blocked.")
-          if selected is None or selected.get("head_sha") != parent_sha:
+          if selected is None or selected.get("head_sha") != source_sha:
               raise SystemExit("PHASE2_SOURCE_COMMIT_MISMATCH")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
               handle.write("PHASE2_MATERIALIZATION_RUN_ID=" + str(selected["id"]) + "\n")

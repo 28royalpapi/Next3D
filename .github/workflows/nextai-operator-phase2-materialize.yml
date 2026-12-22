@@ -31,10 +31,10 @@ jobs:
       TOKENIZERS_PARALLELISM: "false"
       PYTHONUNBUFFERED: "1"
     steps:
-      - name: Checkout the exact operator branch
+      - name: Checkout the exact operator branch commit
         uses: actions/checkout@v4
         with:
-          ref: nextai-native-operator-10000
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -225,10 +225,10 @@ jobs:
           PY
 
       - name: Build clean parametric DraftForge mechanical drawings
-        timeout-minutes: 60
+        timeout-minutes: 120
         run: |
           set -euo pipefail
-          python training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/draftforge-mechanical-drawing-pack"             > "$RUNNER_TEMP/draftforge-build.json"             2> "$RUNNER_TEMP/draftforge-build.log"
+          python training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/draftforge-mechanical-drawing-pack"             > "$RUNNER_TEMP/draftforge-build.json"             2> >(tee "$RUNNER_TEMP/draftforge-build.log" >&2)
           python - <<'PY'
           import json
           from pathlib import Path

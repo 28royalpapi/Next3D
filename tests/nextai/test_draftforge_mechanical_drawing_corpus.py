@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 PHASE2=ROOT/"training"/"nextai"/"operator_phase2"
 sys.path.insert(0,str(PHASE2))
-from build_draftforge_mechanical_drawing_corpus import DATASET_REVISION,FAMILIES,HOSTS,SPLITS,_assign_part_splits,append_draftforge_examples,validate_draftforge_pack
+from build_draftforge_mechanical_drawing_corpus import DATASET_REVISION,DRAFTFORGE_SHUFFLE_BUFFER_SIZE,FAMILIES,HOSTS,SPLITS,_assign_part_splits,append_draftforge_examples,validate_draftforge_pack
 
 def tiny_png(width=1100,height=780,marker=0):
  def chunk(kind,data):
@@ -17,6 +17,9 @@ def sample_script(value):
  return f"import cadquery as cq\nwidth = {value}\nheight = 12\nthickness = 3\nresult = cq.Workplane('XY').box(width, height, thickness)\n"
 
 class DraftForgeCorpusTests(unittest.TestCase):
+ def test_streaming_shuffle_buffer_is_memory_bounded(self):
+  self.assertEqual(DRAFTFORGE_SHUFFLE_BUFFER_SIZE,128)
+
  def make_pack(self,root):
   records=[]
   for family in FAMILIES:
