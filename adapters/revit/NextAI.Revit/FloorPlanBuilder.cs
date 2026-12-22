@@ -758,17 +758,24 @@ public static class FloorPlanBuilder
 
     private static IEnumerable<Segment> GetSegments(FloorPlanSpec spec, double z)
     {
-        var raw = new Dictionary<string, Segment>(StringComparer.Ordinal);
+        // Room-box edges are not separate closed wall boxes. Add the single
+        // external perimeter once, then merge every collinear interior boundary
+        // interval so shared/T-junction partitions do not create duplicate walls.
+        var raw = new List<(bool Horizontal, double Coordinate, double Start, double End)>();
         void Add(double x1, double y1, double x2, double y2)
         {
             if (Math.Abs(x1 - x2) < 0.001 && Math.Abs(y1 - y2) < 0.001) return;
-            string a = $"{x1:0.###},{y1:0.###}";
-            string b = $"{x2:0.###},{y2:0.###}";
-            string key = string.CompareOrdinal(a, b) <= 0 ? a + "|" + b : b + "|" + a;
-            if (!raw.ContainsKey(key))
-                raw[key] = new Segment(
-                    new XYZ(ToInternal(x1 + spec.OffsetXMm), ToInternal(y1 + spec.OffsetYMm), z),
-                    new XYZ(ToInternal(x2 + spec.OffsetXMm), ToInternal(y2 + spec.OffsetYMm), z));
+            bool horizontal = Math.Abs(y1 - y2) <= 0.001;
+            bool vertical = Math.Abs(x1 - x2) <= 0.001;
+            if (!horizontal && !vertical)
+                throw new InvalidOperationException("The Revit floor-plan wall generator supports axis-aligned room edges only.");
+
+            if (horizontal)
+                raw.Add((true, Math.Round((y1 + y2) / 2.0, 3),
+                    Math.Min(x1, x2), Math.Max(x1, x2)));
+            else
+                raw.Add((false, Math.Round((x1 + x2) / 2.0, 3),
+                    Math.Min(y1, y2), Math.Max(y1, y2)));
         }
 
         Add(0, 0, spec.WidthMm, 0);
@@ -782,7 +789,55 @@ public static class FloorPlanBuilder
             AddInterior(room.XMm + room.WidthMm, room.YMm + room.DepthMm, room.XMm, room.YMm + room.DepthMm, spec, Add);
             AddInterior(room.XMm, room.YMm + room.DepthMm, room.XMm, room.YMm, spec, Add);
         }
-        return raw.Values;
+        return MergeCollinearIntervals(raw, spec, z);
+    }
+
+    private static IEnumerable<Segment> MergeCollinearIntervals(
+        List<(bool Horizontal, double Coordinate, double Start, double End)> raw,
+        FloorPlanSpec spec,
+        double z)
+    {
+        var result = new List<Segment>();
+        var groups = raw.GroupBy(item => (item.Horizontal, item.Coordinate));
+        foreach (var group in groups)
+        {
+            var intervals = group
+                .Select(item => (Start: item.Start, End: item.End))
+                .OrderBy(item => item.Start)
+                .ThenBy(item => item.End)
+                .ToList();
+            var mergedIntervals = new List<(double Start, double End)>();
+            foreach (var interval in intervals)
+            {
+                if (mergedIntervals.Count == 0 ||
+                    interval.Start > mergedIntervals[mergedIntervals.Count - 1].End + 0.001)
+                {
+                    mergedIntervals.Add((interval.Start, interval.End));
+                }
+                else
+                {
+                    var previous = mergedIntervals[mergedIntervals.Count - 1];
+                    mergedIntervals[mergedIntervals.Count - 1] =
+                        (previous.Start, Math.Max(previous.End, interval.End));
+                }
+            }
+
+            foreach (var interval in mergedIntervals)
+            {
+                XYZ a = group.Key.Horizontal
+                    ? new XYZ(ToInternal(interval.Start + spec.OffsetXMm),
+                        ToInternal(group.Key.Coordinate + spec.OffsetYMm), z)
+                    : new XYZ(ToInternal(group.Key.Coordinate + spec.OffsetXMm),
+                        ToInternal(interval.Start + spec.OffsetYMm), z);
+                XYZ b = group.Key.Horizontal
+                    ? new XYZ(ToInternal(interval.End + spec.OffsetXMm),
+                        ToInternal(group.Key.Coordinate + spec.OffsetYMm), z)
+                    : new XYZ(ToInternal(group.Key.Coordinate + spec.OffsetXMm),
+                        ToInternal(interval.End + spec.OffsetYMm), z);
+                result.Add(new Segment(a, b));
+            }
+        }
+        return result;
     }
 
     private static void AddInterior(double x1, double y1, double x2, double y2, FloorPlanSpec spec, Action<double, double, double, double> add)
