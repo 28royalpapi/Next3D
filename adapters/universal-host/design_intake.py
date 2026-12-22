@@ -17,6 +17,7 @@ from staircase_design import generate_staircase_options
 ALLOWED_BRIEF_FIELDS = {
     "schema_version", "building_type", "building_form", "storeys", "space_program_mode",
     "residential_unit_count", "residential_unit_mix", "residential_unit_arrangement",
+    "room_area_mode", "room_area_targets_m2",
     "commercial_office_count", "commercial_office_size_mode",
     "commercial_office_sizes_m2", "additional_spaces",
     "scale_mode", "plot_dimensions_mm", "site_dimensions_mm", "plot_area_m2", "plot_aspect_ratio", "plot_area_shape_approved", "plot_dimensions_status",
@@ -966,6 +967,17 @@ def _residential_layout_questions(brief: Mapping[str, Any]) -> dict[str, str] | 
                     "for example [Master Bedroom 1] or [Master Bedroom 1, Bedroom 2]. I need to know which "
                     "bedroom owns each private bathroom."
                 )}
+    mix = brief.get("residential_unit_mix", [])
+    if isinstance(mix, list) and any(
+        str(item.get("dining_preference", "")).casefold() not in {"separate", "integrated", "none"}
+        for item in mix if isinstance(item, Mapping)
+    ):
+        return {"field": "residential_unit_mix",
+                "question": (
+                    "For each apartment type, choose the dining arrangement: a separate dining room; "
+                    "dining integrated into the sitting/living room; or no dining space. "
+                    "Use separate, integrated or none. A dining room is not compulsory."
+                )}
     if int(brief.get("residential_unit_count", 1) or 1) > 1 and not _unit_arrangement_valid(brief):
         return {"field": "residential_unit_arrangement",
                 "question": (
@@ -1057,6 +1069,35 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
         if building_type in {"industrial", "other"} and not _custom_room_program_valid(brief):
             return {"field": "room_program",
                     "question": "List the principal spaces, production or work areas, support rooms and the quantity of each."}
+
+    if _missing(brief.get("room_area_mode")):
+        return {"field": "room_area_mode",
+                "question": (
+                    "For room sizes, should I propose sensible starting areas in square metres for every space, "
+                    "or will you give me the exact m² targets for the living room, kitchen, bedrooms, bathrooms "
+                    "and other rooms? Answer default or custom. Default areas are conceptual proposals, not "
+                    "statutory minimums; you can resize any room later."
+                )}
+    room_area_mode = str(brief.get("room_area_mode", "")).casefold()
+    if room_area_mode not in {"default", "custom"}:
+        return {"field": "room_area_mode",
+                "question": "Choose default (NextAI proposes room areas in m²) or custom (you specify each room's target m²)."}
+    if room_area_mode == "custom":
+        area_schedule = expected_room_schedule({**brief, "room_area_mode": "custom"})
+        area_targets = brief.get("room_area_targets_m2", {})
+        missing_target_names = [
+            str(item.get("name", item.get("id", "unnamed space")))
+            for item in area_schedule
+            if item.get("target_area_m2") is None
+        ]
+        if missing_target_names:
+            names = ", ".join(missing_target_names[:12])
+            suffix = " and other spaces" if len(missing_target_names) > 12 else ""
+            return {"field": "room_area_targets_m2",
+                    "question": (
+                        "Give a target area in m² for each of these rooms, using the exact room name or stable ID: "
+                        + names + suffix + ". You may also put target_area_m2 directly in a custom room record."
+                    )}
 
     if _missing(brief.get("scale_mode")):
         return {"field": "scale_mode",
@@ -1675,6 +1716,99 @@ def validate_architectural_plan_against_brief(
                    for _, item in actual_openings_by_id.values()):
                 return {"valid": False, "reason": "Proposed multi-storey openings must be clearly marked as proposed for user review."}
     return {"valid": True, "reason": ""}
+_DEFAULT_ROOM_AREAS_M2 = {
+    "master_bedroom": 20.0,
+    "bedroom": 14.0,
+    "living": 26.0,
+    "living_dining": 32.0,
+    "kitchen": 14.0,
+    "dining": 14.0,
+    "ensuite": 5.0,
+    "bathroom": 5.0,
+    "guest_wc": 2.5,
+    "foyer": 6.0,
+    "office": 12.0,
+    "study": 12.0,
+    "pantry": 4.0,
+    "laundry": 5.0,
+    "store": 4.0,
+    "corridor": 5.0,
+}
+
+
+def _default_room_area_m2(space: Mapping[str, Any]) -> float:
+    """Provisional concept area only; these values are not code minima."""
+    kind = str(space.get("space_type", "")).casefold()
+    name = str(space.get("name", "")).casefold()
+    if kind in _DEFAULT_ROOM_AREAS_M2:
+        return _DEFAULT_ROOM_AREAS_M2[kind]
+    if "en-suite" in name or "ensuite" in name:
+        return _DEFAULT_ROOM_AREAS_M2["ensuite"]
+    if "master bedroom" in name:
+        return _DEFAULT_ROOM_AREAS_M2["master_bedroom"]
+    if "bedroom" in name:
+        return _DEFAULT_ROOM_AREAS_M2["bedroom"]
+    if "sitting / dining" in name or "living / dining" in name:
+        return _DEFAULT_ROOM_AREAS_M2["living_dining"]
+    if "sitting" in name or "living" in name or "lounge" in name:
+        return _DEFAULT_ROOM_AREAS_M2["living"]
+    if "dining" in name:
+        return _DEFAULT_ROOM_AREAS_M2["dining"]
+    if "kitchen" in name:
+        return _DEFAULT_ROOM_AREAS_M2["kitchen"]
+    if "bathroom" in name or "bath" in name:
+        return _DEFAULT_ROOM_AREAS_M2["bathroom"]
+    if "guest wc" in name or name.endswith(" wc") or name == "wc":
+        return _DEFAULT_ROOM_AREAS_M2["guest_wc"]
+    if "foyer" in name or "entrance" in name:
+        return _DEFAULT_ROOM_AREAS_M2["foyer"]
+    if "office" in name:
+        return _DEFAULT_ROOM_AREAS_M2["office"]
+    if "study" in name:
+        return _DEFAULT_ROOM_AREAS_M2["study"]
+    if "pantry" in name:
+        return _DEFAULT_ROOM_AREAS_M2["pantry"]
+    if "laundry" in name:
+        return _DEFAULT_ROOM_AREAS_M2["laundry"]
+    if "store" in name:
+        return _DEFAULT_ROOM_AREAS_M2["store"]
+    if "corridor" in name or "hallway" in name:
+        return _DEFAULT_ROOM_AREAS_M2["corridor"]
+    return 10.0
+
+
+def _apply_room_area_mode(
+    schedule: list[dict[str, Any]],
+    brief: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    mode = str(brief.get("room_area_mode", "")).casefold()
+    if mode not in {"default", "custom"}:
+        return schedule
+    targets = brief.get("room_area_targets_m2", {})
+    result: list[dict[str, Any]] = []
+    for original in schedule:
+        item = dict(original)
+        target = item.get("target_area_m2")
+        if target is None and mode == "custom" and isinstance(targets, Mapping):
+            for key in (str(item.get("id", "")), str(item.get("name", ""))):
+                if key and key in targets:
+                    target = targets[key]
+                    break
+        if target is None and mode == "default":
+            target = _default_room_area_m2(item)
+            item["area_basis"] = "proposed_conceptual_default_not_code_minimum"
+            item["dimension_status"] = "proposed_default"
+        if target is not None:
+            try:
+                numeric = float(target)
+            except (TypeError, ValueError):
+                numeric = 0.0
+            if math.isfinite(numeric) and numeric > 0:
+                item["target_area_m2"] = numeric
+        result.append(item)
+    return result
+
+
 def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Expand guided counts or preserve a custom named-space schedule."""
     schedule: list[dict[str, Any]] = []
@@ -1689,7 +1823,7 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
                 name = str(item).strip()
                 if name:
                     schedule.append({"id": f"custom-space-{index + 1}", "name": name, "space_type": "room"})
-        return schedule
+        return _apply_room_area_mode(schedule, brief)
     unit_number = 0
     mix = brief.get("residential_unit_mix", [])
     if isinstance(mix, list):
@@ -1745,12 +1879,26 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
                 for index in range(int(item.get("separate_toilets", 0))):
                     schedule.append({"id": f"unit-{unit_number}-wc-{index+1}",
                                      "name": f"{label} — Guest WC {index+1}", "unit": unit_number})
+                dining_preference = str(item.get("dining_preference", "none")).casefold()
                 for index in range(int(item.get("living_areas", 1))):
-                    schedule.append({"id": f"unit-{unit_number}-living-{index+1}",
-                                     "name": f"{label} — Sitting Room {index+1}", "unit": unit_number})
+                    integrated_dining = dining_preference == "integrated" and index == 0
+                    schedule.append({
+                        "id": f"unit-{unit_number}-living-{index+1}",
+                        "name": f"{label} — Sitting / Dining Room" if integrated_dining else f"{label} — Sitting Room {index+1}",
+                        "space_type": "living_dining" if integrated_dining else "living",
+                        "included_uses": ["living", "dining"] if integrated_dining else ["living"],
+                        "unit": unit_number,
+                    })
+                if dining_preference == "separate":
+                    schedule.append({
+                        "id": f"unit-{unit_number}-dining",
+                        "name": f"{label} — Dining Room",
+                        "space_type": "dining",
+                        "unit": unit_number,
+                    })
                 for index in range(int(item.get("kitchens", 1))):
                     schedule.append({"id": f"unit-{unit_number}-kitchen-{index+1}",
-                                     "name": f"{label} — Kitchen {index+1}", "unit": unit_number})
+                                     "name": f"{label} — Kitchen {index+1}", "space_type": "kitchen", "unit": unit_number})
 
     office_count = brief.get("commercial_office_count", 0)
     if isinstance(office_count, int):
@@ -1768,7 +1916,7 @@ def expected_room_schedule(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
             if clean:
                 schedule.append({"id": f"additional-{index+1}", "name": clean})
 
-    return schedule
+    return _apply_room_area_mode(schedule, brief)
 
 
 def _area_m2_from_mm(width_mm: float, depth_mm: float) -> float:

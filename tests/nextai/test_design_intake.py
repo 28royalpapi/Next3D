@@ -87,7 +87,9 @@ class ArchitecturalInterviewTests(unittest.TestCase):
                 "ensuite_bedrooms": ["Master Bedroom 1"],
                 "living_areas": 1,
                 "kitchens": 1,
+                "dining_preference": "none",
             }],
+            "room_area_mode": "default",
             "scale_mode": "scaled",
             "plot_dimensions_mm": {"width_mm": 18000, "depth_mm": 30000},
             "site_dimensions_mm": {"width_mm": 12000, "depth_mm": 20000},
@@ -101,6 +103,100 @@ class ArchitecturalInterviewTests(unittest.TestCase):
         self.assertEqual(question["field"], "residential_unit_arrangement")
         self.assertIn("facing the access road/front", question["question"])
         self.assertIn("rear", question["question"])
+
+    def test_guided_apartment_intake_asks_about_dining_preference(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "detached house",
+            "storeys": 1,
+            "space_program_mode": "guided",
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "bathrooms": 1, "separate_toilets": 0,
+                "master_bedrooms": 1, "ensuite_bathrooms": 0,
+                "ensuite_bedrooms": [], "living_areas": 1, "kitchens": 1,
+            }],
+        }
+        question = next_required_question(brief)
+        self.assertEqual(question["field"], "residential_unit_mix")
+        self.assertIn("separate dining room", question["question"].casefold())
+        self.assertIn("integrated", question["question"].casefold())
+        self.assertIn("no dining", question["question"].casefold())
+
+    def test_dining_preference_adds_integrated_or_separate_space_without_forcing_dining(self):
+        base_mix = {
+            "quantity": 1, "bedrooms": 2, "bathrooms": 1, "separate_toilets": 0,
+            "master_bedrooms": 1, "ensuite_bathrooms": 0, "ensuite_bedrooms": [],
+            "living_areas": 1, "kitchens": 1,
+        }
+        def schedule(preference):
+            return expected_room_schedule({
+                "space_program_mode": "guided", "room_area_mode": "default",
+                "residential_unit_count": 1,
+                "residential_unit_mix": [{**base_mix, "dining_preference": preference}],
+            })
+        separate = schedule("separate")
+        integrated = schedule("integrated")
+        none = schedule("none")
+        self.assertEqual(sum(item.get("space_type") == "dining" for item in separate), 1)
+        combined = next(item for item in integrated if item.get("space_type") == "living_dining")
+        self.assertEqual(combined["included_uses"], ["living", "dining"])
+        self.assertFalse(any(item.get("space_type") == "dining" for item in integrated))
+        self.assertFalse(any("Dining" in item["name"] for item in none))
+
+    def test_interview_asks_default_or_custom_room_area_targets(self):
+        brief = {
+            "building_type": "residential",
+            "building_form": "detached house",
+            "storeys": 1,
+            "space_program_mode": "guided",
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "bathrooms": 1, "separate_toilets": 0,
+                "master_bedrooms": 1, "ensuite_bathrooms": 0,
+                "ensuite_bedrooms": [], "living_areas": 1, "kitchens": 1,
+                "dining_preference": "none",
+            }],
+        }
+        question = next_required_question(brief)
+        self.assertEqual(question["field"], "room_area_mode")
+        self.assertIn("default", question["question"].casefold())
+        self.assertIn("custom", question["question"].casefold())
+
+    def test_default_room_areas_are_proposals_and_are_added_to_schedule(self):
+        schedule = expected_room_schedule({
+            "space_program_mode": "guided",
+            "room_area_mode": "default",
+            "residential_unit_count": 1,
+            "residential_unit_mix": [{
+                "quantity": 1, "bedrooms": 2, "bathrooms": 1, "separate_toilets": 0,
+                "master_bedrooms": 1, "ensuite_bathrooms": 0,
+                "ensuite_bedrooms": [], "living_areas": 1, "kitchens": 1,
+                "dining_preference": "none",
+            }],
+        })
+        master = next(item for item in schedule if "Master Bedroom" in item["name"])
+        bedroom = next(item for item in schedule if item["name"].endswith("Bedroom 2"))
+        living = next(item for item in schedule if "Sitting Room" in item["name"])
+        kitchen = next(item for item in schedule if "Kitchen" in item["name"])
+        self.assertEqual(master["target_area_m2"], 20.0)
+        self.assertEqual(bedroom["target_area_m2"], 14.0)
+        self.assertEqual(living["target_area_m2"], 26.0)
+        self.assertEqual(kitchen["target_area_m2"], 14.0)
+        self.assertEqual(living["area_basis"], "proposed_conceptual_default_not_code_minimum")
+        self.assertEqual(living["dimension_status"], "proposed_default")
+
+    def test_custom_room_area_targets_are_applied_by_room_name_or_id(self):
+        schedule = expected_room_schedule({
+            "space_program_mode": "custom",
+            "room_area_mode": "custom",
+            "room_program": [
+                {"id": "living", "name": "Living Room"},
+                {"id": "kitchen", "name": "Kitchen"},
+            ],
+            "room_area_targets_m2": {"living": 32, "Kitchen": 18},
+        })
+        self.assertEqual([item["target_area_m2"] for item in schedule], [32.0, 18.0])
 
     def test_named_ensuite_is_attached_to_the_selected_bedroom(self):
         brief = {
