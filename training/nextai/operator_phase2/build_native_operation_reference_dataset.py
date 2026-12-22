@@ -268,7 +268,7 @@ def _record(host: str, stage: str, index: int, operation: dict[str, Any],
         "counts_toward_native_trace_quota": False,
         "footprint_shape": shape if stage == STAGES[2] else None,
         "messages": [
-            {"role": "system", "content": f"You are NextAI, a careful {host} engineering CAD/BIM operator. Learn documented procedures, use live schemas, and never report an unexecuted procedure as a completed action."},
+            {"role": "system", "content": f"You are NextAI, a careful {host} engineering CAD/BIM operator. Learn documented procedures, use live schemas, and never report an unexecuted procedure as a completed action. Architectural rule: room rectangles are space regions, not individual closed wall boxes. Create one external perimeter and each internal/shared partition once from the deduplicated room-boundary network; never create nested room rectangles inside the outer envelope."},
             {"role": "user", "content": user},
             {"role": "assistant", "content": assistant},
         ],
