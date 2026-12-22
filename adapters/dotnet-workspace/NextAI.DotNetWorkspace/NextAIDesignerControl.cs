@@ -2974,7 +2974,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 throw new InvalidOperationException($"Room '{name}' falls outside the proposed building envelope.");
 
             double calculatedAreaM2 = w * d / 1_000_000.0;
-            if (room.TryGetProperty("target_area_m2", out JsonElement targetAreaNode))
+            if (room.TryGetProperty("target_area_m2", out JsonElement targetAreaNode) && targetAreaNode.ValueKind != JsonValueKind.Null)
             {
                 if (!targetAreaNode.TryGetDouble(out double targetAreaM2) ||
                     !IsFiniteNumber(targetAreaM2) || targetAreaM2 <= 0)
@@ -2986,7 +2986,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         $"{targetAreaM2:0.00} m² (allowed deviation ±{allowedAreaDeviation:0.00} m²). " +
                         "The plan was rejected; NextAI must revise the layout or ask you to reallocate area.");
             }
-            if (room.TryGetProperty("min_area_m2", out JsonElement minimumAreaNode))
+            if (room.TryGetProperty("min_area_m2", out JsonElement minimumAreaNode) && minimumAreaNode.ValueKind != JsonValueKind.Null)
             {
                 if (!minimumAreaNode.TryGetDouble(out double minimumAreaM2) ||
                     !IsFiniteNumber(minimumAreaM2) || minimumAreaM2 <= 0 ||
@@ -2994,7 +2994,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     throw new InvalidOperationException(
                         $"Room '{name}' is below or has an invalid minimum area requirement.");
             }
-            if (room.TryGetProperty("max_area_m2", out JsonElement maximumAreaNode))
+            if (room.TryGetProperty("max_area_m2", out JsonElement maximumAreaNode) && maximumAreaNode.ValueKind != JsonValueKind.Null)
             {
                 if (!maximumAreaNode.TryGetDouble(out double maximumAreaM2) ||
                     !IsFiniteNumber(maximumAreaM2) || maximumAreaM2 <= 0 ||
