@@ -45,11 +45,14 @@ class IrregularFootprintContractTests(unittest.TestCase):
         ])
         metrics = plan_metrics(plan)
         self.assertAlmostEqual(metrics["envelope_area_m2"], 76.0, places=3)
-        self.assertEqual(metrics["wall_segment_count"], 9)
         validated = validate_floor_plan(plan)
+        walls = wall_segments(validated)
+        self.assertEqual(metrics["wall_segment_count"], len(walls))
         self.assertEqual(len(validated["envelope"]["boundary_polygon_mm"]), 6)
-        exterior = [wall for wall in wall_segments(validated) if wall["kind"] == "exterior"]
+        exterior = [wall for wall in walls if wall["kind"] == "exterior"]
+        partitions = [wall for wall in walls if wall["kind"] == "partition"]
         self.assertEqual(len(exterior), 6)
+        self.assertEqual(len(partitions), 5)
 
     def test_room_in_l_shaped_footprint_cutout_is_rejected(self):
         polygon = [
