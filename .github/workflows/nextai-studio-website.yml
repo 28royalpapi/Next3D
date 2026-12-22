@@ -1,0 +1,34 @@
+name: NextAI Engineering Studio website
+
+on:
+  push:
+    branches:
+      - nextai-studio-standalone
+    paths:
+      - "web/nextai-engineering-studio/**"
+      - ".github/workflows/nextai-studio-website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web/nextai-engineering-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/nextai-engineering-studio/package.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build the standalone website
+        run: npm run build
+      - name: Run website tests
+        run: npm test
