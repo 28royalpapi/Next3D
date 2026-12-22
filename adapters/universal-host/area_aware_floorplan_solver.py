@@ -40,6 +40,10 @@ class FloorplanSolveError(ValueError):
     """Raised when a floorplan request is structurally invalid."""
 
 
+class FloorplanGeometryFitError(FloorplanSolveError):
+    """Raised when a valid room/reserve target cannot fit the stated footprint."""
+
+
 @dataclass(frozen=True)
 class Rect:
     x_mm: float
@@ -107,7 +111,7 @@ def _make_dimensions(area_m2: float, aspect: float, max_width: float, max_depth:
         and w + EPSILON_MM >= minimum_width and d + EPSILON_MM >= minimum_depth
     ]
     if not feasible:
-        raise FloorplanSolveError(
+        raise FloorplanGeometryFitError(
             f"Area {area_m2:g} m² with preferred aspect {aspect:g} cannot satisfy the "
             f"floorplate/minimum dimensions ({minimum_width:g} x {minimum_depth:g} mm)."
         )
@@ -305,7 +309,19 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         raise FloorplanSolveError("floor_plate with width_mm and depth_mm is required.")
     width = _number(plate.get("width_mm"), "floor_plate.width_mm", minimum=1.0)
     depth = _number(plate.get("depth_mm"), "floor_plate.depth_mm", minimum=1.0)
-    items, budget = _prepare_items(spec, width, depth)
+    try:
+        items, budget = _prepare_items(spec, width, depth)
+    except FloorplanGeometryFitError as exc:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "status": "GEOMETRIC_PACKING_FAILED",
+            "floor_plate": {"width_mm": width, "depth_mm": depth},
+            "area_budget": None,
+            "placements": [],
+            "automatic_room_resizing": False,
+            "requires_user_approval_for_reallocation": True,
+            "reason": str(exc),
+        }
     if budget["remaining_area_m2"] < -0.001:
         return {
             "schema_version": SCHEMA_VERSION,
