@@ -1,6 +1,6 @@
 {
-  "id": "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
-  "title": "NextAI Phase 2 — T4 GPU Preflight",
+  "id": "habeeblateef/nextai-op10k-t4-preflight-20261222",
+  "title": "NextAI 10k — T4 GPU Preflight",
   "code_file": "nextai_phase2_gpu_preflight.ipynb",
   "language": "python",
   "kernel_type": "notebook",
