@@ -58,6 +58,7 @@ on:
       - "training/nextai/OPERATOR_PHASE2_HANDOFF.md"
       - ".github/workflows/nextai-operator-phase2-preflight.yml"
       - ".github/workflows/nextai-operator-phase2-materialize.yml"
+      - ".github/workflows/nextai-operator-phase2-kaggle-submit.yml"
       - ".github/workflows/nextai-clean-duplicate-materializers.yml"
   workflow_dispatch:
 
