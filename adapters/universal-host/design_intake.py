@@ -25,7 +25,7 @@ ALLOWED_BRIEF_FIELDS = {
     "level_vertical_dimensions", "level_floor_plates",
     "preferred_layout", "room_program", "floor_layout_mode", "grid_definition", "grid_room_allocations", "upper_floor_envelope_mm", "upper_floor_voids", "floor_to_ceiling_openings", "upper_floor_floor_plate_mm", "upper_floor_voids_confirmed", "floor_to_ceiling_openings_confirmed",
     "door_count", "window_count", "level_opening_counts", "opening_placement_mode", "opening_schedule",
-    "building_floor_plate",
+    "building_floor_plate", "area_reallocation_proposals",
     "level_room_programs", "level_grid_layouts",
 }
 
@@ -1788,6 +1788,36 @@ def _floor_area_budget(
     if not all(math.isfinite(value) and value > 0 for value in (width, depth)):
         return None
     gross = _area_m2_from_mm(width, depth)
+
+    # These are measured/reserved areas supplied by the designer, not guessed
+    # percentages. Keeping them separate prevents the model from treating gross
+    # floorplate residual as usable room area.
+    raw_reserves = plate.get("area_reserves_m2", {})
+    if not isinstance(raw_reserves, Mapping):
+        return {
+            "level_id": level_id,
+            "status": "area_reserve_information_invalid",
+            "gross_floor_plate_area_m2": round(gross, 3),
+            "note": "area_reserves_m2 must be a named map of non-negative areas.",
+            "automatic_room_expansion": False,
+        }
+    reserves: dict[str, float] = {}
+    for name, raw_area in raw_reserves.items():
+        try:
+            area = float(raw_area)
+        except (TypeError, ValueError):
+            area = -1.0
+        if not str(name).strip() or not math.isfinite(area) or area < 0:
+            return {
+                "level_id": level_id,
+                "status": "area_reserve_information_invalid",
+                "gross_floor_plate_area_m2": round(gross, 3),
+                "note": f"Invalid reserved area for {name!r}; use a non-negative measured m² value.",
+                "automatic_room_expansion": False,
+            }
+        reserves[str(name)] = area
+    reserved_total = sum(reserves.values())
+    allocable = gross - reserved_total
     target_values: list[float] = []
     for item in program:
         if not isinstance(item, Mapping):
@@ -1828,9 +1858,13 @@ def _floor_area_budget(
         "room_targets" if target_total is not None else "gross_floor_plate_only"
     )
     used = allocated_area if allocated_area is not None else target_total
-    remaining = None if used is None else gross - used
+    remaining = None if used is None else allocable - used
     tolerance = max(0.5, gross * 0.005)
-    if remaining is None:
+    if reserved_total > gross + tolerance:
+        suggestions = []
+        status = "area_reserves_exceed_floorplate"
+        remaining = allocable - (used or 0.0)
+    elif remaining is None:
         suggestions: list[str] = []
         status = "room_areas_needed"
     elif remaining < -tolerance:
@@ -1853,6 +1887,9 @@ def _floor_area_budget(
         "level_id": level_id,
         "basis": basis,
         "gross_floor_plate_area_m2": round(gross, 3),
+        "area_reserves_m2": {name: round(value, 3) for name, value in reserves.items()},
+        "reserved_area_total_m2": round(reserved_total, 3),
+        "allocable_floor_area_m2": round(allocable, 3),
         "target_room_area_m2": None if target_total is None else round(target_total, 3),
         "allocated_room_box_area_m2": None if allocated_area is None else round(allocated_area, 3),
         "remaining_area_m2": None if remaining is None else round(remaining, 3),
@@ -1860,9 +1897,49 @@ def _floor_area_budget(
         "suggestions": suggestions,
         "automatic_room_expansion": False,
         "note": (
-            "Remaining area is a geometric/programme balance, not certified net usable area. "
-            "Wall thickness, structure, circulation, shafts and services must be represented before the floor is treated as fully allocated."
+            "Remaining area is the measured allocable area after only the named area_reserves_m2 have been deducted. "
+            "It is not certified net usable area or code compliance. Add measured wall, structure, circulation, stair, shaft and service allowances; do not invent them."
         ),
+    }
+
+
+def evaluate_room_area_reallocation(
+    budget: Mapping[str, Any],
+    room_area_adjustments_m2: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Calculate whether user-proposed room area changes fit the remaining storey budget.
+
+    Positive values consume remaining area; negative values release it. No room is
+    resized automatically. A returned proposal is a calculation for user approval.
+    """
+    if not isinstance(budget, Mapping) or not isinstance(room_area_adjustments_m2, Mapping) or not room_area_adjustments_m2:
+        raise ValueError("A valid floor-area budget and at least one named room adjustment are required.")
+    remaining = budget.get("remaining_area_m2")
+    if isinstance(remaining, bool) or not isinstance(remaining, (int, float)) or not math.isfinite(float(remaining)):
+        raise ValueError("The floor-area balance is unavailable; confirm all room target areas first.")
+    changes: dict[str, float] = {}
+    for room_id, raw_change in room_area_adjustments_m2.items():
+        try:
+            change = float(raw_change)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Area adjustment for {room_id!r} must be numeric m².") from exc
+        if not str(room_id).strip() or not math.isfinite(change):
+            raise ValueError(f"Area adjustment for {room_id!r} must have a name and finite m² value.")
+        changes[str(room_id)] = change
+    total_change = sum(changes.values())
+    residual = float(remaining) - total_change
+    tolerance = 0.001
+    within = residual >= -tolerance
+    return {
+        "level_id": budget.get("level_id"),
+        "status": "within_area_budget" if within else "exceeds_available_area",
+        "starting_remaining_area_m2": round(float(remaining), 3),
+        "room_area_adjustments_m2": {key: round(value, 3) for key, value in changes.items()},
+        "net_area_change_m2": round(total_change, 3),
+        "remaining_area_after_changes_m2": round(max(0.0, residual), 3) if within else round(residual, 3),
+        "area_deficit_m2": 0.0 if within else round(-residual, 3),
+        "automatic_room_expansion": False,
+        "requires_user_approval": True,
     }
 
 
@@ -1914,9 +1991,11 @@ def floor_area_budgets(brief: Mapping[str, Any]) -> list[dict[str, Any]]:
         normalized_plate = {
             "width_mm": plate.get("width_mm"),
             "depth_mm": plate.get("depth_mm"),
+            "area_reserves_m2": plate.get("area_reserves_m2", brief.get("area_reserves_m2", {})),
         }
     else:
-        normalized_plate = plate
+        normalized_plate = dict(plate)
+        normalized_plate.setdefault("area_reserves_m2", brief.get("area_reserves_m2", {}))
     program = brief.get("room_program", [])
     if str(brief.get("space_program_mode", "")).casefold() != "custom":
         program = expected_room_schedule(brief)
@@ -1948,6 +2027,23 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
             staircase_options = generate_staircase_options(
                 floor_height, clear_width_mm=stair_width
             )
+    budgets = floor_area_budgets(brief)
+    proposals = brief.get("area_reallocation_proposals", [])
+    reallocation_checks = []
+    if isinstance(proposals, list):
+        for proposal in proposals:
+            if not isinstance(proposal, Mapping):
+                continue
+            level_id = str(proposal.get("level_id", "ground"))
+            budget = next((item for item in budgets if str(item.get("level_id")) == level_id), None)
+            if budget is None:
+                reallocation_checks.append({"level_id": level_id, "status": "floor_area_budget_missing"})
+                continue
+            changes = proposal.get("room_area_adjustments_m2")
+            try:
+                reallocation_checks.append(evaluate_room_area_reallocation(budget, changes))
+            except ValueError as exc:
+                reallocation_checks.append({"level_id": level_id, "status": "invalid_reallocation_proposal", "error": str(exc)})
     return {
         "complete": question is None,
         "next_question": question,
@@ -1956,7 +2052,8 @@ def intake_status(brief: Mapping[str, Any]) -> dict[str, Any]:
         "expected_space_count": len(expected_room_schedule(brief)),
         "allow_proposed_dimensions": bool(brief.get("allow_proposed_dimensions", False)),
         "staircase_options": staircase_options,
-        "floor_area_budgets": floor_area_budgets(brief),
+        "floor_area_budgets": budgets,
+        "area_reallocation_checks": reallocation_checks,
     }
 
 
