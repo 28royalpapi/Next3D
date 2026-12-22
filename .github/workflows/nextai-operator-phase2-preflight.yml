@@ -28,7 +28,11 @@ on:
       - "tests/nextai/test_draftforge_mechanical_drawing_corpus.py"
       - "adapters/universal-host/design_intake.py"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs"
       - "tests/nextai/test_area_aware_floorplan_solver.py"
+      - "tests/universal-host/test_host_floorplan_source_contract.py"
+      - "tests/universal-host/test_floorplan_openings.py"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
@@ -132,6 +136,8 @@ jobs:
       - name: Validate room-area mathematics and residential design contracts
         run: |
           python -m unittest discover -s tests/nextai -p 'test_area_aware_floorplan_solver.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_host_floorplan_source_contract.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_floorplan_openings.py' -v
           python -m unittest discover -s tests/nextai -p 'test_design_intake.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_design.py' -v
           python -m unittest discover -s tests/nextai -p 'test_operator_curriculum.py' -v
