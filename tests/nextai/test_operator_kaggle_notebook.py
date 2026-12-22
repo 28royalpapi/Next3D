@@ -59,7 +59,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("MECHANICAL_DRAWING_REFERENCE_BUILD", self.all_code)
         self.assertIn("MEP_DRAWING_REFERENCE_BUILD", self.all_code)
         self.assertIn("MEP_REFERENCE_SFT_AUGMENTATION_FAILED", self.all_code)
-        self.assertIn("total_mep_records_added"] == 36", self.all_code)
+        self.assertIn('"total_mep_records_added"] == 36', self.all_code)
         self.assertIn("native_trace_training_records", self.all_code)
         self.assertIn("DEFERRED_POST_TRAINING", self.all_code)
         self.assertNotIn("NATIVE_TRACE_DATASET_REQUIRED", self.all_code)
