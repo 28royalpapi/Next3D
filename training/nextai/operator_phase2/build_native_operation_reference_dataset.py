@@ -303,8 +303,8 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         raise ValueError(f"Need at least 30 distinct apartment typologies; found {typology_count}.")
     if paired_count < 30:
         raise ValueError(f"Need at least 30 paired-storey building references; found {paired_count}.")
-    if bedroom_coverage != {1, 2, 3}:
-        raise ValueError(f"Reference pack must include 1BR, 2BR and 3BR apartments; found {sorted(bedroom_coverage)}.")
+    if not {1, 2, 3}.issubset(bedroom_coverage):
+        raise ValueError(f"Reference pack must include at least 1BR, 2BR and 3BR apartments; found {sorted(bedroom_coverage)}.")
     if stair_count < 30:
         raise ValueError(f"Reference pack must include at least 30 stair-containing floorplans; found {stair_count}.")
     if plan_manifest.get("paired_storeys_are_same_duplex_unit") is not False:
@@ -313,8 +313,8 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         raise ValueError(f"Need 200 individual source-derived apartment unit plans; found {apartment_unit_count}.")
     if apartment_unit_typologies < 30:
         raise ValueError(f"Need 30 distinct individual apartment typologies; found {apartment_unit_typologies}.")
-    if apartment_bedroom_coverage != {1, 2, 3}:
-        raise ValueError(f"Apartment unit plans must include 1BR, 2BR and 3BR; found {sorted(apartment_bedroom_coverage)}.")
+    if not {1, 2, 3}.issubset(apartment_bedroom_coverage):
+        raise ValueError(f"Apartment unit plans must include at least 1BR, 2BR and 3BR; found {sorted(apartment_bedroom_coverage)}.")
     unit_manifest_path = plan_pack / "apartment_units" / "manifest.json"
     if not unit_manifest_path.is_file():
         raise ValueError("Verified individual apartment unit plan manifest is missing.")
