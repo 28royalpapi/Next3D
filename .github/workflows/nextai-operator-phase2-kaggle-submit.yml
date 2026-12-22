@@ -1,4 +1,4 @@
-name: NextAI 8k four-host Phase 2 — gated Kaggle T4 submission
+name: NextAI 10k four-host Phase 2 — gated Kaggle T4 submission
 # Require CPU dataset admission, then a separate real T4 CUDA preflight before training.
 # Keep the preflight and materialization gates tied to this exact commit.
 # Re-run after restoring the notebook archive file-type permission mask.
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   validate-and-submit:
-    name: Verify Phase 2 materialization, then push the 8,000-step notebook
+    name: Verify Phase 2 materialization, then push the 10,000-step notebook
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
@@ -60,7 +60,7 @@ jobs:
               runs = json.load(response).get("workflow_runs", [])
           for item in runs:
               if (
-                  item.get("name") == "NextAI 8k four-host Phase 2 — gated Kaggle T4 submission"
+                  item.get("name") == "NextAI 10k four-host Phase 2 — gated Kaggle T4 submission"
                   and int(item.get("id", 0)) != current
                   and item.get("status") in {"queued", "in_progress"}
               ):
@@ -74,7 +74,7 @@ jobs:
           print("SUPERSEDED_SUBMIT_SWEEP=PASS")
           PY
 
-      - name: Validate the exact 8,000-step notebook and Kaggle metadata
+      - name: Validate the exact 10,000-step notebook and Kaggle metadata
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -85,13 +85,13 @@ jobs:
           folder = Path("training/nextai/kaggle-operator-10000")
           metadata = json.loads((folder / "kernel-metadata.json").read_text(encoding="utf-8"))
           notebook = json.loads((folder / metadata["code_file"]).read_text(encoding="utf-8"))
-          assert metadata["id"] == "habeeblateef/nextai-four-host-operator-phase2-8000"
+          assert metadata["id"] == "habeeblateef/nextai-four-host-operator-phase2-10000"
           assert metadata["is_private"] == "true"
           assert metadata["enable_gpu"] == "true"
           assert metadata["machine_shape"] == "NvidiaTeslaT4"
           expected_datasets = [
               "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
-              "habeeblateef/nextai-four-host-operator-phase2-8000-20261222",
+              "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
           ]
           assert metadata["dataset_sources"] == expected_datasets
           preflight_dir = folder / "preflight"
@@ -125,7 +125,7 @@ jobs:
           all_code = "\n".join(sources)
           required = [
               '"Qwen/Qwen3.5-0.8B"',
-              '"--max-steps", "8000"',
+              '"--max-steps", "10000"',
               '"--max-seq-length", "4096"',
               '"--batch-size", "1"',
               '"--gradient-accumulation", "8"',
@@ -139,7 +139,7 @@ jobs:
           if checked < 8:
               raise SystemExit(f"Too few Python cells compiled: {checked}")
           print("KAGGLE_NOTEBOOK_SYNTAX=PASS")
-          print("KAGGLE_PHASE2_STEPS=8000")
+          print("KAGGLE_PHASE2_STEPS=10000")
           print("KAGGLE_EFFECTIVE_BATCH_SIZE=8")
           print("KAGGLE_SEQUENCE_LENGTH=4096")
           print("KAGGLE_GPU=T4")
@@ -331,8 +331,8 @@ jobs:
           shutil.copy2(checksum, destination / checksum.name)
           shutil.copy2(manifest_path, destination / manifest_path.name)
           metadata = {
-              "title": "NextAI Four-Host Operator Phase 2 — 8,000 Steps",
-              "id": "habeeblateef/nextai-four-host-operator-phase2-8000-20261222",
+              "title": "NextAI Four-Host Operator Phase 2 — 10,000 Steps",
+              "id": "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
               "licenses": [{"name": "other"}],
           }
           (destination / "dataset-metadata.json").write_text(
@@ -344,7 +344,7 @@ jobs:
           print("PHASE2_DATASET_METADATA=PASS")
           PY
 
-          DATASET_REF="habeeblateef/nextai-four-host-operator-phase2-8000-20261222"
+          DATASET_REF="habeeblateef/nextai-four-host-operator-phase2-10000-20261222"
           CREATE_LOG="$RUNNER_TEMP/phase2-kaggle-dataset-create.log"
           set +e
           kaggle datasets create -p "$PHASE2_DATASET_ROOT" --dir-mode zip > "$CREATE_LOG" 2>&1
@@ -356,35 +356,52 @@ jobs:
           elif grep -Eiq "slug.*already in use|already exists|Dataset.*already" "$CREATE_LOG"; then
             echo "KAGGLE_PHASE2_DATASET_ALREADY_EXISTS=YES"
             kaggle datasets version -p "$PHASE2_DATASET_ROOT" \
-              -m "Verified 8,000-step four-host Phase 2 input for $GITHUB_SHA" --dir-mode zip
+              -m "Verified 10,000-step four-host Phase 2 input for $GITHUB_SHA" --dir-mode zip
           else
             cat "$CREATE_LOG"
             echo "KAGGLE_PHASE2_DATASET_CREATE_FAILED=YES"
             exit "$CREATE_RC"
           fi
 
-          # Kaggle may accept an upload before the private dataset is queryable.
-          # Poll the actual file inventory so a transient 403 does not abort the workflow.
+          # The old file-list RPC returned persistent 403 after Kaggle accepted creation.
+          # Poll the dedicated creation-status RPC; CPU preflight verifies attached files.
           DATASET_READY=false
           for attempt in $(seq 1 40); do
             set +e
-            kaggle datasets files "$DATASET_REF" --csv \
-              > "$RUNNER_TEMP/phase2-kaggle-dataset-files.txt" \
-              2> "$RUNNER_TEMP/phase2-kaggle-dataset-files.err"
-            FILES_RC=$?
+            kaggle datasets status "$DATASET_REF" --format json \
+              > "$RUNNER_TEMP/phase2-kaggle-dataset-status.json" \
+              2> "$RUNNER_TEMP/phase2-kaggle-dataset-status.err"
+            STATUS_RC=$?
             set -e
-            if [ "$FILES_RC" -eq 0 ] && grep -Fq "nextai-phase2-kaggle-input.tar.gz" "$RUNNER_TEMP/phase2-kaggle-dataset-files.txt"; then
-              DATASET_READY=true
-              echo "KAGGLE_PHASE2_DATASET_FILES_VISIBLE=PASS"
-              cat "$RUNNER_TEMP/phase2-kaggle-dataset-files.txt"
-              break
+            if [ "$STATUS_RC" -eq 0 ]; then
+              DATASET_STATUS=$(python - "$RUNNER_TEMP/phase2-kaggle-dataset-status.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              value = json.load(handle)
+          print(str(value.get("status", "")).strip().lower())
+          PY
+              )
+              echo "KAGGLE_PHASE2_DATASET_STATUS=$DATASET_STATUS"
+              case "$DATASET_STATUS" in
+                complete|completed|success|succeeded|ready)
+                  DATASET_READY=true
+                  echo "KAGGLE_PHASE2_DATASET_STATUS=PASS"
+                  break
+                  ;;
+                error|failed|cancelled|canceled)
+                  cat "$RUNNER_TEMP/phase2-kaggle-dataset-status.json"
+                  echo "KAGGLE_PHASE2_DATASET_CREATION_FAILED=YES"
+                  exit 1
+                  ;;
+              esac
+            else
+              echo "KAGGLE_PHASE2_DATASET_STATUS_RETRY=$attempt/40"
+              cat "$RUNNER_TEMP/phase2-kaggle-dataset-status.err" || true
             fi
-            echo "KAGGLE_PHASE2_DATASET_VISIBILITY_WAIT=$attempt/40"
-            cat "$RUNNER_TEMP/phase2-kaggle-dataset-files.err" || true
             sleep 30
           done
           if [ "$DATASET_READY" != "true" ]; then
-            echo "KAGGLE_PHASE2_DATASET_VISIBILITY_TIMEOUT=FAIL"
+            echo "KAGGLE_PHASE2_DATASET_STATUS_TIMEOUT=FAIL"
             exit 1
           fi
           echo "KAGGLE_PHASE2_DATASET_UPLOAD=PASS"
@@ -450,7 +467,7 @@ jobs:
           import subprocess
 
           refs = [
-              "habeeblateef/nextai-four-host-operator-phase2-8000",
+              "habeeblateef/nextai-four-host-operator-phase2-10000",
               "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
               "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
               "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
@@ -544,7 +561,7 @@ jobs:
           print(json.dumps(receipt, indent=2))
           PY
 
-      - name: Push the private 8,000-step Phase 2 notebook to Kaggle T4
+      - name: Push the private 10,000-step Phase 2 notebook to Kaggle T4
         run: |
           set -euo pipefail
           mkdir -p kaggle-phase2-submit-evidence
@@ -554,8 +571,8 @@ jobs:
             --timeout 43200 \
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-push.log
           echo "KAGGLE_KERNEL_PUSH=ACCEPTED"
-          echo "KAGGLE_KERNEL_REF=habeeblateef/nextai-four-host-operator-phase2-8000"
-          kaggle kernels status habeeblateef/nextai-four-host-operator-phase2-8000 \
+          echo "KAGGLE_KERNEL_REF=habeeblateef/nextai-four-host-operator-phase2-10000"
+          kaggle kernels status habeeblateef/nextai-four-host-operator-phase2-10000 \
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-initial-status.txt
 
       - name: Preserve Kaggle submission receipt
