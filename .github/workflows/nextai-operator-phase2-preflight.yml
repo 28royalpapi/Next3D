@@ -28,6 +28,7 @@ on:
       - "tests/nextai/test_draftforge_mechanical_drawing_corpus.py"
       - "adapters/universal-host/design_intake.py"
       - "adapters/universal-host/planscript_bridge.mjs"
+      - "adapters/universal-host/planscript_spatial_solver.mjs"
       - "tests/fixtures/planscript-room-area-targets.json"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj"
@@ -86,6 +87,22 @@ jobs:
         run: |
           set -euo pipefail
           node --check adapters/universal-host/planscript_bridge.mjs
+          node --check adapters/universal-host/planscript_spatial_solver.mjs
+          node adapters/universal-host/planscript_bridge.mjs research/floorplanning/fixtures/two-bedroom-central-stair-a.json > "$RUNNER_TEMP/two-bedroom-a.json"
+          node adapters/universal-host/planscript_bridge.mjs research/floorplanning/fixtures/two-bedroom-central-stair-b.json > "$RUNNER_TEMP/two-bedroom-b.json"
+          node - <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          for (const name of ["two-bedroom-a", "two-bedroom-b"]) {
+            const plan = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/" + name + ".json", "utf8"));
+            assert.equal(plan.approval_required, true);
+            assert.equal(plan.solver_access.status, "solver_verified");
+            assert.equal(plan.rooms.length, 8);
+            assert.ok(plan.preview_svg.includes("external-perimeter"));
+            assert.ok(plan.preview_svg.includes("shared-internal-partitions"));
+            console.log(name + ": PASS, " + plan.rooms.length + " rooms, " + plan.openings.length + " openings");
+          }
+          NODE
           node adapters/universal-host/planscript_bridge.mjs tests/fixtures/planscript-room-area-targets.json > "$PLAN_RESULT"
           node - <<'NODE'
           const assert = require("node:assert/strict");
