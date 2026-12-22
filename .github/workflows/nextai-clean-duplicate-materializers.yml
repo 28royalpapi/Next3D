@@ -91,8 +91,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
-      GH_TOKEN: \${{ github.token }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       DATASET_REF: habeeblateef/nextai-native-operator-phase2-10000-20261222
       PHASE2_SOURCE_SHA: 558451a218bfc6cbdaf0ff65826902340d2f8605
       PHASE2_MATERIALIZATION_RUN_ID: "51036843820"
