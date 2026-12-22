@@ -1,0 +1,30 @@
+name: NextAI cleanup superseded Phase 2 materializers
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-clean-duplicate-materializers.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-superseded:
+    name: Cancel obsolete materialization retries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel earlier source-build attempts only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for run_id in 50985317132 50986498611 50986545693; do
+            echo "Cancelling superseded NextAI materialization run ${run_id}"
+            gh api --silent --method POST               -H "Accept: application/vnd.github+json"               "/repos/${GH_REPOSITORY}/actions/runs/${run_id}/cancel"
+          done
+          echo "The current primary materialization run 50986605060 was not targeted."
