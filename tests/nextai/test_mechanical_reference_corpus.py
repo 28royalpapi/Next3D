@@ -164,6 +164,30 @@ class MechanicalReferenceCorpusTests(unittest.TestCase):
                 {"autocad", "revit", "freecad", "bimcraft"},
             )
 
+    def test_allows_same_split_image_reuse_but_rejects_cross_split_visual_leakage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = make_mechanical_pack(root)
+            train_records = [item for item in manifest["records"] if item["split"] == "train"]
+            first, second = train_records[0], train_records[1]
+            second["image_path"] = first["image_path"]
+            second["image_sha256"] = first["image_sha256"]
+            manifest["unique_image_hashes"] -= 1
+            manifest["duplicate_image_references"] = 1
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            validation = validate_mechanical_pack(root)
+            self.assertEqual(validation["status"], "PASS")
+            self.assertEqual(validation["unique_image_hashes"], 1888)
+            self.assertEqual(validation["duplicate_image_references"], 1)
+
+            held_out = next(item for item in manifest["records"] if item["split"] == "validation")
+            held_out["image_path"] = first["image_path"]
+            held_out["image_sha256"] = first["image_sha256"]
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "across data splits"):
+                validate_mechanical_pack(root)
+
     def test_rejects_image_hash_tampering(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

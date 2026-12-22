@@ -201,6 +201,10 @@ def build_mechanical_pack(output_dir: Path) -> dict[str, Any]:
 
     manifest["record_count"] = len(manifest["records"])
     manifest["unique_image_hashes"] = len({item["image_sha256"] for item in manifest["records"]})
+    # Some source conversations legitimately reuse the same rendered drawing
+    # within one split. Count those references, but never permit one image to
+    # cross train/validation/test where it would leak visual content.
+    manifest["duplicate_image_references"] = manifest["record_count"] - manifest["unique_image_hashes"]
     manifest["unique_assembly_families"] = len(seen_assembly_splits)
     manifest["native_operation_records_added"] = 0
     manifest["held_out_test_split_used_for_training"] = False
@@ -225,7 +229,7 @@ def validate_mechanical_pack(pack_dir: Path) -> dict[str, Any]:
     counts = {split: sum(1 for item in records if item.get("split") == split) for split in SPLITS}
     if counts != {"train": 1342, "validation": 335, "test": 212}:
         raise ValueError(f"Mechanical source split counts are not the pinned 1,889-row set: {counts}.")
-    hashes: set[str] = set()
+    image_hash_splits: dict[str, str] = {}
     ids: set[str] = set()
     assembly_splits: dict[str, str] = {}
     for item in records:
@@ -239,23 +243,40 @@ def validate_mechanical_pack(pack_dir: Path) -> dict[str, Any]:
         ids.add(record_id)
         assembly = str(item.get("base_assembly_id") or "")
         split = str(item.get("split") or "")
+        if split not in SPLITS:
+            raise ValueError(f"Mechanical record has an invalid split: {split!r}")
         if assembly in assembly_splits and assembly_splits[assembly] != split:
             raise ValueError("Mechanical assembly-family leakage across data splits.")
         assembly_splits[assembly] = split
         digest = str(item.get("image_sha256") or "")
-        if len(digest) != 64 or digest in hashes:
-            raise ValueError("Mechanical drawing image hashes are invalid or duplicated.")
-        hashes.add(digest)
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+            raise ValueError("Mechanical drawing image SHA-256 is invalid.")
+        previous_split = image_hash_splits.get(digest)
+        if previous_split is not None and previous_split != split:
+            raise ValueError(
+                "Mechanical identical drawing image appears across data splits; "
+                "visual-content leakage is not allowed."
+            )
+        image_hash_splits[digest] = split
         image_path = (pack_dir / str(item.get("image_path") or "")).resolve()
         if pack_dir.resolve() not in image_path.parents or not image_path.is_file():
             raise FileNotFoundError(f"Mechanical drawing asset missing or outside pack: {item.get('image_path')}")
         if sha256_file(image_path) != digest:
             raise ValueError(f"Mechanical image SHA-256 mismatch: {item.get('image_path')}")
+    unique_hash_count = len(image_hash_splits)
+    declared_unique_hash_count = manifest.get("unique_image_hashes")
+    if declared_unique_hash_count is not None and int(declared_unique_hash_count) != unique_hash_count:
+        raise ValueError("Mechanical manifest unique-image count does not match the validated files.")
+    duplicate_references = len(records) - unique_hash_count
+    declared_duplicates = manifest.get("duplicate_image_references")
+    if declared_duplicates is not None and int(declared_duplicates) != duplicate_references:
+        raise ValueError("Mechanical manifest duplicate-image count does not match the validated records.")
     return {
         "status": "PASS",
         "record_count": len(records),
         "split_counts": counts,
-        "unique_image_hashes": len(hashes),
+        "unique_image_hashes": unique_hash_count,
+        "duplicate_image_references": duplicate_references,
         "assembly_family_count": len(assembly_splits),
         "native_execution_evidence": False,
     }
