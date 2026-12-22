@@ -203,9 +203,29 @@ jobs:
           hits = list(root.rglob("nextai_phase2_preflight_receipt.json"))
           if len(hits) != 1:
               raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_MISSING_OR_AMBIGUOUS")
-          receipt = json.loads(hits[0].read_text(encoding="utf-8"))
-          if receipt.get("status") != "PASS":
-              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_NOT_PASS")
+          raw_receipt = hits[0].read_text(encoding="utf-8-sig")
+          # Kaggle can return the same output JSON more than once when it
+          # aggregates notebook outputs across versions. Parse the complete
+          # JSON stream and accept only identical PASS receipts.
+          decoder = json.JSONDecoder()
+          values = []
+          cursor = 0
+          while cursor < len(raw_receipt):
+              while cursor < len(raw_receipt) and raw_receipt[cursor].isspace():
+                  cursor += 1
+              if cursor >= len(raw_receipt):
+                  break
+              value, cursor = decoder.raw_decode(raw_receipt, cursor)
+              values.append(value)
+          valid = [value for value in values if isinstance(value, dict) and value.get("status") == "PASS"]
+          if not valid:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_NOT_PASS: no valid PASS JSON object")
+          receipt = valid[0]
+          if any(value != receipt for value in valid[1:]):
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_CONFLICT: concatenated receipts differ")
+          if len(values) != len(valid):
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_RECEIPT_HAS_NON_PASS_JSON_OBJECTS")
+          print("KAGGLE_CPU_PREFLIGHT_JSON_OBJECTS=" + str(len(values)))
           if receipt.get("phase2_source_commit") != os.environ["PHASE2_SOURCE_SHA"]:
               raise SystemExit("KAGGLE_CPU_PREFLIGHT_SOURCE_COMMIT_MISMATCH")
           if receipt.get("phase1_optimizer_steps") != 6000:
