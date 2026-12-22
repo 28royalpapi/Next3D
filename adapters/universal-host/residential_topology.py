@@ -228,15 +228,36 @@ def validate_residential_topology(
 
     for room in rooms:
         kind = str(room.get("space_type", "")).casefold()
-        if kind in {"ensuite", "ensuite_bathroom"} or "ensuite" in str(room["name"]).casefold():
-            adjacent_masters = [
+        is_ensuite = kind in {"ensuite", "ensuite_bathroom"} or "ensuite" in str(room["name"]).casefold()
+        if not is_ensuite:
+            continue
+
+        served_bedroom_id = room.get("ensuite_for_room_id")
+        if served_bedroom_id:
+            served_bedroom = by_id.get(str(served_bedroom_id))
+            if served_bedroom is None:
+                raise FloorPlanError(
+                    f"En-suite '{room['name']}' references unknown bedroom '{served_bedroom_id}'."
+                )
+            if str(served_bedroom.get("space_type", "")).casefold() not in BEDROOM_TYPES:
+                raise FloorPlanError(
+                    f"En-suite '{room['name']}' must reference a bedroom, not '{served_bedroom['name']}'."
+                )
+            if served_bedroom["id"] not in graph[room["id"]]:
+                raise FloorPlanError(
+                    f"En-suite '{room['name']}' must connect directly to its designated bedroom "
+                    f"'{served_bedroom['name']}'."
+                )
+        else:
+            adjacent_bedrooms = [
                 other for other in rooms
-                if str(other.get("space_type", "")).casefold() == "master_bedroom"
+                if str(other.get("space_type", "")).casefold() in BEDROOM_TYPES
                 and other["id"] in graph[room["id"]]
             ]
-            if not adjacent_masters:
+            if len(adjacent_bedrooms) != 1:
                 raise FloorPlanError(
-                    f"En-suite '{room['name']}' must connect directly to its own master bedroom."
+                    f"En-suite '{room['name']}' must connect directly to exactly one bedroom; "
+                    "set ensuite_for_room_id when a floor contains multiple suites."
                 )
 
     plate = clean.get("floor_plate") or {
