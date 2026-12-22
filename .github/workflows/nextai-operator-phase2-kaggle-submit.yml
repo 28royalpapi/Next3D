@@ -417,7 +417,7 @@ jobs:
           PREFLIGHT_REF=$(python - "$PREFLIGHT_PUSH_LOG" "$PREFLIGHT_REF" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
           print("/".join(matches[-1]) if matches else sys.argv[2])
           PY
           )
@@ -518,7 +518,7 @@ jobs:
           GPU_PREFLIGHT_REF=$(python - "$GPU_PREFLIGHT_PUSH_LOG" "$GPU_PREFLIGHT_REF" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
           print("/".join(matches[-1]) if matches else sys.argv[2])
           PY
           )
@@ -587,7 +587,7 @@ jobs:
           TRAINING_KERNEL_REF=$(python - "$TRAINING_PUSH_LOG" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
           if not matches:
               raise SystemExit("KAGGLE_TRAINING_PUSH_URL_NOT_FOUND")
           print("/".join(matches[-1]))
