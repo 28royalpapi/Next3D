@@ -170,9 +170,29 @@ jobs:
           metadata["title"] = "NextAI Phase 2 Dataset and Checkpoint Preflight"
           metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
           PY
-          kaggle kernels push \
-            -p training/nextai/kaggle-operator-10000/preflight \
-            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-push.log
+          python - <<'PY'
+          import subprocess
+          ref = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
+          known = ("COMPLETE", "SUCCEEDED", "SUCCESS", "RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE")
+          missing = ("NOT FOUND", "404", "DOES NOT EXIST")
+          probe = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+          output = ((probe.stdout or "") + "\\n" + (probe.stderr or "")).strip()
+          upper = output.upper()
+          if any(marker in upper for marker in known):
+              print("KAGGLE_CPU_EXISTING_KERNEL_REUSED=" + output, flush=True)
+          elif any(marker in upper for marker in missing):
+              pushed = subprocess.run(
+                  ["kaggle", "kernels", "push", "-p", "training/nextai/kaggle-operator-10000/preflight"],
+                  text=True, capture_output=True,
+              )
+              print("KAGGLE_CPU_KERNEL_PUSH_EXIT=" + str(pushed.returncode), flush=True)
+              print(pushed.stdout or "", flush=True)
+              print(pushed.stderr or "", flush=True)
+              # A CLI response parse error can occur after Kaggle has saved
+              # the version. The next status poll is the authoritative check.
+          else:
+              raise SystemExit("KAGGLE_CPU_EXISTING_KERNEL_STATUS_UNVERIFIABLE: " + output)
+          PY
           python - <<'PY'
           import subprocess, time
           ref = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
@@ -289,11 +309,32 @@ jobs:
           metadata["title"] = "NextAI Phase 2 T4 GPU Preflight"
           metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
           PY
-          kaggle kernels push \
-            -p training/nextai/kaggle-operator-10000/gpu-preflight \
-            --accelerator NvidiaTeslaT4 \
-            --timeout 1800 \
-            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-gpu-preflight-push.log
+          python - <<'PY'
+          import subprocess
+          ref = "habeeblateef/nextai-phase-2-t4-gpu-preflight"
+          known = ("COMPLETE", "SUCCEEDED", "SUCCESS", "RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE")
+          missing = ("NOT FOUND", "404", "DOES NOT EXIST")
+          probe = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+          output = ((probe.stdout or "") + "\\n" + (probe.stderr or "")).strip()
+          upper = output.upper()
+          if any(marker in upper for marker in known):
+              print("KAGGLE_T4_EXISTING_PREFLIGHT_REUSED=" + output, flush=True)
+          elif any(marker in upper for marker in missing):
+              pushed = subprocess.run(
+                  [
+                      "kaggle", "kernels", "push",
+                      "-p", "training/nextai/kaggle-operator-10000/gpu-preflight",
+                      "--accelerator", "NvidiaTeslaT4",
+                      "--timeout", "1800",
+                  ],
+                  text=True, capture_output=True,
+              )
+              print("KAGGLE_T4_PREFLIGHT_PUSH_EXIT=" + str(pushed.returncode), flush=True)
+              print(pushed.stdout or "", flush=True)
+              print(pushed.stderr or "", flush=True)
+          else:
+              raise SystemExit("KAGGLE_T4_EXISTING_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+          PY
           python - <<'PY'
           import subprocess, time
           ref = "habeeblateef/nextai-phase-2-t4-gpu-preflight"
@@ -355,15 +396,28 @@ jobs:
           metadata["title"] = "NextAI Native Engineering Operator 10000"
           metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
           PY
-          kaggle kernels push \
-            -p training/nextai/kaggle-operator-10000 \
-            --accelerator NvidiaTeslaT4 \
-            --timeout 43200 \
-            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-training-push.log
-          echo "KAGGLE_TRAINING_KERNEL_PUSH=ACCEPTED"
-          echo "KAGGLE_TRAINING_KERNEL_REF=habeeblateef/nextai-native-engineering-operator-10000"
-          kaggle kernels status habeeblateef/nextai-native-engineering-operator-10000 \
-            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-training-initial-status.txt
+          python - <<'PY'
+          import subprocess
+          ref = "habeeblateef/nextai-native-engineering-operator-10000"
+          pushed = subprocess.run(
+              [
+                  "kaggle", "kernels", "push",
+                  "-p", "training/nextai/kaggle-operator-10000",
+                  "--accelerator", "NvidiaTeslaT4",
+                  "--timeout", "43200",
+              ],
+              text=True, capture_output=True,
+          )
+          print("KAGGLE_TRAINING_KERNEL_PUSH_EXIT=" + str(pushed.returncode), flush=True)
+          print(pushed.stdout or "", flush=True)
+          print(pushed.stderr or "", flush=True)
+          status = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+          output = ((status.stdout or "") + "\\n" + (status.stderr or "")).strip()
+          print("KAGGLE_TRAINING_KERNEL_INITIAL_STATUS=" + output, flush=True)
+          upper = output.upper()
+          if status.returncode and not any(x in upper for x in ("RUNNING", "QUEUED", "PENDING", "STARTING", "COMPLETE", "SUCCESS")):
+              raise SystemExit("KAGGLE_TRAINING_KERNEL_STATUS_UNVERIFIABLE")
+          PY
 
       - name: Preserve Kaggle continuation receipts
         if: always()
