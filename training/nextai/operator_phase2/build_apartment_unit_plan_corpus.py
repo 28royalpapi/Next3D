@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -405,6 +406,7 @@ def _download_and_scan_selected_geometry(
     print(
         f"APARTMENT_GEOMETRY_SCAN_START source_split={source_split} "
         f"selected_plans={len(allowed_keys)}",
+        file=sys.stderr,
         flush=True,
     )
     parquet_paths = []
@@ -419,6 +421,7 @@ def _download_and_scan_selected_geometry(
         print(
             f"APARTMENT_GEOMETRY_SHARD_READY source_split={source_split} "
             f"file={filename} bytes={Path(local_path).stat().st_size}",
+            file=sys.stderr,
             flush=True,
         )
 
@@ -455,12 +458,14 @@ def _download_and_scan_selected_geometry(
                 print(
                     f"APARTMENT_GEOMETRY_SCAN_PROGRESS source_split={source_split} "
                     f"matched_rows={matched_rows} batches={batch_number}",
+                    file=sys.stderr,
                     flush=True,
                 )
             yield row
     print(
         f"APARTMENT_GEOMETRY_SCAN_COMPLETE source_split={source_split} "
         f"matched_rows={matched_rows}",
+        file=sys.stderr,
         flush=True,
     )
 
@@ -525,6 +530,7 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
     print(
         "APARTMENT_GEOMETRY_SELECTED_SOURCE_ROWS="
         + json.dumps(dict(split_source_counts), sort_keys=True),
+        file=sys.stderr,
         flush=True,
     )
 
