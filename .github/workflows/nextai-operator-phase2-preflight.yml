@@ -29,6 +29,7 @@ on:
       - "adapters/universal-host/design_intake.py"
       - "adapters/universal-host/planscript_bridge.mjs"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs"
@@ -69,6 +70,12 @@ jobs:
           python-version: "3.12"
       - name: Install CPU-only test dependencies
         run: python -m pip install --disable-pip-version-check pillow pyyaml pyarrow
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Compile the shared native CAD/BIM designer workspace
+        run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release -p:TargetFrameworks=net8.0-windows -p:EnableWindowsTargeting=true
       - name: Parse both Phase 2 GitHub Actions workflows as YAML
         run: |
           python - <<'PY'
