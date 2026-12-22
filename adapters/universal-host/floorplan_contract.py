@@ -144,6 +144,13 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         space_type = str(room.get("space_type", room.get("room_type", "room"))).strip().casefold() or "room"
         if len(space_type) > 40:
             raise FloorPlanError(f"rooms[{index}].space_type must contain 1 to 40 characters.")
+        ensuite_for_room_id = room.get("ensuite_for_room_id")
+        if ensuite_for_room_id is not None:
+            ensuite_for_room_id = str(ensuite_for_room_id).strip()
+            if not ensuite_for_room_id or ensuite_for_room_id == room_id:
+                raise FloorPlanError(f"rooms[{index}].ensuite_for_room_id must reference a different bedroom room ID.")
+            if space_type not in {"ensuite", "ensuite_bathroom"} and "ensuite" not in name.casefold():
+                raise FloorPlanError(f"rooms[{index}].ensuite_for_room_id is only valid on an en-suite room.")
         adjacent_to = room.get("adjacent_to", [])
         if not isinstance(adjacent_to, list) or any(not str(value).strip() for value in adjacent_to):
             raise FloorPlanError(f"rooms[{index}].adjacent_to must be an array of names or IDs.")
@@ -186,8 +193,24 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "max_area_m2": area_fields["max_area_m2"],
             "rect": {"x_mm": x, "y_mm": y, "width_mm": room_width, "depth_mm": room_depth},
             "dimension_status": str(room.get("dimension_status", "proposed")),
+            "ensuite_for_room_id": ensuite_for_room_id,
             **({"grid_ref": {key: str(grid_ref[key]) for key in ("x_start", "x_end", "y_start", "y_end")}} if isinstance(grid_ref, Mapping) else {}),
         })
+
+    room_lookup = {room["id"]: room for room in cleaned}
+    for room in cleaned:
+        served_bedroom_id = room.get("ensuite_for_room_id")
+        if served_bedroom_id is None:
+            continue
+        served_bedroom = room_lookup.get(served_bedroom_id)
+        if served_bedroom is None:
+            raise FloorPlanError(
+                f"En-suite '{room['name']}' references unknown bedroom '{served_bedroom_id}'."
+            )
+        if served_bedroom.get("space_type") not in {"bedroom", "master_bedroom"}:
+            raise FloorPlanError(
+                f"En-suite '{room['name']}' must reference a bedroom, not '{served_bedroom['name']}'."
+            )
 
     for i, a in enumerate(cleaned):
         ra = a["rect"]
