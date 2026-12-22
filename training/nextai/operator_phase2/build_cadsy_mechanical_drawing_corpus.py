@@ -27,6 +27,7 @@ HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 ANNOTATION_TYPES = {
     "label", "dimension", "callout", "feature_control_frame", "datum_definition",
     "title_block_value", "title_block_label", "projection_first_angle", "projection_third_angle",
+    "view_heading", "view_reference",
 }
 OUTPUT_SCHEMA = "nextai.cadsy-mechanical-drawing-pack.v1"
 
