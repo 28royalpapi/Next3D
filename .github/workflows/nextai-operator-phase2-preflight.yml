@@ -15,6 +15,13 @@ on:
       - "tests/nextai/test_operator_dialogue_dataset.py"
       - "tests/nextai/test_architectural_reference_corpus.py"
       - "tests/nextai/test_architectural_reference_pack_gate.py"
+      - "tests/nextai/test_native_operation_reference_dataset.py"
+      - "tests/nextai/test_mechanical_reference_corpus.py"
+      - "tests/nextai/test_mep_reference_corpus.py"
+      - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_architectural_design.py"
+      - "tests/nextai/test_operator_curriculum.py"
+      - "training/nextai/operator_phase2/mep_drawing_sources.v1.json"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
@@ -56,6 +63,10 @@ jobs:
           python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
           python -m py_compile training/nextai/operator_phase2/build_operator_dialogue_dataset.py
           python -m py_compile training/nextai/operator_phase2/build_architectural_reference_corpus.py
+          python -m py_compile training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py
+          python -m py_compile training/nextai/operator_phase2/build_native_operation_reference_dataset.py
+          python -m py_compile training/nextai/operator_phase2/build_mechanical_reference_corpus.py
+          python -m py_compile training/nextai/operator_phase2/build_mep_reference_corpus.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
@@ -84,6 +95,16 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p 'test_architectural_reference_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_reference_pack_gate.py' -v
+      - name: Validate native operation, mechanical and MEP reference builders
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_native_operation_reference_dataset.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_mechanical_reference_corpus.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_mep_reference_corpus.py' -v
+      - name: Validate room-area mathematics and residential design contracts
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_design_intake.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_design.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_operator_curriculum.py' -v
       - name: Check actual residential room access, exterior doors and bedroom windows
         run: python -m unittest discover -s tests/nextai -p 'test_residential_topology.py' -v
       - name: Compile corrected native tool registry and regression-test native SFT converter
