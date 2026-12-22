@@ -6,6 +6,7 @@ on:
       - nextai-deep-training
       - nextai-native-operator-10000
       - nextai-mansion-suite-topology
+      - nextai-residential-site-area-curriculum
     paths:
       - "training/nextai/operator_phase2/**"
       - "training/nextai/train_nextai.py"
