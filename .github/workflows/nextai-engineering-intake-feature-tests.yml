@@ -1,0 +1,26 @@
+name: NextAI architectural room-program and area intake tests
+
+on:
+  push:
+    branches:
+      - nextai-engineering-intake-principles
+    paths:
+      - "adapters/universal-host/design_intake.py"
+      - "tests/nextai/test_design_intake.py"
+      - ".github/workflows/nextai-engineering-intake-feature-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  architectural-intake:
+    name: Dining choices, room areas and residential interview acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run architectural intake and room-area acceptance tests
+        run: python -m unittest discover -s tests/nextai -p "test_design_intake.py" -v
