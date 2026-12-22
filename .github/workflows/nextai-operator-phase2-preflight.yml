@@ -22,7 +22,10 @@ on:
       - "tests/nextai/test_design_intake.py"
       - "tests/nextai/test_architectural_design.py"
       - "tests/nextai/test_operator_curriculum.py"
-      - "training/nextai/operator_phase2/mep_drawing_sources.v1.json"
+      - "training/nextai/operator_phase2/mep_drawing_sources.v1.json",
+      "training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py",
+      "tests/nextai/test_draftforge_mechanical_drawing_corpus.py",
+      "adapters/universal-host/design_intake.py"
       - "tests/nextai/test_operator_practical_exam.py"
       - "tests/nextai/test_native_host_acceptance_gate.py"
       - "training/nextai/operator_phase2/native_host_acceptance.v1.schema.json"
@@ -69,6 +72,7 @@ jobs:
           python -m py_compile training/nextai/operator_phase2/build_mechanical_reference_corpus.py
           python -m py_compile training/nextai/operator_phase2/build_mep_reference_corpus.py
           python -m py_compile training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py
+          python -m py_compile training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py
           python -m py_compile training/nextai/train_nextai.py
           python -m py_compile tests/nextai/test_operator_phase2_dataset.py
           python -m py_compile tests/nextai/test_operator_training_contract.py
@@ -103,6 +107,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_mechanical_reference_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_mep_reference_corpus.py' -v
           python -m unittest discover -s tests/nextai -p 'test_cadsy_mechanical_drawing_corpus.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_draftforge_mechanical_drawing_corpus.py' -v
       - name: Validate room-area mathematics and residential design contracts
         run: |
           python -m unittest discover -s tests/nextai -p 'test_design_intake.py' -v
