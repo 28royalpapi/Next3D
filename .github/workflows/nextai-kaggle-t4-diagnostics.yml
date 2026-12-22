@@ -57,6 +57,27 @@ jobs:
 
           set +e
           kaggle kernels status "$PREFLIGHT_REF" > kaggle-t4-diagnostics/t4-preflight-status.txt 2>&1
+          mkdir -p kaggle-t4-diagnostics/pulled-preflight
+          kaggle kernels pull "$PREFLIGHT_REF" -p kaggle-t4-diagnostics/pulled-preflight -m > kaggle-t4-diagnostics/t4-preflight-pull.txt 2>&1
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          candidates = list(Path("kaggle-t4-diagnostics/pulled-preflight").rglob("kernel-metadata.json"))
+          if len(candidates) != 1:
+              raise SystemExit("EXPECTED_ONE_KAGGLE_SAVED_PREFLIGHT_METADATA: " + str(len(candidates)))
+          value = json.loads(candidates[0].read_text(encoding="utf-8"))
+          summary = {
+              "id": value.get("id"),
+              "machine_shape": value.get("machine_shape"),
+              "enable_gpu": value.get("enable_gpu"),
+              "dataset_sources": value.get("dataset_sources"),
+              "code_file": value.get("code_file"),
+          }
+          Path("kaggle-t4-diagnostics/t4-preflight-server-metadata.json").write_text(
+              json.dumps(summary, indent=2) + "\\n", encoding="utf-8"
+          )
+          print("KAGGLE_SAVED_T4_PREFLIGHT_METADATA=" + json.dumps(summary))
+          PY
           PREFLIGHT_STATUS_RC=$?
           kaggle kernels logs "$PREFLIGHT_REF" > kaggle-t4-diagnostics/t4-preflight-logs.txt 2>&1
           PREFLIGHT_LOGS_RC=$?
@@ -88,6 +109,7 @@ jobs:
           names = [
               "kaggle-quota.txt",
               "t4-preflight-status.txt",
+              "t4-preflight-server-metadata.json",
               "t4-preflight-logs.txt",
               "training-kernel-status.txt",
           ]
