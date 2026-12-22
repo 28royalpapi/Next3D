@@ -10,7 +10,7 @@ def tiny_png(width=1100,height=780,marker=0):
  def chunk(kind,data):
   raw=kind+data
   return struct.pack(">I",len(data))+raw+struct.pack(">I",zlib.crc32(raw)&0xffffffff)
- rows=b"".join(b"\x00"+bytes([marker,210,160])*width for _ in range(height))
+ rows=b"".join(b"\x00"+bytes([marker % 256, (marker // 256) % 256, (marker // 65536) % 256])*width for _ in range(height))
  return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b"")
 
 def sample_script(value):
