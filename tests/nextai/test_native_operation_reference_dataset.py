@@ -20,6 +20,7 @@ from build_native_operation_reference_dataset import (  # noqa: E402
 def make_plan_pack(root: Path) -> None:
     unit_root = root / "apartment_units"
     records = []
+    plan_records = []
     for split, count in (("train", 200), ("validation", 40), ("test", 50)):
         for index in range(count):
             apartment_id = f"{split}-unit-{index:04d}"
@@ -42,6 +43,23 @@ def make_plan_pack(root: Path) -> None:
                     "geometry_path": "geometry_sha256",
                 }[key]
                 hashes[hash_key] = hashlib.sha256(target.read_bytes()).hexdigest()
+            if split == "train":
+                plan_records.append({
+                    "record_id": f"plan-{stem}",
+                    "split": "train",
+                    "site_id": 1,
+                    "building_id": index + 1,
+                    "plan_id": index + 1,
+                    "apartment_count": 1,
+                    "apartment_typologies": [{
+                        "bedrooms": bedroom_count,
+                        "typology_signature": signature,
+                    }],
+                    "apartment_typology_signatures": [signature],
+                    "staircase_count": 1,
+                    "paired_storey_group_id": f"pair-{index:04d}",
+                    "paired_storey_role": "lower_storey_reference" if index % 2 == 0 else "upper_storey_reference",
+                })
             records.append({
                 "record_id": f"unit-{stem}",
                 "split": split,
@@ -83,6 +101,7 @@ def make_plan_pack(root: Path) -> None:
         "apartment_bedroom_count_coverage": [1, 2, 3],
         "staircase_reference_records": 30,
         "paired_storeys_are_same_duplex_unit": False,
+        "records": plan_records,
         "selected_apartment_unit_count": 200,
         "distinct_apartment_unit_typology_count": 30,
         "apartment_unit_bedroom_count_coverage": [1, 2, 3, 4, 5],
@@ -199,6 +218,46 @@ class NativeOperationReferenceDatasetTests(unittest.TestCase):
                  "stepped", "irregular_polygon", "asymmetric", "cut_through"},
             )
 
+
+
+    def test_7600_operation_corpus_does_not_require_separate_unit_crop_images(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            plan_pack = root / "plans"
+            plan_pack.mkdir()
+            make_plan_pack(plan_pack)
+
+            # Keep the real building-level apartment graph summaries, but remove
+            # the optional separately rendered unit-crop pack and its SHA pin.
+            import shutil
+            shutil.rmtree(plan_pack / "apartment_units")
+            plan_manifest_path = plan_pack / "manifest.json"
+            plan_manifest = json.loads(plan_manifest_path.read_text(encoding="utf-8"))
+            for key in (
+                "selected_apartment_unit_count",
+                "distinct_apartment_unit_typology_count",
+                "apartment_unit_bedroom_count_coverage",
+                "apartment_unit_reference_manifest_sha256",
+            ):
+                plan_manifest.pop(key, None)
+            plan_manifest_path.write_text(json.dumps(plan_manifest), encoding="utf-8")
+
+            catalog_path = root / "catalog.json"
+            make_catalog(catalog_path)
+            manifest = build_dataset(
+                catalog_path,
+                plan_pack,
+                root / "sft",
+                train_allocation={"autocad": 2660, "revit": 2660, "freecad": 1140, "bimcraft": 1140},
+            )
+            self.assertEqual(manifest["status"], "PASS")
+            self.assertEqual(manifest["training_record_count"], 7600)
+            self.assertEqual(manifest["embedded_residential_apartment_instance_count"], 200)
+            self.assertGreaterEqual(manifest["embedded_apartment_typology_count"], 30)
+            self.assertTrue({1, 2, 3}.issubset(manifest["embedded_apartment_bedroom_count_coverage"]))
+            self.assertEqual(manifest["apartment_unit_reference_pack_status"], "NOT_MATERIALIZED_OPTIONAL")
+            self.assertEqual(manifest["selected_apartment_unit_count"], 0)
+            self.assertIsNone(manifest["apartment_unit_reference_manifest_sha256")
 
     def test_larger_apartment_bedroom_programmes_are_allowed_alongside_1_2_3_bedroom_coverage(self):
         with tempfile.TemporaryDirectory() as temporary:
