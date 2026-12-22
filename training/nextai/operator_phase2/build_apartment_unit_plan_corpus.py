@@ -66,6 +66,14 @@ def _unit_key(row: dict[str, Any]) -> tuple[str, int, int, int, int, str] | None
     return ("|".join(map(str, plan)), plan[0], plan[1], plan[2], floor_id, str(apartment_id))
 
 
+def _unit_identity(item: dict[str, Any]) -> str:
+    """Return the source-unique apartment instance key, not the reused raw apartment_id."""
+    unit_key = item.get("unit_key")
+    if not isinstance(unit_key, tuple) or len(unit_key) != 6:
+        raise ApartmentUnitPackError("Apartment unit identity must include plan, site, building, floor and source apartment ID.")
+    return "|".join(str(value) for value in unit_key)
+
+
 def _unit_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     room_counts = Counter(
         str(row.get("roomtype") or "Unknown")
@@ -460,9 +468,9 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
     building_splits: dict[tuple[int, int], str] = {}
     for split in SPLITS:
         for index, item in enumerate(selected[split], 1):
-            key = item["apartment_id"]
+            key = _unit_identity(item)
             if key in ids_by_split[split]:
-                raise ApartmentUnitPackError(f"Duplicate source apartment ID in {split}: {key}.")
+                raise ApartmentUnitPackError(f"Duplicate source apartment unit key in {split}: {key}.")
             ids_by_split[split].add(key)
             building = item["building_key"]
             previous = building_splits.get(building)
@@ -493,6 +501,7 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
                 "record_id": f"msd-apartment-unit-{split}-{index:04d}",
                 "split": split,
                 "apartment_id": item["apartment_id"],
+                "apartment_unit_key": key,
                 "site_id": item["site_id"],
                 "building_id": item["building_id"],
                 "plan_id": item["plan_id"],
@@ -528,7 +537,9 @@ def build_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
         "record_count": len(records),
         "split_counts": {split: sum(1 for record in records if record["split"] == split) for split in SPLITS},
         "training_apartment_unit_count": sum(1 for record in records if record["split"] == "train"),
-        "distinct_training_apartment_ids": len({record["apartment_id"] for record in records if record["split"] == "train"}),
+        "distinct_training_apartment_ids": len({record["apartment_unit_key"] for record in records if record["split"] == "train"}),
+        "distinct_training_apartment_unit_keys": len({record["apartment_unit_key"] for record in records if record["split"] == "train"}),
+        "distinct_training_source_apartment_ids": len({record["apartment_id"] for record in records if record["split"] == "train"}),
         "distinct_training_typology_count": len(train_signatures),
         "training_bedroom_count_coverage": sorted(train_bedrooms),
         "training_typology_signatures": sorted(train_signatures),
@@ -591,8 +602,12 @@ def validate_apartment_unit_pack(pack_dir: Path) -> dict[str, Any]:
     if counts != {"train": 200, "validation": 40, "test": 50}:
         raise ApartmentUnitPackError(f"Apartment unit split counts mismatch: {counts}.")
     train = [item for item in records if item.get("split") == "train"]
-    if len({item["apartment_id"] for item in train}) != 200:
-        raise ApartmentUnitPackError("Training apartment IDs are not 200 distinct units.")
+    if len({str(item.get("apartment_unit_key") or "") for item in train}) != 200:
+        raise ApartmentUnitPackError("Training apartment source unit keys are not 200 distinct units.")
+    if any(not item.get("apartment_unit_key") for item in records):
+        raise ApartmentUnitPackError("Every apartment record must retain its composite source unit key.")
+    if len({str(item["apartment_unit_key"]) for item in records}) != len(records):
+        raise ApartmentUnitPackError("Duplicate composite apartment unit keys are not permitted.")
     signatures = {str(item["typology_signature"]) for item in train}
     bedrooms = {int(item["bedrooms"]) for item in train}
     if len(signatures) < MIN_DISTINCT_TYPOLOGIES:
@@ -671,6 +686,7 @@ def append_apartment_unit_examples(pack_dir: Path, sft_dir: Path) -> dict[str, A
         prompt = {
             "instruction": "Interpret this individual apartment plan as a unit, not as the entire building floorplate.",
             "source_apartment_id": item["apartment_id"],
+            "source_apartment_unit_key": item["apartment_unit_key"],
             "source_site_building_plan_floor": [item["site_id"], item["building_id"], item["plan_id"], item["floor_id"]],
             "unit_type": item["typology_signature"],
             "room_type_counts": item["room_type_counts"],
@@ -707,6 +723,7 @@ def append_apartment_unit_examples(pack_dir: Path, sft_dir: Path) -> dict[str, A
             "source_dataset_revision": DATASET_REVISION,
             "source_license": LICENSE,
             "source_apartment_id": item["apartment_id"],
+            "source_apartment_unit_key": item["apartment_unit_key"],
             "source_building_key": [item["site_id"], item["building_id"]],
             "apartment_typology": item["typology_signature"],
             "bedroom_count": item["bedrooms"],
