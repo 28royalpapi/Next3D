@@ -3,6 +3,7 @@ name: NextAI 8k four-host Phase 2 — gated Kaggle T4 submission
 # Keep the preflight and materialization gates tied to this exact commit.
 # Re-run after restoring the notebook archive file-type permission mask.
 # Re-run after correcting the Kaggle notebook unit-test path.
+# Keep the operator step curriculum and trainer profile synchronized at 8k / 14k.
 # Keep the smoke-test receipt as a hard admission gate before optimizer submission.
 
 on:

@@ -73,11 +73,11 @@ class NativeOperatorPracticalExamTests(unittest.TestCase):
         self.assertTrue(policy["critical_cases_must_all_pass"])
         self.assertTrue(policy["native_save_close_reopen_must_pass"])
 
-    def test_step_schedule_is_exactly_10000_contiguous_steps(self):
+    def test_step_schedule_is_exactly_8000_contiguous_steps(self):
         stages = SCHEDULE["ordered_stages"]
-        self.assertEqual(sum(item["steps"]["count"] for item in stages), 10000)
+        self.assertEqual(sum(item["steps"]["count"] for item in stages), 8000)
         self.assertEqual(stages[0]["steps"]["start"], 1)
-        self.assertEqual(stages[-1]["steps"]["end"], 10000)
+        self.assertEqual(stages[-1]["steps"]["end"], 8000)
         for left, right in zip(stages, stages[1:]):
             self.assertEqual(left["steps"]["end"] + 1, right["steps"]["start"])
         self.assertEqual(SCHEDULE["host_sampling_share"], {

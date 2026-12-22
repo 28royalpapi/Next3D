@@ -181,8 +181,8 @@
       "operation_reference_records_not_mislabelled_as_native_execution_traces"
     ],
     "required_after_training": [
-      "exact_10000_phase2_optimizer_steps_verified",
-      "16000_cumulative_step_accounting_verified",
+      "exact_8000_phase2_optimizer_steps_verified",
+      "14000_cumulative_step_accounting_verified",
       "four_host_actual_desktop_acceptance_suite_passed_in_installed_versions",
       "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
       "host-specific adapters expanded to expose required native operations and live schemas",
