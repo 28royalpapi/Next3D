@@ -118,6 +118,15 @@ def make_sft(root: Path) -> Path:
 
 
 class MechanicalReferenceCorpusTests(unittest.TestCase):
+    def test_builder_does_not_retain_decoded_pil_rows_for_counting(self):
+        import inspect
+        from build_mechanical_reference_corpus import build_mechanical_pack
+
+        source = inspect.getsource(build_mechanical_pack)
+        self.assertIn("record_count_for_split += 1", source)
+        self.assertIn("manifest[\"split_counts\"][split] = record_count_for_split", source)
+        self.assertNotIn("records.append((record, row))", source)
+
     def test_image_export_uses_lossless_png_pixels_with_fast_compression(self):
         import io
         from PIL import Image

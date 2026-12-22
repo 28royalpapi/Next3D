@@ -140,7 +140,7 @@ def build_mechanical_pack(output_dir: Path) -> dict[str, Any]:
     for split in SPLITS:
         if split not in dataset:
             raise ValueError(f"Mechanical source dataset is missing its {split!r} split.")
-        records = []
+        record_count_for_split = 0
         for row_index, row in enumerate(dataset[split]):
             record_id = str(row.get("id") or "").strip()
             assembly_id = str(row.get("base_assembly_id") or "").strip()
@@ -205,8 +205,11 @@ def build_mechanical_pack(output_dir: Path) -> dict[str, Any]:
                 }, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
-            records.append((record, row))
-        manifest["split_counts"][split] = len(records)
+            # Do not retain the decoded PIL image in an intermediate list.
+            # Dataset rows are lazy-decoded, and retaining every row would keep
+            # gigabytes of full-resolution images alive through the split.
+            record_count_for_split += 1
+        manifest["split_counts"][split] = record_count_for_split
 
     manifest["record_count"] = len(manifest["records"])
     manifest["unique_image_hashes"] = len({item["image_sha256"] for item in manifest["records"]})
