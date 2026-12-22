@@ -159,14 +159,14 @@ jobs:
       - name: Push and run the Kaggle CPU dataset and checkpoint preflight
         run: |
           set -euo pipefail
-          PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-preflight"
+          PREFLIGHT_REF="habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           mkdir -p kaggle-phase2-submit-evidence
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000/preflight \
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-push.log
           python - <<'PY'
           import subprocess, time
-          ref = "habeeblateef/nextai-native-operator-phase2-preflight"
+          ref = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           deadline = time.time() + 90 * 60
           success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
           failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
@@ -220,7 +220,7 @@ jobs:
           import subprocess
           refs = [
               "habeeblateef/nextai-native-engineering-operator-10000",
-              "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
+              "habeeblateef/nextai-phase-2-t4-gpu-preflight",
               "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
               "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
           ]
@@ -240,7 +240,7 @@ jobs:
       - name: Push and verify the separate Kaggle T4 GPU preflight
         run: |
           set -euo pipefail
-          GPU_PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          GPU_PREFLIGHT_REF="habeeblateef/nextai-phase-2-t4-gpu-preflight"
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000/gpu-preflight \
             --accelerator NvidiaTeslaT4 \
@@ -248,7 +248,7 @@ jobs:
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-gpu-preflight-push.log
           python - <<'PY'
           import subprocess, time
-          ref = "habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          ref = "habeeblateef/nextai-phase-2-t4-gpu-preflight"
           deadline = time.time() + 90 * 60
           success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
           failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
