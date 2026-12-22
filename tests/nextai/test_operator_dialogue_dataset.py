@@ -126,7 +126,7 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
         self.assertIn("1,320 m²", dialogue)
         self.assertIn("700 m²", dialogue)
         self.assertIn("FAR", dialogue)
-        self.assertIn("does not establish total gross floor area", dialogue)
+        self.assertIn("do not establish total gross floor area", dialogue)
         self.assertIn("five bedrooms on each level", dialogue)
 
     def test_dialogue_prose_may_discuss_schemas_but_execution_receipt_fields_are_rejected(self):
