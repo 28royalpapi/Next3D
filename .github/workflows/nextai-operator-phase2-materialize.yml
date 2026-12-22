@@ -81,19 +81,42 @@ jobs:
       - name: Export and validate 200 individual apartment-unit plans
         timeout-minutes: 90
         run: |
-          set -euo pipefail
-          python training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             --pack-dir "$NEXTAI_DATA_ROOT/architectural-reference-pack"             > "$RUNNER_TEMP/apartment-unit-build.json"             2> "$RUNNER_TEMP/apartment-unit-build.log"
+          set -uo pipefail
+          BUILD_LOG="$RUNNER_TEMP/apartment-unit-build.log"
+          set +e
+          python training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             --pack-dir "$NEXTAI_DATA_ROOT/architectural-reference-pack"             > "$BUILD_LOG" 2>&1
+          BUILD_STATUS=$?
+          set -e
+          tail -n 60 "$BUILD_LOG" || true
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "APARTMENT_UNIT_REFERENCE_BUILD_EXITED_$BUILD_STATUS"
+            exit "$BUILD_STATUS"
+          fi
+          export NEXTAI_REPO="$GITHUB_WORKSPACE"
+          export NEXTAI_ROOT="$NEXTAI_DATA_ROOT"
           python - <<'PY'
-          import json
+          import json, os, sys
           from pathlib import Path
-          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "apartment-unit-build.json").read_text())
-          print(json.dumps({key: value.get(key) for key in (
-              "status", "training_apartment_unit_count", "split_counts",
-              "distinct_training_typology_count", "bedroom_count_coverage",
-              "paired_storey_floorplate_groups", "staircase_floorplates",
-          )}, indent=2))
+          sys.path.insert(0, str(Path(os.environ["NEXTAI_REPO"]) / "training/nextai/operator_phase2"))
+          from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
+          root = Path(os.environ["NEXTAI_ROOT"]) / "architectural-reference-pack"
+          summary = validate_apartment_unit_pack(root)
+          manifest = json.loads((root / "apartment_units" / "manifest.json").read_text())
+          assert summary["status"] == "PASS"
+          assert summary["training_apartment_unit_count"] == 200
+          assert summary["split_counts"] == {"train": 200, "validation": 40, "test": 50}
+          assert summary["distinct_training_typology_count"] >= 30
+          assert {1, 2, 3}.issubset(set(summary["bedroom_count_coverage"]))
+          print(json.dumps({
+              "status": summary["status"],
+              "training_apartment_unit_count": summary["training_apartment_unit_count"],
+              "split_counts": summary["split_counts"],
+              "distinct_training_typology_count": summary["distinct_training_typology_count"],
+              "bedroom_count_coverage": summary["bedroom_count_coverage"],
+              "image_hashes": summary["unique_unit_image_hashes"],
+              "manifest_sha256": manifest["manifest_sha256"],
+          }, indent=2))
           PY
-          tail -n 40 "$RUNNER_TEMP/apartment-unit-build.log" || true
 
       - name: Build 7,600 source-backed native operation procedures
         timeout-minutes: 30
