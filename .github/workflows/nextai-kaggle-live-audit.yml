@@ -1,4 +1,4 @@
-# Fresh read-only status snapshot requested for operator Phase 2 handoff.
+# Read-only check of the already-submitted 8,000-step Kaggle continuation.
 name: NextAI Kaggle live continuation status
 
 on:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,95 +26,114 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Refresh read-only Kaggle kernel state, logs and GPU quota evidence
+      - name: Read Kaggle kernel status, notebook inputs, logs and quota (no submit, restart or cancel)
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p kaggle-live-audit
           REF="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-12000-20261220"
           echo "AUDIT_TIME_UTC=$(date -u +%FT%TZ)" | tee kaggle-live-audit/receipt.txt
           echo "TARGET_KERNEL=$REF" | tee -a kaggle-live-audit/receipt.txt
-          kaggle kernels status "$REF" 2>&1 | tee kaggle-live-audit/status-latest.txt
-          kaggle kernels status "$REF/4" 2>&1 | tee kaggle-live-audit/status-version4.txt
-          kaggle kernels status "$REF/5" 2>&1 | tee kaggle-live-audit/status-version5.txt
-          kaggle kernels logs "$REF/4" 2>&1 | tee kaggle-live-audit/kernel-logs-version4.txt
-          kaggle kernels logs "$REF/5" 2>&1 | tee kaggle-live-audit/kernel-logs-version5.txt
-          kaggle kernels push --help 2>&1 | tee kaggle-live-audit/kaggle-push-help.txt
 
-          echo "===== ORIGINAL STEP-6000 TRAINING CONFIG AND CURRICULUM =====" | tee kaggle-live-audit/step6000-config.txt
-          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
-          mkdir -p kaggle-live-audit/step6000-config-download
-          kaggle datasets download "$RESUME_DATASET" -p kaggle-live-audit/step6000-config-download --force >/dev/null
+          set +e
+          kaggle kernels status "$REF" > kaggle-live-audit/status.txt 2>&1
+          echo "KERNEL_STATUS_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+          kaggle kernels logs "$REF" > kaggle-live-audit/logs.txt 2>&1
+          echo "KERNEL_LOGS_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+          kaggle quota > kaggle-live-audit/quota.txt 2>&1
+          echo "KAGGLE_QUOTA_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+
+          PULL_DIR="$RUNNER_TEMP/nextai-kaggle-kernel"
+          mkdir -p "$PULL_DIR"
+          kaggle kernels pull "$REF" -p "$PULL_DIR" -m > kaggle-live-audit/pull.txt 2>&1
+          echo "KERNEL_PULL_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+
+          mkdir -p "$RUNNER_TEMP/nextai-resume-checkpoint"
+          kaggle datasets download "$RESUME_DATASET" -p "$RUNNER_TEMP/nextai-resume-checkpoint" --force > kaggle-live-audit/resume-download.txt 2>&1
+          echo "RESUME_DATASET_DOWNLOAD_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+          kaggle datasets files habeeblateef/nextai-audited-training-corpus --csv > kaggle-live-audit/training-corpus-files.csv 2>&1
+          echo "TRAINING_CORPUS_INVENTORY_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
+          set -e
+
           python - <<'PY'
-          import json, zipfile
+          import json, re, zipfile
           from pathlib import Path
-          zips=list(Path("kaggle-live-audit/step6000-config-download").glob("*.zip"))
-          if len(zips)!=1: raise SystemExit(f"EXPECTED_ONE_RESUME_ZIP: {zips}")
-          with zipfile.ZipFile(zips[0]) as z:
-              configs=[n for n in z.namelist() if n.endswith("training_config.json")]
-              if len(configs)!=1: raise SystemExit(f"EXPECTED_ONE_CONFIG: {configs}")
-              c=json.loads(z.read(configs[0]))
-          def show(label, value):
-              print(label+"="+json.dumps(value,ensure_ascii=False,sort_keys=True,default=str))
-          print("CONFIG_KEYS="+json.dumps(sorted(c.keys())))
-          for k,v in c.items():
-              lk=k.lower()
-              if any(t in lk for t in ("curriculum","record","split","application","host","native","operator","dataset","sample","weight","stage","quota","max_steps","base_model")):
-                  show("CONFIG_"+k.upper(),v)
-          integrity=c.get("data_integrity") or {}
-          show("DATA_INTEGRITY_KEYS",sorted(integrity.keys()) if isinstance(integrity,dict) else str(type(integrity)))
-          PY
-          echo "===== ATTACHED TRAINING CORPUS FILE INVENTORY =====" | tee kaggle-live-audit/corpus-dataset-files.txt
-          kaggle datasets files habeeblateef/nextai-audited-training-corpus --csv 2>&1 | tee -a kaggle-live-audit/corpus-dataset-files.txt
-          kaggle quota 2>&1 | tee kaggle-live-audit/quota.txt
-          python - <<'PY'
-          from pathlib import Path
-          import json, re
-          root=Path("kaggle-live-audit")
-          status=(root/"status-latest.txt").read_text(encoding="utf-8",errors="replace")
-          status4=(root/"status-version4.txt").read_text(encoding="utf-8",errors="replace")
-          status5=(root/"status-version5.txt").read_text(encoding="utf-8",errors="replace")
-          logs=(root/"kernel-logs-version5.txt").read_text(encoding="utf-8",errors="replace")
-          logs4=(root/"kernel-logs-version4.txt").read_text(encoding="utf-8",errors="replace")
-          help_text=(root/"kaggle-push-help.txt").read_text(encoding="utf-8",errors="replace")
-          upper=status.upper()
+
+          root = Path("kaggle-live-audit")
+          status = (root / "status.txt").read_text(encoding="utf-8", errors="replace")
+          logs = (root / "logs.txt").read_text(encoding="utf-8", errors="replace")
+          quota = (root / "quota.txt").read_text(encoding="utf-8", errors="replace")
+          receipt = (root / "receipt.txt").read_text(encoding="utf-8", errors="replace")
+          upper = status.upper()
           if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper or "FAILED" in upper:
-              state="FAILED"
+              state = "FAILED"
           elif "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
-              state="COMPLETE"
+              state = "COMPLETE"
           elif "KERNELWORKERSTATUS.RUNNING" in upper:
-              state="RUNNING"
+              state = "RUNNING"
           elif "KERNELWORKERSTATUS.QUEUED" in upper:
-              state="QUEUED"
+              state = "QUEUED"
           else:
-              state="UNKNOWN"
-          matches=[line.strip() for line in help_text.splitlines() if "timeout" in line.lower()]
-          step_lines=[line.strip() for line in logs.splitlines() if re.search(r"\\b(?:[6-9]\\d{3}|1[0-4]\\d{3})/14000\\b|traceback|exception|error",line,re.I)]
-          receipt={
-              "kernel":"habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
-              "state":state,
-              "status_text":status.strip(),
-              "version4_status":status4.strip(),
-              "version5_status":status5.strip(),
-              "timeout_help_lines":matches,
-              "training_step_log_lines":step_lines[-60:],
-              "log_tail":logs.splitlines()[-60:]
+              state = "UNKNOWN"
+
+          pull_dir = Path(__import__("os").environ["RUNNER_TEMP"]) / "nextai-kaggle-kernel"
+          metadata_path = pull_dir / "kernel-metadata.json"
+          metadata = {}
+          if metadata_path.is_file():
+              metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          sources = metadata.get("dataset_sources") or []
+
+          checkpoint_dir = Path(__import__("os").environ["RUNNER_TEMP"]) / "nextai-resume-checkpoint"
+          checkpoint_configs = []
+          for archive in checkpoint_dir.glob("*.zip"):
+              try:
+                  with zipfile.ZipFile(archive) as z:
+                      for name in z.namelist():
+                          if name.endswith("training_config.json"):
+                              checkpoint_configs.append(json.loads(z.read(name)))
+              except Exception as exc:
+                  print("RESUME_ARCHIVE_READ_ERROR=" + repr(exc))
+          config_steps = [c.get("max_steps") for c in checkpoint_configs]
+          config_globals = [c.get("global_step_at_start") for c in checkpoint_configs]
+
+          step_lines = [
+              line.strip() for line in logs.splitlines()
+              if re.search(r"\\b(?:1[2-9]\\d{3}|20000)/20000\\b|traceback|exception|error|loss", line, re.I)
+          ]
+          result = {
+              "kernel": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "state": state,
+              "status_text": status.strip(),
+              "dataset_sources": sources,
+              "expected_resume_dataset_attached": "habeeblateef/nextai-qwen-priority-resume-12000-20261220" in sources,
+              "gpu_enabled": metadata.get("enable_gpu"),
+              "machine_shape": metadata.get("machine_shape"),
+              "resume_checkpoint_config_max_steps": config_steps,
+              "resume_checkpoint_global_step_at_start": config_globals,
+              "training_step_log_lines": step_lines[-80:],
+              "log_tail": logs.splitlines()[-80:],
+              "quota": quota.strip(),
+              "command_receipt": receipt.splitlines(),
           }
-          (root/"audit-result.json").write_text(json.dumps(receipt,indent=2)+"\\n",encoding="utf-8")
-          print("NEXTAI_KAGGLE_LIVE_STATE="+state)
-          print("NEXTAI_KAGGLE_VERSION4_STATE="+status4.strip())
-          print("NEXTAI_KAGGLE_VERSION5_STATE="+status5.strip())
-          print("NEXTAI_TIMEOUT_HELP_LINES="+json.dumps(matches))
-          print("NEXTAI_CONFIRMED_STEP_LOG_LINES="+json.dumps(step_lines[-30:]))
-          print("NEXTAI_VERSION4_LOG_TAIL="+json.dumps(logs4.splitlines()[-40:]))
-          print("NEXTAI_VERSION5_LOG_TAIL="+json.dumps(logs.splitlines()[-80:]))
+          (root / "audit-result.json").write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+          print("NEXTAI_KAGGLE_LIVE_STATE=" + state)
+          print("NEXTAI_KAGGLE_DATASET_SOURCES=" + json.dumps(sources))
+          print("NEXTAI_KAGGLE_GPU_ENABLED=" + str(metadata.get("enable_gpu")))
+          print("NEXTAI_KAGGLE_MACHINE_SHAPE=" + str(metadata.get("machine_shape")))
+          print("NEXTAI_RESUME_CONFIG_MAX_STEPS=" + json.dumps(config_steps))
+          print("NEXTAI_RESUME_CONFIG_GLOBAL_STEPS=" + json.dumps(config_globals))
+          print("NEXTAI_CONFIRMED_TRAINING_LOG_LINES=" + json.dumps(step_lines[-40:]))
+          print("NEXTAI_KAGGLE_QUOTA=" + quota.strip().replace("\\n", " | "))
+          print("NEXTAI_KAGGLE_READ_ONLY_AUDIT=COMPLETE")
           PY
-      - name: Upload compact status audit
+      - name: Preserve read-only Kaggle evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-kaggle-version4-status-audit
+          name: nextai-kaggle-8000-step-read-only-audit
           path: kaggle-live-audit/
           if-no-files-found: warn
           retention-days: 30
