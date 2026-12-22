@@ -450,9 +450,11 @@ function gridPlanResult(plan, options) {
 
 function run(intentSource, options = {}) {
   let parsed = JSON.parse(intentSource);
+  let sourceRooms = [];
   if (parsed && parsed.units === "mm" && parsed.envelope && Array.isArray(parsed.rooms)) {
     const gridMode = ["grid","grid_based","site_grid","grid_allocation"].includes(String(options.layout_mode||"").toLowerCase());
     if (gridMode) return gridPlanResult(parsed, options);
+    sourceRooms = parsed.rooms;
     parsed = nextAIPlanToIntent(parsed);
   }
   const intent = parseAndValidateIntent(JSON.stringify(parsed));
@@ -472,7 +474,7 @@ function run(intentSource, options = {}) {
     if (!byId.has(required.id)) throw new Error("Solver omitted required room '" + required.id + "'.");
   }
   const requestedRoomById = new Map(
-    sourceRooms.map(item => [String(item.room.id), item.room])
+    sourceRooms.map(room => [String(room.id), room])
   );
   const rooms = placed.map(room => {
     const requested = requestedRoomById.get(String(room.id)) || {};
