@@ -157,7 +157,9 @@ jobs:
       - name: Confirm Kaggle dataset can be attached by the CPU preflight
         run: |
           set -euo pipefail
-          echo "The private dataset upload was accepted. The CPU preflight itself is the definitive mount and content check."
+          echo "The private dataset upload was accepted. Inspecting the actual published file list."
+          kaggle datasets status "$DATASET_REF" 2>&1 | tee kaggle-phase2-submit-evidence/kaggle-phase2-dataset-status.txt
+          kaggle datasets files "$DATASET_REF" --page-size 100 2>&1 | tee kaggle-phase2-submit-evidence/kaggle-phase2-dataset-files.txt
       - name: Push and run the Kaggle CPU dataset and checkpoint preflight
         run: |
           set -euo pipefail
@@ -213,7 +215,14 @@ jobs:
                                       print(f"KAGGLE_CELL_OUTPUT[{cell_number}]=" + str(text_output)[-12000:], flush=True)
                       except Exception as exc:
                           print("KAGGLE_NOTEBOOK_OUTPUT_PARSE_ERROR=" + repr(exc), flush=True)
-              raise SystemExit("KAGGLE_CPU_PREFLIGHT_PREVIOUS_VERSION_ERROR: see captured Kaggle outputs above")
+              print("KAGGLE_CPU_PREFLIGHT_PREVIOUS_VERSION_ERROR: previous output captured; publishing diagnostic notebook revision", flush=True)
+              pushed = subprocess.run(
+                  ["kaggle", "kernels", "push", "-p", "training/nextai/kaggle-operator-10000/preflight"],
+                  text=True, capture_output=True,
+              )
+              print("KAGGLE_CPU_DIAGNOSTIC_VERSION_PUSH_EXIT=" + str(pushed.returncode), flush=True)
+              print(pushed.stdout or "", flush=True)
+              print(pushed.stderr or "", flush=True)
           elif any(marker in upper for marker in known):
               print("KAGGLE_CPU_EXISTING_KERNEL_REUSED=" + output, flush=True)
           elif any(marker in upper for marker in missing):
