@@ -40,6 +40,14 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn('"--max-seq-length", "4096"', self.all_code)
         self.assertIn("phase2_steps_requested", self.all_code)
 
+    def test_notebook_verifies_and_safely_extracts_the_prebuilt_kaggle_archive(self):
+        self.assertIn("nextai-phase2-kaggle-input.tar.gz", self.all_code)
+        self.assertIn("nextai-phase2-kaggle-input.sha256", self.all_code)
+        self.assertIn("PREBUILT_PHASE2_CHECKSUM_MISMATCH", self.all_code)
+        self.assertIn("PREBUILT_PHASE2_UNSAFE_ARCHIVE_MEMBER", self.all_code)
+        self.assertIn("archive.extractall(PREBUILT_EXTRACT_ROOT", self.all_code)
+        self.assertIn("find_prebuilt_root(PREBUILT_EXTRACT_ROOT)", self.all_code)
+
     def test_notebook_builds_source_derived_7600_operations_without_trace_dataset_gate(self):
         for builder in (
             "build_native_operation_reference_dataset.py",
