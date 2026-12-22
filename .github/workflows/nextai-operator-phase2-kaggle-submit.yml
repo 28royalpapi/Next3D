@@ -257,7 +257,7 @@ jobs:
           export PHASE2_DATASET_ROOT="$RUNNER_TEMP/nextai-phase2-kaggle-dataset"
           mkdir -p "$PHASE2_DATASET_ROOT"
           python - <<'PY'
-          import hashlib, json, os, shutil, urllib.request, zipfile
+          import hashlib, json, os, shutil, subprocess, urllib.request
           from pathlib import Path
 
           repo = os.environ["GITHUB_REPOSITORY"]
@@ -282,18 +282,20 @@ jobs:
           if len(matches) != 1:
               raise SystemExit("EXPECTED_ONE_VERIFIED_PHASE2_ARTIFACT: " + json.dumps(matches))
           artifact = matches[0]
-          download_url = f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact['id']}/zip"
-          with urllib.request.urlopen(urllib.request.Request(download_url, headers=headers), timeout=300) as response:
-              zip_bytes = response.read()
 
+          # gh run download handles GitHub's signed artifact redirect without
+          # forwarding the API Authorization header to the storage host.
           temp = Path(os.environ["RUNNER_TEMP"]) / "phase2-artifact-download"
           temp.mkdir(parents=True, exist_ok=True)
-          with zipfile.ZipFile(__import__("io").BytesIO(zip_bytes)) as archive:
-              for info in archive.infolist():
-                  name = Path(info.filename)
-                  if name.is_absolute() or ".." in name.parts:
-                      raise SystemExit("UNSAFE_GITHUB_ARTIFACT_PATH: " + info.filename)
-              archive.extractall(temp)
+          subprocess.run(
+              [
+                  "gh", "run", "download", str(run_id),
+                  "--repo", repo,
+                  "--name", "nextai-phase2-kaggle-input",
+                  "--dir", str(temp),
+              ],
+              check=True,
+          )
 
           def locate(filename):
               hits = list(temp.rglob(filename))
