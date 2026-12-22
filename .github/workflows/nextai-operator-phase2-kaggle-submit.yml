@@ -327,7 +327,7 @@ jobs:
           shutil.copy2(checksum, destination / checksum.name)
           shutil.copy2(manifest_path, destination / manifest_path.name)
           metadata = {
-              "title": "NextAI Phase 2 Native Engineering Operator Training Data",
+              "title": "NextAI Phase 2 Operator Training Data",
               "id": "habeeblateef/nextai-native-operator-phase2-10000-20261222",
               "licenses": [{"name": "other"}],
           }
