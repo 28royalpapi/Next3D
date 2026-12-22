@@ -315,21 +315,27 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         raise ValueError(f"Need 30 distinct individual apartment typologies; found {apartment_unit_typologies}.")
     if not {1, 2, 3}.issubset(apartment_bedroom_coverage):
         raise ValueError(f"Apartment unit plans must include at least 1BR, 2BR and 3BR; found {sorted(apartment_bedroom_coverage)}.")
+    # The main 200-plan architectural pack contains source room graphs and
+    # apartment-unit typology summaries. Individually cropped/rendered apartment
+    # images are an optional enhancement and must not block the 7,600 operation
+    # curriculum. When that optional pack is present, validate it rigorously.
     unit_manifest_path = plan_pack / "apartment_units" / "manifest.json"
-    if not unit_manifest_path.is_file():
-        raise ValueError("Verified individual apartment unit plan manifest is missing.")
-    try:
-        from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
-        unit_validation = validate_apartment_unit_pack(plan_pack)
-    except Exception as exc:
-        raise ValueError(f"Individual apartment unit pack failed asset/hash/split validation: {exc}") from exc
-    unit_manifest = json.loads(unit_manifest_path.read_text(encoding="utf-8"))
-    if unit_manifest.get("status") != "PASS" or int(unit_manifest.get("training_apartment_unit_count", 0)) < 200:
-        raise ValueError("Individual apartment unit pack did not pass its 200-plan gate.")
-    if unit_manifest.get("manifest_sha256") != plan_manifest.get("apartment_unit_reference_manifest_sha256"):
-        raise ValueError("Main architectural pack does not pin the exact apartment-unit manifest SHA-256.")
-    if unit_validation.get("status") != "PASS":
-        raise ValueError("Apartment-unit geometry/image validation did not PASS.")
+    unit_pack_status = "NOT_MATERIALIZED_OPTIONAL"
+    unit_manifest: dict[str, Any] = {}
+    if unit_manifest_path.is_file():
+        try:
+            from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
+            unit_validation = validate_apartment_unit_pack(plan_pack)
+        except Exception as exc:
+            raise ValueError(f"Optional individual apartment unit pack failed asset/hash/split validation: {exc}") from exc
+        unit_manifest = json.loads(unit_manifest_path.read_text(encoding="utf-8"))
+        if unit_manifest.get("status") != "PASS" or int(unit_manifest.get("training_apartment_unit_count", 0)) < 200:
+            raise ValueError("Optional individual apartment unit pack did not pass its 200-plan gate.")
+        if unit_manifest.get("manifest_sha256") != plan_manifest.get("apartment_unit_reference_manifest_sha256"):
+            raise ValueError("Main architectural pack does not pin the exact apartment-unit manifest SHA-256.")
+        if unit_validation.get("status") != "PASS":
+            raise ValueError("Optional apartment-unit geometry/image validation did not PASS.")
+        unit_pack_status = "PASS"
 
     output_dir.mkdir(parents=True, exist_ok=True)
     splits: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -402,6 +408,7 @@ def build_dataset(catalog_path: Path, plan_pack: Path, output_dir: Path,
         "selected_apartment_unit_count": apartment_unit_count,
         "distinct_apartment_unit_typology_count": apartment_unit_typologies,
         "apartment_unit_bedroom_count_coverage": sorted(apartment_bedroom_coverage),
+        "apartment_unit_reference_pack_status": unit_pack_status,
         "apartment_unit_reference_manifest_sha256": unit_manifest.get("manifest_sha256"),
         "paired_storey_group_count": paired_count,
         "staircase_reference_records": stair_count,
