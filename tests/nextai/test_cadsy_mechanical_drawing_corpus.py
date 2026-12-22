@@ -14,8 +14,8 @@ PHASE2 = ROOT / "training" / "nextai" / "operator_phase2"
 sys.path.insert(0, str(PHASE2))
 
 from build_cadsy_mechanical_drawing_corpus import (  # noqa: E402
-    ANNOTATION_TYPES, HOSTS, OUTPUT_SCHEMA, SPLITS, _split_part_ids, append_cadsy_drawing_examples,
-    validate_cadsy_drawing_pack,
+    ANNOTATION_TYPES, HOSTS, OUTPUT_SCHEMA, SPLITS, CadsyDrawingError, _inspect_labels,
+    _split_part_ids, append_cadsy_drawing_examples, validate_cadsy_drawing_pack,
 )
 
 
@@ -123,10 +123,43 @@ class CadsyMechanicalDrawingTests(unittest.TestCase):
         self.assertEqual(set.union(*splits.values()), {row["part_id"] for row in rows})
         self.assertEqual(set.intersection(*splits.values()), set())
 
-    def test_annotation_types_accept_both_iso_first_angle_and_asme_third_angle(self):
-        self.assertIn("projection_first_angle", ANNOTATION_TYPES)
-        self.assertIn("projection_third_angle", ANNOTATION_TYPES)
+    def test_annotation_types_cover_all_65_part_asme_iso_label_files(self):
+        expected = {
+            "label",
+            "dimension",
+            "callout",
+            "feature_control_frame",
+            "datum_definition",
+            "title_block_value",
+            "title_block_label",
+            "projection_first_angle",
+            "projection_third_angle",
+            "view_heading",
+            "view_reference",
+        }
+        self.assertTrue(expected.issubset(ANNOTATION_TYPES))
         self.assertNotIn("projection_second_angle", ANNOTATION_TYPES)
+
+    def test_detail_view_heading_and_reference_annotations_are_retained(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            labels = Path(temporary) / "part_0023_asme.json"
+            labels.write_text(json.dumps({"annotations": [
+                {"type": "view_heading", "view": "detail_a", "text": "A (6:1)",
+                 "box": [0.80, 0.30, 0.90, 0.34]},
+                {"type": "view_reference", "view": "front", "text": "A",
+                 "box": [0.31, 0.61, 0.33, 0.63]},
+            ]}), encoding="utf-8")
+            counts, annotations = _inspect_labels(labels)
+            self.assertEqual(counts, {"view_heading": 1, "view_reference": 1})
+            self.assertEqual(annotations[0]["text"], "A (6:1)")
+            self.assertEqual(annotations[1]["view"], "front")
+
+            labels.write_text(json.dumps({"annotations": [
+                {"type": "invented_annotation", "view": "sheet", "text": "unknown",
+                 "box": [0.1, 0.1, 0.2, 0.2]},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(CadsyDrawingError, "Unexpected annotation type"):
+                _inspect_labels(labels)
 
     def test_pack_validates_and_adds_520_host_specific_interpretation_rows(self):
         with tempfile.TemporaryDirectory() as temporary:
