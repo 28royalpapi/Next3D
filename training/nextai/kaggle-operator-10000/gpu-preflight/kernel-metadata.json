@@ -1,0 +1,18 @@
+{
+  "id": "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
+  "title": "NextAI Phase 2 — T4 GPU Preflight",
+  "code_file": "nextai_phase2_gpu_preflight.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "false",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+    "habeeblateef/nextai-native-operator-phase2-10000-20261222"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
