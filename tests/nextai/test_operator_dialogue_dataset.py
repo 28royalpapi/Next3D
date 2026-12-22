@@ -54,8 +54,8 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
             self.make_native_sft_fixture(root)
             result = append_dialogue_examples(root)
             self.assertEqual(result["status"], "PASS")
-            self.assertEqual(result["dialogue_source_scenarios"], 36)
-            self.assertEqual(result["dialogue_only_records_added"], {"train": 80, "validation": 32, "test": 32})
+            self.assertEqual(result["dialogue_source_scenarios"], 37)
+            self.assertEqual(result["dialogue_only_records_added"], {"train": 84, "validation": 32, "test": 32})
             self.assertEqual(result["native_operation_training_records"], 7600)
             self.assertEqual(result["native_execution_records_added"], 0)
             self.assertIs(result["dialogue_examples_are_native_execution_evidence"], False)
@@ -65,13 +65,13 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
                 if line.strip()
             ]
             dialogue_rows = [row for row in train_rows if row.get("record_type") == "operator_dialogue_only"]
-            self.assertEqual(len(dialogue_rows), 80)
+            self.assertEqual(len(dialogue_rows), 84)
             self.assertTrue(all(row["native_execution_evidence"] is False for row in dialogue_rows))
             self.assertTrue(all(row["native_trace_record"] is False for row in dialogue_rows))
             self.assertTrue(all(row["messages"][0]["role"] == "system" for row in dialogue_rows))
             for host in ("autocad", "revit", "freecad", "bimcraft"):
                 host_rows = [row for row in dialogue_rows if row["application"] == host]
-                self.assertEqual(len(host_rows), 20)
+                self.assertEqual(len(host_rows), 21)
                 stages = {}
                 for row in host_rows:
                     stages[row["curriculum_stage"]] = stages.get(row["curriculum_stage"], 0) + 1
@@ -113,6 +113,21 @@ class OperatorDialogueDatasetTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(DialogueDatasetError, "allocation"):
                 append_dialogue_examples(root)
+
+    def test_mansion_intake_distinguishes_plot_area_envelope_coverage_and_gfa(self):
+        corpus_path = PHASE2_DIR / "operator_dialogue_examples.v1.json"
+        corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+        example = next(
+            item for item in corpus["examples"]
+            if item["id"] == "ten-bedroom-mansion-plot-to-floorplate-and-gfa"
+        )
+        dialogue = "\\n".join(message[1] for message in example["messages"])
+        self.assertIn("2,000 m²", dialogue)
+        self.assertIn("1,320 m²", dialogue)
+        self.assertIn("700 m²", dialogue)
+        self.assertIn("FAR", dialogue)
+        self.assertIn("do not establish total gross floor area", dialogue)
+        self.assertIn("five bedrooms on each level", dialogue)
 
     def test_dialogue_prose_may_discuss_schemas_but_execution_receipt_fields_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:

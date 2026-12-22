@@ -129,11 +129,12 @@ The notebook appends a separate first-party conversational corpus after the base
 
 - Source: `operator_phase2/operator_dialogue_examples.v1.json`.
 - Builder: `operator_phase2/build_operator_dialogue_dataset.py`.
-- 31 authored source scenarios are expanded across AutoCAD, Revit, FreeCAD and BIMCraft: 124 host-specific dialogue records in total.
-- The split is 68 training, 28 validation and 28 held-out dialogue examples.
-- The conversations teach staged design intake (including a watchtower example), line/arc clarification, windows and their wall openings, doors/double doors and swing, room semantics and area budgeting, footprint reasoning, dog-leg stairs, columns versus stanchions, car/mechanical assemblies, MEP terminology, drawing ambiguity, recovery and save/reopen communication.
+- 37 authored source scenarios are expanded across AutoCAD, Revit, FreeCAD and BIMCraft: 148 host-specific dialogue records in total.
+- The split is 84 training, 32 validation and 32 held-out dialogue examples (21 / 8 / 8 source scenarios respectively).
+- The conversations teach staged design intake (including a watchtower and a ten-bedroom mansion), line/arc clarification, windows and their wall openings, doors/double doors and swing, room semantics and area budgeting, footprint reasoning, dog-leg stairs, columns versus stanchions, car/mechanical assemblies, MEP terminology, drawing ambiguity, recovery and save/reopen communication.
+- The mansion site-intake dialogue starts from a 2,000 m² surveyed plot, asks for width/depth and road frontage, then uses supplied setbacks and a 35% coverage limit to distinguish the 1,320 m² setback envelope from the 700 m² maximum ground footprint. It keeps FAR and the permitted upper-floor area unresolved instead of inferring total GFA from a two-storey brief.
 - The builder checks that every host has at least two dialogue examples in each of the seven operator curriculum stages. The notebook runs this builder before the trainer.
-- These 124 records are explicitly marked `operator_dialogue_only`, with `native_execution_evidence=false`. They do **not** increase the 7,600 source-derived operation-learning count and do not replace the 105-case desktop practical exam or the live four-host acceptance report.
+- These 148 records are explicitly marked `operator_dialogue_only`, with `native_execution_evidence=false`. They do **not** increase the 7,600 source-derived operation-learning count and do not replace the 105-case desktop practical exam or the live four-host acceptance report.
 
 The dialogue material is a first-party authored supplement, not a claim that each example has been executed in AutoCAD, Revit, FreeCAD or BIMCraft. The notebook is allowed to start the training phase only after the licensed reference packs, 7,600 source-linked procedures, exact host allocations, visual assets, splits and warm-start adapter are verified. It never converts these into native trace receipts.
 
