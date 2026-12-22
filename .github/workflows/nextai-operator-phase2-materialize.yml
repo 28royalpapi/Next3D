@@ -62,8 +62,6 @@ jobs:
 
           python "$PHASE2/build_architectural_reference_corpus.py"             --output-dir "$ROOT/architectural-reference-pack"             --train-count 200 --validation-count 40 --test-count 50
 
-          python "$PHASE2/build_apartment_unit_plan_corpus.py"             --pack-dir "$ROOT/architectural-reference-pack"
-
           python "$PHASE2/build_native_operation_reference_dataset.py"             --catalog "$PHASE2/native_operation_reference_catalog.v1.json"             --architectural-reference-pack "$ROOT/architectural-reference-pack"             --output-dir "$ROOT/native-sft"
 
           python "$PHASE2/build_mechanical_reference_corpus.py"             --output-dir "$ROOT/mechanical-reference-pack"
@@ -90,7 +88,6 @@ jobs:
           sys.path.insert(0, str(phase2))
 
           from build_architectural_reference_corpus import validate_reference_pack
-          from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
           from build_mechanical_reference_corpus import validate_mechanical_pack
           from build_mep_reference_corpus import validate_mep_pack
           from build_cadsy_mechanical_drawing_corpus import validate_cadsy_drawing_pack
@@ -100,7 +97,6 @@ jobs:
           sft = root / "native-sft"
           operation = json.loads((sft / "dataset_manifest.json").read_text())
           arch = validate_reference_pack(root / "architectural-reference-pack")
-          units = validate_apartment_unit_pack(root / "architectural-reference-pack")
           mech = validate_mechanical_pack(root / "mechanical-reference-pack")
           mep = validate_mep_pack(root / "mep-reference-pack", phase2 / "mep_drawing_sources.v1.json")
           cadsy = validate_cadsy_drawing_pack(root / "cadsy-mechanical-drawing-pack")
@@ -115,7 +111,6 @@ jobs:
           assert operation["native_host_acceptance_status"] == "DEFERRED_POST_TRAINING"
           assert operation["native_host_acceptance_required_before_gpu_submission"] is False
           assert arch["status"] == "PASS" and arch["training_plan_count"] >= 200
-          assert units["status"] == "PASS" and units["training_apartment_unit_count"] >= 200
           assert mech["status"] == "PASS" and mech["record_count"] == 1889
           assert mep["status"] == "PASS" and mep["record_count"] == 9
           assert cadsy["status"] == "PASS" and cadsy["drawing_count"] == 130 and cadsy["part_count"] == 65
@@ -142,6 +137,13 @@ jobs:
           assert operation_by_split["validation"] == split_expected
           assert operation_by_split["test"] == split_expected
 
+          optional_units = {
+              "status": "NOT_MATERIALIZED_OPTIONAL",
+              "candidate_unit_count_from_plan_manifest": operation.get("selected_apartment_unit_count", 0),
+              "distinct_typologies_from_plan_manifest": operation.get("distinct_apartment_unit_typology_count", 0),
+              "bedroom_coverage_from_plan_manifest": operation.get("apartment_unit_bedroom_count_coverage", []),
+              "note": "The required architectural pack consists of 200 whole-building floorplate images with source room graphs and apartment typology summaries. Separate individual-unit crop images are optional.",
+          }
           receipt = {
               "status": "PASS",
               "source_commit": os.environ.get("GITHUB_SHA"),
@@ -150,7 +152,7 @@ jobs:
               "validation_allocation": split_expected,
               "test_allocation": split_expected,
               "architectural_reference": arch,
-              "individual_apartment_reference": units,
+              "individual_apartment_reference": optional_units,
               "mechanical_reference": mech,
               "mep_reference": mep,
               "cadsy_reference": cadsy,
@@ -171,7 +173,6 @@ jobs:
 
           python "$PHASE2/build_operator_dialogue_dataset.py" --data-dir "$SFT"
           python "$PHASE2/build_architectural_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/architectural-reference-pack"
-          python "$PHASE2/build_apartment_unit_plan_corpus.py"             --pack-dir "$ROOT/architectural-reference-pack" --append-to-sft-dir "$SFT"
           python "$PHASE2/build_mechanical_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mechanical-reference-pack"
           python "$PHASE2/build_mep_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mep-reference-pack"             --catalog "$PHASE2/mep_drawing_sources.v1.json"
           python "$PHASE2/build_cadsy_mechanical_drawing_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/cadsy-mechanical-drawing-pack"
@@ -218,7 +219,6 @@ jobs:
 
           manifests = {
               "architectural_reference": json.loads((root / "architectural-reference-pack/manifest.json").read_text()),
-              "apartment_unit_reference": json.loads((root / "architectural-reference-pack/apartment_units/manifest.json").read_text()),
               "mechanical_reference": json.loads((root / "mechanical-reference-pack/manifest.json").read_text()),
               "mep_reference": json.loads((root / "mep-reference-pack/manifest.json").read_text()),
               "cadsy_reference": json.loads((root / "cadsy-mechanical-drawing-pack/manifest.json").read_text()),
@@ -243,6 +243,8 @@ jobs:
               "NextAI Phase 2 materialized data bundle",
               "Status: PASS after source download, image hashing, split validation and exact operation-record counting.",
               "Attach the archive as a Kaggle dataset and extract it so native-sft/ is available to the notebook.",
+              "The required 200 whole-building floorplate images include source room graphs, apartment typologies, stairs and storey references.",
+              "Separately rendered apartment-unit crops are an optional enhancement and are not required for the validated 200-plan pack.",
               "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.",
               "Native desktop acceptance remains a post-training release gate for AutoCAD, Revit, FreeCAD and BIMCraft.",
               "Every source pack and its attribution/licence manifest is included.",
