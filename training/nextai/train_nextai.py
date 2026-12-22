@@ -723,7 +723,7 @@ def main() -> int:
             parser.error("Phase 2 native floor-plan/building proposals require --max-seq-length of at least 4096.")
         manifest_path = args.data_dir / "dataset_manifest.json"
         if not manifest_path.is_file():
-            parser.error("Phase 2 requires a validated dataset_manifest.json from phase2_dataset.py.")
+            parser.error("Phase 2 requires a validated dataset_manifest.json produced by prepare_native_sft.py --operator-phase2.")
         phase2_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         try:
             validate_operator_phase2_manifest(
