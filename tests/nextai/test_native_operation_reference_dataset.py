@@ -116,6 +116,29 @@ def make_catalog(path: Path) -> dict:
 
 
 class NativeOperationReferenceDatasetTests(unittest.TestCase):
+
+    def test_official_operation_catalog_has_broad_revit_api_coverage(self):
+        catalog = json.loads(
+            (PHASE2 / "native_operation_reference_catalog.v1.json").read_text(encoding="utf-8")
+        )
+        revit_operations = [item for item in catalog["operations"] if item.get("host") == "revit"]
+        revit_ids = {item["id"] for item in revit_operations}
+        self.assertGreaterEqual(len(revit_operations), 25)
+        self.assertTrue({
+            "revit.level", "revit.grid", "revit.plan_view", "revit.door",
+            "revit.window", "revit.ceiling", "revit.structural_column",
+            "revit.beam", "revit.foundation", "revit.mep_fixture",
+            "revit.load_family", "revit.section", "revit.dimension",
+            "revit.sheet", "revit.viewport",
+        }.issubset(revit_ids))
+        sources = {source["id"]: source for source in catalog["sources"]}
+        for operation in revit_operations:
+            self.assertTrue(operation.get("native_identifier"))
+            self.assertTrue(operation.get("parameters"))
+            self.assertTrue(operation.get("source_ids"))
+            self.assertTrue(all(source_id in sources for source_id in operation["source_ids"]))
+            self.assertTrue(all(sources[source_id]["url"].startswith("https://") for source_id in operation["source_ids"]))
+
     def test_builds_exact_7600_reference_derived_records_without_native_trace_claims(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
