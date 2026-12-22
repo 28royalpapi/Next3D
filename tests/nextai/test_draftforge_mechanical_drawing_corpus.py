@@ -26,7 +26,7 @@ class DraftForgeCorpusTests(unittest.TestCase):
     image_rel=f"images/{split}/{part_id}.png"; script_rel=f"scripts/{split}/{part_id}.py"; meta_rel=f"metadata/{split}/{part_id}.json"
     image_path,script_path,meta_path=(root/p for p in (image_rel,script_rel,meta_rel))
     for path in (image_path,script_path,meta_path): path.parent.mkdir(parents=True,exist_ok=True)
-    image_path.write_bytes(tiny_png(marker=index+len(records)))
+    image_path.write_bytes(tiny_png(marker=len(records)))
     script=sample_script(index+1); script_path.write_text(script,encoding="utf-8")
     meta={"id":f"{part_id}-d0","part_id":part_id,"drawing_idx":0,"family":family,"bucket":family,
      "complexity":2.0,"realism":"typical","units":"mm","drawing":{"projection":"third","n_views":3},
