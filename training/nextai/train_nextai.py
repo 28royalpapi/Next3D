@@ -49,6 +49,8 @@ def validate_operator_phase2_manifest(
         "status": "PASS",
         "training_is_operator_only": True,
         "native_trace_evidence_required": True,
+        "native_execution_traces_retained_outside_public_sampling_caps": True,
+        "validation_and_test_traces_held_out": True,
         "training_record_count": PHASE2_NATIVE_TRAIN_RECORDS,
         "training_allocation_actual": PHASE2_NATIVE_ALLOCATION,
         "training_allocation_target": PHASE2_NATIVE_ALLOCATION,
