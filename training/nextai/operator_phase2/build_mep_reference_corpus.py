@@ -33,6 +33,151 @@ def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
 
 
+def _render_layout_image(
+    document: Any,
+    layout: Any,
+    output_path: Path,
+    *,
+    all_layers_visible: bool,
+) -> None:
+    """Render one DXF layout at readable resolution without changing the source DXF."""
+    try:
+        import matplotlib.pyplot as plt
+        from ezdxf.addons.drawing import Frontend, RenderContext
+        from ezdxf.addons.drawing.config import (
+            BackgroundPolicy,
+            ColorPolicy,
+            Configuration,
+        )
+        from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+    except ImportError as exc:
+        raise MEPReferenceError("Matplotlib and the ezdxf drawing add-on are required.") from exc
+
+    context = RenderContext(document)
+    context.set_current_layout(layout)
+    if all_layers_visible:
+        def show_all_layers(layer_properties: list[Any]) -> None:
+            for properties in layer_properties:
+                properties.is_visible = True
+        context.set_layer_properties_override(show_all_layers)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure = plt.figure(figsize=(14, 10), dpi=150, facecolor="white")
+    axes = figure.add_axes([0.015, 0.015, 0.97, 0.97])
+    axes.set_facecolor("white")
+    backend = MatplotlibBackend(axes)
+    config = Configuration(
+        background_policy=BackgroundPolicy.WHITE,
+        color_policy=ColorPolicy.BLACK,
+    )
+    try:
+        Frontend(context, backend, config=config).draw_layout(layout, finalize=True)
+        axes.set_aspect("equal", adjustable="datalim")
+        axes.axis("off")
+        figure.savefig(
+            output_path,
+            dpi=150,
+            bbox_inches="tight",
+            pad_inches=0.12,
+            facecolor="white",
+        )
+    finally:
+        plt.close(figure)
+
+
+def _inspect_rendered_image(image_path: Path, source_id: str) -> dict[str, Any]:
+    from PIL import Image, ImageChops, ImageStat
+
+    # Verify file integrity before decoding pixels.
+    with Image.open(image_path) as check_image:
+        width, height = check_image.size
+        if width < 500 or height < 350:
+            raise MEPReferenceError(f"{source_id}: rendered sheet is too small: {check_image.size}.")
+        check_image.verify()
+
+    with Image.open(image_path) as image:
+        image.load()
+        rgb = image.convert("RGB")
+        white = Image.new("RGB", rgb.size, (255, 255, 255))
+        difference = ImageChops.difference(rgb, white)
+        if difference.getbbox() is None:
+            raise MEPReferenceError(f"{source_id}: rendered sheet is blank; no visible drawing pixels.")
+        mean_difference = sum(ImageStat.Stat(difference).mean) / 3.0
+        if mean_difference < 0.5:
+            raise MEPReferenceError(
+                f"{source_id}: rendered sheet has insufficient visible contrast "
+                f"(mean RGB difference {mean_difference:.3f})."
+            )
+        visible_mask = difference.convert("L").point(lambda pixel: 255 if pixel > 3 else 0)
+        visible_pixel_fraction = ImageStat.Stat(visible_mask).mean[0] / 255.0
+    return {
+        "image_width": width,
+        "image_height": height,
+        "visible_pixel_fraction": visible_pixel_fraction,
+        "mean_rgb_difference": mean_difference,
+    }
+
+
+def _render_source_drawing(
+    document: Any,
+    source_id: str,
+    image_path: Path,
+) -> dict[str, Any]:
+    """Render modelspace first, then paper layouts; retry with layer visibility override.
+
+    Some published DXFs have source layers switched off/frozen. The fallback
+    changes only the in-memory RenderContext, not the downloaded DXF.
+    """
+    layouts = list(document.layouts)
+    layouts.sort(key=lambda layout: (layout.name.casefold() != "model", layout.name.casefold()))
+    diagnostics: list[dict[str, Any]] = []
+    for layout_index, layout in enumerate(layouts):
+        entities = list(layout)
+        if not entities:
+            continue
+        entity_types = Counter(entity.dxftype() for entity in entities)
+        layout_diagnostic: dict[str, Any] = {
+            "name": layout.name,
+            "entity_count": len(entities),
+            "entity_types": dict(entity_types.most_common(10)),
+        }
+        diagnostics.append(layout_diagnostic)
+        for all_layers_visible in (False, True):
+            mode = "all_layers_visible_render_override" if all_layers_visible else "source_layer_visibility"
+            candidate = image_path.with_name(
+                f".{image_path.stem}.{layout_index}.{mode}.candidate.png"
+            )
+            candidate.unlink(missing_ok=True)
+            try:
+                _render_layout_image(
+                    document,
+                    layout,
+                    candidate,
+                    all_layers_visible=all_layers_visible,
+                )
+                image_metrics = _inspect_rendered_image(candidate, source_id)
+            except Exception as exc:
+                candidate.unlink(missing_ok=True)
+                layout_diagnostic[f"{mode}_error"] = f"{type(exc).__name__}: {exc}"
+                continue
+            candidate.replace(image_path)
+            return {
+                "render_layout_name": layout.name,
+                "render_layer_visibility_mode": mode,
+                "render_layout_entity_count": len(entities),
+                "render_layout_entity_types": dict(entity_types),
+                **image_metrics,
+            }
+
+    off_layers = [layer.dxf.name for layer in document.layers if layer.is_off()]
+    frozen_layers = [layer.dxf.name for layer in document.layers if layer.is_frozen()]
+    raise MEPReferenceError(
+        f"{source_id}: no DXF layout produced visible pixels; "
+        f"layouts={json.dumps(diagnostics, sort_keys=True)}; "
+        f"off_layers={off_layers[:30]}; frozen_layers={frozen_layers[:30]}"
+    )
+
+
 def read_catalog(path: Path = CATALOG_PATH) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
     if value.get("schema_version") != "nextai.mep-drawing-source-catalog.v1":
@@ -73,7 +218,6 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
     try:
         import requests
         import ezdxf
-        from ezdxf.addons.drawing import matplotlib as ezdxf_matplotlib
     except ImportError as exc:
         raise MEPReferenceError(
             "Install requests, ezdxf and matplotlib to download and render MEP DXF references."
@@ -119,45 +263,7 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
         raise MEPReferenceError(f"{source['id']}: model space has only {entity_count} entities.")
 
     image_path.parent.mkdir(parents=True, exist_ok=True)
-    # qsave uses the DXF drawing add-on's full layout/render pipeline. Explicit
-    # foreground/background colours prevent ACI-7 geometry disappearing when a
-    # source drawing's default background is dark or unspecified.
-    try:
-        ezdxf_matplotlib.qsave(
-            modelspace,
-            image_path,
-            bg="#FFFFFF",
-            fg="#111111",
-            dpi=150,
-            size_inches=(14, 10),
-        )
-    except Exception as exc:
-        raise MEPReferenceError(f"{source['id']}: DXF raster rendering failed: {exc}") from exc
-
-    try:
-        from PIL import Image, ImageChops, ImageStat
-        # Verify file integrity in a fresh image handle before decoding pixels.
-        with Image.open(image_path) as check_image:
-            width, height = check_image.size
-            if width < 500 or height < 350:
-                raise MEPReferenceError(f"{source['id']}: rendered sheet is too small: {check_image.size}.")
-            check_image.verify()
-        with Image.open(image_path) as image:
-            image.load()
-            rgb = image.convert("RGB")
-            white = Image.new("RGB", rgb.size, (255, 255, 255))
-            difference = ImageChops.difference(rgb, white)
-            visible_bounds = difference.getbbox()
-            if visible_bounds is None:
-                raise MEPReferenceError(f"{source['id']}: rendered sheet is blank; no visible drawing pixels.")
-            mean_difference = sum(ImageStat.Stat(difference).mean) / 3.0
-            if mean_difference < 0.5:
-                raise MEPReferenceError(
-                    f"{source['id']}: rendered sheet has insufficient visible contrast "
-                    f"(mean RGB difference {mean_difference:.3f})."
-                )
-    except ImportError as exc:
-        raise MEPReferenceError("Pillow is required to verify rendered DXF images.") from exc
+    render_metadata = _render_source_drawing(document, source["id"], image_path)
 
     return {
         "drawing_sha256": sha256_file(drawing_path),
@@ -166,8 +272,9 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
         "image_bytes": image_path.stat().st_size,
         "modelspace_entity_count": entity_count,
         "dxf_audit_error_count": len(auditor.errors),
-        "image_width": width,
-        "image_height": height,
+        **render_metadata,
+        "off_layer_names": [layer.dxf.name for layer in document.layers if layer.is_off()],
+        "frozen_layer_names": [layer.dxf.name for layer in document.layers if layer.is_frozen()],
         "insunits_header": document.header.get("$INSUNITS"),
     }
 
