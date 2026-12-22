@@ -39,6 +39,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertAlmostEqual(result["area_budget"]["unallocated_after_all_room_and_reserve_targets_m2"], 6.0, places=3)
         self.assertTrue(result["entry_access"]["entry_touches_requested_exterior_edge"])
         self.assertTrue(result["entry_access"]["all_placed_spaces_reachable_through_shared_walls"])
+        self.assertFalse(any("shaft" in space_id for space_id in result["entry_access"]["unreachable_space_ids"]))
         self.assertEqual(result["unmet_required_adjacencies"], [])
         for index, first in enumerate(result["placements"]):
             for second in result["placements"][index + 1:]:
