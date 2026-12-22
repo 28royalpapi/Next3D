@@ -6,7 +6,9 @@ on:
       - nextai-engineering-intake-principles
     paths:
       - "adapters/universal-host/design_intake.py"
+      - "adapters/universal-host/floorplan_contract.py"
       - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_irregular_floorplan_contract.py"
       - ".github/workflows/nextai-engineering-intake-feature-tests.yml"
 
 permissions:
