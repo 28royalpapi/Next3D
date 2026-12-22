@@ -136,11 +136,14 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
 
     try:
         from PIL import Image, ImageChops, ImageStat
+        # Verify file integrity in a fresh image handle before decoding pixels.
+        with Image.open(image_path) as check_image:
+            width, height = check_image.size
+            if width < 500 or height < 350:
+                raise MEPReferenceError(f"{source['id']}: rendered sheet is too small: {check_image.size}.")
+            check_image.verify()
         with Image.open(image_path) as image:
             image.load()
-            width, height = image.size
-            if width < 500 or height < 350:
-                raise MEPReferenceError(f"{source['id']}: rendered sheet is too small: {image.size}.")
             rgb = image.convert("RGB")
             white = Image.new("RGB", rgb.size, (255, 255, 255))
             difference = ImageChops.difference(rgb, white)
@@ -153,7 +156,6 @@ def _download_and_render(source: dict[str, Any], drawing_path: Path, image_path:
                     f"{source['id']}: rendered sheet has insufficient visible contrast "
                     f"(mean RGB difference {mean_difference:.3f})."
                 )
-            image.verify()
     except ImportError as exc:
         raise MEPReferenceError("Pillow is required to verify rendered DXF images.") from exc
 
