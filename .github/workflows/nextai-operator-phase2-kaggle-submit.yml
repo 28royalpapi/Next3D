@@ -414,6 +414,7 @@ jobs:
 
           refs = [
               "habeeblateef/nextai-native-engineering-operator-10000",
+              "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
               "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
               "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
           ]
@@ -440,6 +441,70 @@ jobs:
                       "KAGGLE_STATUS_COULD_NOT_BE_VERIFIED; refusing submission for safety: " + ref
                   )
           print("NO_CONFLICTING_ACTIVE_NEXTAI_KERNEL=PASS")
+          PY
+
+      - name: Run a separate Kaggle T4 GPU preflight before training submission
+        run: |
+          set -euo pipefail
+          GPU_PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          mkdir -p kaggle-phase2-submit-evidence
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-10000/gpu-preflight \
+            --accelerator NvidiaTeslaT4 \
+            --timeout 1800 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-gpu-preflight-push.log
+          python - <<'PY'
+          import subprocess, time
+          ref = "habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          deadline = time.time() + 90 * 60
+          success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          while time.time() < deadline:
+              result = subprocess.run(
+                  ["kaggle", "kernels", "status", ref],
+                  text=True, capture_output=True,
+              )
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_T4_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(marker in upper for marker in failure):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_FAILED: " + output)
+              if any(marker in upper for marker in success):
+                  break
+              if result.returncode and not any(
+                  marker in upper for marker in ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING")
+              ):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(20)
+          else:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-gpu-preflight-output"
+          kaggle kernels output "$GPU_PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-gpu-preflight-output"
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "phase2-gpu-preflight-output"
+          matches = list(root.rglob("nextai_phase2_gpu_preflight_receipt.json"))
+          if len(matches) != 1:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_RECEIPT_MISSING_OR_AMBIGUOUS")
+          receipt = json.loads(matches[0].read_text(encoding="utf-8"))
+          if receipt.get("status") != "PASS" or receipt.get("preflight_only") is not True:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_RECEIPT_NOT_PASS")
+          if receipt.get("training_started") is not False or receipt.get("optimizer_steps") != 0:
+              raise SystemExit("GPU_PREFLIGHT_MUST_NOT_START_TRAINING")
+          if "T4" not in str(receipt.get("gpu_name", "")).upper():
+              raise SystemExit("KAGGLE_DID_NOT_ASSIGN_NVIDIA_T4")
+          if int(receipt.get("gpu_vram_bytes", 0)) < 12 * 1024**3:
+              raise SystemExit("KAGGLE_T4_VRAM_PREFLIGHT_FAILED")
+          if receipt.get("cuda_matmul_smoke_test") != "PASS":
+              raise SystemExit("KAGGLE_CUDA_SMOKE_TEST_FAILED")
+          if len(receipt.get("attached_kaggle_datasets", [])) < 2:
+              raise SystemExit("KAGGLE_PHASE1_PHASE2_DATASETS_NOT_ATTACHED_TO_GPU_PREFLIGHT")
+          destination = Path(os.environ["GITHUB_WORKSPACE"]) / "kaggle-phase2-submit-evidence"
+          shutil.copy2(matches[0], destination / matches[0].name)
+          print("KAGGLE_T4_GPU_PREFLIGHT=PASS")
+          print(json.dumps(receipt, indent=2))
           PY
 
       - name: Push the private 10,000-step Phase 2 notebook to Kaggle T4
