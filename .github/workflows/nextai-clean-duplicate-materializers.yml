@@ -112,7 +112,7 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip
           python -m pip install "kaggle==2.2.6"
-          kaggle whoami
+          echo "Verifying Kaggle API authentication and remaining accelerator quota"
           kaggle quota
 
       - name: Verify the uploaded dataset source artifact
