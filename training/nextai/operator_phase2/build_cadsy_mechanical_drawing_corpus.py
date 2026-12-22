@@ -26,7 +26,7 @@ PROFILES = ("asme", "iso")
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 ANNOTATION_TYPES = {
     "label", "dimension", "callout", "feature_control_frame", "datum_definition",
-    "title_block_value", "title_block_label", "projection_third_angle",
+    "title_block_value", "title_block_label", "projection_first_angle", "projection_third_angle",
 }
 OUTPUT_SCHEMA = "nextai.cadsy-mechanical-drawing-pack.v1"
 
