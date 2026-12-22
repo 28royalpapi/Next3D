@@ -11,8 +11,8 @@
     "restore_rng_state": false
   },
   "phase2": {
-    "additional_optimizer_steps": 10000,
-    "cumulative_optimizer_steps_target": 16000,
+    "additional_optimizer_steps": 8000,
+    "cumulative_optimizer_steps_target": 14000,
     "effective_batch_size": 8,
     "max_sequence_length": 4096,
     "checkpoint_interval_steps": 100,
