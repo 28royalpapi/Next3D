@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0.0",
+  "units": "mm",
+  "building_name": "NextAI room-area regression",
+  "building_type": "residential",
+  "storey_name": "Ground Floor",
+  "wall_height_mm": 3000,
+  "wall_thickness_mm": 200,
+  "envelope": {
+    "width_mm": 10000,
+    "depth_mm": 10000,
+    "dimension_status": "confirmed"
+  },
+  "rooms": [
+    {
+      "id": "foyer",
+      "name": "Entrance Foyer",
+      "room_type": "foyer",
+      "rect": {
+        "x_mm": 0,
+        "y_mm": 0,
+        "width_mm": 2000,
+        "depth_mm": 3000
+      },
+      "target_area_m2": 6,
+      "min_area_m2": 5,
+      "max_area_m2": 7,
+      "dimension_status": "proposed"
+    },
+    {
+      "id": "living",
+      "name": "Living Room",
+      "room_type": "living",
+      "rect": {
+        "x_mm": 2000,
+        "y_mm": 0,
+        "width_mm": 8000,
+        "depth_mm": 6000
+      },
+      "target_area_m2": 48,
+      "min_area_m2": 42,
+      "max_area_m2": 54,
+      "dimension_status": "proposed"
+    }
+  ],
+  "openings": []
+}
