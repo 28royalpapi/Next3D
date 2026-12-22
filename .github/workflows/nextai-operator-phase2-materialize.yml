@@ -35,6 +35,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Restore pinned Hugging Face source cache
+        uses: actions/cache@v4
+        with:
+          path: .hf-cache
+          key: ${{ runner.os }}-nextai-msd-fcf10091b7f8133a984cd5eb7778d48579f87673
+          restore-keys: |
+            ${{ runner.os }}-nextai-msd-
+
       - name: Install CPU data-build dependencies
         run: |
           python -m pip install --upgrade pip
