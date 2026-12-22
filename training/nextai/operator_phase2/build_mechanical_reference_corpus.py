@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +61,7 @@ def _image_bytes(image: Any) -> bytes:
             raise ValueError(f"Expected a decoded PIL Image, received {type(image)!r}.")
         import io
         buffer = io.BytesIO()
-        image.convert("RGB").save(buffer, format="PNG", optimize=True)
+        image.convert("RGB").save(buffer, format="PNG", optimize=False, compress_level=1)
         return buffer.getvalue()
     except ImportError as exc:
         raise RuntimeError("Pillow is required to export mechanical drawing images.") from exc
@@ -155,6 +156,14 @@ def build_mechanical_pack(output_dir: Path) -> dict[str, Any]:
             seen_assembly_splits[assembly_id] = split
             image_bytes = _image_bytes(row.get("image"))
             image_hash = sha256_bytes(image_bytes)
+            processed = row_index + 1
+            if processed % 100 == 0 or processed == len(dataset[split]):
+                print(
+                    f"mechanical[{split}] processed {processed}/{len(dataset[split])} rows; "
+                    f"unique_source_ids={len(seen_ids)}",
+                    file=sys.stderr,
+                    flush=True,
+                )
             image_relative = Path("images") / split / f"{image_hash}.png"
             image_target = output_dir / image_relative
             image_target.parent.mkdir(parents=True, exist_ok=True)

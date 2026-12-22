@@ -118,6 +118,19 @@ def make_sft(root: Path) -> Path:
 
 
 class MechanicalReferenceCorpusTests(unittest.TestCase):
+    def test_image_export_uses_lossless_png_pixels_with_fast_compression(self):
+        import io
+        from PIL import Image
+        from build_mechanical_reference_corpus import _image_bytes
+
+        image = Image.new("RGB", (64, 32))
+        image.putpixel((17, 9), (230, 120, 45))
+        encoded = _image_bytes(image)
+        with Image.open(io.BytesIO(encoded)) as decoded:
+            self.assertEqual(decoded.size, (64, 32))
+            self.assertEqual(decoded.getpixel((17, 9)), (230, 120, 45))
+            self.assertEqual(decoded.format, "PNG")
+
     def test_converts_source_conversation_to_image_grounded_messages(self):
         messages = _to_messages({
             "id": "m-1",
