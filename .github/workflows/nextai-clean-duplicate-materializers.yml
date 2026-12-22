@@ -1,5 +1,6 @@
 name: NextAI cleanup superseded Phase 2 materializers
 # Keep the newest materializer commit and cancel older overlapping Phase 2 runs.
+# Re-run this cleanup whenever the gated submission or builder is updated.
 
 on:
   push:
