@@ -1167,6 +1167,58 @@
           "Those changes exactly allocate the stated balances. Ground floor: 8 + 10 = 18 m², so the sitting alcove is 8 m² and the living room becomes 38 m²; no balance remains. Upper floor: 9 + 6 + 4 = 19 m², so the family lounge becomes 25 m², a 6 m² linen room is added, and 4 m² remains flexible. I will present these as proposed schedules for your approval before changing room geometry. The layout must then place the private stair inside the duplex, provide a real stairwell opening through the upper slab, align its landing and headroom, keep the upper bedrooms private, and check that walls, openings, service shafts and dimensions remain coherent between the two drawings. I still need the footprint dimensions, orientation and entrance position before assigning room coordinates."
         ]
       ]
+    },
+    {
+      "id": "ten-bedroom-mansion-plot-to-floorplate-and-gfa",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "site_area_vs_floorplate_area",
+        "surveyed_plot_dimensions",
+        "road_frontage_and_orientation",
+        "setbacks_and_buildable_envelope",
+        "site_coverage",
+        "floor_area_ratio",
+        "ground_and_upper_floor_area",
+        "ten_bedroom_mansion",
+        "distinct_storey_plans",
+        "clarification_before_design"
+      ],
+      "messages": [
+        [
+          "user",
+          "I own a 2,000 m² plot and want a ten-bedroom mansion with a large main sitting room, a family lounge, dining, a big kitchen, office, study, gym and utility spaces. Start the design."
+        ],
+        [
+          "assistant",
+          "I should not treat the 2,000 m² land area as the building floor plate. First I need the surveyed plot width and depth, and which boundary fronts the access road. What are the plot dimensions and road-facing side?"
+        ],
+        [
+          "user",
+          "The survey is 50 m by 40 m. The 50 m boundary is the west frontage and it faces one public road."
+        ],
+        [
+          "assistant",
+          "That confirms a 2,000 m² plot with a 50 m west road frontage. It still does not tell me the permitted building footprint. I need the approved front, rear and side setbacks, the site-coverage limit, and any floor-area-ratio or upper-floor restriction. What planning limits are confirmed for this site?"
+        ],
+        [
+          "user",
+          "The approved front setback is 6 m, rear setback 4 m, and both side setbacks are 3 m. Site coverage is capped at 35% of the plot. The house can be ground plus one upper floor. I do not have an FAR figure."
+        ],
+        [
+          "assistant",
+          "I can now calculate the horizontal planning envelope without inventing a code rule. Across the 50 m frontage, the two 3 m side setbacks leave 44 m. Along the 40 m depth, the 6 m front and 4 m rear setbacks leave 30 m. The setback envelope is therefore 44 m × 30 m = 1,320 m². The separate 35% site-coverage cap is 0.35 × 2,000 = 700 m², so the maximum ground footprint from the stated constraints is 700 m², subject to access, parking, easements and any other approval conditions. The 1,320 m² envelope is not permission to cover all of it. Two storeys also do not establish total gross floor area: without an FAR or approved upper-floor limit, I must not assume that the upper floor can cover the same area. Do you have an approved upper-floor limit, or should I keep it as an unresolved planning constraint?"
+        ],
+        [
+          "user",
+          "Keep FAR and the upper-floor limit unresolved for now. Propose a ground floor and a different first floor, with five bedrooms on each level, and show the assumptions separately."
+        ],
+        [
+          "assistant",
+          "I will prepare two distinct floor plans, not duplicate the ground floor. I will keep the confirmed site facts (2,000 m² plot, west frontage, 1,320 m² setback envelope and 700 m² maximum ground footprint) separate from proposed floor areas. I will mark FAR and the permitted upper-floor area as unconfirmed, and will not present the proposal as planning-approved. Before placing rooms, I need to know whether the master suite belongs on the ground or first floor. Which level should contain the master suite?"
+        ]
+      ]
     }
   ]
 }
