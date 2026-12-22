@@ -41,7 +41,7 @@ class OperatorTrainingContractTests(unittest.TestCase):
             "architectural_reference_pack_status": "PASS",
             "architectural_reference_license": "CC-BY-4.0",
             "cross_host_mep_allocation_confirmed": False,
-            "phase_two_optimizer_steps_target": 10000,
+            "phase_two_optimizer_steps_target": 8000,
             "distinct_architectural_reference_plan_count": 200,
             "selected_apartment_unit_count": 200,
             "distinct_apartment_unit_typology_count": 30,
@@ -60,90 +60,90 @@ class OperatorTrainingContractTests(unittest.TestCase):
             ],
         }
 
-    def test_accepts_exact_7600_reference_derived_operation_records_and_10000_steps(self):
-        trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=10000)
+    def test_accepts_exact_7600_reference_derived_operation_records_and_8000_steps(self):
+        trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=8000)
 
     def test_accepts_training_with_desktop_acceptance_deferred(self):
         manifest = self.manifest()
         self.assertEqual(manifest["native_trace_training_records"], 0)
         self.assertEqual(manifest["native_host_acceptance_status"], "DEFERRED_POST_TRAINING")
-        trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+        trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
-    def test_rejects_disqualified_8000_and_superseded_9000_step_targets(self):
-        for steps in (8000, 9000):
+    def test_rejects_superseded_10000_and_9000_step_targets(self):
+        for steps in (10000, 9000):
             with self.subTest(steps=steps):
-                with self.assertRaisesRegex(ValueError, "exactly 10000"):
+                with self.assertRaisesRegex(ValueError, "exactly 8000"):
                     trainer.validate_operator_phase2_manifest(self.manifest(), max_steps=steps)
 
     def test_rejects_missing_architectural_reference_corpus(self):
         manifest = self.manifest()
         manifest["distinct_architectural_reference_plan_count"] = 199
         with self.assertRaisesRegex(ValueError, "at least 200"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_footprint_shape_family(self):
         manifest = self.manifest()
         manifest["footprint_shape_coverage"].remove("t_shaped")
         with self.assertRaisesRegex(ValueError, "all required footprint shapes"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_unapproved_cross_host_mep_allocation(self):
         with self.assertRaisesRegex(ValueError, "not been approved"):
             trainer.validate_operator_phase2_manifest(
-                self.manifest(), max_steps=10000, cross_host_mep_approved=True
+                self.manifest(), max_steps=8000, cross_host_mep_approved=True
             )
 
     def test_rejects_knowledge_corpus_or_incomplete_operator_dataset(self):
         manifest = self.manifest()
         manifest["training_is_operator_only"] = False
         with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_host_allocation(self):
         manifest = self.manifest()
         manifest["training_allocation_actual"]["autocad"] = 3199
         with self.assertRaisesRegex(ValueError, "training_allocation_actual"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_apartment_unit_plan_diversity(self):
         manifest = self.manifest()
         manifest["selected_apartment_unit_count"] = 199
         with self.assertRaisesRegex(ValueError, "individual apartment unit plans"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_one_two_three_bedroom_coverage(self):
         manifest = self.manifest()
         manifest["apartment_unit_bedroom_count_coverage"] = [2, 3]
         with self.assertRaisesRegex(ValueError, "one-, two- and three-bedroom"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_paired_storeys_or_stairs(self):
         manifest = self.manifest()
         manifest["paired_storey_group_count"] = 29
         with self.assertRaisesRegex(ValueError, "paired storey references"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
         manifest = self.manifest()
         manifest["staircase_reference_records"] = 29
         with self.assertRaisesRegex(ValueError, "stair-containing floorplans"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_false_native_trace_labelling(self):
         manifest = self.manifest()
         manifest["native_trace_training_records"] = 7600
         with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_operation_source_register(self):
         manifest = self.manifest()
         manifest["source_register"] = []
         with self.assertRaisesRegex(ValueError, "source register"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
     def test_rejects_missing_architectural_pack_license(self):
         manifest = self.manifest()
         manifest["architectural_reference_license"] = "unknown"
         with self.assertRaisesRegex(ValueError, "7,600-record/four-host"):
-            trainer.validate_operator_phase2_manifest(manifest, max_steps=10000)
+            trainer.validate_operator_phase2_manifest(manifest, max_steps=8000)
 
 
 if __name__ == "__main__":
