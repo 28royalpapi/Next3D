@@ -14,9 +14,11 @@ on:
 permissions:
   contents: read
 
+# Use a commit-specific group so a stale runner from an earlier materialization
+# cannot block the corrected data build for the same branch.
 concurrency:
-  group: nextai-phase2-materialization-${{ github.ref }}
-  cancel-in-progress: true
+  group: nextai-phase2-materialization-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   materialize:
