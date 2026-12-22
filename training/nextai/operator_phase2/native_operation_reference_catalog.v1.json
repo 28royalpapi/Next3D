@@ -541,6 +541,105 @@
       "publisher": "Autodesk Revit API 2026",
       "source_kind": "official_product_documentation_or_api_reference",
       "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_sketcher_scripting",
+      "host": "freecad",
+      "title": "Sketcher scripting: geometry and constraints",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Sketcher_scripting.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_body_scripting",
+      "host": "freecad",
+      "title": "PartDesign Body scripting and feature container",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/PartDesign_Body.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_additive_pipe",
+      "host": "freecad",
+      "title": "PartDesign Additive Pipe",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/PartDesign_AdditivePipe.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_hole",
+      "host": "freecad",
+      "title": "PartDesign Hole",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/PartDesign_Hole.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_subtractive_loft",
+      "host": "freecad",
+      "title": "PartDesign Subtractive Loft",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/PartDesign_SubtractiveLoft.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_draft_ortho_array",
+      "host": "freecad",
+      "title": "Draft OrthoArray",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Draft_OrthoArray.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_draft_clone",
+      "host": "freecad",
+      "title": "Draft Clone",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Draft_Clone.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_techdraw_page",
+      "host": "freecad",
+      "title": "TechDraw Page and drawing template",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/TechDraw_PageDefault.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_techdraw_section",
+      "host": "freecad",
+      "title": "TechDraw Section View",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/TechDraw_SectionView.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_techdraw_dimension",
+      "host": "freecad",
+      "title": "TechDraw Dimension",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/TechDraw_Dimension.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "freecad_step_export",
+      "host": "freecad",
+      "title": "FreeCAD Topological Data scripting: STEP import and export",
+      "url": "https://github.com/FreeCAD/FreeCAD-documentation/blob/main/wiki/Topological_data_scripting.md",
+      "publisher": "FreeCAD official documentation",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
     }
   ],
   "host_ui_surfaces": {
@@ -3637,6 +3736,390 @@
         [
           "precheck",
           "Viewport.CanAddViewToSheet(document, sheetId, viewId)"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.sketch_geometry",
+      "host": "freecad",
+      "label": "Add parametric geometry to a Sketcher sketch",
+      "native_identifier": "Sketcher::SketchObject.addGeometry(geometry, construction=False)",
+      "source_ids": [
+        "freecad_sketcher_scripting",
+        "freecad_sketch"
+      ],
+      "ui_surface": "Sketcher workbench: Create geometry",
+      "parameters": [
+        [
+          "document",
+          "active FreeCAD document"
+        ],
+        [
+          "sketch",
+          "existing Sketcher::SketchObject in the intended body or document"
+        ],
+        [
+          "geometry",
+          "supported Part geometry such as a line segment, arc or circle in the sketch plane"
+        ],
+        [
+          "construction",
+          "explicit construction-geometry flag; keep construction and profile geometry separate"
+        ],
+        [
+          "recompute",
+          "recompute and inspect solver result after insertion"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.sketch_constraint",
+      "host": "freecad",
+      "label": "Constrain sketch geometry and dimensions",
+      "native_identifier": "Sketcher::SketchObject.addConstraint(Sketcher.Constraint(...))",
+      "source_ids": [
+        "freecad_sketcher_scripting",
+        "freecad_sketch"
+      ],
+      "ui_surface": "Sketcher workbench: Constrain geometry",
+      "parameters": [
+        [
+          "sketch",
+          "existing Sketcher::SketchObject"
+        ],
+        [
+          "constraint",
+          "geometric or dimensional Sketcher.Constraint with valid geometry indices and point positions"
+        ],
+        [
+          "constraint_intent",
+          "horizontal/vertical/coincident/parallel/perpendicular/equal/tangent or explicit dimension where appropriate"
+        ],
+        [
+          "solver_check",
+          "recompute; inspect degrees of freedom and conflicting/redundant constraints"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.body",
+      "host": "freecad",
+      "label": "Create a PartDesign Body and add editable features",
+      "native_identifier": "Document.addObject('PartDesign::Body', name); Body.addObject(feature)",
+      "source_ids": [
+        "freecad_body_scripting"
+      ],
+      "ui_surface": "Part Design workbench: Create body",
+      "parameters": [
+        [
+          "document",
+          "active FreeCAD document"
+        ],
+        [
+          "name",
+          "unique body internal name"
+        ],
+        [
+          "feature",
+          "supported PartDesign feature or sketch to add to body"
+        ],
+        [
+          "active_body",
+          "activate intended body before creating body-dependent features"
+        ],
+        [
+          "recompute",
+          "recompute and verify Body.Tip and valid solid shape"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.additive_pipe",
+      "host": "freecad",
+      "label": "Sweep a profile along an open or closed path",
+      "native_identifier": "PartDesign::AdditivePipe",
+      "source_ids": [
+        "freecad_additive_pipe",
+        "freecad_partdesign"
+      ],
+      "ui_surface": "Part Design workbench: Additive Pipe",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "closed sketch or suitable face defining the cross-section"
+        ],
+        [
+          "spine",
+          "open or closed path sketch/wire"
+        ],
+        [
+          "transition_and_orientation",
+          "confirm corner transition and profile orientation where the path changes direction"
+        ],
+        [
+          "result_check",
+          "recompute and verify one valid contiguous solid"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.hole",
+      "host": "freecad",
+      "label": "Create a parametric hole feature",
+      "native_identifier": "PartDesign::Hole",
+      "source_ids": [
+        "freecad_hole",
+        "freecad_partdesign"
+      ],
+      "ui_surface": "Part Design workbench: Hole",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body with a valid solid"
+        ],
+        [
+          "profile",
+          "supported sketch/circular profile with placement on the intended support face"
+        ],
+        [
+          "hole_parameters",
+          "confirmed diameter, depth or through-all setting, drill point, thread and countersink options when shown"
+        ],
+        [
+          "support",
+          "verify attachment and direction before applying cut"
+        ],
+        [
+          "result_check",
+          "recompute and validate hole count, diameter, depth and remaining solid"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.subtractive_loft",
+      "host": "freecad",
+      "label": "Cut a loft between section profiles",
+      "native_identifier": "PartDesign::SubtractiveLoft",
+      "source_ids": [
+        "freecad_subtractive_loft",
+        "freecad_partdesign"
+      ],
+      "ui_surface": "Part Design workbench: Subtractive Loft",
+      "parameters": [
+        [
+          "body",
+          "active PartDesign Body"
+        ],
+        [
+          "profile",
+          "first closed section sketch"
+        ],
+        [
+          "sections",
+          "ordered compatible section sketches"
+        ],
+        [
+          "ruled_and_closed",
+          "choose ruled/closed behaviour from the drawing brief"
+        ],
+        [
+          "result_check",
+          "recompute and validate cut continuity and resulting solid"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.draft_ortho_array",
+      "host": "freecad",
+      "label": "Create a parametric orthogonal array of an object",
+      "native_identifier": "Draft OrthoArray / Draft.make_ortho_array",
+      "source_ids": [
+        "freecad_draft_ortho_array"
+      ],
+      "ui_surface": "Draft workbench: OrthoArray",
+      "parameters": [
+        [
+          "source_object",
+          "one selected source object or component"
+        ],
+        [
+          "array_directions",
+          "confirmed X/Y/Z direction vectors and repetition counts"
+        ],
+        [
+          "spacing",
+          "explicit spacing in document units"
+        ],
+        [
+          "use_link",
+          "choose link-based instances where supported and suitable"
+        ],
+        [
+          "result_check",
+          "verify instance count, bounding extents and no unintended overlaps"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.draft_clone",
+      "host": "freecad",
+      "label": "Create a linked Draft clone of an object",
+      "native_identifier": "Draft.make_clone(object)",
+      "source_ids": [
+        "freecad_draft_clone"
+      ],
+      "ui_surface": "Draft workbench: Clone",
+      "parameters": [
+        [
+          "source_object",
+          "existing source object"
+        ],
+        [
+          "placement",
+          "confirmed clone placement/offset"
+        ],
+        [
+          "scale",
+          "explicit scale factor when requested; default unchanged"
+        ],
+        [
+          "link_semantics",
+          "verify clone remains linked to source geometry"
+        ],
+        [
+          "result_check",
+          "check clone placement, dependencies and object identity"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.techdraw_page",
+      "host": "freecad",
+      "label": "Create a TechDraw page and apply a drawing template",
+      "native_identifier": "Document.addObject('TechDraw::DrawPage', name)",
+      "source_ids": [
+        "freecad_techdraw_page",
+        "freecad_techdraw_workbench"
+      ],
+      "ui_surface": "TechDraw workbench: Insert Page",
+      "parameters": [
+        [
+          "document",
+          "active FreeCAD document"
+        ],
+        [
+          "page",
+          "TechDraw::DrawPage"
+        ],
+        [
+          "template",
+          "valid TechDraw::DrawSVGTemplate or chosen page template"
+        ],
+        [
+          "paper_size",
+          "confirmed sheet size, orientation and title block"
+        ],
+        [
+          "result_check",
+          "verify page template and view placements"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.techdraw_section",
+      "host": "freecad",
+      "label": "Create a section view on a TechDraw page",
+      "native_identifier": "TechDraw::DrawViewSection",
+      "source_ids": [
+        "freecad_techdraw_section",
+        "freecad_techdraw"
+      ],
+      "ui_surface": "TechDraw workbench: Insert Section View",
+      "parameters": [
+        [
+          "source_view",
+          "existing TechDraw view of the target shape"
+        ],
+        [
+          "section_direction",
+          "confirmed section direction and cut-line reference"
+        ],
+        [
+          "section_origin",
+          "cut location/coordinate in view context"
+        ],
+        [
+          "page",
+          "target TechDraw page"
+        ],
+        [
+          "result_check",
+          "verify cut geometry, projection alignment and visible section result"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.techdraw_dimension",
+      "host": "freecad",
+      "label": "Add a native TechDraw dimension to a drawing view",
+      "native_identifier": "TechDraw::DrawViewDimension",
+      "source_ids": [
+        "freecad_techdraw_dimension",
+        "freecad_techdraw"
+      ],
+      "ui_surface": "TechDraw workbench: Insert Dimension",
+      "parameters": [
+        [
+          "source_view",
+          "target TechDraw view"
+        ],
+        [
+          "references",
+          "valid geometric edge/vertex references from the view"
+        ],
+        [
+          "dimension_type",
+          "linear, diameter, radius, angle or ordinate as appropriate"
+        ],
+        [
+          "format",
+          "preserve source units, precision and tolerances"
+        ],
+        [
+          "result_check",
+          "verify dimension references and displayed value against model geometry"
+        ]
+      ]
+    },
+    {
+      "id": "freecad.step_export",
+      "host": "freecad",
+      "label": "Export selected native shapes to STEP",
+      "native_identifier": "Part.export(objects, filename) / Shape.exportStep(filename)",
+      "source_ids": [
+        "freecad_step_export"
+      ],
+      "ui_surface": "File: Export; STEP (*.step, *.stp)",
+      "parameters": [
+        [
+          "objects",
+          "explicit list of target solid/compound objects; avoid exporting unrelated hidden objects"
+        ],
+        [
+          "filename",
+          "approved output path ending in .step or .stp"
+        ],
+        [
+          "export_options",
+          "use host-version supported STEP preferences and preserve object placement"
+        ],
+        [
+          "result_check",
+          "verify file exists, nonzero size and re-imports into a fresh document"
         ]
       ]
     }
