@@ -1,10 +1,11 @@
 from __future__ import annotations
 import hashlib, json, struct, sys, tempfile, unittest, zlib
+from unittest.mock import patch
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 PHASE2=ROOT/"training"/"nextai"/"operator_phase2"
 sys.path.insert(0,str(PHASE2))
-from build_draftforge_mechanical_drawing_corpus import DATASET_REVISION,DRAFTFORGE_SHUFFLE_BUFFER_SIZE,FAMILIES,HOSTS,SPLITS,_assign_part_splits,append_draftforge_examples,validate_draftforge_pack
+from build_draftforge_mechanical_drawing_corpus import DATASET_ID,DATASET_REVISION,DRAFTFORGE_SHUFFLE_BUFFER_SIZE,FAMILIES,HOSTS,SPLITS,_assign_part_splits,_draftforge_stream,_image_bytes,append_draftforge_examples,validate_draftforge_pack
 
 def tiny_png(width=1100,height=780,marker=0):
  def chunk(kind,data):
@@ -19,6 +20,25 @@ def sample_script(value):
 class DraftForgeCorpusTests(unittest.TestCase):
  def test_streaming_shuffle_buffer_is_memory_bounded(self):
   self.assertEqual(DRAFTFORGE_SHUFFLE_BUFFER_SIZE,128)
+
+ def test_stream_uses_lazy_image_decode_before_shuffle(self):
+  class FakeDataset:
+   def __init__(self): self.cast=None; self.shuffle_args=None
+   def cast_column(self,name,feature): self.cast=(name,feature); return self
+   def shuffle(self,seed,buffer_size): self.shuffle_args=(seed,buffer_size); return self
+  fake=FakeDataset()
+  with patch("datasets.load_dataset",return_value=fake) as load_dataset:
+   result=_draftforge_stream()
+  load_dataset.assert_called_once_with(DATASET_ID,"all",split="train",streaming=True,revision=DATASET_REVISION)
+  self.assertEqual(fake.cast[0],"image")
+  self.assertIs(fake.cast[1].decode,False)
+  self.assertEqual(fake.shuffle_args,(20261222,DRAFTFORGE_SHUFFLE_BUFFER_SIZE))
+  self.assertIs(result,fake)
+
+ def test_lazy_image_payload_is_decoded_only_when_requested(self):
+  payload=tiny_png(width=20,height=20,marker=7)
+  encoded=_image_bytes({"bytes":payload,"path":None})
+  self.assertTrue(encoded.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
 
  def make_pack(self,root):
   records=[]

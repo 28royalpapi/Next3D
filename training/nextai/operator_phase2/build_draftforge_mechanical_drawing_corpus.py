@@ -25,7 +25,8 @@ FAMILIES = (
  "key","pillowblock","flangehousing","linearblock","lever","link","conrod","graphlink","masterrod","knob",
 )
 SAMPLES_PER_FAMILY, TRAIN_PER_FAMILY, VALIDATION_PER_FAMILY, TEST_PER_FAMILY = 30,20,5,5
-# Keep the streaming shuffle bounded: each buffered row can retain a decoded drawing image.
+# Keep the streaming shuffle bounded. The image column is cast to decode=False
+# before buffering, so rows retain compressed payloads rather than decoded RGB frames.
 DRAFTFORGE_SHUFFLE_BUFFER_SIZE = 128
 
 class DraftForgeError(ValueError): pass
@@ -91,12 +92,19 @@ def _image_bytes(image_value: Any) -> bytes:
    buffer=io.BytesIO(); image.convert("RGB").save(buffer,format="PNG"); return buffer.getvalue()
  raise DraftForgeError("Image value was not a decoded image or image byte payload.")
 
-def _selected_source_rows(max_rows: int|None=None) -> list[dict[str,Any]]:
+def _draftforge_stream():
  try:
-  from datasets import load_dataset
+  from datasets import Image as DatasetImage, load_dataset
  except ImportError as exc: raise RuntimeError("Install datasets and huggingface_hub to fetch DraftForge.") from exc
  dataset=load_dataset(DATASET_ID,"all",split="train",streaming=True,revision=DATASET_REVISION)
- dataset=dataset.shuffle(seed=20261222,buffer_size=DRAFTFORGE_SHUFFLE_BUFFER_SIZE)
+ # Decode only selected drawings later in _image_bytes(). This prevents the
+ # streaming shuffle buffer and the 600-row selection map retaining full-size
+ # decoded PIL images simultaneously on the CPU runner.
+ dataset=dataset.cast_column("image",DatasetImage(decode=False))
+ return dataset.shuffle(seed=20261222,buffer_size=DRAFTFORGE_SHUFFLE_BUFFER_SIZE)
+
+def _selected_source_rows(max_rows: int|None=None) -> list[dict[str,Any]]:
+ dataset=_draftforge_stream()
  by_family={family:{} for family in FAMILIES}; scanned=0
  for row in dataset:
   scanned+=1
