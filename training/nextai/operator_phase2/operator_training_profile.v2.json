@@ -11,8 +11,8 @@
     "restore_rng_state": false
   },
   "phase2": {
-    "additional_optimizer_steps": 8000,
-    "cumulative_optimizer_steps_target": 14000,
+    "additional_optimizer_steps": 10000,
+    "cumulative_optimizer_steps_target": 16000,
     "effective_batch_size": 8,
     "max_sequence_length": 4096,
     "checkpoint_interval_steps": 100,
@@ -181,8 +181,8 @@
       "operation_reference_records_not_mislabelled_as_native_execution_traces"
     ],
     "required_after_training": [
-      "exact_8000_phase2_optimizer_steps_verified",
-      "14000_cumulative_step_accounting_verified",
+      "exact_10000_phase2_optimizer_steps_verified",
+      "16000_cumulative_step_accounting_verified",
       "four_host_actual_desktop_acceptance_suite_passed_in_installed_versions",
       "native_host_acceptance.v1.json with actual desktop PASS evidence for all required host families",
       "host-specific adapters expanded to expose required native operations and live schemas",
@@ -208,7 +208,7 @@
       "desktop_acceptance_status": "DEFERRED_POST_TRAINING",
       "native_host_acceptance_report_present": false,
       "kaggle_gpu_submission_authorized": false,
-      "reason": "The reference builders and validators are defined, but their source assets have not yet been downloaded into a verified package. Desktop acceptance is a post-training release gate; reference examples are not real execution traces.",
+      "reason": "The exact-commit materializer downloads and verifies the reference-derived operation procedures, licensed floor-plan images, individual apartment-unit plans, mechanical/MEP references and split manifests before GPU submission. These are operation-learning procedures and drawing examples, not successful native desktop executions. The 105-case four-host desktop practical exam and actual save/close/reopen evidence remain mandatory before professional release.",
       "apartment_unit_plans_ingested": 0,
       "apartment_unit_plans_target": 200,
       "distinct_apartment_typologies_ingested": 0,
