@@ -68,7 +68,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "architectural-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "architectural-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "selected_training_plan_count", "validation_plan_count",
               "test_plan_count", "distinct_apartment_typology_count",
@@ -88,7 +88,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "native-operation-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "native-operation-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "training_record_count", "training_allocation_actual",
               "validation_record_count", "test_record_count",
@@ -106,7 +106,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "mechanical-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "mechanical-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "record_count", "split_counts",
               "unique_image_hashes", "unique_assembly_families",
@@ -122,7 +122,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "mep-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "mep-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "record_count", "discipline_split_coverage",
               "drawing_count", "license",
@@ -138,7 +138,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "cadsy-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "cadsy-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "part_count", "drawing_count",
               "drawing_split_counts", "license",
@@ -154,7 +154,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          value = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "draftforge-build.json".read_text())
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "draftforge-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "drawing_count", "family_count", "split_counts",
               "unique_part_ids", "license",
