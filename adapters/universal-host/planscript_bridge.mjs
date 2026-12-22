@@ -481,9 +481,9 @@ function run(intentSource, options = {}) {
       name: room.label || room.id,
       room_type: room.type,
       rect: rectMm(room),
-      target_area_m2: requested.target_area_m2 == null ? null : Number(requested.target_area_m2),
-      min_area_m2: requested.min_area_m2 == null ? null : Number(requested.min_area_m2),
-      max_area_m2: requested.max_area_m2 == null ? null : Number(requested.max_area_m2),
+      ...(requested.target_area_m2 == null ? {} : {target_area_m2: Number(requested.target_area_m2)}),
+      ...(requested.min_area_m2 == null ? {} : {min_area_m2: Number(requested.min_area_m2)}),
+      ...(requested.max_area_m2 == null ? {} : {max_area_m2: Number(requested.max_area_m2)}),
       source: "deterministic_planscript_solver",
       dimension_status: "proposed",
     };
