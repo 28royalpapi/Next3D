@@ -141,18 +141,29 @@ jobs:
       - name: Build mechanical orthographic and assembly references
         timeout-minutes: 75
         run: |
-          set -euo pipefail
-          python training/nextai/operator_phase2/build_mechanical_reference_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/mechanical-reference-pack"             > "$RUNNER_TEMP/mechanical-build.json"             2> "$RUNNER_TEMP/mechanical-build.log"
+          set -uo pipefail
+          BUILD_STDOUT="$RUNNER_TEMP/mechanical-build.json"
+          BUILD_LOG="$RUNNER_TEMP/mechanical-build.log"
+          set +e
+          python training/nextai/operator_phase2/build_mechanical_reference_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/mechanical-reference-pack"             > "$BUILD_STDOUT" 2> "$BUILD_LOG"
+          BUILD_STATUS=$?
+          set -e
+          echo "MECHANICAL_BUILDER_EXIT_CODE=$BUILD_STATUS"
+          tail -n 100 "$BUILD_LOG" || true
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo "MECHANICAL_REFERENCE_BUILD_FAILED"
+            exit "$BUILD_STATUS"
+          fi
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
-          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "mechanical-build.json").read_text())
+          value = json.loads((Path(os.environ["RUNNER_TEMP"]) / "mechanical-build.json").read_text())
           print(json.dumps({key: value.get(key) for key in (
               "status", "record_count", "split_counts",
-              "unique_image_hashes", "unique_assembly_families",
+              "unique_image_hashes", "duplicate_image_references",
+              "assembly_family_count", "license",
           )}, indent=2))
           PY
-          tail -n 30 "$RUNNER_TEMP/mechanical-build.log" || true
 
       - name: Build HVAC electrical and plumbing MEP references
         timeout-minutes: 30
