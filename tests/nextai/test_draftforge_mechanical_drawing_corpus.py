@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hashlib, json, struct, sys, tempfile, unittest, zlib
+import hashlib, json, struct, sys, tempfile, types, unittest, zlib
 from unittest.mock import patch
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -27,11 +27,19 @@ class DraftForgeCorpusTests(unittest.TestCase):
    def cast_column(self,name,feature): self.cast=(name,feature); return self
    def shuffle(self,seed,buffer_size): self.shuffle_args=(seed,buffer_size); return self
   fake=FakeDataset()
-  with patch("datasets.load_dataset",return_value=fake) as load_dataset:
+  load_calls=[]
+  class FakeImage:
+   def __init__(self,decode=True): self.decode=decode
+  def fake_load_dataset(*args,**kwargs):
+   load_calls.append((args,kwargs))
+   return fake
+  fake_datasets=types.SimpleNamespace(Image=FakeImage,load_dataset=fake_load_dataset)
+  with patch.dict(sys.modules,{"datasets":fake_datasets}):
    result=_draftforge_stream()
-  load_dataset.assert_called_once_with(DATASET_ID,"all",split="train",streaming=True,revision=DATASET_REVISION)
+  self.assertEqual(load_calls,[( (DATASET_ID,"all"), {"split":"train","streaming":True,"revision":DATASET_REVISION})])
   self.assertEqual(fake.cast[0],"image")
-  self.assertIs(fake.cast[1].decode,False)
+  self.assertIsInstance(fake.cast[1],FakeImage)
+  self.assertFalse(fake.cast[1].decode)
   self.assertEqual(fake.shuffle_args,(20261222,DRAFTFORGE_SHUFFLE_BUFFER_SIZE))
   self.assertIs(result,fake)
 
