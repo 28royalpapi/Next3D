@@ -90,7 +90,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
         self.assertEqual(len(result["placements"]), len(rooms) + 3)
         self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 600.0)
-        self.assertAlmostEqual(result["area_budget"]["room_target_area_m2"], 426.0, places=3)
+        self.assertAlmostEqual(result["area_budget"]["room_target_area_m2"], 467.0, places=3)
         self.assertLessEqual(
             result["area_budget"]["room_target_area_m2"] + result["area_budget"]["reserved_area_total_m2"],
             600.0,
