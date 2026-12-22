@@ -99,7 +99,7 @@ class ArchitecturalInterviewTests(unittest.TestCase):
         }
         question = next_required_question(brief)
         self.assertEqual(question["field"], "residential_unit_arrangement")
-        self.assertIn("facing the road/front", question["question"])
+        self.assertIn("facing the access road/front", question["question"])
         self.assertIn("rear", question["question"])
 
     def test_named_ensuite_is_attached_to_the_selected_bedroom(self):
