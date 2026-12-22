@@ -1,0 +1,269 @@
+name: NextAI Phase 2 data materialization
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-operator-phase2-materialize.yml"
+      - "training/nextai/operator_phase2/**"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/operator_dialogue_examples.v1.json"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  materialize:
+    name: Download, build and validate Kaggle training data
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HF_HOME: ${{ runner.temp }}/hf-cache
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout the exact operator branch
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-native-operator-10000
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CPU data-build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install             "datasets>=3.0,<5"             "huggingface_hub>=0.30,<2"             "shapely>=2.0"             pillow ezdxf matplotlib requests pyarrow
+
+      - name: Record exact source revision and verify builders compile
+        run: |
+          git rev-parse HEAD | tee "$RUNNER_TEMP/nextai-source-commit.txt"
+          python -m py_compile             training/nextai/operator_phase2/build_architectural_reference_corpus.py             training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             training/nextai/operator_phase2/build_native_operation_reference_dataset.py             training/nextai/operator_phase2/build_mechanical_reference_corpus.py             training/nextai/operator_phase2/build_mep_reference_corpus.py             training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_operator_dialogue_dataset.py
+
+      - name: Build pinned architectural, mechanical, MEP and operation-learning sources
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/nextai-phase2-materialized"
+          mkdir -p "$ROOT"
+          PHASE2="training/nextai/operator_phase2"
+
+          python "$PHASE2/build_architectural_reference_corpus.py"             --output-dir "$ROOT/architectural-reference-pack"             --train-count 200 --validation-count 40 --test-count 50
+
+          python "$PHASE2/build_apartment_unit_plan_corpus.py"             --pack-dir "$ROOT/architectural-reference-pack"
+
+          python "$PHASE2/build_native_operation_reference_dataset.py"             --catalog "$PHASE2/native_operation_reference_catalog.v1.json"             --architectural-reference-pack "$ROOT/architectural-reference-pack"             --output-dir "$ROOT/native-sft"
+
+          python "$PHASE2/build_mechanical_reference_corpus.py"             --output-dir "$ROOT/mechanical-reference-pack"
+
+          python "$PHASE2/build_mep_reference_corpus.py"             --catalog "$PHASE2/mep_drawing_sources.v1.json"             --output-dir "$ROOT/mep-reference-pack"
+
+          python "$PHASE2/build_cadsy_mechanical_drawing_corpus.py"             --output-dir "$ROOT/cadsy-mechanical-drawing-pack"
+
+          python "$PHASE2/build_draftforge_mechanical_drawing_corpus.py"             --output-dir "$ROOT/draftforge-mechanical-drawing-pack"
+
+          echo "NEXTAI_DATA_ROOT=$ROOT" >> "$GITHUB_ENV"
+
+      - name: Validate source packs and exact host allocation
+        run: |
+          export NEXTAI_REPO="$GITHUB_WORKSPACE"
+          export NEXTAI_ROOT="$NEXTAI_DATA_ROOT"
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          repo = Path(os.environ["NEXTAI_REPO"])
+          root = Path(os.environ["NEXTAI_ROOT"])
+          phase2 = repo / "training/nextai/operator_phase2"
+          sys.path.insert(0, str(phase2))
+
+          from build_architectural_reference_corpus import validate_reference_pack
+          from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
+          from build_mechanical_reference_corpus import validate_mechanical_pack
+          from build_mep_reference_corpus import validate_mep_pack
+          from build_cadsy_mechanical_drawing_corpus import validate_cadsy_drawing_pack
+          from build_draftforge_mechanical_drawing_corpus import validate_draftforge_pack
+
+          expected = {"autocad": 2660, "revit": 2660, "freecad": 1140, "bimcraft": 1140}
+          sft = root / "native-sft"
+          operation = json.loads((sft / "dataset_manifest.json").read_text())
+          arch = validate_reference_pack(root / "architectural-reference-pack")
+          units = validate_apartment_unit_pack(root / "architectural-reference-pack")
+          mech = validate_mechanical_pack(root / "mechanical-reference-pack")
+          mep = validate_mep_pack(root / "mep-reference-pack", phase2 / "mep_drawing_sources.v1.json")
+          cadsy = validate_cadsy_drawing_pack(root / "cadsy-mechanical-drawing-pack")
+          draftforge = validate_draftforge_pack(root / "draftforge-mechanical-drawing-pack")
+
+          assert operation["status"] == "PASS"
+          assert operation["training_record_count"] == 7600
+          assert operation["training_allocation_actual"] == expected
+          assert operation["reference_derived_operation_training_records"] == 7600
+          assert operation["native_trace_training_records"] == 0
+          assert operation["operation_reference_records_are_native_traces"] is False
+          assert operation["native_host_acceptance_status"] == "DEFERRED_POST_TRAINING"
+          assert operation["native_host_acceptance_required_before_gpu_submission"] is False
+          assert arch["status"] == "PASS" and arch["training_plan_count"] >= 200
+          assert units["status"] == "PASS" and units["training_apartment_unit_count"] >= 200
+          assert mech["status"] == "PASS" and mech["record_count"] == 1889
+          assert mep["status"] == "PASS" and mep["record_count"] == 9
+          assert cadsy["status"] == "PASS" and cadsy["drawing_count"] == 130 and cadsy["part_count"] == 65
+          assert draftforge["status"] == "PASS" and draftforge["drawing_count"] == 600
+
+          operation_by_split = {"train": {}, "validation": {}, "test": {}}
+          for split in ("train", "validation", "test"):
+              path = sft / f"{split}.jsonl"
+              for line_number, line in enumerate(path.read_text().splitlines(), 1):
+                  if not line.strip():
+                      continue
+                  row = json.loads(line)
+                  if row.get("record_type") != "reference_derived_native_operation_procedure":
+                      continue
+                  host = row.get("application")
+                  operation_by_split[split][host] = operation_by_split[split].get(host, 0) + 1
+                  if split == "train":
+                      assert row.get("native_execution_evidence") is False
+                      assert row.get("counts_toward_native_trace_quota") is False
+                      assert row.get("source_urls") and all(str(x).startswith("https://") for x in row["source_urls"])
+
+          assert operation_by_split["train"] == expected, operation_by_split["train"]
+          split_expected = {"autocad": 266, "revit": 266, "freecad": 114, "bimcraft": 114}
+          assert operation_by_split["validation"] == split_expected
+          assert operation_by_split["test"] == split_expected
+
+          receipt = {
+              "status": "PASS",
+              "source_commit": os.environ.get("GITHUB_SHA"),
+              "operation_learning_train_records": 7600,
+              "operation_learning_host_allocation": expected,
+              "validation_allocation": split_expected,
+              "test_allocation": split_expected,
+              "architectural_reference": arch,
+              "individual_apartment_reference": units,
+              "mechanical_reference": mech,
+              "mep_reference": mep,
+              "cadsy_reference": cadsy,
+              "draftforge_reference": draftforge,
+              "native_desktop_execution_records": 0,
+              "desktop_acceptance": "DEFERRED_POST_TRAINING",
+          }
+          (root / "source_pack_validation.json").write_text(json.dumps(receipt, indent=2) + "
+")
+          print(json.dumps(receipt, indent=2))
+          PY
+
+      - name: Append dialogue and drawing interpretation supervision
+        run: |
+          set -euo pipefail
+          ROOT="$NEXTAI_DATA_ROOT"
+          PHASE2="training/nextai/operator_phase2"
+          SFT="$ROOT/native-sft"
+
+          python "$PHASE2/build_operator_dialogue_dataset.py" --data-dir "$SFT"
+          python "$PHASE2/build_architectural_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/architectural-reference-pack"
+          python "$PHASE2/build_apartment_unit_plan_corpus.py"             --pack-dir "$ROOT/architectural-reference-pack" --append-to-sft-dir "$SFT"
+          python "$PHASE2/build_mechanical_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mechanical-reference-pack"
+          python "$PHASE2/build_mep_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mep-reference-pack"             --catalog "$PHASE2/mep_drawing_sources.v1.json"
+          python "$PHASE2/build_cadsy_mechanical_drawing_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/cadsy-mechanical-drawing-pack"
+          python "$PHASE2/build_draftforge_mechanical_drawing_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/draftforge-mechanical-drawing-pack"
+
+      - name: Validate final SFT splits and create the Kaggle input archive
+        run: |
+          export NEXTAI_ROOT="$NEXTAI_DATA_ROOT"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          root = Path(os.environ["NEXTAI_ROOT"])
+          sft = root / "native-sft"
+          split_summaries = {}
+          operation_type = "reference_derived_native_operation_procedure"
+
+          for split in ("train", "validation", "test"):
+              record_types = {}
+              host_counts = {}
+              for line_number, line in enumerate((sft / f"{split}.jsonl").read_text().splitlines(), 1):
+                  if not line.strip():
+                      continue
+                  row = json.loads(line)
+                  kind = row.get("record_type", "unspecified")
+                  record_types[kind] = record_types.get(kind, 0) + 1
+                  host = row.get("application")
+                  if host:
+                      host_counts[host] = host_counts.get(host, 0) + 1
+                  for image in row.get("images", []):
+                      path = Path(image)
+                      if not path.is_absolute():
+                          path = sft / path
+                      assert path.is_file(), f"{split}.jsonl:{line_number}: missing image {image}"
+              split_summaries[split] = {
+                  "record_types": record_types,
+                  "total_records": sum(record_types.values()),
+                  "host_counts": host_counts,
+              }
+
+          assert split_summaries["train"]["record_types"].get(operation_type) == 7600
+          assert split_summaries["validation"]["record_types"].get(operation_type) == 760
+          assert split_summaries["test"]["record_types"].get(operation_type) == 760
+
+          manifests = {
+              "architectural_reference": json.loads((root / "architectural-reference-pack/manifest.json").read_text()),
+              "apartment_unit_reference": json.loads((root / "architectural-reference-pack/apartment_units/manifest.json").read_text()),
+              "mechanical_reference": json.loads((root / "mechanical-reference-pack/manifest.json").read_text()),
+              "mep_reference": json.loads((root / "mep-reference-pack/manifest.json").read_text()),
+              "cadsy_reference": json.loads((root / "cadsy-mechanical-drawing-pack/manifest.json").read_text()),
+              "draftforge_reference": json.loads((root / "draftforge-mechanical-drawing-pack/manifest.json").read_text()),
+          }
+          final = {
+              "schema_version": "nextai.phase2-materialized-kaggle-input.v1",
+              "status": "PASS",
+              "source_commit": os.environ.get("GITHUB_SHA"),
+              "operation_learning_train_records": 7600,
+              "operation_learning_host_allocation": {
+                  "autocad": 2660, "revit": 2660, "freecad": 1140, "bimcraft": 1140
+              },
+              "splits": split_summaries,
+              "source_manifests": manifests,
+              "native_execution_evidence": False,
+              "desktop_acceptance": "DEFERRED_POST_TRAINING",
+              "training_ready": True,
+          }
+          (root / "final_training_data_manifest.json").write_text(json.dumps(final, indent=2) + "
+")
+          (root / "README_KAGGLE_INPUT.txt").write_text(
+              "NextAI Phase 2 materialized data bundle
+"
+              "Status: PASS after source download, image hashing, split validation and exact operation-record counting.
+"
+              "Attach the archive as a Kaggle dataset and extract it so native-sft/ is available to the notebook.
+"
+              "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.
+"
+              "Native desktop acceptance remains a post-training release gate for AutoCAD, Revit, FreeCAD and BIMCraft.
+"
+              "Every source pack and its attribution/licence manifest is included.
+"
+          )
+          PY
+          cd "$NEXTAI_DATA_ROOT"
+          tar -czf "$RUNNER_TEMP/nextai-phase2-kaggle-input.tar.gz"             native-sft architectural-reference-pack mechanical-reference-pack             mep-reference-pack cadsy-mechanical-drawing-pack draftforge-mechanical-drawing-pack             source_pack_validation.json final_training_data_manifest.json README_KAGGLE_INPUT.txt
+          sha256sum "$RUNNER_TEMP/nextai-phase2-kaggle-input.tar.gz" | tee "$RUNNER_TEMP/nextai-phase2-kaggle-input.sha256"
+          du -h "$RUNNER_TEMP/nextai-phase2-kaggle-input.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE/materialized-artifacts"
+          cp "$RUNNER_TEMP/nextai-phase2-kaggle-input.tar.gz" "$GITHUB_WORKSPACE/materialized-artifacts/"
+          cp "$RUNNER_TEMP/nextai-phase2-kaggle-input.sha256" "$GITHUB_WORKSPACE/materialized-artifacts/"
+          cp "$NEXTAI_DATA_ROOT/final_training_data_manifest.json" "$GITHUB_WORKSPACE/materialized-artifacts/"
+
+      - name: Upload the verified Kaggle input bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-kaggle-input
+          path: materialized-artifacts/
+          if-no-files-found: error
+          retention-days: 14
