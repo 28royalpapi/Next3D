@@ -127,6 +127,57 @@ function validateIntent(intent) {
   const minimumArea = rooms.reduce((sum, room) => sum + room.minArea, 0);
   if (minimumArea > width * depth + EPS)
     throw new Error("Minimum room areas exceed the gross floorplate area.");
+  const areaReserves = intent.areaReservesM2 ?? intent.area_reserves_m2 ?? {};
+  if (!areaReserves || typeof areaReserves !== "object" || Array.isArray(areaReserves))
+    throw new Error("area_reserves_m2 must be a named object of explicit square-metre allowances.");
+  const distributedReserveAreasM2 = {};
+  const spatialReserveAreasM2 = {};
+  for (const [rawName, rawArea] of Object.entries(areaReserves)) {
+    const name = String(rawName).trim();
+    const area = number(rawArea, "area_reserves_m2." + name);
+    if (!name || area < 0) throw new Error("Area reserve names must be non-empty and areas non-negative.");
+    if (area <= EPS) continue;
+    const key = name.toLowerCase();
+    if (/wall|partition|structure|column|finish|tolerance/.test(key)) {
+      distributedReserveAreasM2[name] = area;
+      continue;
+    }
+    if (/stair|lift|elevator|circulation|corridor|shaft|service|core/.test(key)) {
+      const synonyms = key.includes("stair") ? ["stair", "stairwell"] :
+        key.includes("lift") || key.includes("elevator") ? ["lift", "elevator"] :
+        key.includes("circulation") || key.includes("corridor") ? ["hall", "corridor", "foyer", "lobby", "circulation"] :
+        key.includes("shaft") ? ["shaft"] :
+        key.includes("service") || key.includes("core") ? ["service", "utility", "mechanical", "electrical", "core"] : [];
+      const matchingArea = rooms.filter(room => synonyms.some(token =>
+        (room.type + " " + room.label).toLowerCase().includes(token)
+      )).reduce((sum, room) => sum + room.targetArea, 0);
+      if (matchingArea + Math.max(0.25, area * 0.05) < area)
+        throw new Error("Spatial reserve '" + name + "' (" + area.toFixed(2) +
+          " m²) must be represented by actual room-program geometry; matching room targets total " +
+          matchingArea.toFixed(2) + " m².");
+      spatialReserveAreasM2[name] = area;
+      continue;
+    }
+    throw new Error("Unknown area reserve category '" + name +
+      "'. Use explicit wall/structure/finish allowances or represented stair/lift/circulation/shaft/service spaces.");
+  }
+  const grossFloorplateAreaM2 = width * depth;
+  const roomTargetAreaM2 = rooms.reduce((sum, room) => sum + room.targetArea, 0);
+  const distributedReserveAreaM2 = Object.values(distributedReserveAreasM2).reduce((a, b) => a + b, 0);
+  const remainingAreaM2 = grossFloorplateAreaM2 - roomTargetAreaM2 - distributedReserveAreaM2;
+  const areaBudget = {
+    gross_floor_plate_area_m2: Number(grossFloorplateAreaM2.toFixed(3)),
+    room_target_area_m2: Number(roomTargetAreaM2.toFixed(3)),
+    distributed_reserve_area_m2: Number(distributedReserveAreaM2.toFixed(3)),
+    distributed_reserve_areas_m2: distributedReserveAreasM2,
+    spatial_reserve_areas_m2: spatialReserveAreasM2,
+    allocable_room_and_spatial_area_m2: Number((grossFloorplateAreaM2 - distributedReserveAreaM2).toFixed(3)),
+    remaining_unallocated_area_m2: Number(remainingAreaM2.toFixed(3)),
+    reserve_semantics: "Spatial reserves must also be present as real room-program spaces; distributed wall/structure/finish allowances reduce the allocable area without becoming room rectangles."
+  };
+  if (remainingAreaM2 < -0.001)
+    throw new Error("AREA_BUDGET_EXCEEDED: confirmed rooms plus distributed wall/structure/finish reserves exceed the gross floorplate by " +
+      Math.abs(remainingAreaM2).toFixed(2) + " m². Reallocation requires approval.");
   return {
     ...intent,
     footprint: {kind: "rect", min: [minX, minY], max: [maxX, maxY]},
@@ -531,6 +582,7 @@ export function solve(intent, options = {}) {
       state: {placed, openings},
       score: {total: Number(best.score.toFixed(3))},
       warnings,
+      areaBudget,
       planScript,
     };
   } catch (error) {
