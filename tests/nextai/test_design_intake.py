@@ -18,6 +18,7 @@ from design_intake import (
     _valid_opening_schedule,
     explicit_storey_updates,
     expected_room_schedule,
+    evaluate_room_area_reallocation,
     floor_area_budgets,
     intake_status,
     merge_confirmed_answers,
@@ -170,6 +171,75 @@ class ArchitecturalInterviewTests(unittest.TestCase):
         self.assertAlmostEqual(budgets[1]["gross_floor_plate_area_m2"], 80.0)
         self.assertAlmostEqual(budgets[1]["remaining_area_m2"], 20.0)
         self.assertTrue(all(item["automatic_room_expansion"] is False for item in budgets))
+
+
+    def test_measured_wall_structure_stair_service_and_circulation_reserves_reduce_net_room_budget(self):
+        brief = {
+            "storeys": 1,
+            "space_program_mode": "custom",
+            "building_floor_plate": {
+                "width_mm": 10000,
+                "depth_mm": 10000,
+                "area_reserves_m2": {
+                    "walls_and_partitions": 12,
+                    "structure": 4,
+                    "stairs_and_lift": 10,
+                    "services_and_shafts": 4,
+                    "circulation": 10,
+                },
+            },
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 25},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 15},
+                {"id": "bath", "name": "Bathroom", "target_area_m2": 10},
+            ],
+        }
+        budget = floor_area_budgets(brief)[0]
+        self.assertAlmostEqual(budget["gross_floor_plate_area_m2"], 100.0)
+        self.assertAlmostEqual(budget["reserved_area_total_m2"], 40.0)
+        self.assertAlmostEqual(budget["allocable_floor_area_m2"], 60.0)
+        self.assertAlmostEqual(budget["target_room_area_m2"], 50.0)
+        self.assertAlmostEqual(budget["remaining_area_m2"], 10.0)
+
+    def test_user_proposed_room_increases_use_surplus_exactly_and_detect_overrun(self):
+        budget = {
+            "level_id": "ground",
+            "remaining_area_m2": 10.0,
+        }
+        within = evaluate_room_area_reallocation(budget, {
+            "living": 4.0, "kitchen": 3.0, "bath": 3.0,
+        })
+        self.assertEqual(within["status"], "within_area_budget")
+        self.assertAlmostEqual(within["remaining_area_after_changes_m2"], 0.0)
+        self.assertFalse(within["automatic_room_expansion"])
+        self.assertTrue(within["requires_user_approval"])
+
+        over = evaluate_room_area_reallocation(budget, {
+            "living": 6.0, "kitchen": 4.0, "bath": 2.0,
+        })
+        self.assertEqual(over["status"], "exceeds_available_area")
+        self.assertAlmostEqual(over["area_deficit_m2"], 2.0)
+
+    def test_intake_status_returns_area_reallocation_calculation_for_the_selected_level(self):
+        brief = {
+            "storeys": 1,
+            "space_program_mode": "custom",
+            "site_dimensions_mm": {"width_mm": 10000, "depth_mm": 10000},
+            "area_reserves_m2": {"walls": 10, "stairs_and_circulation": 20},
+            "room_program": [
+                {"id": "living", "name": "Living", "target_area_m2": 35},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 15},
+                {"id": "bath", "name": "Bathroom", "target_area_m2": 10},
+            ],
+            "area_reallocation_proposals": [{
+                "level_id": "ground",
+                "room_area_adjustments_m2": {"living": 8, "kitchen": 2},
+            }],
+        }
+        status = intake_status(brief)
+        self.assertAlmostEqual(status["floor_area_budgets"][0]["remaining_area_m2"], 10.0)
+        self.assertEqual(status["area_reallocation_checks"][0]["status"], "within_area_budget")
+        self.assertAlmostEqual(status["area_reallocation_checks"][0]["remaining_area_after_changes_m2"], 0.0)
 
     def test_explicit_bungalow_is_one_storey(self):
         updates = explicit_storey_updates("It should be a bungalow", {"storeys": 3}, {})
