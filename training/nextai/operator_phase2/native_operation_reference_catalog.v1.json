@@ -433,6 +433,114 @@
       "publisher": "BIMCraft official wiki",
       "source_kind": "official_product_documentation_or_api_reference",
       "license_note": "Documentation reference only; no copyrighted source text or code copied."
+    },
+    {
+      "id": "revit_level_create",
+      "host": "revit",
+      "title": "Level.Create method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=d661b7cd-dec8-6ae6-a753-b14ac2568772",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_grid_create",
+      "host": "revit",
+      "title": "Grid.Create method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=462cb588-9811-e464-0fe9-13226a2fc8f7",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_viewplan_create",
+      "host": "revit",
+      "title": "ViewPlan.Create method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=aa8f2c2e-dfd9-fda5-8d61-31580cbce408",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_ceiling_create",
+      "host": "revit",
+      "title": "Ceiling.Create method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=63030aa3-d58d-b830-db18-0882c5990507",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_familyinstance_samples",
+      "host": "revit",
+      "title": "Family instance API code samples",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Revit_Geometric_Elements/Family_Instances/Revit_API_Revit_API_Developers_Guide_Revit_Geometric_Elements_Family_Instances_Code_Samples_html.html",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_familyinstance_hosted",
+      "host": "revit",
+      "title": "Document.NewFamilyInstance hosted instance method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=168d4c67-73dd-d7c8-4969-12846eeaddfa",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_familyinstance_point",
+      "host": "revit",
+      "title": "NewFamilyInstance point and symbol method",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/4a037d33-8251-2a50-5470-c98320e2faff.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_loadfamily",
+      "host": "revit",
+      "title": "Document.LoadFamily string method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=67277d5a-0ddf-b617-c9c9-911ecb928af9",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_section_create",
+      "host": "revit",
+      "title": "ViewSection.CreateSection method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=d6228f68-3643-8aaf-72bb-f9a0b4125886",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_dimension_create",
+      "host": "revit",
+      "title": "ItemFactoryBase.NewDimension method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=47b3977d-da93-e1a4-8bfa-f23a29e5c4c1",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_viewsheet_create",
+      "host": "revit",
+      "title": "ViewSheet.Create method",
+      "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/bc9e8be3-f3fd-97c2-2709-1d6eea3db775.htm",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
+    },
+    {
+      "id": "revit_viewport_create",
+      "host": "revit",
+      "title": "Viewport.Create method",
+      "url": "https://help.autodesk.com/view/RVT/2026/ENU/?guid=0f951f28-eb6b-2a37-668a-b248bfb7de97",
+      "publisher": "Autodesk Revit API 2026",
+      "source_kind": "official_product_documentation_or_api_reference",
+      "license_note": "Documentation reference; no copied source code."
     }
   ],
   "host_ui_surfaces": {
@@ -3083,6 +3191,452 @@
         [
           "operation_count",
           "explicit count"
+        ]
+      ]
+    },
+    {
+      "id": "revit.level",
+      "host": "revit",
+      "label": "Create a building level",
+      "native_identifier": "Autodesk.Revit.DB.Level.Create",
+      "source_ids": [
+        "revit_level_create"
+      ],
+      "ui_surface": "Architecture / Structure ribbon: Level datum",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "elevation",
+          "confirmed elevation in Revit internal length units"
+        ],
+        [
+          "name",
+          "unique level name assigned to returned Level"
+        ]
+      ]
+    },
+    {
+      "id": "revit.grid",
+      "host": "revit",
+      "label": "Create a straight or radial datum grid",
+      "native_identifier": "Autodesk.Revit.DB.Grid.Create",
+      "source_ids": [
+        "revit_grid_create"
+      ],
+      "ui_surface": "Architecture / Structure ribbon: Grid datum",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "curve",
+          "horizontal Line or Arc in project coordinates"
+        ],
+        [
+          "name",
+          "unique grid name assigned after creation"
+        ]
+      ]
+    },
+    {
+      "id": "revit.plan_view",
+      "host": "revit",
+      "label": "Create a floor, ceiling, area or structural plan view",
+      "native_identifier": "Autodesk.Revit.DB.ViewPlan.Create",
+      "source_ids": [
+        "revit_viewplan_create"
+      ],
+      "ui_surface": "View / Plan Views",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "view_family_type_id",
+          "existing ViewFamilyType for FloorPlan/CeilingPlan/AreaPlan/StructuralPlan"
+        ],
+        [
+          "level_id",
+          "existing Level ElementId"
+        ]
+      ]
+    },
+    {
+      "id": "revit.ceiling",
+      "host": "revit",
+      "label": "Create a native ceiling from a closed profile",
+      "native_identifier": "Autodesk.Revit.DB.Ceiling.Create",
+      "source_ids": [
+        "revit_ceiling_create"
+      ],
+      "ui_surface": "Architecture ribbon: Ceiling",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "curve_loops",
+          "closed, planar, nonintersecting IList<CurveLoop> parallel to horizontal XY plane"
+        ],
+        [
+          "ceiling_type_id",
+          "valid CeilingType ElementId or InvalidElementId for default"
+        ],
+        [
+          "level_id",
+          "valid Level ElementId"
+        ]
+      ]
+    },
+    {
+      "id": "revit.door",
+      "host": "revit",
+      "label": "Place a hosted door family instance",
+      "native_identifier": "Document.Create.NewFamilyInstance(XYZ, FamilySymbol, Element, Level, StructuralType)",
+      "source_ids": [
+        "revit_familyinstance_hosted",
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Architecture ribbon: Door",
+      "parameters": [
+        [
+          "point",
+          "XYZ insertion point on host wall"
+        ],
+        [
+          "family_symbol",
+          "loaded and activated door FamilySymbol"
+        ],
+        [
+          "host",
+          "valid wall Element supporting door insertion"
+        ],
+        [
+          "level",
+          "valid Level"
+        ],
+        [
+          "structural_type",
+          "StructuralType.NonStructural"
+        ],
+        [
+          "orientation",
+          "verify facing/hand orientation and swing"
+        ]
+      ]
+    },
+    {
+      "id": "revit.window",
+      "host": "revit",
+      "label": "Place a hosted window family instance",
+      "native_identifier": "Document.Create.NewFamilyInstance(XYZ, FamilySymbol, Element, Level, StructuralType)",
+      "source_ids": [
+        "revit_familyinstance_hosted",
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Architecture ribbon: Window",
+      "parameters": [
+        [
+          "point",
+          "XYZ insertion point on host wall"
+        ],
+        [
+          "family_symbol",
+          "loaded and activated window FamilySymbol"
+        ],
+        [
+          "host",
+          "valid exterior/interior wall as required by family"
+        ],
+        [
+          "level",
+          "valid Level"
+        ],
+        [
+          "structural_type",
+          "StructuralType.NonStructural"
+        ],
+        [
+          "sill_height",
+          "confirmed type/instance parameter in internal units"
+        ]
+      ]
+    },
+    {
+      "id": "revit.structural_column",
+      "host": "revit",
+      "label": "Place a structural column family instance",
+      "native_identifier": "ItemFactoryBase.NewFamilyInstance(XYZ, FamilySymbol, StructuralType.Column)",
+      "source_ids": [
+        "revit_familyinstance_point",
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Structure ribbon: Column",
+      "parameters": [
+        [
+          "location",
+          "XYZ insertion point on confirmed structural grid"
+        ],
+        [
+          "family_symbol",
+          "loaded and activated structural column FamilySymbol"
+        ],
+        [
+          "structural_type",
+          "StructuralType.Column"
+        ],
+        [
+          "base_level",
+          "valid base Level / level-based overload when required"
+        ],
+        [
+          "top_level",
+          "target level or confirmed unconnected height"
+        ]
+      ]
+    },
+    {
+      "id": "revit.beam",
+      "host": "revit",
+      "label": "Place a structural beam family instance",
+      "native_identifier": "Document.Create.NewFamilyInstance(Curve, FamilySymbol, Level, StructuralType.Beam)",
+      "source_ids": [
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Structure ribbon: Beam",
+      "parameters": [
+        [
+          "curve",
+          "bound beam axis curve in project coordinates"
+        ],
+        [
+          "family_symbol",
+          "loaded and activated structural framing FamilySymbol"
+        ],
+        [
+          "level",
+          "valid reference Level"
+        ],
+        [
+          "structural_type",
+          "StructuralType.Beam"
+        ],
+        [
+          "justification_and_offsets",
+          "confirmed framing placement parameters"
+        ]
+      ]
+    },
+    {
+      "id": "revit.foundation",
+      "host": "revit",
+      "label": "Place a structural footing family instance",
+      "native_identifier": "ItemFactoryBase.NewFamilyInstance(XYZ, FamilySymbol, StructuralType.Footing)",
+      "source_ids": [
+        "revit_familyinstance_point",
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Structure ribbon: Isolated Foundation",
+      "parameters": [
+        [
+          "location",
+          "XYZ at approved foundation location"
+        ],
+        [
+          "family_symbol",
+          "loaded footing FamilySymbol"
+        ],
+        [
+          "structural_type",
+          "StructuralType.Footing"
+        ],
+        [
+          "host_or_reference",
+          "verified supporting column/grid/reference and level"
+        ]
+      ]
+    },
+    {
+      "id": "revit.mep_fixture",
+      "host": "revit",
+      "label": "Place a native MEP fixture or equipment family",
+      "native_identifier": "Document.Create.NewFamilyInstance",
+      "source_ids": [
+        "revit_familyinstance_hosted",
+        "revit_familyinstance_samples"
+      ],
+      "ui_surface": "Systems ribbon: Mechanical/Electrical/Plumbing equipment and fixtures",
+      "parameters": [
+        [
+          "location_or_host",
+          "XYZ point or valid face/wall/ceiling host required by family"
+        ],
+        [
+          "family_symbol",
+          "loaded and activated MEP FamilySymbol"
+        ],
+        [
+          "level",
+          "valid Level where required"
+        ],
+        [
+          "system_classification",
+          "actual connector/system classification from family"
+        ],
+        [
+          "connectors",
+          "inspect connector manager and connector types after placement"
+        ]
+      ]
+    },
+    {
+      "id": "revit.load_family",
+      "host": "revit",
+      "label": "Load a family file and its types into the project",
+      "native_identifier": "Document.LoadFamily(String, out Family)",
+      "source_ids": [
+        "revit_loadfamily"
+      ],
+      "ui_surface": "Insert ribbon: Load Family",
+      "parameters": [
+        [
+          "filename",
+          "existing and approved RFA file path"
+        ],
+        [
+          "target_document",
+          "active modifiable state must be checked; no open target transaction for this overload"
+        ],
+        [
+          "family_load_options",
+          "use explicit conflict policy overload when family/type conflicts are expected"
+        ],
+        [
+          "return_family",
+          "verify returned Family and available FamilySymbols"
+        ]
+      ]
+    },
+    {
+      "id": "revit.section",
+      "host": "revit",
+      "label": "Create a building section view",
+      "native_identifier": "Autodesk.Revit.DB.ViewSection.CreateSection",
+      "source_ids": [
+        "revit_section_create"
+      ],
+      "ui_surface": "View ribbon: Section",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "view_family_type_id",
+          "existing ViewFamilyType whose ViewFamily is Section"
+        ],
+        [
+          "section_box",
+          "BoundingBoxXYZ with orthonormal basis and confirmed extents/direction"
+        ]
+      ]
+    },
+    {
+      "id": "revit.dimension",
+      "host": "revit",
+      "label": "Create a linear dimension bound to geometric references",
+      "native_identifier": "Document.Create.NewDimension(View, Line, ReferenceArray, DimensionType)",
+      "source_ids": [
+        "revit_dimension_create"
+      ],
+      "ui_surface": "Annotate ribbon: Aligned Dimension",
+      "parameters": [
+        [
+          "view",
+          "target view in which dimension is visible"
+        ],
+        [
+          "line",
+          "dimension line in target view plane"
+        ],
+        [
+          "references",
+          "ReferenceArray of geometric references, not raw points"
+        ],
+        [
+          "dimension_type",
+          "valid DimensionType"
+        ],
+        [
+          "transaction",
+          "active Revit Transaction"
+        ]
+      ]
+    },
+    {
+      "id": "revit.sheet",
+      "host": "revit",
+      "label": "Create a drawing sheet with a title block",
+      "native_identifier": "Autodesk.Revit.DB.ViewSheet.Create",
+      "source_ids": [
+        "revit_viewsheet_create"
+      ],
+      "ui_surface": "View ribbon: Sheet",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "title_block_type_id",
+          "existing TitleBlock type ElementId or InvalidElementId for no title block"
+        ],
+        [
+          "sheet_number",
+          "unique sheet number assigned after creation"
+        ],
+        [
+          "sheet_name",
+          "approved sheet title"
+        ]
+      ]
+    },
+    {
+      "id": "revit.viewport",
+      "host": "revit",
+      "label": "Place a view on a drawing sheet",
+      "native_identifier": "Autodesk.Revit.DB.Viewport.Create",
+      "source_ids": [
+        "revit_viewport_create",
+        "revit_viewsheet_create"
+      ],
+      "ui_surface": "Sheet view: Place View",
+      "parameters": [
+        [
+          "document",
+          "active project Document"
+        ],
+        [
+          "view_sheet_id",
+          "existing ViewSheet ElementId"
+        ],
+        [
+          "view_id",
+          "existing view allowed on that sheet"
+        ],
+        [
+          "point",
+          "XYZ sheet placement centre"
+        ],
+        [
+          "precheck",
+          "Viewport.CanAddViewToSheet(document, sheetId, viewId)"
         ]
       ]
     }
