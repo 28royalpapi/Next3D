@@ -26,9 +26,9 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             },
             "room_program": [
                 {"id": "foyer", "name": "Foyer", "room_type": "foyer", "target_area_m2": 8},
-                {"id": "living", "name": "Living Room", "target_area_m2": 25, "must_be_adjacent_to": ["dining"]},
-                {"id": "dining", "name": "Dining Room", "target_area_m2": 15, "must_be_adjacent_to": ["living"]},
-                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 10},
+                {"id": "living", "name": "Living Room", "target_area_m2": 25},
+                {"id": "dining", "name": "Dining Room", "target_area_m2": 15, "must_be_adjacent_to": ["kitchen"]},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 10, "must_be_adjacent_to": ["dining"]},
             ],
         }
         result = solve_floorplan(brief)
