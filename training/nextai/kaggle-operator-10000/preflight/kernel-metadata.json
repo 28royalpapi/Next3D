@@ -9,7 +9,7 @@
   "enable_internet": "false",
   "dataset_sources": [
     "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
-    "habeeblateef/nextai-four-host-operator-phase2-8000-20261222"
+    "habeeblateef/nextai-four-host-operator-phase2-10000-20261222"
   ],
   "competition_sources": [],
   "kernel_sources": [],
