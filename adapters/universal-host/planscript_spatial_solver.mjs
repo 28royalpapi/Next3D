@@ -182,6 +182,7 @@ function validateIntent(intent) {
     ...intent,
     footprint: {kind: "rect", min: [minX, minY], max: [maxX, maxY]},
     rooms,
+    areaBudget,
   };
 }
 
@@ -582,7 +583,7 @@ export function solve(intent, options = {}) {
       state: {placed, openings},
       score: {total: Number(best.score.toFixed(3))},
       warnings,
-      areaBudget,
+      areaBudget: validated.areaBudget,
       planScript,
     };
   } catch (error) {
