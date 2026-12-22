@@ -46,6 +46,7 @@ def make_plan_pack(root: Path) -> None:
                 "record_id": f"unit-{stem}",
                 "split": split,
                 "apartment_id": apartment_id,
+                "apartment_unit_key": f"{ {'train': 1, 'validation': 2, 'test': 3}[split] }:{index + 1}:{index + 1}:{index + 100}:{apartment_id}",
                 "site_id": {"train": 1, "validation": 2, "test": 3}[split],
                 "building_id": index + 1,
                 "plan_id": index + 1,
