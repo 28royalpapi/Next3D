@@ -123,7 +123,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
 
     def test_metadata_targets_the_gpu_operator_kernel(self):
         metadata = json.loads(METADATA.read_text(encoding="utf-8"))
-        self.assertEqual(metadata["id"], "habeeblateef/nextai-four-host-operator-phase2-10000")
+        self.assertEqual(metadata["id"], "habeeblateef/nextai-four-host-native-operator-10000-steps")
         self.assertTrue(metadata["enable_gpu"])
         self.assertTrue(metadata["enable_internet"])
         self.assertNotIn("nextai-qwen3-5-engineering-operator-8000-step", json.dumps(metadata))
