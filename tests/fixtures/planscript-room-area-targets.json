@@ -43,5 +43,9 @@
       "dimension_status": "proposed"
     }
   ],
-  "openings": []
+  "openings": [],
+  "area_reserves_m2": {
+    "walls": 8,
+    "structure": 2
+  }
 }
