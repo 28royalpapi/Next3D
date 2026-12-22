@@ -91,7 +91,7 @@ jobs:
           assert metadata["machine_shape"] == "NvidiaTeslaT4"
           expected_datasets = [
               "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
-              "habeeblateef/nextai-four-host-native-operator-10000-steps-20261222",
+              "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
           ]
           assert metadata["dataset_sources"] == expected_datasets
           preflight_dir = folder / "preflight"
@@ -332,7 +332,7 @@ jobs:
           shutil.copy2(manifest_path, destination / manifest_path.name)
           metadata = {
               "title": "NextAI Four-Host Operator Phase 2 — 10,000 Steps",
-              "id": "habeeblateef/nextai-four-host-native-operator-10000-steps-20261222",
+              "id": "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
               "licenses": [{"name": "other"}],
           }
           (destination / "dataset-metadata.json").write_text(
@@ -344,7 +344,7 @@ jobs:
           print("PHASE2_DATASET_METADATA=PASS")
           PY
 
-          DATASET_REF="habeeblateef/nextai-four-host-native-operator-10000-steps-20261222"
+          DATASET_REF="habeeblateef/nextai-four-host-operator-phase2-10000-20261222"
           CREATE_LOG="$RUNNER_TEMP/phase2-kaggle-dataset-create.log"
           set +e
           kaggle datasets create -p "$PHASE2_DATASET_ROOT" --dir-mode zip > "$CREATE_LOG" 2>&1
@@ -417,13 +417,35 @@ jobs:
           PREFLIGHT_REF=$(python - "$PREFLIGHT_PUSH_LOG" "$PREFLIGHT_REF" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
           print("/".join(matches[-1]) if matches else sys.argv[2])
           PY
           )
           export PREFLIGHT_REF
           echo "KAGGLE_CPU_PREFLIGHT_CANONICAL_REF=$PREFLIGHT_REF"
-         mkdir -p "$RUNNER_TEMP/phase2-preflight-output"
+          python - <<'PY'
+          import os, subprocess, time
+          ref = os.environ["PREFLIGHT_REF"]
+          deadline = time.time() + 90 * 60
+          success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          active = ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE", "WAITING")
+          while time.time() < deadline:
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + "\\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_CPU_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(marker in upper for marker in failure):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_FAILED: " + output)
+              if any(marker in upper for marker in success):
+                  break
+              if result.returncode and not any(marker in upper for marker in active):
+                  raise SystemExit("KAGGLE_CPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(30)
+          else:
+              raise SystemExit("KAGGLE_CPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-preflight-output"
           kaggle kernels output "$PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-preflight-output"
           python - <<'PY'
           import json, os, shutil
@@ -496,13 +518,35 @@ jobs:
           GPU_PREFLIGHT_REF=$(python - "$GPU_PREFLIGHT_PUSH_LOG" "$GPU_PREFLIGHT_REF" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
           print("/".join(matches[-1]) if matches else sys.argv[2])
           PY
           )
           export GPU_PREFLIGHT_REF
           echo "KAGGLE_T4_PREFLIGHT_CANONICAL_REF=$GPU_PREFLIGHT_REF"
-         mkdir -p "$RUNNER_TEMP/phase2-gpu-preflight-output"
+          python - <<'PY'
+          import os, subprocess, time
+          ref = os.environ["GPU_PREFLIGHT_REF"]
+          deadline = time.time() + 90 * 60
+          success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
+          failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
+          active = ("RUNNING", "QUEUED", "PENDING", "STARTING", "INITIALIZING", "IN QUEUE", "WAITING")
+          while time.time() < deadline:
+              result = subprocess.run(["kaggle", "kernels", "status", ref], text=True, capture_output=True)
+              output = ((result.stdout or "") + "\\n" + (result.stderr or "")).strip()
+              upper = output.upper()
+              print("KAGGLE_T4_PREFLIGHT_STATUS=" + (output or "NO STATUS TEXT"), flush=True)
+              if any(marker in upper for marker in failure):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_FAILED: " + output)
+              if any(marker in upper for marker in success):
+                  break
+              if result.returncode and not any(marker in upper for marker in active):
+                  raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_STATUS_UNVERIFIABLE: " + output)
+              time.sleep(20)
+          else:
+              raise SystemExit("KAGGLE_T4_GPU_PREFLIGHT_TIMEOUT")
+          PY
+          mkdir -p "$RUNNER_TEMP/phase2-gpu-preflight-output"
           kaggle kernels output "$GPU_PREFLIGHT_REF" -p "$RUNNER_TEMP/phase2-gpu-preflight-output"
           python - <<'PY'
           import json, os, shutil
@@ -543,7 +587,7 @@ jobs:
           TRAINING_KERNEL_REF=$(python - "$TRAINING_PUSH_LOG" <<'PY'
           import re, sys
           content = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-          matches = re.findall(r"https?://(?:www\.)?kaggle\.com/code/([^/\s]+)/([^/\s?]+)", content)
+          matches = re.findall(r"https?://(?:www\\.)?kaggle\\.com/code/([^/\\s]+)/([^/\\s?]+)", content)
           if not matches:
               raise SystemExit("KAGGLE_TRAINING_PUSH_URL_NOT_FOUND")
           print("/".join(matches[-1]))
@@ -551,8 +595,18 @@ jobs:
           )
           echo "KAGGLE_KERNEL_PUSH=ACCEPTED"
           echo "KAGGLE_KERNEL_REF=$TRAINING_KERNEL_REF" | tee kaggle-phase2-submit-evidence/training-kernel-ref.txt
-          kaggle kernels status "$TRAINING_KERNEL_REF" \
-            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-initial-status.txt
+          TRAINING_STATUS=$(kaggle kernels status "$TRAINING_KERNEL_REF" 2>&1)
+          echo "$TRAINING_STATUS" | tee kaggle-phase2-submit-evidence/kaggle-initial-status.txt
+          UPPER_STATUS=$(printf "%s" "$TRAINING_STATUS" | tr '[:lower:]' '[:upper:]')
+          if printf "%s" "$UPPER_STATUS" | grep -Eq "ERROR|FAILED|CANCELLED|CANCELED"; then
+            echo "KAGGLE_TRAINING_KERNEL_REPORTED_FAILURE=YES"
+            exit 1
+          fi
+          if ! printf "%s" "$UPPER_STATUS" | grep -Eq "RUNNING|QUEUED|PENDING|STARTING|INITIALIZING|COMPLETE|SUCCEEDED|SUCCESS"; then
+            echo "KAGGLE_TRAINING_KERNEL_STATUS_UNVERIFIABLE"
+            exit 1
+          fi
+          echo "KAGGLE_TRAINING_KERNEL_ACCEPTED=PASS"
 
       - name: Preserve Kaggle submission receipt
         if: always()
