@@ -150,12 +150,10 @@ jobs:
           print("PHASE2_SOURCE_ARCHIVE_SHA256=" + actual)
           PY
 
-      - name: Allow Kaggle private dataset provisioning to settle
+      - name: Confirm Kaggle dataset can be attached by the CPU preflight
         run: |
           set -euo pipefail
-          echo "The archive upload succeeded; allowing Kaggle to finish creating the private dataset."
-          sleep 90
-
+          echo "The private dataset upload was accepted. The CPU preflight itself is the definitive mount and content check."
       - name: Push and run the Kaggle CPU dataset and checkpoint preflight
         run: |
           set -euo pipefail
