@@ -52,6 +52,28 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_plan_script_uses_confirmed_room_area_targets_and_native_approval_gates(self):
+        bridge = (ROOT / "adapters/universal-host/planscript_bridge.mjs").read_text(encoding="utf-8")
+        for token in (
+            "hasConfirmedTargetArea",
+            "room.target_area_m2",
+            "targetArea,",
+            "requestedRoomById",
+            "target_area_m2: Number(requested.target_area_m2)",
+            "min_area_m2: Number(requested.min_area_m2)",
+            "max_area_m2: Number(requested.max_area_m2)",
+        ):
+            self.assertIn(token, bridge)
+
+        designer = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
+        self.assertIn("not a separately closed wall box", designer)
+        self.assertIn("one four-sided external perimeter", designer)
+        self.assertIn("confirmed target_area_m2", designer)
+        self.assertIn("allowedAreaDeviation", designer)
+        self.assertIn("min_area_m2", designer)
+        self.assertIn("max_area_m2", designer)
+        self.assertIn("The plan was rejected", designer)
+
     def test_bimcraft_writes_are_based_on_live_command_discovery_and_dry_run(self):
         source = (ROOT / "adapters/bimcraft/mcp_client.py").read_text(encoding="utf-8")
         for token in ("list_commands", "_command_ids", "build_atomic_command_script",
