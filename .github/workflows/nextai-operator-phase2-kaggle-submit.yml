@@ -1,0 +1,248 @@
+name: NextAI Phase 2 — gated Kaggle T4 submission
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-operator-phase2-kaggle-submit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-phase2-kaggle-submit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-and-submit:
+    name: Verify Phase 2 materialization, then push the 10,000-step notebook
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the exact submission commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate the exact 10,000-step notebook and Kaggle metadata
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          folder = Path("training/nextai/kaggle-operator-10000")
+          metadata = json.loads((folder / "kernel-metadata.json").read_text(encoding="utf-8"))
+          notebook = json.loads((folder / metadata["code_file"]).read_text(encoding="utf-8"))
+          assert metadata["id"] == "habeeblateef/nextai-native-engineering-operator-10000"
+          assert metadata["is_private"] == "true"
+          assert metadata["enable_gpu"] == "true"
+          assert metadata["machine_shape"] == "NvidiaTeslaT4"
+          assert metadata["dataset_sources"] == ["habeeblateef/nextai-qwen-priority-resume-6000-20261216"]
+
+          checked = 0
+          sources = []
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", [])
+              source = source if isinstance(source, str) else "".join(source)
+              sources.append(source)
+              if source.lstrip().startswith("%"):
+                  continue
+              compile(source, f"notebook_cell_{index}", "exec")
+              checked += 1
+          all_code = "\n".join(sources)
+          required = [
+              '"Qwen/Qwen3.5-0.8B"',
+              '"--max-steps", "10000"',
+              '"--max-seq-length", "4096"',
+              '"--batch-size", "1"',
+              '"--gradient-accumulation", "8"',
+              'torch.cuda.is_available()',
+              'config.get("optimizer_state_restored") is False',
+              'result.get("test_set_used_for_training") is False',
+          ]
+          missing = [item for item in required if item not in all_code]
+          if missing:
+              raise SystemExit("KAGGLE_NOTEBOOK_CONTRACT_MISSING: " + repr(missing))
+          if checked < 8:
+              raise SystemExit(f"Too few Python cells compiled: {checked}")
+          print("KAGGLE_NOTEBOOK_SYNTAX=PASS")
+          print("KAGGLE_PHASE2_STEPS=10000")
+          print("KAGGLE_EFFECTIVE_BATCH_SIZE=8")
+          print("KAGGLE_SEQUENCE_LENGTH=4096")
+          print("KAGGLE_GPU=T4")
+          print("PHASE1_ADAPTER_ONLY_WARMSTART=REQUIRED")
+          print("NOTEBOOK_CODE_CELLS_COMPILED=" + str(checked))
+          PY
+
+      - name: Wait for successful materialization on the exact Phase 2 source commit
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse HEAD^)"
+          echo "PHASE2_SOURCE_SHA=$SOURCE_SHA" | tee -a "$GITHUB_ENV"
+          python - <<'PY'
+          import json, os, subprocess, time, urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          parent_sha = subprocess.check_output(
+              ["git", "rev-parse", "HEAD^"], text=True
+          ).strip()
+          endpoint = f"https://api.github.com/repos/{repo}/actions/runs?branch=nextai-native-operator-10000&per_page=100"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "NextAI-Phase2-Kaggle-Gate",
+          }
+          deadline = time.time() + 4 * 60 * 60
+          selected = None
+          while time.time() < deadline:
+              req = urllib.request.Request(endpoint, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  payload = json.load(response)
+              matches = [
+                  item for item in payload.get("workflow_runs", [])
+                  if item.get("name") == "NextAI Phase 2 data materialization"
+                  and item.get("head_sha") == parent_sha
+              ]
+              if matches:
+                  selected = max(matches, key=lambda item: item.get("created_at", ""))
+                  print("MATERIALIZATION_RUN_ID=" + str(selected["id"]), flush=True)
+                  print("MATERIALIZATION_STATUS=" + str(selected.get("status")), flush=True)
+                  print("MATERIALIZATION_CONCLUSION=" + str(selected.get("conclusion")), flush=True)
+                  if selected.get("status") == "completed":
+                      if selected.get("conclusion") != "success":
+                          raise SystemExit("PHASE2_MATERIALIZATION_FAILED; Kaggle submission blocked.")
+                      break
+              else:
+                  print("WAITING_FOR_EXACT_COMMIT_MATERIALIZATION=" + parent_sha, flush=True)
+              time.sleep(30)
+          else:
+              raise SystemExit("PHASE2_MATERIALIZATION_TIMEOUT; Kaggle submission blocked.")
+          if selected is None or selected.get("head_sha") != parent_sha:
+              raise SystemExit("PHASE2_SOURCE_COMMIT_MISMATCH")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("PHASE2_MATERIALIZATION_RUN_ID=" + str(selected["id"]) + "\n")
+          PY
+
+      - name: Verify the successful Kaggle-input artifact exists
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["PHASE2_MATERIALIZATION_RUN_ID"]
+          token = os.environ["GH_TOKEN"]
+          url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts"
+          request = urllib.request.Request(url, headers={
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "NextAI-Phase2-Kaggle-Gate",
+          })
+          with urllib.request.urlopen(request, timeout=30) as response:
+              data = json.load(response)
+          matches = [
+              item for item in data.get("artifacts", [])
+              if item.get("name") == "nextai-phase2-kaggle-input"
+              and item.get("expired") is False
+              and int(item.get("size_in_bytes", 0)) > 0
+          ]
+          if len(matches) != 1:
+              raise SystemExit(
+                  "VERIFIED_PHASE2_KAGGLE_INPUT_ARTIFACT_MISSING_OR_AMBIGUOUS: "
+                  + json.dumps(matches)
+              )
+          item = matches[0]
+          print("PHASE2_INPUT_ARTIFACT=PASS")
+          print("PHASE2_INPUT_ARTIFACT_BYTES=" + str(item["size_in_bytes"]))
+          print("PHASE2_INPUT_ARTIFACT_ID=" + str(item["id"]))
+          PY
+
+      - name: Install Kaggle CLI and verify the authenticated account
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub six
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username")
+          print("KAGGLE_AUTHENTICATED_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH; expected notebook owner habeeblateef.")
+          PY
+          kaggle --version
+          kaggle quota
+
+      - name: Refuse duplicate or conflicting active NextAI GPU kernels
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import subprocess
+
+          refs = [
+              "habeeblateef/nextai-native-engineering-operator-10000",
+              "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
+          ]
+          active_markers = (
+              "RUNNING", "QUEUED", "PENDING", "STARTING",
+              "INITIALIZING", "IN QUEUE", "WAITING",
+          )
+          for ref in refs:
+              result = subprocess.run(
+                  ["kaggle", "kernels", "status", ref],
+                  text=True, capture_output=True,
+              )
+              output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
+              print(f"KAGGLE_EXISTING_KERNEL_STATUS[{ref}]={output or 'NO STATUS TEXT'}")
+              upper = output.upper()
+              if any(marker in upper for marker in active_markers):
+                  raise SystemExit(
+                      "ACTIVE_NEXTAI_KERNEL_FOUND; refusing a second GPU run: " + ref
+                  )
+              if result.returncode and not any(
+                  marker in upper for marker in ("NOT FOUND", "404", "DOES NOT EXIST")
+              ):
+                  raise SystemExit(
+                      "KAGGLE_STATUS_COULD_NOT_BE_VERIFIED; refusing submission for safety: " + ref
+                  )
+          print("NO_CONFLICTING_ACTIVE_NEXTAI_KERNEL=PASS")
+          PY
+
+      - name: Push the private 10,000-step Phase 2 notebook to Kaggle T4
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-phase2-submit-evidence
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-10000 \
+            --accelerator NvidiaTeslaT4 \
+            --timeout 43200 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-push.log
+          echo "KAGGLE_KERNEL_PUSH=ACCEPTED"
+          echo "KAGGLE_KERNEL_REF=habeeblateef/nextai-native-engineering-operator-10000"
+          kaggle kernels status habeeblateef/nextai-native-engineering-operator-10000 \
+            2>&1 | tee kaggle-phase2-submit-evidence/kaggle-initial-status.txt
+
+      - name: Preserve Kaggle submission receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-kaggle-submission-evidence
+          path: kaggle-phase2-submit-evidence/
+          if-no-files-found: warn
+          retention-days: 30
