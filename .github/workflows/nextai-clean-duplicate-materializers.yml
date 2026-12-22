@@ -368,7 +368,17 @@ jobs:
               upper = output.upper()
               if any(marker in upper for marker in active):
                   raise SystemExit("ACTIVE_NEXTAI_KERNEL_FOUND; refusing second GPU run: " + ref)
-              if result.returncode and not any(marker in upper for marker in ("NOT FOUND", "404", "DOES NOT EXIST")):
+              if result.returncode:
+                  ordinary_missing = any(marker in upper for marker in ("NOT FOUND", "404", "DOES NOT EXIST"))
+                  owner_scoped_absence = (
+                      ref.startswith("habeeblateef/")
+                      and "CANNOT ACCESS KERNEL" in upper
+                      and "PERMISSION 'KERNELS.GET' WAS DENIED" in upper
+                      and f"'{ref.upper()}'" in upper
+                  )
+                  if ordinary_missing or owner_scoped_absence:
+                      print("KAGGLE_KERNEL_ABSENT_FOR_AUTHENTICATED_OWNER=" + ref, flush=True)
+                      continue
                   raise SystemExit("KAGGLE_KERNEL_STATUS_UNVERIFIABLE: " + ref + " " + output)
           print("NO_CONFLICTING_ACTIVE_NEXTAI_KERNEL=PASS")
           PY
