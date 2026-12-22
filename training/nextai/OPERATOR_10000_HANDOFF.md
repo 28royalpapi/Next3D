@@ -1,11 +1,11 @@
-# NextAI — 10,000-step native engineering operator training
+# NextAI — 8,000-step native engineering operator training
 
 **Authoritative handoff for the new Phase 2 training branch.** This document supersedes the former 9,000-step notebook and earlier 8,000-step Phase 2 proposals.
 
 - Repository: `28royalpapi/Next3D`
 - Branch: `nextai-native-operator-10000`
 - Base: verified Phase 1 Qwen3.5-0.8B LoRA adapter at exactly 6,000 optimizer steps.
-- Phase 2: exactly 10,000 additional optimizer steps; cumulative target 16,000.
+- Phase 2: exactly 8,000 additional optimizer steps; cumulative target 16,000.
 - Disqualified source: `habeeblateef/nextai-qwen3-5-engineering-operator-8000-step`. It must not be used as a checkpoint, data source, or warm start.
 - Kaggle kernel metadata: `training/nextai/kaggle-operator-10000/kernel-metadata.json`.
 - Kaggle notebook: `training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_10000.ipynb`.
@@ -87,7 +87,7 @@ The host-specific mapping now lives in `training/nextai/operator_phase2/native_t
 
 The map is a reference contract, not a static permission list. The live host's tool catalogue and exact schema are authoritative. A ribbon/menu/toolbar observation is not executable evidence. The native application must return actual object IDs and a verifiable result for every positive training operation.
 
-## Enforced 10,000-step curriculum
+## Enforced 8,000-step curriculum
 
 The seven-stage curriculum is defined in `operator_phase2/operator_step_curriculum.v1.json` and is now read by both the Phase 2 dataset builder and the trainer. Every scenario family in the training profile maps to a stage; Phase 2 rows missing a stage label are rejected. The trainer rejects a Phase 2 corpus that is mixed with non-Phase-2 training rows or that lacks at least one record for each of the seven stages on each of the four hosts.
 
@@ -184,13 +184,13 @@ This gate is deliberately stricter than a CI build or a screenshot. A missing op
 - Base model: `Qwen/Qwen3.5-0.8B`.
 - Starting point: exact, independently verified 6,000-step LoRA adapter.
 - Load adapter configuration and weights only. Do not restore Phase 1 optimizer, scheduler or RNG state.
-- Phase 2 optimizer starts at global step 0 and performs exactly 10,000 additional steps.
+- Phase 2 optimizer starts at global step 0 and performs exactly 8,000 additional steps.
 - Effective batch size: 8 (micro-batch 1, gradient accumulation 8).
 - Maximum sequence length: 4,096 tokens.
 - Save checkpoint every 100 steps.
 - CUDA GPU required; no CPU fallback.
 - Held-out validation is used for evaluation only; test split is never used for gradient updates.
-- The output receipt must prove 10,000 completed Phase 2 steps and 16,000 cumulative steps, and retain the final adapter, resumable checkpoint and validation results.
+- The output receipt must prove 10,000 completed Phase 2 steps and 14,000 cumulative steps, and retain the final adapter, resumable checkpoint and validation results.
 
 ## Current submission gate
 
