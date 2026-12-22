@@ -1,4 +1,5 @@
 name: NextAI 10k four-host Phase 2 — gated Kaggle T4 submission
+# Canonical Kaggle URLs are captured from each push response; all waits use those exact refs.
 # Require CPU dataset admission, then a separate real T4 CUDA preflight before training.
 # Keep the preflight and materialization gates tied to this exact commit.
 # Re-run after restoring the notebook archive file-type permission mask.
@@ -483,6 +484,10 @@ jobs:
               "RUNNING", "QUEUED", "PENDING", "STARTING",
               "INITIALIZING", "IN QUEUE", "WAITING",
           )
+          not_found_markers = (
+              "NOT FOUND", "404", "DOES NOT EXIST",
+              "NO NOTEBOOK HAS THIS SLUG",
+          )
           for ref in refs:
               result = subprocess.run(
                   ["kaggle", "kernels", "status", ref],
@@ -495,9 +500,7 @@ jobs:
                   raise SystemExit(
                       "ACTIVE_NEXTAI_KERNEL_FOUND; refusing a second GPU run: " + ref
                   )
-              if result.returncode and not any(
-                  marker in upper for marker in ("NOT FOUND", "404", "DOES NOT EXIST")
-              ):
+              if result.returncode and not any(marker in upper for marker in not_found_markers):
                   raise SystemExit(
                       "KAGGLE_STATUS_COULD_NOT_BE_VERIFIED; refusing submission for safety: " + ref
                   )
