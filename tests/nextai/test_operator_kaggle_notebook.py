@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_8000.ipynb"
+NOTEBOOK = ROOT / "training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_10000.ipynb"
 METADATA = NOTEBOOK.with_name("kernel-metadata.json")
 
 
