@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
+
+from area_aware_floorplan_solver import FloorplanSolveError, solve_floorplan
+
+
+class AreaAwareFloorplanSolverTests(unittest.TestCase):
+    def test_measured_room_area_targets_are_placed_without_overlap_and_exact_area(self):
+        brief = {
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "foyer",
+            "entry_side": "south",
+            "area_reserves_m2": {
+                "walls_and_partitions": 8,
+                "structure": 4,
+                "stairs_and_lift": 10,
+                "circulation": 10,
+                "services_and_shafts": 4,
+            },
+            "room_program": [
+                {"id": "foyer", "name": "Foyer", "room_type": "foyer", "target_area_m2": 8},
+                {"id": "living", "name": "Living Room", "target_area_m2": 25, "must_be_adjacent_to": ["dining"]},
+                {"id": "dining", "name": "Dining Room", "target_area_m2": 15, "must_be_adjacent_to": ["living"]},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 10},
+            ],
+        }
+        result = solve_floorplan(brief)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(result["placements"]), 7)  # four rooms + three spatial reserve zones
+        by_id = {item["id"]: item for item in result["placements"]}
+        self.assertAlmostEqual(by_id["living"]["area_m2"], 25.0, places=3)
+        self.assertAlmostEqual(by_id["dining"]["area_m2"], 15.0, places=3)
+        self.assertAlmostEqual(result["area_budget"]["unallocated_after_all_room_and_reserve_targets_m2"], 6.0, places=3)
+        self.assertTrue(result["entry_access"]["entry_touches_requested_exterior_edge"])
+        self.assertTrue(result["entry_access"]["all_placed_spaces_reachable_through_shared_walls"])
+        self.assertEqual(result["unmet_required_adjacencies"], [])
+        for index, first in enumerate(result["placements"]):
+            for second in result["placements"][index + 1:]:
+                separated = (
+                    first["x_mm"] + first["width_mm"] <= second["x_mm"] + 0.001
+                    or second["x_mm"] + second["width_mm"] <= first["x_mm"] + 0.001
+                    or first["y_mm"] + first["depth_mm"] <= second["y_mm"] + 0.001
+                    or second["y_mm"] + second["depth_mm"] <= first["y_mm"] + 0.001
+                )
+                self.assertTrue(separated, (first, second))
+
+    def test_ten_bedroom_mansion_reports_room_area_and_places_room_rectangles(self):
+        rooms = [
+            {"id": "master", "name": "Master Bedroom", "target_area_m2": 26},
+            *[
+                {"id": f"bedroom_{i}", "name": f"Bedroom {i}", "target_area_m2": 17}
+                for i in range(2, 11)
+            ],
+            {"id": "sitting", "name": "Main Sitting Room", "target_area_m2": 48},
+            {"id": "family", "name": "Family Lounge", "target_area_m2": 32},
+            {"id": "dining", "name": "Dining Room", "target_area_m2": 26},
+            {"id": "kitchen", "name": "Kitchen", "target_area_m2": 28},
+            {"id": "pantry", "name": "Pantry", "target_area_m2": 8},
+            *[
+                {"id": f"ensuite_{i}", "name": f"Ensuite {i}", "target_area_m2": 5}
+                for i in range(1, 11)
+            ],
+            {"id": "guest_wc", "name": "Guest WC", "target_area_m2": 4},
+            {"id": "office", "name": "Office", "target_area_m2": 20},
+            {"id": "study", "name": "Study", "target_area_m2": 16},
+            {"id": "laundry", "name": "Laundry", "target_area_m2": 10},
+            {"id": "store", "name": "Store", "target_area_m2": 12},
+            {"id": "gym", "name": "Gym", "target_area_m2": 24},
+            {"id": "foyer", "name": "Foyer", "target_area_m2": 10},
+        ]
+        brief = {
+            "floor_plate": {"width_mm": 30000, "depth_mm": 20000},
+            "entry_room_id": "foyer",
+            "entry_side": "south",
+            "area_reserves_m2": {
+                "walls_and_structure": 40,
+                "stairs_and_lift": 24,
+                "circulation": 24,
+                "services_and_shafts": 12,
+            },
+            "room_program": rooms,
+        }
+        result = solve_floorplan(brief)
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
+        self.assertEqual(len(result["placements"]), len(rooms) + 3)
+        self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 600.0)
+        self.assertAlmostEqual(result["area_budget"]["room_target_area_m2"], 426.0, places=3)
+        self.assertLessEqual(
+            result["area_budget"]["room_target_area_m2"] + result["area_budget"]["reserved_area_total_m2"],
+            600.0,
+        )
+
+    def test_overallocated_room_programme_is_flagged_without_auto_shrinking(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "area_reserves_m2": {"walls": 10, "stairs_and_lift": 10},
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 50},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 35},
+            ],
+        })
+        self.assertEqual(result["status"], "AREA_BUDGET_EXCEEDED")
+        self.assertEqual(result["placements"], [])
+        self.assertFalse(result["automatic_room_resizing"])
+
+    def test_geometric_failure_is_separate_from_area_budget_surplus(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 4000, "depth_mm": 4000},
+            "area_reserves_m2": {},
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 16,
+                 "minimum_width_mm": 4500},
+            ],
+        })
+        self.assertEqual(result["status"], "GEOMETRIC_PACKING_FAILED")
+
+    def test_missing_required_adjacency_is_reported_explicitly(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 9000, "depth_mm": 9000},
+            "entry_room_id": "foyer",
+            "room_program": [
+                {"id": "foyer", "name": "Foyer", "target_area_m2": 8},
+                {"id": "living", "name": "Living Room", "target_area_m2": 20,
+                 "must_be_adjacent_to": ["kitchen"]},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 12},
+            ],
+        })
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
+        if result["status"] != "PASS":
+            self.assertTrue(result["unmet_required_adjacencies"])
+
+
+if __name__ == "__main__":
+    unittest.main()
