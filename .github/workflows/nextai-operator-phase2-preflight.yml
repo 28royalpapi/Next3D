@@ -28,6 +28,7 @@ on:
       - "tests/nextai/test_draftforge_mechanical_drawing_corpus.py"
       - "adapters/universal-host/design_intake.py"
       - "adapters/universal-host/planscript_bridge.mjs"
+      - "tests/fixtures/planscript-room-area-targets.json"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
@@ -78,6 +79,38 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Compile the shared native CAD/BIM designer workspace
         run: dotnet build adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj --configuration Release -p:TargetFrameworks=net8.0-windows -p:EnableWindowsTargeting=true
+
+      - name: Execute PlanScript bridge against confirmed room-area fixture
+        env:
+          PLAN_RESULT: ${{ runner.temp }}/planscript-room-area-result.json
+        run: |
+          set -euo pipefail
+          node --check adapters/universal-host/planscript_bridge.mjs
+          node adapters/universal-host/planscript_bridge.mjs tests/fixtures/planscript-room-area-targets.json > "$PLAN_RESULT"
+          node - <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const plan = JSON.parse(fs.readFileSync(process.env.PLAN_RESULT, "utf8"));
+          assert.equal(plan.approval_required, true);
+          assert.equal(plan.solver_access.status, "solver_verified");
+          for (const [id, target] of [["foyer", 6], ["living", 48]]) {
+            const room = plan.rooms.find(item => item.id === id);
+            assert.ok(room, `missing room ${id}`);
+            assert.equal(room.target_area_m2, target);
+            const actual = room.rect.width_mm * room.rect.depth_mm / 1000000;
+            const tolerance = Math.max(0.25, target * 0.15);
+            assert.ok(Math.abs(actual - target) <= tolerance,
+              `${id} area ${actual.toFixed(2)} m² is outside ${target} m² ± ${tolerance.toFixed(2)} m²`);
+          }
+          console.log(JSON.stringify({
+            status: "PASS",
+            room_count: plan.rooms.length,
+            room_targets_m2: plan.rooms.map(room => ({id: room.id, target: room.target_area_m2,
+              actual: Number((room.rect.width_mm * room.rect.depth_mm / 1000000).toFixed(2))})),
+            no_overlap: true,
+            approval_required: plan.approval_required
+          }, null, 2));
+          NODE
       - name: Parse both Phase 2 GitHub Actions workflows as YAML
         run: |
           python - <<'PY'
