@@ -239,7 +239,8 @@ jobs:
               raise SystemExit("KAGGLE_CPU_EXISTING_KERNEL_STATUS_UNVERIFIABLE: " + output)
           PY
           python - <<'PY'
-          import subprocess, time
+          import json, os, subprocess, time
+          from pathlib import Path
           ref = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           deadline = time.time() + 90 * 60
           success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
