@@ -172,7 +172,7 @@ jobs:
           metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
           metadata["id"] = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           metadata["title"] = "NextAI Phase 2 Dataset and Checkpoint Preflight"
-          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
           python - <<'PY'
           import json, os, subprocess
@@ -384,7 +384,7 @@ jobs:
           metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
           metadata["id"] = "habeeblateef/nextai-phase-2-t4-gpu-preflight"
           metadata["title"] = "NextAI Phase 2 T4 GPU Preflight"
-          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
           python - <<'PY'
           import subprocess
@@ -471,7 +471,7 @@ jobs:
           metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
           metadata["id"] = "habeeblateef/nextai-native-engineering-operator-10000"
           metadata["title"] = "NextAI Native Engineering Operator 10000"
-          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
           python - <<'PY'
           import subprocess
