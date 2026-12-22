@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_10000.ipynb"
+NOTEBOOK = ROOT / "training/nextai/kaggle-operator-10000/nextai_native_engineering_operator_8000.ipynb"
 METADATA = NOTEBOOK.with_name("kernel-metadata.json")
 
 
@@ -35,8 +35,8 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
                 continue
             ast.parse(source, filename=f"operator_notebook_cell_{index}")
 
-    def test_notebook_targets_exactly_10000_additional_steps(self):
-        self.assertIn('"--max-steps", "10000"', self.all_code)
+    def test_notebook_targets_exactly_8000_additional_steps(self):
+        self.assertIn('"--max-steps", "8000"', self.all_code)
         self.assertIn('"--max-seq-length", "4096"', self.all_code)
         self.assertIn("phase2_steps_requested", self.all_code)
 
@@ -123,7 +123,7 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
 
     def test_metadata_targets_the_gpu_operator_kernel(self):
         metadata = json.loads(METADATA.read_text(encoding="utf-8"))
-        self.assertEqual(metadata["id"], "habeeblateef/nextai-native-engineering-operator-10000")
+        self.assertEqual(metadata["id"], "habeeblateef/nextai-four-host-operator-phase2-8000")
         self.assertTrue(metadata["enable_gpu"])
         self.assertTrue(metadata["enable_internet"])
         self.assertNotIn("nextai-qwen3-5-engineering-operator-8000-step", json.dumps(metadata))
@@ -140,9 +140,9 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn('"optimizer_state_restored": False', self.all_code)
 
     def test_notebook_checks_measured_step_count_and_packages_training_data(self):
-        self.assertIn("checkpoint-10000", self.all_code)
-        self.assertIn("PHASE2_STEP_COUNT_NOT_10000", self.all_code)
-        self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_16000", self.all_code)
+        self.assertIn("checkpoint-8000", self.all_code)
+        self.assertIn("PHASE2_STEP_COUNT_NOT_8000", self.all_code)
+        self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_14000", self.all_code)
         self.assertIn("archive.add(SFT_DIR", self.all_code)
         self.assertIn('"training-data"', self.all_code)
 
