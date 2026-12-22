@@ -498,6 +498,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "commercial_office_size_mode": { "enum": ["equal", "individual"] },
             "commercial_office_sizes_m2": { "type": "array", "maxItems": 500, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
             "additional_spaces": { "type": "array", "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+            "area_reserves_m2": {
+              "type": "object",
+              "maxProperties": 20,
+              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 10000 }
+            },
             "door_count": { "type": "integer", "minimum": 0, "maximum": 120 },
             "window_count": { "type": "integer", "minimum": 0, "maximum": 120 },
             "opening_schedule": {
@@ -2109,6 +2114,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 };
             }
         }
+        // Only user-confirmed reserve amounts are passed into the deterministic solver.
+        // They are accounting inputs, not permission to invent invisible room rectangles.
+        if (_brief.TryGetValue("area_reserves_m2", out JsonElement confirmedReserves) &&
+            confirmedReserves.ValueKind == JsonValueKind.Object)
+        {
+            root["area_reserves_m2"] = JsonNode.Parse(confirmedReserves.GetRawText());
+        }
+
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
@@ -3013,6 +3026,72 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             if (dimensionStatus != "proposed")
                 throw new InvalidOperationException($"Room '{name}' contains dimensions marked measured without a room-specific user measurement. All inferred room dimensions must be proposed.");
             rectangles.Add((name, x, y, w, d));
+        }
+
+        if (plan.TryGetProperty("area_budget", out JsonElement areaBudget) &&
+            areaBudget.ValueKind == JsonValueKind.Object)
+        {
+            double grossArea = ReadNumber(areaBudget, "gross_floor_plate_area_m2", 0.01, 10000000);
+            double expectedGrossArea = width * depth / 1_000_000.0;
+            if (Math.Abs(grossArea - expectedGrossArea) > 0.01)
+                throw new InvalidOperationException("Area budget gross floor-plate area does not match the confirmed envelope.");
+
+            double declaredRoomTarget = ReadNumber(areaBudget, "room_target_area_m2", 0, 10000000);
+            double calculatedRoomTarget = 0;
+            foreach (JsonElement room in rooms.EnumerateArray())
+            {
+                JsonElement rect = room.GetProperty("rect");
+                double actualArea = ReadNumber(rect, "width_mm", 900, width) *
+                    ReadNumber(rect, "depth_mm", 900, depth) / 1_000_000.0;
+                double targetArea = room.TryGetProperty("target_area_m2", out JsonElement targetNode) &&
+                    targetNode.ValueKind == JsonValueKind.Number && targetNode.TryGetDouble(out double target)
+                        ? target : actualArea;
+                calculatedRoomTarget += targetArea;
+            }
+            if (Math.Abs(declaredRoomTarget - calculatedRoomTarget) > 0.05)
+                throw new InvalidOperationException("Area budget room-target total does not match the confirmed room schedule.");
+
+            double distributedReserve = ReadNumber(areaBudget, "distributed_reserve_area_m2", 0, grossArea);
+            double reserveMapTotal = 0;
+            if (areaBudget.TryGetProperty("distributed_reserve_areas_m2", out JsonElement reserveMap))
+            {
+                if (reserveMap.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException("Distributed area reserves must be a named object.");
+                foreach (JsonProperty reserve in reserveMap.EnumerateObject())
+                {
+                    if (string.IsNullOrWhiteSpace(reserve.Name) ||
+                        reserve.Value.ValueKind != JsonValueKind.Number ||
+                        !reserve.Value.TryGetDouble(out double reserveArea) ||
+                        !IsFiniteNumber(reserveArea) || reserveArea < 0)
+                        throw new InvalidOperationException("A distributed area reserve has an invalid name or square-metre value.");
+                    reserveMapTotal += reserveArea;
+                }
+            }
+            if (Math.Abs(distributedReserve - reserveMapTotal) > 0.01)
+                throw new InvalidOperationException("Distributed reserve subtotal does not match its named allowances.");
+
+            double allocable = ReadNumber(areaBudget, "allocable_room_and_spatial_area_m2", 0, grossArea);
+            if (Math.Abs(allocable - (grossArea - distributedReserve)) > 0.01)
+                throw new InvalidOperationException("Area budget allocable floor area is inconsistent with distributed reserves.");
+            double remaining = ReadNumber(areaBudget, "remaining_unallocated_area_m2", -10000000, 10000000);
+            double calculatedRemaining = grossArea - declaredRoomTarget - distributedReserve;
+            if (calculatedRemaining < -0.001 || Math.Abs(remaining - calculatedRemaining) > 0.05)
+                throw new InvalidOperationException(
+                    "Area budget is overdrawn or its remaining-area calculation is inconsistent. " +
+                    "Room resizing/reallocation must be confirmed before native modelling.");
+
+            if (areaBudget.TryGetProperty("spatial_reserve_areas_m2", out JsonElement spatialReserves))
+            {
+                if (spatialReserves.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException("Spatial reserve requirements must be a named object.");
+                foreach (JsonProperty reserve in spatialReserves.EnumerateObject())
+                {
+                    if (reserve.Value.ValueKind != JsonValueKind.Number ||
+                        !reserve.Value.TryGetDouble(out double reserveArea) ||
+                        !IsFiniteNumber(reserveArea) || reserveArea <= 0)
+                        throw new InvalidOperationException("A spatial reserve has an invalid square-metre value.");
+                }
+            }
         }
 
         ValidateOpeningSchedule(plan, rooms, ReadNumber(plan, "wall_height_mm", 2000, 10000));
