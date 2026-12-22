@@ -78,6 +78,23 @@ jobs:
           PY
           tail -n 30 "$RUNNER_TEMP/architectural-build.log" || true
 
+      - name: Export and validate 200 individual apartment-unit plans
+        timeout-minutes: 90
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             --pack-dir "$NEXTAI_DATA_ROOT/architectural-reference-pack"             > "$RUNNER_TEMP/apartment-unit-build.json"             2> "$RUNNER_TEMP/apartment-unit-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads((Path(__import__("os").environ["RUNNER_TEMP"]) / "apartment-unit-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "training_apartment_unit_count", "split_counts",
+              "distinct_training_typology_count", "bedroom_count_coverage",
+              "paired_storey_floorplate_groups", "staircase_floorplates",
+          )}, indent=2))
+          PY
+          tail -n 40 "$RUNNER_TEMP/apartment-unit-build.log" || true
+
       - name: Build 7,600 source-backed native operation procedures
         timeout-minutes: 30
         run: |
@@ -176,6 +193,7 @@ jobs:
           sys.path.insert(0, str(phase2))
 
           from build_architectural_reference_corpus import validate_reference_pack
+          from build_apartment_unit_plan_corpus import validate_apartment_unit_pack
           from build_mechanical_reference_corpus import validate_mechanical_pack
           from build_mep_reference_corpus import validate_mep_pack
           from build_cadsy_mechanical_drawing_corpus import validate_cadsy_drawing_pack
@@ -185,6 +203,7 @@ jobs:
           sft = root / "native-sft"
           operation = json.loads((sft / "dataset_manifest.json").read_text())
           arch = validate_reference_pack(root / "architectural-reference-pack")
+          apartment_units = validate_apartment_unit_pack(root / "architectural-reference-pack")
           mech = validate_mechanical_pack(root / "mechanical-reference-pack")
           mep = validate_mep_pack(root / "mep-reference-pack", phase2 / "mep_drawing_sources.v1.json")
           cadsy = validate_cadsy_drawing_pack(root / "cadsy-mechanical-drawing-pack")
@@ -199,6 +218,11 @@ jobs:
           assert operation["native_host_acceptance_status"] == "DEFERRED_POST_TRAINING"
           assert operation["native_host_acceptance_required_before_gpu_submission"] is False
           assert arch["status"] == "PASS" and arch["training_plan_count"] >= 200
+          assert apartment_units["status"] == "PASS"
+          assert apartment_units["training_apartment_unit_count"] == 200
+          assert apartment_units["split_counts"] == {"train": 200, "validation": 40, "test": 50}
+          assert apartment_units["distinct_training_typology_count"] >= 30
+          assert {1, 2, 3}.issubset(set(apartment_units["bedroom_count_coverage"]))
           assert mech["status"] == "PASS" and mech["record_count"] == 1889
           assert mep["status"] == "PASS" and mep["record_count"] == 9
           assert cadsy["status"] == "PASS" and cadsy["drawing_count"] == 130 and cadsy["part_count"] == 65
@@ -225,12 +249,11 @@ jobs:
           assert operation_by_split["validation"] == split_expected
           assert operation_by_split["test"] == split_expected
 
-          optional_units = {
-              "status": "NOT_MATERIALIZED_OPTIONAL",
-              "candidate_unit_count_from_plan_manifest": operation.get("selected_apartment_unit_count", 0),
-              "distinct_typologies_from_plan_manifest": operation.get("distinct_apartment_unit_typology_count", 0),
-              "bedroom_coverage_from_plan_manifest": operation.get("apartment_unit_bedroom_count_coverage", []),
-              "note": "The required architectural pack consists of 200 whole-building floorplate images with source room graphs and apartment typology summaries. Separate individual-unit crop images are optional.",
+          apartment_unit_reference = {
+              **apartment_units,
+              "source_geometry": "pinned room, separator, door and window polygons",
+              "coordinate_units": "source units retained; no unsupported conversion to mm or m²",
+              "native_execution_evidence": False,
           }
           receipt = {
               "status": "PASS",
@@ -240,7 +263,7 @@ jobs:
               "validation_allocation": split_expected,
               "test_allocation": split_expected,
               "architectural_reference": arch,
-              "individual_apartment_reference": optional_units,
+              "individual_apartment_reference": apartment_unit_reference,
               "mechanical_reference": mech,
               "mep_reference": mep,
               "cadsy_reference": cadsy,
@@ -261,6 +284,7 @@ jobs:
 
           python "$PHASE2/build_operator_dialogue_dataset.py" --data-dir "$SFT"
           python "$PHASE2/build_architectural_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/architectural-reference-pack"
+          python "$PHASE2/build_apartment_unit_plan_corpus.py"             --pack-dir "$ROOT/architectural-reference-pack" --append-to-sft-dir "$SFT"
           python "$PHASE2/build_mechanical_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mechanical-reference-pack"
           python "$PHASE2/build_mep_reference_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/mep-reference-pack"             --catalog "$PHASE2/mep_drawing_sources.v1.json"
           python "$PHASE2/build_cadsy_mechanical_drawing_corpus.py"             --append-to-sft-dir "$SFT" --pack-dir "$ROOT/cadsy-mechanical-drawing-pack"
@@ -305,8 +329,15 @@ jobs:
           assert split_summaries["validation"]["record_types"].get(operation_type) == 760
           assert split_summaries["test"]["record_types"].get(operation_type) == 760
 
+          apartment_type = "apartment_unit_geometry_reference_only"
+          apartment_expected = {"train": 200, "validation": 40, "test": 50}
+          for split, expected_count in apartment_expected.items():
+              actual = split_summaries[split]["record_types"].get(apartment_type, 0)
+              assert actual == expected_count, f"{split} apartment-unit references: expected {expected_count}, found {actual}"
+
           manifests = {
               "architectural_reference": json.loads((root / "architectural-reference-pack/manifest.json").read_text()),
+              "apartment_unit_reference": json.loads((root / "architectural-reference-pack/apartment_units/manifest.json").read_text()),
               "mechanical_reference": json.loads((root / "mechanical-reference-pack/manifest.json").read_text()),
               "mep_reference": json.loads((root / "mep-reference-pack/manifest.json").read_text()),
               "cadsy_reference": json.loads((root / "cadsy-mechanical-drawing-pack/manifest.json").read_text()),
@@ -332,7 +363,8 @@ jobs:
               "Status: PASS after source download, image hashing, split validation and exact operation-record counting.",
               "Attach the archive and its SHA-256 file as a Kaggle dataset; the notebook verifies and safely extracts the archive automatically.",
               "The required 200 whole-building floorplate images include source room graphs, apartment typologies, stairs and storey references.",
-              "Separately rendered apartment-unit crops are an optional enhancement and are not required for the validated 200-plan pack.",
+              "The required individual apartment pack includes 200 training units plus 40 validation and 50 held-out units, with PNG, SVG and source polygon geometry assets and SHA-256 checks.",
+              "Apartment training units cover at least 30 observed room-programme typologies and include 1-, 2- and 3-bedroom units; source coordinates are not relabelled as millimetres or square metres.",
               "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.",
               "Native desktop acceptance remains a post-training release gate for AutoCAD, Revit, FreeCAD and BIMCraft.",
               "Every source pack and its attribution/licence manifest is included.",
