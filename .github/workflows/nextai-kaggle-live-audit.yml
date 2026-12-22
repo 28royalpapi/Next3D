@@ -58,6 +58,59 @@ jobs:
           echo "TRAINING_CORPUS_INVENTORY_EXIT=$?" | tee -a kaggle-live-audit/receipt.txt
           set -e
 
+          if grep -Eiq "KernelWorkerStatus\\.COMPLETE|KernelWorkerStatus\\.SUCCESS" kaggle-live-audit/status.txt; then
+            OUTPUT_DIR="$RUNNER_TEMP/nextai-kaggle-output"
+            mkdir -p "$OUTPUT_DIR"
+            kaggle kernels output "$REF" -p "$OUTPUT_DIR" > kaggle-live-audit/output-download.txt 2>&1
+            echo "KERNEL_OUTPUT_DOWNLOAD=PASS" | tee -a kaggle-live-audit/receipt.txt
+            find "$OUTPUT_DIR" -type f -printf '%P %s bytes\n' | tee kaggle-live-audit/output-files.txt
+            python - "$OUTPUT_DIR" <<'PYOUTPUT'
+          import json, sys, tarfile
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          results = []
+          keys = (
+              "status", "global_step", "actual_optimizer_steps", "optimizer_steps",
+              "max_steps_requested", "max_steps", "global_step_at_start",
+              "train_loss", "gpu_name", "training_record_count",
+              "unique_training_records", "run_scope", "test_set_used_for_training",
+          )
+          for path in sorted(root.rglob("*.json")):
+              try:
+                  value = json.loads(path.read_text(encoding="utf-8"))
+              except Exception:
+                  continue
+              if isinstance(value, dict):
+                  selected = {key: value.get(key) for key in keys if key in value}
+                  if selected:
+                      results.append({"file": str(path.relative_to(root)), "fields": selected})
+          for path in sorted(root.rglob("*.tar.gz")):
+              try:
+                  with tarfile.open(path, "r:gz") as archive:
+                      for member in archive.getmembers():
+                          if member.isfile() and member.name.endswith(".json") and (
+                              "receipt" in member.name or "training_result" in member.name
+                          ):
+                              handle = archive.extractfile(member)
+                              value = json.load(handle) if handle else {}
+                              if isinstance(value, dict):
+                                  selected = {key: value.get(key) for key in keys if key in value}
+                                  results.append({
+                                      "archive": str(path.relative_to(root)),
+                                      "member": member.name,
+                                      "fields": selected,
+                                  })
+              except Exception as exc:
+                  print("OUTPUT_ARCHIVE_READ_ERROR=" + repr(exc))
+          print("KAGGLE_TRAINING_OUTPUT_RECEIPTS=" + json.dumps(results, ensure_ascii=False))
+          if not results:
+              print("KAGGLE_TRAINING_RECEIPT_NOT_FOUND=TRUE")
+          PYOUTPUT
+          else
+            echo "KERNEL_OUTPUT_DOWNLOAD=SKIPPED_NOT_COMPLETE" | tee -a kaggle-live-audit/receipt.txt
+          fi
+
           python - <<'PY'
           import json, re, zipfile
           from pathlib import Path
