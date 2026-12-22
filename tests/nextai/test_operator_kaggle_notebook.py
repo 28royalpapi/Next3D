@@ -46,6 +46,8 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
             "build_architectural_reference_corpus.py",
             "build_apartment_unit_plan_corpus.py",
             "build_mechanical_reference_corpus.py",
+            "build_mep_reference_corpus.py",
+            "mep_drawing_sources.v1.json",
             "build_operator_dialogue_dataset.py",
         ):
             self.assertIn(builder, self.all_code)
@@ -55,6 +57,9 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn("training_record_count", self.all_code)
         self.assertIn("== 7600", self.all_code)
         self.assertIn("MECHANICAL_DRAWING_REFERENCE_BUILD", self.all_code)
+        self.assertIn("MEP_DRAWING_REFERENCE_BUILD", self.all_code)
+        self.assertIn("MEP_REFERENCE_SFT_AUGMENTATION_FAILED", self.all_code)
+        self.assertIn("total_mep_records_added"] == 36", self.all_code)
         self.assertIn("native_trace_training_records", self.all_code)
         self.assertIn("DEFERRED_POST_TRAINING", self.all_code)
         self.assertNotIn("NATIVE_TRACE_DATASET_REQUIRED", self.all_code)
