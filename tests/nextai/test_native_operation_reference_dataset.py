@@ -33,7 +33,7 @@ def make_plan_pack(root: Path) -> None:
             }
             hashes = {}
             for key, relative in paths.items():
-                target = unit_root / relative
+                target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes((f"{key}-{apartment_id}").encode())
                 hash_key = {
