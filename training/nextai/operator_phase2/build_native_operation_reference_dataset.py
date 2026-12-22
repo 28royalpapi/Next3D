@@ -161,12 +161,12 @@ def _operation_for(host: str, stage: str, operations: list[dict[str, Any]], inde
         },
         "revit": {
             STAGES[0]: {"revit.wall", "revit.room", "revit.hosted"},
-            STAGES[1]: {"revit.wall", "revit.hosted", "revit.floor"},
-            STAGES[2]: {"revit.wall", "revit.floor", "revit.room", "revit.hosted", "revit.stairs", "revit.stair_run", "revit.roof"},
-            STAGES[3]: {"revit.pipe", "revit.duct", "revit.conduit", "revit.cabletray"},
+            STAGES[1]: {"revit.wall", "revit.hosted", "revit.floor", "revit.grid", "revit.dimension"},
+            STAGES[2]: {"revit.wall", "revit.floor", "revit.room", "revit.hosted", "revit.door", "revit.window", "revit.level", "revit.grid", "revit.plan_view", "revit.ceiling", "revit.structural_column", "revit.beam", "revit.foundation", "revit.stairs", "revit.stair_run", "revit.roof", "revit.dimension", "revit.section"},
+            STAGES[3]: {"revit.pipe", "revit.duct", "revit.conduit", "revit.cabletray", "revit.mep_fixture", "revit.hosted"},
             STAGES[4]: {"revit.wall", "revit.floor", "revit.hosted", "revit.stair_run"},
             STAGES[5]: {"revit.wall", "revit.floor", "revit.stairs", "revit.stair_run", "revit.duct", "revit.pipe", "revit.conduit", "revit.cabletray"},
-            STAGES[6]: {"revit.floor", "revit.stairs", "revit.stair_run", "revit.roof", "revit.room"},
+            STAGES[6]: {"revit.floor", "revit.stairs", "revit.stair_run", "revit.roof", "revit.room", "revit.plan_view", "revit.section", "revit.dimension", "revit.sheet", "revit.viewport", "revit.load_family"},
         },
         "freecad": {
             STAGES[0]: {"freecad.line", "freecad.sketch"},
