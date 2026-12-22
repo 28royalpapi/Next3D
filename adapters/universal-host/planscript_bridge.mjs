@@ -261,6 +261,7 @@ function nextAIPlanToIntent(plan) {
       {id: "rear", targetDepth: depth / 3},
     ],
     defaults: {doorWidth: 0.9, windowWidth: 1.5, exteriorDoorWidth: 1.1, corridorWidth: 1.2},
+    areaReservesM2: plan.area_reserves_m2 ?? plan.areaReservesM2 ?? {},
     rooms,
     hard: {noOverlap: true, insideFootprint: true, allRoomsReachable: true},
     accessRulePreset: "traditional",
@@ -543,6 +544,7 @@ function run(intentSource, options = {}) {
     rooms,
     grid: options.grid ?? null,
     openings,
+    area_budget: result.areaBudget || null,
     plan_script: result.planScript,
     preview_svg: compiled.svg,
     solver_access: {
