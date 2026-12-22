@@ -61,7 +61,22 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install CPU-only test dependencies
-        run: python -m pip install --disable-pip-version-check pillow
+        run: python -m pip install --disable-pip-version-check pillow pyyaml
+      - name: Parse both Phase 2 GitHub Actions workflows as YAML
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          for path in (
+              Path(".github/workflows/nextai-operator-phase2-preflight.yml"),
+              Path(".github/workflows/nextai-operator-phase2-materialize.yml"),
+          ):
+              with path.open(encoding="utf-8") as handle:
+                  parsed = yaml.safe_load(handle)
+              assert isinstance(parsed, dict), f"{path} did not parse to a YAML mapping"
+              assert "jobs" in parsed, f"{path} has no jobs mapping"
+              print(f"WORKFLOW_YAML_PASS={path}")
+          PY
       - name: Validate the versioned native operator trace JSON schema
         run: |
           python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
