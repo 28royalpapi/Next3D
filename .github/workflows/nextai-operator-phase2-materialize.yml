@@ -14,11 +14,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextai-phase2-materialization-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   materialize:
     name: Download, build and validate Kaggle training data
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       HF_HOME: ${{ github.workspace }}/.hf-cache
       HF_HUB_DISABLE_TELEMETRY: "1"
@@ -53,26 +57,110 @@ jobs:
           git rev-parse HEAD | tee "$RUNNER_TEMP/nextai-source-commit.txt"
           python -m py_compile             training/nextai/operator_phase2/build_architectural_reference_corpus.py             training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py             training/nextai/operator_phase2/build_native_operation_reference_dataset.py             training/nextai/operator_phase2/build_mechanical_reference_corpus.py             training/nextai/operator_phase2/build_mep_reference_corpus.py             training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             training/nextai/operator_phase2/build_operator_dialogue_dataset.py
 
-      - name: Build pinned architectural, mechanical, MEP and operation-learning sources
+      - name: Build architectural floorplate reference pack
+        timeout-minutes: 90
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/nextai-phase2-materialized"
           mkdir -p "$ROOT"
-          PHASE2="training/nextai/operator_phase2"
-
-          python "$PHASE2/build_architectural_reference_corpus.py"             --output-dir "$ROOT/architectural-reference-pack"             --train-count 200 --validation-count 40 --test-count 50
-
-          python "$PHASE2/build_native_operation_reference_dataset.py"             --catalog "$PHASE2/native_operation_reference_catalog.v1.json"             --architectural-reference-pack "$ROOT/architectural-reference-pack"             --output-dir "$ROOT/native-sft"
-
-          python "$PHASE2/build_mechanical_reference_corpus.py"             --output-dir "$ROOT/mechanical-reference-pack"
-
-          python "$PHASE2/build_mep_reference_corpus.py"             --catalog "$PHASE2/mep_drawing_sources.v1.json"             --output-dir "$ROOT/mep-reference-pack"
-
-          python "$PHASE2/build_cadsy_mechanical_drawing_corpus.py"             --output-dir "$ROOT/cadsy-mechanical-drawing-pack"
-
-          python "$PHASE2/build_draftforge_mechanical_drawing_corpus.py"             --output-dir "$ROOT/draftforge-mechanical-drawing-pack"
-
           echo "NEXTAI_DATA_ROOT=$ROOT" >> "$GITHUB_ENV"
+          python training/nextai/operator_phase2/build_architectural_reference_corpus.py             --output-dir "$ROOT/architectural-reference-pack"             --train-count 200 --validation-count 40 --test-count 50             > "$RUNNER_TEMP/architectural-build.json"             2> "$RUNNER_TEMP/architectural-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/architectural-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "selected_training_plan_count", "validation_plan_count",
+              "test_plan_count", "distinct_apartment_typology_count",
+              "paired_storey_group_count", "staircase_reference_records",
+              "selected_apartment_instance_count", "apartment_bedroom_count_coverage",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/architectural-build.log" || true
+
+      - name: Build 7,600 source-backed native operation procedures
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          ROOT="$NEXTAI_DATA_ROOT"
+          PHASE2="training/nextai/operator_phase2"
+          python "$PHASE2/build_native_operation_reference_dataset.py"             --catalog "$PHASE2/native_operation_reference_catalog.v1.json"             --architectural-reference-pack "$ROOT/architectural-reference-pack"             --output-dir "$ROOT/native-sft"             > "$RUNNER_TEMP/native-operation-build.json"             2> "$RUNNER_TEMP/native-operation-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/native-operation-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "training_record_count", "training_allocation_actual",
+              "validation_record_count", "test_record_count",
+              "distinct_operation_ids", "native_trace_training_records",
+              "distinct_apartment_typology_count", "paired_storey_group_count",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/native-operation-build.log" || true
+
+      - name: Build mechanical orthographic and assembly references
+        timeout-minutes: 75
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase2/build_mechanical_reference_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/mechanical-reference-pack"             > "$RUNNER_TEMP/mechanical-build.json"             2> "$RUNNER_TEMP/mechanical-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/mechanical-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "record_count", "split_counts",
+              "unique_image_hashes", "unique_assembly_families",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/mechanical-build.log" || true
+
+      - name: Build HVAC electrical and plumbing MEP references
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase2/build_mep_reference_corpus.py             --catalog training/nextai/operator_phase2/mep_drawing_sources.v1.json             --output-dir "$NEXTAI_DATA_ROOT/mep-reference-pack"             > "$RUNNER_TEMP/mep-build.json"             2> "$RUNNER_TEMP/mep-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/mep-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "record_count", "discipline_split_coverage",
+              "drawing_count", "license",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/mep-build.log" || true
+
+      - name: Build paired CADSY STEP models and ASME ISO drawings
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/cadsy-mechanical-drawing-pack"             > "$RUNNER_TEMP/cadsy-build.json"             2> "$RUNNER_TEMP/cadsy-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/cadsy-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "part_count", "drawing_count",
+              "drawing_split_counts", "license",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/cadsy-build.log" || true
+
+      - name: Build clean parametric DraftForge mechanical drawings
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py             --output-dir "$NEXTAI_DATA_ROOT/draftforge-mechanical-drawing-pack"             > "$RUNNER_TEMP/draftforge-build.json"             2> "$RUNNER_TEMP/draftforge-build.log"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          value = json.loads(Path("$RUNNER_TEMP/draftforge-build.json").read_text())
+          print(json.dumps({key: value.get(key) for key in (
+              "status", "drawing_count", "family_count", "split_counts",
+              "unique_part_ids", "license",
+          )}, indent=2))
+          PY
+          tail -n 30 "$RUNNER_TEMP/draftforge-build.log" || true
 
       - name: Validate source packs and exact host allocation
         run: |
