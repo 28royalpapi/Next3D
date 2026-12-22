@@ -1,0 +1,113 @@
+name: NextAI Kaggle T4 preflight diagnostics
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-kaggle-t4-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-kaggle-t4-diagnostics-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Inspect existing Kaggle T4 kernel and GPU quota
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out the diagnostic commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Kaggle CLI and verify owner
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username")
+          print("KAGGLE_AUTHENTICATED_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
+          PY
+          kaggle --version
+      - name: Capture GPU quota, T4 preflight status and execution logs
+        run: |
+          set -u
+          mkdir -p kaggle-t4-diagnostics
+          set +e
+          kaggle quota > kaggle-t4-diagnostics/kaggle-quota.txt 2>&1
+          echo "KAGGLE_QUOTA_EXIT_CODE=$?" | tee -a kaggle-t4-diagnostics/summary.txt
+          cat kaggle-t4-diagnostics/kaggle-quota.txt
+          set -e
+
+          PREFLIGHT_REF="habeeblateef/nextai-10k-t4-gpu-preflight"
+          TRAINING_REF="habeeblateef/nextai-four-host-native-operator-10000-steps"
+
+          set +e
+          kaggle kernels status "$PREFLIGHT_REF" > kaggle-t4-diagnostics/t4-preflight-status.txt 2>&1
+          PREFLIGHT_STATUS_RC=$?
+          kaggle kernels logs "$PREFLIGHT_REF" > kaggle-t4-diagnostics/t4-preflight-logs.txt 2>&1
+          PREFLIGHT_LOGS_RC=$?
+          kaggle kernels status "$TRAINING_REF" > kaggle-t4-diagnostics/training-kernel-status.txt 2>&1
+          TRAINING_STATUS_RC=$?
+          set -e
+
+          {
+            echo "T4_PREFLIGHT_REF=$PREFLIGHT_REF"
+            echo "T4_PREFLIGHT_STATUS_EXIT_CODE=$PREFLIGHT_STATUS_RC"
+            echo "T4_PREFLIGHT_LOGS_EXIT_CODE=$PREFLIGHT_LOGS_RC"
+            echo "TRAINING_KERNEL_REF=$TRAINING_REF"
+            echo "TRAINING_KERNEL_STATUS_EXIT_CODE=$TRAINING_STATUS_RC"
+            echo
+            echo "=== T4 PREFLIGHT STATUS ==="
+            cat kaggle-t4-diagnostics/t4-preflight-status.txt
+            echo
+            echo "=== T4 PREFLIGHT EXECUTION LOGS (last 250 lines) ==="
+            tail -n 250 kaggle-t4-diagnostics/t4-preflight-logs.txt
+            echo
+            echo "=== TRAINING KERNEL STATUS ==="
+            cat kaggle-t4-diagnostics/training-kernel-status.txt
+          } | tee kaggle-t4-diagnostics/summary.txt
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("kaggle-t4-diagnostics")
+          names = [
+              "kaggle-quota.txt",
+              "t4-preflight-status.txt",
+              "t4-preflight-logs.txt",
+              "training-kernel-status.txt",
+          ]
+          manifest = {
+              "preflight_kernel_ref": "habeeblateef/nextai-10k-t4-gpu-preflight",
+              "training_kernel_ref": "habeeblateef/nextai-four-host-native-operator-10000-steps",
+              "files": {name: (root / name).stat().st_size for name in names},
+              "training_kernel_submitted_by_diagnostic": False,
+              "gpu_compute_started_by_diagnostic": False,
+          }
+          (root / "diagnostic-manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+          print("KAGGLE_T4_DIAGNOSTICS_CAPTURED=PASS")
+          PY
+      - name: Preserve diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-t4-diagnostics
+          path: kaggle-t4-diagnostics/
+          if-no-files-found: warn
+          retention-days: 30
