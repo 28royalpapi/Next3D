@@ -27,9 +27,9 @@ def make_plan_pack(root: Path) -> None:
             signature = f"{bedroom_count}BR-{(index % 4) + 1}BA-1K-1L-{index % 3}D-{index % 5}B"
             stem = f"{split}-{index:04d}"
             paths = {
-                "image_path": Path("images") / split / f"{stem}.png",
-                "svg_path": Path("svg") / split / f"{stem}.svg",
-                "geometry_path": Path("geometry") / split / f"{stem}.json",
+                "image_path": Path("apartment_units") / "images" / split / f"{stem}.png",
+                "svg_path": Path("apartment_units") / "svg" / split / f"{stem}.svg",
+                "geometry_path": Path("apartment_units") / "geometry" / split / f"{stem}.json",
             }
             hashes = {}
             for key, relative in paths.items():
