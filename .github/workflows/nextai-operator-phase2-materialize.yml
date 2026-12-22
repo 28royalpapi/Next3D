@@ -9,8 +9,6 @@ on:
       - "training/nextai/operator_phase2/**"
       - "training/nextai/train_nextai.py"
       - "training/nextai/operator_dialogue_examples.v1.json"
-      - "adapters/universal-host/area_aware_floorplan_solver.py"
-      - "tests/nextai/test_area_aware_floorplan_solver.py"
   workflow_dispatch:
 
 permissions:
@@ -153,8 +151,7 @@ jobs:
               "native_desktop_execution_records": 0,
               "desktop_acceptance": "DEFERRED_POST_TRAINING",
           }
-          (root / "source_pack_validation.json").write_text(json.dumps(receipt, indent=2) + "
-")
+          (root / "source_pack_validation.json").write_text(json.dumps(receipt, indent=2) + chr(10))
           print(json.dumps(receipt, indent=2))
           PY
 
@@ -234,22 +231,15 @@ jobs:
               "desktop_acceptance": "DEFERRED_POST_TRAINING",
               "training_ready": True,
           }
-          (root / "final_training_data_manifest.json").write_text(json.dumps(final, indent=2) + "
-")
-          (root / "README_KAGGLE_INPUT.txt").write_text(
-              "NextAI Phase 2 materialized data bundle
-"
-              "Status: PASS after source download, image hashing, split validation and exact operation-record counting.
-"
-              "Attach the archive as a Kaggle dataset and extract it so native-sft/ is available to the notebook.
-"
-              "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.
-"
-              "Native desktop acceptance remains a post-training release gate for AutoCAD, Revit, FreeCAD and BIMCraft.
-"
-              "Every source pack and its attribution/licence manifest is included.
-"
-          )
+          (root / "final_training_data_manifest.json").write_text(json.dumps(final, indent=2) + chr(10))
+          (root / "README_KAGGLE_INPUT.txt").write_text(chr(10).join([
+              "NextAI Phase 2 materialized data bundle",
+              "Status: PASS after source download, image hashing, split validation and exact operation-record counting.",
+              "Attach the archive as a Kaggle dataset and extract it so native-sft/ is available to the notebook.",
+              "The 7,600 operation-learning records are documentation-derived procedures, not successful desktop execution traces.",
+              "Native desktop acceptance remains a post-training release gate for AutoCAD, Revit, FreeCAD and BIMCraft.",
+              "Every source pack and its attribution/licence manifest is included.",
+          ]) + chr(10))
           PY
           cd "$NEXTAI_DATA_ROOT"
           tar -czf "$RUNNER_TEMP/nextai-phase2-kaggle-input.tar.gz"             native-sft architectural-reference-pack mechanical-reference-pack             mep-reference-pack cadsy-mechanical-drawing-pack draftforge-mechanical-drawing-pack             source_pack_validation.json final_training_data_manifest.json README_KAGGLE_INPUT.txt
