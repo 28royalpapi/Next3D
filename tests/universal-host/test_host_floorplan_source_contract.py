@@ -27,6 +27,13 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
             self.assertIn(token, source)
 
+    def test_revit_unions_partial_shared_wall_intervals_before_native_wall_creation(self):
+        source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        self.assertIn("MergeCollinearIntervals", source)
+        self.assertIn("mergedIntervals", source)
+        self.assertIn("Room-box edges are not separate closed wall boxes", source)
+        self.assertNotIn("var raw = new Dictionary<string, Segment>", source)
+
     def test_revit_creates_hosted_doors_windows_and_uses_per_level_floor_plate_offsets(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
         for token in (
