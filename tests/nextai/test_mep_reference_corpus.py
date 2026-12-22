@@ -41,7 +41,7 @@ class MEPReferenceCorpusTests(unittest.TestCase):
             image = root / "images" / f"{source['id']}.png"
             drawing.parent.mkdir(parents=True, exist_ok=True)
             image.parent.mkdir(parents=True, exist_ok=True)
-            drawing.write_text("0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n", encoding="ascii")
+            drawing.write_text(f"0\nSECTION\n2\nENTITIES\n999\nsource-{index}\n0\nENDSEC\n0\nEOF\n", encoding="ascii")
             image.write_bytes(source_bytes + bytes([index]))
             records.append({
                 **source,
