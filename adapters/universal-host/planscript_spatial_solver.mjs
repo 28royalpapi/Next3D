@@ -154,8 +154,22 @@ function preferredRanges(items, start, end, fallbackIds) {
 }
 
 function roomDimensions(room, width, depth) {
-  const aspect = number(room.aspect && room.aspect.preferred || room.aspectRatio,
-    room.id + ".aspect", DEFAULT_ASPECT[room.type] || DEFAULT_ASPECT.other);
+  const aspectSpec = room.aspect;
+  let aspect = number(
+    aspectSpec && typeof aspectSpec === "object"
+      ? (aspectSpec.preferred || Math.sqrt(number(aspectSpec.min, room.id + ".aspect.min", 0.5) *
+          number(aspectSpec.max, room.id + ".aspect.max", 1.5)))
+      : (aspectSpec || room.aspectRatio),
+    room.id + ".aspect",
+    DEFAULT_ASPECT[room.type] || DEFAULT_ASPECT.other
+  );
+  if (aspectSpec && typeof aspectSpec === "object") {
+    const minimumAspect = number(aspectSpec.min, room.id + ".aspect.min", 0.2);
+    const maximumAspect = number(aspectSpec.max, room.id + ".aspect.max", 5.0);
+    if (minimumAspect <= 0 || maximumAspect < minimumAspect)
+      throw new Error("Room " + room.id + " has invalid aspect-ratio limits.");
+    aspect = Math.min(maximumAspect, Math.max(minimumAspect, aspect));
+  }
   const area = room.targetArea;
   const values = new Set();
   const add = (w, h) => {
