@@ -1135,6 +1135,38 @@
           "The exact area deficit is 12 m² based on the gross floorplate, the four measured reserves and the room schedule you gave. No room sizes or geometry have been changed. I will keep this as an over-allocated proposal until you approve a revised area programme or a larger floorplate."
         ]
       ]
+    },
+    {
+      "id": "three-bedroom-duplex-private-stair-ground-and-upper-plan-pair",
+      "split": "train",
+      "stage": "architectural_reasoning_and_native_building",
+      "domain": "architecture",
+      "concepts": [
+        "three_bedroom_duplex",
+        "private_internal_stair",
+        "ground_first_floor_pair",
+        "stairwell_opening",
+        "level_area_budget",
+        "multi_storey_alignment"
+      ],
+      "messages": [
+        [
+          "user",
+          "I want one three-bedroom duplex dwelling over two levels, not two independent apartments stacked on top of each other. Ground floor: gross 160 m². Measured reserves are walls/structure 8 m², private internal stair and stairwell opening 14 m², circulation 10 m², and shafts/services 8 m². Room targets: living 28, dining 14, kitchen 16, pantry 4, guest WC 3, one bedroom 14, bathroom 5, study 10, store 4, utility 4 m². Check the balance. Upper floor: gross 140 m². Measured reserves are walls/structure 7 m², stair landing and opening 12 m², circulation 9 m², and services 8 m². Room targets: master bedroom 20, ensuite 6, bedroom 2 at 14, bedroom 3 at 14, shared bathroom 6, family lounge 16, study nook 5, wardrobes 4 m². Check that balance too."
+        ],
+        [
+          "assistant",
+          "Ground floor reserves total 8 + 14 + 10 + 8 = 40 m², so its allocable budget is 160 − 40 = 120 m². The listed ground-floor rooms total 102 m², leaving 18 m² unallocated. Upper-floor reserves total 7 + 12 + 9 + 8 = 36 m², so its allocable budget is 140 − 36 = 104 m². Its room targets total 85 m², leaving 19 m² unallocated. Across the two storeys, 224 m² is allocable and the room targets total 187 m², leaving 37 m² across the levels. I must keep the two floor budgets separate: unused upper-floor area cannot automatically be transferred to the ground floor. This is one dwelling with one private internal stair connecting the family spaces, not a shared common stair serving two different units."
+        ],
+        [
+          "user",
+          "Use 8 m² of the ground-floor balance for a family sitting alcove and 10 m² for a more generous living room. Use 9 m² upstairs to enlarge the family lounge, keep 6 m² as a linen room and leave 4 m² flexible."
+        ],
+        [
+          "assistant",
+          "Those changes exactly allocate the stated balances. Ground floor: 8 + 10 = 18 m², so the sitting alcove is 8 m² and the living room becomes 38 m²; no balance remains. Upper floor: 9 + 6 + 4 = 19 m², so the family lounge becomes 25 m², a 6 m² linen room is added, and 4 m² remains flexible. I will present these as proposed schedules for your approval before changing room geometry. The layout must then place the private stair inside the duplex, provide a real stairwell opening through the upper slab, align its landing and headroom, keep the upper bedrooms private, and check that walls, openings, service shafts and dimensions remain coherent between the two drawings. I still need the footprint dimensions, orientation and entrance position before assigning room coordinates."
+        ]
+      ]
     }
   ]
 }
