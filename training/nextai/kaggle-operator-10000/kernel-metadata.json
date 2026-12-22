@@ -9,7 +9,8 @@
   "enable_internet": "true",
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": [
-    "habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+    "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+    "habeeblateef/nextai-native-operator-phase2-10000-20261222"
   ],
   "competition_sources": [],
   "kernel_sources": [],
