@@ -370,7 +370,7 @@ def validate_native_trace_coverage(
         "total_native_execution_trace_records": sum(
             count for app_counts in counts.values() for count in app_counts.values()
         ),
-        "all_six_application_splits_non_empty": not missing,
+        "all_twelve_host_splits_non_empty": not missing,
         "retained_outside_public_sampling_caps": preserved,
         "missing_or_empty_splits": missing,
         "native_execution_mastery_claimed": False,
