@@ -97,7 +97,7 @@ jobs:
           preflight_dir = folder / "preflight"
           preflight_metadata = json.loads((preflight_dir / "kernel-metadata.json").read_text(encoding="utf-8"))
           preflight_notebook = json.loads((preflight_dir / preflight_metadata["code_file"]).read_text(encoding="utf-8"))
-          assert preflight_metadata["id"] == "habeeblateef/nextai-native-operator-phase2-preflight"
+          assert preflight_metadata["id"] == "habeeblateef/nextai-op10k-cpu-preflight-20261222"
           assert preflight_metadata["is_private"] == "true"
           assert preflight_metadata["enable_gpu"] == "false"
           assert preflight_metadata["dataset_sources"] == expected_datasets
@@ -410,13 +410,13 @@ jobs:
       - name: Run the dataset and checkpoint preflight on Kaggle CPU
         run: |
           set -euo pipefail
-          PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-preflight"
+          PREFLIGHT_REF="habeeblateef/nextai-op10k-cpu-preflight-20261222"
           mkdir -p "$GITHUB_WORKSPACE/kaggle-phase2-submit-evidence"
           kaggle kernels push -p training/nextai/kaggle-operator-10000/preflight \
             2>&1 | tee "$GITHUB_WORKSPACE/kaggle-phase2-submit-evidence/kaggle-preflight-push.log"
           python - <<'PY'
           import subprocess, time
-          ref = "habeeblateef/nextai-native-operator-phase2-preflight"
+          ref = "habeeblateef/nextai-op10k-cpu-preflight-20261222"
           deadline = time.time() + 90 * 60
           terminal_success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
           terminal_failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
@@ -468,7 +468,7 @@ jobs:
 
           refs = [
               "habeeblateef/nextai-four-host-operator-phase2-10000",
-              "habeeblateef/nextai-native-operator-phase2-gpu-preflight",
+              "habeeblateef/nextai-op10k-t4-preflight-20261222",
               "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
               "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
           ]
@@ -500,7 +500,7 @@ jobs:
       - name: Run a separate Kaggle T4 GPU preflight before training submission
         run: |
           set -euo pipefail
-          GPU_PREFLIGHT_REF="habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          GPU_PREFLIGHT_REF="habeeblateef/nextai-op10k-t4-preflight-20261222"
           mkdir -p kaggle-phase2-submit-evidence
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000/gpu-preflight \
@@ -509,7 +509,7 @@ jobs:
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-gpu-preflight-push.log
           python - <<'PY'
           import subprocess, time
-          ref = "habeeblateef/nextai-native-operator-phase2-gpu-preflight"
+          ref = "habeeblateef/nextai-op10k-t4-preflight-20261222"
           deadline = time.time() + 90 * 60
           success = ("COMPLETE", "SUCCEEDED", "SUCCESS")
           failure = ("ERROR", "FAILED", "CANCELLED", "CANCELED")
