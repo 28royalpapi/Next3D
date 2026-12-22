@@ -23,8 +23,8 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          for run_id in 50988600289; do
+          for run_id in 50988600289 50988771491 50990672198 50991143075; do
             echo "Cancelling superseded NextAI materialization run ${run_id}"
-            gh api --silent --method POST               -H "Accept: application/vnd.github+json"               "/repos/${GH_REPOSITORY}/actions/runs/${run_id}/cancel"
+            gh api --silent --method POST               -H "Accept: application/vnd.github+json"               "/repos/${GH_REPOSITORY}/actions/runs/${run_id}/cancel" || true
           done
-          echo "The current primary materialization run 50988771491 is not targeted."
+          echo "The newest locked, granular Phase 2 materializer is not targeted."
