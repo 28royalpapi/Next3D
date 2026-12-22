@@ -69,6 +69,146 @@ def _grid_room_rectangle(grid: dict[str, dict[str, float]], reference: Mapping[s
     return {"x_mm": x1, "y_mm": y1, "width_mm": x2 - x1, "depth_mm": y2 - y1}
 
 
+def _cross(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _point_on_segment(point: tuple[float, float], start: tuple[float, float], end: tuple[float, float]) -> bool:
+    if abs(_cross(start, end, point)) > 1e-6:
+        return False
+    return (
+        min(start[0], end[0]) - 1e-6 <= point[0] <= max(start[0], end[0]) + 1e-6
+        and min(start[1], end[1]) - 1e-6 <= point[1] <= max(start[1], end[1]) + 1e-6
+    )
+
+
+def _segments_intersect(
+    a: tuple[float, float], b: tuple[float, float],
+    c: tuple[float, float], d: tuple[float, float],
+) -> bool:
+    o1, o2 = _cross(a, b, c), _cross(a, b, d)
+    o3, o4 = _cross(c, d, a), _cross(c, d, b)
+    if ((o1 > 1e-6 and o2 < -1e-6) or (o1 < -1e-6 and o2 > 1e-6)) and (
+        (o3 > 1e-6 and o4 < -1e-6) or (o3 < -1e-6 and o4 > 1e-6)
+    ):
+        return True
+    return (
+        _point_on_segment(c, a, b) or _point_on_segment(d, a, b)
+        or _point_on_segment(a, c, d) or _point_on_segment(b, c, d)
+    )
+
+
+def _segments_properly_cross(
+    a: tuple[float, float], b: tuple[float, float],
+    c: tuple[float, float], d: tuple[float, float],
+) -> bool:
+    o1, o2 = _cross(a, b, c), _cross(a, b, d)
+    o3, o4 = _cross(c, d, a), _cross(c, d, b)
+    return (
+        ((o1 > 1e-6 and o2 < -1e-6) or (o1 < -1e-6 and o2 > 1e-6))
+        and ((o3 > 1e-6 and o4 < -1e-6) or (o3 < -1e-6 and o4 > 1e-6))
+    )
+
+
+def _clean_boundary_polygon(
+    raw: Any, width: float, depth: float,
+) -> list[dict[str, float]] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not 3 <= len(raw) <= 200:
+        raise FloorPlanError("envelope.boundary_polygon_mm must contain 3 to 200 vertices.")
+    points: list[tuple[float, float]] = []
+    for index, point in enumerate(raw):
+        if isinstance(point, Mapping):
+            px = point.get("x_mm")
+            py = point.get("y_mm")
+        elif isinstance(point, (list, tuple)) and len(point) == 2:
+            px, py = point
+        else:
+            raise FloorPlanError(
+                f"envelope.boundary_polygon_mm[{index}] must be [x_mm, y_mm] or an object with x_mm/y_mm."
+            )
+        x = _number(px, f"envelope.boundary_polygon_mm[{index}].x_mm", 0, width)
+        y = _number(py, f"envelope.boundary_polygon_mm[{index}].y_mm", 0, depth)
+        points.append((x, y))
+    if len(points) > 3 and points[0] == points[-1]:
+        points.pop()
+    if len(points) < 3:
+        raise FloorPlanError("The building footprint polygon needs at least three distinct vertices.")
+    if any(points[i] == points[(i + 1) % len(points)] for i in range(len(points))):
+        raise FloorPlanError("The building footprint polygon cannot contain zero-length edges.")
+    count = len(points)
+    for i in range(count):
+        a, b = points[i], points[(i + 1) % count]
+        for j in range(i + 1, count):
+            if j == i or j == (i + 1) % count or i == (j + 1) % count:
+                continue
+            c, d = points[j], points[(j + 1) % count]
+            if _segments_intersect(a, b, c, d):
+                raise FloorPlanError("The building footprint polygon must be simple and cannot self-intersect.")
+    signed_twice_area = sum(
+        points[i][0] * points[(i + 1) % count][1]
+        - points[(i + 1) % count][0] * points[i][1]
+        for i in range(count)
+    )
+    if abs(signed_twice_area) <= 1.0:
+        raise FloorPlanError("The building footprint polygon must enclose a positive area.")
+    if signed_twice_area < 0:
+        points.reverse()
+    return [{"x_mm": x, "y_mm": y} for x, y in points]
+
+
+def _point_in_or_on_polygon(point: tuple[float, float], polygon: list[dict[str, float]]) -> bool:
+    vertices = [(item["x_mm"], item["y_mm"]) for item in polygon]
+    inside = False
+    for index, start in enumerate(vertices):
+        end = vertices[(index + 1) % len(vertices)]
+        if _point_on_segment(point, start, end):
+            return True
+        x1, y1 = start
+        x2, y2 = end
+        if (y1 > point[1]) != (y2 > point[1]):
+            crossing_x = x1 + (point[1] - y1) * (x2 - x1) / (y2 - y1)
+            if crossing_x > point[0]:
+                inside = not inside
+    return inside
+
+
+def _rect_inside_polygon(
+    x: float, y: float, width: float, depth: float,
+    polygon: list[dict[str, float]],
+) -> bool:
+    corners = [
+        (x, y), (x + width, y), (x + width, y + depth), (x, y + depth),
+    ]
+    samples = corners + [
+        ((corners[i][0] + corners[(i + 1) % 4][0]) / 2,
+         (corners[i][1] + corners[(i + 1) % 4][1]) / 2)
+        for i in range(4)
+    ] + [(x + width / 2, y + depth / 2)]
+    if not all(_point_in_or_on_polygon(point, polygon) for point in samples):
+        return False
+    boundary = [(item["x_mm"], item["y_mm"]) for item in polygon]
+    rect_edges = [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    for a, b in rect_edges:
+        for index, c in enumerate(boundary):
+            d = boundary[(index + 1) % len(boundary)]
+            if _segments_properly_cross(a, b, c, d):
+                return False
+    return True
+
+
+def _segment_lies_on_polygon_edge(
+    a: tuple[float, float], b: tuple[float, float], polygon: list[dict[str, float]],
+) -> bool:
+    vertices = [(item["x_mm"], item["y_mm"]) for item in polygon]
+    return any(
+        _point_on_segment(a, vertices[index], vertices[(index + 1) % len(vertices)])
+        and _point_on_segment(b, vertices[index], vertices[(index + 1) % len(vertices)])
+        for index in range(len(vertices))
+    )
+
+
 def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(spec, Mapping) or spec.get("schema_version") != SCHEMA_VERSION:
         raise FloorPlanError(f"Floor-plan schema_version must be {SCHEMA_VERSION}.")
@@ -79,6 +219,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         raise FloorPlanError("A building envelope is required.")
     width = _number(envelope.get("width_mm"), "envelope.width_mm", 1_500, MAX_BUILDING_EDGE_MM)
     depth = _number(envelope.get("depth_mm"), "envelope.depth_mm", 1_500, MAX_BUILDING_EDGE_MM)
+    boundary_polygon = _clean_boundary_polygon(envelope.get("boundary_polygon_mm"), width, depth)
     wall_height = _number(spec.get("wall_height_mm"), "wall_height_mm", 2_000, 10_000)
     plot = spec.get("plot")
     floor_plate = spec.get("floor_plate")
@@ -141,6 +282,12 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
                     raise FloorPlanError(f"rooms[{index}] rect disagrees with its grid_ref by more than 1 mm.")
         if x + room_width > width + 1e-6 or y + room_depth > depth + 1e-6:
             raise FloorPlanError(f"Room '{name}' extends outside the building envelope.")
+        if boundary_polygon is not None and not _rect_inside_polygon(
+            x, y, room_width, room_depth, boundary_polygon
+        ):
+            raise FloorPlanError(
+                f"Room '{name}' lies outside or crosses the irregular building footprint boundary."
+            )
         space_type = str(room.get("space_type", room.get("room_type", "room"))).strip().casefold() or "room"
         if len(space_type) > 40:
             raise FloorPlanError(f"rooms[{index}].space_type must contain 1 to 40 characters.")
@@ -388,7 +535,11 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "building_name": str(spec.get("building_name", "NextAI Residential Plan"))[:120],
         "building_type": str(spec.get("building_type", "residential")),
         "storey_name": str(spec.get("storey_name", "Ground Floor"))[:80],
-        "envelope": {"width_mm": width, "depth_mm": depth},
+        "envelope": {
+            "width_mm": width,
+            "depth_mm": depth,
+            **({"boundary_polygon_mm": boundary_polygon} if boundary_polygon is not None else {}),
+        },
         "wall_height_mm": wall_height,
         "wall_thickness_mm": wall_thickness,
         **({"plot": cleaned_plot, "floor_plate": cleaned_floor_plate}
@@ -414,6 +565,13 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     plan = validate_floor_plan(spec)
     width = plan["envelope"]["width_mm"]
     depth = plan["envelope"]["depth_mm"]
+    boundary = plan["envelope"].get("boundary_polygon_mm") or [
+        {"x_mm": 0.0, "y_mm": 0.0},
+        {"x_mm": width, "y_mm": 0.0},
+        {"x_mm": width, "y_mm": depth},
+        {"x_mm": 0.0, "y_mm": depth},
+    ]
+    diagonal_exteriors: list[dict[str, Any]] = []
     raw: list[dict[str, Any]] = []
 
     def add(a: tuple[float, float], b: tuple[float, float], kind: str) -> None:
@@ -440,11 +598,20 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             "sequence": len(raw),
         })
 
-    # The building envelope is the single exterior loop.
-    add((0, 0), (width, 0), "exterior")
-    add((width, 0), (width, depth), "exterior")
-    add((width, depth), (0, depth), "exterior")
-    add((0, depth), (0, 0), "exterior")
+    # The building footprint is one exterior polygon loop. Orthogonal
+    # edges are normalised with the partition segments; diagonal edges are
+    # retained as native line segments instead of being approximated as boxes.
+    boundary_points = [(item["x_mm"], item["y_mm"]) for item in boundary]
+    for index, start in enumerate(boundary_points):
+        end = boundary_points[(index + 1) % len(boundary_points)]
+        if abs(start[0] - end[0]) <= 1e-6 or abs(start[1] - end[1]) <= 1e-6:
+            add(start, end, "exterior")
+        else:
+            diagonal_exteriors.append({
+                "start_mm": [round(start[0], 3), round(start[1], 3)],
+                "end_mm": [round(end[0], 3), round(end[1], 3)],
+                "kind": "exterior",
+            })
 
     # Room boundaries create interior partitions. Edges coincident with the
     # exterior envelope are deliberately omitted; they are already the outer
@@ -460,12 +627,7 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             ((x, y + d), (x, y)),
         ]
         for a, b in edges:
-            on_perimeter = (
-                (abs(a[1]) < 1e-6 and abs(b[1]) < 1e-6)
-                or (abs(a[0] - width) < 1e-6 and abs(b[0] - width) < 1e-6)
-                or (abs(a[1] - depth) < 1e-6 and abs(b[1] - depth) < 1e-6)
-                or (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6)
-            )
+            on_perimeter = _segment_lies_on_polygon_edge(a, b, boundary)
             if not on_perimeter:
                 add(a, b, "partition")
 
@@ -507,7 +669,18 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "end_mm": end_point,
                 "kind": "exterior" if "exterior" in interval["kinds"] else "partition",
             })
-    return result
+    exterior_result = [item for item in result if item["kind"] == "exterior"]
+    partition_result = [item for item in result if item["kind"] == "partition"]
+    return exterior_result + diagonal_exteriors + partition_result
+
+
+def _polygon_area_m2(boundary: list[dict[str, float]]) -> float:
+    twice_area = sum(
+        boundary[index]["x_mm"] * boundary[(index + 1) % len(boundary)]["y_mm"]
+        - boundary[(index + 1) % len(boundary)]["x_mm"] * boundary[index]["y_mm"]
+        for index in range(len(boundary))
+    )
+    return abs(twice_area) / 2_000_000.0
 
 
 def plan_metrics(spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -523,6 +696,12 @@ def plan_metrics(spec: Mapping[str, Any]) -> dict[str, Any]:
         "room_areas_m2": areas,
         "total_room_area_m2": round(sum(areas.values()), 3),
         "envelope_area_m2": round(
-            plan["envelope"]["width_mm"] * plan["envelope"]["depth_mm"] / 1_000_000, 3
+            _polygon_area_m2(plan["envelope"].get("boundary_polygon_mm") or [
+                {"x_mm": 0.0, "y_mm": 0.0},
+                {"x_mm": plan["envelope"]["width_mm"], "y_mm": 0.0},
+                {"x_mm": plan["envelope"]["width_mm"], "y_mm": plan["envelope"]["depth_mm"]},
+                {"x_mm": 0.0, "y_mm": plan["envelope"]["depth_mm"]},
+            ]),
+            3,
         ),
     }

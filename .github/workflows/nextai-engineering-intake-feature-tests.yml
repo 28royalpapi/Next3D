@@ -24,3 +24,4 @@ jobs:
           python-version: "3.12"
       - name: Run architectural intake and room-area acceptance tests
         run: python -m unittest discover -s tests/nextai -p "test_design_intake.py" -v
+          python -m unittest discover -s tests/nextai -p "test_irregular_floorplan_contract.py" -v
