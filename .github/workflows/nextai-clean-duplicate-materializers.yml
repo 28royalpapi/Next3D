@@ -14,6 +14,10 @@ permissions:
   actions: write
   contents: read
 
+concurrency:
+  group: nextai-kaggle-phase2-continuation
+  cancel-in-progress: true
+
 jobs:
   cancel-superseded:
     name: Keep only the newest exact-commit Phase 2 pipeline
