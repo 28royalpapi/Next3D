@@ -161,6 +161,15 @@ jobs:
           set -euo pipefail
           PREFLIGHT_REF="habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
           mkdir -p kaggle-phase2-submit-evidence
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          metadata_path = Path("training/nextai/kaggle-operator-10000/preflight/kernel-metadata.json")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          metadata["id"] = "habeeblateef/nextai-phase-2-dataset-and-checkpoint-preflight"
+          metadata["title"] = "NextAI Phase 2 Dataset and Checkpoint Preflight"
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          PY
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000/preflight \
             2>&1 | tee kaggle-phase2-submit-evidence/kaggle-cpu-preflight-push.log
@@ -241,6 +250,15 @@ jobs:
         run: |
           set -euo pipefail
           GPU_PREFLIGHT_REF="habeeblateef/nextai-phase-2-t4-gpu-preflight"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          metadata_path = Path("training/nextai/kaggle-operator-10000/gpu-preflight/kernel-metadata.json")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          metadata["id"] = "habeeblateef/nextai-phase-2-t4-gpu-preflight"
+          metadata["title"] = "NextAI Phase 2 T4 GPU Preflight"
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          PY
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000/gpu-preflight \
             --accelerator NvidiaTeslaT4 \
@@ -298,6 +316,15 @@ jobs:
       - name: Submit the private 10,000-step NextAI Phase 2 T4 kernel
         run: |
           set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          metadata_path = Path("training/nextai/kaggle-operator-10000/kernel-metadata.json")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          metadata["id"] = "habeeblateef/nextai-native-engineering-operator-10000"
+          metadata["title"] = "NextAI Native Engineering Operator 10000"
+          metadata_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          PY
           kaggle kernels push \
             -p training/nextai/kaggle-operator-10000 \
             --accelerator NvidiaTeslaT4 \
