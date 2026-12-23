@@ -122,7 +122,7 @@ jobs:
           ]
           manifest = {
               "preflight_kernel_ref": "habeeblateef/nextai-10k-t4-gpu-preflight",
-              "training_kernel_ref": "habeeblateef/nextai-four-host-native-operator-10000-steps",
+              "training_kernel_ref": "habeeblateef/nextai-four-host-native-operator-10-000-steps",
               "files": {name: (root / name).stat().st_size for name in names},
               "training_kernel_submitted_by_diagnostic": False,
               "gpu_compute_started_by_diagnostic": False,
