@@ -1,9 +1,3 @@
-export const images = {
-  villa: '/assets/villa.svg',
-  bim: '/assets/bim.svg',
-  mep: '/assets/mep.svg',
-  interior: '/assets/interior.svg',
-};
 export function Mark({className = ''}: {className?: string}) { return <svg className={className} width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 25V9l8-5 10 6v17l-10-6V4M21 10l8-5v16l-8 6M3 9l8 5 10-4" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg>; }
 export function Plan({ kind = 'plan' }: {kind?: 'plan' | 'facade' | 'electrical' | 'plumbing'}) {
  return <svg className={`technical-visual ${kind}`} viewBox="0 0 640 430" role="img" aria-label={kind==='facade'?'Schematic facade with hosted window and door annotations':`${kind} schematic drawing of a courtyard villa`}>
