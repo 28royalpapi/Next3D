@@ -1,6 +1,6 @@
 {
-  "framework": "vite",
+  "framework": "tanstack-start",
   "buildCommand": "npm run build",
-  "installCommand": "npm install",
+  "installCommand": "npm install --legacy-peer-deps --no-audit --no-fund",
   "devCommand": "npm run dev"
 }
