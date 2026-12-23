@@ -83,6 +83,8 @@ jobs:
           PREFLIGHT_LOGS_RC=$?
           kaggle kernels status "$TRAINING_REF" > kaggle-t4-diagnostics/training-kernel-status.txt 2>&1
           TRAINING_STATUS_RC=$?
+          timeout 60s kaggle kernels logs "$TRAINING_REF" -f > kaggle-t4-diagnostics/training-kernel-live-follow.txt 2>&1
+          TRAINING_FOLLOW_RC=$?
           kaggle kernels logs "$TRAINING_REF" > kaggle-t4-diagnostics/training-kernel-logs.txt 2>&1
           TRAINING_LOGS_RC=$?
           set -e
@@ -93,6 +95,7 @@ jobs:
             echo "T4_PREFLIGHT_LOGS_EXIT_CODE=$PREFLIGHT_LOGS_RC"
             echo "TRAINING_KERNEL_REF=$TRAINING_REF"
             echo "TRAINING_KERNEL_STATUS_EXIT_CODE=$TRAINING_STATUS_RC"
+            echo "TRAINING_KERNEL_LIVE_FOLLOW_EXIT_CODE=$TRAINING_FOLLOW_RC"
             echo "TRAINING_KERNEL_LOGS_EXIT_CODE=$TRAINING_LOGS_RC"
             echo
             echo "=== T4 PREFLIGHT STATUS ==="
@@ -103,6 +106,9 @@ jobs:
             echo
             echo "=== TRAINING KERNEL STATUS ==="
             cat kaggle-t4-diagnostics/training-kernel-status.txt
+            echo
+            echo "=== LIVE TRAINING LOG FOLLOW (60 SECOND CAP) ==="
+            tail -n 250 kaggle-t4-diagnostics/training-kernel-live-follow.txt
             echo
             echo "=== TRAINING KERNEL EXECUTION LOGS (last 250 lines) ==="
             tail -n 250 kaggle-t4-diagnostics/training-kernel-logs.txt
@@ -119,6 +125,7 @@ jobs:
               "t4-preflight-logs.txt",
               "training-kernel-status.txt",
               "training-kernel-logs.txt",
+              "training-kernel-live-follow.txt",
           ]
           manifest = {
               "preflight_kernel_ref": "habeeblateef/nextai-10k-t4-gpu-preflight",
