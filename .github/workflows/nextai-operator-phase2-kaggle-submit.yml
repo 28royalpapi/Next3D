@@ -13,6 +13,9 @@ on:
       - nextai-native-operator-10000
     paths:
       - ".github/workflows/nextai-operator-phase2-kaggle-submit.yml"
+      - "training/nextai/kaggle-operator-10000/**"
+      - "tests/nextai/test_operator_kaggle_notebook.py"
+      - "training/nextai/operator_phase2/operator_training_profile.v2.json"
   workflow_dispatch:
 
 permissions:
