@@ -152,5 +152,32 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
         self.assertIn('"training-data"', self.all_code)
 
 
+    def test_prebuilt_archive_reuses_final_augmentation_receipts(self):
+        self.assertIn("if PREBUILT_ROOT is not None:", self.all_code)
+        self.assertIn("PREBUILT_AUGMENTATION_RECEIPTS_REUSED=PASS", self.all_code)
+        for receipt in (
+            "dialogue_augmentation_manifest.json",
+            "architectural_reference_augmentation_manifest.json",
+            "apartment_unit_augmentation_manifest.json",
+            "mechanical_reference_augmentation_manifest.json",
+            "mep_reference_augmentation_manifest.json",
+            "cadsy_mechanical_augmentation_manifest.json",
+            "draftforge_augmentation_manifest.json",
+        ):
+            self.assertIn(receipt, self.all_code)
+        self.assertIn("NO_PREBUILT_ARCHIVE", self.all_code)
+        self.assertIn("reference_augmentation = architectural_augmentation", self.all_code)
+
+    def test_receipt_reports_desktop_acceptance_as_deferred_not_passed(self):
+        self.assertIn("native_host_acceptance_deferred.v1.json", self.all_code)
+        self.assertIn('"artifact_type": "deferred_status_not_acceptance"', self.all_code)
+        self.assertIn('"status": "DEFERRED_POST_TRAINING"', self.all_code)
+        self.assertIn('"actual_desktop_acceptance": False', self.all_code)
+        self.assertNotIn("NATIVE_TRACE_ROOT", self.all_code)
+        self.assertNotIn('source_manifest["native_host_acceptance"]["report_sha256"]', self.all_code)
+        self.assertNotIn('source_manifest["native_host_acceptance"]["host_results"]', self.all_code)
+        self.assertNotIn('"native_host_acceptance.v1.json"', self.all_code)
+        self.assertIn("native_host_acceptance_deferred_sha256", self.all_code)
+
 if __name__ == "__main__":
     unittest.main()
