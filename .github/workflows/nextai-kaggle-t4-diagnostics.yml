@@ -142,3 +142,4 @@ jobs:
           retention-days: 30
 
 # Refresh the read-only Kaggle status and execution-log capture for the active Phase 2 run.
+# Fresh read-only Kaggle status and quota snapshot requested on 2026-12-23.
