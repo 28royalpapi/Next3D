@@ -86,7 +86,7 @@ jobs:
           folder = Path("training/nextai/kaggle-operator-10000")
           metadata = json.loads((folder / "kernel-metadata.json").read_text(encoding="utf-8"))
           notebook = json.loads((folder / metadata["code_file"]).read_text(encoding="utf-8"))
-          assert metadata["id"] == "habeeblateef/nextai-four-host-native-operator-10000-steps"
+          assert metadata["id"] == "habeeblateef/nextai-four-host-native-operator-10-000-steps"
           assert metadata["is_private"] == "true"
           assert metadata["enable_gpu"] == "true"
           assert metadata["machine_shape"] == "NvidiaTeslaT4"
