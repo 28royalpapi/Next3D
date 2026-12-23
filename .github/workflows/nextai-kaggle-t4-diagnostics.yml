@@ -53,7 +53,7 @@ jobs:
           set -e
 
           PREFLIGHT_REF="habeeblateef/nextai-10k-t4-gpu-preflight"
-          TRAINING_REF="habeeblateef/nextai-four-host-native-operator-10000-steps"
+          TRAINING_REF="habeeblateef/nextai-four-host-native-operator-10-000-steps"
 
           set +e
           kaggle kernels status "$PREFLIGHT_REF" > kaggle-t4-diagnostics/t4-preflight-status.txt 2>&1
@@ -83,6 +83,8 @@ jobs:
           PREFLIGHT_LOGS_RC=$?
           kaggle kernels status "$TRAINING_REF" > kaggle-t4-diagnostics/training-kernel-status.txt 2>&1
           TRAINING_STATUS_RC=$?
+          kaggle kernels logs "$TRAINING_REF" > kaggle-t4-diagnostics/training-kernel-logs.txt 2>&1
+          TRAINING_LOGS_RC=$?
           set -e
 
           {
@@ -91,6 +93,7 @@ jobs:
             echo "T4_PREFLIGHT_LOGS_EXIT_CODE=$PREFLIGHT_LOGS_RC"
             echo "TRAINING_KERNEL_REF=$TRAINING_REF"
             echo "TRAINING_KERNEL_STATUS_EXIT_CODE=$TRAINING_STATUS_RC"
+            echo "TRAINING_KERNEL_LOGS_EXIT_CODE=$TRAINING_LOGS_RC"
             echo
             echo "=== T4 PREFLIGHT STATUS ==="
             cat kaggle-t4-diagnostics/t4-preflight-status.txt
@@ -100,6 +103,9 @@ jobs:
             echo
             echo "=== TRAINING KERNEL STATUS ==="
             cat kaggle-t4-diagnostics/training-kernel-status.txt
+            echo
+            echo "=== TRAINING KERNEL EXECUTION LOGS (last 250 lines) ==="
+            tail -n 250 kaggle-t4-diagnostics/training-kernel-logs.txt
           } | tee kaggle-t4-diagnostics/summary.txt
 
           python - <<'PY'
@@ -112,6 +118,7 @@ jobs:
               "t4-preflight-server-metadata.json",
               "t4-preflight-logs.txt",
               "training-kernel-status.txt",
+              "training-kernel-logs.txt",
           ]
           manifest = {
               "preflight_kernel_ref": "habeeblateef/nextai-10k-t4-gpu-preflight",
