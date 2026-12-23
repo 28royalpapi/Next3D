@@ -167,6 +167,12 @@ class OperatorKaggleNotebookTests(unittest.TestCase):
             self.assertIn(receipt, self.all_code)
         self.assertIn("NO_PREBUILT_ARCHIVE", self.all_code)
         self.assertIn("reference_augmentation = architectural_augmentation", self.all_code)
+        self.assertNotIn("WORK_ROOT = PREBUILT_ROOT", self.all_code)
+        self.assertIn("MATERIALIZED_ROOT = PREBUILT_ROOT", self.all_code)
+        self.assertIn('materialized_manifest_path = PREBUILT_ROOT / "final_training_data_manifest.json"', self.all_code)
+        self.assertIn('(WORK_ROOT / "final_training_data_manifest.json").write_text(', self.all_code)
+        self.assertIn('(WORK_ROOT / "final_training_data_manifest.json").read_bytes()', self.all_code)
+        self.assertNotIn('(SFT_DIR / "final_training_data_manifest.json").read_bytes()', self.all_code)
 
     def test_receipt_reports_desktop_acceptance_as_deferred_not_passed(self):
         self.assertIn("native_host_acceptance_deferred.v1.json", self.all_code)
