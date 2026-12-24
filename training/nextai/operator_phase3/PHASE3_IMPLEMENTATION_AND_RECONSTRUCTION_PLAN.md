@@ -35,7 +35,7 @@ The Phase 2 programme was named and intended as native-operator training, but it
 
 For every architectural drawing package and every coordinated same-building MEP package, the same original source image bundle, source-sheet hashes and confirmed requirements must be sent to all four applications. NextAI must independently create four separate native outputs: AutoCAD DWG, Revit RVT, FreeCAD FCStd and the active BIMCraft native project format. Each run must use that host's own live toolbar/ribbon/workbench/MCP inventory, exact native tool IDs and schema hashes. A converted/exported file from another host is not a pass. The four outputs must have separate host execution receipts, different native output hashes, independent geometry/semantic verification and clean save/close/reopen evidence.
 
-This rule applies to architecture and the same-building electrical/HVAC/plumbing package. Dimensioned mechanical parts/assemblies are required in AutoCAD and FreeCAD; Revit and BIMCraft are tested for the supported mechanical building-services/MEP workflows instead of fictitious machining features.
+This rule applies to architecture and the same-building electrical/HVAC/plumbing package. MEP input includes separate ground- and upper-floor electrical, HVAC/mechanical-services and plumbing plans. Dimensioned mechanical parts/assemblies are independently reconstructed from the same reference in AutoCAD and FreeCAD only; Revit and BIMCraft are tested for supported building-services/MEP workflows instead of fictitious machining features.
 
 ## 2. Phase accounting and protection of existing work
 
@@ -227,7 +227,7 @@ Before the Phase 3 run, reserve two separate reference packages as **held-out bl
 
 ### Challenge A — architectural building plus same-building MEP package
 
-A real multi-storey residential drawing set, preferably a larger house/mansion, with separate ground and upper-floor plans **and matching electrical, HVAC/mechanical-services and plumbing drawings for that same building**. Include elevations, sections, dimensions, schedules and risers where available.
+A real multi-storey residential drawing set, preferably a larger house/mansion, with separate ground and upper-floor architectural plans and separate ground- and upper-floor electrical, HVAC/mechanical-services and plumbing plans, all for that same building. Include elevations, sections, dimensions, schedules and risers where available.
 
 Expected output:
 
@@ -510,7 +510,7 @@ Prioritise image-to-native tasks, not additional generic engineering Q&A. Cover 
 - Electrical, HVAC and plumbing drawings coordinated with the same building/levels.
 - Mechanical part drawings with orthographic and isometric views, dimensions, sections, holes, radii, datums and tolerances; plus assemblies where reference evidence exists.
 
-The 50/10/10-per-host Phase 3 builder threshold is only a preliminary admission floor. The full 6,000-step gate remains 750/75/75 verified records per host and additionally requires 750/75/75 complete same-reference groups per split, each with four independently created native host projects. Keep the same reference group inside one split. A single session may contain many actions; repeated actions on one easy drawing must not masquerade as broad task coverage.
+The 50/10/10-per-host Phase 3 builder threshold is only a preliminary admission floor. The full 6,000-step gate remains 750/75/75 verified native task sessions per host and additionally requires 1,000/100/100 paired reference groups per split: 469/47/47 architecture groups and 281/28/28 same-building MEP groups each independently rebuilt in all four hosts; plus 250/25/25 mechanical component/assembly groups independently rebuilt in AutoCAD and FreeCAD. This produces 3,500/350/350 native paired sessions across the split totals, with AutoCAD and FreeCAD above the per-host floor because of mechanical tasks. The quotas are proposed requirements, not a claim that the corresponding images/traces have been captured. Keep each reference group and its source family inside one split. A single session may contain many actions; repeated actions on one easy drawing must not masquerade as broad task coverage.
 
 ## 9. Two blind reconstruction challenges
 
