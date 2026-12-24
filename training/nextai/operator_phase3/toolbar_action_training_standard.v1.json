@@ -167,7 +167,8 @@
     "Do not count docs-derived procedures as successful desktop execution.",
     "Do not use an AutoCAD or Revit tool schema from another year/update.",
     "Do not claim BIMCraft door/window creation until its live command exists and passes native acceptance.",
-    "Do not change the recovered Phase 2 dataset manifest or checkpoint provenance to accommodate Phase 3 records."
+    "Do not change the recovered Phase 2 dataset manifest or checkpoint provenance to accommodate Phase 3 records.",
+    "Every positive action trace must include the exact captured UI surface ID, exact live native tool ID, exact tool schema version and matching schema SHA-256."
   ],
   "release_gate": {
     "require_actual_traces_from_all_four_hosts": true,
