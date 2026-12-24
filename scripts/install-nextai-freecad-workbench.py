@@ -87,6 +87,7 @@ def required_package_files(repo: Path) -> tuple[Path, ...]:
         shared_ai_source / "response_parser.py",
         shared_ai_source / "freecad_tools.py",
         shared_ai_source / "tool_registry.py",
+        shared_ai_source / "native_ui_catalog.py",
         knowledge_source / "skills" / "residential-floor-plan" / "SKILL.md",
         knowledge_source / "skills" / "architectural-design" / "SKILL.md",
         universal_host_source / "nextai_host_core.py",
