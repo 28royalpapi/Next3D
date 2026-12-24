@@ -125,7 +125,7 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     validation_checks = (
                         "dimensioned_geometry_matches_reference",
                         "orthographic_views_and_datums_are_consistent",
-                        "native_solid_or_parametric_feature_structure_is_valid",
+                        "native_geometry_or_feature_structure_is_valid",
                     )
                 else:
                     validation_checks = ()
