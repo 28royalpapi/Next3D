@@ -326,6 +326,7 @@ public static class FloorPlanBuilder
             cumulativeElevation = elevation + floorToFloor;
         }
         var receipts = new List<IReadOnlyDictionary<string, object>>();
+        var stairReceipts = new List<Dictionary<string, object>>();
         using TransactionGroup group = new(doc, "NextAI: create coordinated multi-storey building plans");
         group.Start();
         try
@@ -354,7 +355,6 @@ public static class FloorPlanBuilder
             foreach (var plan in plans)
                 receipts.Add(Build(uiapp, plan.Spec, userApproved: true));
 
-            var stairReceipts = new List<Dictionary<string, object>>();
             JsonElement staircases = root.GetProperty("staircases");
             using (Transaction stairTransaction = new(doc, "NextAI: create native stair plan details"))
             {
