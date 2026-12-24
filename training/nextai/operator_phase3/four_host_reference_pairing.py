@@ -121,10 +121,9 @@ def validate_four_host_reference_groups(
             actual_bundle_hash = _canonical_sha256({"sheets": bundle_sheets})
             _require(bundle_hash == actual_bundle_hash,
                      f"{record_id}: reference_bundle_sha256 does not fingerprint the actual source sheets.")
-            task = record.get("task") or {}
             requirements_payload = {
-                "confirmed_specification": task.get("confirmed_specification"),
-                "acceptance_requirements": task.get("acceptance_requirements"),
+                "confirmed_specification": pairing.get("confirmed_specification"),
+                "acceptance_requirements": pairing.get("acceptance_requirements"),
             }
             _require(isinstance(requirements_payload["confirmed_specification"], Mapping),
                      f"{record_id}: paired drawing task has no confirmed specification.")
@@ -161,7 +160,7 @@ def validate_four_host_reference_groups(
                 _require(same_building_id,
                          f"{record_id}: coordinated MEP pairing is missing same_building_id.")
                 building_id_in_spec = str(
-                    (task.get("confirmed_specification") or {}).get("building_id") or ""
+                    (pairing.get("confirmed_specification") or {}).get("building_id") or ""
                 ).strip()
                 _require(building_id_in_spec == same_building_id,
                          f"{record_id}: MEP sheets are not tied to the same building ID in the confirmed specification.")
@@ -199,7 +198,7 @@ def validate_four_host_reference_groups(
                     kinds["detail"] + kinds["mechanical_plan"] >= 1,
                     f"{record_id}: mechanical component reference requires a dimensioned detail/mechanical drawing image.",
                 )
-                specification = task.get("confirmed_specification") or {}
+                specification = pairing.get("confirmed_specification") or {}
                 _require(bool(specification.get("mechanical_part_or_assembly_id")),
                          f"{record_id}: mechanical task lacks a confirmed part/assembly identifier.")
                 mechanical_checks = {
