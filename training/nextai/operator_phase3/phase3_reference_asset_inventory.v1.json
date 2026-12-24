@@ -4,14 +4,25 @@
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
-  "status": "PARTIAL_REFERENCE_BUILDERS_AND_PUBLIC_CANDIDATES_IDENTIFIED_NO_APPROVED_COMPLETE_BUILDING_MEP_PACK_MATERIALIZED",
+  "status": "ORIGINAL_LARGE_SVG_SEED_BUNDLE_COMMITTED_PENDING_USER_REVIEW_PNG_RENDER_AND_REAL_NATIVE_TRACES",
   "tracked_image_files": {
-    "count": 2,
-    "files": [
+    "count": 12,
+    "image_files": [
       "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
-      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
+      "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.svg",
+      "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.svg",
+      "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.svg",
+      "training/nextai/operator_phase3/reference_images/e_101.svg",
+      "training/nextai/operator_phase3/reference_images/e_102.svg",
+      "training/nextai/operator_phase3/reference_images/m_101.svg",
+      "training/nextai/operator_phase3/reference_images/m_102.svg",
+      "training/nextai/operator_phase3/reference_images/p_101.svg",
+      "training/nextai/operator_phase3/reference_images/p_102.svg",
+      "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg"
     ],
-    "engineering_reference_drawings_tracked": false
+    "engineering_reference_drawings_tracked": true,
+    "note": "Ten original 2400x1700 vector engineering reference sheets are now tracked in the Phase 3 branch. The eight architecture/MEP/structure sheets are for same-building four-host reconstruction; the mechanical detail is for AutoCAD and FreeCAD. PNG model inputs are rendered from SVG using render_phase3_reference_images.py."
   },
   "reference_builders": [
     {
@@ -207,12 +218,11 @@
     }
   ],
   "key_gaps": [
-    "The current tracked repository has no ready-to-use complete multi-storey residential/mansion reference packet with ground and upper architectural plans plus matching per-level electrical, HVAC and plumbing drawings.",
-    "The existing nine MEP DXFs are three separate generic drawings per discipline, not one coordinated building; current MEP builder produces visual reference sheets but no native traces.",
-    "The 200 structural floorplate plan pack and 200 apartment-unit plan pack are useful architecture inputs but do not supply a construction-ready detached-house or duplex package.",
-    "No real Phase 3 native action traces have been captured from running Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
-    "The mechanical source builders can supply dimensioned drawing references, but CADSY requires per-part upstream licence review and the other large/generated sources must be clearly labelled; none of them are AutoCAD/FreeCAD execution traces.",
-    "The four-host architecture and MEP image tasks need one common, hash-identified source bundle replayed independently in four hosts. The mechanical component task is a separate same-reference two-host replay in AutoCAD and FreeCAD."
+    "The original large reference image seed is now committed, but it is not yet a broad corpus: additional geometrically distinct building and MEP packages are required to satisfy the 6,000-step data gate.",
+    "The initial electrical/HVAC/plumbing overlays are schematic reference layouts only; they must not be described as designed/engineered MEP systems until schedules, routing and engineering checks are independently validated.",
+    "No real Phase 3 native action traces have yet been captured from running Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
+    "The 10 seed SVG sheets must be rendered as full-size PNG images, hashed and supplied unchanged across each required host replay.",
+    "No proof yet that each seed drawing has been independently recreated and round-trip verified in all required host applications."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_APPROVED_REFERENCE_PACK_AND_REAL_WINDOWS_SESSIONS",
@@ -229,5 +239,49 @@
       "native tool action traces exist",
       "all four host desktop applications pass reconstruction acceptance"
     ]
-  }
-}
+  },
+  "controlled_reference_image_bundles": [
+    {
+      "id": "nextai-two-storey-mansion-training-reference-v1",
+      "status": "SEED_REFERENCE_SET_COMMITTED_FOR_USER_INSPECTION_NOT_YET_NATIVE_VALIDATED",
+      "sheet_count": 9,
+      "sheets": [
+        "A-101",
+        "A-102",
+        "S-101",
+        "E-101",
+        "E-102",
+        "M-101",
+        "M-102",
+        "P-101",
+        "P-102"
+      ],
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "building_geometry": "20 m x 16 m, two storeys, ground datum 0.000 m, first floor +3.300 m, 13 ground-floor spaces and 13 first-floor spaces, dog-leg U-turn stair, 5 m x 4 m structural setting-out grid, shared service core.",
+      "source_geometry": "training/nextai/operator_phase3/reference_images/source_geometry.v1.json",
+      "svg_manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
+      "image_readme": "training/nextai/operator_phase3/reference_images/README.md",
+      "rendering_script": "training/nextai/operator_phase3/render_phase3_reference_images.py",
+      "rendering_dependency": "training/nextai/operator_phase3/requirements-reference-rendering.txt",
+      "scope_limit": "Electrical, HVAC and plumbing lines/symbols are a schematic controlled training reference, not engineered, load-sized or code-certified MEP design. User review and native host validation required."
+    },
+    {
+      "id": "nextai-mechanical-bracket-reference-v1",
+      "status": "SEED_REFERENCE_SET_COMMITTED_FOR_USER_INSPECTION_NOT_YET_NATIVE_VALIDATED",
+      "sheet_count": 1,
+      "sheets": [
+        "MC-101"
+      ],
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ],
+      "scope_limit": "Controlled dimensioned training reference, not a manufacturing release drawing."
+    }
+  ]
+}\n
