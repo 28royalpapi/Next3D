@@ -213,7 +213,16 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIsNotNone(match, "The live designer's allow-list declaration could not be located.")
         accepted = set(re.findall(r'"([^"]+)"', match.group(1)))
         schema_fields = set(schema["properties"])
-        self.assertEqual(schema_fields, accepted, "The shared designer must preserve every declared building brief field.")
+        self.assertTrue(
+            schema_fields.issubset(accepted),
+            "The shared designer must preserve every declared building brief field.",
+        )
+        self.assertEqual(
+            accepted - schema_fields,
+            {"storey_intent", "door_count", "window_count", "opening_schedule",
+             "level_room_programs", "level_opening_counts"},
+            "Only intentional interview-derived fields may extend the shared allow-list.",
+        )
 
     def test_shared_designer_preserves_and_confirms_glazing_and_void_schedules(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
