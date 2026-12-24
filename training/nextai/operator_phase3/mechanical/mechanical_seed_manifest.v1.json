@@ -1,0 +1,88 @@
+{
+  "schema_version": "nextai.phase3.mechanical-seed-manifest.v1",
+  "created_date": "2026-12-24",
+  "status": "TWO_CONTROLLED_MECHANICAL_SEED_DRAWINGS_ADDED_PENDING_VISUAL_REVIEW_AND_NATIVE_ACCEPTANCE",
+  "purpose": "Add two dimensioned mechanical-part exercises inside the already-defined 1,000-step Phase 3 mechanical stage. These are independently authored controlled benchmark fixtures, not copies of external commercial drawings and not proof of host execution.",
+  "phase3_step_budget": {
+    "parent_target_additional_optimizer_steps": 6000,
+    "mechanical_stage_range": "4001-5000",
+    "mechanical_stage_steps": 1000,
+    "autocad_steps": 500,
+    "freecad_steps": 500,
+    "revit_steps": 0,
+    "bimcraft_steps": 0,
+    "budget_changed": false,
+    "extra_optimizer_steps_added": 0
+  },
+  "assets": [
+    {
+      "id": "nextai-mechanical-bracket-reference-v1",
+      "drawing_id": "MCH-001",
+      "name": "L-shaped mounting bracket",
+      "files": {
+        "svg": "MCH-001_l_shaped_mounting_bracket.svg",
+        "png": "MCH-001_l_shaped_mounting_bracket.png",
+        "dxf": "MCH-001_l_shaped_mounting_bracket.dxf"
+      },
+      "sha256": {
+        "svg": "fa4e6b9842a7a751dabc4c7d9a6cb59236c71e356e9afdc9be077580bdd12a60",
+        "png": "c4a5dfd80d0dd15d5d899c7d264fcd46a8607ed42e27c4d8aa5971c29d6251cb",
+        "dxf": "417c87ec21c968aed3348404dad0717d46b8a63cee1f9309d51c3d894aece320"
+      },
+      "spec": "MCH-001_geometry_spec.json",
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ],
+      "positive_training_eligible": false
+    },
+    {
+      "id": "nextai-mechanical-stepped-shaft-reference-v1",
+      "drawing_id": "MCH-002",
+      "name": "Stepped shaft with keyway",
+      "files": {
+        "svg": "MCH-002_stepped_shaft_keyway.svg",
+        "png": "MCH-002_stepped_shaft_keyway.png",
+        "dxf": "MCH-002_stepped_shaft_keyway.dxf"
+      },
+      "sha256": {
+        "svg": "c86bcf2773df258fff52de9d760e37ed6b54705e863267dc5c3f3c780db3fc6f",
+        "png": "d19dd9c1fe0f8bcd998efe70fe4e3ebc0f76de59c81378c1b78c27bd527c8097",
+        "dxf": "a74438fe55fe9e8ad60c4359d6f80955724459a679c5fa16ce0247276840043e"
+      },
+      "spec": "MCH-002_geometry_spec.json",
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ],
+      "positive_training_eligible": false
+    }
+  ],
+  "local_generation_validation": "generation_validation.json",
+  "repository_contents": [
+    "README.md",
+    "MCH-001_preview.svg",
+    "MCH-002_preview.svg",
+    "MCH-001_geometry_spec.json",
+    "MCH-002_geometry_spec.json",
+    "mechanical_seed_manifest.v1.json",
+    "generation_validation.json"
+  ],
+  "companion_bundle": "NextAI_Phase3_mechanical_seed_bundle.zip contains matching full-sheet SVG/PNG sources, editable DXF files, geometry specs, manifest, validation report and build script.",
+  "required_per_host_evidence": [
+    "exact host and version",
+    "live toolbar/workbench catalogue",
+    "visible enabled control mapping",
+    "exact native tool ID and schema hash",
+    "actual action arguments and successful execution receipts",
+    "independent dimensional/geometry validation",
+    "before/after state chain",
+    "edit and real undo result",
+    "save/close/reopen verification"
+  ],
+  "acceptance_rule": "These remain controlled smoke-test seeds only. Do not add them to positive training until the user approves the drawings and identical reference bytes are independently reconstructed in AutoCAD and FreeCAD with native receipts, validated geometry and save/close/reopen evidence.",
+  "coverage_warning": "Two drawings are an initial smoke-test seed, not the full Phase 3 mechanical corpus. The full-run gate requires 250 train, 25 validation and 25 test mechanical reference groups, each independently replayed in AutoCAD and FreeCAD. The two seeds do not satisfy those totals.",
+  "phase2_warning": "Phase 1/Phase 2 mechanical learning records were not inspected or verified as part of this source update. Do not infer complete mechanical coverage from the phase names alone.",
+  "source_note": "The DXF files were reopened by the local ezdxf parser as millimetre drawings. This is not a native AutoCAD or FreeCAD execution/acceptance result.",
+  "preview_note": "The small SVG files in the GitHub folder are repository previews. The companion ZIP contains the full-sheet drawing sources and matching editable DXFs."
+}
