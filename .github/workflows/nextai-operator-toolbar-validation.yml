@@ -15,6 +15,9 @@ on:
       - "apps/NextAI.Desktop/**"
       - "training/nextai/operator_phase2/native-operator-trace-v1.schema.json"
       - "training/nextai/operator_phase3/**"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/kaggle-operator-resume-5200/nextai_phase2_resume_from_5200.ipynb"
+      - "tests/nextai/test_phase3_training_budget.py"
       - "tests/nextai/test_native_trace_recorder.py"
       - "tests/nextai/test_toolbar_action_training_standard.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
@@ -67,6 +70,10 @@ jobs:
         run: |
           python -m py_compile training/nextai/operator_phase3/build_toolbar_action_dataset.py
           python -m unittest discover -s tests/nextai -p 'test_toolbar_action_dataset.py' -v
+      - name: Test the Phase 3 6,000-step budget and evidence-first training gate
+        run: |
+          python -m py_compile training/nextai/train_nextai.py
+          python -m unittest discover -s tests/nextai -p 'test_phase3_training_budget.py' -v
       - name: Run the Windows installer opt-out contract
         run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
       - name: Validate the changed installer and inventory schemas
