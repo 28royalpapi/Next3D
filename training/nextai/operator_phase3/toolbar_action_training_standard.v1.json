@@ -178,5 +178,54 @@
     "require_host_version_matrix_evidence": true,
     "require_training_and_held_out_evaluation_after_capture": true,
     "current_status": "NOT_YET_MET_NO_LIVE_PHASE3_TRACES_CAPTURED"
+  },
+  "same_reference_reconstruction": {
+    "required_for": [
+      "architecture",
+      "same_building_coordinated_mep"
+    ],
+    "hosts": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "invariant": "Exact same reference bundle ID/hash and confirmed requirements hash; one independent host-native project and successful action trace per host.",
+    "forbidden": [
+      "cross-host project conversion presented as a native reconstruction",
+      "using a host's final native output as another host's input",
+      "marking one host passed based on another host's result"
+    ],
+    "split_grouping": "All four host records for one reference group remain inside one split."
+  },
+  "no_drawing_image_for_state_operations": {
+    "stages": [
+      "edit",
+      "undo",
+      "recovery",
+      "save",
+      "close",
+      "reopen",
+      "persistence"
+    ],
+    "engineering_reference_image_required": false,
+    "required_evidence": [
+      "native before state",
+      "committed edit",
+      "actual host undo",
+      "restored state",
+      "save receipt",
+      "close receipt",
+      "reopen receipt",
+      "reopened native state validation"
+    ],
+    "note": "An active-app screenshot may still document the visible toolbar/control. That is UI evidence, not a reference drawing image."
+  },
+  "host_specific_tool_use": {
+    "rule": "The action plan must bind every executed operation to the exact live UI surface/control and exact native tool ID/schema for that application's installed version.",
+    "autocad": "AutoCAD native command/Editor/Database APIs and its own captured ribbon/panel/control inventory.",
+    "revit": "Exact-year Revit API and its own ribbon/control/family/tool inventory.",
+    "freecad": "Installed FreeCAD Python/FreeCADGui/Qt QAction/workbench APIs and its own active toolbar inventory.",
+    "bimcraft": "Active installation's live MCP tools/list or native command catalogue, exact input schemas and any visible UI surface."
   }
 }
