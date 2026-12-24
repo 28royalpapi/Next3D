@@ -130,21 +130,29 @@ jobs:
               "gpu_compute_started": False,
           }
           downloaded = {}
-          for archive_path in (root / "download").rglob("*.zip"):
-              safe_name = archive_path.parent.name
-              try:
-                  with zipfile.ZipFile(archive_path) as archive:
-                      file_members = [name for name in archive.namelist() if not name.endswith("/")]
-                      if len(file_members) == 1:
-                          downloaded[safe_name] = archive.read(file_members[0])
-                      elif file_members:
-                          # Some Kaggle CLI versions wrap one requested dataset file
-                          # under an extra directory; retain all entries by suffix.
-                          for member in file_members:
-                              basename = member.rsplit("/", 1)[-1]
-                              downloaded.setdefault(safe_name + "::" + basename, archive.read(member))
-              except zipfile.BadZipFile:
+          for destination in (root / "download").iterdir():
+              if not destination.is_dir():
                   continue
+              safe_name = destination.name
+              for file_path in destination.rglob("*"):
+                  if not file_path.is_file() or file_path.name == "download.log":
+                      continue
+                  if file_path.suffix.lower() == ".zip":
+                      try:
+                          with zipfile.ZipFile(file_path) as archive:
+                              members = [name for name in archive.namelist() if not name.endswith("/")]
+                              if len(members) == 1:
+                                  downloaded[safe_name] = archive.read(members[0])
+                              else:
+                                  for member in members:
+                                      basename = member.rsplit("/", 1)[-1]
+                                      downloaded.setdefault(safe_name + "::" + basename, archive.read(member))
+                      except zipfile.BadZipFile:
+                          continue
+                  else:
+                      # Kaggle's --file-name mode extracts the selected file into the
+                      # destination directory on current CLI versions.
+                      downloaded[safe_name] = file_path.read_bytes()
           report["downloaded_file_count"] = len(downloaded)
           report["kaggle_dataset_downloaded"] = bool(downloaded)
           manifest_bytes = downloaded.get("recovery-manifest.json")
@@ -163,7 +171,6 @@ jobs:
                   "checkpoint-5200/tokenizer_config.json",
               }
               required_keys = {path.replace("/", "_") for path in required}
-              missing = sorted(path for path, key in zip(sorted(required), sorted(required_keys)) if key not in downloaded)
               # Use direct, deterministic slash-to-underscore mapping for each dataset file path.
               missing = sorted(path for path in required if path.replace("/", "_") not in downloaded)
               report["required_files_present"] = sorted(required - set(missing))
