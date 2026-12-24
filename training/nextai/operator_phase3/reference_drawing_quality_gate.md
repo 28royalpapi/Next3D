@@ -68,6 +68,7 @@ Verify every sheet's building ID, level ID, grid, room/shaft references and sour
 
 For each approved architecture/MEP reference group:
 - supply the exact same source image bytes, requirements and source hashes to AutoCAD, Revit, FreeCAD and BIMCraft;
+- The phrase "same image bytes" means byte-for-byte identical source files and matching SHA-256 hashes in every host; a re-rendered or substituted file is not the same input.
 - independently reconstruct the work in each host using that application's own native live tools;
 - retain separate native files, exact tool/schema hashes, operation receipts, geometry/semantic checks, edit/undo evidence and save-close-reopen results;
 - prohibit importing a completed project from one host to another as a reconstruction pass;
