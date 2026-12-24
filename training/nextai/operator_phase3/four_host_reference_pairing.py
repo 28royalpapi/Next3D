@@ -1,0 +1,150 @@
+"""Strict cross-host pairing for Phase 3 reference-to-native reconstruction tasks."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from typing import Any, Mapping
+
+HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+PAIRED_TASK_FAMILIES = {"architectural_building", "coordinated_mep_building"}
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+class FourHostPairingError(ValueError):
+    """Raised when the same reference was not independently rebuilt in all required hosts."""
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise FourHostPairingError(message)
+
+
+def _valid_hash(value: Any) -> bool:
+    return isinstance(value, str) and bool(_SHA256.fullmatch(value.lower()))
+
+
+def validate_four_host_reference_groups(
+    splits: Mapping[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    """Check that every marked architecture/MEP reference has four independent native outputs.
+
+    The reference-image hashes and requirements hash must be identical across the
+    four records. The host process, native output, and project lineage must differ.
+    """
+    group_split: dict[str, str] = {}
+    summaries: dict[str, Any] = {}
+    for split in ("train", "validation", "test"):
+        groups: dict[str, dict[str, Any]] = {}
+        family_counts: Counter[str] = Counter()
+        paired_records = 0
+        for record in splits.get(split, []):
+            pairing = record.get("reference_pairing")
+            family = str(record.get("phase3_task_family") or "")
+            if pairing is None:
+                _require(
+                    family not in PAIRED_TASK_FAMILIES,
+                    f"{record.get('record_id')}: {family} task is missing its four-host reference_pairing block.",
+                )
+                continue
+            _require(isinstance(pairing, Mapping), f"{record.get('record_id')}: reference_pairing must be an object.")
+            pairing = dict(pairing)
+            record_id = str(record.get("record_id") or "<missing>")
+            family = str(pairing.get("task_family") or family)
+            _require(family in PAIRED_TASK_FAMILIES, f"{record_id}: unsupported four-host paired task family {family!r}.")
+            _require(record.get("phase3_task_family") == family, f"{record_id}: phase3_task_family does not match reference_pairing.")
+            group_id = str(pairing.get("reference_group_id") or "").strip()
+            _require(group_id, f"{record_id}: reference_group_id is missing.")
+            previous_split = group_split.setdefault(group_id, split)
+            _require(previous_split == split, f"Reference group {group_id!r} leaks between {previous_split} and {split}.")
+
+            bundle_hash = str(pairing.get("reference_bundle_sha256") or "").lower()
+            requirements_hash = str(pairing.get("requirements_sha256") or "").lower()
+            _require(_valid_hash(bundle_hash), f"{record_id}: reference_bundle_sha256 is invalid.")
+            _require(_valid_hash(requirements_hash), f"{record_id}: requirements_sha256 is invalid.")
+            source_hashes_raw = pairing.get("source_image_sha256s")
+            _require(isinstance(source_hashes_raw, list) and source_hashes_raw, f"{record_id}: source_image_sha256s is empty.")
+            source_hashes = sorted(str(value).lower() for value in source_hashes_raw)
+            _require(all(_valid_hash(value) for value in source_hashes), f"{record_id}: source image SHA-256 list is invalid.")
+            _require(len(source_hashes) == len(set(source_hashes)), f"{record_id}: duplicate source image hashes are not allowed.")
+
+            visuals = record.get("visual_inputs") or []
+            drawing_visuals = [item for item in visuals if item.get("kind") != "workspace_snapshot"]
+            actual_source_hashes = sorted(
+                str((item.get("artifact") or {}).get("sha256") or "").lower()
+                for item in drawing_visuals
+            )
+            _require(actual_source_hashes == source_hashes, f"{record_id}: paired source image hashes do not match the actual model drawing inputs.")
+            kinds = Counter(str(item.get("kind") or "") for item in drawing_visuals)
+            architectural_levels = {
+                str(item.get("level_id") or "")
+                for item in drawing_visuals
+                if item.get("kind") == "architectural_floor_plan"
+            }
+            _require(kinds["architectural_floor_plan"] >= 2 and len(architectural_levels) >= 2,
+                     f"{record_id}: paired building task must include at least two distinct architectural floor levels.")
+            if family == "coordinated_mep_building":
+                for required_kind in ("electrical_plan", "mechanical_plan", "plumbing_plan"):
+                    _require(kinds[required_kind] >= 1, f"{record_id}: same-building MEP bundle is missing {required_kind}.")
+                _require(str(pairing.get("same_building_id") or "").strip(),
+                         f"{record_id}: coordinated MEP pairing is missing same_building_id.")
+
+            host = str(record.get("allocation_bucket") or "")
+            _require(host in HOSTS, f"{record_id}: unsupported host in four-host reference group.")
+            _require(pairing.get("host_id") == host, f"{record_id}: pairing host_id differs from the live host allocation.")
+            _require(set(pairing.get("required_hosts") or []) == set(HOSTS),
+                     f"{record_id}: required_hosts must include AutoCAD, Revit, FreeCAD and BIMCraft.")
+            _require(pairing.get("created_with_host_native_tools") is True,
+                     f"{record_id}: output was not confirmed as created with its host-native tools.")
+            _require(pairing.get("imported_from_other_host_output") is False,
+                     f"{record_id}: another host's completed output cannot be used as this reconstruction.")
+            output_hash = str(pairing.get("host_native_output_sha256") or "").lower()
+            _require(_valid_hash(output_hash), f"{record_id}: host_native_output_sha256 is invalid.")
+            saved_file = ((record.get("round_trip") or {}).get("saved_file") or {})
+            _require(str(saved_file.get("sha256") or "").lower() == output_hash,
+                     f"{record_id}: native output hash does not match the saved native project receipt.")
+            native_format = str(pairing.get("native_project_format") or "").strip()
+            _require(native_format, f"{record_id}: native_project_format is missing.")
+            lineage_id = str(record.get("project_lineage_id") or "").strip()
+            _require(lineage_id, f"{record_id}: project_lineage_id is missing.")
+
+            group = groups.setdefault(group_id, {
+                "task_family": family,
+                "reference_bundle_sha256": bundle_hash,
+                "source_image_sha256s": source_hashes,
+                "requirements_sha256": requirements_hash,
+                "same_building_id": str(pairing.get("same_building_id") or ""),
+                "host_records": {},
+            })
+            _require(group["task_family"] == family, f"{record_id}: task family differs inside one reference group.")
+            _require(group["reference_bundle_sha256"] == bundle_hash, f"{record_id}: reference bundle hash differs across hosts.")
+            _require(group["source_image_sha256s"] == source_hashes, f"{record_id}: source drawing hashes differ across hosts.")
+            _require(group["requirements_sha256"] == requirements_hash, f"{record_id}: confirmed requirements differ across hosts.")
+            _require(group["same_building_id"] == str(pairing.get("same_building_id") or ""),
+                     f"{record_id}: same_building_id differs across hosts.")
+            _require(host not in group["host_records"], f"{record_id}: duplicate {host} replay for reference group {group_id}.")
+            group["host_records"][host] = {
+                "output_sha256": output_hash,
+                "native_project_format": native_format,
+                "project_lineage_id": lineage_id,
+            }
+            paired_records += 1
+
+        for group_id, group in groups.items():
+            hosts = set(group["host_records"])
+            _require(hosts == set(HOSTS),
+                     f"Reference group {group_id!r} is incomplete: expected four hosts, got {sorted(hosts)}.")
+            output_hashes = [item["output_sha256"] for item in group["host_records"].values()]
+            lineages = [item["project_lineage_id"] for item in group["host_records"].values()]
+            _require(len(set(output_hashes)) == 4,
+                     f"Reference group {group_id!r} reuses a native output across hosts.")
+            _require(len(set(lineages)) == 4,
+                     f"Reference group {group_id!r} reuses a project lineage across hosts.")
+            family_counts[group["task_family"]] += 1
+
+        summaries[split] = {
+            "paired_reference_group_count": len(groups),
+            "paired_record_count": paired_records,
+            "groups_by_family": dict(family_counts),
+        }
+
+    return {"status": "PASS", "required_hosts": list(HOSTS), "splits": summaries}
