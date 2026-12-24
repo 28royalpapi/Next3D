@@ -315,6 +315,54 @@ public partial class MainWindow : Window
         });
     }
 
+    private static JsonElement SelectNativeCommands(
+        JsonElement catalogue,
+        IReadOnlyCollection<string> tokens,
+        int maximum)
+    {
+        var records = new List<(JsonElement Value, string Id, int Score)>();
+        CollectNativeCommandRecords(catalogue, tokens, records, 0);
+        var selected = records
+            .GroupBy(item => item.Id, StringComparer.Ordinal)
+            .Select(group => group.OrderByDescending(item => item.Score).First())
+            .OrderByDescending(item => item.Score)
+            .ThenBy(item => item.Id, StringComparer.Ordinal)
+            .Take(Math.Clamp(maximum, 1, 120))
+            .Select(item => item.Value)
+            .ToArray();
+        return JsonSerializer.SerializeToElement(selected);
+    }
+
+    private static void CollectNativeCommandRecords(
+        JsonElement value,
+        IReadOnlyCollection<string> tokens,
+        List<(JsonElement Value, string Id, int Score)> records,
+        int depth)
+    {
+        if (depth > 8 || records.Count >= 1500) return;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            string id = ReadString(value, "id", "");
+            bool hasSchema = value.TryGetProperty("parameters", out _) ||
+                value.TryGetProperty("params", out _) ||
+                value.TryGetProperty("inputSchema", out _) ||
+                value.TryGetProperty("params_doc", out _);
+            if (id.Length > 0 && hasSchema)
+            {
+                string description = ReadString(value, "description",
+                    ReadString(value, "label", ReadString(value, "name", "")));
+                records.Add((value.Clone(), id, ScoreText(id + " " + description, tokens)));
+            }
+            foreach (JsonProperty property in value.EnumerateObject())
+                CollectNativeCommandRecords(property.Value, tokens, records, depth + 1);
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in value.EnumerateArray())
+                CollectNativeCommandRecords(item, tokens, records, depth + 1);
+        }
+    }
+
     private static void AddObservedControl(
         JsonElement item,
         string surface,
