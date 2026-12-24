@@ -140,8 +140,14 @@ def validate_four_host_reference_groups(
             if family == "coordinated_mep_building":
                 for required_kind in ("electrical_plan", "mechanical_plan", "plumbing_plan"):
                     _require(kinds[required_kind] >= 1, f"{record_id}: same-building MEP bundle is missing {required_kind}.")
-                _require(str(pairing.get("same_building_id") or "").strip(),
+                same_building_id = str(pairing.get("same_building_id") or "").strip()
+                _require(same_building_id,
                          f"{record_id}: coordinated MEP pairing is missing same_building_id.")
+                building_id_in_spec = str(
+                    (task.get("confirmed_specification") or {}).get("building_id") or ""
+                ).strip()
+                _require(building_id_in_spec == same_building_id,
+                         f"{record_id}: MEP sheets are not tied to the same building ID in the confirmed specification.")
                 validation = record.get("validation") or {}
                 checks = {
                     str(item.get("check_id") or ""): str(item.get("status") or "")
