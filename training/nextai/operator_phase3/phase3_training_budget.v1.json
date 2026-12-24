@@ -199,35 +199,13 @@
       "test": 10
     },
     "full_run_gate_is_stricter_than_builder_admission_floor": true,
-    "minimum_four_host_reference_groups_per_split": {
-      "train": 1000,
-      "validation": 100,
-      "test": 100
-    },
     "reference_group_definition": "One exact source drawing bundle and confirmed requirements hash, independently reconstructed with a successful native execution trace and distinct saved native project in each of AutoCAD, Revit, FreeCAD and BIMCraft.",
     "reference_group_records_per_group": 4,
     "reference_pairing_is_in_addition_to_host_trace_and_round_trip_requirements": true,
     "edit_undo_records_do_not_require_an_engineering_reference_drawing": true,
     "no_cross_host_export_or_conversion_can_satisfy_a_pair": true,
     "same_reference_group_split_isolation_required": true,
-    "note": "The full data gate requires same-reference paired tasks: 469 architecture + 281 coordinated MEP + 250 mechanical part/assembly groups in train; 47+28+25 in validation and test. Architecture and MEP groups each have four independent host sessions. Mechanical groups have two independent sessions (AutoCAD and FreeCAD). The per-host unique session minimum remains 750/75/75; AutoCAD and FreeCAD exceed it because they also receive mechanical-part sessions. All group members remain in one split.",
-    "minimum_four_host_reference_groups_by_family_per_split": {
-      "train": {
-        "architectural_building": 469,
-        "coordinated_mep_building": 281,
-        "mechanical_component_assembly": 250
-      },
-      "validation": {
-        "architectural_building": 47,
-        "coordinated_mep_building": 28,
-        "mechanical_component_assembly": 25
-      },
-      "test": {
-        "architectural_building": 47,
-        "coordinated_mep_building": 28,
-        "mechanical_component_assembly": 25
-      }
-    },
+    "note": "The full data gate requires 469 architecture + 281 coordinated MEP + 250 mechanical part/assembly groups in train; 47+28+25 in validation and test. Architecture and MEP groups each have four independent host sessions. Mechanical groups have two independent sessions (AutoCAD and FreeCAD). The per-host unique session minimum remains 750/75/75; AutoCAD and FreeCAD exceed it because they also receive mechanical-part sessions. All group members remain in one split.",
     "minimum_four_host_reference_groups_are_additional_to_unpaired_action_traces": true,
     "mechanical_reference_reconstruction_hosts": [
       "autocad",
@@ -265,7 +243,31 @@
         "bimcraft": 75,
         "total": 350
       }
-    }
+    },
+    "minimum_paired_reference_groups_per_split": {
+      "train": 1000,
+      "validation": 100,
+      "test": 100
+    },
+    "minimum_paired_reference_groups_by_family_per_split": {
+      "train": {
+        "architectural_building": 469,
+        "coordinated_mep_building": 281,
+        "mechanical_component_assembly": 250
+      },
+      "validation": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28,
+        "mechanical_component_assembly": 25
+      },
+      "test": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28,
+        "mechanical_component_assembly": 25
+      }
+    },
+    "all_architecture_and_mep_groups_have_four_host_outputs": true,
+    "mechanical_groups_have_two_independent_host_outputs": true
   },
   "verification": {
     "evaluate_every_optimizer_steps": 500,
