@@ -17,7 +17,20 @@
     "initialization": "verified Phase 2 final adapter after step 10,000",
     "initialization_mode": "load Phase 2 final LoRA weights as Phase 3 starting weights; use a fresh Phase 3 optimizer/scheduler unless a Phase 3 checkpoint is being resumed",
     "multimodal_training": "Use the existing Qwen3.5 multimodal vision-language path; load the actual reference drawings and active-application screenshots as image inputs and adapt vision and language LoRA pathways.",
-    "scope": "Target model gaps in mapping visual task context and live tool schemas to correct action-plan sequences. SDK/native command execution, version support, undo and save/reopen are runtime software responsibilities, not facts the model can learn instead of the adapters."
+    "scope": "Target model gaps in mapping visual task context and live tool schemas to correct action-plan sequences. SDK/native command execution, version support, undo and save/reopen are runtime software responsibilities, not facts the model can learn instead of the adapters.",
+    "training_hyperparameters": {
+      "per_device_batch_size": 1,
+      "gradient_accumulation_steps": 2,
+      "effective_batch_size": 2,
+      "max_sequence_length": 4096,
+      "learning_rate": 0.00005,
+      "lora_rank": 16,
+      "optimizer": "adamw_8bit",
+      "scheduler": "cosine",
+      "checkpoint_interval_steps": 100,
+      "evaluation_interval_steps": 500,
+      "note": "Initial controlled profile to be smoke-tested on the available Kaggle GPU before the full 6,000-step submission; any adjustment must be recorded in the run configuration and cannot change the data lineage."
+    }
   },
   "stages": [
     {
@@ -129,7 +142,27 @@
     },
     "minimum_is_only_a_data_admission_floor": true,
     "full_6000_step_submission_requires_additional_coverage_review": "Review unique project lineages, drawing families, versions, action diversity and expected data reuse before submitting. The 50/10/10 floor alone is not sufficient evidence of a broad professional corpus.",
-    "held_out_challenges_excluded_from_training": true
+    "held_out_challenges_excluded_from_training": true,
+    "minimums_for_full_6000_step_run": {
+      "per_host": {
+        "train": 750,
+        "validation": 75,
+        "test": 75
+      },
+      "total": {
+        "train": 3000,
+        "validation": 300,
+        "test": 300
+      },
+      "rationale": "At effective batch size 2, 6,000 optimizer updates expose 12,000 training examples; 3,000 distinct verified training traces give approximately four passes rather than repeatedly fitting a tiny catalogue. Validation/test examples remain separate and are never used for gradient updates.",
+      "note": "These are unique verified task-session records, not action counts, toolbar counts or documentation-derived procedures. Each record may contain multiple validated native actions."
+    },
+    "phase3_builder_admission_floor_per_host_and_split": {
+      "train": 50,
+      "validation": 10,
+      "test": 10
+    },
+    "full_run_gate_is_stricter_than_builder_admission_floor": true
   },
   "verification": {
     "evaluate_every_optimizer_steps": 500,
