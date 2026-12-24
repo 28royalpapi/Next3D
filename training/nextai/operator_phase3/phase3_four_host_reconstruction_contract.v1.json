@@ -177,7 +177,10 @@
       "host_native_output_sha256",
       "native_project_format",
       "created_with_host_native_tools",
-      "imported_from_other_host_output"
+      "imported_from_other_host_output",
+      "reference_pairing",
+      "phase3_task_family",
+      "project_lineage_id"
     ],
     "expected_values": {
       "host_id": "one of the four supported host IDs",
@@ -195,11 +198,11 @@
       "reference_group_id",
       "reference_bundle_sha256",
       "source_image_sha256s",
-      "requirements_sha256"
+      "requirements_sha256",
+      "same_building_id"
     ],
     "must_differ_per_host": [
       "host_id",
-      "host_application_version",
       "host_native_output_sha256",
       "native_project_format",
       "project_lineage_id"
@@ -225,7 +228,18 @@
     "task_family_ids": [
       "architectural_building",
       "coordinated_mep_building"
-    ]
+    ],
+    "live_version_binding": "reference_pairing.host_application_version must exactly match native_ui_catalogue.application_version from the same active host session. The capture receipt must include a non-null active process_id.",
+    "native_project_format_rule": "Each reference group must contain four distinct host-native project formats and four distinct saved project SHA-256 values. The actual saved-file digest must equal host_native_output_sha256.",
+    "hash_fingerprints": {
+      "canonical_json": "UTF-8 JSON, ensure_ascii=false, sort_keys=true, separators=(',',':'), allow_nan=false; SHA-256 of the resulting bytes.",
+      "reference_bundle_sha256": "SHA-256(canonical_json({sheets: sorted drawing-sheet entries by sheet_id})); each entry contains sheet_id, kind, discipline, level_id (null when absent) and image_sha256. Exclude workspace_snapshot images.",
+      "requirements_sha256": "SHA-256(canonical_json({confirmed_specification: task.confirmed_specification, acceptance_requirements: task.acceptance_requirements})).",
+      "source_image_sha256s": "Exact sorted set of artifact.sha256 values for all visual_inputs other than workspace_snapshot."
+    },
+    "same_building_identity_rule": "For coordinated_mep_building, pairing.same_building_id must equal task.confirmed_specification.building_id. All four host records must carry the same task specification and acceptance requirements hash.",
+    "unique_reference_rule": "A reference bundle hash and each source sheet image hash may belong to only one reference_group_id and one data split. Repeated host replays of that same reference are allowed only inside its single four-record group.",
+    "mep_native_acceptance_rule": "The MEP record must carry all eight required_same_building_validation_checks and every one must be PASS. If a host does not expose the native capability or its result cannot be verified, mark the task BLOCKED and do not include it as a positive MEP trace."
   },
   "action_sequence": [
     "observe_host_and_workspace",
