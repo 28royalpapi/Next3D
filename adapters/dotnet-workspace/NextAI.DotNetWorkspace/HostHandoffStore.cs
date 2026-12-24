@@ -47,7 +47,7 @@ public static class HostHandoffStore
     }
 
     public static void WriteConnectorStatus(string hostId, string productName, string applicationVersion,
-        string adapterId, string adapterVersion, bool connected = true)
+        string adapterId, string adapterVersion, bool connected = true, object? nativeUiCatalog = null)
     {
         string host = ValidateHost(hostId);
         var value = new
@@ -56,6 +56,9 @@ public static class HostHandoffStore
             application_version = applicationVersion, adapter_id = adapterId,
             adapter_version = adapterVersion, operating_system = "windows",
             status = connected ? "connected" : "disconnected",
+            // Read-only UI observations are supplied to the local model as context,
+            // never promoted to executable capabilities.
+            native_ui_catalog = connected ? nativeUiCatalog : null,
             last_seen_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
         };
         string path = Path.Combine(RootDirectory, "connectors", host + ".json");
