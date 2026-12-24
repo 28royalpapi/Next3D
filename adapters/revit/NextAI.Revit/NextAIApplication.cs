@@ -35,6 +35,8 @@ public sealed class NextAIApplication : IExternalApplication
         _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
         application.RegisterDockablePane(new DockablePaneId(PaneGuid), "NextAI", new NextAIPaneProvider(_page));
         AddRibbonLauncher(application);
+        _nativeUiCatalog = NativeRibbonCatalog.Capture(
+            "revit", application.ControlledApplication.VersionNumber);
 
         // DockablePane.Show is deferred until Revit begins idling after the UI has loaded.
         // Keep the ribbon button as a fallback if Revit temporarily rejects startup docking.
