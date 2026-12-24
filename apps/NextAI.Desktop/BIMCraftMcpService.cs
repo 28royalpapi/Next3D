@@ -31,6 +31,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private string _serverVersion = "";
     private string _protocol = "";
     private Dictionary<string, JsonElement> _mcpTools = new(StringComparer.Ordinal);
+    private JsonElement _nativeCommandCatalog;
     private volatile bool _disposed;
 
     public bool IsConnected { get; private set; }
@@ -291,6 +292,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private IReadOnlyCollection<string> DiscoverCommands()
     {
         JsonElement catalogue = CallTool("list_commands", new { });
+        _nativeCommandCatalog = catalogue.Clone();
         var result = new HashSet<string>(StringComparer.Ordinal);
         CollectCommandIds(catalogue, result);
         return result.OrderBy(x => x, StringComparer.Ordinal).ToArray();
@@ -321,6 +323,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private Dictionary<string, JsonElement> LoadCommandRecords()
     {
         JsonElement catalogue = CallTool("list_commands", new { });
+        _nativeCommandCatalog = catalogue.Clone();
         var records = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         CollectCommandRecords(catalogue, records);
         DiscoveredCommands = records.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
@@ -659,10 +662,38 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
+    private object CaptureNativeUiCatalog()
+    {
+        return new
+        {
+            schema_version = "1.0.0",
+            host_id = "bimcraft",
+            product = "BIMCraft",
+            application_version = _serverVersion,
+            protocol_version = _protocol,
+            capture_status = "captured_from_live_bimcraft_mcp",
+            available = IsConnected,
+            read_only = true,
+            actions_invoked = false,
+            discovery_source = new
+            {
+                mcp_tools = "live MCP tools/list",
+                native_commands = "live BIMCraft list_commands",
+                read_only = true,
+                actions_invoked = false
+            },
+            mcp_tools = _mcpTools.Values.Select(item => item.Clone()).ToArray(),
+            native_command_catalog = _nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
+                ? JsonSerializer.SerializeToElement(Array.Empty<object>())
+                : _nativeCommandCatalog.Clone()
+        };
+    }
+
     private void WriteHeartbeat(bool connected)
     {
-        HostHandoffStore.WriteConnectorStatus("bimcraft", "BIMCraft", _serverVersion,
-            "bimcraft-local-mcp", AdapterVersion, connected);
+        HostHandoffStore.WriteConnectorStatus(
+            "bimcraft", "BIMCraft", _serverVersion, "bimcraft-local-mcp", AdapterVersion,
+            connected, connected ? CaptureNativeUiCatalog() : null);
     }
 
     public void Dispose()
