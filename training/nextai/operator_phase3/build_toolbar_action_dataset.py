@@ -428,6 +428,7 @@ def prepare_phase3_dataset(
             evidence["split"] = split
             evidence["allocation_bucket"] = record.get("allocation_bucket")
             evidence["project_lineage_id"] = record.get("project_lineage_id")
+            evidence["task"] = record.get("task")
             if record.get("reference_pairing") is not None:
                 evidence["reference_pairing"] = record["reference_pairing"]
                 evidence["phase3_task_family"] = record.get("phase3_task_family")
