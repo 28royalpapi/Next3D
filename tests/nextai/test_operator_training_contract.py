@@ -12,6 +12,73 @@ SPEC.loader.exec_module(trainer)
 
 
 class OperatorTrainingContractTests(unittest.TestCase):
+    def phase2_resume_config(self):
+        return {
+            "phase": "operator_phase2",
+            "phase1_optimizer_steps": 6000,
+            "phase2_optimizer_steps_target": 10000,
+            "cumulative_optimizer_step_target": 16000,
+            "phase2_dataset_manifest_sha256": "a" * 64,
+            "initial_adapter_fingerprint": {
+                "adapter_config_sha256": "b" * 64,
+                "adapter_weights_sha256": "c" * 64,
+                "base_model_name_or_path": "Qwen/Qwen3.5-0.8B",
+            },
+        }
+
+    def test_phase2_resume_restores_phase2_optimizer_without_claiming_phase1_optimizer(self):
+        provenance = trainer.phase2_resume_provenance(
+            self.phase2_resume_config(),
+            current_phase2_manifest_sha256="a" * 64,
+        )
+        self.assertEqual(provenance["phase"], "operator_phase2")
+        self.assertEqual(provenance["phase1_optimizer_steps"], 6000)
+        self.assertEqual(provenance["phase2_optimizer_steps_target"], 10000)
+        self.assertEqual(provenance["cumulative_optimizer_step_target"], 16000)
+        self.assertFalse(provenance["optimizer_state_restored"])
+        self.assertTrue(provenance["phase2_resume_optimizer_state_restored"])
+
+    def test_phase2_resume_refuses_changed_or_rebuilt_dataset_manifest(self):
+        with self.assertRaisesRegex(ValueError, "phase2_dataset_manifest_sha256"):
+            trainer.phase2_resume_provenance(
+                self.phase2_resume_config(),
+                current_phase2_manifest_sha256="d" * 64,
+            )
+
+    def test_phase2_resume_refuses_missing_phase1_adapter_provenance(self):
+        previous = self.phase2_resume_config()
+        previous["initial_adapter_fingerprint"] = None
+        with self.assertRaisesRegex(ValueError, "initial_adapter_fingerprint"):
+            trainer.phase2_resume_provenance(
+                previous,
+                current_phase2_manifest_sha256="a" * 64,
+            )
+
+    def test_non_phase2_checkpoint_does_not_claim_phase2_resume_provenance(self):
+        previous = self.phase2_resume_config()
+        previous["phase"] = "base_or_legacy_training"
+        self.assertIsNone(
+            trainer.phase2_resume_provenance(
+                previous,
+                current_phase2_manifest_sha256="a" * 64,
+            )
+        )
+
+    def test_resume_path_loads_the_saved_phase2_adapter_before_trainer_restore(self):
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            'model_name=str(args.resume_from_checkpoint.resolve())',
+            source,
+        )
+        self.assertIn(
+            'resume_from_checkpoint=str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None',
+            source,
+        )
+        self.assertIn(
+            '"phase2_resume_optimizer_state_restored": is_phase2_resume',
+            source,
+        )
+
     def manifest(self):
         allocation = {
             "autocad": 2660,
