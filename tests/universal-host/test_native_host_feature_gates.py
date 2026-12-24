@@ -115,7 +115,7 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('"2027": {"net10"}', package_script)
         self.assertIn('if int(year) <= 2020 else "NextAI.Revit.NextAIApplication"', package_script)
 
-    def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
+    def test_shared_designer_uses_host_specific_opening_capability_gates(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
         self.assertIn("BIMCraft remains gated until its live native door/window command path passes acceptance.", source)
