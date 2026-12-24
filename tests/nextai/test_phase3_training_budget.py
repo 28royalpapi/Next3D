@@ -108,6 +108,8 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     "reference_bundle_sha256": bundle_hash,
                     "source_image_sha256s": source_hashes,
                     "requirements_sha256": requirements_hash,
+                    "confirmed_specification": task["confirmed_specification"],
+                    "acceptance_requirements": task["acceptance_requirements"],
                     "host_application_version": app_version,
                     "same_building_id": group_id if family == "coordinated_mep_building" else "",
                     "host_id": host,
