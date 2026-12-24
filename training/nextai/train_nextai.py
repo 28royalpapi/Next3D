@@ -1400,9 +1400,18 @@ def main() -> int:
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
         "phase2_cumulative_steps_completed": phase2_cumulative_steps_completed if args.phase3 else None,
-        "phase1_optimizer_steps": 6000 if is_phase2_run else None,
-        "phase2_optimizer_steps_target": args.max_steps if is_phase2_run else None,
-        "cumulative_optimizer_step_target": 6000 + args.max_steps if is_phase2_run else None,
+        "phase1_optimizer_steps": 6000 if (is_phase2_run or args.phase3) else None,
+        "phase2_optimizer_steps_target": (
+            args.max_steps if is_phase2_run else (phase2_final_steps_completed if args.phase3 else None)
+        ),
+        "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
+        "phase2_cumulative_steps_completed": phase2_cumulative_steps_completed if args.phase3 else None,
+        "cumulative_optimizer_step_target": (
+            6000 + args.max_steps if is_phase2_run
+            else ((phase2_cumulative_steps_completed or 0) + args.max_steps if args.phase3 else None)
+        ),
+        "phase3_optimizer_state_restored": is_phase3_resume if args.phase3 else None,
+        "phase3_optimizer_initialized_fresh": (not is_phase3_resume) if args.phase3 else None,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
         "phase2_dataset_manifest_sha256": phase2_manifest_sha256 if is_phase2_run else None,
         "optimizer_state_restored": False if is_phase2_run else None,
