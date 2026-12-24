@@ -662,7 +662,7 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
-    private object CaptureNativeUiCatalog()
+    public object CaptureNativeUiCatalog()
     {
         return new
         {
