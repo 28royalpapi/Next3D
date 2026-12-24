@@ -37,6 +37,7 @@ Name: "{autoprograms}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Tasks]
+Name: "hostintegration"; Description: "Install NextAI inside detected AutoCAD, Revit, FreeCAD and BIMCraft applications (recommended)"; GroupDescription: "Native CAD/BIM integration:"
 Name: "desktopicon"; Description: "Create a NextAI desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Run]
@@ -51,21 +52,28 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    ScriptPath := ExpandConstant('{app}\Install-NextAI-Connectors.ps1');
-    PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
-    if FileExists(ScriptPath) then
+    if not WizardIsTaskSelected('hostintegration') then
     begin
-      if not Exec(PowerShellPath, '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      MsgBox('NextAI was installed without changing any CAD/BIM application. You can enable native connectors later from NextAI > Install connectors.', mbInformation, MB_OK);
+    end
+    else
+    begin
+      ScriptPath := ExpandConstant('{app}\Install-NextAI-Connectors.ps1');
+      PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+      if FileExists(ScriptPath) then
       begin
-        MsgBox('NextAI was installed, but automatic connector setup could not start. Open NextAI and select Install connectors.', mbInformation, MB_OK);
-      end
-      else if ResultCode <> 0 then
-      begin
-        MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry. Exit code: ' + IntToStr(ResultCode) + '.', mbInformation, MB_OK);
-      end
-      else
-      begin
-        MsgBox('NextAI and the detected connectors have been installed. Restart any CAD/BIM applications that were already open.', mbInformation, MB_OK);
+        if not Exec(PowerShellPath, '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        begin
+          MsgBox('NextAI was installed, but automatic connector setup could not start. Open NextAI and select Install connectors.', mbInformation, MB_OK);
+        end
+        else if ResultCode <> 0 then
+        begin
+          MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry. Exit code: ' + IntToStr(ResultCode) + '.', mbInformation, MB_OK);
+        end
+        else
+        begin
+          MsgBox('NextAI and the detected connectors have been installed. Restart any CAD/BIM applications that were already open.', mbInformation, MB_OK);
+        end;
       end;
     end;
   end;
