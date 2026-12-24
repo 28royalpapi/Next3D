@@ -297,6 +297,52 @@
           "same_building_relationship": "NOT_ESTABLISHED_DO_NOT_MERGE_WITH_17X9M_HOUSE"
         }
       ]
+    },
+    {
+      "id": "habs-pa-6775-margaret-esherick-house-sheet-1",
+      "source": "Historic American Buildings Survey (National Park Service), Library of Congress; digital file mirrored on Wikimedia Commons",
+      "licence": "Public domain in the United States. Wikimedia Commons identifies this as a work of a U.S. National Park Service employee created as part of official duties; the Library of Congress record states no known restrictions on images made by the U.S. Government.",
+      "source_group_description": "HABS PA-6775 measured documentation of the built Margaret Esherick House at 204 Sunrise Lane, Philadelphia, designed by Louis I. Kahn and built between 1959 and 1962. Sheet 1 of 4 contains the site plan and measured first- and second-floor plans.",
+      "source_page_url": "https://www.loc.gov/resource/hhh.pa4101.sheet/?sp=1",
+      "commons_file_url": "https://commons.wikimedia.org/wiki/File:Title_sheet_and_floor_plans_-_Margaret_Esherick_House,_204_Sunrise_Lane,_Philadelphia,_Philadelphia_County,_PA_HABS_PA-6775_(sheet_1_of_4).tif",
+      "original_download_url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Title_sheet_and_floor_plans_-_Margaret_Esherick_House%2C_204_Sunrise_Lane%2C_Philadelphia%2C_Philadelphia_County%2C_PA_HABS_PA-6775_%28sheet_1_of_4%29.tif",
+      "original_dimensions_px": [
+        7200,
+        4800
+      ],
+      "original_format": "TIFF",
+      "sheets": [
+        {
+          "sheet": "1 of 4",
+          "discipline": "architecture",
+          "title": "Title sheet with site plan and floor plans",
+          "source_page_url": "https://www.loc.gov/resource/hhh.pa4101.sheet/?sp=1",
+          "original_download_url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Title_sheet_and_floor_plans_-_Margaret_Esherick_House%2C_204_Sunrise_Lane%2C_Philadelphia%2C_Philadelphia_County%2C_PA_HABS_PA-6775_%28sheet_1_of_4%29.tif",
+          "original_dimensions_px": [
+            7200,
+            4800
+          ],
+          "original_format": "TIFF",
+          "repository_preview_path": "training/nextai/operator_phase3/reference_images/margaret_esherick_habs_sheet1_1280.jpg",
+          "repository_preview_format": "JPEG",
+          "repository_preview_dimensions_px": [
+            1280,
+            853
+          ],
+          "repository_preview_sha256": "de9a7891b0ec90a85a4e0f1e3b33f0d3eb7110fcaa034411aabf903d7caf2516",
+          "repository_preview_bytes": 219400,
+          "status": "PREVIEW_MATERIALIZED_AWAITING_USER_VISUAL_APPROVAL"
+        }
+      ],
+      "scope_limitations": [
+        "Only sheet 1 of the four-sheet HABS measured-drawing group is currently stored in the repository.",
+        "No same-building electrical, HVAC or plumbing sheets are included in this candidate.",
+        "No editable CAD/BIM source model is included.",
+        "The HABS drawing documents an existing building and is not a current construction or code-compliance set."
+      ],
+      "suitability": "High-quality real architectural reference for plan reading and visual reconstruction; a single measured-drawing sheet only, not a complete coordinated building package.",
+      "user_approval_status": "AWAITING_USER_VISUAL_REVIEW",
+      "training_status": "HOLD_PENDING_USER_VISUAL_APPROVAL_SOURCE_COMPLETENESS_AND_NATIVE_FOUR_HOST_REPLAY"
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -305,6 +351,7 @@
     "door_window_requirements": "Use wall-hosted door/window operations with actual openings, correct offsets, swing/facing and room relationships. BIMCraft documents point-on-wall or wall-plus-offset placement; Revit documents hosted door/window families and wall cuts. Capture the live installed tool IDs and exact schemas for each host version."
   },
   "immediate_next_actions": [
+    "Obtain user visual approval or rejection of the embedded HABS PA-6775 sheet 1 image candidate; if approved, collect and review the remaining sheets before considering training admission.",
     "Reconcile all 14 G-001 sheet identities; two of the index sheets are not yet individually identified.",
     "Locate same-building plumbing and any additional per-floor electrical/HVAC sheets; never substitute MEP drawings from another building.",
     "Download original DXF/PDF/SVG files, verify the CC0 source records, compute SHA-256 and render full sheets without redrawing or cropping.",
