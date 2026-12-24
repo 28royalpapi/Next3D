@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.operator-phase3-toolbar-action-standard.v1",
   "status": "PREPARATION_STANDARD_NOT_A_CAPTURED_DATASET",
-  "purpose": "Supplement the existing host-specific native operation procedures with real, version-isolated examples of selecting and using the actual UI tools in AutoCAD, Revit, FreeCAD and BIMCraft.",
+  "purpose": "Supplement existing host-specific native operation procedures with real, version-isolated examples of selecting and using each application's actual ribbon, toolbar, menu and MCP tools to redraw and edit engineering work in AutoCAD, Revit, FreeCAD and BIMCraft.",
   "phase_separation": {
     "phase1": "The original 6,000-step adapter remains the model warm-start.",
     "phase2": "The recovered Phase 2 run and its original data fingerprint remain immutable and resumable. Its 7,600 operation records are documentation-derived procedures, not live toolbar execution traces.",
