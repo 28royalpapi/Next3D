@@ -144,7 +144,7 @@
     "evidence_class": "real_native_application_execution_trace",
     "required_pairing": "reference drawing image(s) + confirmed requirements + active host screenshot and live UI catalogue + exact native schemas + model action plan + successful native actions + validated saved native project",
     "actual_host_execution_required": true,
-    "visual_reference_images_required": false,
+    "visual_reference_images_required": true,
     "active_application_screenshots_required": true,
     "toolbar_control_screen_rectangles_required": true,
     "action_to_visible_control_binding_required": true,
@@ -166,7 +166,8 @@
     "cross_host_native_output_import_or_conversion_as_substitute_for_reconstruction_forbidden": true,
     "one_native_output_per_host_per_reference_group_required": true,
     "unique_host_native_output_hashes_required": true,
-    "same_reference_groups_must_not_cross_train_validation_test": true
+    "same_reference_groups_must_not_cross_train_validation_test": true,
+    "visual_reference_images_required_note": "Required for architectural, coordinated MEP and mechanical-part reconstruction records. Not required for standalone edit/undo/recovery/persistence state-operation records; those use native before/after state and active-host UI screenshots."
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
