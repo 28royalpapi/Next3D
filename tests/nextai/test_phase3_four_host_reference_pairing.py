@@ -40,8 +40,11 @@ def make_four_host_group(family="architectural_building"):
         if family == "coordinated_mep_building":
             visual_inputs.extend([
                 {"sheet_id": "E-GF", "kind": "electrical_plan", "discipline": "electrical", "level_id": "ground", "artifact": {"sha256": "d" * 64}},
+                {"sheet_id": "E-FF", "kind": "electrical_plan", "discipline": "electrical", "level_id": "upper", "artifact": {"sha256": "1" * 64}},
                 {"sheet_id": "M-GF", "kind": "mechanical_plan", "discipline": "mechanical", "level_id": "ground", "artifact": {"sha256": "e" * 64}},
+                {"sheet_id": "M-FF", "kind": "mechanical_plan", "discipline": "mechanical", "level_id": "upper", "artifact": {"sha256": "2" * 64}},
                 {"sheet_id": "P-GF", "kind": "plumbing_plan", "discipline": "plumbing", "level_id": "ground", "artifact": {"sha256": "f" * 64}},
+                {"sheet_id": "P-FF", "kind": "plumbing_plan", "discipline": "plumbing", "level_id": "upper", "artifact": {"sha256": "3" * 64}},
             ])
         drawing_visuals = [item for item in visual_inputs if item["kind"] != "workspace_snapshot"]
         source_hashes = [item["artifact"]["sha256"] for item in drawing_visuals]
@@ -112,6 +115,92 @@ class FourHostPairingTests(unittest.TestCase):
             "test": [],
         })
         self.assertEqual(summary["splits"]["train"]["groups_by_family"]["coordinated_mep_building"], 1)
+
+    def test_accepts_same_dimensioned_mechanical_reference_in_autocad_and_freecad_only(self):
+        records = make_four_host_group("mechanical_component_assembly")[:2]
+        expected_hosts = ("autocad", "freecad")
+        formats = ("DWG", "FCStd")
+        versions = ("AutoCAD 2026", "FreeCAD 1.1")
+        for index, record in enumerate(records):
+            host = expected_hosts[index]
+            output_hash = hashlib.sha256(f"native-{host}".encode()).hexdigest()
+            record["allocation_bucket"] = host
+            record["phase3_task_family"] = "mechanical_component_assembly"
+            record["project_lineage_id"] = f"mechanical-lineage-{host}"
+            record["task"]["confirmed_specification"]["mechanical_part_or_assembly_id"] = "PART-001"
+            record["task"]["confirmed_specification"].pop("building_id", None)
+            record["native_ui_catalogue"]["application_version"] = versions[index]
+            record["reference_pairing"].update({
+                "task_family": "mechanical_component_assembly",
+                "host_id": host,
+                "required_hosts": list(expected_hosts),
+                "host_application_version": versions[index],
+                "native_project_format": formats[index],
+                "host_native_output_sha256": output_hash,
+                "same_building_id": "",
+            })
+            record["visual_inputs"] = [{
+                "sheet_id": "MECH-001",
+                "kind": "detail",
+                "discipline": "mechanical",
+                "level_id": None,
+                "artifact": {"sha256": "8" * 64},
+            }]
+            record["reference_pairing"]["source_image_sha256s"] = ["8" * 64]
+            record["reference_pairing"]["reference_bundle_sha256"] = canonical_hash({
+                "sheets": [{
+                    "sheet_id": "MECH-001",
+                    "kind": "detail",
+                    "discipline": "mechanical",
+                    "level_id": None,
+                    "image_sha256": "8" * 64,
+                }]
+            })
+            record["reference_pairing"]["requirements_sha256"] = canonical_hash({
+                "confirmed_specification": record["task"]["confirmed_specification"],
+                "acceptance_requirements": record["task"]["acceptance_requirements"],
+            })
+            record["round_trip"]["saved_file"]["sha256"] = output_hash
+            record["validation"]["checks"] = [
+                {"check_id": "dimensioned_geometry_matches_reference", "status": "PASS"},
+                {"check_id": "orthographic_views_and_datums_are_consistent", "status": "PASS"},
+                {"check_id": "native_solid_or_parametric_feature_structure_is_valid", "status": "PASS"},
+            ]
+        summary = validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+        self.assertEqual(summary["splits"]["train"]["paired_reference_group_count"], 1)
+        self.assertEqual(
+            summary["required_hosts_by_family"]["mechanical_component_assembly"],
+            ["autocad", "freecad"],
+        )
+
+    def test_rejects_mechanical_reference_without_freecad_reconstruction(self):
+        records = make_four_host_group("mechanical_component_assembly")[:1]
+        for record in records:
+            record["phase3_task_family"] = "mechanical_component_assembly"
+            record["reference_pairing"]["task_family"] = "mechanical_component_assembly"
+            record["reference_pairing"]["required_hosts"] = ["autocad", "freecad"]
+            record["task"]["confirmed_specification"]["mechanical_part_or_assembly_id"] = "PART-001"
+            record["task"]["confirmed_specification"].pop("building_id", None)
+            record["visual_inputs"] = [{
+                "sheet_id": "MECH-001", "kind": "detail", "discipline": "mechanical",
+                "level_id": None, "artifact": {"sha256": "8" * 64},
+            }]
+            record["reference_pairing"]["source_image_sha256s"] = ["8" * 64]
+            record["reference_pairing"]["reference_bundle_sha256"] = canonical_hash({
+                "sheets": [{"sheet_id": "MECH-001", "kind": "detail", "discipline": "mechanical",
+                            "level_id": None, "image_sha256": "8" * 64}]
+            })
+            record["reference_pairing"]["requirements_sha256"] = canonical_hash({
+                "confirmed_specification": record["task"]["confirmed_specification"],
+                "acceptance_requirements": record["task"]["acceptance_requirements"],
+            })
+            record["validation"]["checks"] = [
+                {"check_id": "dimensioned_geometry_matches_reference", "status": "PASS"},
+                {"check_id": "orthographic_views_and_datums_are_consistent", "status": "PASS"},
+                {"check_id": "native_solid_or_parametric_feature_structure_is_valid", "status": "PASS"},
+            ]
+        with self.assertRaisesRegex(FourHostPairingError, "incomplete"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
 
     def test_rejects_missing_host_recreation(self):
         records = make_four_host_group()
