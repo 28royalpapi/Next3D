@@ -38,8 +38,8 @@ PHASE3_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_trai
 PHASE3_TRAINING_PROFILE = json.loads(PHASE3_PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE3_OPERATOR_STEPS = int(PHASE3_TRAINING_PROFILE["optimizer_steps"]["planned_additional_steps"])
 PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_for_full_6000_step_run"]
-PHASE3_MINIMUM_PAIRED_GROUPS = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_four_host_reference_groups_per_split"]
-PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_four_host_reference_groups_by_family_per_split"]
+PHASE3_MINIMUM_PAIRED_GROUPS = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_per_split"]
+PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_by_family_per_split"]
 
 
 def phase2_resume_provenance(
@@ -240,7 +240,7 @@ def validate_operator_phase3_manifest(
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
         "four_host_reference_pairing_status": "PASS",
-        "all_architecture_and_mep_groups_have_four_native_outputs": True,
+        "all_paired_reference_groups_have_independent_native_outputs": True,
         "phase2_dataset_modified": False,
         "phase2_source_fingerprint": "unchanged-and-not-imported",
     }
@@ -298,7 +298,18 @@ def validate_operator_phase3_manifest(
             "Phase 3 manifest is missing a passing same-reference four-host reconstruction report."
         )
     if pairing_report.get("status") != "PASS" or set(pairing_report.get("required_hosts") or []) != expected_hosts:
-        raise ValueError("Phase 3 four-host reference pairing report does not cover all four native hosts.")
+        raise ValueError("Phase 3 paired reference report does not cover the four required applications.")
+    expected_hosts_by_family = {
+        "architectural_building": {"autocad", "revit", "freecad", "bimcraft"},
+        "coordinated_mep_building": {"autocad", "revit", "freecad", "bimcraft"},
+        "mechanical_component_assembly": {"autocad", "freecad"},
+    }
+    declared_hosts_by_family = pairing_report.get("required_hosts_by_family") or {}
+    for family, required_family_hosts in expected_hosts_by_family.items():
+        if set(declared_hosts_by_family.get(family) or []) != required_family_hosts:
+            raise ValueError(
+                f"Phase 3 {family} pairing must use exactly {sorted(required_family_hosts)}."
+            )
     pairing_splits = pairing_report.get("splits") or {}
     for split in ("train", "validation", "test"):
         report = pairing_splits.get(split) or {}
@@ -318,7 +329,7 @@ def validate_operator_phase3_manifest(
         }
         if deficient_families:
             raise ValueError(
-                f"Phase 3 {split} does not meet the architecture and same-building MEP paired-group quotas: "
+                f"Phase 3 {split} does not meet the required architecture, same-building MEP and mechanical paired-group quotas: "
                 + json.dumps(deficient_families, sort_keys=True)
             )
         if sum(int(value) for value in family_counts.values()) != group_count:
