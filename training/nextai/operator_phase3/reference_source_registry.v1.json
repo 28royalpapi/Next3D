@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
   "audit_date": "2026-12-24",
-  "status": "REAL_WORLD_SOURCES_IDENTIFIED_NOT_MATERIALIZED_OR_USER_APPROVED",
+  "status": "PARTIAL_CC0_SAME_BUILDING_PACKAGE_IDENTIFIED_NOT_MATERIALIZED_OR_APPROVED",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
     "preferred_assets": [
@@ -142,6 +142,139 @@
       "description": "Official coordinated Revit sample models across architecture, electrical, facades, HVAC, plumbing, site and structural. The companion project guide states that the linked models share a coordinate system.",
       "use": "High-value native desktop validation and candidate same-building image-source project. Exporting views to images for Phase 3 training is blocked until applicable permission is confirmed.",
       "training_status": "REFERENCE_AND_DESKTOP_FIXTURE_CANDIDATE_RIGHTS_REVIEW_REQUIRED"
+    },
+    {
+      "id": "innerscene-house-drafting-set-17x9m-14-sheet",
+      "source": "Innerscene original model",
+      "license": "CC0 public domain explicitly stated on each identified source page",
+      "source_group_description": "One generic 17 x 9 m two-storey house drafting set. The cover/index page identifies 14 sheets and says the entry folder contains a combined PDF. Twelve sheets have been individually identified so far; two remain unidentified. Strong same-building candidate, but not yet a complete, materialized or approved training bundle.",
+      "source_index_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-g-001-cover-sheet-and-sheet-index-with-co-b1a1de95",
+      "source_index_viewer_url": "https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r",
+      "declared_sheet_count": 14,
+      "located_sheet_count": 12,
+      "sheets": [
+        {
+          "sheet": "G-001",
+          "discipline": "general",
+          "title": "Cover sheet and sheet index (combined PDF noted)",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-g-001-cover-sheet-and-sheet-index-with-co-b1a1de95",
+          "viewer_url": "https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r",
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+        },
+        {
+          "sheet": "A-101",
+          "discipline": "architecture",
+          "title": "Site plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-101-site-plan-a12ea46b",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "A-201",
+          "discipline": "architecture",
+          "title": "Ground floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2",
+          "viewer_url": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+        },
+        {
+          "sheet": "A-202",
+          "discipline": "architecture",
+          "title": "Upper floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe",
+          "viewer_url": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+        },
+        {
+          "sheet": "A-203",
+          "discipline": "architecture",
+          "title": "Roof plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-203-roof-plan-077e4180",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "A-301",
+          "discipline": "architecture",
+          "title": "Front and rear elevations",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-301-front-and-rear-elevations-85d3a034",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "A-401",
+          "discipline": "architecture",
+          "title": "Building sections",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-401-building-sections-ee45738c",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "A-501",
+          "discipline": "architecture",
+          "title": "Wall section and details",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-501-wall-section-and-details-f720bdff",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "A-601",
+          "discipline": "architecture",
+          "title": "Door, window and room-finish schedules",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-601-door-window-and-room-finish-schedul-85a1f9de",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "S-101",
+          "discipline": "structure",
+          "title": "Foundation and framing plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-s-101-foundation-and-framing-plans-7da53b94",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "E-101",
+          "discipline": "electrical",
+          "title": "Electrical and lighting plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
+          "status": "LOCATED_SOURCE_PAGE"
+        },
+        {
+          "sheet": "M-101",
+          "discipline": "hvac",
+          "title": "HVAC plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
+          "status": "LOCATED_SOURCE_PAGE"
+        }
+      ],
+      "missing_sheets": [
+        {
+          "sheet": "SHEET_13_OF_14",
+          "discipline": "unknown",
+          "status": "NOT_LOCATED"
+        },
+        {
+          "sheet": "SHEET_14_OF_14",
+          "discipline": "unknown",
+          "status": "NOT_LOCATED"
+        }
+      ],
+      "verified_same_building_evidence": [
+        "Each identified sheet page names the same original Innerscene house drafting set and reports an overall 17 x 9 x 0 m extent.",
+        "The ground-floor and upper-floor sheets report the same 17 x 9 x 0 m extent.",
+        "The ground-floor page describes room names/areas, door and window tags, door swings, glazing, porch, grid and dimensions.",
+        "The upper-floor page describes bedrooms, ensuite, walk-in closet, hall bath, study, landing/stair, grid and dimensions.",
+        "The electrical E-101 and HVAC M-101 pages identify the same house drafting set and the same 17 x 9 x 0 m extent."
+      ],
+      "missing_disciplines_or_gaps": [
+        "No plumbing sheet for this 17 x 9 m building has been identified.",
+        "Only one E-101 electrical and one M-101 HVAC sheet have been identified; matching floor-by-floor service drawings have not been confirmed.",
+        "Two of the 14 G-001 index sheets remain unidentified.",
+        "Original DXF/PDF/SVG bytes and the combined PDF have not been downloaded into the repository."
+      ],
+      "materialization_status": "NOT_MATERIALIZED_SOURCE_DOWNLOAD_ENDPOINT_NOT_ACCESSIBLE_IN_THIS_TOOL_SESSION",
+      "user_approval_status": "AWAITING_USER_VISUAL_REVIEW_OF_A201_AND_A202",
+      "training_status": "HOLD_PENDING_FULL_INDEX_RECONCILIATION_DOWNLOAD_HASH_INSPECTION_MEP_GAPS_AND_USER_APPROVAL",
+      "caveat": "The source page describes this as a generic example with no real address and not for construction. It is suitable only as a CC0 drafting reconstruction reference, not a certified construction package.",
+      "viewer_access": {
+        "ground_floor": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
+        "upper_floor": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
+        "cover_index": "https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r"
+      }
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -150,10 +283,10 @@
     "door_window_requirements": "Use wall-hosted door/window operations with actual openings, correct offsets, swing/facing and room relationships. BIMCraft documents point-on-wall or wall-plus-offset placement; Revit documents hosted door/window families and wall cuts. Capture the live installed tool IDs and exact schemas for each host version."
   },
   "immediate_next_actions": [
-    "Locate and verify the missing ground-floor sheet for one of the two-storey CC0 duplex groups.",
-    "Materialize the original DXF/PDF/SVG files, confirm source group identity and compute SHA-256 for every original file.",
-    "Render each original full sheet without redrawing/cropping; inspect at full size and approve the images before native replay.",
-    "Find a complete same-building architecture plus per-floor electrical, HVAC and plumbing reference pack. Do not mix generic standalone MEP sheets into a duplex drawing set.",
-    "Run the same approved image bundle independently in AutoCAD, Revit, FreeCAD and BIMCraft; retain native output and execution receipts for each."
+    "Reconcile all 14 G-001 sheet identities; two of the index sheets are not yet individually identified.",
+    "Locate same-building plumbing and any additional per-floor electrical/HVAC sheets; never substitute MEP drawings from another building.",
+    "Download original DXF/PDF/SVG files, verify the CC0 source records, compute SHA-256 and render full sheets without redrawing or cropping.",
+    "Obtain user visual review of the A-201 ground-floor and A-202 upper-floor source viewers before positive image admission.",
+    "After approval, replay the exact same approved image bytes independently in AutoCAD, Revit, FreeCAD and BIMCraft, capturing each host's own receipts and save/close/reopen verification."
   ]
 }
