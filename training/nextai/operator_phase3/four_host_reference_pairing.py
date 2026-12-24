@@ -18,7 +18,7 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class FourHostPairingError(ValueError):
-    """Raised when the same reference was not independently rebuilt in all required hosts."""
+    """Raised when a same-reference host-native replay is incomplete or inconsistent."""
 
 
 def _require(condition: bool, message: str) -> None:
