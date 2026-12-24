@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install host-contract test dependencies
-        run: python -m pip install --disable-pip-version-check pillow shapely -r training/nextai/operator_phase3/requirements-reference-rendering.txt
+        run: python -m pip install --disable-pip-version-check pillow shapely
       - name: Compile all Python host connectors
         run: |
           python -m py_compile adapters/universal-host/*.py adapters/freecad/NextAIWorkbench/*.py adapters/bimcraft/*.py adapters/nextcad-ai/NextAI/next_ai/*.py
@@ -74,20 +74,11 @@ jobs:
         run: |
           python -m py_compile training/nextai/operator_phase3/four_host_reference_pairing.py
           python -m unittest discover -s tests/nextai -p 'test_phase3_four_host_reference_pairing.py' -v
-      - name: Render and validate the large Phase 3 reference image bundle
+      - name: Validate source-led Phase 3 drawing admission and reject synthetic drafts
         run: |
-          python -m py_compile training/nextai/operator_phase3/render_phase3_reference_images.py
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_image_bundle.py' -v
-      - name: Generate the ten full-sheet Phase 3 PNG reference images
-        run: |
-          python training/nextai/operator_phase3/render_phase3_reference_images.py --output-dir "$RUNNER_TEMP/phase3-reference-images"
-      - name: Upload full-sheet Phase 3 reference image pack
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-phase3-large-reference-images
-          path: ${{ runner.temp }}/phase3-reference-images/
-          if-no-files-found: error
-          retention-days: 30
+          python -m json.tool training/nextai/operator_phase3/reference_source_registry.v1.json > /dev/null
+          python -m json.tool training/nextai/operator_phase3/phase3_reference_asset_inventory.v1.json > /dev/null
       - name: Test the Phase 3 6,000-step budget and four-host paired-data gate
         run: |
           python -m py_compile training/nextai/train_nextai.py
