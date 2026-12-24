@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
 import unittest
@@ -9,43 +11,60 @@ sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
 from four_host_reference_pairing import validate_four_host_reference_groups, FourHostPairingError
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
-HASH_A = "a" * 64
-HASH_B = "b" * 64
-HASH_C = "c" * 64
+MEP_CHECKS = (
+    "electrical_plan_is_separate_and_matches_same_building_levels",
+    "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+    "plumbing_plan_is_separate_and_matches_same_building_levels",
+    "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+    "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+    "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+    "mep_risers_connect_the_correct_levels",
+    "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
+)
 
 
 def canonical_hash(value):
-    import hashlib
-    import json
     payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
 
 def make_four_host_group(family="architectural_building"):
     records = []
+    formats = {"autocad": "DWG", "revit": "RVT", "freecad": "FCStd", "bimcraft": "BIMCraft-native"}
+    versions = {"autocad": "AutoCAD 2026", "revit": "Revit 2026", "freecad": "FreeCAD 1.1", "bimcraft": "BIMCraft 2026"}
     for index, host in enumerate(HOSTS):
         visual_inputs = [
-            {"kind": "architectural_floor_plan", "level_id": "ground", "artifact": {"sha256": HASH_A}},
-            {"kind": "architectural_floor_plan", "level_id": "upper", "artifact": {"sha256": HASH_B}},
-            {"kind": "workspace_snapshot", "artifact": {"sha256": HASH_C}},
+            {"sheet_id": "A-GF", "kind": "architectural_floor_plan", "discipline": "architecture", "level_id": "ground", "artifact": {"sha256": "a" * 64}},
+            {"sheet_id": "A-FF", "kind": "architectural_floor_plan", "discipline": "architecture", "level_id": "upper", "artifact": {"sha256": "b" * 64}},
         ]
         if family == "coordinated_mep_building":
             visual_inputs.extend([
-                {"kind": "electrical_plan", "artifact": {"sha256": "d" * 64}},
-                {"kind": "mechanical_plan", "artifact": {"sha256": "e" * 64}},
-                {"kind": "plumbing_plan", "artifact": {"sha256": "f" * 64}},
+                {"sheet_id": "E-GF", "kind": "electrical_plan", "discipline": "electrical", "level_id": "ground", "artifact": {"sha256": "d" * 64}},
+                {"sheet_id": "M-GF", "kind": "mechanical_plan", "discipline": "mechanical", "level_id": "ground", "artifact": {"sha256": "e" * 64}},
+                {"sheet_id": "P-GF", "kind": "plumbing_plan", "discipline": "plumbing", "level_id": "ground", "artifact": {"sha256": "f" * 64}},
             ])
-        hashes = [item["artifact"]["sha256"] for item in visual_inputs if item["kind"] != "workspace_snapshot"]
-        mep_checks = [
-            "electrical_plan_is_separate_and_matches_same_building_levels",
-            "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
-            "plumbing_plan_is_separate_and_matches_same_building_levels",
-            "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
-            "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
-            "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
-            "mep_risers_connect_the_correct_levels",
-            "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
-        ] if family == "coordinated_mep_building" else []
+        drawing_visuals = [item for item in visual_inputs if item["kind"] != "workspace_snapshot"]
+        source_hashes = [item["artifact"]["sha256"] for item in drawing_visuals]
+        bundle_sheets = sorted([
+            {
+                "sheet_id": item["sheet_id"],
+                "kind": item["kind"],
+                "discipline": item["discipline"],
+                "level_id": item.get("level_id"),
+                "image_sha256": item["artifact"]["sha256"],
+            }
+            for item in drawing_visuals
+        ], key=lambda item: item["sheet_id"])
+        task = {
+            "confirmed_specification": {"building_reference": "building-001"},
+            "acceptance_requirements": ["preserve dimensions", "preserve room and service relationships"],
+        }
+        reference_bundle_hash = canonical_hash({"sheets": bundle_sheets})
+        requirements_hash = canonical_hash({
+            "confirmed_specification": task["confirmed_specification"],
+            "acceptance_requirements": task["acceptance_requirements"],
+        })
+        output_hash = hashlib.sha256(f"native-output:{host}".encode("utf-8")).hexdigest()
         records.append({
             "record_id": f"{host}-record",
             "split": "train",
@@ -54,21 +73,21 @@ def make_four_host_group(family="architectural_building"):
             "project_lineage_id": f"lineage-{host}",
             "visual_inputs": visual_inputs,
             "task": task,
-            "native_ui_catalogue": {"application_version": app_version, "ui_capture": {"process_id": index + 1}},
-            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in mep_checks]},
-            "round_trip": {"saved_file": {"sha256": str(index + 1) * 64}},
+            "native_ui_catalogue": {"application_version": versions[host], "ui_capture": {"process_id": index + 1}},
+            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in (MEP_CHECKS if family == "coordinated_mep_building" else ())]},
+            "round_trip": {"saved_file": {"sha256": output_hash}},
             "reference_pairing": {
                 "task_family": family,
                 "reference_group_id": "building-001",
                 "reference_bundle_sha256": reference_bundle_hash,
-                "source_image_sha256s": hashes,
+                "source_image_sha256s": source_hashes,
                 "requirements_sha256": requirements_hash,
-                "host_application_version": app_version,
+                "host_application_version": versions[host],
                 "same_building_id": "building-001" if family == "coordinated_mep_building" else "",
                 "host_id": host,
                 "required_hosts": list(HOSTS),
-                "host_native_output_sha256": str(index + 1) * 64,
-                "native_project_format": {"autocad": "DWG", "revit": "RVT", "freecad": "FCStd", "bimcraft": "BIMCraft"}[host],
+                "host_native_output_sha256": output_hash,
+                "native_project_format": formats[host],
                 "created_with_host_native_tools": True,
                 "imported_from_other_host_output": False,
             },
@@ -101,7 +120,7 @@ class FourHostPairingTests(unittest.TestCase):
 
     def test_rejects_different_source_hashes_between_hosts(self):
         records = make_four_host_group()
-        records[1]["reference_pairing"]["source_image_sha256s"] = ["0" * 64, HASH_B]
+        records[1]["reference_pairing"]["source_image_sha256s"] = ["0" * 64, "b" * 64]
         with self.assertRaisesRegex(FourHostPairingError, "do not match"):
             validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
 
@@ -116,6 +135,12 @@ class FourHostPairingTests(unittest.TestCase):
         records = make_four_host_group()
         records[0]["reference_pairing"]["imported_from_other_host_output"] = True
         with self.assertRaisesRegex(FourHostPairingError, "cannot be used"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+
+    def test_rejects_modified_confirmed_requirements_hash(self):
+        records = make_four_host_group()
+        records[0]["reference_pairing"]["requirements_sha256"] = "9" * 64
+        with self.assertRaisesRegex(FourHostPairingError, "does not fingerprint the actual confirmed requirements"):
             validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
 
 
