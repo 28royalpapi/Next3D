@@ -56,10 +56,10 @@ These are **proposed data quotas in this approval package**, not captured record
 
 For every pair group, the builder and trainer independently recompute:
 - the reference-bundle hash from the actual drawing-sheet IDs, kinds, disciplines, levels and image hashes;
-- the requirements hash from the confirmed specification and acceptance requirements;
-- the four-host pairing from the SHA-verified native evidence sidecars.
+- the requirements hash from the explicit confirmed specification and acceptance requirements carried with the reference pairing;
+- the host pairing from the SHA-verified native evidence sidecars.
 
-The group must contain one successful record from each host, four distinct native output hashes, four distinct native project formats and separate project lineages. The host version must match that session's live UI catalogue. A converted project or a manifest-only count cannot pass.
+Architecture and MEP groups must contain one successful record from each of the four apps, four distinct native output hashes, four distinct native project formats and separate project lineages. Mechanical component groups must contain one successful record from AutoCAD and one from FreeCAD, with distinct DWG/FCStd outputs. The host version must match that session's live UI catalogue. A converted project or a manifest-only count cannot pass.
 
 For the MEP family, every bundle must contain ground and upper architectural plans, plus ground and upper electrical, HVAC/mechanical-services and plumbing sheets. The four hosts must each pass the specified same-building coordination checks; a host with a missing native function is marked BLOCKED, not silently counted as passed. For mechanical components, only AutoCAD and FreeCAD are required; the same dimensioned image is used in both, and each must create its own DWG or FCStd project.
 
