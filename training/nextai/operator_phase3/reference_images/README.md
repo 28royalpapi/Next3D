@@ -34,6 +34,14 @@
 
 The source files above are full-sheet SVGs at 2400 × 1700. Before creating multimodal training records, render them without cropping using `../render_phase3_reference_images.py` after installing `../requirements-reference-rendering.txt`. The renderer records SHA-256 for each SVG and its PNG. Use the exact same PNG bytes for all required host replays of a reference bundle.
 
+## Additional official Revit-origin reference source
+
+Autodesk's [Snowdon Towers Revit sample project](https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm) is listed by Autodesk as a coordinated project with architectural, electrical, facade, HVAC, plumbing, site and structural Revit models. It is an important supplementary large-project source for the same-image Revit/BIMcraft/AutoCAD/FreeCAD reconstruction workflow.
+
+The Autodesk RVT models are **not copied into this repository**. Revit can export selected views/sheets to full-size images; those exact exported images can then be replayed in all four hosts. Confirm Autodesk's applicable sample-content reuse/training terms before using exported material in model training. A Revit-origin input does not allow the BIMcraft or other host to pass by importing the completed Revit model: every host must recreate its own native output.
+
+BIMcraft's [official interface and tool documentation](https://github.com/IPedrax/BIMCraft/wiki/Introduction) describes its Revit-style ribbon profile. Its [Plumbing and HVAC tools](https://github.com/IPedrax/BIMCraft/wiki/Plumbing-and-HVAC) document native pipe and duct commands, fixtures, connector-based pipe networks and MCP command examples. This is why the same full-sheet reference can be used for Revit and BIMcraft while preserving separate native tool IDs, schemas and execution receipts.
+
 ## Reconstruction rule
 
 The architecture, structure and MEP sheets use the same `nextai-two-storey-mansion-training-reference-v1` package and the same declared building geometry. AutoCAD, Revit, FreeCAD and BIMcraft must independently reproduce each applicable sheet/model using their own active native tools. For the mechanical component sheet, AutoCAD and FreeCAD must independently create the native drawing/solid.
