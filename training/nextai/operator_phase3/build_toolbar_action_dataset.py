@@ -59,6 +59,92 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _validate_ui_capture(
+    record: Mapping[str, Any],
+    catalogue: Mapping[str, Any],
+    host_runtime: Mapping[str, Any],
+    record_id: str,
+) -> dict[str, Any]:
+    """Require a real app screenshot and pixel-grounded references for visible controls."""
+    capture = catalogue.get("ui_capture")
+    _require(isinstance(capture, Mapping),
+             f"{record_id}: native UI catalogue is missing its active-application screenshot receipt.")
+    capture = dict(capture)
+    _require(capture.get("capture_source") == "active_application_window",
+             f"{record_id}: UI screenshot must come from the active native application window.")
+    process_id = capture.get("process_id")
+    _require(isinstance(process_id, int) and process_id > 0 and
+             process_id == host_runtime.get("process_id"),
+             f"{record_id}: UI screenshot process ID does not match the active host process.")
+    _require(str(capture.get("window_title") or "").strip(),
+             f"{record_id}: UI screenshot must retain the active application window title.")
+    _require(str(capture.get("captured_at_utc") or "").strip(),
+             f"{record_id}: UI screenshot capture timestamp is missing.")
+    try:
+        image_width = int(capture.get("image_width"))
+        image_height = int(capture.get("image_height"))
+    except (TypeError, ValueError):
+        raise Phase3DatasetError(f"{record_id}: UI screenshot dimensions are missing or invalid.")
+    _require(image_width >= 512 and image_height >= 512,
+             f"{record_id}: UI screenshot is too small for visual control recognition.")
+    screenshot_hash = str(capture.get("screenshot_sha256") or "").lower()
+    _require(len(screenshot_hash) == 64 and all(ch in "0123456789abcdef" for ch in screenshot_hash),
+             f"{record_id}: UI screenshot SHA-256 is missing or invalid.")
+
+    visual_inputs = record.get("visual_inputs")
+    _require(isinstance(visual_inputs, list),
+             f"{record_id}: the UI screenshot must also be supplied as a multimodal visual input.")
+    sheet_id = str(capture.get("visual_input_sheet_id") or "").strip()
+    matching = [
+        item for item in visual_inputs
+        if isinstance(item, Mapping) and str(item.get("sheet_id") or "") == sheet_id
+    ]
+    _require(len(matching) == 1,
+             f"{record_id}: UI screenshot must reference exactly one visual_inputs sheet by sheet_id.")
+    screenshot_input = matching[0]
+    _require(screenshot_input.get("kind") == "workspace_snapshot",
+             f"{record_id}: UI screenshot visual input must be classified as workspace_snapshot.")
+    screenshot_artifact = screenshot_input.get("artifact") or {}
+    _require(str(screenshot_artifact.get("sha256") or "").lower() == screenshot_hash,
+             f"{record_id}: UI screenshot receipt hash differs from the multimodal image supplied to the model.")
+
+    surfaces = catalogue.get("surface_items") or []
+    gui_types = {"ribbon_button", "toolbar_action", "menu_item"}
+    gui_count = 0
+    for index, item in enumerate(surfaces):
+        if not isinstance(item, Mapping):
+            continue
+        surface_type = str(item.get("surface_type") or "")
+        if surface_type not in gui_types:
+            continue
+        gui_count += 1
+        _require(str(item.get("screenshot_sha256") or "").lower() == screenshot_hash,
+                 f"{record_id}: visible UI surface {index} is not bound to the captured application screenshot.")
+        rect = item.get("screen_rect")
+        _require(isinstance(rect, Mapping),
+                 f"{record_id}: visible UI surface {index} has no pixel rectangle locating its real control/icon.")
+        try:
+            x, y = int(rect.get("x")), int(rect.get("y"))
+            width, height = int(rect.get("width")), int(rect.get("height"))
+        except (TypeError, ValueError):
+            raise Phase3DatasetError(
+                f"{record_id}: visible UI surface {index} has an invalid screen rectangle."
+            )
+        _require(x >= 0 and y >= 0 and width > 0 and height > 0 and
+                 x + width <= image_width and y + height <= image_height,
+                 f"{record_id}: visible UI surface {index} screen rectangle falls outside the captured screenshot.")
+    _require(gui_count > 0 or any(
+        isinstance(item, Mapping) and item.get("surface_type") in {"mcp_tool", "mcp_command"}
+        for item in surfaces
+    ), f"{record_id}: catalogue contains no visually observed controls or live MCP tool surfaces.")
+    return {
+        "screenshot_sha256": screenshot_hash,
+        "screenshot_width": image_width,
+        "screenshot_height": image_height,
+        "visually_located_gui_surface_count": gui_count,
+    }
+
+
 def validate_toolbar_action_trace(record: Mapping[str, Any]) -> dict[str, Any]:
     """Require a version-matched live UI catalogue and exact action-to-tool links."""
     record_id = str(record.get("record_id") or "<missing>")
@@ -91,6 +177,8 @@ def validate_toolbar_action_trace(record: Mapping[str, Any]) -> dict[str, Any]:
     surfaces = catalogue.get("surface_items")
     _require(isinstance(surfaces, list) and surfaces,
              f"{record_id}: no live ribbon/toolbar/menu/MCP surface items were bound.")
+    host_runtime = (runtime.get("hosts") or {}).get(host_id) or {}
+    ui_visual = _validate_ui_capture(record, catalogue, host_runtime, record_id)
     hash_payload = dict(catalogue)
     supplied_hash = str(hash_payload.pop("catalogue_sha256", "") or "")
     _require(supplied_hash and supplied_hash == _sha256(hash_payload),
@@ -209,6 +297,7 @@ def validate_toolbar_action_trace(record: Mapping[str, Any]) -> dict[str, Any]:
         "action_count": len(actions),
         "tool_ids": sorted({str(action["tool_id"]) for action in actions}),
         "catalogue_sha256": supplied_hash,
+        **ui_visual,
     }
 
 
