@@ -54,6 +54,7 @@ def validate_four_host_reference_groups(
     bundle_owner: dict[str, str] = {}
     source_image_split: dict[str, str] = {}
     source_image_owner: dict[str, str] = {}
+    source_family_split: dict[str, str] = {}
     summaries: dict[str, Any] = {}
     for split in ("train", "validation", "test"):
         groups: dict[str, dict[str, Any]] = {}
@@ -88,6 +89,13 @@ def validate_four_host_reference_groups(
             source_hashes = sorted(str(value).lower() for value in source_hashes_raw)
             _require(all(_valid_hash(value) for value in source_hashes), f"{record_id}: source image SHA-256 list is invalid.")
             _require(len(source_hashes) == len(set(source_hashes)), f"{record_id}: duplicate source image hashes are not allowed.")
+            source_family_id = str(pairing.get("source_family_id") or "").strip()
+            if family == "mechanical_component_assembly":
+                _require(source_family_id,
+                         f"{record_id}: mechanical task is missing its base source-family/assembly identifier.")
+                previous_family_split = source_family_split.setdefault(source_family_id, split)
+                _require(previous_family_split == split,
+                         f"{record_id}: mechanical source family {source_family_id!r} leaks between {previous_family_split} and {split}.")
             bundle_prior_group = bundle_owner.setdefault(bundle_hash, group_id)
             _require(bundle_prior_group == group_id,
                      f"{record_id}: the same reference bundle is being counted as multiple distinct task groups.")
@@ -248,6 +256,7 @@ def validate_four_host_reference_groups(
                 "source_image_sha256s": source_hashes,
                 "requirements_sha256": requirements_hash,
                 "same_building_id": str(pairing.get("same_building_id") or ""),
+                "source_family_id": source_family_id,
                 "host_records": {},
             })
             _require(group["task_family"] == family, f"{record_id}: task family differs inside one reference group.")
@@ -256,6 +265,8 @@ def validate_four_host_reference_groups(
             _require(group["requirements_sha256"] == requirements_hash, f"{record_id}: confirmed requirements differ across hosts.")
             _require(group["same_building_id"] == str(pairing.get("same_building_id") or ""),
                      f"{record_id}: same_building_id differs across hosts.")
+            _require(group["source_family_id"] == source_family_id,
+                     f"{record_id}: source family identifier differs across host records.")
             _require(host not in group["host_records"], f"{record_id}: duplicate {host} replay for reference group {group_id}.")
             group["host_records"][host] = {
                 "output_sha256": output_hash,
