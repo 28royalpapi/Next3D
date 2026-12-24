@@ -78,6 +78,16 @@ jobs:
         run: |
           python -m py_compile training/nextai/operator_phase3/render_phase3_reference_images.py
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_image_bundle.py' -v
+      - name: Generate the ten full-sheet Phase 3 PNG reference images
+        run: |
+          python training/nextai/operator_phase3/render_phase3_reference_images.py --output-dir "$RUNNER_TEMP/phase3-reference-images"
+      - name: Upload full-sheet Phase 3 reference image pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-large-reference-images
+          path: ${{ runner.temp }}/phase3-reference-images/
+          if-no-files-found: error
+          retention-days: 30
       - name: Test the Phase 3 6,000-step budget and four-host paired-data gate
         run: |
           python -m py_compile training/nextai/train_nextai.py
