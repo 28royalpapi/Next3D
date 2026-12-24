@@ -289,7 +289,7 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             root = Path(temp)
             manifest = make_manifest(root)
             manifest["four_host_reference_pairing"]["splits"]["train"]["groups_by_family"]["coordinated_mep_building"] = 280
-            with self.assertRaisesRegex(ValueError, "architecture and same-building MEP paired-group quotas"):
+            with self.assertRaisesRegex(ValueError, "required architecture, same-building MEP and mechanical paired-group quotas"):
                 validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
     def test_rejects_pair_count_below_full_run_gate(self):
