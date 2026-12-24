@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 import unittest
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
 from four_host_reference_pairing import validate_four_host_reference_groups, FourHostPairingError
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
@@ -25,6 +29,16 @@ def make_four_host_group(family="architectural_building"):
                 {"kind": "plumbing_plan", "artifact": {"sha256": "f" * 64}},
             ])
         hashes = [item["artifact"]["sha256"] for item in visual_inputs if item["kind"] != "workspace_snapshot"]
+        mep_checks = [
+            "electrical_plan_is_separate_and_matches_same_building_levels",
+            "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+            "plumbing_plan_is_separate_and_matches_same_building_levels",
+            "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+            "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+            "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+            "mep_risers_connect_the_correct_levels",
+            "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
+        ] if family == "coordinated_mep_building" else []
         records.append({
             "record_id": f"{host}-record",
             "split": "train",
@@ -32,6 +46,7 @@ def make_four_host_group(family="architectural_building"):
             "phase3_task_family": family,
             "project_lineage_id": f"lineage-{host}",
             "visual_inputs": visual_inputs,
+            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in mep_checks]},
             "round_trip": {"saved_file": {"sha256": str(index + 1) * 64}},
             "reference_pairing": {
                 "task_family": family,
