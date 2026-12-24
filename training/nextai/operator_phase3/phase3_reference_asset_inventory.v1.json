@@ -1,0 +1,79 @@
+{
+  "schema_version": "nextai.phase3.reference-asset-inventory.v1",
+  "audit_date": "2026-12-24",
+  "repository": "28royalpapi/Next3D",
+  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
+  "status": "PARTIAL_REFERENCE_GENERATORS_FOUND_BINARY_DRAWING_PACK_NOT_MATERIALIZED_IN_REPOSITORY",
+  "tracked_image_files": {
+    "count": 2,
+    "files": [
+      "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
+    ],
+    "engineering_reference_drawings_tracked": false
+  },
+  "reference_builders": [
+    {
+      "family": "architecture",
+      "builder": "training/nextai/operator_phase2/build_architectural_reference_corpus.py",
+      "upstream_dataset": "philippds/modified-swiss-dwellings-enriched",
+      "pinned_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+      "declared_license": "CC-BY-4.0",
+      "materialization": "The builder downloads the pinned source dataset and exports hashed PNG plan images under its generated corpus output.",
+      "limitations": [
+        "The exported images are not committed in the audited Next3D branch tree.",
+        "A Swiss dwelling image/graph set is reference interpretation material, not a successful four-host native execution trace.",
+        "The builder does not by itself create four independent AutoCAD/Revit/FreeCAD/BIMCraft outputs."
+      ]
+    },
+    {
+      "family": "electrical_hvac_plumbing",
+      "builder": "training/nextai/operator_phase2/build_mep_reference_corpus.py",
+      "source_catalogue": "training/nextai/operator_phase2/mep_drawing_sources.v1.json",
+      "source_count": 9,
+      "source_count_by_discipline": {
+        "electrical": 3,
+        "hvac": 3,
+        "plumbing": 3
+      },
+      "declared_license": "CC0-1.0",
+      "materialization": "Downloads source DXF references and renders validated PNG sheets locally.",
+      "limitations": [
+        "The nine starter references are separate generic drawings, not five sheets coordinated to one identified building.",
+        "The generated PNG sheets are not committed in the audited repository tree.",
+        "These materials cannot be passed off as the required same-building architecture-plus-MEP reconstruction bundle."
+      ]
+    },
+    {
+      "family": "mechanical_parts_and_assemblies",
+      "builder": "training/nextai/operator_phase2/build_mechanical_reference_corpus.py",
+      "upstream_dataset": "Rokala/as9100d-asme-y145-vlm-dataset",
+      "pinned_revision": "aae6781d732c4d53383ed7e56213f61a5184e288",
+      "declared_license": "MIT",
+      "materialization": "Reads image-bearing mechanical drawing records and exports hash-verified PNGs.",
+      "limitations": [
+        "The builder identifies the source as programmatically generated/parametric variants derived from 17 STEP assembly families.",
+        "Useful for drawing interpretation and reference geometry, but not original production drawing authenticity or native application execution evidence.",
+        "Exported image files are not committed in the audited repository tree."
+      ]
+    }
+  ],
+  "phase3_action_trace_assets": {
+    "status": "NOT_CAPTURED",
+    "required_new_assets": [
+      "actual AutoCAD UI screenshot/catalogue plus successful native trace",
+      "actual Revit UI screenshot/catalogue plus successful native trace",
+      "actual FreeCAD UI screenshot/catalogue plus successful native trace",
+      "actual BIMCraft live MCP/UI catalogue plus successful native trace",
+      "four distinct native outputs for each paired architecture/MEP reference group"
+    ],
+    "note": "Reference image builders do not replace actual Windows application sessions. Kaggle is only the later training environment."
+  },
+  "user_approval_items": [
+    "Approve the same-reference/four-independent-native-reconstruction rule.",
+    "Approve the coordinated same-building architecture/electrical/HVAC/plumbing packet as a required common task family.",
+    "Review the source-material status and approve the sources or replace them with user-selected references.",
+    "Approve the full 6,000-step run only after the paired native trace and data-volume gates pass."
+  ]
+}
