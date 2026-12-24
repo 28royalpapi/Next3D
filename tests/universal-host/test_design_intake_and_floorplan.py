@@ -398,16 +398,16 @@ class DesignIntakeTests(unittest.TestCase):
             "level_grid_layouts": [
                 {"level_id": "ground",
                  "grid_definition": {
-                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 12000}],
-                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 18000}],
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 6000}, {"id": "C", "coordinate_mm": 12000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}, {"id": "3", "coordinate_mm": 18000}],
                  },
                  "grid_room_allocations": [
                      {"room_id": "ground-living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
                  ]},
                 {"level_id": "first",
                  "grid_definition": {
-                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 10000}],
-                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 15000}],
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 5000}, {"id": "C", "coordinate_mm": 10000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}, {"id": "3", "coordinate_mm": 15000}],
                  },
                  "grid_room_allocations": [
                      {"room_id": "first-lounge", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
@@ -720,16 +720,16 @@ class FloorPlanContractTests(unittest.TestCase):
             "level_grid_layouts": [
                 {"level_id": "ground",
                  "grid_definition": {
-                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 12000}],
-                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 18000}],
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 6000}, {"id": "C", "coordinate_mm": 12000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}, {"id": "3", "coordinate_mm": 18000}],
                  },
                  "grid_room_allocations": [
                      {"room_id": "ground-living", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
                  ]},
                 {"level_id": "first",
                  "grid_definition": {
-                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 11000}],
-                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 13000}],
+                     "x_axes": [{"id": "A", "coordinate_mm": 0}, {"id": "B", "coordinate_mm": 5000}, {"id": "C", "coordinate_mm": 11000}],
+                     "y_axes": [{"id": "1", "coordinate_mm": 0}, {"id": "2", "coordinate_mm": 5000}, {"id": "3", "coordinate_mm": 13000}],
                  },
                  "grid_room_allocations": [
                      {"room_id": "first-lounge", "x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
