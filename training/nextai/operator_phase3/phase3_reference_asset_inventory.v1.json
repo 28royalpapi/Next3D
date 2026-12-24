@@ -4,38 +4,18 @@
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
-  "status": "ORIGINAL_LARGE_SVG_SEED_BUNDLE_COMMITTED_PENDING_USER_REVIEW_PNG_RENDER_AND_REAL_NATIVE_TRACES",
+  "status": "REJECTED_ASSISTANT_GENERATED_SEED_DRAWINGS_SOURCE_LED_REFERENCE_PACK_REQUIRED",
   "tracked_image_files": {
-    "count": 12,
-    "image_files": [
-      "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
-      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
-      "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.svg",
-      "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.svg",
-      "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.svg",
-      "training/nextai/operator_phase3/reference_images/e_101.svg",
-      "training/nextai/operator_phase3/reference_images/e_102.svg",
-      "training/nextai/operator_phase3/reference_images/m_101.svg",
-      "training/nextai/operator_phase3/reference_images/m_102.svg",
-      "training/nextai/operator_phase3/reference_images/p_101.svg",
-      "training/nextai/operator_phase3/reference_images/p_102.svg",
-      "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg"
-    ],
-    "engineering_reference_drawings_tracked": true,
-    "note": "Ten original 2400x1700 vector engineering reference sheets are now tracked in the Phase 3 branch. The eight architecture/MEP/structure sheets are for same-building four-host reconstruction; the mechanical detail is for AutoCAD and FreeCAD. PNG model inputs are rendered from SVG using render_phase3_reference_images.py.",
+    "count": 2,
     "files": [
       "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
-      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
-      "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.svg",
-      "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.svg",
-      "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.svg",
-      "training/nextai/operator_phase3/reference_images/e_101.svg",
-      "training/nextai/operator_phase3/reference_images/e_102.svg",
-      "training/nextai/operator_phase3/reference_images/m_101.svg",
-      "training/nextai/operator_phase3/reference_images/m_102.svg",
-      "training/nextai/operator_phase3/reference_images/p_101.svg",
-      "training/nextai/operator_phase3/reference_images/p_102.svg",
-      "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg"
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
+    ],
+    "engineering_reference_drawings_tracked": false,
+    "note": "The assistant-authored ten-sheet synthetic reference bundle has been removed after visual rejection. No engineering reference drawing is currently admitted in this branch. Source candidates and exact quality gates are recorded separately.",
+    "image_files": [
+      "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
     ]
   },
   "reference_builders": [
@@ -232,72 +212,35 @@
     }
   ],
   "key_gaps": [
-    "The original large reference image seed is now committed, but it is not yet a broad corpus: additional geometrically distinct building and MEP packages are required to satisfy the 6,000-step data gate.",
-    "The initial electrical/HVAC/plumbing overlays are schematic reference layouts only; they must not be described as designed/engineered MEP systems until schedules, routing and engineering checks are independently validated.",
-    "No real Phase 3 native action traces have yet been captured from running Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
-    "The 10 seed SVG sheets must be rendered as full-size PNG images, hashed and supplied unchanged across each required host replay.",
-    "No proof yet that each seed drawing has been independently recreated and round-trip verified in all required host applications."
+    "No source-authentic full-sheet engineering reference drawings are currently admitted in the Phase 3 branch after the rejected assistant-generated sheets were removed.",
+    "The CC0 Innerscene four-bedroom duplex source family has a first-floor/roof/elevation/section set, but its exact matching ground-floor sheet still needs to be found and verified before it is a complete multi-storey bundle.",
+    "The CC0 Innerscene 3BHK G+1 ground-floor plan and two-storey power-sheet candidates are separate source groups and must not be combined as one building without geometry/source identity proof.",
+    "The Autodesk Snowdon Towers sample contains coordinated architecture, electrical, HVAC, plumbing, site and structural Revit models, but training/redistribution rights for exported images have not been confirmed.",
+    "No complete same-building architecture + per-level electrical + HVAC + plumbing image package is yet approved and materialized.",
+    "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
+    "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts."
   ],
   "package_gate": {
-    "status": "BLOCKED_PENDING_APPROVED_REFERENCE_PACK_AND_REAL_WINDOWS_SESSIONS",
+    "status": "BLOCKED_PENDING_REAL_SOURCE_DRAWINGS_IMAGE_MATERIALIZATION_USER_REVIEW_AND_WINDOWS_NATIVE_REPLAYS",
     "required_before_training": [
-      "Materialize and inspect approved drawing images with source licences, exact image hashes, dimensions and original geometry/reference metadata.",
-      "Provide or author a verified same-building two-storey architecture plus per-level electrical, HVAC and plumbing reference set; it must not mix unrelated building sheets.",
-      "Capture live toolbar/ribbon/workbench/MCP surfaces and actual native actions in the four installed Windows apps.",
-      "Produce independent native outputs and save-close-reopen receipts for every paired host replay.",
-      "Complete the held-out split and hash gates before Kaggle GPU loading."
+      "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
+      "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
+      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels, or mark the MEP source group incomplete.",
+      "Pass the door/window/room/stair visual quality gate before a drawing image is approved.",
+      "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
+      "Pass native edit/undo/save/close/reopen and geometry/semantic verification in every required host.",
+      "Only then split by source-building identity and evaluate the 6,000-step data gate."
     ],
     "not_proven": [
-      "source image builders have been run",
-      "complete four-host paired reference sets exist",
-      "native tool action traces exist",
-      "all four host desktop applications pass reconstruction acceptance"
+      "that any candidate DXF file has been downloaded into the Phase 3 working package",
+      "that the 4-bedroom duplex ground-floor source sheet has been identified",
+      "that Autodesk sample-derived images are licensed for model training",
+      "that the full same-building coordinated MEP source bundle exists",
+      "that native tool action traces exist",
+      "that all four desktop hosts pass reconstruction acceptance"
     ]
   },
-  "controlled_reference_image_bundles": [
-    {
-      "id": "nextai-two-storey-mansion-training-reference-v1",
-      "status": "SEED_REFERENCE_SET_COMMITTED_FOR_USER_INSPECTION_NOT_YET_NATIVE_VALIDATED",
-      "sheet_count": 9,
-      "sheets": [
-        "A-101",
-        "A-102",
-        "S-101",
-        "E-101",
-        "E-102",
-        "M-101",
-        "M-102",
-        "P-101",
-        "P-102"
-      ],
-      "required_hosts": [
-        "autocad",
-        "revit",
-        "freecad",
-        "bimcraft"
-      ],
-      "building_geometry": "20 m x 16 m, two storeys, ground datum 0.000 m, first floor +3.300 m, 13 ground-floor spaces and 13 first-floor spaces, dog-leg U-turn stair, 5 m x 4 m structural setting-out grid, shared service core.",
-      "source_geometry": "training/nextai/operator_phase3/reference_images/source_geometry.v1.json",
-      "svg_manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
-      "image_readme": "training/nextai/operator_phase3/reference_images/README.md",
-      "rendering_script": "training/nextai/operator_phase3/render_phase3_reference_images.py",
-      "rendering_dependency": "training/nextai/operator_phase3/requirements-reference-rendering.txt",
-      "scope_limit": "Electrical, HVAC and plumbing lines/symbols are a schematic controlled training reference, not engineered, load-sized or code-certified MEP design. User review and native host validation required."
-    },
-    {
-      "id": "nextai-mechanical-bracket-reference-v1",
-      "status": "SEED_REFERENCE_SET_COMMITTED_FOR_USER_INSPECTION_NOT_YET_NATIVE_VALIDATED",
-      "sheet_count": 1,
-      "sheets": [
-        "MC-101"
-      ],
-      "required_hosts": [
-        "autocad",
-        "freecad"
-      ],
-      "scope_limit": "Controlled dimensioned training reference, not a manufacturing release drawing."
-    }
-  ],
+  "controlled_reference_image_bundles": [],
   "external_native_reference_sources": [
     {
       "name": "Autodesk Revit Snowdon Towers sample project",
@@ -333,5 +276,15 @@
       "purpose": "Reuse common architectural/MEP reference images for Revit and BIMCraft, but separately discover each host's live command IDs and schemas.",
       "caveat": "BIMCraft is a separate clean-room application, not the Revit executable or an identical internal API. Similar ribbon/workflow does not mean the native action schemas are interchangeable."
     }
-  ]
+  ],
+  "reference_source_registry": "training/nextai/operator_phase3/reference_source_registry.v1.json",
+  "reference_quality_gate": "training/nextai/operator_phase3/reference_drawing_quality_gate.md",
+  "draft_disposition": {
+    "rejected_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+    "status": "REJECTED_AFTER_USER_VISUAL_REVIEW_DO_NOT_TRAIN",
+    "reason": "Door/window placement, room topology and sheet presentation were not good enough to be treated as real floor-plan reconstruction references.",
+    "active_branch_cleanup": "Generated SVG sheets, invented source geometry and the v1 manifest were removed from the active reference_images directory.",
+    "second_local_draft_status": "NOT_APPROVED_NOT_COMMITTED_NOT_FOR_TRAINING",
+    "positive_training_eligibility": false
+  }
 }
