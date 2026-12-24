@@ -56,7 +56,7 @@ def make_four_host_group(family="architectural_building"):
             for item in drawing_visuals
         ], key=lambda item: item["sheet_id"])
         task = {
-            "confirmed_specification": {"building_reference": "building-001"},
+            "confirmed_specification": {"building_reference": "building-001", "building_id": "building-001"},
             "acceptance_requirements": ["preserve dimensions", "preserve room and service relationships"],
         }
         reference_bundle_hash = canonical_hash({"sheets": bundle_sheets})
