@@ -1041,6 +1041,8 @@ def main() -> int:
     phase3_profile_sha256 = hashlib.sha256(PHASE3_PROFILE_PATH.read_bytes()).hexdigest()
     phase2_final_receipt = None
     phase2_final_receipt_sha256 = None
+    phase2_final_steps_completed = None
+    phase2_cumulative_steps_completed = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -1082,6 +1084,8 @@ def main() -> int:
         resume_previous_config
         and resume_previous_config.get("phase") == "operator_phase3"
     )
+    if is_phase3_resume and not args.phase3:
+        parser.error("A Phase 3 checkpoint can only be resumed with --phase3.")
     if args.phase3 and args.initial_adapter is None and not is_phase3_resume:
         parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
     if args.phase3 and args.phase2_final_receipt is None and not is_phase3_resume:
@@ -1113,8 +1117,13 @@ def main() -> int:
                 if previous_profile != phase3_profile_sha256:
                     raise ValueError("Phase 3 resume training profile differs from the original run.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
+                phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
+                phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
+                phase2_final_receipt_sha256 = resume_previous_config.get("phase2_final_receipt_sha256")
                 if not isinstance(initial_adapter_fingerprint, dict):
                     raise ValueError("Phase 3 resume is missing its Phase 2 final-adapter fingerprint.")
+                if phase2_final_steps_completed != 10000 or phase2_cumulative_steps_completed != 16000:
+                    raise ValueError("Phase 3 resume is not pinned to the completed Phase 2 10,000-step final result.")
             else:
                 receipt_path = args.phase2_final_receipt.resolve()
                 if not receipt_path.is_file():
@@ -1122,6 +1131,8 @@ def main() -> int:
                 phase2_final_receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
                 phase2_final_receipt_sha256 = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
                 phase2_result = phase2_final_receipt.get("training_result") or {}
+                phase2_final_steps_completed = int(phase2_final_receipt.get("phase2_steps_completed", 0))
+                phase2_cumulative_steps_completed = int(phase2_final_receipt.get("cumulative_steps_completed", 0))
                 if (
                     phase2_final_receipt.get("status") != "PASS"
                     or int(phase2_final_receipt.get("phase2_steps_completed", 0)) != 10000
@@ -1365,9 +1376,9 @@ def main() -> int:
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
-        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 and phase2_final_receipt_sha256 else (
-            resume_previous_config.get("phase2_final_receipt_sha256") if args.phase3 and is_phase3_resume else None
-        ),
+        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
+        "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
+        "phase2_cumulative_steps_completed": phase2_cumulative_steps_completed if args.phase3 else None,
         "phase1_optimizer_steps": 6000 if is_phase2_run else None,
         "phase2_optimizer_steps_target": args.max_steps if is_phase2_run else None,
         "cumulative_optimizer_step_target": 6000 + args.max_steps if is_phase2_run else None,
@@ -1508,14 +1519,20 @@ def main() -> int:
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
-        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else (
-            resume_previous_config.get("phase2_final_receipt_sha256") if args.phase3 and is_phase3_resume else None
+        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
+        "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
+        "phase2_cumulative_steps_completed": phase2_cumulative_steps_completed if args.phase3 else None,
+        "phase1_optimizer_steps": 6000 if (is_phase2_run or args.phase3) else None,
+        "phase2_optimizer_steps_completed": (
+            int(trainer.state.global_step) if is_phase2_run
+            else (phase2_final_steps_completed if args.phase3 else None)
         ),
-        "phase1_optimizer_steps": 6000 if is_phase2_run else None,
-        "phase2_optimizer_steps_completed": int(trainer.state.global_step),
         "cumulative_optimizer_steps_completed": (
             6000 + int(trainer.state.global_step) if is_phase2_run
-            else int(trainer.state.global_step)
+            else (
+                int(phase2_cumulative_steps_completed or 0) + int(trainer.state.global_step)
+                if args.phase3 else int(trainer.state.global_step)
+            )
         ),
         "optimizer_state_restored": False if is_phase2_run else None,
         "phase2_resume_optimizer_state_restored": is_phase2_resume,
