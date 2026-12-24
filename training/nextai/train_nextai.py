@@ -1043,6 +1043,7 @@ def main() -> int:
     phase2_final_receipt_sha256 = None
     phase2_final_steps_completed = None
     phase2_cumulative_steps_completed = None
+    phase2_receipt_adapter_fingerprint = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -1131,6 +1132,12 @@ def main() -> int:
                 phase2_final_receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
                 phase2_final_receipt_sha256 = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
                 phase2_result = phase2_final_receipt.get("training_result") or {}
+                phase2_receipt_adapter_fingerprint = phase2_final_receipt.get("final_adapter_fingerprint")
+                if not isinstance(phase2_receipt_adapter_fingerprint, dict) or not all(
+                    phase2_receipt_adapter_fingerprint.get(key)
+                    for key in ("adapter_config_sha256", "adapter_weights_sha256", "base_model_name_or_path")
+                ):
+                    raise ValueError("Phase 2 receipt is missing the final adapter SHA-256 fingerprint.")
                 phase2_final_steps_completed = int(phase2_final_receipt.get("phase2_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(phase2_final_receipt.get("cumulative_steps_completed", 0))
                 if (
@@ -1196,6 +1203,20 @@ def main() -> int:
             "adapter_weights_file": adapter_weights.name,
             "base_model_name_or_path": adapter_base,
         }
+        if args.phase3:
+            if not isinstance(phase2_receipt_adapter_fingerprint, dict):
+                parser.error("The completed Phase 2 receipt did not provide its final adapter fingerprint.")
+            actual_fingerprint = {
+                "adapter_config_sha256": initial_adapter_fingerprint["adapter_config_sha256"],
+                "adapter_weights_sha256": initial_adapter_fingerprint["adapter_weights_sha256"],
+                "base_model_name_or_path": adapter_base,
+            }
+            expected_fingerprint = {
+                key: phase2_receipt_adapter_fingerprint.get(key)
+                for key in ("adapter_config_sha256", "adapter_weights_sha256", "base_model_name_or_path")
+            }
+            if actual_fingerprint != expected_fingerprint:
+                parser.error("The supplied Phase 2 adapter does not match the final adapter SHA-256 recorded in the Phase 2 Kaggle receipt.")
 
     train_rows = IndexedJSONL(args.data_dir / "train.jsonl")
     validation_rows = IndexedJSONL(args.data_dir / "validation.jsonl")
