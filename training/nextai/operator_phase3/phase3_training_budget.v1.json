@@ -1,8 +1,8 @@
 {
   "schema_version": "nextai.phase3.training-budget.v1",
   "phase": "operator_phase3",
-  "status": "PROPOSED_FIXED_BUDGET_NOT_SUBMITTED",
-  "purpose": "Targeted multimodal supervised fine-tuning that binds the existing reasoning and visual capability to verified native UI/tool selection, execution, reconstruction, editing, recovery and persistence.",
+  "status": "FIXED_6000_STEP_TARGET_AGREED_PACKAGE_AWAITING_USER_REVIEW_NOT_SUBMITTED",
+  "purpose": "Operator training: bind the existing multimodal reasoning capability to live host observation, host-specific native tool selection, independently executed CAD/BIM reconstruction, correction, real undo and project persistence. This is not a broad engineering-knowledge course.",
   "optimizer_steps": {
     "planned_additional_steps": 6000,
     "target_global_step": 6000,
@@ -44,7 +44,13 @@
         "freecad": 200,
         "bimcraft": 200
       },
-      "objective": "Read actual active-application screenshots; identify host/version, visible ribbon/workbench/palette/MCP controls, icons/labels/panel paths and exact live native tool/schema bindings. Distinguish observation from execution permission."
+      "objective": "Read actual active-application screenshots; identify host/version, visible ribbon/workbench/palette/MCP controls, icons/labels/panel paths and exact live native tool/schema bindings. Distinguish observation from execution permission.",
+      "input_policy": {
+        "engineering_reference_drawing_required": false,
+        "actual_active_host_screenshot_required": true,
+        "live_toolbar_ribbon_workbench_or_mcp_catalogue_required": true,
+        "all_four_hosts_individually_captured": true
+      }
     },
     {
       "name": "architectural_image_to_native_reconstruction",
@@ -57,7 +63,10 @@
         "freecad": 500,
         "bimcraft": 500
       },
-      "objective": "Reconstruct apartments, 1–10-bedroom programmes, large houses/mansions and multi-storey buildings from supplied plans. Preserve dimensions, walls, doors/windows, stairs, dog-leg/half-turn landings, floor openings, voids, roofs, elevations and sections. Produce real editable native output."
+      "objective": "Reconstruct apartments, 1–10-bedroom programmes, large houses/mansions and multi-storey buildings from supplied plans. Preserve dimensions, walls, doors/windows, stairs, dog-leg/half-turn landings, floor openings, voids, roofs, elevations and sections. Produce real editable native output.",
+      "same_reference_four_host_rule": true,
+      "reference_bundle": "same source architectural drawing package and requirements shared across all four host sessions",
+      "host_output_rule": "One separately created native project per host; no importing another host's completed output."
     },
     {
       "name": "same_building_coordinated_mep_reconstruction",
@@ -70,7 +79,10 @@
         "freecad": 300,
         "bimcraft": 300
       },
-      "objective": "From the same architectural building and floor references, create separate coordinated electrical, HVAC/mechanical-services and plumbing drawings/models. Preserve levels, rooms, shafts, openings, risers, devices, fixtures, equipment, routes, connectivity and clash checks."
+      "objective": "From the same architectural building and floor references, create separate coordinated electrical, HVAC/mechanical-services and plumbing drawings/models. Preserve levels, rooms, shafts, openings, risers, devices, fixtures, equipment, routes, connectivity and clash checks.",
+      "same_reference_four_host_rule": true,
+      "reference_bundle": "ground floor + first/upper floor + same-building electrical + same-building HVAC/mechanical-services + same-building plumbing",
+      "host_output_rule": "The identical same-building sheet bundle is independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using each host's own live tools."
     },
     {
       "name": "dimensioned_mechanical_parts_and_assemblies",
@@ -83,7 +95,15 @@
         "freecad": 500,
         "bimcraft": 0
       },
-      "objective": "Reconstruct dimensioned mechanical components/assemblies, orthographic views, sections, datums, holes, slots, radii, tolerances, solids and feature relationships in AutoCAD and FreeCAD. Revit and BIMCraft mechanical-services work is covered in the coordinated MEP stage; do not fabricate unsupported machining features."
+      "objective": "Reconstruct dimensioned mechanical components/assemblies, orthographic views, sections, datums, holes, slots, radii, tolerances, solids and feature relationships in AutoCAD and FreeCAD. Revit and BIMCraft mechanical-services work is covered in the coordinated MEP stage; do not fabricate unsupported machining features.",
+      "input_policy": {
+        "dimensioned_mechanical_reference_images_required": true,
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "revit_bimcraft_scope": "mechanical building-services/MEP in the coordinated MEP stage; do not fabricate machining-part capability"
+      }
     },
     {
       "name": "native_edit_undo_recovery_and_persistence",
@@ -96,7 +116,13 @@
         "freecad": 150,
         "bimcraft": 150
       },
-      "objective": "Modify existing objects, select accurately, recover geometry, use the host's real committed undo path, save, close, reopen and verify identical persisted state."
+      "objective": "Modify existing objects, select accurately, recover geometry, use the host's real committed undo path, save, close, reopen and verify identical persisted state.",
+      "input_policy": {
+        "engineering_reference_drawing_required": false,
+        "standalone_drawing_image_required": false,
+        "active_host_ui_capture_for_tool_grounding_required": true,
+        "required_data": "native before/edit/committed-undo/restored-state/save/close/reopen evidence"
+      }
     },
     {
       "name": "integrated_end_to_end_operator_tasks",
@@ -109,14 +135,16 @@
         "freecad": 100,
         "bimcraft": 100
       },
-      "objective": "Complete the full observe, interpret, plan, approve, execute, inspect, edit, undo, save, close, reopen and verify loop from engineering reference to native project."
+      "objective": "Complete the full observe, interpret, plan, approve, execute, inspect, edit, undo, save, close, reopen and verify loop from engineering reference to native project.",
+      "same_reference_four_host_rule": true,
+      "host_output_rule": "Complete the same reference-to-native task independently in all four hosts, with host-specific schemas and separate native output files."
     }
   ],
   "data_contract": {
     "evidence_class": "real_native_application_execution_trace",
     "required_pairing": "reference drawing image(s) + confirmed requirements + active host screenshot and live UI catalogue + exact native schemas + model action plan + successful native actions + validated saved native project",
     "actual_host_execution_required": true,
-    "visual_reference_images_required": true,
+    "visual_reference_images_required": false,
     "active_application_screenshots_required": true,
     "toolbar_control_screen_rectangles_required": true,
     "action_to_visible_control_binding_required": true,
@@ -130,7 +158,15 @@
     "train_validation_test_project_lineage_isolation_required": true,
     "failed_or_partial_sessions_are_negative_or_diagnostic_data_not_positive_demonstrations": true,
     "synthetic_reference_images_allowed_only_when_source_geometry_and_dimensions_are_known_and_the_final_native_output_is_independently_validated": true,
-    "documentation_derived_operation_procedures_are_not_positive_native_traces": true
+    "documentation_derived_operation_procedures_are_not_positive_native_traces": true,
+    "visual_reference_images_required_for_architecture_mep_and_mechanical_reconstruction": true,
+    "engineering_reference_images_not_required_for_edit_undo_recovery": true,
+    "same_reference_bundle_required_for_architecture_and_mep": true,
+    "independent_native_reconstruction_in_all_four_hosts_required": true,
+    "cross_host_native_output_import_or_conversion_as_substitute_for_reconstruction_forbidden": true,
+    "one_native_output_per_host_per_reference_group_required": true,
+    "unique_host_native_output_hashes_required": true,
+    "same_reference_groups_must_not_cross_train_validation_test": true
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
@@ -162,7 +198,19 @@
       "validation": 10,
       "test": 10
     },
-    "full_run_gate_is_stricter_than_builder_admission_floor": true
+    "full_run_gate_is_stricter_than_builder_admission_floor": true,
+    "minimum_four_host_reference_groups_per_split": {
+      "train": 750,
+      "validation": 75,
+      "test": 75
+    },
+    "reference_group_definition": "One source reference bundle and one confirmed requirements hash, independently reconstructed with successful native traces and a separate native project in each of AutoCAD, Revit, FreeCAD and BIMCraft.",
+    "reference_group_records_per_group": 4,
+    "reference_pairing_is_in_addition_to_host_trace_and_round_trip_requirements": true,
+    "edit_undo_records_do_not_require_an_engineering_reference_drawing": true,
+    "no_cross_host_export_or_conversion_can_satisfy_a_pair": true,
+    "same_reference_group_split_isolation_required": true,
+    "note": "The 750/75/75 host-record requirement now also requires 750/75/75 complete four-host paired reference groups per split. Each group contains four separate host sessions. The paired reference family must include architectural building and the coordinated same-building MEP packet; additional mechanical-component sessions target AutoCAD/FreeCAD."
   },
   "verification": {
     "evaluate_every_optimizer_steps": 500,
@@ -189,5 +237,7 @@
     "Do not use blind test images or their outputs in training, prompt tuning or dataset generation.",
     "A model fine-tune cannot replace missing SDK/API connector functionality, application permissions, native undo or persistence verification.",
     "A successful Kaggle run does not prove that the Windows desktop operator works."
-  ]
+  ],
+  "reference_contract_file": "phase3_four_host_reconstruction_contract.v1.json",
+  "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction."
 }
