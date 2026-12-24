@@ -28,6 +28,7 @@ except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environ
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 UI_SCHEMA = "nextai.native-ui-action-surface.v1"
+MINIMUM_RECORDS_PER_HOST_AND_SPLIT = {"train": 50, "validation": 10, "test": 10}
 
 
 class Phase3DatasetError(ValueError):
@@ -278,6 +279,15 @@ def prepare_phase3_dataset(
             # conversational shape used by the existing trainer, then attach the
             # exact live UI catalogue that the verified actions referenced.
             example = phase2_dataset._to_sft(record)
+            example["messages"][0]["content"] += (
+                " PHASE 3 LIVE TOOLBAR TRAINING: Inspect the supplied native_ui_catalogue for "
+                "the exact active application's visible ribbon, toolbar, menu or MCP control. "
+                "Choose only a surface explicitly bound to the exact live native tool ID, "
+                "schema version and input-schema hash. The surface catalogue is observational, "
+                "not permission to mutate. Produce the native action-plan steps that match the "
+                "observed task and exact native schemas; require approval for mutations, then "
+                "verify the actual native result. Never infer a tool from a label alone."
+            )
             user_message = example["messages"][1]
             text_parts = [part for part in user_message["content"] if part.get("type") == "text"]
             _require(len(text_parts) == 1, f"{record_id}: expected exactly one serialized model input.")
@@ -319,6 +329,11 @@ def prepare_phase3_dataset(
         missing_hosts = set(HOSTS) - set(host_counts[split])
         _require(not missing_hosts,
                  f"Phase 3 {split} split is missing live toolbar traces from hosts: {sorted(missing_hosts)}.")
+        for host in HOSTS:
+            minimum = MINIMUM_RECORDS_PER_HOST_AND_SPLIT[split]
+            actual = int(host_counts[split].get(host, 0))
+            _require(actual >= minimum,
+                     f"Phase 3 {split} split requires at least {minimum} verified native toolbar traces for {host}; found {actual}.")
 
     manifest = {
         "schema_version": "nextai.phase3.toolbar-action-dataset.v1",
@@ -328,6 +343,7 @@ def prepare_phase3_dataset(
         "source_collection": str(input_dir),
         "split_counts": {split: len(examples[split]) for split in SPLITS},
         "host_counts": {split: dict(host_counts[split]) for split in SPLITS},
+        "minimum_records_per_host_and_split": MINIMUM_RECORDS_PER_HOST_AND_SPLIT,
         "project_lineage_count": len(lineage_split),
         "distinct_visual_hash_count": len(image_split),
         "host_version_counts": {
