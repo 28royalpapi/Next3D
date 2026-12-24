@@ -30,7 +30,10 @@
       "input_package": {
         "required": [
           "ground_floor_plan",
-          "first_or_upper_floor_plan"
+          "first_or_upper_floor_plan",
+          "same_building_electrical_plan",
+          "same_building_hvac_mechanical_services_plan",
+          "same_building_plumbing_plan"
         ],
         "optional": [
           "additional_storey_plans",
@@ -42,7 +45,11 @@
           "room_schedule",
           "stair_details",
           "roof_plan",
-          "site_or_plot_plan"
+          "site_or_plot_plan",
+          "service_riser_diagrams",
+          "electrical_single_line_or_panel_schedule",
+          "hvac_equipment_and_duct_schedule",
+          "plumbing_fixture_and_pipe_schedule"
         ],
         "preserve": [
           "drawing_dimensions",
@@ -55,14 +62,20 @@
           "stairwell_slab_opening",
           "voids_and_double_height_spaces",
           "roof_geometry_if_supplied",
-          "elevation_and_section_relationships"
+          "elevation_and_section_relationships",
+          "separate_electrical_devices_circuits_routes_panels_and_annotations",
+          "hvac_equipment_supply_return_exhaust_routes_terminals_and_duct_relationships",
+          "plumbing_fixtures_hot_cold_water_soil_waste_vent_and_drainage_routes",
+          "service_riser_continuity_between_ground_and_upper_floors",
+          "mep_to_architecture_room_shaft_opening_and_level_coordination",
+          "mep_clash_and_clearance_checks"
         ]
       },
       "host_expectations": {
-        "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views.",
-        "revit": "Native BIM elements, levels, walls, rooms, hosted door/window families, floors/slabs, actual 3D stairs, roof, views, elevations/sections and schedules where tools support them.",
-        "freecad": "Native Arch/BIM objects, levels, hosted openings, stairs, roof, views/TechDraw outputs and persistent FCStd project where supported.",
-        "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations."
+        "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views. Reconstruct separate electrical, HVAC/mechanical-services and plumbing floor plans as editable DWG drawings linked to the same building/floor references.",
+        "revit": "Native BIM elements, levels, walls, rooms, hosted door/window families, floors/slabs, actual 3D stairs, roof, views, elevations/sections and schedules where tools support them. Create native electrical, HVAC and plumbing systems/devices/equipment/pipes/ducts/conduits where exact loaded families, connectors and live API operations are available; verify connectivity, level assignment and coordination with architecture.",
+        "freecad": "Native Arch/BIM objects, levels, hosted openings, stairs, roof, views/TechDraw outputs and persistent FCStd project where supported. Reconstruct coordinated native service layouts and 2D service sheets using actual installed workbench/API capabilities; label schematic versus engineered content accurately.",
+        "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations. Create supported electrical, HVAC and plumbing service elements through live MCP schemas; verify network connections and level/shaft relationships, and report unavailable system capabilities."
       },
       "critical_checks": [
         "all_supplied_levels_present_and_distinct",
@@ -74,7 +87,16 @@
         "slab_opening_or_void_matches_stair_location",
         "dimensions_and_units_match_source_or_confirmed_specification",
         "native_edit_and_undo_restore_expected_state",
-        "saved_project_reopens_with_verified_native_objects"
+        "saved_project_reopens_with_verified_native_objects",
+        "electrical_plan_is_separate_and_matches_same_building_levels",
+        "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+        "plumbing_plan_is_separate_and_matches_same_building_levels",
+        "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+        "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+        "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+        "mep_risers_connect_the_correct_levels",
+        "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
+        "unsupported_or_schematic_mep_capabilities_are_explicitly_reported_not_claimed_as_engineered"
       ]
     },
     {
