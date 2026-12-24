@@ -80,7 +80,7 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
             ], key=lambda item: item["sheet_id"])
             bundle_hash = _canonical_digest({"sheets": bundle_sheets})
             task = {
-                "confirmed_specification": {"building_reference": group_id},
+                "confirmed_specification": {"building_reference": group_id, "building_id": group_id},
                 "acceptance_requirements": ["preserve source dimensions", "preserve host-native model semantics"],
             }
             requirements_hash = _canonical_digest({
