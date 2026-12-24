@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
   "audit_date": "2026-12-24",
-  "status": "PARTIAL_CC0_SAME_BUILDING_PACKAGE_IDENTIFIED_NOT_MATERIALIZED_OR_APPROVED",
+  "status": "USER_APPROVED_CC0_REFERENCE_IMAGES_COMMITTED_PARTIAL_SAME_BUILDING_MEP",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
     "preferred_assets": [
@@ -331,7 +331,7 @@
           ],
           "repository_preview_sha256": "de9a7891b0ec90a85a4e0f1e3b33f0d3eb7110fcaa034411aabf903d7caf2516",
           "repository_preview_bytes": 219400,
-          "status": "PREVIEW_MATERIALIZED_AWAITING_USER_VISUAL_APPROVAL"
+          "status": "PREVIEW_REMOVED_REJECTED_BY_USER"
         }
       ],
       "scope_limitations": [
@@ -341,8 +341,92 @@
         "The HABS drawing documents an existing building and is not a current construction or code-compliance set."
       ],
       "suitability": "High-quality real architectural reference for plan reading and visual reconstruction; a single measured-drawing sheet only, not a complete coordinated building package.",
-      "user_approval_status": "AWAITING_USER_VISUAL_REVIEW",
-      "training_status": "HOLD_PENDING_USER_VISUAL_APPROVAL_SOURCE_COMPLETENESS_AND_NATIVE_FOUR_HOST_REPLAY"
+      "user_approval_status": "REJECTED_BY_USER_2026-12-24",
+      "training_status": "REJECTED_BY_USER",
+      "repository_preview_path": "training/nextai/operator_phase3/reference_images/margaret_esherick_habs_sheet1_1280.jpg",
+      "repository_preview_status": "REMOVED_FROM_ACTIVE_BRANCH"
+    },
+    {
+      "id": "innerscene-approved-phase3-reference-images-20261224",
+      "source": "Innerscene public drawing library; original DXF files rendered by Innerscene's viewer into full-sheet PNG previews",
+      "licence": "CC0-1.0 / public domain as explicitly stated on each source drawing page",
+      "audit_date": "2026-12-24",
+      "user_approval_status": "USER_APPROVED_2026-12-24",
+      "training_status": "USER_APPROVED_IMAGE_SET_COMMITTED_NOT_COMPLETE_COORDINATED_MEP_PACKAGE",
+      "source_group_description": "Four user-approved full-sheet viewer-rendered PNGs committed to the Phase 3 reference image folder. A-201 ground floor, A-202 upper/first floor and E-101 electrical/lighting are identified as belonging to the same 17 x 9 m generic two-storey house. The plumbing detail is a separate generic kitchen/bathroom enlarged plan, not part of that house.",
+      "capture_method": "Original public Innerscene drawing viewer canvas captured as a full-sheet PNG at 2532 x 1485 pixels; no drawing geometry was redrawn or cropped.",
+      "direct_download_note": "The Innerscene DXF direct-download endpoint returned a bulk-download refusal notice in this retrieval session. These committed files are viewer-rendered PNG reference previews, not editable DXF files.",
+      "sheets": [
+        {
+          "sheet": "A-201",
+          "discipline": "architecture",
+          "level": "ground",
+          "title": "Ground floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2",
+          "viewer_url": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
+          "repository_image_path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+          "repository_blob_sha256": "d6d35ce506f0f9d3b3cc50a6385f80988301a8d9",
+          "dimensions_px": [
+            2532,
+            1485
+          ],
+          "source_relationship": "same_17x9m_house"
+        },
+        {
+          "sheet": "A-202",
+          "discipline": "architecture",
+          "level": "upper_or_first",
+          "title": "Upper / first floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe",
+          "viewer_url": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
+          "repository_image_path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+          "repository_blob_sha256": "d13da48b4589c40e03cb9b1e701e6f6d5ffe7ff6",
+          "dimensions_px": [
+            2532,
+            1485
+          ],
+          "source_relationship": "same_17x9m_house"
+        },
+        {
+          "sheet": "E-101",
+          "discipline": "electrical",
+          "level": "ground_floor_as_source_description",
+          "title": "Electrical and lighting plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
+          "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T",
+          "repository_image_path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+          "repository_blob_sha256": "2f25e66c5b09c92b57e2016072b96d1567463414",
+          "dimensions_px": [
+            2532,
+            1485
+          ],
+          "source_relationship": "same_17x9m_house"
+        },
+        {
+          "sheet": "PL-DETAIL",
+          "discipline": "plumbing",
+          "level": "generic_enlarged_kitchen_bathroom",
+          "title": "Kitchen and bathroom enlarged plumbing detail (generic)",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
+          "viewer_url": "https://www.innerscene.com/v/7DiArzP2qBigfKFSKRHQ4H",
+          "repository_image_path": "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png",
+          "repository_blob_sha256": "b1808120654ecde5c0fa65d507d5d68cf4bd96bb",
+          "dimensions_px": [
+            2532,
+            1485
+          ],
+          "source_relationship": "separate_generic_plumbing_reference"
+        }
+      ],
+      "limitations": [
+        "This approved image set contains only one architectural ground-floor plan, one upper/first-floor plan and one electrical plan for the 17 x 9 m house; no matching upper-floor electrical plan is verified.",
+        "No matching ground/upper HVAC drawings for this exact source family have been admitted by this package.",
+        "No matching ground/upper plumbing drawings for this exact source family have been admitted by this package.",
+        "The generic plumbing detail is not part of the 17 x 9 m house and must not be labelled as coordinated house plumbing.",
+        "The four PNGs are visual references; they are not editable DXF source files."
+      ],
+      "permitted_use": "User-approved Phase 3 visual reference material and source interpretation practice, subject to the Phase 3 image/hash/provenance contract.",
+      "prohibited_claim": "Do not use this four-image set as a complete same-building coordinated MEP bundle or mark the eight-sheet MEP coverage gate PASS."
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -351,11 +435,10 @@
     "door_window_requirements": "Use wall-hosted door/window operations with actual openings, correct offsets, swing/facing and room relationships. BIMCraft documents point-on-wall or wall-plus-offset placement; Revit documents hosted door/window families and wall cuts. Capture the live installed tool IDs and exact schemas for each host version."
   },
   "immediate_next_actions": [
-    "Obtain user visual approval or rejection of the embedded HABS PA-6775 sheet 1 image candidate; if approved, collect and review the remaining sheets before considering training admission.",
-    "Reconcile all 14 G-001 sheet identities; two of the index sheets are not yet individually identified.",
-    "Locate same-building plumbing and any additional per-floor electrical/HVAC sheets; never substitute MEP drawings from another building.",
-    "Download original DXF/PDF/SVG files, verify the CC0 source records, compute SHA-256 and render full sheets without redrawing or cropping.",
-    "Obtain user visual review of the A-201 ground-floor and A-202 upper-floor source viewers before positive image admission.",
-    "After approval, replay the exact same approved image bytes independently in AutoCAD, Revit, FreeCAD and BIMCraft, capturing each host's own receipts and save/close/reopen verification."
+    "Keep the four user-approved PNG previews and their exact hashes as Phase 3 reference image assets.",
+    "Acquire matching upper-floor electrical plus ground/upper HVAC and plumbing source sheets for a complete same-building MEP reference family; do not substitute the separate generic plumbing detail.",
+    "Capture actual Windows sessions for AutoCAD, Revit, FreeCAD and BIMCraft with read-only live toolbar/ribbon/workbench/MCP inventories, visible control mappings, exact tool IDs and schema hashes.",
+    "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
+    "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ]
 }
