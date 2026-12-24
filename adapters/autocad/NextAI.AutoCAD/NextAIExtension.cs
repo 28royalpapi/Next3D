@@ -77,7 +77,7 @@ public sealed class NextAIExtension : IExtensionApplication
         try
         {
             HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
-                "autocad-managed-dotnet", "0.1.0");
+                "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog);
             if (_handoffQueued || AcApp.DocumentManager.MdiActiveDocument is not { } doc) return;
             var claimed = HostHandoffStore.TryClaimNext("autocad");
             if (claimed is null) return;
