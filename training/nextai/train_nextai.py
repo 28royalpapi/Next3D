@@ -363,6 +363,14 @@ def validate_operator_phase3_manifest(
             if len(expected_sha) != 64 or actual_sha != expected_sha:
                 raise ValueError(f"Phase 3 {split} {key} SHA-256 mismatch.")
             verified_artifacts[split][key] = actual_sha
+            if key == "sft_path":
+                with artifact_path.open("r", encoding="utf-8") as sft_file:
+                    actual_sft_records = sum(1 for line in sft_file if line.strip())
+                if actual_sft_records != int(split_counts[split]):
+                    raise ValueError(
+                        f"Phase 3 {split} SFT file contains {actual_sft_records} records; "
+                        f"manifest declares {split_counts[split]}."
+                    )
             if key == "evidence_path":
                 seen_evidence_ids: set[str] = set()
                 with artifact_path.open("r", encoding="utf-8") as evidence_file:
