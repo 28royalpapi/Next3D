@@ -231,14 +231,16 @@
           "discipline": "electrical",
           "title": "Electrical and lighting plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T"
         },
         {
           "sheet": "M-101",
           "discipline": "hvac",
           "title": "HVAC plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "viewer_url": "https://www.innerscene.com/v/7j6CMT0kX18jTuVFxJWYcZ"
         }
       ],
       "missing_sheets": [
@@ -261,9 +263,9 @@
         "The electrical E-101 and HVAC M-101 pages identify the same house drafting set and the same 17 x 9 x 0 m extent."
       ],
       "missing_disciplines_or_gaps": [
-        "No plumbing sheet for this 17 x 9 m building has been identified.",
-        "Only one E-101 electrical and one M-101 HVAC sheet have been identified; matching floor-by-floor service drawings have not been confirmed.",
-        "Two of the 14 G-001 index sheets remain unidentified.",
+        "The source index declares 14 sheets, but only 12 individual sheet pages have been identified in this audit.",
+        "A ground-floor electrical/lighting sheet E-101 and an HVAC sheet M-101 are confirmed in the same named 17 x 9 m building set; the matching upper-floor electrical/HVAC sheets have not been confirmed.",
+        "No plumbing sheet for this exact building set has yet been individually located. The two missing index sheets may include plumbing, but that is not verified and must not be assumed.",
         "Original DXF/PDF/SVG bytes and the combined PDF have not been downloaded into the repository."
       ],
       "materialization_status": "NOT_MATERIALIZED_SOURCE_DOWNLOAD_ENDPOINT_NOT_ACCESSIBLE_IN_THIS_TOOL_SESSION",
