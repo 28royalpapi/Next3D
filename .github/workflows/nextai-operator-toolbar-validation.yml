@@ -17,6 +17,8 @@ on:
       - "tests/nextai/test_native_trace_recorder.py"
       - "tests/nextai/test_toolbar_action_training_standard.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
+      - "tests/nextai/test_toolbar_action_dataset.py"
+      - "training/nextai/operator_phase3/build_toolbar_action_dataset.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "packaging/windows/nextai-setup.iss"
@@ -60,6 +62,10 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
       - name: Run four-host real desktop create-edit-undo-save-reopen matrix tests
         run: python -m unittest discover -s tests/nextai -p 'test_native_desktop_operator_acceptance_matrix.py' -v
+      - name: Test strict Phase 3 trace-to-training data preparation
+        run: |
+          python -m py_compile training/nextai/operator_phase3/build_toolbar_action_dataset.py
+          python -m unittest discover -s tests/nextai -p 'test_toolbar_action_dataset.py' -v
       - name: Run the Windows installer opt-out contract
         run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
       - name: Validate the changed installer and inventory schemas
