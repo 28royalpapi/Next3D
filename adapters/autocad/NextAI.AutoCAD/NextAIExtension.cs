@@ -69,7 +69,7 @@ public sealed class NextAIExtension : IExtensionApplication
         _handoffTimer?.Dispose();
         _handoffTimer = null;
         try { HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
-            "autocad-managed-dotnet", "0.1.0", connected: false); } catch { }
+            "autocad-managed-dotnet", "0.1.0", connected: false, nativeUiCatalog: _nativeUiCatalog); } catch { }
     }
 
     private static void PollApprovedHandoff()
