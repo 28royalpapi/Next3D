@@ -208,7 +208,7 @@ public sealed class NextAIHostAcceptanceCommands
                     "DWG: " + dwgPath + "\nReceipt: " + receiptPath +
                     "\n\nThis test covers native 2D drawing and save/reopen. It does not validate the model's reasoning or create a 3D roof/elevation.");
             }
-            catch (Exception ex)
+            catch (System.Exception ex)
             {
                 var receipt = new Dictionary<string, object>
                 {
@@ -226,7 +226,7 @@ public sealed class NextAIHostAcceptanceCommands
                     "\nDiagnostic receipt: " + receiptPath);
             }
         }
-        catch (Exception ex)
+        catch (System.Exception ex)
         {
             AcApp.ShowAlertDialog("Could not run NextAI AutoCAD acceptance.\n" + ex.Message);
         }
