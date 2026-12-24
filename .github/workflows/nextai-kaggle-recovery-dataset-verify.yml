@@ -131,16 +131,18 @@ jobs:
           }
           downloaded = {}
           for archive_path in (root / "download").rglob("*.zip"):
+              safe_name = archive_path.parent.name
               try:
                   with zipfile.ZipFile(archive_path) as archive:
-                      for member in archive.namelist():
-                          if member.endswith("/"):
-                              continue
-                          basename = member.rsplit("/", 1)[-1]
-                          try:
-                              downloaded[basename] = archive.read(member)
-                          except Exception:
-                              pass
+                      file_members = [name for name in archive.namelist() if not name.endswith("/")]
+                      if len(file_members) == 1:
+                          downloaded[safe_name] = archive.read(file_members[0])
+                      elif file_members:
+                          # Some Kaggle CLI versions wrap one requested dataset file
+                          # under an extra directory; retain all entries by suffix.
+                          for member in file_members:
+                              basename = member.rsplit("/", 1)[-1]
+                              downloaded.setdefault(safe_name + "::" + basename, archive.read(member))
               except zipfile.BadZipFile:
                   continue
           report["downloaded_file_count"] = len(downloaded)
@@ -150,18 +152,26 @@ jobs:
               manifest = json.loads(manifest_bytes)
               expected = manifest.get("file_inventory", {})
               required = {
-                  "adapter_config.json", "adapter_model.safetensors", "optimizer.pt",
-                  "scheduler.pt", "rng_state.pth", "trainer_state.json",
-                  "scaler.pt", "tokenizer.json", "tokenizer_config.json",
+                  "checkpoint-5200/adapter_config.json",
+                  "checkpoint-5200/adapter_model.safetensors",
+                  "checkpoint-5200/optimizer.pt",
+                  "checkpoint-5200/scheduler.pt",
+                  "checkpoint-5200/rng_state.pth",
+                  "checkpoint-5200/trainer_state.json",
+                  "checkpoint-5200/scaler.pt",
+                  "checkpoint-5200/tokenizer.json",
+                  "checkpoint-5200/tokenizer_config.json",
               }
-              missing = sorted(name for name in required if name not in downloaded)
+              required_keys = {path.replace("/", "_") for path in required}
+              missing = sorted(path for path, key in zip(sorted(required), sorted(required_keys)) if key not in downloaded)
+              # Use direct, deterministic slash-to-underscore mapping for each dataset file path.
+              missing = sorted(path for path in required if path.replace("/", "_") not in downloaded)
               report["required_files_present"] = sorted(required - set(missing))
               report["required_files_missing"] = missing
-              report["checkpoint_archive_found"] = "adapter_model.safetensors" in downloaded
+              report["checkpoint_archive_found"] = "checkpoint-5200_adapter_model.safetensors" in downloaded
               hash_results = {}
               for path, entry in expected.items():
-                  basename = path.rsplit("/", 1)[-1]
-                  data = downloaded.get(basename)
+                  data = downloaded.get(path.replace("/", "_"))
                   hash_results[path] = bool(
                       data is not None and hashlib.sha256(data).hexdigest() == entry["sha256"]
                   )
@@ -170,7 +180,8 @@ jobs:
               report["manifest_checkpoint_hash_failures"] = [
                   path for path, ok in hash_results.items() if not ok
               ]
-              state = json.loads(downloaded["trainer_state.json"]) if "trainer_state.json" in downloaded else {}
+              state_bytes = downloaded.get("checkpoint-5200_trainer_state.json")
+              state = json.loads(state_bytes) if state_bytes else {}
               report["phase2_global_step"] = int(state.get("global_step", 0))
               report["phase2_remaining_steps"] = max(0, 10000 - report["phase2_global_step"])
               report["exact_resume_files_present"] = (
