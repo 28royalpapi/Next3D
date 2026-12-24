@@ -140,8 +140,11 @@ def validate_four_host_reference_groups(
                 for item in drawing_visuals
                 if item.get("kind") == "architectural_floor_plan"
             }
-            _require(kinds["architectural_floor_plan"] >= 2 and len(architectural_levels) >= 2,
-                     f"{record_id}: paired building task must include at least two distinct architectural floor levels.")
+            if family in {"architectural_building", "coordinated_mep_building"}:
+                _require(
+                    kinds["architectural_floor_plan"] >= 2 and len(architectural_levels) >= 2,
+                    f"{record_id}: paired building task must include at least two distinct architectural floor levels.",
+                )
             if family == "coordinated_mep_building":
                 for required_kind in ("electrical_plan", "mechanical_plan", "plumbing_plan"):
                     for level_id in architectural_levels:
