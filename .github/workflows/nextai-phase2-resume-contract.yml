@@ -7,6 +7,7 @@ on:
     paths:
       - "training/nextai/train_nextai.py"
       - "tests/nextai/test_operator_training_contract.py"
+      - "tests/nextai/test_operator_phase2_resume_notebook.py"
       - ".github/workflows/nextai-phase2-resume-contract.yml"
   workflow_dispatch:
 
@@ -28,3 +29,5 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_operator_training_contract.py' -v
       - name: Validate the original 10,000-step notebook remains syntactically sound
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
+      - name: Validate the explicit step-5200 continuation notebook
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_resume_notebook.py' -v
