@@ -179,6 +179,7 @@ def build_native_ui_action_surface_catalogue(
     raw_capture: Mapping[str, Any],
     available_tools: Sequence[Mapping[str, Any]],
     explicit_bindings: Sequence[Mapping[str, Any]],
+    live_runtime_verified: bool = False,
 ) -> dict[str, Any]:
     """Bind captured UI controls to live tool schemas using exact explicit selectors.
 
@@ -196,6 +197,8 @@ def build_native_ui_action_surface_catalogue(
     _require(_text(application_version), "The active application version is required.")
     _require(raw_capture.get("application_version") == application_version,
              "The raw UI catalogue version does not match the active host version.")
+    _require(live_runtime_verified is True,
+             "Toolbar training requires explicit confirmation that the capture came from the active native application process.")
     captured_at = _text(raw_capture.get("captured_at_utc"))
     _require(captured_at, "The live UI capture timestamp is required.")
     available = _text(raw_capture.get("capture_status"))
