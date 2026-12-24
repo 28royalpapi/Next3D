@@ -147,7 +147,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             "multiStoreyFloorPlanSchema",
             "ValidateBuildingSpec(buildingSpec)",
             "SummariseBuildingSpec(buildingSpec)",
-            "current Autodesk native plan-detail path",
+            "AutoCAD 2D plan symbols, FreeCAD Arch hosted objects and Revit hosted family instances",
             'type = new { @enum = new[] { "straight", "dog_leg", "half_turn" } }',
             "level.GetProperty(\"floor_plate\")",
         ):
