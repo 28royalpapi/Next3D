@@ -42,6 +42,7 @@ def _canonical_digest(value: object) -> str:
 def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[dict]:
     records = []
     formats = {"autocad": "DWG", "revit": "RVT", "freecad": "FCStd", "bimcraft": "BIMCraft-native"}
+    versions = {"autocad": "AutoCAD 2026", "revit": "Revit 2026", "freecad": "FreeCAD 1.1", "bimcraft": "BIMCraft 2026"}
     for family, group_count in family_counts.items():
         for group_index in range(group_count):
             group_id = f"{split}-{family}-{group_index:04d}"
@@ -51,12 +52,17 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
             ]
             if family == "coordinated_mep_building":
                 sheet_kinds.extend([
-                    ("electrical_plan", "electrical", None),
-                    ("mechanical_plan", "mechanical", None),
-                    ("plumbing_plan", "plumbing", None),
+                    ("electrical_plan", "electrical", "ground"),
+                    ("electrical_plan", "electrical", "upper"),
+                    ("mechanical_plan", "mechanical", "ground"),
+                    ("mechanical_plan", "mechanical", "upper"),
+                    ("plumbing_plan", "plumbing", "ground"),
+                    ("plumbing_plan", "plumbing", "upper"),
                 ])
+            elif family == "mechanical_component_assembly":
+                sheet_kinds = [("detail", "mechanical", None)]
             source_hashes = [
-                _digest(f"source:{group_id}:{kind}:{level or 'service'}")
+                _digest(f"source:{group_id}:{kind}:{level or 'detail'}")
                 for kind, _discipline, level in sheet_kinds
             ]
             visual_inputs = []
@@ -79,16 +85,21 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                 for item in visual_inputs
             ], key=lambda item: item["sheet_id"])
             bundle_hash = _canonical_digest({"sheets": bundle_sheets})
+            confirmed_specification = {"reference_group": group_id}
+            if family == "coordinated_mep_building":
+                confirmed_specification["building_id"] = group_id
+            elif family == "mechanical_component_assembly":
+                confirmed_specification["mechanical_part_or_assembly_id"] = group_id
             task = {
-                "confirmed_specification": {"building_reference": group_id, "building_id": group_id},
+                "confirmed_specification": confirmed_specification,
                 "acceptance_requirements": ["preserve source dimensions", "preserve host-native model semantics"],
             }
             requirements_hash = _canonical_digest({
                 "confirmed_specification": task["confirmed_specification"],
                 "acceptance_requirements": task["acceptance_requirements"],
             })
-            versions = {"autocad": "AutoCAD 2026", "revit": "Revit 2026", "freecad": "FreeCAD 1.1", "bimcraft": "BIMCraft 2026"}
-            for host_index, host in enumerate(HOSTS):
+            group_hosts = ("autocad", "freecad") if family == "mechanical_component_assembly" else HOSTS
+            for host_index, host in enumerate(group_hosts):
                 output_hash = _digest(f"native-output:{group_id}:{host}")
                 app_version = versions[host]
                 pairing = {
@@ -100,12 +111,22 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     "host_application_version": app_version,
                     "same_building_id": group_id if family == "coordinated_mep_building" else "",
                     "host_id": host,
-                    "required_hosts": list(HOSTS),
+                    "required_hosts": list(group_hosts),
                     "host_native_output_sha256": output_hash,
                     "native_project_format": formats[host],
                     "created_with_host_native_tools": True,
                     "imported_from_other_host_output": False,
                 }
+                if family == "coordinated_mep_building":
+                    validation_checks = MEP_CHECKS
+                elif family == "mechanical_component_assembly":
+                    validation_checks = (
+                        "dimensioned_geometry_matches_reference",
+                        "orthographic_views_and_datums_are_consistent",
+                        "native_solid_or_parametric_feature_structure_is_valid",
+                    )
+                else:
+                    validation_checks = ()
                 records.append({
                     "record_id": f"{group_id}-{host}",
                     "split": split,
@@ -115,17 +136,19 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     "reference_pairing": pairing,
                     "visual_inputs": visual_inputs,
                     "task": task,
-                    "native_ui_catalogue": {"application_version": app_version, "ui_capture": {"process_id": host_index + 1}},
+                    "native_ui_catalogue": {
+                        "application_version": app_version,
+                        "ui_capture": {"process_id": f"{group_id}:{host}"},
+                    },
                     "round_trip": {"saved_file": {"sha256": output_hash}},
                     "validation": {
                         "checks": [
                             {"check_id": check_id, "status": "PASS"}
-                            for check_id in (MEP_CHECKS if family == "coordinated_mep_building" else ())
+                            for check_id in validation_checks
                         ]
                     },
                 })
     return records
-
 
 def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
     minimums = {"train": train_per_host, "validation": 75, "test": 75}
@@ -134,18 +157,37 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
     artifacts = {}
     evidence_records = {}
     for split, per_host in minimums.items():
-        host_counts[split] = {host: per_host for host in HOSTS}
-        count = per_host * len(HOSTS)
-        split_counts[split] = count
-        arch_groups = (per_host * 5 + 3) // 8
-        mep_groups = per_host - arch_groups
-        evidence_records[split] = _paired_evidence_records(
-            split,
-            {
-                "architectural_building": arch_groups,
-                "coordinated_mep_building": mep_groups,
-            },
+        if split == "train" and per_host >= 750:
+            family_counts = {
+                "architectural_building": 469,
+                "coordinated_mep_building": 281,
+                "mechanical_component_assembly": 250,
+            }
+        elif split == "train":
+            family_counts = {
+                "architectural_building": (per_host * 5 + 3) // 8,
+                "coordinated_mep_building": per_host - ((per_host * 5 + 3) // 8),
+            }
+        else:
+            family_counts = {
+                "architectural_building": 47,
+                "coordinated_mep_building": 28,
+                "mechanical_component_assembly": 25,
+            }
+        evidence_records[split] = _paired_evidence_records(split, family_counts)
+        base_host_count = sum(
+            count for family, count in family_counts.items()
+            if family != "mechanical_component_assembly"
         )
+        mechanical_groups = family_counts.get("mechanical_component_assembly", 0)
+        host_counts[split] = {
+            "autocad": base_host_count + mechanical_groups,
+            "revit": base_host_count,
+            "freecad": base_host_count + mechanical_groups,
+            "bimcraft": base_host_count,
+        }
+        count = sum(host_counts[split].values())
+        split_counts[split] = count
         sft_name = f"{split}.jsonl"
         evidence_name = f"{split}.native-evidence.jsonl"
         with (root / sft_name).open("w", encoding="utf-8", newline="\n") as handle:
@@ -163,6 +205,12 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
         }
 
     pairing_report = validate_four_host_reference_groups(evidence_records)
+    visual_hashes = {
+        item["artifact"]["sha256"]
+        for split_records in evidence_records.values()
+        for record in split_records
+        for item in record.get("visual_inputs", [])
+    }
     fingerprint = hashlib.sha256(
         "".join(artifacts[split]["sft_sha256"] for split in ("train", "validation", "test")).encode("ascii")
     ).hexdigest()
@@ -175,18 +223,17 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
         "artifacts": artifacts,
         "data_fingerprint": fingerprint,
         "native_action_count": 15000,
-        "distinct_visual_hash_count": 500,
+        "distinct_visual_hash_count": len(visual_hashes),
         "toolbar_action_training_ready_records": sum(split_counts.values()),
         "all_actions_have_exact_ui_surface_refs": True,
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
         "four_host_reference_pairing_status": pairing_report["status"],
         "four_host_reference_pairing": pairing_report,
-        "all_architecture_and_mep_groups_have_four_native_outputs": True,
+        "all_paired_reference_groups_have_independent_native_outputs": True,
         "phase2_dataset_modified": False,
         "phase2_source_fingerprint": "unchanged-and-not-imported",
     }
-
 
 class Phase3TrainingBudgetTests(unittest.TestCase):
     def test_budget_is_exactly_six_thousand_steps_and_stage_windows_are_contiguous(self):
@@ -222,9 +269,9 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             manifest = make_manifest(root)
             report = validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
             self.assertEqual(report["status"], "PASS")
-            self.assertEqual(report["split_counts"]["train"], 3000)
+            self.assertEqual(report["split_counts"]["train"], 3500)
             self.assertEqual(report["native_action_count"], 15000)
-            self.assertEqual(report["four_host_reference_pairing"]["splits"]["train"]["paired_reference_group_count"], 750)
+            self.assertEqual(report["four_host_reference_pairing"]["splits"]["train"]["paired_reference_group_count"], 1000)
 
     def test_rejects_missing_four_host_reference_pairing_report(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -247,8 +294,8 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = make_manifest(root)
-            manifest["four_host_reference_pairing"]["splits"]["test"]["paired_reference_group_count"] = 74
-            with self.assertRaisesRegex(ValueError, "at least 75 complete four-host reference groups"):
+            manifest["four_host_reference_pairing"]["splits"]["test"]["paired_reference_group_count"] = 99
+            with self.assertRaisesRegex(ValueError, "at least 100 complete paired reference groups"):
                 validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
     def test_rejects_a_smaller_training_corpus_even_when_it_meets_the_builder_floor(self):
