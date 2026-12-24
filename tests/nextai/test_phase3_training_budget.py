@@ -54,6 +54,29 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
         "all_actions_have_exact_ui_surface_refs": True,
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
+        "four_host_reference_pairing_status": "PASS",
+        "four_host_reference_pairing": {
+            "status": "PASS",
+            "required_hosts": list(host_names),
+            "splits": {
+                "train": {
+                    "paired_reference_group_count": 750,
+                    "paired_record_count": 3000,
+                    "groups_by_family": {"architectural_building": 469, "coordinated_mep_building": 281},
+                },
+                "validation": {
+                    "paired_reference_group_count": 75,
+                    "paired_record_count": 300,
+                    "groups_by_family": {"architectural_building": 47, "coordinated_mep_building": 28},
+                },
+                "test": {
+                    "paired_reference_group_count": 75,
+                    "paired_record_count": 300,
+                    "groups_by_family": {"architectural_building": 47, "coordinated_mep_building": 28},
+                },
+            },
+        },
+        "all_architecture_and_mep_groups_have_four_native_outputs": True,
         "phase2_dataset_modified": False,
         "phase2_source_fingerprint": "unchanged-and-not-imported",
     }
@@ -94,6 +117,31 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(report["split_counts"]["train"], 3000)
             self.assertEqual(report["native_action_count"], 15000)
+
+    def test_rejects_missing_four_host_reference_pairing_report(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = make_manifest(root)
+            manifest.pop("four_host_reference_pairing")
+            manifest.pop("four_host_reference_pairing_status")
+            with self.assertRaisesRegex(ValueError, "missing a passing same-reference four-host"):
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
+
+    def test_rejects_underfilled_same_building_mep_pair_quota(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = make_manifest(root)
+            manifest["four_host_reference_pairing"]["splits"]["train"]["groups_by_family"]["coordinated_mep_building"] = 280
+            with self.assertRaisesRegex(ValueError, "architecture and same-building MEP paired-group quotas"):
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
+
+    def test_rejects_pair_count_below_full_run_gate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = make_manifest(root)
+            manifest["four_host_reference_pairing"]["splits"]["test"]["paired_reference_group_count"] = 74
+            with self.assertRaisesRegex(ValueError, "at least 75 complete four-host reference groups"):
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
     def test_rejects_a_smaller_training_corpus_even_when_it_meets_the_builder_floor(self):
         with tempfile.TemporaryDirectory() as temp:
