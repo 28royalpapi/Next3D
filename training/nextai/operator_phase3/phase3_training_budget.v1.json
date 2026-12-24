@@ -204,13 +204,36 @@
       "validation": 75,
       "test": 75
     },
-    "reference_group_definition": "One source reference bundle and one confirmed requirements hash, independently reconstructed with successful native traces and a separate native project in each of AutoCAD, Revit, FreeCAD and BIMCraft.",
+    "reference_group_definition": "One exact source drawing bundle and confirmed requirements hash, independently reconstructed with a successful native execution trace and distinct saved native project in each of AutoCAD, Revit, FreeCAD and BIMCraft.",
     "reference_group_records_per_group": 4,
     "reference_pairing_is_in_addition_to_host_trace_and_round_trip_requirements": true,
     "edit_undo_records_do_not_require_an_engineering_reference_drawing": true,
     "no_cross_host_export_or_conversion_can_satisfy_a_pair": true,
     "same_reference_group_split_isolation_required": true,
-    "note": "The 750/75/75 host-record requirement now also requires 750/75/75 complete four-host paired reference groups per split. Each group contains four separate host sessions. The paired reference family must include architectural building and the coordinated same-building MEP packet; additional mechanical-component sessions target AutoCAD/FreeCAD."
+    "note": "The 750/75/75 host-record requirement now also requires 750/75/75 complete four-host paired reference groups per split. Each group contains four separate host sessions. The paired reference family must include architectural building and the coordinated same-building MEP packet; additional mechanical-component sessions target AutoCAD/FreeCAD.",
+    "minimum_four_host_reference_groups_by_family_per_split": {
+      "train": {
+        "architectural_building": 469,
+        "coordinated_mep_building": 281
+      },
+      "validation": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28
+      },
+      "test": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28
+      }
+    },
+    "minimum_four_host_reference_groups_are_additional_to_unpaired_action_traces": true,
+    "mechanical_reference_reconstruction_hosts": [
+      "autocad",
+      "freecad"
+    ],
+    "mechanical_reference_image_records_are_not_four_host_building_groups": true,
+    "state_operation_records_need_no_engineering_reference_image": true,
+    "same_reference_group_must_remain_in_one_split": true,
+    "paired_reference_gate_is_enforced_by_phase3_builder_and_trainer": true
   },
   "verification": {
     "evaluate_every_optimizer_steps": 500,
