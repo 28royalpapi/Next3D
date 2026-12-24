@@ -139,8 +139,9 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("Arch.makeWindowPreset(", source)
         self.assertIn("native_opening.Hosts = [host]", source)
         self.assertIn('native_opening.IfcType = "Door" if opening["kind"] == "door" else "Window"', source)
-        self.assertIn("native_opening.Shape", source)
-        self.assertIn("native_opening.Shape.isValid()", source)
+        self.assertIn('shape = getattr(native_opening, "Shape", None)', source)
+        self.assertIn("shape.isValid()", source)
+        self.assertIn("shape.Volume <= 0", source)
 
     def test_bimcraft_rejects_openings_before_any_mcp_dry_run(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
