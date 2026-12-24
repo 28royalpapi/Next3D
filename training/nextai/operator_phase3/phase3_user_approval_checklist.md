@@ -27,7 +27,7 @@ For every architecture, MEP and mechanical reconstruction training group, includ
 - Model action plan, actual successful native action receipts, before/after state, independent verification and native output.
 - Native save, close, reopen and post-reopen verification evidence.
 
-The active-application screenshot is not a substitute for the engineering reference drawing. The drawing image is not a substitute for the live application screenshot. Both are required for reconstruction traces.
+The active-application screenshot is not a substitute for the engineering reference drawing. The drawing image is not a substitute for the live application screenshot. Both are required for reconstruction traces.\n\n**Additional hard gate:** the engineering reference must be an authentic, complete, source-licensed drawing. The first assistant-authored Phase 3 mansion/MEP drawings were rejected after visual inspection and removed from the active reference folder. A later local schematic experiment was not approved either. Neither may be used as positive training data. See `reference_drawing_quality_gate.md`.
 
 For edit/undo/recovery/persistence-only records, no artificial engineering drawing image is required. Capture the active host UI and native before/edit/undo/restored/save/close/reopen states instead.
 
@@ -83,7 +83,7 @@ The builder's 50/10/10 admission floor is not permission to launch the full 6,00
 - `phase3_training_budget.v1.json`: 6,000-step allocation, model/data gates and lineage.
 - `two_blind_reconstruction_challenges.v1.json`: two held-out user-visible acceptance challenges.
 - `build_toolbar_action_dataset.py`: rejects traces without live app screenshot, process/version match, screenshot hash, screen rectangles, exact tool/schema mapping and successful actions.
-- `phase3_user_approval_checklist.md`: this inspection document.
+- `reference_source_registry.v1.json`: real CC0 drawing-source candidates, exact source pages and download endpoints, known missing sheets, and Autodesk rights status.\n- `reference_drawing_quality_gate.md`: mandatory door/window/room/stair/full-sheet visual acceptance gate.\n- `reference_images/README.md`: current reference image directory status (no approved images admitted).\n- `phase3_user_approval_checklist.md`: this inspection document.
 - Phase 3 Kaggle notebook: prepared for later use, but must not be submitted until Phase 2 reaches its verified final 10,000-step receipt and all data gates pass.
 
 ## 7. Honest status at review time
@@ -92,7 +92,7 @@ The builder's 50/10/10 admission floor is not permission to launch the full 6,00
 
 **Not proven merely by these specifications:** that the repository already contains enough usable/licensed drawing images; that the 3,500/350/350 trace corpus exists; that every toolbar icon/control has been captured for every supported version; that the assistant-to-action-plan broker is fully wired; that all four desktop applications pass real operator acceptance; or that Phase 3 training has run.
 
-Before approval, inspect the actual source-image inventory and sample records. Missing images or native execution traces must remain visible blockers, not be replaced with descriptions, documentation-derived command procedures, mock actions or fabricated receipts.
+**Current image-package status:** there are no approved engineering reference images in the active Phase 3 directory. The assistant-generated sheets have been removed. CC0 Innerscene sources have been identified, but a matching ground-floor sheet is still unresolved for the four-bedroom duplex set; the two-storey electrical candidate is a different source group and cannot be represented as coordinated MEP for that duplex. Autodesk Snowdon Towers is a strong same-project multi-discipline reference candidate, but reuse/training rights for exported images remain unconfirmed.\n\nBefore approval, inspect the actual source-image inventory and sample records. Missing images or native execution traces must remain visible blockers, not be replaced with descriptions, documentation-derived command procedures, mock actions, assistant-generated schematic plans or fabricated receipts.
 
 ## 8. User approval decision
 
