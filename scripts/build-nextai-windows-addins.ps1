@@ -27,12 +27,12 @@ $script:built = 0
 
 function Resolve-AutodeskInstallDirectory([string]$hostName, [string]$year) {
     $overrides = if ($hostName -eq "AutoCAD") { $AutoCADInstallOverrides } else { $RevitInstallOverrides }
-    $matches = @($overrides | Where-Object { $_ -match ('^' + [regex]::Escape($year) + '\\|') })
-    if ($matches.Count -gt 1) {
+    $overrideMatches = @($overrides | Where-Object { $_ -match ('^' + [regex]::Escape($year) + '\|') })
+    if ($overrideMatches.Count -gt 1) {
         throw "Multiple $hostName $year install-directory overrides were supplied."
     }
-    if ($matches.Count -eq 1) {
-        $path = $matches[0].Substring($matches[0].IndexOf('|') + 1)
+    if ($overrideMatches.Count -eq 1) {
+        $path = $overrideMatches[0].Substring($overrideMatches[0].IndexOf('|') + 1)
         if (-not (Test-Path $path)) {
             throw "The detected $hostName $year install directory no longer exists: $path"
         }
