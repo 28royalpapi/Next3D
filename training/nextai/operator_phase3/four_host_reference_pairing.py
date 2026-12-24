@@ -87,6 +87,27 @@ def validate_four_host_reference_groups(
                     _require(kinds[required_kind] >= 1, f"{record_id}: same-building MEP bundle is missing {required_kind}.")
                 _require(str(pairing.get("same_building_id") or "").strip(),
                          f"{record_id}: coordinated MEP pairing is missing same_building_id.")
+                validation = record.get("validation") or {}
+                checks = {
+                    str(item.get("check_id") or ""): str(item.get("status") or "")
+                    for item in validation.get("checks") or []
+                    if isinstance(item, Mapping)
+                }
+                required_checks = {
+                    "electrical_plan_is_separate_and_matches_same_building_levels",
+                    "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+                    "plumbing_plan_is_separate_and_matches_same_building_levels",
+                    "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+                    "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+                    "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+                    "mep_risers_connect_the_correct_levels",
+                    "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
+                }
+                missing_checks = sorted(required_checks - set(checks))
+                failed_checks = sorted(key for key in required_checks if checks.get(key) != "PASS")
+                _require(not missing_checks and not failed_checks,
+                         f"{record_id}: coordinated MEP task lacks passing same-building/native-system checks; "
+                         f"missing={missing_checks}, not_passed={failed_checks}.")
 
             host = str(record.get("allocation_bucket") or "")
             _require(host in HOSTS, f"{record_id}: unsupported host in four-host reference group.")
