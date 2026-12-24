@@ -1,0 +1,159 @@
+{
+  "schema_version": "nextai.phase3.reference-source-registry.v1",
+  "audit_date": "2026-12-24",
+  "status": "REAL_WORLD_SOURCES_IDENTIFIED_NOT_MATERIALIZED_OR_USER_APPROVED",
+  "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
+  "source_handling": {
+    "preferred_assets": [
+      "original DXF/DWG/RVT/IFC or source model",
+      "original full-page PDF/SVG",
+      "full-sheet raster exported from the original source without redrawing or cropping"
+    ],
+    "required_metadata": [
+      "source page URL",
+      "direct download URL where publicly available",
+      "source project/building group identity",
+      "sheet number/title",
+      "licence/permission evidence",
+      "original file SHA-256",
+      "rendered image SHA-256",
+      "units and scale",
+      "source geometry/model reference"
+    ],
+    "image_rendering": "Render the original source sheet at full extent and retain dimensions, door/window marks, room labels, wall hatches, dimensions, grid, stair and sheet notes. Never redraw it into a different schematic.",
+    "cross_host_replay": "Use the exact same image bytes and requirements for every required host replay. Each host must create its own native result from scratch.",
+    "license_rule": "CC0/public-domain assets may be used when the source page explicitly states the dedication. Autodesk sample models are not training assets until applicable reuse/training rights are verified.",
+    "no_substitution": "A ground-floor sheet from one building and an upper-floor or MEP sheet from a different building must never be combined and labelled as one coordinated project."
+  },
+  "candidates": [
+    {
+      "id": "innerscene-4br-duplex-12x13m",
+      "source": "Innerscene original model",
+      "licence": "CC0-1.0 public domain per source pages",
+      "source_group_description": "One generic two-storey four-bedroom duplex, main block 12 x 13 m, with guest bedroom en-suite downstairs and master plus two en-suite bedrooms upstairs.",
+      "sheets": [
+        {
+          "sheet": "A-02",
+          "discipline": "architecture",
+          "title": "First floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/4-bedroom-duplex-house-first-floor-plan-92d6f74b",
+          "download_url": "https://www.innerscene.com/api/library/4-bedroom-duplex-house-first-floor-plan-92d6f74b/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-03",
+          "discipline": "architecture",
+          "title": "Roof plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/4-bedroom-duplex-house-roof-plan-16f2909c",
+          "download_url": "https://www.innerscene.com/api/library/4-bedroom-duplex-house-roof-plan-16f2909c/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-04",
+          "discipline": "architecture",
+          "title": "Front and side elevations",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/4-bedroom-duplex-house-front-and-side-elevations-da18d9f4",
+          "download_url": "https://www.innerscene.com/api/library/4-bedroom-duplex-house-front-and-side-elevations-da18d9f4/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-05",
+          "discipline": "architecture",
+          "title": "Section A-A through stair",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/4-bedroom-duplex-house-section-a-a-705d889e",
+          "download_url": "https://www.innerscene.com/api/library/4-bedroom-duplex-house-section-a-a-705d889e/download",
+          "status": "FOUND"
+        }
+      ],
+      "missing_required_sheet": "A-01 ground-floor plan source URL not yet confirmed in this audit.",
+      "suitability": "Good real-world duplex reference family with doors, windows, room schedules, levels, roof, stair and section evidence. Do not use as a complete same-building training bundle until A-01 ground-floor sheet is located and linked to these exact sheets.",
+      "training_status": "HOLD_INCOMPLETE_SHEET_SET"
+    },
+    {
+      "id": "innerscene-4br-house-20x35m-10sheet-set",
+      "source": "Innerscene original model",
+      "licence": "CC0-1.0 public domain per source pages",
+      "source_group_description": "One generic four-bedroom two-storey house with attached double garage and swimming pool on a 20 x 35 m plot; 10-sheet set with geometry shared by its related models.",
+      "sheets": [
+        {
+          "sheet": "A-01",
+          "discipline": "structure",
+          "title": "Foundation plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/foundation-plan-a-01-1e9ba10e",
+          "download_url": "https://www.innerscene.com/api/library/foundation-plan-a-01-1e9ba10e/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-03",
+          "discipline": "architecture",
+          "title": "First floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/first-floor-plan-a-03-00727e85",
+          "download_url": "https://www.innerscene.com/api/library/first-floor-plan-a-03-00727e85/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-07",
+          "discipline": "architecture",
+          "title": "Section A-A through stair and pool",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/section-a-a-through-stair-and-pool-a-07-a52549be",
+          "download_url": "https://www.innerscene.com/api/library/section-a-a-through-stair-and-pool-a-07-a52549be/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-08",
+          "discipline": "architecture",
+          "title": "Section B-B through front rooms and garage",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/section-b-b-through-front-rooms-and-garage-a-08-ec3046b6",
+          "download_url": "https://www.innerscene.com/api/library/section-b-b-through-front-rooms-and-garage-a-08-ec3046b6/download",
+          "status": "FOUND"
+        }
+      ],
+      "missing_required_sheet": "A-02 ground-floor architectural plan not yet confirmed. Do not substitute the unrelated small studio drawing that also uses the title A-02.",
+      "suitability": "Large, multi-sheet architecture reference family. Use only after the exact A-02 ground floor sheet and matching project identity are verified.",
+      "training_status": "HOLD_INCOMPLETE_SHEET_SET"
+    },
+    {
+      "id": "innerscene-3bhk-gplus1-ground-floor",
+      "source": "Innerscene original model",
+      "licence": "CC0-1.0 public domain per source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/3bhk-house-ground-floor-plan-60-x-120-ft-north-facing-plot-1f1c239f",
+      "download_url": "https://www.innerscene.com/api/library/3bhk-house-ground-floor-plan-60-x-120-ft-north-facing-plot-1f1c239f/download",
+      "format": "DXF, PDF and SVG",
+      "description": "Ground-floor plan for a G+1 house with dimensioned room layout, 9-inch walls, doors and swing arcs, windows, furniture, grid axes, north arrow and room schedule.",
+      "missing": "Matching first-floor sheet for this exact source model was not located in this audit.",
+      "training_status": "SINGLE_FLOOR_REFERENCE_CANDIDATE_ONLY"
+    },
+    {
+      "id": "innerscene-two-storey-house-power-plans-8x12m",
+      "source": "Innerscene original model",
+      "licence": "CC0-1.0 public domain per source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+      "download_url": "https://www.innerscene.com/api/library/two-storey-house-power-plans-per-floor-1-100-4f01c56a/download",
+      "format": "DXF, PDF and SVG",
+      "description": "One A3 sheet with ground- and first-floor power plans for an 8 x 12 m house, including sockets, kitchen/appliance circuits, cooker outlet, panel under stair and numbered circuits.",
+      "limitation": "Electrical reference only. It is not proven to be coordinated with any of the separately catalogued 4-bedroom duplex plans. Do not join them into one building package.",
+      "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE"
+    },
+    {
+      "id": "autodesk-snowdon-towers-multidiscipline-revit-sample",
+      "source": "Autodesk official Revit sample project",
+      "licence": "Autodesk sample-content terms; training and redistribution permission not confirmed",
+      "source_page_url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm",
+      "description": "Official coordinated Revit sample models across architecture, electrical, facades, HVAC, plumbing, site and structural. The companion project guide states that the linked models share a coordinate system.",
+      "use": "High-value native desktop validation and candidate same-building image-source project. Exporting views to images for Phase 3 training is blocked until applicable permission is confirmed.",
+      "training_status": "REFERENCE_AND_DESKTOP_FIXTURE_CANDIDATE_RIGHTS_REVIEW_REQUIRED"
+    }
+  ],
+  "bimcraft_and_revit_notes": {
+    "shared_visual_workflow": "BIMCraft presents a Revit-style ribbon workflow and supports overlapping architectural and MEP work. The same approved reference images should be replayed in both applications.",
+    "native_identity_rule": "BIMCraft and Revit are separate hosts. Their visually similar controls do not make tool IDs, schemas, object models or execution receipts interchangeable.",
+    "door_window_requirements": "Use wall-hosted door/window operations with actual openings, correct offsets, swing/facing and room relationships. BIMCraft documents point-on-wall or wall-plus-offset placement; Revit documents hosted door/window families and wall cuts. Capture the live installed tool IDs and exact schemas for each host version."
+  },
+  "immediate_next_actions": [
+    "Locate and verify the missing ground-floor sheet for one of the two-storey CC0 duplex groups.",
+    "Materialize the original DXF/PDF/SVG files, confirm source group identity and compute SHA-256 for every original file.",
+    "Render each original full sheet without redrawing/cropping; inspect at full size and approve the images before native replay.",
+    "Find a complete same-building architecture plus per-floor electrical, HVAC and plumbing reference pack. Do not mix generic standalone MEP sheets into a duplex drawing set.",
+    "Run the same approved image bundle independently in AutoCAD, Revit, FreeCAD and BIMCraft; retain native output and execution receipts for each."
+  ]
+}
