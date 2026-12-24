@@ -91,6 +91,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly string _hostId;
     private readonly string _hostVersion;
     private readonly Func<string>? _projectContext;
+    private readonly Func<string, string>? _questionContext;
     private readonly List<(string Role, string Content)> _history = new();
     private readonly Dictionary<string, JsonElement> _brief = new(StringComparer.Ordinal);
     private readonly TextBox _transcript;
@@ -109,11 +110,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
 
-    public NextAIDesignerControl(string hostId, string hostVersion, Func<string>? projectContext = null)
+    public NextAIDesignerControl(
+        string hostId,
+        string hostVersion,
+        Func<string>? projectContext = null,
+        Func<string, string>? questionContext = null)
     {
         _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
         _hostVersion = hostVersion ?? "unknown";
         _projectContext = projectContext;
+        _questionContext = questionContext;
 
         var root = new Grid
         {
@@ -762,11 +768,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private async Task<AgentTurn> AskLocalModelAsync(string question)
     {
-        string context = _projectContext?.Invoke() ?? "No active-document summary is available.";
+        string context = _questionContext?.Invoke(question)
+            ?? _projectContext?.Invoke()
+            ?? "No active-document summary is available.";
+        object projectContext = context;
+        try
+        {
+            using JsonDocument projectDocument = JsonDocument.Parse(context);
+            projectContext = projectDocument.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            // Backward-compatible callers may still supply ordinary project-summary text.
+        }
         Dictionary<string, JsonElement> explicitDimensions = CaptureKnownDimensions(question);
         var userMessage = JsonSerializer.Serialize(new
         {
-            host_context = new { host_id = _hostId, application_version = _hostVersion, project = context },
+            host_context = new { host_id = _hostId, application_version = _hostVersion, project = projectContext },
             confirmed_brief = _brief.ToDictionary(item => item.Key, item => item.Value),
             drawing_sheets = _attachedDrawingPaths.Select((path, index) => new
             {
@@ -787,6 +805,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
             HostOperationProfile(_hostId);
+        activeSystemPrompt += Environment.NewLine + Environment.NewLine +
+            "LIVE NATIVE UI INVENTORY CONTRACT: Inspect host_context.project.native_ui_catalog when it is present. " +
+            "This catalogue comes from the actually running application and its installed version. For AutoCAD/Revit, " +
+            "use the observed Ribbon tab, panel, button text, command parameters and tooltips; for FreeCAD, use the " +
+            "observed workbench toolbars, QAction labels, registered command IDs and shortcuts; for BIMCraft, use the " +
+            "live MCP tool input schemas and native command catalogue. Use these observations to ground the choice and " +
+            "sequence of native drawing/model operations and to explain which application tools correspond to the work. " +
+            "A UI item is observation only, not an executable permission. Never invent a command or click a button merely " +
+            "because it appears in the catalogue. Perform writes only through the active host's typed native adapter, " +
+            "with its exact argument contract, user approval, native verification and a truthful execution receipt. " +
+            "If the relevant UI/control is not present in the captured host version or the adapter has no matching native " +
+            "operation, say so and ask for the missing capability rather than silently substituting another application.";
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
