@@ -38,6 +38,8 @@ PHASE3_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_trai
 PHASE3_TRAINING_PROFILE = json.loads(PHASE3_PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE3_OPERATOR_STEPS = int(PHASE3_TRAINING_PROFILE["optimizer_steps"]["planned_additional_steps"])
 PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_for_full_6000_step_run"]
+PHASE3_MINIMUM_PAIRED_GROUPS = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_four_host_reference_groups_per_split"]
+PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_four_host_reference_groups_by_family_per_split"]
 
 
 def phase2_resume_provenance(
@@ -288,6 +290,40 @@ def validate_operator_phase3_manifest(
                 f"found {actual}."
             )
 
+    pairing_report = manifest.get("four_host_reference_pairing")
+    if manifest.get("four_host_reference_pairing_status") != "PASS" or not isinstance(pairing_report, dict):
+        raise ValueError(
+            "Phase 3 manifest is missing a passing same-reference four-host reconstruction report."
+        )
+    if pairing_report.get("status") != "PASS" or set(pairing_report.get("required_hosts") or []) != expected_hosts:
+        raise ValueError("Phase 3 four-host reference pairing report does not cover all four native hosts.")
+    pairing_splits = pairing_report.get("splits") or {}
+    for split in ("train", "validation", "test"):
+        report = pairing_splits.get(split) or {}
+        group_count = int(report.get("paired_reference_group_count", 0))
+        required_group_count = int(PHASE3_MINIMUM_PAIRED_GROUPS[split])
+        if group_count < required_group_count:
+            raise ValueError(
+                f"Phase 3 {split} needs at least {required_group_count} complete four-host reference groups; "
+                f"found {group_count}."
+            )
+        family_counts = report.get("groups_by_family") or {}
+        family_minimums = PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY[split]
+        deficient_families = {
+            family: {"required": int(required), "actual": int(family_counts.get(family, 0))}
+            for family, required in family_minimums.items()
+            if int(family_counts.get(family, 0)) < int(required)
+        }
+        if deficient_families:
+            raise ValueError(
+                f"Phase 3 {split} does not meet the architecture and same-building MEP paired-group quotas: "
+                + json.dumps(deficient_families, sort_keys=True)
+            )
+        if sum(int(value) for value in family_counts.values()) != group_count:
+            raise ValueError(
+                f"Phase 3 {split} paired-group family counts do not equal the total group count."
+            )
+
     action_count = int(manifest.get("native_action_count", 0))
     if action_count <= 0:
         raise ValueError("Phase 3 manifest contains no verified native actions.")
@@ -337,6 +373,7 @@ def validate_operator_phase3_manifest(
         "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
         "split_counts": {split: int(split_counts[split]) for split in ("train", "validation", "test")},
         "host_counts": host_counts,
+        "four_host_reference_pairing": pairing_report,
         "native_action_count": action_count,
         "distinct_visual_hash_count": int(manifest["distinct_visual_hash_count"]),
         "data_fingerprint": fingerprint,
