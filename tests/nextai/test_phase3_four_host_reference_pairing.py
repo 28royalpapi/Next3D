@@ -210,6 +210,35 @@ class FourHostPairingTests(unittest.TestCase):
         with self.assertRaisesRegex(FourHostPairingError, "incomplete"):
             validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
 
+    def test_rejects_a_missing_source_sheet_identifier(self):
+        records = make_four_host_group()
+        records[0]["visual_inputs"][0]["sheet_id"] = ""
+        with self.assertRaisesRegex(FourHostPairingError, "non-empty source sheet_id"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+
+    def test_rejects_an_mep_bundle_missing_upper_floor_plumbing(self):
+        records = make_four_host_group("coordinated_mep_building")
+        for record in records:
+            record["visual_inputs"] = [
+                item for item in record["visual_inputs"] if item["sheet_id"] != "P-FF"
+            ]
+            sheets = sorted([
+                {
+                    "sheet_id": item["sheet_id"],
+                    "kind": item["kind"],
+                    "discipline": item["discipline"],
+                    "level_id": item.get("level_id"),
+                    "image_sha256": item["artifact"]["sha256"],
+                }
+                for item in record["visual_inputs"]
+            ], key=lambda item: item["sheet_id"])
+            record["reference_pairing"]["source_image_sha256s"] = [
+                item["artifact"]["sha256"] for item in record["visual_inputs"]
+            ]
+            record["reference_pairing"]["reference_bundle_sha256"] = canonical_hash({"sheets": sheets})
+        with self.assertRaisesRegex(FourHostPairingError, "missing plumbing_plan for level 'upper'"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+
     def test_rejects_missing_host_recreation(self):
         records = make_four_host_group()
         with self.assertRaisesRegex(FourHostPairingError, "incomplete"):
