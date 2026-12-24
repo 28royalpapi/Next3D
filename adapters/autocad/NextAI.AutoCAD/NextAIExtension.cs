@@ -23,10 +23,14 @@ public sealed class NextAIExtension : IExtensionApplication
     private static bool _shownOnFirstDrawing;
     private static System.Windows.Forms.Timer? _handoffTimer;
     private static bool _handoffQueued;
+    private static object? _nativeUiCatalog;
 
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
+        // Capture the real loaded ribbon once per active host session. The catalogue
+        // is read-only context; it is not an execution or approval surface.
+        _nativeUiCatalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version());
         // Register the active AutoCAD process and its observed Ribbon surface.
         // Failure to reach the optional local broker must not interrupt AutoCAD startup.
         _ = BrokerRegistration.RegisterAsync().ContinueWith(
