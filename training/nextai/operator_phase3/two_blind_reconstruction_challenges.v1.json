@@ -31,11 +31,14 @@
       "discipline": "architecture",
       "input_package": {
         "required": [
-          "ground_floor_plan",
-          "first_or_upper_floor_plan",
-          "same_building_electrical_plan",
-          "same_building_hvac_mechanical_services_plan",
-          "same_building_plumbing_plan"
+          "ground_floor_architectural_plan",
+          "upper_floor_architectural_plan",
+          "ground_floor_electrical_plan",
+          "upper_floor_electrical_plan",
+          "ground_floor_hvac_mechanical_services_plan",
+          "upper_floor_hvac_mechanical_services_plan",
+          "ground_floor_plumbing_plan",
+          "upper_floor_plumbing_plan"
         ],
         "optional": [
           "additional_storey_plans",
@@ -78,14 +81,15 @@
           "freecad",
           "bimcraft"
         ],
-        "reference_bundle_identity_required": true
+        "reference_bundle_identity_required": true,
+        "same_building_rule": "Every service sheet must identify the same building_id and its ground or upper level. Electrical, HVAC/mechanical-services and plumbing are separate plans for both required levels."
       },
       "host_expectations": {
         "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views. Reconstruct separate electrical, HVAC/mechanical-services and plumbing floor plans as editable DWG drawings linked to the same building/floor references.",
         "revit": "Native BIM elements, levels, walls, rooms, hosted door/window families, floors/slabs, actual 3D stairs, roof, views, elevations/sections and schedules where tools support them. Create native electrical, HVAC and plumbing systems/devices/equipment/pipes/ducts/conduits where exact loaded families, connectors and live API operations are available; verify connectivity, level assignment and coordination with architecture.",
         "freecad": "Native Arch/BIM objects, levels, hosted openings, stairs, roof, views/TechDraw outputs and persistent FCStd project where supported. Reconstruct coordinated native service layouts and 2D service sheets using actual installed workbench/API capabilities; label schematic versus engineered content accurately.",
         "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations. Create supported electrical, HVAC and plumbing service elements through live MCP schemas; verify network connections and level/shaft relationships, and report unavailable system capabilities.",
-        "common_rule": "The exact same source drawing image bundle, requirements and source sheet hashes must be supplied to each host; every host independently rebuilds it with its own native tool IDs/schemas and creates a distinct native project. Do not convert/export one host's completed project into another host and count it as a reconstruction.",
+        "common_rule": "The exact same eight-sheet reference bundle, confirmed specification and source hashes are supplied to each of the four hosts. Each host independently rebuilds its own native project using its own live native controls, exact tool IDs and schemas. Cross-host export or conversion never counts as reconstruction.",
         "output_independence": {
           "required_hosts": [
             "autocad",
@@ -123,7 +127,11 @@
         "identical_reference_bundle_hash_and_requirements_hash_seen_by_all_four_hosts",
         "four_independent_host_native_projects_created_without_cross_host_output_conversion",
         "each_host_uses_its_own_live_native_tool_ids_and_schema_hashes",
-        "four_native_output_hashes_are_distinct_and_reopen_successfully"
+        "four_native_output_hashes_are_distinct_and_reopen_successfully",
+        "electrical_plan_contains_ground_and_upper_floor_sheets",
+        "hvac_plan_contains_ground_and_upper_floor_sheets",
+        "plumbing_plan_contains_ground_and_upper_floor_sheets",
+        "all_service_sheets_carry_the_same_building_id_and_level_ids_as_architecture"
       ]
     },
     {
@@ -153,13 +161,29 @@
           "part_identity",
           "assembly_relationships",
           "drawing_annotations"
+        ],
+        "required_host_replays": [
+          "autocad",
+          "freecad"
         ]
       },
       "host_expectations": {
         "autocad": "Editable native 2D drawing geometry, dimensions, layers, sections and detail views; native 3D solids when supported and specified.",
         "revit": "Do not falsely require machining/PartDesign features. Test the relevant native building-services/mechanical MEP workflows in the active Revit toolset and report unsupported mechanical-part modelling separately.",
         "freecad": "Constrained Sketcher geometry, parametric PartDesign/Part features, valid solids, feature history, assembly relationships and TechDraw sheets where supported.",
-        "bimcraft": "Do not falsely claim mechanical machining capability. Test relevant supported MEP/service commands and report unsupported mechanical-part modelling separately."
+        "bimcraft": "Do not falsely claim mechanical machining capability. Test relevant supported MEP/service commands and report unsupported mechanical-part modelling separately.",
+        "common_rule": "The same dimensioned mechanical drawing bundle and confirmed requirements are independently recreated in AutoCAD and FreeCAD using their own native tools. Each host saves and reopens its own native DWG or FCStd output; an imported/conversion result does not count.",
+        "output_independence": {
+          "required_hosts": [
+            "autocad",
+            "freecad"
+          ],
+          "one_native_project_per_host": true,
+          "distinct_native_output_hashes": true,
+          "identical_reference_bundle_hash": true,
+          "host_specific_tool_schema_and_action_trace": true,
+          "cross_host_output_import_as_reconstruction_forbidden": true
+        }
       },
       "critical_checks": [
         "drawing_views_interpreted_consistently",
@@ -168,7 +192,12 @@
         "sketches_and_solids_valid_where_applicable",
         "part_or_assembly_identity_preserved_where_supplied",
         "native_edit_and_undo_restore_expected_state",
-        "saved_project_reopens_with_verified_native_objects"
+        "saved_project_reopens_with_verified_native_objects",
+        "dimensioned_geometry_matches_reference",
+        "orthographic_views_and_datums_are_consistent",
+        "native_solid_or_parametric_feature_structure_is_valid",
+        "same_mechanical_reference_and_requirements_are_used_in_both_hosts",
+        "AutoCAD_and_FreeCAD_native_output_hashes_are_distinct"
       ]
     }
   ],
@@ -177,6 +206,7 @@
     "each_host_must_report_pass_fail_or_blocked_independently": true,
     "do_not_mark_a_host_pass_based_on_another_host_result": true,
     "do_not_fill_missing_host_capabilities_with_mock_or_cli_only_results": true,
-    "four_host_same_reference_replay_is_a_non_negotiable_core_requirement": true
+    "four_host_same_reference_replay_is_a_non_negotiable_core_requirement": true,
+    "mechanical_component_reference_replay_is_a_two_host_native_task": true
   }
 }
