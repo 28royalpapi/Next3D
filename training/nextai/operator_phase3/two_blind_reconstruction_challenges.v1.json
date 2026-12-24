@@ -82,7 +82,38 @@
           "bimcraft"
         ],
         "reference_bundle_identity_required": true,
-        "same_building_rule": "Every service sheet must identify the same building_id and its ground or upper level. Electrical, HVAC/mechanical-services and plumbing are separate plans for both required levels."
+        "same_building_rule": "Every service sheet must identify the same building_id and its ground or upper level. Electrical, HVAC/mechanical-services and plumbing are separate plans for both required levels.",
+        "seed_reference_bundle": {
+          "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+          "manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
+          "sheets": [
+            "A-101",
+            "A-102",
+            "S-101",
+            "E-101",
+            "E-102",
+            "M-101",
+            "M-102",
+            "P-101",
+            "P-102"
+          ],
+          "note": "This is a controlled seed image family for user inspection and early operator trials. The blind challenge remains a separate held-out drawing bundle and must not be trained on."
+        },
+        "visual_input_contract": {
+          "full_sheet_images_required": true,
+          "minimum_canvas_pixels": [
+            2400,
+            1700
+          ],
+          "crop_or_symbol_only_substitution_allowed": false,
+          "same_png_sha256_for_every_required_host": true,
+          "required_hosts": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ]
+        }
       },
       "host_expectations": {
         "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views. Reconstruct separate electrical, HVAC/mechanical-services and plumbing floor plans as editable DWG drawings linked to the same building/floor references.",
@@ -165,7 +196,28 @@
         "required_host_replays": [
           "autocad",
           "freecad"
-        ]
+        ],
+        "seed_reference_bundle": {
+          "reference_bundle_id": "nextai-mechanical-bracket-reference-v1",
+          "manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
+          "sheets": [
+            "MC-101"
+          ],
+          "note": "Controlled seed drawing for AutoCAD and FreeCAD early trials. The blind challenge remains a separate held-out drawing bundle."
+        },
+        "visual_input_contract": {
+          "full_sheet_image_required": true,
+          "minimum_canvas_pixels": [
+            2400,
+            1700
+          ],
+          "crop_or_symbol_only_substitution_allowed": false,
+          "same_png_sha256_for_required_hosts": true,
+          "required_hosts": [
+            "autocad",
+            "freecad"
+          ]
+        }
       },
       "host_expectations": {
         "autocad": "Editable native 2D drawing geometry, dimensions, layers, sections and detail views; native 3D solids when supported and specified.",
@@ -209,4 +261,4 @@
     "four_host_same_reference_replay_is_a_non_negotiable_core_requirement": true,
     "mechanical_component_reference_replay_is_a_two_host_native_task": true
   }
-}
+}\n
