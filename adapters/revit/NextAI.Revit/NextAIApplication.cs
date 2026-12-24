@@ -84,7 +84,9 @@ public sealed class NextAIApplication : IExternalApplication
     {
         try
         {
-            HostHandoffStore.WriteConnectorStatus("revit", "Autodesk Revit", version, "revit-dotnet", "0.1.0");
+            HostHandoffStore.WriteConnectorStatus(
+                "revit", "Autodesk Revit", version, "revit-dotnet", "0.1.0",
+                nativeUiCatalog: _nativeUiCatalog);
             if (_handoffQueued || _handler is null || _externalEvent is null) return;
             var claimed = HostHandoffStore.TryClaimNext("revit");
             if (claimed is null) return;
