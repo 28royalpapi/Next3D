@@ -1,0 +1,19 @@
+{
+  "id": "habeeblateef/nextai-four-host-native-operator-resume-5200",
+  "title": "NextAI Four-Host Native Operator — Resume from Step 5,200",
+  "code_file": "nextai_phase2_resume_from_5200.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "habeeblateef/nextai-op-5200-recovery-20261224",
+    "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+    "habeeblateef/nextai-four-host-operator-phase2-10000-20261222"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
