@@ -1,0 +1,63 @@
+{
+  "reference_group_id": "nextai-mechanical-bracket-reference-v1",
+  "drawing_id": "MCH-001",
+  "name": "L-shaped mounting bracket",
+  "category": "prismatic_machining_part",
+  "units": "mm",
+  "geometry": {
+    "overall_x": 100,
+    "overall_y": 60,
+    "overall_z": 70,
+    "base_thickness": 10,
+    "web_thickness": 10,
+    "web_height_above_base": 60,
+    "web_holes": {
+      "count": 2,
+      "type": "through",
+      "diameter": 12,
+      "centres_x_from_left": [
+        25,
+        75
+      ],
+      "centre_z_from_underside": 40,
+      "axis": "Y"
+    },
+    "base_slots": {
+      "count": 2,
+      "type": "obround_through",
+      "overall_length": 24,
+      "width": 14,
+      "centres_x_from_left": [
+        25,
+        75
+      ],
+      "centre_y_from_front": 25,
+      "axis": "Z",
+      "orientation": "X"
+    }
+  },
+  "datums": {
+    "A": "underside of base",
+    "B": "left end face",
+    "C": "front edge of base"
+  },
+  "notes": [
+    "Controlled practice geometry; not a load-rated component.",
+    "No material grade, weld, fit, surface finish or manufacturing process is specified.",
+    "Do not infer further holes, fillets or edge breaks."
+  ],
+  "expected_native_checks": [
+    "overall envelope 100 x 60 x 70 mm",
+    "base and web thickness each 10 mm",
+    "two Ø12 web through-holes at x=25 and x=75, z=40 from datum A",
+    "two 24 x 14 obround base slots at x=25 and x=75, y=25",
+    "slot and hole axes are orthogonal",
+    "native object is editable; dimensions are independently measured after creation"
+  ],
+  "required_hosts": [
+    "autocad",
+    "freecad"
+  ],
+  "status": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION",
+  "positive_training_eligible": false
+}
