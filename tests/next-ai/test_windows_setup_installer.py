@@ -18,6 +18,9 @@ class NextAIWindowsSetupTests(unittest.TestCase):
     def test_setup_wizard_runs_native_connector_provisioning_and_reports_failure(self):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("Install-NextAI-Connectors.ps1", script)
+        self.assertIn('Name: "hostintegration"', script)
+        self.assertIn("WizardIsTaskSelected('hostintegration')", script)
+        self.assertIn("without changing any CAD/BIM application", script)
         self.assertIn("OutputDir={#OutputDir}", script)
         self.assertIn("Compression=lzma2/fast", script)
         self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
