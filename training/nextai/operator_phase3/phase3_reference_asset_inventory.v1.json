@@ -22,7 +22,21 @@
       "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg"
     ],
     "engineering_reference_drawings_tracked": true,
-    "note": "Ten original 2400x1700 vector engineering reference sheets are now tracked in the Phase 3 branch. The eight architecture/MEP/structure sheets are for same-building four-host reconstruction; the mechanical detail is for AutoCAD and FreeCAD. PNG model inputs are rendered from SVG using render_phase3_reference_images.py."
+    "note": "Ten original 2400x1700 vector engineering reference sheets are now tracked in the Phase 3 branch. The eight architecture/MEP/structure sheets are for same-building four-host reconstruction; the mechanical detail is for AutoCAD and FreeCAD. PNG model inputs are rendered from SVG using render_phase3_reference_images.py.",
+    "files": [
+      "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
+      "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.svg",
+      "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.svg",
+      "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.svg",
+      "training/nextai/operator_phase3/reference_images/e_101.svg",
+      "training/nextai/operator_phase3/reference_images/e_102.svg",
+      "training/nextai/operator_phase3/reference_images/m_101.svg",
+      "training/nextai/operator_phase3/reference_images/m_102.svg",
+      "training/nextai/operator_phase3/reference_images/p_101.svg",
+      "training/nextai/operator_phase3/reference_images/p_102.svg",
+      "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg"
+    ]
   },
   "reference_builders": [
     {
@@ -282,6 +296,42 @@
         "freecad"
       ],
       "scope_limit": "Controlled dimensioned training reference, not a manufacturing release drawing."
+    }
+  ],
+  "external_native_reference_sources": [
+    {
+      "name": "Autodesk Revit Snowdon Towers sample project",
+      "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm",
+      "observed_content": [
+        "Architectural",
+        "Electrical",
+        "Facades",
+        "HVAC",
+        "Plumbing",
+        "Site",
+        "Structural"
+      ],
+      "purpose": "A coordinated multi-discipline Revit model suite and desktop validation source. Export full view/sheet images from the same building for additional same-image four-host reconstruction tasks after usage/licensing review.",
+      "training_redistribution_rights": "Not assumed; obtain/verify Autodesk sample-content rights before adding exported sheets to training."
+    },
+    {
+      "name": "BIMCraft official workflow and tool documentation",
+      "url": "https://github.com/IPedrax/BIMCraft/wiki/Introduction",
+      "additional_urls": [
+        "https://github.com/IPedrax/BIMCraft/wiki/Plumbing-and-HVAC",
+        "https://github.com/IPedrax/BIMCraft/wiki/Columns",
+        "https://github.com/IPedrax/BIMCraft/wiki/Electrical"
+      ],
+      "observed_capabilities": [
+        "Revit-style Rev ribbon profile",
+        "architectural walls/doors/windows/floors/rooms/columns/stairs/roofs",
+        "plumbing pipes and fixtures",
+        "HVAC ducts",
+        "electrical",
+        "MCP command surface"
+      ],
+      "purpose": "Reuse common architectural/MEP reference images for Revit and BIMCraft, but separately discover each host's live command IDs and schemas.",
+      "caveat": "BIMCraft is a separate clean-room application, not the Revit executable or an identical internal API. Similar ribbon/workflow does not mean the native action schemas are interchangeable."
     }
   ]
 }
