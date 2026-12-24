@@ -34,6 +34,11 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _canonical_digest(value: object) -> str:
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[dict]:
     records = []
     formats = {"autocad": "DWG", "revit": "RVT", "freecad": "FCStd", "bimcraft": "BIMCraft-native"}
@@ -54,25 +59,45 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                 _digest(f"source:{group_id}:{kind}:{level or 'service'}")
                 for kind, _discipline, level in sheet_kinds
             ]
-            bundle_hash = _digest(f"bundle:{group_id}")
-            requirements_hash = _digest(f"requirements:{group_id}")
+            visual_inputs = []
+            for sheet_index, ((kind, discipline, level), image_hash) in enumerate(zip(sheet_kinds, source_hashes)):
+                visual_inputs.append({
+                    "sheet_id": f"sheet-{sheet_index}",
+                    "kind": kind,
+                    "discipline": discipline,
+                    "level_id": level,
+                    "artifact": {"sha256": image_hash},
+                })
+            bundle_sheets = sorted([
+                {
+                    "sheet_id": item["sheet_id"],
+                    "kind": item["kind"],
+                    "discipline": item["discipline"],
+                    "level_id": item.get("level_id"),
+                    "image_sha256": item["artifact"]["sha256"],
+                }
+                for item in visual_inputs
+            ], key=lambda item: item["sheet_id"])
+            bundle_hash = _canonical_digest({"sheets": bundle_sheets})
+            task = {
+                "confirmed_specification": {"building_reference": group_id},
+                "acceptance_requirements": ["preserve source dimensions", "preserve host-native model semantics"],
+            }
+            requirements_hash = _canonical_digest({
+                "confirmed_specification": task["confirmed_specification"],
+                "acceptance_requirements": task["acceptance_requirements"],
+            })
+            versions = {"autocad": "AutoCAD 2026", "revit": "Revit 2026", "freecad": "FreeCAD 1.1", "bimcraft": "BIMCraft 2026"}
             for host_index, host in enumerate(HOSTS):
                 output_hash = _digest(f"native-output:{group_id}:{host}")
-                visual_inputs = []
-                for sheet_index, ((kind, discipline, level), image_hash) in enumerate(zip(sheet_kinds, source_hashes)):
-                    visual_inputs.append({
-                        "sheet_id": f"sheet-{sheet_index}",
-                        "kind": kind,
-                        "discipline": discipline,
-                        "level_id": level,
-                        "artifact": {"sha256": image_hash},
-                    })
+                app_version = versions[host]
                 pairing = {
                     "task_family": family,
                     "reference_group_id": group_id,
                     "reference_bundle_sha256": bundle_hash,
                     "source_image_sha256s": source_hashes,
                     "requirements_sha256": requirements_hash,
+                    "host_application_version": app_version,
                     "same_building_id": group_id if family == "coordinated_mep_building" else "",
                     "host_id": host,
                     "required_hosts": list(HOSTS),
@@ -89,6 +114,8 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     "phase3_task_family": family,
                     "reference_pairing": pairing,
                     "visual_inputs": visual_inputs,
+                    "task": task,
+                    "native_ui_catalogue": {"application_version": app_version, "ui_capture": {"process_id": host_index + 1}},
                     "round_trip": {"saved_file": {"sha256": output_hash}},
                     "validation": {
                         "checks": [
