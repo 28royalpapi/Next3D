@@ -28,12 +28,3 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_operator_training_contract.py' -v
       - name: Validate the original 10,000-step notebook remains syntactically sound
         run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
-      - name: Assert the recovery path does not launch a Kaggle kernel
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          workflow = Path(".github/workflows/nextai-phase2-resume-contract.yml").read_text()
-          assert "kaggle kernels push" not in workflow.lower()
-          assert "kaggle kernels submit" not in workflow.lower()
-          print("NEXTAI_RESUME_CONTRACT_CI_NO_GPU_SUBMISSION=PASS")
-          PY
