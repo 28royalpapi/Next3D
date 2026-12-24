@@ -6,7 +6,9 @@
     "must_not_enter_phase3_training_or_prompt_tuning": true,
     "no_precomputed_model_result": true,
     "user_supplied_or_user_approved_reference_images_required": true,
-    "all_input_and_output_artifacts_sha256_hashed": true
+    "all_input_and_output_artifacts_sha256_hashed": true,
+    "same_reference_four_host_reconstruction_required": true,
+    "reference_group_split_isolation": "All four host sessions for one identical reference bundle and requirements hash stay in one split; never place any member in another split."
   },
   "common_acceptance_sequence": [
     "inspect_active_workspace_and_capture_live_ui",
@@ -69,13 +71,34 @@
           "service_riser_continuity_between_ground_and_upper_floors",
           "mep_to_architecture_room_shaft_opening_and_level_coordination",
           "mep_clash_and_clearance_checks"
-        ]
+        ],
+        "required_host_replays": [
+          "autocad",
+          "revit",
+          "freecad",
+          "bimcraft"
+        ],
+        "reference_bundle_identity_required": true
       },
       "host_expectations": {
         "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views. Reconstruct separate electrical, HVAC/mechanical-services and plumbing floor plans as editable DWG drawings linked to the same building/floor references.",
         "revit": "Native BIM elements, levels, walls, rooms, hosted door/window families, floors/slabs, actual 3D stairs, roof, views, elevations/sections and schedules where tools support them. Create native electrical, HVAC and plumbing systems/devices/equipment/pipes/ducts/conduits where exact loaded families, connectors and live API operations are available; verify connectivity, level assignment and coordination with architecture.",
         "freecad": "Native Arch/BIM objects, levels, hosted openings, stairs, roof, views/TechDraw outputs and persistent FCStd project where supported. Reconstruct coordinated native service layouts and 2D service sheets using actual installed workbench/API capabilities; label schematic versus engineered content accurately.",
-        "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations. Create supported electrical, HVAC and plumbing service elements through live MCP schemas; verify network connections and level/shaft relationships, and report unavailable system capabilities."
+        "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations. Create supported electrical, HVAC and plumbing service elements through live MCP schemas; verify network connections and level/shaft relationships, and report unavailable system capabilities.",
+        "common_rule": "The exact same source drawing image bundle, requirements and source sheet hashes must be supplied to each host; every host independently rebuilds it with its own native tool IDs/schemas and creates a distinct native project. Do not convert/export one host's completed project into another host and count it as a reconstruction.",
+        "output_independence": {
+          "required_hosts": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ],
+          "one_native_project_per_host": true,
+          "distinct_native_output_hashes": true,
+          "source_bundle_hash_identical_across_hosts": true,
+          "host_specific_tool_schema_and_action_trace": true,
+          "cross_host_output_import_as_reconstruction_forbidden": true
+        }
       },
       "critical_checks": [
         "all_supplied_levels_present_and_distinct",
@@ -96,7 +119,11 @@
         "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
         "mep_risers_connect_the_correct_levels",
         "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
-        "unsupported_or_schematic_mep_capabilities_are_explicitly_reported_not_claimed_as_engineered"
+        "unsupported_or_schematic_mep_capabilities_are_explicitly_reported_not_claimed_as_engineered",
+        "identical_reference_bundle_hash_and_requirements_hash_seen_by_all_four_hosts",
+        "four_independent_host_native_projects_created_without_cross_host_output_conversion",
+        "each_host_uses_its_own_live_native_tool_ids_and_schema_hashes",
+        "four_native_output_hashes_are_distinct_and_reopen_successfully"
       ]
     },
     {
@@ -149,6 +176,7 @@
     "two_challenges_are_a_decisive_user_visible_demonstration_not_a_complete_statistical_release_benchmark": true,
     "each_host_must_report_pass_fail_or_blocked_independently": true,
     "do_not_mark_a_host_pass_based_on_another_host_result": true,
-    "do_not_fill_missing_host_capabilities_with_mock_or_cli_only_results": true
+    "do_not_fill_missing_host_capabilities_with_mock_or_cli_only_results": true,
+    "four_host_same_reference_replay_is_a_non_negotiable_core_requirement": true
   }
 }
