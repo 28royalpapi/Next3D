@@ -63,7 +63,7 @@ class ToolbarActionTrainingStandardTests(unittest.TestCase):
 
     def test_no_host_can_claim_release_acceptance_from_a_static_catalogue(self):
         guards = " ".join(self.standard["non_negotiable_guards"]).lower()
-        self.assertIn("documentation example", guards)
+        self.assertIn("docs-derived procedures", guards)
         self.assertIn("exact", guards)
         self.assertTrue(self.standard["release_gate"]["require_actual_traces_from_all_four_hosts"])
         self.assertTrue(self.standard["release_gate"]["require_training_and_held_out_evaluation_after_capture"])
