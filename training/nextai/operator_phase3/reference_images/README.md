@@ -30,7 +30,11 @@
 
 ![MC-101 Dimensioned support bracket](MC-101_dimensioned_support_bracket.svg)
 
-## Raster images for the model\n\nThe source files above are full-sheet SVGs at 2400 × 1700. Before creating multimodal training records, render them without cropping using `../render_phase3_reference_images.py` after installing `../requirements-reference-rendering.txt`. The renderer records SHA-256 for each SVG and its PNG. Use the exact same PNG bytes for all required host replays of a reference bundle.\n\n## Reconstruction rule
+## Raster images for the model
+
+The source files above are full-sheet SVGs at 2400 × 1700. Before creating multimodal training records, render them without cropping using `../render_phase3_reference_images.py` after installing `../requirements-reference-rendering.txt`. The renderer records SHA-256 for each SVG and its PNG. Use the exact same PNG bytes for all required host replays of a reference bundle.
+
+## Reconstruction rule
 
 The architecture, structure and MEP sheets use the same `nextai-two-storey-mansion-training-reference-v1` package and the same declared building geometry. AutoCAD, Revit, FreeCAD and BIMcraft must independently reproduce each applicable sheet/model using their own active native tools. For the mechanical component sheet, AutoCAD and FreeCAD must independently create the native drawing/solid.
 
