@@ -25,6 +25,7 @@ public sealed class NextAIApplication : IExternalApplication
     private static int _startupPaneAttempts;
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
+    private static object? _nativeUiCatalog;
 
     public Result OnStartup(UIControlledApplication application)
     {
