@@ -295,6 +295,181 @@ class NativeTraceRecorderTests(unittest.TestCase):
                 after_state={"document": "Apartment.FCStd", "object_count": 7},
             )
 
+    def make_live_ui_catalogue(self, **overrides):
+        schema_bytes = json.dumps(
+            self.tool["schema"], ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")
+        payload = {
+            "schema_version": "nextai.native-ui-action-surface.v1",
+            "host_id": "freecad",
+            "application_version": self.identity.application_version,
+            "captured_at_utc": "2026-12-24T08:00:00+00:00",
+            "source_capture_status": "captured_from_active_freecad_toolbar",
+            "read_only": True,
+            "actions_invoked": False,
+            "discovery_source": {
+                "live_runtime": True,
+                "method": "FreeCADGui.listCommands and live QToolBar/QAction enumeration",
+                "raw_capture_sha256": "a" * 64,
+                "explicit_binding_count": 1,
+            },
+            "surface_items": [{
+                "surface_id": "Draft_Line",
+                "surface_type": "toolbar_action",
+                "label": "Line",
+                "panel_path": "Draft / 2D Drafting",
+                "native_command_identifier": "Draft_Line",
+                "native_tool_id": self.tool["tool_id"],
+                "tool_schema_version": self.tool["schema_version"],
+                "input_schema_sha256": hashlib.sha256(schema_bytes).hexdigest(),
+                "visible": True,
+                "enabled": True,
+            }],
+        }
+        payload.update(overrides)
+        payload["catalogue_sha256"] = recorder_module.native_ui_catalogue_sha256(payload)
+        return payload
+
+    def make_toolbar_recorder(self, catalogue=None, *, require_mapping=True, record_id="freecad-toolbar-record-001"):
+        return NativeTraceRecorder(
+            self.root / "toolbar-collection",
+            identity=self.identity,
+            split="train",
+            allocation_bucket="freecad",
+            project_lineage_id="freecad-project-lineage-toolbar-001",
+            task=base_task(
+                prompt="Use the observed Draft toolbar Line tool to redraw the approved wall baseline.",
+                task_type="create",
+                domain="architecture",
+                scenario_family="toolbar_redraw",
+            ),
+            model_contract="nextai_designer_control.v1",
+            model_input={
+                "host_context": {"host_id": "freecad", "application_version": "1.0.0"},
+                "native_ui_catalogue": catalogue or self.make_live_ui_catalogue(),
+                "user_message": "Redraw the measured wall using the live Draft Line tool.",
+            },
+            model_target=designer_target(),
+            initial_workspace_state={"document": "Apartment.FCStd", "object_count": 2},
+            available_tools=[self.tool],
+            project_source={
+                "source_type": "user_owned",
+                "terms_reviewed": True,
+                "permission_status": "granted",
+                "license": "user-consented-private-training",
+                "user_consent": True,
+            },
+            privacy={"contains_personal_data": False, "redaction_status": "not_needed"},
+            visual_inputs=[{
+                "sheet_id": "ground-plan",
+                "kind": "architectural_floor_plan",
+                "discipline": "architecture",
+                "level_id": "ground",
+                "title": "Ground floor plan",
+                "scale": "1:100",
+                "image_path": str(self.image),
+                "source": {
+                    "source_type": "user_owned",
+                    "terms_reviewed": True,
+                    "permission_status": "granted",
+                    "license": "user-consented-private-training",
+                    "user_consent": True,
+                },
+            }],
+            record_id=record_id,
+            native_ui_catalogue=catalogue or self.make_live_ui_catalogue(),
+            require_ui_surface_mapping=require_mapping,
+        )
+
+    def test_phase3_toolbar_trace_requires_live_surface_reference_for_each_positive_action(self):
+        recorder = self.make_toolbar_recorder()
+        with self.assertRaisesRegex(NativeTraceCaptureError, "must cite the exact live toolbar"):
+            recorder.record_action(
+                tool_id=self.tool["tool_id"],
+                tool_schema_version=self.tool["schema_version"],
+                arguments={"plan": {"schema_version": "1.0.0"}},
+                native_result={"created_object_ids": ["Wall001"]},
+                transaction_id="toolbar-transaction-missing-ui",
+                before_state={"document": "Apartment.FCStd", "object_count": 2},
+                after_state={"document": "Apartment.FCStd", "object_count": 3},
+            )
+
+    def test_phase3_toolbar_trace_records_exact_live_control_and_catalogue_fingerprint(self):
+        catalogue = self.make_live_ui_catalogue()
+        recorder = self.make_toolbar_recorder(catalogue)
+        action = recorder.record_action(
+            tool_id=self.tool["tool_id"],
+            tool_schema_version=self.tool["schema_version"],
+            arguments={"plan": {"schema_version": "1.0.0"}},
+            native_result={"created_object_ids": ["Wall001", "Room001"], "recompute": "PASS"},
+            transaction_id="toolbar-transaction-001",
+            before_state={"document": "Apartment.FCStd", "object_count": 2},
+            after_state={"document": "Apartment.FCStd", "object_count": 6},
+            ui_surface_ref={"surface_id": "Draft_Line"},
+        )
+        self.assertEqual(action["ui_surface_ref"]["label"], "Line")
+        self.assertEqual(action["ui_surface_ref"]["panel_path"], "Draft / 2D Drafting")
+        self.assertEqual(action["ui_surface_ref"]["catalogue_sha256"], catalogue["catalogue_sha256"])
+        record_path = recorder.finalize(
+            saved_native_project=self.project,
+            round_trip_evidence={
+                "close_confirmed": True,
+                "reopen_confirmed": True,
+                "reopened_process_id": self.identity.process_id,
+                "reopened_document_identity": "Apartment.FCStd",
+                "reopened_project_path": str(self.project),
+                "reopened_state": {"document": "Apartment.FCStd", "object_count": 6},
+            },
+            validation_checks=[
+                {"check_id": "native_recompute", "status": "PASS"},
+                {"check_id": "save_close_reopen", "status": "PASS"},
+                {"check_id": "geometry_validation", "status": "PASS"},
+            ],
+        )
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertTrue(record["toolbar_action_training_ready"])
+        self.assertEqual(record["native_ui_catalogue"]["catalogue_sha256"], catalogue["catalogue_sha256"])
+        self.assertEqual(record["actions"][0]["ui_surface_ref"]["surface_id"], "Draft_Line")
+
+    def test_phase3_toolbar_trace_rejects_wrong_or_uncaptured_surface(self):
+        recorder = self.make_toolbar_recorder()
+        with self.assertRaisesRegex(NativeTraceCaptureError, "was not captured"):
+            recorder.record_action(
+                tool_id=self.tool["tool_id"],
+                tool_schema_version=self.tool["schema_version"],
+                arguments={"plan": {}},
+                native_result={"created_object_ids": ["Wall001"]},
+                transaction_id="toolbar-transaction-unknown-ui",
+                before_state={"document": "Apartment.FCStd", "object_count": 2},
+                after_state={"document": "Apartment.FCStd", "object_count": 3},
+                ui_surface_ref={"surface_id": "Not_A_Real_Toolbar_Control"},
+            )
+
+    def test_phase3_toolbar_trace_rejects_ui_control_bound_to_a_different_native_tool(self):
+        catalogue = self.make_live_ui_catalogue()
+        catalogue["surface_items"][0]["native_tool_id"] = "freecad.not_discovered"
+        catalogue["catalogue_sha256"] = recorder_module.native_ui_catalogue_sha256(catalogue)
+        with self.assertRaisesRegex(NativeTraceCaptureError, "undiscovered native tool"):
+            self.make_toolbar_recorder(catalogue, record_id="freecad-toolbar-record-invalid-tool")
+
+    def test_phase3_toolbar_trace_rejects_ui_catalogue_from_another_application_version(self):
+        catalogue = self.make_live_ui_catalogue(application_version="0.21.2")
+        with self.assertRaisesRegex(NativeTraceCaptureError, "does not match the running host"):
+            self.make_toolbar_recorder(catalogue, record_id="freecad-toolbar-record-old-version")
+
+    def test_phase3_toolbar_trace_rejects_modified_catalogue_after_hash_capture(self):
+        catalogue = self.make_live_ui_catalogue()
+        catalogue["surface_items"][0]["label"] = "Fabricated Line"
+        with self.assertRaisesRegex(NativeTraceCaptureError, "SHA-256 does not match"):
+            self.make_toolbar_recorder(catalogue, record_id="freecad-toolbar-record-tampered")
+
+    def test_legacy_trace_capture_remains_available_but_is_not_marked_toolbar_action_ready(self):
+        record_path = self.finalize_ok()
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertNotIn("toolbar_action_training_ready", record)
+        self.assertNotIn("native_ui_catalogue", record)
+
     def test_aggregator_uses_only_finalized_records_and_preserves_lineage(self):
         self.finalize_ok()
         result = aggregate_trace_records(self.root / "collection")
