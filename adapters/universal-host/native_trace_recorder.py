@@ -66,6 +66,13 @@ def _state_hash(state: Mapping[str, Any]) -> str:
     return _sha256_bytes(_json_bytes(dict(state)))
 
 
+def native_ui_catalogue_sha256(catalogue: Mapping[str, Any]) -> str:
+    """Hash the normalized, read-only live UI catalogue without its hash field."""
+    payload = dict(catalogue)
+    payload.pop("catalogue_sha256", None)
+    return _sha256_bytes(_json_bytes(payload))
+
+
 @dataclass(frozen=True)
 class NativeHostIdentity:
     host_id: str
@@ -99,6 +106,8 @@ class NativeTraceRecorder:
         privacy: Mapping[str, Any],
         visual_inputs: list[Mapping[str, Any]],
         record_id: str | None = None,
+        native_ui_catalogue: Mapping[str, Any] | None = None,
+        require_ui_surface_mapping: bool = False,
     ) -> None:
         self.root = Path(collection_root).expanduser().resolve()
         self.identity = identity
@@ -184,6 +193,62 @@ class NativeTraceRecorder:
             key = (tool_id, version)
             _require(key not in self.tool_index, f"Duplicate live tool definition: {key}.")
             self.tool_index[key] = tool
+
+        self.require_ui_surface_mapping = bool(require_ui_surface_mapping)
+        self.native_ui_catalogue: dict[str, Any] | None = None
+        self.native_ui_surfaces: dict[str, dict[str, Any]] = {}
+        if native_ui_catalogue is None:
+            _require(
+                not self.require_ui_surface_mapping,
+                "Phase 3 toolbar-action training requires a captured native UI catalogue.",
+            )
+        else:
+            _require(isinstance(native_ui_catalogue, Mapping),
+                     "native_ui_catalogue must be the normalized live UI catalogue object.")
+            catalogue = dict(native_ui_catalogue)
+            _require(catalogue.get("schema_version") == "nextai.native-ui-action-surface.v1",
+                     "The toolbar-action catalogue schema version is unsupported.")
+            _require(catalogue.get("host_id") == identity.host_id,
+                     "The live UI catalogue host does not match the running native application.")
+            _require(catalogue.get("application_version") == identity.application_version,
+                     "The live UI catalogue application version does not match the running host.")
+            _require(str(catalogue.get("captured_at_utc") or "").strip(),
+                     "The live UI catalogue capture timestamp is required.")
+            _require(catalogue.get("read_only") is True and catalogue.get("actions_invoked") is False,
+                     "The live UI catalogue must be captured read-only without invoking toolbar actions.")
+            discovery = catalogue.get("discovery_source")
+            _require(isinstance(discovery, Mapping) and discovery.get("live_runtime") is True,
+                     "The catalogue must prove discovery from the live running host, not a static documentation map.")
+            _require(isinstance(catalogue.get("surface_items"), list) and catalogue["surface_items"],
+                     "The live UI catalogue must contain observed ribbon/toolbar/menu/MCP surface items.")
+            actual_catalogue_hash = native_ui_catalogue_sha256(catalogue)
+            _require(catalogue.get("catalogue_sha256") == actual_catalogue_hash,
+                     "The live UI catalogue SHA-256 does not match its captured contents.")
+            for surface in catalogue["surface_items"]:
+                _require(isinstance(surface, Mapping), "Every live UI surface item must be an object.")
+                surface = dict(surface)
+                surface_id = str(surface.get("surface_id") or "").strip()
+                tool_id = str(surface.get("native_tool_id") or "").strip()
+                tool_schema_version = str(surface.get("tool_schema_version") or "").strip()
+                _require(surface_id and surface_id not in self.native_ui_surfaces,
+                         "Live UI surface IDs must be present and unique.")
+                _require(tool_id and tool_schema_version,
+                         f"Live UI surface {surface_id!r} must be explicitly bound to a native tool and schema version.")
+                _require(str(surface.get("label") or "").strip(),
+                         f"Live UI surface {surface_id!r} must preserve its observed toolbar/menu/MCP label.")
+                _require(surface.get("visible") is True and surface.get("enabled") is True,
+                         f"Live UI surface {surface_id!r} is hidden or disabled and cannot be recorded as an executed tool.")
+                key = (tool_id, tool_schema_version)
+                _require(key in self.tool_index,
+                         f"Live UI surface {surface_id!r} refers to an undiscovered native tool {key}.")
+                expected_schema_hash = _sha256_bytes(_json_bytes(self.tool_index[key]["schema"]))
+                _require(surface.get("input_schema_sha256") == expected_schema_hash,
+                         f"Live UI surface {surface_id!r} schema hash does not match the active tool schema.")
+                self.native_ui_surfaces[surface_id] = surface
+            _require(self.native_ui_surfaces,
+                     "The live UI catalogue has no usable surface-to-native-tool bindings.")
+            self.native_ui_catalogue = catalogue
+
         self.directory = self.root / "records" / split / self.record_id
         _require(not self.directory.exists(), f"Trace record already exists: {self.record_id}")
         self.directory.mkdir(parents=True, exist_ok=False)
@@ -246,6 +311,7 @@ class NativeTraceRecorder:
         before_state: Mapping[str, Any],
         after_state: Mapping[str, Any],
         status: str = "succeeded",
+        ui_surface_ref: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         _require(not self.finished, "The trace is already finalised.")
         _require(status == "succeeded", "Only a successful native operation can be recorded as positive operator data.")
@@ -263,6 +329,30 @@ class NativeTraceRecorder:
         expected_before = self.initial_state_hash if not self.actions else self.actions[-1]["after_state_sha256"]
         _require(before_hash == expected_before,
                  "Native state chain is discontinuous; this action did not start from the recorded previous result.")
+        surface_ref = None
+        if self.require_ui_surface_mapping:
+            _require(isinstance(ui_surface_ref, Mapping),
+                     "Phase 3 positive operator actions require an observed live toolbar/ribbon/MCP surface reference.")
+        if ui_surface_ref is not None:
+            _require(isinstance(ui_surface_ref, Mapping), "ui_surface_ref must be an object.")
+            surface_id = str(ui_surface_ref.get("surface_id") or "").strip()
+            _require(surface_id in self.native_ui_surfaces,
+                     f"UI surface {surface_id!r} was not captured from this live host session.")
+            surface = self.native_ui_surfaces[surface_id]
+            _require(surface.get("native_tool_id") == key[0] and
+                     surface.get("tool_schema_version") == key[1],
+                     "The selected visible UI surface is not bound to the exact native tool/schema that executed.")
+            surface_ref = {
+                "surface_id": surface_id,
+                "surface_type": surface.get("surface_type"),
+                "label": surface.get("label"),
+                "panel_path": surface.get("panel_path"),
+                "native_command_identifier": surface.get("native_command_identifier"),
+                "native_tool_id": surface.get("native_tool_id"),
+                "tool_schema_version": surface.get("tool_schema_version"),
+                "input_schema_sha256": surface.get("input_schema_sha256"),
+                "catalogue_sha256": self.native_ui_catalogue["catalogue_sha256"],
+            }
         action = {
             "sequence": len(self.actions),
             "host": self.identity.host_id,
@@ -274,6 +364,7 @@ class NativeTraceRecorder:
             "native_result": dict(native_result),
             "before_state_sha256": before_hash,
             "after_state_sha256": after_hash,
+            **({"ui_surface_ref": surface_ref} if surface_ref is not None else {}),
         }
         _json_bytes(action)
         self.actions.append(action)
@@ -397,6 +488,9 @@ class NativeTraceRecorder:
                 "input": self.model_input,
                 "target": self.model_target,
             },
+            **({"native_ui_catalogue": self.native_ui_catalogue,
+                "toolbar_action_training_ready": self.require_ui_surface_mapping}
+               if self.native_ui_catalogue is not None else {}),
             "visual_inputs": self.visual_records,
             "native_states": {
                 "before": {"sha256": before_hash, "state_summary": self.initial_state},
