@@ -4,7 +4,7 @@
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
-  "status": "PARTIAL_REFERENCE_GENERATORS_FOUND_BINARY_DRAWING_PACK_NOT_MATERIALIZED_IN_REPOSITORY",
+  "status": "PARTIAL_REFERENCE_BUILDERS_AND_PUBLIC_CANDIDATES_IDENTIFIED_NO_APPROVED_COMPLETE_BUILDING_MEP_PACK_MATERIALIZED",
   "tracked_image_files": {
     "count": 2,
     "files": [
@@ -75,5 +75,159 @@
     "Approve the coordinated same-building architecture/electrical/HVAC/plumbing packet as a required common task family.",
     "Review the source-material status and approve the sources or replace them with user-selected references.",
     "Approve the full 6,000-step run only after the paired native trace and data-volume gates pass."
-  ]
+  ],
+  "additional_repository_builders": [
+    {
+      "family": "apartment_unit_floor_plan_references",
+      "builder": "training/nextai/operator_phase2/build_apartment_unit_plan_corpus.py",
+      "upstream_dataset": "philippds/modified-swiss-dwellings-enriched",
+      "pinned_revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+      "license": "CC-BY-4.0",
+      "declared_pack_counts": {
+        "train": 200,
+        "validation": 40,
+        "test": 50
+      },
+      "materialization": "Extracts unit polygons from source geometry and exports PNG, SVG and source-geometry JSON.",
+      "limitations": [
+        "These are individual apartment-unit plans, not complete multi-storey detached-house/mansion construction sets.",
+        "Source coordinate units are not stated; no mm or m conversion may be assumed.",
+        "Builder output is not a native CAD/BIM action trace."
+      ]
+    },
+    {
+      "family": "mechanical_component_drawings",
+      "builder": "training/nextai/operator_phase2/build_cadsy_mechanical_drawing_corpus.py",
+      "upstream_dataset": "cadsy/cad-technical-drawings",
+      "source_model_dataset": "ADSKAILab/Zero-To-CAD-100K",
+      "pinned_revision": "01a38048c5eaf09b777d7929df8e3c8a03e36965",
+      "declared_license": "Apache-2.0 drawing dataset; upstream source-model licence must be verified per selected part",
+      "declared_counts": {
+        "parts": 65,
+        "generated_drawing_sheets": 130
+      },
+      "materialization": "Downloads paired technical drawing sheets and STEP reference models, validates dimensions/annotations and split grouping.",
+      "limitations": [
+        "Drawings are generated from STEP models, not production-certified manufacturing drawings.",
+        "Do not ingest selected records until upstream per-record licensing and attribution are verified.",
+        "A drawing/STEP pair is reference material only; positive training requires independent AutoCAD and FreeCAD native operation traces."
+      ]
+    },
+    {
+      "family": "mechanical_drawing_conversations",
+      "builder": "training/nextai/operator_phase2/build_mechanical_reference_corpus.py",
+      "upstream_dataset": "Rokala/as9100d-asme-y145-vlm-dataset",
+      "pinned_revision": "aae6781d732c4d53383ed7e56213f61a5184e288",
+      "license": "MIT",
+      "declared_counts": {
+        "multimodal_conversations": 1889,
+        "base_step_assembly_families": 17,
+        "source_drawing_sheets": 267,
+        "derived_crops": "510+"
+      },
+      "materialization": "Extracts image-bearing drawing records into PNG reference packs.",
+      "limitations": [
+        "Parametric/generated examples derived from 17 base STEP assembly families.",
+        "Use as secondary drawing interpretation references, not original production drawing authority or native action history.",
+        "Keep assembly families and all derived views/crops in one split."
+      ]
+    },
+    {
+      "family": "synthetic_mechanical_drawing_references",
+      "builder": "training/nextai/operator_phase2/build_draftforge_mechanical_drawing_corpus.py",
+      "upstream_dataset": "dattasid/draftforge-cad-engineering-drawings",
+      "license": "CC-BY-4.0",
+      "declared_size": "approximately 9.58 GB",
+      "limitations": [
+        "Generated drawing-to-CadQuery data, not native AutoCAD/FreeCAD traces.",
+        "Do not fetch the complete dataset as part of the current no-cost/limited-asset package."
+      ]
+    }
+  ],
+  "curated_open_reference_candidates": [
+    {
+      "id": "innerscene-two-storey-power-plans",
+      "license": "CC0",
+      "scope": "Ground- and first-floor electrical plans for one nominal 8 x 12 m house.",
+      "use": "Electrical cross-storey reference only; not a complete coordinated building MEP package."
+    },
+    {
+      "id": "innerscene-electrical-apartment-plan",
+      "license": "CC0",
+      "scope": "One generic two-bedroom apartment electrical plan.",
+      "use": "Electrical symbols and layout practice; not electrical design certification."
+    },
+    {
+      "id": "innerscene-hvac-office-plan",
+      "license": "CC0",
+      "scope": "Generic office HVAC plan with fan-coil units, supply/return paths and schedules.",
+      "use": "HVAC reference only; unrelated to the two-storey residential drawing."
+    },
+    {
+      "id": "innerscene-hvac-plant-room",
+      "license": "CC0",
+      "scope": "Generic plant-room plan and section.",
+      "use": "Equipment and plan/section interpretation only."
+    },
+    {
+      "id": "innerscene-plumbing-enlarged-plans",
+      "license": "CC0",
+      "scope": "Kitchen and bathroom plumbing details.",
+      "use": "Fixture connections and enlarged-detail drafting, not a multi-storey whole-house plumbing plan."
+    },
+    {
+      "id": "innerscene-sanitary-drainage",
+      "license": "CC0",
+      "scope": "Generic single-storey residential drainage plan.",
+      "use": "Drainage symbols and branch routing only; not upper-floor riser coordination."
+    },
+    {
+      "id": "innerscene-2bhk-floor-plan",
+      "license": "CC0",
+      "scope": "One generic two-bedroom apartment plan with dimensions and architectural details.",
+      "use": "Single-storey apartment reconstruction reference; not a multi-storey mansion package."
+    },
+    {
+      "id": "innerscene-kitchen-bath-electrical",
+      "license": "CC0",
+      "scope": "Kitchen/bathroom enlarged electrical details.",
+      "use": "Small electrical detail reference only."
+    },
+    {
+      "id": "innerscene-electrical-single-line",
+      "license": "CC0",
+      "scope": "Generic A3 electrical single-line diagram.",
+      "use": "Diagram and symbol reference only."
+    },
+    {
+      "id": "innerscene-2bhk-ifc-reference",
+      "license": "CC0",
+      "scope": "One small 80 m2 two-bedroom apartment IFC model.",
+      "use": "Optional import/reference fixture; imported IFC is not native host operation evidence."
+    }
+  ],
+  "key_gaps": [
+    "The current tracked repository has no ready-to-use complete multi-storey residential/mansion reference packet with ground and upper architectural plans plus matching per-level electrical, HVAC and plumbing drawings.",
+    "The existing nine MEP DXFs are three separate generic drawings per discipline, not one coordinated building; current MEP builder produces visual reference sheets but no native traces.",
+    "The 200 structural floorplate plan pack and 200 apartment-unit plan pack are useful architecture inputs but do not supply a construction-ready detached-house or duplex package.",
+    "No real Phase 3 native action traces have been captured from running Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
+    "The mechanical source builders can supply dimensioned drawing references, but CADSY requires per-part upstream licence review and the other large/generated sources must be clearly labelled; none of them are AutoCAD/FreeCAD execution traces.",
+    "The four-host architecture and MEP image tasks need one common, hash-identified source bundle replayed independently in four hosts. The mechanical component task is a separate same-reference two-host replay in AutoCAD and FreeCAD."
+  ],
+  "package_gate": {
+    "status": "BLOCKED_PENDING_APPROVED_REFERENCE_PACK_AND_REAL_WINDOWS_SESSIONS",
+    "required_before_training": [
+      "Materialize and inspect approved drawing images with source licences, exact image hashes, dimensions and original geometry/reference metadata.",
+      "Provide or author a verified same-building two-storey architecture plus per-level electrical, HVAC and plumbing reference set; it must not mix unrelated building sheets.",
+      "Capture live toolbar/ribbon/workbench/MCP surfaces and actual native actions in the four installed Windows apps.",
+      "Produce independent native outputs and save-close-reopen receipts for every paired host replay.",
+      "Complete the held-out split and hash gates before Kaggle GPU loading."
+    ],
+    "not_proven": [
+      "source image builders have been run",
+      "complete four-host paired reference sets exist",
+      "native tool action traces exist",
+      "all four host desktop applications pass reconstruction acceptance"
+    ]
+  }
 }
