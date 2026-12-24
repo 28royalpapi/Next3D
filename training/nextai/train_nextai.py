@@ -916,10 +916,12 @@ def main() -> int:
             resume_checkpoint_step = int(resume_state.get("global_step", 0))
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
             parser.error(f"Cannot read the checkpoint Trainer state: {exc}")
-        if resume_checkpoint_step < 1 or resume_checkpoint_step >= args.max_steps:
+        if resume_checkpoint_step < 1 or (
+            args.max_steps > 0 and resume_checkpoint_step >= args.max_steps
+        ):
             parser.error(
-                f"Resume checkpoint step {resume_checkpoint_step} must be between 1 and "
-                f"{args.max_steps - 1}; refusing an empty or already-complete continuation."
+                f"Resume checkpoint step {resume_checkpoint_step} must be positive and below "
+                f"the requested max_steps ({args.max_steps}) when max_steps is bounded."
             )
         previous_config_path = args.output_dir.resolve() / "training_config.json"
         if not previous_config_path.is_file():
@@ -1102,6 +1104,25 @@ def main() -> int:
             raise RuntimeError(
                 "The Phase 1 adapter loaded without trainable LoRA parameters. "
                 "Refusing to start a fresh Phase 2 run."
+            )
+    elif args.resume_from_checkpoint is not None:
+        # Load the exact adapter architecture/weights saved at the interrupted
+        # Phase 2 step. Trainer.train(resume_from_checkpoint=...) below then
+        # restores that same run's optimizer, scheduler, RNG and Trainer state.
+        model, tokenizer = FastVisionModel.from_pretrained(
+            model_name=str(args.resume_from_checkpoint.resolve()),
+            max_seq_length=args.max_seq_length,
+            load_in_4bit=False,
+            use_gradient_checkpointing="unsloth",
+        )
+        trainable_lora = [
+            name for name, parameter in model.named_parameters()
+            if parameter.requires_grad and "lora_" in name.lower()
+        ]
+        if not trainable_lora:
+            raise RuntimeError(
+                "The saved Trainer checkpoint did not load trainable LoRA parameters. "
+                "Refusing to resume with a randomly initialized adapter."
             )
     else:
         model, tokenizer = FastVisionModel.from_pretrained(
