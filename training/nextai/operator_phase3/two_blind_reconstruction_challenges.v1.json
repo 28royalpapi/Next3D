@@ -1,0 +1,132 @@
+{
+  "schema_version": "nextai.phase3.two-blind-reconstruction-challenges.v1",
+  "status": "SPECIFIED_WAITING_FOR_USER_REFERENCE_PACKAGES",
+  "training_policy": {
+    "held_out": true,
+    "must_not_enter_phase3_training_or_prompt_tuning": true,
+    "no_precomputed_model_result": true,
+    "user_supplied_or_user_approved_reference_images_required": true,
+    "all_input_and_output_artifacts_sha256_hashed": true
+  },
+  "common_acceptance_sequence": [
+    "inspect_active_workspace_and_capture_live_ui",
+    "interpret_reference_images_and_confirm_missing_requirements",
+    "produce_typed_native_action_plan",
+    "request_user_approval",
+    "execute_native_actions",
+    "inspect_native_objects_and_compare_with_reference",
+    "edit_existing_object",
+    "invoke_real_host_undo_and_verify_restoration",
+    "save_native_project",
+    "close_native_project",
+    "reopen_native_project",
+    "verify_reopened_project_against_expected_state"
+  ],
+  "challenges": [
+    {
+      "id": "challenge_A_architectural_multistorey_residential",
+      "title": "Multi-storey residential building / mansion reconstruction",
+      "discipline": "architecture",
+      "input_package": {
+        "required": [
+          "ground_floor_plan",
+          "first_or_upper_floor_plan"
+        ],
+        "optional": [
+          "additional_storey_plans",
+          "front_elevation",
+          "rear_elevation",
+          "side_elevations",
+          "building_sections",
+          "door_window_schedule",
+          "room_schedule",
+          "stair_details",
+          "roof_plan",
+          "site_or_plot_plan"
+        ],
+        "preserve": [
+          "drawing_dimensions",
+          "room_names_and_counts",
+          "wall_topology",
+          "door_and_window_positions",
+          "door_swings",
+          "stairs_and_landings",
+          "floor_level_identity",
+          "stairwell_slab_opening",
+          "voids_and_double_height_spaces",
+          "roof_geometry_if_supplied",
+          "elevation_and_section_relationships"
+        ]
+      },
+      "host_expectations": {
+        "autocad": "Editable native DWG geometry, layers, dimensions, openings, annotations and any requested elevation/section views.",
+        "revit": "Native BIM elements, levels, walls, rooms, hosted door/window families, floors/slabs, actual 3D stairs, roof, views, elevations/sections and schedules where tools support them.",
+        "freecad": "Native Arch/BIM objects, levels, hosted openings, stairs, roof, views/TechDraw outputs and persistent FCStd project where supported.",
+        "bimcraft": "Native BIM elements through exact live MCP schemas; only claim openings, stairs, roofs, views or services when the active installation exposes and verifies those operations."
+      },
+      "critical_checks": [
+        "all_supplied_levels_present_and_distinct",
+        "room_counts_and_names_match_confirmed_brief",
+        "wall_and_opening_relationships_valid",
+        "external_windows_on_valid_exterior_boundaries",
+        "door_access_and_circulation_connected",
+        "stair_connects_confirmed_levels",
+        "slab_opening_or_void_matches_stair_location",
+        "dimensions_and_units_match_source_or_confirmed_specification",
+        "native_edit_and_undo_restore_expected_state",
+        "saved_project_reopens_with_verified_native_objects"
+      ]
+    },
+    {
+      "id": "challenge_B_dimensioned_mechanical_drawing_reconstruction",
+      "title": "Dimensioned mechanical component or assembly reconstruction",
+      "discipline": "mechanical_design",
+      "input_package": {
+        "required": [
+          "dimensioned_orthographic_drawing"
+        ],
+        "optional": [
+          "additional_orthographic_views",
+          "section_view",
+          "isometric_reference",
+          "hole_table",
+          "datum_and_tolerance_notes",
+          "bill_of_materials",
+          "assembly_exploded_view"
+        ],
+        "preserve": [
+          "overall_dimensions",
+          "feature_dimensions",
+          "hole_and_slot_locations",
+          "radii_and_diameters",
+          "centre_and_datum_references",
+          "section_geometry",
+          "part_identity",
+          "assembly_relationships",
+          "drawing_annotations"
+        ]
+      },
+      "host_expectations": {
+        "autocad": "Editable native 2D drawing geometry, dimensions, layers, sections and detail views; native 3D solids when supported and specified.",
+        "revit": "Do not falsely require machining/PartDesign features. Test the relevant native building-services/mechanical MEP workflows in the active Revit toolset and report unsupported mechanical-part modelling separately.",
+        "freecad": "Constrained Sketcher geometry, parametric PartDesign/Part features, valid solids, feature history, assembly relationships and TechDraw sheets where supported.",
+        "bimcraft": "Do not falsely claim mechanical machining capability. Test relevant supported MEP/service commands and report unsupported mechanical-part modelling separately."
+      },
+      "critical_checks": [
+        "drawing_views_interpreted_consistently",
+        "dimensions_and_units_preserved",
+        "datums_and_feature_relationships_preserved",
+        "sketches_and_solids_valid_where_applicable",
+        "part_or_assembly_identity_preserved_where_supplied",
+        "native_edit_and_undo_restore_expected_state",
+        "saved_project_reopens_with_verified_native_objects"
+      ]
+    }
+  ],
+  "interpretation": {
+    "two_challenges_are_a_decisive_user_visible_demonstration_not_a_complete_statistical_release_benchmark": true,
+    "each_host_must_report_pass_fail_or_blocked_independently": true,
+    "do_not_mark_a_host_pass_based_on_another_host_result": true,
+    "do_not_fill_missing_host_capabilities_with_mock_or_cli_only_results": true
+  }
+}
