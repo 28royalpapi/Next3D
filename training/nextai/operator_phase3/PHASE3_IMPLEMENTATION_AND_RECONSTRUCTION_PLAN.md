@@ -30,13 +30,20 @@ For a confirmed task, it must be able to:
 
 The Phase 2 programme was named and intended as native-operator training, but its current evidence does not demonstrate this full loop. Phase 3 closes this gap; it is not a new excuse to postpone the operator.
 
+
+## Non-negotiable four-host replay rule
+
+For every architectural drawing package and every coordinated same-building MEP package, the same original source image bundle, source-sheet hashes and confirmed requirements must be sent to all four applications. NextAI must independently create four separate native outputs: AutoCAD DWG, Revit RVT, FreeCAD FCStd and the active BIMCraft native project format. Each run must use that host's own live toolbar/ribbon/workbench/MCP inventory, exact native tool IDs and schema hashes. A converted/exported file from another host is not a pass. The four outputs must have separate host execution receipts, different native output hashes, independent geometry/semantic verification and clean save/close/reopen evidence.
+
+This rule applies to architecture and the same-building electrical/HVAC/plumbing package. Dimensioned mechanical parts/assemblies are required in AutoCAD and FreeCAD; Revit and BIMCraft are tested for the supported mechanical building-services/MEP workflows instead of fictitious machining features.
+
 ## 2. Phase accounting and protection of existing work
 
 | Programme | Correct meaning | Evidence/status boundary |
 |---|---|---|
 | Phase 1 | Initial 6,000-step Qwen3.5-0.8B LoRA adapter | Initial model weights |
 | Phase 2 | 10,000 additional optimizer steps, targeting cumulative 16,000 | A recovered Phase 2 checkpoint at step 5,200 leaves 4,800 steps to the Phase 2 target |
-| Phase 3 | Native operator implementation, image-to-native reconstruction, real action capture, host acceptance, and only then any justified targeted fine-tuning | No fixed optimizer-step target is approved |
+| Phase 3 | Fixed 6,000 additional operator-training optimizer steps, same-reference four-host reconstruction, live native action capture, runtime integration and real host acceptance | Target agreed; package/data gates must pass before submission |
 
 The existing Phase 2 resume notebook describes 7,600 source-linked native-operation procedure records (AutoCAD 2,660; Revit 2,660; FreeCAD 1,140; BIMCraft 1,140). These are documentation-derived procedures, not verified desktop execution traces. The Phase 2 data contract explicitly sets native trace training records to zero and defers desktop acceptance. The 114-entry reference catalogue is based on 70 source references. Its runtime inventory metadata says `NOT_CAPTURED`; it has no populated toolbar/ribbon/menu-path fields.
 
@@ -44,9 +51,9 @@ Phase 2 also defines or prepares image-based architectural, apartment, mechanica
 
 **Do not modify, relabel, overwrite, average into, or silently replace the recovered Phase 2 checkpoint or its dataset fingerprint.** Phase 3 data and checkpoints must have their own manifests, hashes, paths and lineage.
 
-## 3. Phase 3 has a proposed fixed 6,000-step targeted training budget
+## 3. Phase 3 fixed 6,000-step operator-training budget
 
-The proposed Phase 3 budget is **6,000 additional optimizer steps**, specified in `phase3_training_budget.v1.json`. This is a targeted multimodal SFT run using successful native execution traces, not another generic engineering-knowledge course.
+The agreed Phase 3 target is **6,000 additional optimizer steps**, specified in `phase3_training_budget.v1.json`. This is targeted operator training from genuine successful native action traces: it teaches the system to observe the live host, select its real tools, reconstruct the supplied work independently in the required applications, inspect and correct native results, undo, and persist the project. It is not another broad engineering-knowledge course.
 
 | Training stage | Step window | Steps |
 |---|---:|---:|
@@ -58,7 +65,7 @@ The proposed Phase 3 budget is **6,000 additional optimizer steps**, specified i
 | Integrated end-to-end operator tasks | 5,601–6,000 | 400 |
 | **Total** | | **6,000** |
 
-The 6,000 steps are a proposed training budget, not a current job. Phase 3 must start from the hash-verified Phase 2 final adapter after Phase 2 reaches its 10,000-step target. It must not start from the incomplete 5,200 checkpoint.
+The 6,000 steps are the agreed training target, not a current job. Phase 3 must start from the hash-verified Phase 2 final adapter after Phase 2 reaches its 10,000-step target. It must not start from the incomplete 5,200 checkpoint.
 
 The Phase 2 trainer already supports Qwen3.5 multimodal image inputs through its vision collator and adapts the vision and language pathways. Phase 3 should therefore not spend most of its budget re-teaching generic image recognition. It should bind drawing/workspace images and live toolbar/tool schemas to successful native action sequences and verified project outcomes.
 
@@ -76,7 +83,9 @@ The phase-3 model lineage should normally be sequential: use the accepted Phase 
 
 ## 4. Reference-image-to-native-project pipeline
 
-Each reconstruction task must carry both its original visual input and its resulting native project.
+Each reconstruction task must carry its original visual input and its resulting host-native project. For architecture and coordinated same-building MEP, the exact same reference bundle and confirmed requirements must be replayed independently in all four hosts; no host may use another host's completed project as its starting output.
+
+Edit, undo, recovery, save, close and reopen are state/action tasks, not engineering-image lessons. They require native before/after state and execution receipts, not a separate drawing image. A live host screenshot may still be retained to ground visible controls.
 
 ### 4.1 Input packet
 
@@ -177,7 +186,7 @@ A positive Phase 3 record is one complete, real application session. It must inc
 - Each executed action with exact UI surface reference, tool ID/schema, arguments, transaction/execution ID and native result.
 - Before/after native state hashes and evidence.
 - Geometry/semantic/dimensional validation results, including failed checks and recovery attempts.
-- Edit and native undo evidence demonstrating restoration of the prior state.
+- Edit and native undo evidence demonstrating restoration of the prior state; these state-operation records do not require a separate engineering reference drawing.
 - Native output file, save receipt, close receipt, reopen receipt, reopened state hash and independent verification.
 - Exact app year/update/build and connector/runtime version.
 
@@ -214,7 +223,7 @@ The Phase 3 builder's 50 training / 10 validation / 10 test traces per host is o
 
 ## 9. Two blind reconstruction challenges
 
-Before any Phase 3 model fine-tuning, reserve two separate reference packages as **held-out blind challenges**. The user supplies or approves the actual references; do not train on them.
+Before the Phase 3 run, reserve two separate reference packages as **held-out blind challenges**. The user supplies or approves the actual references; do not train on them or use them for prompt tuning.
 
 ### Challenge A — architectural building plus same-building MEP package
 
@@ -222,8 +231,8 @@ A real multi-storey residential drawing set, preferably a larger house/mansion, 
 
 Expected output:
 
-- Reconstruct the drawing as editable native geometry in AutoCAD and FreeCAD.
-- Build semantic native BIM elements in Revit and BIMCraft to the extent their verified operations support them.
+- Reconstruct the exact same original drawing bundle independently in AutoCAD, Revit, FreeCAD and BIMCraft, using each host's own live native tools and exact schemas.
+- Save four separate native projects. Exporting/converting one host's output into another host is not an acceptable reconstruction.
 - Preserve room schedules, dimensions, external/internal walls, doors/windows, circulation, stair/landing, level identities and slab opening/void relationships. Reconstruct separate electrical, HVAC/mechanical-services and plumbing drawings/systems, coordinated with those same rooms, floors, shafts, openings and risers; verify connectivity and clashes where the native host supports it.
 - Produce any requested elevations/sections from the same coordinated building model.
 - Save, close, reopen and verify each host's native file.
@@ -266,7 +275,7 @@ Two blind challenges are a decisive demonstration, not a statistically sufficien
 - Capture the actual host UI and relevant ribbon/toolbar/workbench/MCP surface.
 - Preserve icon/visual assets where the host exposes them, plus screenshots/crops when an icon is not separately exposed.
 - Bind each visual asset to the exact control ID and native schema.
-- Pass the reference image and live UI evidence to the multimodal model context.
+- For drawing tasks, pass the reference image and live UI evidence to the multimodal model context. For edit/undo/recovery tasks, use native state/action evidence; do not manufacture a drawing-image requirement.
 - Do not confuse a screenshot of a toolbar with a successful command execution.
 
 ### WP4 — verification, undo and persistence
@@ -285,13 +294,14 @@ Two blind challenges are a decisive demonstration, not a statistically sufficien
 - Test customer-PC installation and startup for each claimed version; clearly report unsupported/multiple/ambiguous installations rather than guessing.
 - Keep the local model/runtime package separate from proprietary Autodesk API binaries.
 
-### WP6 — model evaluation and targeted training decision
+### WP6 — fixed operator training, evaluation and runtime correction
 
-- Run the two blind challenges and broad held-out test bank first.
-- Categorise each failure as perception, engineering reasoning, tool selection, schema/argument planning, execution adapter, host version, geometry, undo or persistence.
-- Fix deterministic connector/runtime failures in software, not by fine-tuning the model.
-- Fine-tune only when failures demonstrate that the model itself needs more examples.
-- If fine-tuning is justified, use successful real Phase 3 paired traces, split by drawing/project lineage, resume from the approved Phase 2 final adapter and issue a separate step-count/data/hash/evaluation receipt.
+- Capture the real native execution traces and complete the strict four-host paired-reference data gate.
+- Run the CPU preflight and multimodal smoke test before GPU submission.
+- Start the fixed 6,000-step targeted operator fine-tune only from the receipt-verified Phase 2 final adapter at global step 10,000 (16,000 cumulative).
+- Evaluate every 500 steps against held-out validation; keep test projects and source bundles fully excluded from gradient updates and prompt tuning.
+- Fix deterministic connector, schema, runtime, geometry, version, undo and persistence failures in software. Fine-tuning cannot substitute for missing host execution code or unsupported native tools.
+- Publish a separate Phase 3 step/data/hash/lineage/evaluation receipt; only report success at the actual completed step count.
 
 ## 11. Acceptance gates — no self-certification
 
@@ -328,9 +338,9 @@ Do not claim that a task ran in an application unless that application was actua
 
 Phase 3 is complete only when:
 
-- The assistant is connected to approved native action-plan execution.
-- Live UI/tool discovery and visual surface evidence work in all four applications.
-- Reference images can be interpreted and reconstructed into real native projects.
+- The assistant is connected end-to-end to approved native action-plan execution.
+- Live UI/tool discovery captures each application's real icons, ribbon/workbench/MCP controls and exact tool schemas in all four applications.
+- The same architectural and same-building MEP reference bundles are independently reconstructed into four host-native projects, one per application.
 - All four hosts pass their real edit/undo/save/close/reopen acceptance.
 - The two blind challenges pass with independent evidence.
 - Host-year installation/load acceptance is reported separately.
@@ -349,7 +359,7 @@ There is no separate future "operator phase" after this. Further work after acce
 4. Implement image-to-native task orchestration for architectural, same-building MEP and mechanical reference packets.
 5. Complete real edit/undo/save/reopen acceptance in each host.
 6. Run the two blind reconstruction challenges and the wider held-out exam.
-7. Decide whether targeted Phase 3 fine-tuning is needed from the failure analysis; do not assume a step count in advance.
+7. Submit the fixed 6,000-step Phase 3 operator fine-tune only after the Phase 2 final receipt, the four-host trace dataset, the paired-reference gate and the multimodal smoke test all pass.
 
 **Release promise prohibited:** no statement that NextAI is an operator until the actual desktop acceptance receipts prove it.
 
@@ -364,7 +374,9 @@ The phase-3 model lineage should normally be sequential: use the accepted Phase 
 
 ## 4. Reference-image-to-native-project pipeline
 
-Each reconstruction task must carry both its original visual input and its resulting native project.
+Each reconstruction task must carry its original visual input and its resulting host-native project. For architecture and coordinated same-building MEP, the exact same reference bundle and confirmed requirements must be replayed independently in all four hosts; no host may use another host's completed project as its starting output.
+
+Edit, undo, recovery, save, close and reopen are state/action tasks, not engineering-image lessons. They require native before/after state and execution receipts, not a separate drawing image. A live host screenshot may still be retained to ground visible controls.
 
 ### 4.1 Input packet
 
@@ -498,11 +510,11 @@ Prioritise image-to-native tasks, not additional generic engineering Q&A. Cover 
 - Electrical, HVAC and plumbing drawings coordinated with the same building/levels.
 - Mechanical part drawings with orthographic and isometric views, dimensions, sections, holes, radii, datums and tolerances; plus assemblies where reference evidence exists.
 
-The old Phase 2 50/10/10-per-host Phase 3 builder threshold is a minimum data-admission floor, not proof of broad coverage or professional competence. Expand quotas by capability family and exact host version. A single trace may contain multiple actions, but repeated actions on one easy drawing must not masquerade as broad task coverage.
+The 50/10/10-per-host Phase 3 builder threshold is only a preliminary admission floor. The full 6,000-step gate remains 750/75/75 verified records per host and additionally requires 750/75/75 complete same-reference groups per split, each with four independently created native host projects. Keep the same reference group inside one split. A single session may contain many actions; repeated actions on one easy drawing must not masquerade as broad task coverage.
 
 ## 9. Two blind reconstruction challenges
 
-Before any Phase 3 model fine-tuning, reserve two separate reference packages as **held-out blind challenges**. The user supplies or approves the actual references; do not train on them.
+Before the Phase 3 run, reserve two separate reference packages as **held-out blind challenges**. The user supplies or approves the actual references; do not train on them or use them for prompt tuning.
 
 ### Challenge A — architectural building package
 
@@ -510,8 +522,8 @@ A real multi-storey residential drawing set, preferably a larger house/mansion, 
 
 Expected output:
 
-- Reconstruct the drawing as editable native geometry in AutoCAD and FreeCAD.
-- Build semantic native BIM elements in Revit and BIMCraft to the extent their verified operations support them.
+- Reconstruct the exact same original drawing bundle independently in AutoCAD, Revit, FreeCAD and BIMCraft, using each host's own live native tools and exact schemas.
+- Save four separate native projects. Exporting/converting one host's output into another host is not an acceptable reconstruction.
 - Preserve room schedules, dimensions, external/internal walls, doors/windows, circulation, stair/landing, level identities and slab opening/void relationships.
 - Produce any requested elevations/sections from the same coordinated building model.
 - Save, close, reopen and verify each host's native file.
@@ -573,13 +585,14 @@ Two blind challenges are a decisive demonstration, not a statistically sufficien
 - Test customer-PC installation and startup for each claimed version; clearly report unsupported/multiple/ambiguous installations rather than guessing.
 - Keep the local model/runtime package separate from proprietary Autodesk API binaries.
 
-### WP6 — model evaluation and targeted training decision
+### WP6 — fixed operator training, evaluation and runtime correction
 
-- Run the two blind challenges and broad held-out test bank first.
-- Categorise each failure as perception, engineering reasoning, tool selection, schema/argument planning, execution adapter, host version, geometry, undo or persistence.
-- Fix deterministic connector/runtime failures in software, not by fine-tuning the model.
-- Fine-tune only when failures demonstrate that the model itself needs more examples.
-- If fine-tuning is justified, use successful real Phase 3 paired traces, split by drawing/project lineage, resume from the approved Phase 2 final adapter and issue a separate step-count/data/hash/evaluation receipt.
+- Capture the real native execution traces and complete the strict four-host paired-reference data gate.
+- Run the CPU preflight and multimodal smoke test before GPU submission.
+- Start the fixed 6,000-step targeted operator fine-tune only from the receipt-verified Phase 2 final adapter at global step 10,000 (16,000 cumulative).
+- Evaluate every 500 steps against held-out validation; keep test projects and source bundles fully excluded from gradient updates and prompt tuning.
+- Fix deterministic connector, schema, runtime, geometry, version, undo and persistence failures in software. Fine-tuning cannot substitute for missing host execution code or unsupported native tools.
+- Publish a separate Phase 3 step/data/hash/lineage/evaluation receipt; only report success at the actual completed step count.
 
 ## 11. Acceptance gates — no self-certification
 
@@ -616,9 +629,9 @@ Do not claim that a task ran in an application unless that application was actua
 
 Phase 3 is complete only when:
 
-- The assistant is connected to approved native action-plan execution.
-- Live UI/tool discovery and visual surface evidence work in all four applications.
-- Reference images can be interpreted and reconstructed into real native projects.
+- The assistant is connected end-to-end to approved native action-plan execution.
+- Live UI/tool discovery captures each application's real icons, ribbon/workbench/MCP controls and exact tool schemas in all four applications.
+- The same architectural and same-building MEP reference bundles are independently reconstructed into four host-native projects, one per application.
 - All four hosts pass their real edit/undo/save/close/reopen acceptance.
 - The two blind challenges pass with independent evidence.
 - Host-year installation/load acceptance is reported separately.
@@ -637,7 +650,7 @@ There is no separate future "operator phase" after this. Further work after acce
 4. Implement image-to-native task orchestration for architectural and mechanical reference packets.
 5. Complete real edit/undo/save/reopen acceptance in each host.
 6. Run the two blind reconstruction challenges and the wider held-out exam.
-7. Decide whether targeted Phase 3 fine-tuning is needed from the failure analysis; do not assume a step count in advance.
+7. Submit the fixed 6,000-step Phase 3 operator fine-tune only after the Phase 2 final receipt, the four-host trace dataset, the paired-reference gate and the multimodal smoke test all pass.
 
 **Release promise prohibited:** no statement that NextAI is an operator until the actual desktop acceptance receipts prove it.
 
