@@ -83,30 +83,15 @@
         ],
         "reference_bundle_identity_required": true,
         "same_building_rule": "Every service sheet must identify the same building_id and its ground or upper level. Electrical, HVAC/mechanical-services and plumbing are separate plans for both required levels.",
-        "seed_reference_bundle": {
-          "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
-          "manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
-          "sheets": [
-            "A-101",
-            "A-102",
-            "S-101",
-            "E-101",
-            "E-102",
-            "M-101",
-            "M-102",
-            "P-101",
-            "P-102"
-          ],
-          "note": "This is a controlled seed image family for user inspection and early operator trials. The blind challenge remains a separate held-out drawing bundle and must not be trained on."
-        },
+        "seed_reference_bundle_status": "WAITING_FOR_REAL_SOURCE_LED_MULTI_STOREY_DRAWING_PACKAGE",
+        "reference_source_policy": "Use only full-sheet drawings from a single verified building/source project. Do not use the rejected assistant-generated mansion reference set.",
         "visual_input_contract": {
-          "full_sheet_images_required": true,
-          "minimum_canvas_pixels": [
-            2400,
-            1700
-          ],
-          "crop_or_symbol_only_substitution_allowed": false,
+          "full_sheet_original_source_images_required": true,
+          "full_resolution_no_crop": true,
+          "source_geometry_or_native_vector_file_required": true,
+          "verified_licence_or_written_permission_required": true,
           "same_png_sha256_for_every_required_host": true,
+          "reject_assistant_generated_floorplan_schematics": true,
           "required_hosts": [
             "autocad",
             "revit",
