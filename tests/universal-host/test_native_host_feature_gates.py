@@ -118,7 +118,8 @@ class NativeHostFeatureGateTests(unittest.TestCase):
     def test_shared_designer_only_allows_plan_view_openings_for_autocad(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
-        self.assertIn("Revit, FreeCAD and BIMCraft remain gated", source)
+        self.assertIn("BIMCraft remains gated until its live native door/window command path passes acceptance.", source)
+        self.assertIn("FreeCAD Arch hosted objects and Revit hosted family instances", source)
 
     def test_revit_preflights_family_types_then_creates_hosted_door_window_instances(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
