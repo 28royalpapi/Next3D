@@ -476,7 +476,7 @@ def prepare_phase3_dataset(
         "all_records_pass_native_save_close_reopen": True,
         "four_host_reference_pairing_status": pairing_summary["status"],
         "four_host_reference_pairing": pairing_summary,
-        "all_architecture_and_mep_groups_have_four_native_outputs": pairing_summary["status"] == "PASS",
+        "all_paired_reference_groups_have_independent_native_outputs": pairing_summary["status"] == "PASS",
         "phase2_dataset_modified": False,
         "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
         "records": {split: reports[split] for split in SPLITS},
