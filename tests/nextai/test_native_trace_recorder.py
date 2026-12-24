@@ -384,7 +384,7 @@ class NativeTraceRecorderTests(unittest.TestCase):
 
     def test_phase3_toolbar_trace_requires_live_surface_reference_for_each_positive_action(self):
         recorder = self.make_toolbar_recorder()
-        with self.assertRaisesRegex(NativeTraceCaptureError, "must cite the exact live toolbar"):
+        with self.assertRaisesRegex(NativeTraceCaptureError, "require an observed live toolbar/ribbon/MCP surface reference"):
             recorder.record_action(
                 tool_id=self.tool["tool_id"],
                 tool_schema_version=self.tool["schema_version"],
