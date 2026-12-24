@@ -175,6 +175,7 @@ jobs:
               missing = sorted(path for path in required if path.replace("/", "_") not in downloaded)
               report["required_files_present"] = sorted(required - set(missing))
               report["required_files_missing"] = missing
+              report["checkpoint_files_verified"] = not missing
               report["checkpoint_archive_found"] = "checkpoint-5200_adapter_model.safetensors" in downloaded
               hash_results = {}
               for path, entry in expected.items():
@@ -187,6 +188,10 @@ jobs:
               report["manifest_checkpoint_hash_failures"] = [
                   path for path, ok in hash_results.items() if not ok
               ]
+              report["checkpoint_files_verified"] = (
+                  report["checkpoint_files_verified"]
+                  and report["manifest_checkpoint_hashes_pass"]
+              )
               state_bytes = downloaded.get("checkpoint-5200_trainer_state.json")
               state = json.loads(state_bytes) if state_bytes else {}
               report["phase2_global_step"] = int(state.get("global_step", 0))
