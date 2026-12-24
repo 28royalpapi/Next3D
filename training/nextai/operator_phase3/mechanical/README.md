@@ -16,7 +16,7 @@ Known geometry: 100 × 60 × 70 mm envelope, 10 mm base/web, two Ø12 web throug
 
 Known geometry: 120 mm overall length, stepped Ø20/Ø30/Ø24/M20 end sections, with an 8 × 40 × 3.3 mm keyway on the Ø30 section. [Exact geometry and acceptance checks](MCH-002_geometry_spec.json).
 
-The repository SVGs above are labelled preview diagrams. The companion ZIP contains the full-sheet SVG/PNG drawings and matching editable DXF files for replay. The ZIP also includes the build script, manifest and local DXF parser validation report.
+The repository SVGs above are labelled preview diagrams. The companion ZIP attached with this update contains the full-sheet SVG/PNG drawings and matching editable DXF files for replay. It also includes the build script, manifest and local DXF parser validation report.
 
 ## Acceptance boundary
 
@@ -33,4 +33,4 @@ The repository SVGs above are labelled preview diagrams. The companion ZIP conta
 - `MCH-001_geometry_spec.json`, `MCH-002_geometry_spec.json`: exact dimensional contracts.
 - `mechanical_seed_manifest.v1.json`: IDs, hosts, hashes, stage mapping and acceptance policy.
 - `generation_validation.json`: local DXF reopen, units, entity counts and file hashes.
-- [Download the companion seed bundle](https://github.com/28royalpapi/Next3D/blob/nextai-phase3-native-reconstruction-operator-20261224/training/nextai/operator_phase3/mechanical/README.md) — see the chat attachment for the ZIP with DXF/PNG/full-sheet files.
+- The companion ZIP is supplied as a separate attachment in this chat; it is not the GitHub README or a public repository release.
