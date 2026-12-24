@@ -50,6 +50,7 @@
     }
   ],
   "global_pass_conditions": [
+    "Capture and retain the exact live tool catalogue from the active application process, including versioned schemas and visible ribbon, toolbar, menu or MCP controls.",
     "Must run inside the actual desktop application process, not in a mock, CLI-only substitute or CI simulator.",
     "Must capture the real ribbon, toolbar, menu or MCP controls and exact host version/update while the application is open.",
     "Every create/edit/undo operation must map to a discovered native tool schema and cite the exact observed UI surface.",
