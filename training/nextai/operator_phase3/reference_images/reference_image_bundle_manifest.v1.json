@@ -1,0 +1,257 @@
+{
+  "schema_version": "nextai.phase3.reference-image-bundles.v1",
+  "status": "INSPECTION_READY_ORIGINAL_VECTOR_IMAGES_COMMITTED_PNG_RENDERING_REQUIRED_FOR_MULTIMODAL_TRAINING",
+  "building_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+  "mechanical_bundle_id": "nextai-mechanical-bracket-reference-v1",
+  "image_policy": {
+    "sheets_are_full_size_vector_drawings": true,
+    "canvas_px": [
+      2400,
+      1700
+    ],
+    "building_geometry_units": "metres",
+    "mechanical_geometry_units": "millimetres",
+    "original_source_and_geometry_are_committed": true,
+    "png_derivative_required_for_qwen_visual_input": true,
+    "png_rendered_from_svg_without_crop": true,
+    "same_reference_file_sha256_must_be_identical_across_host_sessions": true,
+    "same_building_sheets_reconstructed_independently_in_all_four_hosts": true,
+    "mechanical_sheet_reconstructed_independently_in_autocad_and_freecad": true,
+    "reference_type": "synthetic, exact-dimension, geometry-backed training reference; not approved for construction"
+  },
+  "required_reconstruction_matrix": {
+    "architecture": [
+      "A-101",
+      "A-102"
+    ],
+    "structural_column_layout": [
+      "S-101"
+    ],
+    "coordinated_same_building_electrical": [
+      "E-101",
+      "E-102"
+    ],
+    "coordinated_same_building_hvac": [
+      "M-101",
+      "M-102"
+    ],
+    "coordinated_same_building_plumbing": [
+      "P-101",
+      "P-102"
+    ],
+    "all_building_sheets_hosts": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mechanical_component": [
+      "MC-101"
+    ],
+    "mechanical_component_hosts": [
+      "autocad",
+      "freecad"
+    ]
+  },
+  "sheets": [
+    {
+      "file": "A-101_ground_floor_architecture.svg",
+      "sheet": "A-101",
+      "discipline": "Architecture / ground floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.svg",
+      "git_blob_oid": "bdb8149513c1ac7a010146635cf12d5938076770",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/A-101_ground_floor_architecture.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "A-102_first_floor_architecture.svg",
+      "sheet": "A-102",
+      "discipline": "Architecture / first floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.svg",
+      "git_blob_oid": "18bd702b1426ee1358876f587ad6b49118054e89",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/A-102_first_floor_architecture.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "S-101_column_setting_out.svg",
+      "sheet": "S-101",
+      "discipline": "Structure / column setting-out",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.svg",
+      "git_blob_oid": "7799613a9a4299224b7252b0784419537ddd002d",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/S-101_column_setting_out.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "e_101.svg",
+      "sheet": "E-101",
+      "discipline": "Electrical / ground floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/e_101.svg",
+      "git_blob_oid": "c833a8029beb893c811f50dd3c97bcb4e4601342",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/e_101.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "e_102.svg",
+      "sheet": "E-102",
+      "discipline": "Electrical / first floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/e_102.svg",
+      "git_blob_oid": "9107d396f70c07242f09f9cc5a354b0adb18118d",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/e_102.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "m_101.svg",
+      "sheet": "M-101",
+      "discipline": "HVAC / ground floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/m_101.svg",
+      "git_blob_oid": "9016f12ba5ba44fc8a72b24867c0848132b12a6e",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/m_101.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "m_102.svg",
+      "sheet": "M-102",
+      "discipline": "HVAC / first floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/m_102.svg",
+      "git_blob_oid": "15f33b3e4ed9ddf589ed6403ebb8a9da05a51a68",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/m_102.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "p_101.svg",
+      "sheet": "P-101",
+      "discipline": "Plumbing / ground floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/p_101.svg",
+      "git_blob_oid": "1c6527c5537a0cadeb37e3a81029a4d4e2836fce",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/p_101.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "p_102.svg",
+      "sheet": "P-102",
+      "discipline": "Plumbing / first floor",
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/p_102.svg",
+      "git_blob_oid": "075340c5d5afcdfeef8488a05cee5d2a280984ac",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/p_102.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    },
+    {
+      "file": "MC-101_dimensioned_support_bracket.svg",
+      "sheet": "MC-101",
+      "discipline": "Mechanical component / bracket",
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ],
+      "reference_bundle_id": "nextai-mechanical-bracket-reference-v1",
+      "repository_path": "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.svg",
+      "git_blob_oid": "fb92eb3b603764497b1f55df4e8c8b07a6e297df",
+      "rendered_png_path": "training/nextai/operator_phase3/reference_images/MC-101_dimensioned_support_bracket.png",
+      "rendering": "CairoSVG at 2400x1700; renderer calculates SHA-256 of SVG and PNG at materialization"
+    }
+  ],
+  "external_native_reference_sources": [
+    {
+      "name": "Autodesk Revit Snowdon Towers Sample Project",
+      "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Revit-GetStarted/files/GUID-61EF2F22-3A1F-4317-B925-1E85F138BE88.htm",
+      "contents": [
+        "architectural",
+        "electrical",
+        "facades",
+        "HVAC",
+        "plumbing",
+        "site",
+        "structural"
+      ],
+      "use": "Additional desktop validation/reference fixture. Revit project files are downloaded from Autodesk; export selected views/sheets to raster for same-image exercises only after applicable reuse/training rights are confirmed.",
+      "not_redistributable_by_default": true
+    },
+    {
+      "name": "Autodesk Revit architecture/structure/MEP sample project files",
+      "url": "https://www.autodesk.com/learn/ondemand/tutorial/sample-project-files",
+      "contents": [
+        "architecture",
+        "MEP",
+        "structural"
+      ],
+      "use": "Additional official sample-model source for Revit native host tests; not a substitute for this common four-host same-image pack.",
+      "not_redistributable_by_default": true
+    },
+    {
+      "name": "BIMCraft official README",
+      "url": "https://github.com/IPedrax/bimcraft",
+      "use": "Confirms a Revit-workflow-style ribbon profile, native BIM/architecture/structure/electrical/plumbing tools and MCP command access. Discover and verify live schemas separately in the installed BIMCraft version.",
+      "not_a_reference_image_source": true
+    }
+  ],
+  "rules": [
+    "Reference sheets are prompts, not expected native outputs.",
+    "Every output file must be independently authored in its native host; no cross-host conversion/import is a reconstruction pass.",
+    "Use the same image hashes and requirements for each required host run.",
+    "The MEP lines/symbols in this initial set are schematic training-reference geometry, not engineered or code-certified system designs.",
+    "User review and host-native validation are required before positive operator-training examples can be admitted."
+  ]
+}
