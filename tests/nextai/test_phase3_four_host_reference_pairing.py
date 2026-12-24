@@ -136,6 +136,7 @@ class FourHostPairingTests(unittest.TestCase):
             record["native_ui_catalogue"]["application_version"] = versions[index]
             record["reference_pairing"].update({
                 "task_family": "mechanical_component_assembly",
+                "source_family_id": "mechanical-step-family-01",
                 "host_id": host,
                 "required_hosts": list(expected_hosts),
                 "host_application_version": versions[index],
@@ -182,6 +183,7 @@ class FourHostPairingTests(unittest.TestCase):
         for record in records:
             record["phase3_task_family"] = "mechanical_component_assembly"
             record["reference_pairing"]["task_family"] = "mechanical_component_assembly"
+            record["reference_pairing"]["source_family_id"] = "mechanical-step-family-01"
             record["reference_pairing"]["required_hosts"] = ["autocad", "freecad"]
             record["task"]["confirmed_specification"]["mechanical_part_or_assembly_id"] = "PART-001"
             record["task"]["confirmed_specification"].pop("building_id", None)
