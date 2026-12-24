@@ -1,50 +1,58 @@
 # Visual review candidate — Innerscene 17 × 9 m house drafting set
 
-**Status:** Candidate for user visual review only. No drawing image bytes are stored in this GitHub folder yet, and this is not approved training data.
+**Status:** Source drawings have been reviewed by the user as visually acceptable. This page links to the original sheets. The original DXF/PDF image bytes are not yet stored as GitHub image assets, so these are source-viewer links rather than embedded GitHub-hosted image previews. No Phase 3 training data has been admitted yet.
 
-The original source package is identified as one generic two-storey house drawing set with an overall 17 × 9 m footprint. Its G-001 cover page states that the package contains 14 sheets and that the entry folder also holds a combined PDF. Twelve sheet pages have been found so far. Two sheets remain unidentified; no matching plumbing sheet or complete per-floor electrical/HVAC set has been confirmed.
+The original source is a generic two-storey 17 × 9 m house drafting set. Its G-001 cover page declares 14 sheets and states that the entry folder contains a combined PDF. Twelve sheet pages have been individually identified. The source pages explicitly state CC0. The project is a generic example, not a construction-certified drawing set.
 
-## Please inspect these two original floor-plan sheets
+## Architecture — user-reviewed
 
 ### A-201 — Ground floor
-[Open the ground-floor drawing in the Innerscene viewer](https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA)
+[**Open the original ground-floor drawing**](https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA)
 
-[Open the A-201 source page and CC0 details](https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2)
+[Source page, drawing details and CC0 licence](https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2)
 
-Source page description includes room names/areas, door and window tags, door swing arcs, glazing, porch, grid and dimensions.
+The source page describes living, family, foyer, stair, powder, dining, pantry, mud/laundry, kitchen and two-car garage, with door/window tags, door swings, glazing, porch, grids and dimensions.
 
 ### A-202 — Upper floor
-[Open the upper-floor drawing in the Innerscene viewer](https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G)
+[**Open the original upper-floor drawing**](https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G)
 
-[Open the A-202 source page and CC0 details](https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe)
+[Source page, drawing details and CC0 licence](https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe)
 
-Source page description includes the primary bedroom with ensuite and walk-in closet, two further bedrooms, hall bathroom, study, stair/landing, room names/areas, door/window tags, grid and dimensions.
+The source page describes a primary bedroom with ensuite and walk-in closet, two bedrooms, hall bath, study, landing and stair, with room labels/areas, door/window tags, grid and dimensions.
 
-### G-001 — Cover sheet and index
-[Open the source cover/index in the Innerscene viewer](https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r)
+## Building-services sheets found in the same source set
 
-[Open the G-001 source page](https://www.innerscene.com/tools/library/drawings/house-drafting-set-g-001-cover-sheet-and-sheet-index-with-co-b1a1de95)
+### E-101 — Electrical and lighting
+[**Open the original electrical/lighting drawing**](https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T)
 
-## Other identified sheets in this same named set
+[Source page and CC0 details](https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32)
 
+This is identified as the 17 × 9 m house set. The page describes ground-floor ceiling lights, duplex outlets, switches, smoke/CO alarms, exterior lights, a panel and legend.
+
+### M-101 — HVAC
+[**Open the original HVAC drawing**](https://www.innerscene.com/v/7j6CMT0kX18jTuVFxJWYcZ)
+
+[Source page and CC0 details](https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f)
+
+This is also identified as the 17 × 9 m house set. The page describes a furnace in the mud room, supply trunk and branch ducts to registers, a return grille and outdoor condensing unit.
+
+## Other individually identified sheets
+
+- G-001 cover sheet and 14-sheet index: [open the original cover/index](https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r)
 - A-101 site plan
 - A-203 roof plan
 - A-301 front/rear elevations
 - A-401 building sections
-- A-501 wall section/details
+- A-501 wall section and details
 - A-601 door, window and room-finish schedules
 - S-101 foundation and framing plans
-- E-101 electrical and lighting
-- M-101 HVAC
 
-All identified source pages describe the same 17 × 9 m house drafting set and explicitly state CC0. The source itself describes these as generic examples, with no real address and not for construction. This makes it a potentially useful drawing-reconstruction reference, not a certified construction package.
+## What is not yet confirmed
 
-## Not yet complete
+1. Two of the 14 indexed sheets have not been individually located. They may include plumbing sheets, but that is not established.
+2. No plumbing sheet for this exact 17 × 9 m building has yet been verified.
+3. Matching upper-floor electrical and HVAC plans have not been confirmed.
+4. The original downloadable DXF/PDF/SVG files and combined PDF have not been materialized into this repository or SHA-256 checked.
+5. A GitHub-hosted image preview requires the original sheet files to be downloaded and rendered as full-sheet PNG/SVG assets. The current GitHub links above open the original Innerscene viewers; they are not substitutes for those repository assets.
 
-1. Two of the 14 indexed sheets have not been individually identified.
-2. No plumbing drawing has been found for this same building.
-3. The matching per-floor electrical/HVAC coverage is not established.
-4. Original DXF/PDF/SVG bytes have not yet been downloaded into this repository, hashed or rendered here.
-5. User review has not yet been recorded.
-
-**No training is authorized by this page.** After visual review, the full source package still has to be materialized and hashed, every sheet reconciled, and the required same-building MEP gaps resolved. Any later positive operator record must include independent native reconstructions and receipts from each required host.
+**Training status: HOLD.** User visual acceptance of A-201/A-202 does not waive full source reconciliation, same-building MEP completeness, file materialization, image hashes, native four-host reconstruction or save/close/reopen evidence.
