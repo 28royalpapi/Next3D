@@ -1,6 +1,6 @@
 # NextAI Phase 3 — User Review Package
 
-**Status:** Ready for scope review; **not** ready for GPU submission or model acceptance.  
+**Status:** Ready for scope review; **not** ready for GPU submission, native trace collection completion or model acceptance.  
 **Branch:** `nextai-phase3-native-reconstruction-operator-20261224`  
 **Audited commit before this review-pack update:** `3d6d5b0f90cbf02047ab140cf16446ee35ba887a`
 
@@ -39,6 +39,22 @@ The toolbar screenshot is still required when it is evidence for a visible UI co
 The agreed proposal is **6,000 additional optimizer steps** (not 6,000 commands or 6,000 drawings). The six stage windows and per-host allocation are in `phase3_training_budget.v1.json`. It retains equal four-host coverage for toolbar grounding, architecture, same-building MEP, editing/recovery and integrated tasks; mechanical parts are assigned to AutoCAD and FreeCAD.
 
 Phase 3 must start only from the receipt-verified Phase 2 final adapter at step 10,000 (16,000 cumulative). The planned Phase 3 end is 6,000 additional steps (22,000 cumulative). No Phase 3 Kaggle GPU run has been submitted.
+
+## Paired four-host data gate
+
+A "four-host group" is one reference bundle that is rebuilt separately in all four applications. It therefore produces four independent positive native sessions and four different saved native project hashes, while all four sessions share the same source-image hashes and confirmed-requirements hash.
+
+The proposed minimum group quota for the full 6,000-step run is:
+
+| Split | Architectural building groups | Same-building MEP groups | Total groups | Native sessions across four hosts |
+|---|---:|---:|---:|---:|
+| Train | 469 | 281 | 750 | 3,000 |
+| Validation | 47 | 28 | 75 | 300 |
+| Held-out test | 47 | 28 | 75 | 300 |
+
+These are **proposed data quotas in this approval package**, not captured records and not a claim that the images or native sessions already exist. The 6,000-step trainer will refuse to start without them. Additional mechanical-part examples target AutoCAD and FreeCAD. Edit/undo/recovery tasks carry state/action evidence and do not need a separate engineering reference image.
+
+For the MEP family, every bundle must contain at least the ground and upper architectural plans plus the same building's electrical, HVAC/mechanical-services and plumbing sheets. The four hosts must each pass the specified same-building coordination checks; a host with a missing native function is marked BLOCKED, not silently counted as passed.
 
 ## Important source-material finding
 
