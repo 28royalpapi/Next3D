@@ -1,0 +1,160 @@
+{
+  "schema_version": "nextai.phase3.training-budget.v1",
+  "phase": "operator_phase3",
+  "status": "PROPOSED_FIXED_BUDGET_NOT_SUBMITTED",
+  "purpose": "Targeted multimodal supervised fine-tuning that binds the existing reasoning and visual capability to verified native UI/tool selection, execution, reconstruction, editing, recovery and persistence.",
+  "optimizer_steps": {
+    "planned_additional_steps": 6000,
+    "target_global_step": 6000,
+    "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
+    "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
+    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned, the Phase 3 dataset passes all trace/image/schema/state/round-trip checks, and a multimodal training smoke test passes.",
+    "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
+    "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
+  },
+  "model": {
+    "base_model": "Qwen/Qwen3.5-0.8B",
+    "initialization": "verified Phase 2 final adapter after step 10,000",
+    "initialization_mode": "load Phase 2 final LoRA weights as Phase 3 starting weights; use a fresh Phase 3 optimizer/scheduler unless a Phase 3 checkpoint is being resumed",
+    "multimodal_training": "Use the existing Qwen3.5 multimodal vision-language path; load the actual reference drawings and active-application screenshots as image inputs and adapt vision and language LoRA pathways.",
+    "scope": "Target model gaps in mapping visual task context and live tool schemas to correct action-plan sequences. SDK/native command execution, version support, undo and save/reopen are runtime software responsibilities, not facts the model can learn instead of the adapters."
+  },
+  "stages": [
+    {
+      "name": "live_workspace_toolbar_and_tool_grounding",
+      "start": 1,
+      "end": 800,
+      "steps": 800,
+      "host_steps": {
+        "autocad": 200,
+        "revit": 200,
+        "freecad": 200,
+        "bimcraft": 200
+      },
+      "objective": "Read actual active-application screenshots; identify host/version, visible ribbon/workbench/palette/MCP controls, icons/labels/panel paths and exact live native tool/schema bindings. Distinguish observation from execution permission."
+    },
+    {
+      "name": "architectural_image_to_native_reconstruction",
+      "start": 801,
+      "end": 2800,
+      "steps": 2000,
+      "host_steps": {
+        "autocad": 500,
+        "revit": 500,
+        "freecad": 500,
+        "bimcraft": 500
+      },
+      "objective": "Reconstruct apartments, 1–10-bedroom programmes, large houses/mansions and multi-storey buildings from supplied plans. Preserve dimensions, walls, doors/windows, stairs, dog-leg/half-turn landings, floor openings, voids, roofs, elevations and sections. Produce real editable native output."
+    },
+    {
+      "name": "same_building_coordinated_mep_reconstruction",
+      "start": 2801,
+      "end": 4000,
+      "steps": 1200,
+      "host_steps": {
+        "autocad": 300,
+        "revit": 300,
+        "freecad": 300,
+        "bimcraft": 300
+      },
+      "objective": "From the same architectural building and floor references, create separate coordinated electrical, HVAC/mechanical-services and plumbing drawings/models. Preserve levels, rooms, shafts, openings, risers, devices, fixtures, equipment, routes, connectivity and clash checks."
+    },
+    {
+      "name": "dimensioned_mechanical_parts_and_assemblies",
+      "start": 4001,
+      "end": 5000,
+      "steps": 1000,
+      "host_steps": {
+        "autocad": 500,
+        "revit": 0,
+        "freecad": 500,
+        "bimcraft": 0
+      },
+      "objective": "Reconstruct dimensioned mechanical components/assemblies, orthographic views, sections, datums, holes, slots, radii, tolerances, solids and feature relationships in AutoCAD and FreeCAD. Revit and BIMCraft mechanical-services work is covered in the coordinated MEP stage; do not fabricate unsupported machining features."
+    },
+    {
+      "name": "native_edit_undo_recovery_and_persistence",
+      "start": 5001,
+      "end": 5600,
+      "steps": 600,
+      "host_steps": {
+        "autocad": 150,
+        "revit": 150,
+        "freecad": 150,
+        "bimcraft": 150
+      },
+      "objective": "Modify existing objects, select accurately, recover geometry, use the host's real committed undo path, save, close, reopen and verify identical persisted state."
+    },
+    {
+      "name": "integrated_end_to_end_operator_tasks",
+      "start": 5601,
+      "end": 6000,
+      "steps": 400,
+      "host_steps": {
+        "autocad": 100,
+        "revit": 100,
+        "freecad": 100,
+        "bimcraft": 100
+      },
+      "objective": "Complete the full observe, interpret, plan, approve, execute, inspect, edit, undo, save, close, reopen and verify loop from engineering reference to native project."
+    }
+  ],
+  "data_contract": {
+    "evidence_class": "real_native_application_execution_trace",
+    "required_pairing": "reference drawing image(s) + confirmed requirements + active host screenshot and live UI catalogue + exact native schemas + model action plan + successful native actions + validated saved native project",
+    "actual_host_execution_required": true,
+    "visual_reference_images_required": true,
+    "active_application_screenshots_required": true,
+    "toolbar_control_screen_rectangles_required": true,
+    "action_to_visible_control_binding_required": true,
+    "action_to_live_tool_schema_hash_required": true,
+    "successful_native_result_required": true,
+    "before_after_state_chain_required": true,
+    "edit_and_undo_evidence_required": true,
+    "save_close_reopen_evidence_required": true,
+    "independent_geometry_or_semantic_validation_required": true,
+    "version_and_host_identity_required": true,
+    "train_validation_test_project_lineage_isolation_required": true,
+    "failed_or_partial_sessions_are_negative_or_diagnostic_data_not_positive_demonstrations": true,
+    "synthetic_reference_images_allowed_only_when_source_geometry_and_dimensions_are_known_and_the_final_native_output_is_independently_validated": true,
+    "documentation_derived_operation_procedures_are_not_positive_native_traces": true
+  },
+  "data_collection": {
+    "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
+    "training_location": "Kaggle GPU consumes the captured, validated, versioned dataset; it does not replace the real Windows CAD/BIM execution environment.",
+    "phase3_builder_minimum_records_per_host_and_split": {
+      "train": 50,
+      "validation": 10,
+      "test": 10
+    },
+    "minimum_is_only_a_data_admission_floor": true,
+    "full_6000_step_submission_requires_additional_coverage_review": "Review unique project lineages, drawing families, versions, action diversity and expected data reuse before submitting. The 50/10/10 floor alone is not sufficient evidence of a broad professional corpus.",
+    "held_out_challenges_excluded_from_training": true
+  },
+  "verification": {
+    "evaluate_every_optimizer_steps": 500,
+    "do_not_use_held_out_test_for_gradient_updates": true,
+    "model_metrics": [
+      "correct_host_and_version_identification",
+      "drawing_interpretation_checks",
+      "native_tool_schema_selection_accuracy",
+      "action_plan_tool_and_argument_accuracy",
+      "complete_native_task_success_rate",
+      "edit_and_undo_success_rate",
+      "save_close_reopen_integrity",
+      "architectural_geometry_and_bim_semantic_pass_rate",
+      "electrical_hvac_plumbing_connectivity_and_coordination_pass_rate",
+      "mechanical_dimension_and_solid_validity_pass_rate"
+    ],
+    "runtime_release_gates_remain_separate": true,
+    "two_blind_reconstruction_challenges_required": true,
+    "all_four_host_desktop_acceptance_required": true
+  },
+  "warnings": [
+    "The 6,000 steps are a proposed targeted fine-tuning budget, not a currently running job.",
+    "Do not run Phase 3 from the incomplete 5,200 Phase 2 checkpoint. Wait for the Phase 2 10,000-step final receipt and adapter hash.",
+    "Do not use blind test images or their outputs in training, prompt tuning or dataset generation.",
+    "A model fine-tune cannot replace missing SDK/API connector functionality, application permissions, native undo or persistence verification.",
+    "A successful Kaggle run does not prove that the Windows desktop operator works."
+  ]
+}
