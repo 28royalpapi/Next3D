@@ -85,7 +85,18 @@
         "revit": "Native electrical, mechanical and plumbing system elements with connected devices/equipment/pipes/ducts/conduits only where live APIs, loaded families and connectors support them.",
         "freecad": "Native supported Arch/BIM and service layout objects or explicitly labelled schematic service sheets using installed workbench APIs.",
         "bimcraft": "Native service objects only through live supported MCP/native schemas; record unavailable service functions as blocked."
-      }
+      },
+      "required_same_building_validation_checks": [
+        "electrical_plan_is_separate_and_matches_same_building_levels",
+        "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+        "plumbing_plan_is_separate_and_matches_same_building_levels",
+        "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+        "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+        "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+        "mep_risers_connect_the_correct_levels",
+        "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure"
+      ],
+      "validation_policy": "Every required validation must be PASS in the host-native project for a positive MEP record; mark unavailable capability as BLOCKED, not PASS. Do not claim full MEP support in a host without native result evidence."
     },
     "mechanical_components_and_assemblies": {
       "required_hosts": [
@@ -195,7 +206,26 @@
     ],
     "native_output_hashes_must_be_unique_across_hosts": true,
     "one_positive_native_result_per_host": true,
-    "split_isolation": "All four host records for one reference_group_id remain together in exactly one of train, validation or test. No source image hash, reference bundle or project lineage may leak between splits."
+    "split_isolation": "All four host records for one reference_group_id remain together in exactly one of train, validation or test. No source image hash, reference bundle or project lineage may leak between splits.",
+    "minimum_complete_groups_by_split": {
+      "train": {
+        "architectural_building": 469,
+        "coordinated_mep_building": 281
+      },
+      "validation": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28
+      },
+      "test": {
+        "architectural_building": 47,
+        "coordinated_mep_building": 28
+      }
+    },
+    "minimum_group_quota_status": "PROPOSED_WITHIN_APPROVAL_PACKAGE",
+    "task_family_ids": [
+      "architectural_building",
+      "coordinated_mep_building"
+    ]
   },
   "action_sequence": [
     "observe_host_and_workspace",
