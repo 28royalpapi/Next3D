@@ -168,16 +168,19 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = true })', source)
         self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = false })', source)
 
-    def test_freecad_builds_independent_native_storeys_with_levels_slabs_and_stairs(self):
+    def test_freecad_single_level_guard_and_multi_storey_orchestrator_are_separate(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
+        self.assertIn("def build_floor_plan(", source)
+        self.assertIn("supports one level per operation", source)
         self.assertIn("def build_multistorey_building(", source)
-        self.assertIn("assemble_level_stack(plot=plot, levels=levels, voids=voids)", source)
-        self.assertIn("world_offset_mm=level[\"floor_plate\"]", source)
-        self.assertIn("base_elevation_mm=level[\"finished_floor_elevation_mm\"]", source)
+        multi_storey = source.split("def build_multistorey_building(", 1)[1]
+        self.assertIn("assemble_level_stack(plot=plot, levels=levels, voids=voids)", multi_storey)
+        self.assertIn("world_offset_mm=level[\"floor_plate\"]", multi_storey)
+        self.assertIn("base_elevation_mm=level[\"finished_floor_elevation_mm\"]", multi_storey)
         self.assertIn("def _create_checked_slab(", source)
         self.assertIn("def _create_native_staircase(", source)
         self.assertIn("NextAILevelId", source)
-        self.assertNotIn("supports one level per operation", source)
+        self.assertNotIn("supports one level per operation", multi_storey)
 
     def test_multistorey_mep_is_a_separate_approved_native_queue_operation(self):
         handoff = (ROOT / "adapters/universal-host/host_handoff.py").read_text(encoding="utf-8")
