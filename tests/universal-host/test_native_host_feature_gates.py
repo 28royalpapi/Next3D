@@ -120,19 +120,26 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
         self.assertIn("Revit, FreeCAD and BIMCraft remain gated", source)
 
-    def test_revit_rejects_openings_before_native_transaction(self):
+    def test_revit_preflights_family_types_then_creates_hosted_door_window_instances(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        self.assertIn('unsupportedOpenings.GetArrayLength() > 0', source)
-        self.assertIn("does not yet create hosted door/window openings", source)
-        self.assertLess(source.index("does not yet create hosted door/window openings"),
-                        source.index("public static IReadOnlyDictionary<string, object> Build"))
+        build_start = source.index("public static IReadOnlyDictionary<string, object> Build(")
+        transaction_start = source.index("using (Transaction transaction =", build_start)
+        preflight = source[build_start:transaction_start]
+        self.assertIn("BuiltInCategory.OST_Doors", preflight)
+        self.assertIn("BuiltInCategory.OST_Windows", preflight)
+        self.assertIn("no loaded {kind} family type", preflight)
+        self.assertIn("CreateOpeningFamilySymbol(", source)
+        self.assertIn("doc.Create.NewFamilyInstance(", source)
+        self.assertIn("instance.Host.Id != host.Id", source)
 
-    def test_freecad_rejects_openings_before_loading_native_modules(self):
+    def test_freecad_creates_native_arch_hosted_openings_with_geometry_validation(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        self.assertIn('if plan.get("openings"):', source)
-        self.assertIn("before opening a FreeCAD transaction", source)
-        self.assertLess(source.index('if plan.get("openings"):'),
-                        source.index("App, Draft, Arch = _freecad_modules()"))
+        self.assertIn("plan = validate_floor_plan(spec)", source)
+        self.assertIn("Arch.makeWindowPreset(", source)
+        self.assertIn("native_opening.Hosts = [host]", source)
+        self.assertIn('native_opening.IfcType = "Door" if opening["kind"] == "door" else "Window"', source)
+        self.assertIn("native_opening.Shape", source)
+        self.assertIn("native_opening.Shape.isValid()", source)
 
     def test_bimcraft_rejects_openings_before_any_mcp_dry_run(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
