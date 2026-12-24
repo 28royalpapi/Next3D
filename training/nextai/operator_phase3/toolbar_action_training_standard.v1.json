@@ -1,0 +1,181 @@
+{
+  "schema_version": "nextai.operator-phase3-toolbar-action-standard.v1",
+  "status": "PREPARATION_STANDARD_NOT_A_CAPTURED_DATASET",
+  "purpose": "Supplement the existing host-specific native operation procedures with real, version-isolated examples of selecting and using the actual UI tools in AutoCAD, Revit, FreeCAD and BIMCraft.",
+  "phase_separation": {
+    "phase1": "The original 6,000-step adapter remains the model warm-start.",
+    "phase2": "The recovered Phase 2 run and its original data fingerprint remain immutable and resumable. Its 7,600 operation records are documentation-derived procedures, not live toolbar execution traces.",
+    "phase3": "New captured UI/action traces are a separate supplemental dataset and must not be inserted into the existing Phase 2 dataset or represented as having been learned in the first 5,200 steps."
+  },
+  "supported_hosts": [
+    "autocad",
+    "revit",
+    "freecad",
+    "bimcraft"
+  ],
+  "capture_requirements": {
+    "actual_process": true,
+    "exact_host_version_and_update": true,
+    "local_active_document": true,
+    "native_live_ui_inventory": true,
+    "ui_capture_must_be_read_only": true,
+    "capture_must_not_invoke_actions": true,
+    "tool_schema_discovered_in_same_session": true,
+    "toolbar_or_ribbon_surface_must_be_visible_and_enabled": true,
+    "explicit_surface_to_native_tool_binding": true,
+    "fuzzy_surface_matching_forbidden": true,
+    "surface_schema_hash_must_match_live_tool_schema": true
+  },
+  "task_sequence": [
+    "inspect_active_workspace_and_current_document",
+    "capture_real_versioned_ribbon_toolbar_menu_or_mcp_catalogue",
+    "identify_exact_visible_native_control_and_live_tool_schema",
+    "read_drawing_or_workspace_and_confirm_dimensions_and_requirements",
+    "select_a_native_operation_and_record_its_arguments",
+    "request_user_approval_before_mutating_the_project",
+    "execute_the_typed_native_operation_in_the_active_host",
+    "inspect_actual_native_object_ids_and_geometry_or_semantic_relationships",
+    "recompute_and_run_host_specific_validation",
+    "save_native_project",
+    "close_and_reopen_native_project",
+    "verify_reopened_state_matches_the_saved_post_action_state"
+  ],
+  "positive_trace_requirements": {
+    "schema_version": "nextai.native-operator-trace.v1",
+    "require_native_success": true,
+    "require_native_before_and_after_state": true,
+    "require_transaction_or_execution_id": true,
+    "require_native_result_not_dry_run": true,
+    "require_exact_ui_surface_ref_on_every_action": true,
+    "require_live_tool_id_and_schema_version": true,
+    "require_input_schema_sha256_match": true,
+    "require_ui_catalogue_sha256_match": true,
+    "require_geometry_or_native_semantic_checks": true,
+    "require_save_close_reopen": true,
+    "require_native_project_hash_and_round_trip_evidence": true,
+    "require_source_permission_and_privacy_review": true,
+    "failed_or_partial_operations_must_not_be_positive_training": true
+  },
+  "host_specific_observation": {
+    "autocad": {
+      "live_surface": "Autodesk.Windows.ComponentManager.Ribbon",
+      "preserve": [
+        "ribbon_tab",
+        "panel",
+        "button_text",
+        "command_parameter",
+        "tooltip",
+        "visible",
+        "enabled"
+      ],
+      "examples_of_native_drawing_tasks": [
+        "LINE",
+        "PLINE",
+        "ARC",
+        "OFFSET",
+        "TRIM",
+        "EXTEND",
+        "FILLET",
+        "DIMLINEAR",
+        "LAYER"
+      ],
+      "use_exact_adapter": true
+    },
+    "revit": {
+      "live_surface": "Autodesk Revit ribbon and live Revit API tool catalogue",
+      "preserve": [
+        "ribbon_tab",
+        "panel",
+        "button_text",
+        "command_identifier",
+        "tooltip",
+        "visible",
+        "enabled"
+      ],
+      "examples_of_native_model_tasks": [
+        "levels",
+        "walls",
+        "doors",
+        "windows",
+        "rooms",
+        "floors",
+        "stairs",
+        "roofs",
+        "dimensions",
+        "schedules"
+      ],
+      "use_exact_adapter": true
+    },
+    "freecad": {
+      "live_surface": "FreeCADGui.listCommands plus active Qt QToolBar and QAction inventory",
+      "preserve": [
+        "active_workbench",
+        "toolbar",
+        "action_text",
+        "object_name",
+        "tooltip",
+        "shortcut",
+        "command_data",
+        "visible",
+        "enabled"
+      ],
+      "examples_of_native_model_tasks": [
+        "Draft",
+        "Sketcher",
+        "Part",
+        "PartDesign",
+        "Arch",
+        "TechDraw"
+      ],
+      "use_exact_adapter": true
+    },
+    "bimcraft": {
+      "live_surface": "Active BIMCraft MCP tools/list and list_commands",
+      "preserve": [
+        "tool_name",
+        "description",
+        "input_schema",
+        "native_command_id",
+        "command_parameter_schema"
+      ],
+      "use_exact_adapter": true
+    }
+  },
+  "training_split_policy": {
+    "unit_of_grouping": "project_lineage_id",
+    "prevent_same_project_across_splits": true,
+    "prevent_duplicate_visual_hashes_across_splits": true,
+    "train_validation_test": [
+      "train",
+      "validation",
+      "test"
+    ],
+    "keep_exact_application_version_and_update_in_each_record": true,
+    "avoid_splitting_one_redraw_session_across_splits": true
+  },
+  "target_allocation": {
+    "autocad": "highest allocation; dedicated 2D drafting, architectural redraw, annotation, editing and DWG save/reopen",
+    "revit": "highest allocation; semantic BIM modelling, hosted components, levels, views, stairs, roofs, schedules and RVT save/reopen",
+    "freecad": "native Draft, Sketcher, PartDesign, Arch and TechDraw operations",
+    "bimcraft": "live MCP command-driven BIM object creation, editing and project persistence"
+  },
+  "non_negotiable_guards": [
+    "A UI inventory is observational evidence, never execution permission.",
+    "Do not record a toolbar click as a native operation unless the host confirms the actual native result.",
+    "Do not infer an action from a ribbon label alone; bind it explicitly to a discovered native tool schema.",
+    "Do not fabricate toolbar screenshots, action traces, host versions, command results or save/reopen receipts.",
+    "Do not count docs-derived procedures as successful desktop execution.",
+    "Do not use an AutoCAD or Revit tool schema from another year/update.",
+    "Do not claim BIMCraft door/window creation until its live command exists and passes native acceptance.",
+    "Do not change the recovered Phase 2 dataset manifest or checkpoint provenance to accommodate Phase 3 records."
+  ],
+  "release_gate": {
+    "require_actual_traces_from_all_four_hosts": true,
+    "require_real_redraw_and_edit_tasks": true,
+    "require_native_object_and_geometry_or_semantic_acceptance": true,
+    "require_save_close_reopen": true,
+    "require_host_version_matrix_evidence": true,
+    "require_training_and_held_out_evaluation_after_capture": true,
+    "current_status": "NOT_YET_MET_NO_LIVE_PHASE3_TRACES_CAPTURED"
+  }
+}
