@@ -91,7 +91,7 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         schema = item["parameters"]
         self.assertIn("building_spec", schema["required"])
         building = schema["properties"]["building_spec"]
-        self.assertEqual(building["required"], ["plot", "levels", "staircases"])
+        self.assertEqual(building["required"], ["plot", "levels", "staircases", "roof"])
         self.assertEqual(building["properties"]["levels"]["maxItems"], 100)
         stair = building["properties"]["staircases"]["items"]["properties"]["type"]
         self.assertEqual(set(stair["enum"]), {"straight", "dog_leg", "half_turn"})
