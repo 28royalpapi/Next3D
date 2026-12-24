@@ -35,6 +35,64 @@ PHASE2_MIN_STAIR_REFERENCE_PLANS = int(TRAINING_PROFILE.get("min_stair_reference
 PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shapes"])
 
 
+def phase2_resume_provenance(
+    previous_config: dict[str, Any],
+    *,
+    current_phase2_manifest_sha256: str,
+) -> dict[str, Any] | None:
+    """Recover and verify Phase 2 identity when resuming a saved Trainer checkpoint."""
+    if previous_config.get("phase") != "operator_phase2":
+        return None
+
+    expected = {
+        "phase1_optimizer_steps": 6000,
+        "phase2_optimizer_steps_target": PHASE2_OPERATOR_STEPS,
+        "cumulative_optimizer_step_target": 6000 + PHASE2_OPERATOR_STEPS,
+    }
+    mismatches = {
+        key: {"expected": value, "actual": previous_config.get(key)}
+        for key, value in expected.items()
+        if previous_config.get(key) != value
+    }
+    previous_manifest_sha256 = str(
+        previous_config.get("phase2_dataset_manifest_sha256") or ""
+    )
+    if previous_manifest_sha256 != current_phase2_manifest_sha256:
+        mismatches["phase2_dataset_manifest_sha256"] = {
+            "expected": previous_manifest_sha256 or "present",
+            "actual": current_phase2_manifest_sha256,
+        }
+
+    fingerprint = previous_config.get("initial_adapter_fingerprint")
+    if not isinstance(fingerprint, dict) or not all(
+        fingerprint.get(key)
+        for key in ("adapter_config_sha256", "adapter_weights_sha256", "base_model_name_or_path")
+    ):
+        mismatches["initial_adapter_fingerprint"] = {
+            "expected": "verified Phase 1 adapter fingerprint",
+            "actual": fingerprint,
+        }
+
+    if mismatches:
+        raise ValueError(
+            "Phase 2 checkpoint provenance does not match the original run: "
+            + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+
+    return {
+        "phase": "operator_phase2",
+        "phase1_optimizer_steps": 6000,
+        "phase2_optimizer_steps_target": PHASE2_OPERATOR_STEPS,
+        "cumulative_optimizer_step_target": 6000 + PHASE2_OPERATOR_STEPS,
+        "initial_adapter_fingerprint": fingerprint,
+        "phase2_dataset_manifest_sha256": previous_manifest_sha256,
+        # Phase 1's optimizer was intentionally not carried into Phase 2.
+        "optimizer_state_restored": False,
+        # This flag records that this continuation restores Phase 2's own Trainer state.
+        "phase2_resume_optimizer_state_restored": True,
+    }
+
+
 def validate_operator_phase2_manifest(
     manifest: dict[str, Any],
     *,
@@ -841,26 +899,73 @@ def main() -> int:
         parser.error("batch size and gradient accumulation must be positive")
 
     phase2_manifest = None
+    phase2_manifest_sha256 = None
     initial_adapter_fingerprint = None
-    if args.initial_adapter is not None:
-        if args.resume_from_checkpoint is not None:
-            parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+    resume_previous_config = None
+    resume_checkpoint_step = 0
+
+    if args.resume_from_checkpoint is not None:
+        resume_checkpoint = args.resume_from_checkpoint.resolve()
+        if not resume_checkpoint.is_dir():
+            parser.error(f"Resume checkpoint directory does not exist: {resume_checkpoint}")
+        trainer_state_path = resume_checkpoint / "trainer_state.json"
+        if not trainer_state_path.is_file():
+            parser.error("Resume checkpoint is missing trainer_state.json.")
+        try:
+            resume_state = json.loads(trainer_state_path.read_text(encoding="utf-8"))
+            resume_checkpoint_step = int(resume_state.get("global_step", 0))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            parser.error(f"Cannot read the checkpoint Trainer state: {exc}")
+        if resume_checkpoint_step < 1 or resume_checkpoint_step >= args.max_steps:
+            parser.error(
+                f"Resume checkpoint step {resume_checkpoint_step} must be between 1 and "
+                f"{args.max_steps - 1}; refusing an empty or already-complete continuation."
+            )
+        previous_config_path = args.output_dir.resolve() / "training_config.json"
+        if not previous_config_path.is_file():
+            parser.error(
+                "Safe resume requires the original training_config.json alongside the recovered checkpoint."
+            )
+        try:
+            resume_previous_config = json.loads(previous_config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"Cannot read the original training_config.json: {exc}")
+
+    is_phase2_resume = bool(
+        resume_previous_config
+        and resume_previous_config.get("phase") == "operator_phase2"
+    )
+    if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
+        parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
+
+    if args.initial_adapter is not None or is_phase2_resume:
         if args.max_seq_length < 4096:
             parser.error("Phase 2 native floor-plan/building proposals require --max-seq-length of at least 4096.")
         manifest_path = args.data_dir / "dataset_manifest.json"
         if not manifest_path.is_file():
             parser.error("Phase 2 requires a validated dataset_manifest.json from phase2_dataset.py.")
         phase2_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        phase2_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         try:
             validate_operator_phase2_manifest(
                 phase2_manifest,
                 max_steps=args.max_steps,
                 cross_host_mep_approved=args.confirm_cross_host_mep_allocation,
             )
+            if is_phase2_resume:
+                resume_provenance = phase2_resume_provenance(
+                    resume_previous_config,
+                    current_phase2_manifest_sha256=phase2_manifest_sha256,
+                )
+                if resume_provenance is None:
+                    raise ValueError("The recovered checkpoint is not a verified Phase 2 run.")
+                initial_adapter_fingerprint = resume_provenance["initial_adapter_fingerprint"]
         except ValueError as exc:
             parser.error(str(exc))
         if args.confirm_cross_host_mep_allocation:
             parser.error("The additional 400 cross-host MEP records were not approved; do not pass this flag.")
+
+    if args.initial_adapter is not None:
         adapter_dir = args.initial_adapter.resolve()
         adapter_config_path = adapter_dir / "adapter_config.json"
         adapter_files = [
@@ -1038,18 +1143,17 @@ def main() -> int:
         if state_path.is_file():
             state_data = json.loads(state_path.read_text(encoding="utf-8"))
             starting_global_step = int(state_data.get("global_step", 0))
+    is_phase2_run = args.initial_adapter is not None or is_phase2_resume
     run_config = {
         "base_model": args.base_model,
-        "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
-        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
-        "phase2_optimizer_steps_target": args.max_steps if args.initial_adapter is not None else None,
-        "cumulative_optimizer_step_target": 6000 + args.max_steps if args.initial_adapter is not None else None,
+        "phase": "operator_phase2" if is_phase2_run else "base_or_legacy_training",
+        "phase1_optimizer_steps": 6000 if is_phase2_run else None,
+        "phase2_optimizer_steps_target": args.max_steps if is_phase2_run else None,
+        "cumulative_optimizer_step_target": 6000 + args.max_steps if is_phase2_run else None,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
-        "phase2_dataset_manifest_sha256": (
-            hashlib.sha256((args.data_dir / "dataset_manifest.json").read_bytes()).hexdigest()
-            if args.initial_adapter is not None else None
-        ),
-        "optimizer_state_restored": False if args.initial_adapter is not None else None,
+        "phase2_dataset_manifest_sha256": phase2_manifest_sha256 if is_phase2_run else None,
+        "optimizer_state_restored": False if is_phase2_run else None,
+        "phase2_resume_optimizer_state_restored": is_phase2_resume,
         "method": "LoRA supervised fine-tuning with Unsloth-managed precision",
         "max_steps": args.max_steps,
         "global_step_at_start": starting_global_step,
@@ -1177,16 +1281,17 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
-        "phase": "operator_phase2" if args.initial_adapter is not None else "base_or_legacy_training",
-        "phase1_optimizer_steps": 6000 if args.initial_adapter is not None else None,
+        "phase": "operator_phase2" if is_phase2_run else "base_or_legacy_training",
+        "phase1_optimizer_steps": 6000 if is_phase2_run else None,
         "phase2_optimizer_steps_completed": int(trainer.state.global_step),
         "cumulative_optimizer_steps_completed": (
-            6000 + int(trainer.state.global_step) if args.initial_adapter is not None
+            6000 + int(trainer.state.global_step) if is_phase2_run
             else int(trainer.state.global_step)
         ),
-        "optimizer_state_restored": False if args.initial_adapter is not None else None,
+        "optimizer_state_restored": False if is_phase2_run else None,
+        "phase2_resume_optimizer_state_restored": is_phase2_resume,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
-        "phase2_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if args.initial_adapter is not None else None,
+        "phase2_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if is_phase2_run else None,
         "global_step": int(trainer.state.global_step),
         "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",
