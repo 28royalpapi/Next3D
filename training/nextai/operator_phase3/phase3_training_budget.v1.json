@@ -347,5 +347,110 @@
     "source_geometry_required": true,
     "door_window_opening_host_validation_required": true,
     "package_gate": "Do not start Phase 3 training until a real source-led image bundle is materialized, visually approved and paired with successful host-native action traces."
+  },
+  "architectural_principles_and_interactive_editing_proposal": {
+    "status": "PROPOSED_SUBALLOCATION_NOT_YET_USER_APPROVED",
+    "adds_optimizer_steps": false,
+    "parent_budget_steps": 6000,
+    "focused_steps": 1500,
+    "recommendation": "Reserve 1,500 steps inside the existing 6,000-step Phase 3 budget rather than increasing the run to 7,500 before the data and native acceptance gates pass.",
+    "allocation": [
+      {
+        "name": "architectural_floorplan_principles_and_topology",
+        "steps": 900,
+        "host_steps": {
+          "autocad": 225,
+          "revit": 225,
+          "freecad": 225,
+          "bimcraft": 225
+        },
+        "parent_stage": "architectural_image_to_native_reconstruction",
+        "parent_stage_range": "801-2800",
+        "requirements": [
+          "space regions are not wall boxes",
+          "one external perimeter and each shared partition once",
+          "wall junctions and room-boundary graph",
+          "room access, adjacency, circulation and area constraints",
+          "correct stair flights, landings, openings and floor-to-floor alignment",
+          "dimensions, room labels and whole-sheet reconstruction"
+        ]
+      },
+      {
+        "name": "door_window_opening_semantics_and_user_requested_edits",
+        "steps": 300,
+        "host_steps": {
+          "autocad": 75,
+          "revit": 75,
+          "freecad": 75,
+          "bimcraft": 75
+        },
+        "parent_stage": "native_edit_undo_recovery_and_persistence",
+        "parent_stage_range": "5001-5600",
+        "requirements": [
+          "door is placed in a real opening in its host wall",
+          "correct opening width, leaf count, hinge/hand, facing and swing",
+          "double door is one coordinated opening with two leaves, not two unrelated single doors",
+          "window is in the correct external wall with a real opening",
+          "widen/resize/move/replace a selected door or window while preserving all unchanged constraints",
+          "check adjacent walls, columns, clear width, room relationships and clashes before mutation"
+        ]
+      },
+      {
+        "name": "conversational_design_intake_and_approval",
+        "steps": 150,
+        "host_steps": {
+          "autocad": 38,
+          "revit": 38,
+          "freecad": 37,
+          "bimcraft": 37
+        },
+        "parent_stage": "integrated_end_to_end_operator_tasks",
+        "parent_stage_range": "5601-6000",
+        "requirements": [
+          "ask one important question at a time",
+          "capture building type, plot/floorplate dimensions and storeys",
+          "capture bedroom, sitting-room, ensuite and room-area requirements",
+          "ask whether to use stated room areas or proposed defaults",
+          "show room schedule, area budget, adjacency plan and unresolved assumptions",
+          "request approval before native mutation"
+        ]
+      },
+      {
+        "name": "conversational_revision_native_edit_and_result_verification",
+        "steps": 150,
+        "host_steps": {
+          "autocad": 38,
+          "revit": 38,
+          "freecad": 37,
+          "bimcraft": 37
+        },
+        "parent_stage": "integrated_end_to_end_operator_tasks",
+        "parent_stage_range": "5601-6000",
+        "requirements": [
+          "retain stable identity of created rooms, doors, windows and walls across turns",
+          "resolve natural-language reference to selected native object IDs",
+          "propose exact edit and explain affected geometry before approval",
+          "execute through current live host tool/schema",
+          "verify the changed opening, wall, dimensions and room topology",
+          "report actual result; support further edits, undo and save/reopen"
+        ]
+      }
+    ],
+    "mandatory_record_requirements": [
+      "Every positive architecture/edit example must include a source drawing image or verified native before-state, active-host screenshot, host/version, live toolbar/ribbon/workbench catalogue, exact native tool/schema hash, actual action receipts, independent geometry/semantic checks and save/close/reopen evidence.",
+      "The same approved architecture reference image bytes and requirements are replayed independently in AutoCAD, Revit, FreeCAD and BIMCraft.",
+      "Revit and BIMCraft use their own live tool IDs, schemas, native objects and receipts even where their workflows look similar.",
+      "No assistant-authored schematic or documentation-only procedure may stand in for a successful native execution.",
+      "A failed or partial edit is diagnostic/negative evidence, never a successful positive demonstration."
+    ],
+    "required_acceptance_checks": [
+      "No detached door leaf, door swing arc or door symbol without a real wall opening.",
+      "Door connects the intended pair of adjacent spaces and its swing clears the intended room/circulation.",
+      "Double-door leaves, meeting stile, active leaf and total clear opening agree with the approved dimensions.",
+      "Window enlargement modifies the actual wall opening and frame representation, not just the symbol; surrounding walls and structural elements remain valid.",
+      "Unchanged room boundaries, door/window positions and levels remain unchanged after an edit.",
+      "A later natural-language revision correctly targets the previously created object without asking the user to repeat known context."
+    ],
+    "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission."
   }
 }
