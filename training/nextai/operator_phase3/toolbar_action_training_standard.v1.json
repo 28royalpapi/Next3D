@@ -182,7 +182,8 @@
   "same_reference_reconstruction": {
     "required_for": [
       "architecture",
-      "same_building_coordinated_mep"
+      "same_building_coordinated_mep",
+      "mechanical_component_assembly"
     ],
     "hosts": [
       "autocad",
@@ -190,13 +191,31 @@
       "freecad",
       "bimcraft"
     ],
-    "invariant": "Exact same reference bundle ID/hash and confirmed requirements hash; one independent host-native project and successful action trace per host.",
+    "invariant": "The exact same source-sheet hashes and confirmed requirements are replayed independently by every required host. Each required host creates a distinct native project with its own live UI/tool schema and successful action trace; cross-host conversion never passes.",
     "forbidden": [
       "cross-host project conversion presented as a native reconstruction",
       "using a host's final native output as another host's input",
       "marking one host passed based on another host's result"
     ],
-    "split_grouping": "All four host records for one reference group remain inside one split."
+    "split_grouping": "All four host records for one reference group remain inside one split.",
+    "hosts_by_task_family": {
+      "architectural_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "same_building_coordinated_mep": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "mechanical_component_assembly": [
+        "autocad",
+        "freecad"
+      ]
+    }
   },
   "no_drawing_image_for_state_operations": {
     "stages": [
@@ -219,7 +238,7 @@
       "reopen receipt",
       "reopened native state validation"
     ],
-    "note": "An active-app screenshot may still document the visible toolbar/control. That is UI evidence, not a reference drawing image."
+    "note": "An active-host screenshot may document the visible toolbar/control and UI state, but edit/undo/recovery/save/close/reopen traces do not require a separate engineering reference drawing image."
   },
   "host_specific_tool_use": {
     "rule": "The action plan must bind every executed operation to the exact live UI surface/control and exact native tool ID/schema for that application's installed version.",
