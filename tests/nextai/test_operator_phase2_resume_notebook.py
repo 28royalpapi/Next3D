@@ -55,8 +55,9 @@ class Phase2ResumeNotebookTests(unittest.TestCase):
 
     def test_training_cell_resumes_existing_checkpoint_without_phase1_reinitialization(self):
         source = self.cell(9)
-        self.assertIn('"--resume-from-checkpoint"', source)
-        self.assertNotIn('"--initial-adapter"', source)
+        command = source.split("command = [", 1)[1].split("\n]", 1)[0]
+        self.assertIn('"--resume-from-checkpoint"', command)
+        self.assertNotIn('"--initial-adapter"', command)
         self.assertNotIn("shutil.rmtree(OUTPUT_DIR)", source)
         self.assertIn("RESUME_CHECKPOINT", source)
 
