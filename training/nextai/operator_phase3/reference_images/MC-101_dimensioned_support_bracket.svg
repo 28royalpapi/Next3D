@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1700" viewBox="0 0 2400 1700">
+<rect width="2400" height="1700" fill="#fff"/>
+<rect x="42" y="42" width="2316" height="1616" fill="none" stroke="#111" stroke-width="4"/>
+<rect x="58" y="58" width="2284" height="1584" fill="none" stroke="#111" stroke-width="1.5"/>
+<text x="95" y="112" font-family="Arial,sans-serif" font-size="28" font-weight="bold">MECHANICAL DESIGN / NEXTAI OPERATOR REFERENCE</text>
+<text x="95" y="166" font-family="Arial,sans-serif" font-size="44" font-weight="bold">DIMENSIONED SUPPORT BRACKET — COMPONENT RECONSTRUCTION</text>
+<text x="95" y="207" font-family="Arial,sans-serif" font-size="22" fill="#444">Single component • orthographic + section views • millimetres • exact training-control geometry</text>
+<line x1="80" y1="230" x2="2320" y2="230" stroke="#111" stroke-width="2"/>
+<rect x="80" y="1515" width="2240" height="100" fill="none" stroke="#111" stroke-width="2"/>
+<line x1="1510" y1="1515" x2="1510" y2="1615" stroke="#111" stroke-width="1.5"/>
+<line x1="1840" y1="1515" x2="1840" y2="1615" stroke="#111" stroke-width="1.5"/>
+<line x1="2070" y1="1515" x2="2070" y2="1615" stroke="#111" stroke-width="1.5"/>
+<text x="105" y="1555" font-family="Arial" font-size="20" font-weight="bold">PROJECT: TWO-STOREY RESIDENTIAL MANSION — TRAINING REFERENCE ONLY</text>
+<text x="105" y="1590" font-family="Arial" font-size="16" fill="#8a1f11">NOT FOR CONSTRUCTION • ENGINEERING / CODE REVIEW REQUIRED</text>
+<text x="1530" y="1555" font-family="Arial" font-size="17">DRAWING: MC-101</text><text x="1530" y="1590" font-family="Arial" font-size="16">SCALE: SCHEMATIC / SEE DIMENSIONS</text>
+<text x="1860" y="1555" font-family="Arial" font-size="17">UNITS: m</text><text x="1860" y="1590" font-family="Arial" font-size="16">ISSUE: 24 DEC 2026</text>
+<text x="2090" y="1555" font-family="Arial" font-size="17" font-weight="bold">MC-101</text><text x="2090" y="1590" font-family="Arial" font-size="16">REV 00 / A1</text>
+<text x="180" y="330" font-family="Arial" font-size="28" font-weight="bold">PLAN VIEW</text>
+<rect x="180" y="390" width="720" height="360" fill="none" stroke="#111" stroke-width="8"/>
+<circle cx="540" cy="570" r="100" fill="none" stroke="#111" stroke-width="8"/><circle cx="540" cy="570" r="60" fill="none" stroke="#111" stroke-width="6"/>
+<circle cx="260" cy="470" r="22" fill="none" stroke="#111" stroke-width="6"/>
+<circle cx="820" cy="470" r="22" fill="none" stroke="#111" stroke-width="6"/>
+<circle cx="260" cy="670" r="22" fill="none" stroke="#111" stroke-width="6"/>
+<circle cx="820" cy="670" r="22" fill="none" stroke="#111" stroke-width="6"/>
+<text x="540" y="785" text-anchor="middle" font-family="Arial" font-size="22">180 × 90 BASE • 4 × Ø10 THRU • CENTRED BOSS Ø50 / BORE Ø30</text>
+<text x="1120" y="330" font-family="Arial" font-size="28" font-weight="bold">SIDE ELEVATION</text>
+<path d="M 1120 750 L 1840 750 L 1840 690 L 1570 690 L 1570 510 L 1390 510 L 1390 690 L 1120 690 Z" fill="none" stroke="#111" stroke-width="8"/>
+<path d="M 1220 690 L 1390 510 L 1450 510 L 1320 690 Z" fill="none" stroke="#111" stroke-width="6"/><path d="M 1510 690 L 1570 510 L 1630 510 L 1600 690 Z" fill="none" stroke="#111" stroke-width="6"/>
+<line x1="1120" y1="790" x2="1840" y2="790" stroke="#333" stroke-width="2"/><text x="1480" y="825" text-anchor="middle" font-family="Arial" font-size="22">180</text>
+<line x1="1880" y1="510" x2="1880" y2="750" stroke="#333" stroke-width="2"/><text x="1905" y="635" font-family="Arial" font-size="22">60</text>
+<text x="180" y="930" font-family="Arial" font-size="28" font-weight="bold">SECTION A–A</text>
+<path d="M 180 1330 L 900 1330 L 900 1270 L 630 1270 L 630 1080 L 450 1080 L 450 1270 L 180 1270 Z" fill="#f8f8f8" stroke="#111" stroke-width="7"/>
+<rect x="500" y="1080" width="80" height="250" fill="#fff" stroke="#111" stroke-width="4"/>
+<path d="M 300 1270 L 450 1080 L 500 1080 L 400 1270 Z M 580 1080 L 630 1080 L 780 1270 L 680 1270 Z" fill="none" stroke="#111" stroke-width="6"/>
+<text x="1040" y="1050" font-family="Arial" font-size="24" font-weight="bold">CONTROL DIMENSIONS (mm)</text>
+<text x="1050" y="1110" font-family="Arial" font-size="22">Base length</text><text x="1810" y="1110" font-family="Arial" font-size="22" font-weight="bold">180</text>
+<text x="1050" y="1152" font-family="Arial" font-size="22">Base width</text><text x="1810" y="1152" font-family="Arial" font-size="22" font-weight="bold">90</text>
+<text x="1050" y="1194" font-family="Arial" font-size="22">Base thickness</text><text x="1810" y="1194" font-family="Arial" font-size="22" font-weight="bold">15</text>
+<text x="1050" y="1236" font-family="Arial" font-size="22">Boss outer diameter</text><text x="1810" y="1236" font-family="Arial" font-size="22" font-weight="bold">Ø50</text>
+<text x="1050" y="1278" font-family="Arial" font-size="22">Boss bore</text><text x="1810" y="1278" font-family="Arial" font-size="22" font-weight="bold">Ø30</text>
+<text x="1050" y="1320" font-family="Arial" font-size="22">Boss height above plate</text><text x="1810" y="1320" font-family="Arial" font-size="22" font-weight="bold">45</text>
+<text x="1050" y="1362" font-family="Arial" font-size="22">Mounting holes</text><text x="1810" y="1362" font-family="Arial" font-size="22" font-weight="bold">4 × Ø10 THRU</text>
+<text x="1050" y="1404" font-family="Arial" font-size="22">Corner hole centres</text><text x="1810" y="1404" font-family="Arial" font-size="22" font-weight="bold">20 from each adjacent edge</text>
+<text x="1050" y="1446" font-family="Arial" font-size="22">Rib fillet</text><text x="1810" y="1446" font-family="Arial" font-size="22" font-weight="bold">R15</text>
+<text x="1050" y="1488" font-family="Arial" font-size="22">Rib plate thickness</text><text x="1810" y="1488" font-family="Arial" font-size="22" font-weight="bold">10</text>
+<text x="1050" y="1510" font-family="Arial" font-size="18" fill="#555">Material / tolerance / surface finish intentionally unspecified.</text>
+</svg>
