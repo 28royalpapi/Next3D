@@ -27,6 +27,25 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("ewWaitUntilTerminated", script)
         self.assertIn("select Install connectors", script)
 
+    def test_connector_installer_detects_registered_custom_autodesk_paths_and_never_guesses_multiple_copies(self):
+        installer = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
+        for value in (
+            "Get-NextAIRegisteredAutodeskPaths",
+            "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+            "InstallLocation",
+            "Test-NextAIHostInstallDirectory",
+            "AutoCADInstallOverrides",
+            "RevitInstallOverrides",
+            "multiple registered install locations",
+        ):
+            with self.subTest(value=value):
+                self.assertIn(value, installer)
+        self.assertIn("Resolve-AutodeskInstallDirectory", builder)
+        self.assertIn("Multiple $hostName $year install-directory overrides", builder)
+        self.assertIn("The detected $hostName $year install directory no longer exists", builder)
+        self.assertIn("Get-InstalledProductVersion", builder)
+
     def test_windows_workflow_builds_and_uploads_one_click_installer(self):
         workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
         self.assertIn("packaging/windows/nextai-setup.iss", workflow)
