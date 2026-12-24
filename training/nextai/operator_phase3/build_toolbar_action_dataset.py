@@ -367,7 +367,11 @@ def prepare_phase3_dataset(
             _require(prior_split == split,
                      f"Project lineage {lineage!r} leaks between {prior_split} and {split}.")
             for visual in record.get("visual_inputs") or []:
-                digest = str(visual.get("image_sha256") or "")
+                digest = str(
+                    visual.get("image_sha256")
+                    or ((visual.get("artifact") or {}).get("sha256"))
+                    or ""
+                ).lower()
                 if digest:
                     prior_image_split = image_split.setdefault(digest, split)
                     _require(prior_image_split == split,
@@ -421,11 +425,12 @@ def prepare_phase3_dataset(
             evidence = example.pop("_evidence_sidecar")
             evidence["native_ui_catalogue"] = record["native_ui_catalogue"]
             evidence["toolbar_action_training_ready"] = True
+            evidence["split"] = split
+            evidence["allocation_bucket"] = record.get("allocation_bucket")
+            evidence["project_lineage_id"] = record.get("project_lineage_id")
             if record.get("reference_pairing") is not None:
                 evidence["reference_pairing"] = record["reference_pairing"]
                 evidence["phase3_task_family"] = record.get("phase3_task_family")
-                evidence["allocation_bucket"] = record.get("allocation_bucket")
-                evidence["project_lineage_id"] = record.get("project_lineage_id")
             evidence_rows[split].append(evidence)
             phase2_dataset.materialize_training_images(example, input_dir, output_dir)
             examples[split].append(example)
