@@ -168,7 +168,7 @@ class MultiStoreyMEPHandoffTests(unittest.TestCase):
 
     def test_rejects_native_multistorey_mep_on_non_freecad_hosts(self):
         spec = self.building_spec()
-        with self.assertRaisesRegex(HandoffError, "only for the FreeCAD"):
+        with self.assertRaisesRegex(HandoffError, "only for FreeCAD"):
             publish_approved_multistorey_mep(
                 "autocad", spec, ["electrical"],
                 {"ground": self.brief(), "first": self.brief()},
