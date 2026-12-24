@@ -62,13 +62,16 @@
         "bimcraft"
       ],
       "required_reference_sheets": [
-        "ground_floor_plan",
-        "first_or_upper_floor_plan",
-        "same_building_electrical_plan",
-        "same_building_hvac_mechanical_services_plan",
-        "same_building_plumbing_plan"
+        "ground_floor_architectural_plan",
+        "upper_floor_architectural_plan",
+        "ground_floor_electrical_plan",
+        "upper_floor_electrical_plan",
+        "ground_floor_hvac_mechanical_services_plan",
+        "upper_floor_hvac_mechanical_services_plan",
+        "ground_floor_plumbing_plan",
+        "upper_floor_plumbing_plan"
       ],
-      "same_reference_rule": "All architecture and service sheets belong to one identified building, one level system and one shared reference_bundle_id. The identical bundle is independently reconstructed in each of the four hosts.",
+      "same_reference_rule": "All eight minimum sheets belong to one identified multi-storey building. Each electrical, HVAC/mechanical-services and plumbing discipline must have a separate plan for both the ground and upper levels. The exact bundle is replayed independently in all four hosts.",
       "checks": [
         "separate electrical drawing/model",
         "separate HVAC/mechanical-services drawing/model",
@@ -96,7 +99,8 @@
         "mep_risers_connect_the_correct_levels",
         "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure"
       ],
-      "validation_policy": "Every required validation must be PASS in the host-native project for a positive MEP record; mark unavailable capability as BLOCKED, not PASS. Do not claim full MEP support in a host without native result evidence."
+      "validation_policy": "Every required validation must be PASS in the host-native project for a positive MEP record; mark unavailable capability as BLOCKED, not PASS. Do not claim full MEP support in a host without native result evidence.",
+      "level_coverage_rule": "For each of electrical_plan, mechanical_plan and plumbing_plan, at least one drawing sheet must exist for every architectural level included in the reference bundle. The ground and upper levels are mandatory."
     },
     "mechanical_components_and_assemblies": {
       "required_hosts": [
@@ -114,7 +118,13 @@
         "datum_and_tolerance_notes",
         "assembly_exploded_view"
       ],
-      "scope_note": "AutoCAD and FreeCAD reconstruct dimensioned mechanical parts/assemblies. Revit and BIMCraft are assessed for building-services/mechanical MEP workflows in the coordinated same-building MEP family, not falsely treated as machining/PartDesign applications."
+      "scope_note": "AutoCAD and FreeCAD reconstruct dimensioned mechanical parts/assemblies. Revit and BIMCraft are assessed for building-services/mechanical MEP workflows in the coordinated same-building MEP family, not falsely treated as machining/PartDesign applications.",
+      "paired_reference_rule": "The same dimensioned mechanical part/assembly reference bundle and confirmed requirements are independently reconstructed in AutoCAD and FreeCAD only. Each creates its own native project and successful action trace; cross-host export or conversion is not a reconstruction.",
+      "required_validation_checks": [
+        "dimensioned_geometry_matches_reference",
+        "orthographic_views_and_datums_are_consistent",
+        "native_solid_or_parametric_feature_structure_is_valid"
+      ]
     }
   },
   "stage_inputs": {
@@ -213,15 +223,18 @@
     "minimum_complete_groups_by_split": {
       "train": {
         "architectural_building": 469,
-        "coordinated_mep_building": 281
+        "coordinated_mep_building": 281,
+        "mechanical_component_assembly": 250
       },
       "validation": {
         "architectural_building": 47,
-        "coordinated_mep_building": 28
+        "coordinated_mep_building": 28,
+        "mechanical_component_assembly": 25
       },
       "test": {
         "architectural_building": 47,
-        "coordinated_mep_building": 28
+        "coordinated_mep_building": 28,
+        "mechanical_component_assembly": 25
       }
     },
     "minimum_group_quota_status": "PROPOSED_WITHIN_APPROVAL_PACKAGE",
@@ -239,7 +252,27 @@
     },
     "same_building_identity_rule": "For coordinated_mep_building, pairing.same_building_id must equal task.confirmed_specification.building_id. All four host records must carry the same task specification and acceptance requirements hash.",
     "unique_reference_rule": "A reference bundle hash and each source sheet image hash may belong to only one reference_group_id and one data split. Repeated host replays of that same reference are allowed only inside its single four-record group.",
-    "mep_native_acceptance_rule": "The MEP record must carry all eight required_same_building_validation_checks and every one must be PASS. If a host does not expose the native capability or its result cannot be verified, mark the task BLOCKED and do not include it as a positive MEP trace."
+    "mep_native_acceptance_rule": "The MEP record must carry all eight required_same_building_validation_checks and every one must be PASS. If a host does not expose the native capability or its result cannot be verified, mark the task BLOCKED and do not include it as a positive MEP trace.",
+    "required_hosts_by_family": {
+      "architectural_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "coordinated_mep_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "mechanical_component_assembly": [
+        "autocad",
+        "freecad"
+      ]
+    },
+    "native_output_hashes_must_be_unique_per_required_host": true,
+    "reference_bundle_reuse_across_distinct_groups_forbidden": true
   },
   "action_sequence": [
     "observe_host_and_workspace",
