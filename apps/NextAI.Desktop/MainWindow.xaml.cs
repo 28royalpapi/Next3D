@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -109,8 +112,11 @@ public partial class MainWindow : Window
     private void BuildAssistant()
     {
         if (HostSelector.SelectedItem is not HostOption host) return;
-        var control = new NextAIDesignerControl(host.Id, "detected by native connector",
-            () => "Selected host: " + host.Name + ". Its active document remains the source of truth.");
+        var control = new NextAIDesignerControl(
+            host.Id,
+            "detected by native connector",
+            () => "Selected host: " + host.Name + ". Its active document remains the source of truth.",
+            question => BuildLiveHostQuestionContext(host.Id, host.Name, question));
         control.PlanApproved += (_, args) =>
         {
             try
@@ -128,6 +134,276 @@ public partial class MainWindow : Window
         };
         _assistant = control;
         AssistantSurface.Content = control;
+    }
+
+    private string BuildLiveHostQuestionContext(string hostId, string hostName, string question)
+    {
+        JsonElement? catalog = null;
+        string version = "not connected";
+        string product = hostName;
+        string adapter = "";
+        string captureStatus = "not_available";
+
+        if (hostId == "bimcraft" && _bimCraft is { IsConnected: true })
+        {
+            using JsonDocument live = JsonDocument.Parse(JsonSerializer.Serialize(_bimCraft.CaptureNativeUiCatalog()));
+            catalog = live.RootElement.Clone();
+            version = _bimCraft.ServerVersion;
+            captureStatus = ReadString(live.RootElement, "capture_status", "captured_from_live_bimcraft_mcp");
+        }
+        else
+        {
+            using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 30);
+            if (status is not null)
+            {
+                JsonElement root = status.RootElement;
+                product = ReadString(root, "product_name", hostName);
+                version = ReadString(root, "application_version", "unknown");
+                adapter = ReadString(root, "adapter_id", "");
+                if (root.TryGetProperty("native_ui_catalog", out JsonElement observed) &&
+                    observed.ValueKind == JsonValueKind.Object)
+                {
+                    catalog = observed.Clone();
+                    captureStatus = ReadString(observed, "capture_status", "captured");
+                }
+            }
+        }
+
+        if (catalog is null)
+        {
+            return JsonSerializer.Serialize(new
+            {
+                host_id = hostId,
+                product,
+                application_version = version,
+                adapter,
+                connection = "not_connected_or_no_recent_native_heartbeat",
+                capture_status = captureStatus,
+                native_ui_catalog = (object?)null,
+                instruction = "Do not infer available commands from a product version or generic CAD knowledge. Ask the native connector to reconnect before relying on an unobserved UI surface."
+            });
+        }
+
+        JsonElement ui = catalog.Value;
+        var controls = new List<Dictionary<string, object?>>();
+        var commandNames = new List<string>();
+        int sourceControlCount = 0;
+        int sourceCommandCount = 0;
+        if (ui.TryGetProperty("tabs", out JsonElement tabs) && tabs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tab in tabs.EnumerateArray())
+            {
+                string tabName = ReadString(tab, "title", ReadString(tab, "id", "Ribbon"));
+                if (!tab.TryGetProperty("panels", out JsonElement panels) || panels.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (JsonElement panel in panels.EnumerateArray())
+                {
+                    string panelName = ReadString(panel, "title", ReadString(panel, "id", "Panel"));
+                    if (panel.TryGetProperty("items", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (JsonElement item in items.EnumerateArray())
+                            AddObservedControl(item, tabName, panelName, controls, ref sourceControlCount, 0);
+                    }
+                }
+            }
+        }
+        if (ui.TryGetProperty("toolbars", out JsonElement toolbars) && toolbars.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement toolbar in toolbars.EnumerateArray())
+            {
+                string toolbarName = ReadString(toolbar, "title", ReadString(toolbar, "object_name", "Toolbar"));
+                if (toolbar.TryGetProperty("actions", out JsonElement actions) && actions.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement action in actions.EnumerateArray())
+                        AddObservedControl(action, ReadString(ui, "active_workbench", "FreeCAD"), toolbarName, controls, ref sourceControlCount, 0);
+                }
+            }
+        }
+
+        if (ui.TryGetProperty("registered_commands", out JsonElement registered) && registered.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement command in registered.EnumerateArray())
+            {
+                if (command.ValueKind != JsonValueKind.String) continue;
+                string name = command.GetString() ?? "";
+                if (name.Length > 0) commandNames.Add(name);
+            }
+        }
+        sourceCommandCount = ReadInt(ui, "registered_command_count", commandNames.Count);
+
+        var commandMetadata = new Dictionary<string, object?>();
+        if (ui.TryGetProperty("registered_command_metadata", out JsonElement metadata) &&
+            metadata.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in metadata.EnumerateObject().Take(200))
+            {
+                commandMetadata[property.Name] = property.Value.Clone();
+            }
+        }
+
+        var mcpTools = new List<JsonElement>();
+        if (ui.TryGetProperty("mcp_tools", out JsonElement toolSchemas) && toolSchemas.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tool in toolSchemas.EnumerateArray().Take(80))
+                mcpTools.Add(tool.Clone());
+        }
+        JsonElement nativeCommandCatalog = default;
+        if (ui.TryGetProperty("native_command_catalog", out JsonElement commandCatalog))
+            nativeCommandCatalog = commandCatalog.Clone();
+
+        string[] tokens = Regex.Matches((question ?? "") + " " +
+            "create draw redraw draft modify edit wall line arc polyline rectangle room door window floor stair roof level grid family dimension layer trim offset move copy mirror extrude sketch pad pocket duct pipe beam column save undo", 
+            "[a-zA-Z][a-zA-Z0-9_+-]{1,}")
+            .Select(match => match.Value.ToLowerInvariant())
+            .Distinct()
+            .ToArray();
+
+        var rankedControls = controls
+            .Select(item => new
+            {
+                Item = item,
+                Score = ScoreUiItem(item, tokens),
+                Priority = IsTruthy(item, "is_visible") && IsTruthy(item, "is_enabled") ? 1 : 0
+            })
+            .OrderByDescending(item => item.Score)
+            .ThenByDescending(item => item.Priority)
+            .ThenBy(item => Convert.ToString(item.Item.GetValueOrDefault("surface"), System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal)
+            .Take(140)
+            .Select(item => item.Item)
+            .ToArray();
+
+        var rankedCommands = commandNames
+            .Select(name => new { Name = name, Score = ScoreText(name, tokens) })
+            .OrderByDescending(item => item.Score)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .Take(140)
+            .Select(item => item.Name)
+            .ToArray();
+
+        object compactCatalog = new
+        {
+            schema_version = ReadString(ui, "schema_version", "1.0.0"),
+            host_id = hostId,
+            product,
+            application_version = version,
+            capture_status = captureStatus,
+            catalogue_sha256 = ReadString(ui, "catalogue_sha256", ""),
+            read_only = ReadBool(ui, "read_only", true),
+            actions_invoked = ReadBool(ui, "actions_invoked", false),
+            available = ReadBool(ui, "available", true),
+            observed_control_count = sourceControlCount,
+            selected_control_count = rankedControls.Length,
+            registered_command_count = sourceCommandCount,
+            selected_registered_commands = rankedCommands,
+            command_metadata = commandMetadata,
+            observed_controls = rankedControls,
+            mcp_tools = mcpTools,
+            native_command_catalog = nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
+                ? (object?)null : nativeCommandCatalog,
+            instruction = "This is a read-only observation of the actual live host UI. It is not an executable command permission. Match model changes to the host's exact typed API/tool schema and user-approval path."
+        };
+
+        return JsonSerializer.Serialize(new
+        {
+            host_id = hostId,
+            product,
+            application_version = version,
+            adapter,
+            connection = "connected",
+            native_ui_catalog = compactCatalog
+        });
+    }
+
+    private static void AddObservedControl(
+        JsonElement item,
+        string surface,
+        string panel,
+        List<Dictionary<string, object?>> destination,
+        ref int sourceCount,
+        int depth)
+    {
+        if (depth > 4 || destination.Count >= 2500 || item.ValueKind != JsonValueKind.Object)
+            return;
+        string id = ReadString(item, "id", ReadString(item, "object_name", ""));
+        string text = ReadString(item, "text", "");
+        string tooltip = ReadString(item, "tooltip", ReadString(item, "toolTip", ""));
+        string command = ReadString(item, "command_parameter",
+            ReadString(item, "command_data", ReadString(item, "command", "")));
+        if (id.Length > 0 || text.Length > 0 || tooltip.Length > 0 || command.Length > 0)
+        {
+            sourceCount++;
+            destination.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["surface"] = surface,
+                ["panel"] = panel,
+                ["id"] = id,
+                ["text"] = text,
+                ["tooltip"] = tooltip,
+                ["command"] = command,
+                ["shortcut"] = ReadString(item, "shortcut", ""),
+                ["is_visible"] = ReadBool(item, "is_visible", false),
+                ["is_enabled"] = ReadBool(item, "is_enabled", false),
+                ["runtime_type"] = ReadString(item, "runtime_type", "")
+            });
+        }
+        if (item.TryGetProperty("children", out JsonElement children) && children.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement child in children.EnumerateArray())
+                AddObservedControl(child, surface, panel + " / " + (text.Length > 0 ? text : id), destination, ref sourceCount, depth + 1);
+    }
+
+    private static int ScoreUiItem(IReadOnlyDictionary<string, object?> item, IReadOnlyCollection<string> tokens)
+    {
+        string text = string.Join(" ", new[]
+        {
+            Convert.ToString(item.GetValueOrDefault("surface"), System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(item.GetValueOrDefault("panel"), System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(item.GetValueOrDefault("id"), System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(item.GetValueOrDefault("text"), System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(item.GetValueOrDefault("tooltip"), System.Globalization.CultureInfo.InvariantCulture),
+            Convert.ToString(item.GetValueOrDefault("command"), System.Globalization.CultureInfo.InvariantCulture)
+        });
+        return ScoreText(text, tokens);
+    }
+
+    private static int ScoreText(string text, IReadOnlyCollection<string> tokens)
+    {
+        string value = (text ?? "").ToLowerInvariant();
+        int score = 0;
+        foreach (string token in tokens)
+        {
+            if (token.Length > 2 && value.Contains(token, StringComparison.Ordinal))
+                score += token.Length > 7 ? 3 : 1;
+        }
+        return score;
+    }
+
+    private static bool IsTruthy(IReadOnlyDictionary<string, object?> item, string key)
+        => item.TryGetValue(key, out object? value) && value is true;
+
+    private static string ReadString(JsonElement element, string name, string fallback)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) &&
+            value.ValueKind == JsonValueKind.String)
+            return value.GetString() ?? fallback;
+        return fallback;
+    }
+
+    private static int ReadInt(JsonElement element, string name, int fallback)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) &&
+            value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int parsed))
+            return parsed;
+        return fallback;
+    }
+
+    private static bool ReadBool(JsonElement element, string name, bool fallback)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value))
+        {
+            if (value.ValueKind == JsonValueKind.True) return true;
+            if (value.ValueKind == JsonValueKind.False) return false;
+        }
+        return fallback;
     }
 
     private static UIElement StatusCard(string message)
