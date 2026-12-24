@@ -9,27 +9,124 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training" / "nextai"))
+sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
 from train_nextai import (
     PHASE3_OPERATOR_STEPS,
     PHASE3_TRAINING_PROFILE,
     validate_operator_phase3_manifest,
 )
+from four_host_reference_pairing import validate_four_host_reference_groups
+
+HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+MEP_CHECKS = (
+    "electrical_plan_is_separate_and_matches_same_building_levels",
+    "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
+    "plumbing_plan_is_separate_and_matches_same_building_levels",
+    "electrical_devices_routes_and_circuit_references_are_connected_where_native_system_support_exists",
+    "hvac_equipment_supply_return_exhaust_and_terminals_are_connected_where_native_system_support_exists",
+    "plumbing_fixtures_and_pipe_networks_are_connected_where_native_system_support_exists",
+    "mep_risers_connect_the_correct_levels",
+    "mep_routes_are_checked_against_rooms_shafts_stairs_slabs_voids_and_structure",
+)
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[dict]:
+    records = []
+    formats = {"autocad": "DWG", "revit": "RVT", "freecad": "FCStd", "bimcraft": "BIMCraft-native"}
+    for family, group_count in family_counts.items():
+        for group_index in range(group_count):
+            group_id = f"{split}-{family}-{group_index:04d}"
+            sheet_kinds = [
+                ("architectural_floor_plan", "architecture", "ground"),
+                ("architectural_floor_plan", "architecture", "upper"),
+            ]
+            if family == "coordinated_mep_building":
+                sheet_kinds.extend([
+                    ("electrical_plan", "electrical", None),
+                    ("mechanical_plan", "mechanical", None),
+                    ("plumbing_plan", "plumbing", None),
+                ])
+            source_hashes = [
+                _digest(f"source:{group_id}:{kind}:{level or 'service'}")
+                for kind, _discipline, level in sheet_kinds
+            ]
+            bundle_hash = _digest(f"bundle:{group_id}")
+            requirements_hash = _digest(f"requirements:{group_id}")
+            for host_index, host in enumerate(HOSTS):
+                output_hash = _digest(f"native-output:{group_id}:{host}")
+                visual_inputs = []
+                for sheet_index, ((kind, discipline, level), image_hash) in enumerate(zip(sheet_kinds, source_hashes)):
+                    visual_inputs.append({
+                        "sheet_id": f"sheet-{sheet_index}",
+                        "kind": kind,
+                        "discipline": discipline,
+                        "level_id": level,
+                        "artifact": {"sha256": image_hash},
+                    })
+                pairing = {
+                    "task_family": family,
+                    "reference_group_id": group_id,
+                    "reference_bundle_sha256": bundle_hash,
+                    "source_image_sha256s": source_hashes,
+                    "requirements_sha256": requirements_hash,
+                    "same_building_id": group_id if family == "coordinated_mep_building" else "",
+                    "host_id": host,
+                    "required_hosts": list(HOSTS),
+                    "host_native_output_sha256": output_hash,
+                    "native_project_format": formats[host],
+                    "created_with_host_native_tools": True,
+                    "imported_from_other_host_output": False,
+                }
+                records.append({
+                    "record_id": f"{group_id}-{host}",
+                    "split": split,
+                    "allocation_bucket": host,
+                    "project_lineage_id": f"lineage:{group_id}:{host}",
+                    "phase3_task_family": family,
+                    "reference_pairing": pairing,
+                    "visual_inputs": visual_inputs,
+                    "round_trip": {"saved_file": {"sha256": output_hash}},
+                    "validation": {
+                        "checks": [
+                            {"check_id": check_id, "status": "PASS"}
+                            for check_id in (MEP_CHECKS if family == "coordinated_mep_building" else ())
+                        ]
+                    },
+                })
+    return records
 
 
 def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
-    host_names = ("autocad", "revit", "freecad", "bimcraft")
     minimums = {"train": train_per_host, "validation": 75, "test": 75}
-    host_counts = {}
     split_counts = {}
+    host_counts = {}
     artifacts = {}
+    evidence_records = {}
     for split, per_host in minimums.items():
-        host_counts[split] = {host: per_host for host in host_names}
-        count = per_host * len(host_names)
+        host_counts[split] = {host: per_host for host in HOSTS}
+        count = per_host * len(HOSTS)
         split_counts[split] = count
+        arch_groups = (per_host * 5 + 3) // 8
+        mep_groups = per_host - arch_groups
+        evidence_records[split] = _paired_evidence_records(
+            split,
+            {
+                "architectural_building": arch_groups,
+                "coordinated_mep_building": mep_groups,
+            },
+        )
         sft_name = f"{split}.jsonl"
         evidence_name = f"{split}.native-evidence.jsonl"
-        (root / sft_name).write_text('{"record_id":"' + split + '"}\\n', encoding="utf-8")
-        (root / evidence_name).write_text('{"record_id":"' + split + '"}\\n', encoding="utf-8")
+        with (root / sft_name).open("w", encoding="utf-8", newline="\n") as handle:
+            for index in range(count):
+                handle.write(json.dumps({"record_id": f"{split}-sft-{index}", "split": split}) + "\n")
+        with (root / evidence_name).open("w", encoding="utf-8", newline="\n") as handle:
+            for record in evidence_records[split]:
+                handle.write(json.dumps(record, sort_keys=True) + "\n")
         artifacts[split] = {
             "sft_path": sft_name,
             "sft_sha256": hashlib.sha256((root / sft_name).read_bytes()).hexdigest(),
@@ -37,6 +134,8 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
             "evidence_sha256": hashlib.sha256((root / evidence_name).read_bytes()).hexdigest(),
             "records": count,
         }
+
+    pairing_report = validate_four_host_reference_groups(evidence_records)
     fingerprint = hashlib.sha256(
         "".join(artifacts[split]["sft_sha256"] for split in ("train", "validation", "test")).encode("ascii")
     ).hexdigest()
@@ -54,28 +153,8 @@ def make_manifest(root: Path, *, train_per_host: int = 750) -> dict:
         "all_actions_have_exact_ui_surface_refs": True,
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
-        "four_host_reference_pairing_status": "PASS",
-        "four_host_reference_pairing": {
-            "status": "PASS",
-            "required_hosts": list(host_names),
-            "splits": {
-                "train": {
-                    "paired_reference_group_count": 750,
-                    "paired_record_count": 3000,
-                    "groups_by_family": {"architectural_building": 469, "coordinated_mep_building": 281},
-                },
-                "validation": {
-                    "paired_reference_group_count": 75,
-                    "paired_record_count": 300,
-                    "groups_by_family": {"architectural_building": 47, "coordinated_mep_building": 28},
-                },
-                "test": {
-                    "paired_reference_group_count": 75,
-                    "paired_record_count": 300,
-                    "groups_by_family": {"architectural_building": 47, "coordinated_mep_building": 28},
-                },
-            },
-        },
+        "four_host_reference_pairing_status": pairing_report["status"],
+        "four_host_reference_pairing": pairing_report,
         "all_architecture_and_mep_groups_have_four_native_outputs": True,
         "phase2_dataset_modified": False,
         "phase2_source_fingerprint": "unchanged-and-not-imported",
@@ -93,7 +172,7 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             self.assertEqual(current["start"], previous["end"] + 1)
 
     def test_budget_has_all_four_hosts_and_stage_step_totals_match(self):
-        expected_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+        expected_hosts = set(HOSTS)
         for stage in PHASE3_TRAINING_PROFILE["stages"]:
             self.assertEqual(set(stage["host_steps"]), expected_hosts)
             self.assertEqual(sum(stage["host_steps"].values()), stage["steps"])
@@ -106,17 +185,19 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
         self.assertTrue(contract["save_close_reopen_evidence_required"])
         self.assertTrue(contract["train_validation_test_project_lineage_isolation_required"])
         self.assertTrue(contract["documentation_derived_operation_procedures_are_not_positive_native_traces"])
+        self.assertTrue(contract["same_reference_bundle_required_for_architecture_and_mep"])
+        self.assertTrue(contract["independent_native_reconstruction_in_all_four_hosts_required"])
+        self.assertTrue(contract["engineering_reference_images_not_required_for_edit_undo_recovery"])
 
-    def test_accepts_full_run_manifest_with_verified_artifact_hashes(self):
+    def test_accepts_full_run_manifest_with_verified_artifact_hashes_and_sidecar_pairing(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = make_manifest(root)
-            report = validate_operator_phase3_manifest(
-                manifest, data_dir=root, max_steps=6000
-            )
+            report = validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(report["split_counts"]["train"], 3000)
             self.assertEqual(report["native_action_count"], 15000)
+            self.assertEqual(report["four_host_reference_pairing"]["splits"]["train"]["paired_reference_group_count"], 750)
 
     def test_rejects_missing_four_host_reference_pairing_report(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -148,28 +229,22 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             root = Path(temp)
             manifest = make_manifest(root, train_per_host=50)
             with self.assertRaisesRegex(ValueError, "full 6,000-step data-volume gate"):
-                validate_operator_phase3_manifest(
-                    manifest, data_dir=root, max_steps=6000
-                )
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
     def test_rejects_a_non_phase3_step_target(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = make_manifest(root)
             with self.assertRaisesRegex(ValueError, "requires exactly 6000"):
-                validate_operator_phase3_manifest(
-                    manifest, data_dir=root, max_steps=5000
-                )
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=5000)
 
     def test_rejects_modified_sft_artifact(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = make_manifest(root)
-            (root / "train.jsonl").write_text("tampered\\n", encoding="utf-8")
+            (root / "train.jsonl").write_text("tampered\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                validate_operator_phase3_manifest(
-                    manifest, data_dir=root, max_steps=6000
-                )
+                validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
 
 if __name__ == "__main__":
