@@ -172,12 +172,19 @@
     "vector_drawing_source_policy": "Use original full-sheet SVG source files and render full-size PNG model inputs without cropping. Persist SVG/PNG hashes and use exactly the same rendered PNG bytes for every required host replay of one reference bundle. Do not use the synthetic controlled seed as evidence of engineered/code-compliant MEP.",
     "same_reference_bundle_identifiers": [
       "nextai-two-storey-mansion-training-reference-v1",
-      "nextai-mechanical-bracket-reference-v1"
+      "nextai-mechanical-bracket-reference-v1",
+      "nextai-mechanical-stepped-shaft-reference-v1"
     ],
     "source_authenticity_required": true,
     "assistant_generated_floorplan_schematics_are_not_positive_training_references": true,
     "complete_same_building_source_bundle_required_for_mep": true,
-    "door_window_wall_host_and_room_adjacency_verification_required": true
+    "door_window_wall_host_and_room_adjacency_verification_required": true,
+    "mechanical_seed_manifest": "training/nextai/operator_phase3/mechanical/mechanical_seed_manifest.v1.json",
+    "mechanical_seed_status": "TWO_CONTROLLED_SEEDS_ADDED_TO_REPOSITORY_NOT_POSITIVE_UNTIL_USER_REVIEW_AND_AUTOCAD_FREECAD_NATIVE_ACCEPTANCE",
+    "mechanical_seed_reference_groups": [
+      "nextai-mechanical-bracket-reference-v1",
+      "nextai-mechanical-stepped-shaft-reference-v1"
+    ]
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
@@ -370,7 +377,32 @@
       "upper_floor_plumbing_plan"
     ],
     "toolbar_requirement": "Every positive native action in AutoCAD, Revit, FreeCAD and BIMCraft must be tied to an observed visible enabled native toolbar/ribbon/workbench/MCP control, its exact live native tool ID, schema version and schema hash from the same active host/version. Do not infer toolbars from documentation or accept generic script-only traces.",
-    "launch_policy": "The four images are committed visual references, not evidence of successful native host execution and not a complete coordinated MEP bundle. Keep the existing eight-sheet same-building MEP gate and all Phase 2 receipt, adapter fingerprint, native trace and smoke-test gates."
+    "launch_policy": "The four images are committed visual references, not evidence of successful native host execution and not a complete coordinated MEP bundle. Keep the existing eight-sheet same-building MEP gate and all Phase 2 receipt, adapter fingerprint, native trace and smoke-test gates.",
+    "mechanical_seed_directory": "training/nextai/operator_phase3/mechanical/",
+    "mechanical_seed_manifest": "training/nextai/operator_phase3/mechanical/mechanical_seed_manifest.v1.json",
+    "mechanical_seed_drawings": [
+      {
+        "id": "MCH-001",
+        "reference_group_id": "nextai-mechanical-bracket-reference-v1",
+        "name": "L-shaped mounting bracket",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "positive_training_eligible": false
+      },
+      {
+        "id": "MCH-002",
+        "reference_group_id": "nextai-mechanical-stepped-shaft-reference-v1",
+        "name": "Stepped shaft with keyway",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "positive_training_eligible": false
+      }
+    ],
+    "mechanical_seed_note": "Two controlled mechanical seed drawings are included for initial smoke testing. Their DXFs passed local parser reopen only; no live AutoCAD or FreeCAD native acceptance has been recorded. They do not satisfy the full 250/25/25 mechanical reference-group gate."
   },
   "architectural_principles_and_interactive_editing_proposal": {
     "status": "PROPOSED_SUBALLOCATION_NOT_YET_USER_APPROVED",
