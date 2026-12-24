@@ -74,10 +74,8 @@ class DotNetNativeWorkspaceContractTests(unittest.TestCase):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
         self.assertIn('openings.GetArrayLength() > 0', source)
         self.assertIn('!string.Equals(_hostId, "autocad", StringComparison.OrdinalIgnoreCase)', source)
-        self.assertIn("Revit, FreeCAD and BIMCraft remain gated", source)
-        # AutoCAD is limited to validated plan-view drafting symbols; the shared
-        # designer does not claim hosted Revit/FreeCAD/BIMCraft door families.
-        self.assertIn("supports plan-view wall gaps and symbols only", source)
+        self.assertIn("AutoCAD 2D plan symbols, FreeCAD Arch hosted objects and Revit hosted family instances", source)
+        self.assertIn("BIMCraft remains gated until its live native door/window command path passes acceptance.", source)
 
     def test_first_dotnet_floor_plan_slice_refuses_incomplete_multi_storey_claims(self):
         source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs").read_text(encoding="utf-8")
