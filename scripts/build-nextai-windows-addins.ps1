@@ -6,6 +6,8 @@ param(
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2026Runtime,
+    [string[]]$AutoCADInstallOverrides = @(),
+    [string[]]$RevitInstallOverrides = @(),
     [string]$OutputDirectory = "dist/NextAI-Windows",
     [string]$PythonExe = "python",
     [switch]$Install
@@ -22,6 +24,23 @@ $revitProject = Join-Path $repoRoot "adapters/revit/NextAI.Revit/NextAI.Revit.cs
 $revitLegacyProject = Join-Path $repoRoot "adapters/revit-legacy/NextAI.Revit.Legacy.csproj"
 $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirectory))
 $script:built = 0
+
+function Resolve-AutodeskInstallDirectory([string]$hostName, [string]$year) {
+    $overrides = if ($hostName -eq "AutoCAD") { $AutoCADInstallOverrides } else { $RevitInstallOverrides }
+    $matches = @($overrides | Where-Object { $_ -match ('^' + [regex]::Escape($year) + '\\|') })
+    if ($matches.Count -gt 1) {
+        throw "Multiple $hostName $year install-directory overrides were supplied."
+    }
+    if ($matches.Count -eq 1) {
+        $path = $matches[0].Substring($matches[0].IndexOf('|') + 1)
+        if (-not (Test-Path $path)) {
+            throw "The detected $hostName $year install directory no longer exists: $path"
+        }
+        return (Resolve-Path $path).Path
+    }
+    $defaultRoot = Join-Path $env:ProgramFiles "Autodesk"
+    return Join-Path $defaultRoot "$hostName $year"
+}
 
 function Get-InstalledProductVersion([string]$installDir, [string]$hostName) {
     $exeName = if ($hostName -eq "AutoCAD") { "acad.exe" } else { "Revit.exe" }
@@ -174,7 +193,7 @@ function Invoke-NextAIBuild([string]$hostName, [string]$year, [string]$runtime, 
 }
 
 foreach ($year in $AutoCADYears) {
-    $installDir = Join-Path $env:ProgramFiles "Autodesk/AutoCAD $year"
+    $installDir = Resolve-AutodeskInstallDirectory "AutoCAD" $year
     if (-not (Test-Path $installDir)) {
         Write-Host "Skipping AutoCAD $year; not installed."
         continue
@@ -183,7 +202,7 @@ foreach ($year in $AutoCADYears) {
     Invoke-NextAIBuild "AutoCAD" $year $runtime $autoProject $installDir
 }
 foreach ($year in $RevitYears) {
-    $installDir = Join-Path $env:ProgramFiles "Autodesk/Revit $year"
+    $installDir = Resolve-AutodeskInstallDirectory "Revit" $year
     if (-not (Test-Path $installDir)) {
         Write-Host "Skipping Revit $year; not installed."
         continue
