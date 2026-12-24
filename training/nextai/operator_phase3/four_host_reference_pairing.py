@@ -114,6 +114,15 @@ def validate_four_host_reference_groups(
                 for item in drawing_visuals
             )
             _require(actual_source_hashes == source_hashes, f"{record_id}: paired source image hashes do not match the actual model drawing inputs.")
+            _require(
+                all(str(item.get("sheet_id") or "").strip() for item in drawing_visuals),
+                f"{record_id}: every drawing image must retain a non-empty source sheet_id.",
+            )
+            bundle_sheet_ids = [str(item.get("sheet_id") or "").strip() for item in drawing_visuals]
+            _require(
+                len(bundle_sheet_ids) == len(set(bundle_sheet_ids)),
+                f"{record_id}: drawing source sheet IDs must be unique within a reference bundle.",
+            )
             bundle_sheets = sorted(
                 [
                     {
