@@ -118,14 +118,92 @@ Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
 
 # AutoCAD and Revit use the exact API assemblies from the applications installed by the user.
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
-$autodeskRoot = Join-Path $env:ProgramFiles "Autodesk"
-$foundAutodeskHost = $false
-foreach ($year in @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")) {
-    if ((Test-Path (Join-Path $autodeskRoot "AutoCAD $year")) -or
-        (Test-Path (Join-Path $autodeskRoot "Revit $year"))) {
-        $foundAutodeskHost = $true
+$autodeskYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
+
+function Test-NextAIHostInstallDirectory([string]$product, [string]$path) {
+    if ([string]::IsNullOrWhiteSpace($path) -or !(Test-Path $path)) { return $false }
+    $required = if ($product -eq "AutoCAD") {
+        @("acad.exe", "AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")
+    } else {
+        @("Revit.exe", "RevitAPI.dll", "RevitAPIUI.dll")
+    }
+    foreach ($file in $required) {
+        if (!(Test-Path (Join-Path $path $file))) { return $false }
+    }
+    return $true
+}
+
+function Get-NextAIRegisteredAutodeskPaths([string]$product, [string[]]$years) {
+    $result = @{}
+    $registryRoots = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKCU:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    )
+    foreach ($registryRoot in $registryRoots) {
+        $entries = Get-ItemProperty -Path $registryRoot -ErrorAction SilentlyContinue
+        foreach ($entry in $entries) {
+            $displayName = [string]$entry.DisplayName
+            if ([string]::IsNullOrWhiteSpace($displayName)) { continue }
+            if ($product -eq "AutoCAD" -and $displayName -notmatch "AutoCAD") { continue }
+            if ($product -eq "Revit" -and $displayName -notmatch "Revit") { continue }
+            $yearMatch = [regex]::Match($displayName, "20(?:1[4-9]|2[0-7])")
+            if (!$yearMatch.Success) { continue }
+            $year = $yearMatch.Value
+            if ($year -notin $years) { continue }
+            $installPath = [string]$entry.InstallLocation
+            if ([string]::IsNullOrWhiteSpace($installPath)) { continue }
+            if (Test-NextAIHostInstallDirectory $product $installPath) {
+                if (!$result.ContainsKey($year)) { $result[$year] = @() }
+                $resolved = (Resolve-Path $installPath).Path
+                if ($result[$year] -notcontains $resolved) { $result[$year] += $resolved }
+            }
+        }
+    }
+    return $result
+}
+
+# Standard Autodesk paths are preferred. Registry discovery adds supported
+# custom-drive installs without asking the engineer to browse for folders.
+$autocadInstallPaths = @{}
+$revitInstallPaths = @{}
+$programRoots = @($env:ProgramFiles, [Environment]::GetFolderPath("ProgramFilesX86")) | Where-Object { $_ }
+foreach ($year in $autodeskYears) {
+    foreach ($root in $programRoots) {
+        $autoPath = Join-Path $root "Autodesk/AutoCAD $year"
+        if (!$autocadInstallPaths.ContainsKey($year) -and (Test-NextAIHostInstallDirectory "AutoCAD" $autoPath)) {
+            $autocadInstallPaths[$year] = (Resolve-Path $autoPath).Path
+        }
+        $revitPath = Join-Path $root "Autodesk/Revit $year"
+        if (!$revitInstallPaths.ContainsKey($year) -and (Test-NextAIHostInstallDirectory "Revit" $revitPath)) {
+            $revitInstallPaths[$year] = (Resolve-Path $revitPath).Path
+        }
     }
 }
+
+$registeredAutoCAD = Get-NextAIRegisteredAutodeskPaths "AutoCAD" $autodeskYears
+$registeredRevit = Get-NextAIRegisteredAutodeskPaths "Revit" $autodeskYears
+foreach ($year in $autodeskYears) {
+    if (!$autocadInstallPaths.ContainsKey($year) -and $registeredAutoCAD.ContainsKey($year)) {
+        if ($registeredAutoCAD[$year].Count -eq 1) {
+            $autocadInstallPaths[$year] = $registeredAutoCAD[$year][0]
+        } elseif ($registeredAutoCAD[$year].Count -gt 1) {
+            Write-Warning "AutoCAD $year has multiple registered install locations. NextAI will not guess which copy to modify."
+        }
+    }
+    if (!$revitInstallPaths.ContainsKey($year) -and $registeredRevit.ContainsKey($year)) {
+        if ($registeredRevit[$year].Count -eq 1) {
+            $revitInstallPaths[$year] = $registeredRevit[$year][0]
+        } elseif ($registeredRevit[$year].Count -gt 1) {
+            Write-Warning "Revit $year has multiple registered install locations. NextAI will not guess which copy to modify."
+        }
+    }
+}
+
+$AutoCADInstallOverrides = @($autocadInstallPaths.GetEnumerator() | ForEach-Object { "$($_.Key)|$($_.Value)" })
+$RevitInstallOverrides = @($revitInstallPaths.GetEnumerator() | ForEach-Object { "$($_.Key)|$($_.Value)" })
+$foundAutodeskHost = ($AutoCADInstallOverrides.Count + $RevitInstallOverrides.Count) -gt 0
 function Ensure-NextAIBuildTools {
     $toolRoot = Join-Path $env:LOCALAPPDATA "NextAI/BuildTools"
     New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
@@ -185,6 +263,12 @@ if ($foundAutodeskHost) {
     $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
                    "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
                    "-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
+    if ($AutoCADInstallOverrides.Count -gt 0) {
+        $buildArgs += @("-AutoCADInstallOverrides") + $AutoCADInstallOverrides
+    }
+    if ($RevitInstallOverrides.Count -gt 0) {
+        $buildArgs += @("-RevitInstallOverrides") + $RevitInstallOverrides
+    }
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
     if ($Revit2025Runtime) { $buildArgs += @("-Revit2025Runtime",$Revit2025Runtime) }
