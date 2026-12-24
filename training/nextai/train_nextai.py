@@ -239,6 +239,8 @@ def validate_operator_phase3_manifest(
         "all_actions_have_exact_ui_surface_refs": True,
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
+        "four_host_reference_pairing_status": "PASS",
+        "all_architecture_and_mep_groups_have_four_native_outputs": True,
         "phase2_dataset_modified": False,
         "phase2_source_fingerprint": "unchanged-and-not-imported",
     }
