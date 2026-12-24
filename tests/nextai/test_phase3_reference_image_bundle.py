@@ -1,72 +1,72 @@
 from __future__ import annotations
 
-import importlib.util
 import json
-import tempfile
 import unittest
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASE3 = ROOT / "training" / "nextai" / "operator_phase3"
 IMAGE_DIR = PHASE3 / "reference_images"
-MANIFEST_PATH = IMAGE_DIR / "reference_image_bundle_manifest.v1.json"
-GEOMETRY_PATH = IMAGE_DIR / "source_geometry.v1.json"
-RENDERER_PATH = PHASE3 / "render_phase3_reference_images.py"
+REGISTRY = PHASE3 / "reference_source_registry.v1.json"
+INVENTORY = PHASE3 / "phase3_reference_asset_inventory.v1.json"
+BUDGET = PHASE3 / "phase3_training_budget.v1.json"
+CHALLENGES = PHASE3 / "two_blind_reconstruction_challenges.v1.json"
+QUALITY_GATE = PHASE3 / "reference_drawing_quality_gate.md"
 
 
-class Phase3ReferenceImageBundleTests(unittest.TestCase):
+class Phase3ReferenceSourceGateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-        cls.geometry = json.loads(GEOMETRY_PATH.read_text(encoding="utf-8"))
+        cls.registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        cls.inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
+        cls.budget = json.loads(BUDGET.read_text(encoding="utf-8"))
+        cls.challenges = json.loads(CHALLENGES.read_text(encoding="utf-8"))
+        cls.gate = QUALITY_GATE.read_text(encoding="utf-8")
 
-    def test_manifest_contains_full_sheet_reconstruction_matrix(self):
-        self.assertEqual(len(self.manifest["sheets"]), 10)
-        by_id = {item["sheet"]: item for item in self.manifest["sheets"]}
-        for sheet in ("A-101", "A-102", "S-101", "E-101", "E-102", "M-101", "M-102", "P-101", "P-102"):
-            self.assertEqual(
-                by_id[sheet]["required_hosts"],
-                ["autocad", "revit", "freecad", "bimcraft"],
-                sheet,
-            )
-        self.assertEqual(by_id["MC-101"]["required_hosts"], ["autocad", "freecad"])
-        self.assertTrue(self.manifest["image_policy"]["same_reference_file_sha256_must_be_identical_across_host_sessions"])
-        self.assertTrue(self.manifest["image_policy"]["png_rendered_from_svg_without_crop"])
+    def test_assistant_generated_floorplan_sheets_are_not_admitted(self):
+        self.assertFalse(self.inventory["tracked_image_files"]["engineering_reference_drawings_tracked"])
+        self.assertEqual(self.inventory["controlled_reference_image_bundles"], [])
+        self.assertFalse(self.budget["reference_image_package"]["assistant_generated_floorplan_drafts_admitted"])
+        self.assertEqual(self.budget["reference_image_package"]["active_reference_image_count"], 0)
+        self.assertIn("REJECTED", self.inventory["status"])
 
-    def test_every_sheet_is_a_large_parseable_vector_image(self):
-        self.assertEqual(self.manifest["image_policy"]["canvas_px"], [2400, 1700])
-        for item in self.manifest["sheets"]:
-            path = IMAGE_DIR / Path(item["repository_path"]).name
-            self.assertTrue(path.is_file(), str(path))
-            root = ET.parse(path).getroot()
-            self.assertEqual(root.attrib.get("width"), "2400")
-            self.assertEqual(root.attrib.get("height"), "1700")
-            self.assertEqual(root.attrib.get("viewBox"), "0 0 2400 1700")
+    def test_old_synthetic_geometry_and_image_manifests_are_absent(self):
+        forbidden = (
+            "A-101_ground_floor_architecture.svg",
+            "A-102_first_floor_architecture.svg",
+            "reference_image_bundle_manifest.v1.json",
+            "source_geometry.v1.json",
+            "nextai_two_storey_mansion_geometry.v1.json",
+        )
+        for name in forbidden:
+            self.assertFalse((IMAGE_DIR / name).exists(), name)
 
-    def test_building_geometry_has_two_levels_and_a_shared_stair_core(self):
-        self.assertEqual(self.geometry["reference_bundle_id"], self.manifest["building_bundle_id"])
-        self.assertEqual(self.geometry["overall_external_grid"], {"width": 20, "depth": 16})
-        levels = {item["level"]: item for item in self.geometry["storeys"]}
-        self.assertEqual(set(levels), {"GROUND", "FIRST"})
-        self.assertEqual(levels["GROUND"]["elevation_m"], 0)
-        self.assertEqual(levels["FIRST"]["elevation_m"], 3.3)
-        self.assertGreaterEqual(len(levels["GROUND"]["rooms"]), 10)
-        self.assertGreaterEqual(len(levels["FIRST"]["rooms"]), 10)
-        self.assertEqual(self.geometry["staircase"]["type"], "dog-leg U-turn")
-        self.assertTrue(self.geometry["service_core"]["continues_between_levels"])
+    def test_cc0_source_candidates_are_traceable_and_not_misgrouped(self):
+        candidates = {item["id"]: item for item in self.registry["candidates"]}
+        duplex = candidates["innerscene-4br-duplex-12x13m"]
+        self.assertEqual(duplex["licence"], "CC0-1.0 public domain per source pages")
+        self.assertIn("A-01", duplex["missing_required_sheet"])
+        power = candidates["innerscene-two-storey-house-power-plans-8x12m"]
+        self.assertIn("Do not join", power["limitation"])
+        self.assertEqual(candidates["autodesk-snowdon-towers-multidiscipline-revit-sample"]["training_status"],
+                         "REFERENCE_AND_DESKTOP_FIXTURE_CANDIDATE_RIGHTS_REVIEW_REQUIRED")
 
-    def test_full_sheet_png_renderer_produces_hashed_images_without_cropping(self):
-        spec = importlib.util.spec_from_file_location("phase3_reference_renderer", RENDERER_PATH)
-        module = importlib.util.module_from_spec(spec)
-        assert spec and spec.loader
-        spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory() as tmp:
-            output = module.render(MANIFEST_PATH, Path(tmp))
-            self.assertEqual(len(output["rendered_images"]), 10)
-            self.assertTrue(all(not item["crop_applied"] for item in output["rendered_images"]))
-            self.assertTrue(all(len(item["rendered_png_sha256"]) == 64 for item in output["rendered_images"]))
-            self.assertTrue(all(item["width"] == 2400 and item["height"] == 1700 for item in output["rendered_images"]))
+    def test_same_reference_host_replay_is_preserved_but_has_no_fake_seed(self):
+        self.assertTrue(self.budget["reference_image_package"]["same_reference_image_bytes_across_all_required_hosts"])
+        self.assertEqual(
+            self.budget["reference_image_package"]["architecture_and_same_building_mep_hosts"],
+            ["autocad", "revit", "freecad", "bimcraft"],
+        )
+        architecture = next(item for item in self.challenges["challenges"]
+                            if item["id"] == "challenge_A_architectural_multistorey_residential")
+        self.assertNotIn("seed_reference_bundle", architecture["input_package"])
+        self.assertEqual(architecture["input_package"]["seed_reference_bundle_status"],
+                         "WAITING_FOR_REAL_SOURCE_LED_MULTI_STOREY_DRAWING_PACKAGE")
+
+    def test_quality_gate_contains_wall_hosted_opening_checks(self):
+        for phrase in ("real gap/opening in its host wall", "swing arc", "wall-hosted door/window families",
+                       "actual opening", "same-building", "same image bytes"):
+            self.assertIn(phrase.lower(), self.gate.lower())
 
 
 if __name__ == "__main__":
