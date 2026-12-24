@@ -14,6 +14,13 @@ HASH_B = "b" * 64
 HASH_C = "c" * 64
 
 
+def canonical_hash(value):
+    import hashlib
+    import json
+    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def make_four_host_group(family="architectural_building"):
     records = []
     for index, host in enumerate(HOSTS):
@@ -46,14 +53,17 @@ def make_four_host_group(family="architectural_building"):
             "phase3_task_family": family,
             "project_lineage_id": f"lineage-{host}",
             "visual_inputs": visual_inputs,
+            "task": task,
+            "native_ui_catalogue": {"application_version": app_version, "ui_capture": {"process_id": index + 1}},
             "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in mep_checks]},
             "round_trip": {"saved_file": {"sha256": str(index + 1) * 64}},
             "reference_pairing": {
                 "task_family": family,
                 "reference_group_id": "building-001",
-                "reference_bundle_sha256": HASH_C,
+                "reference_bundle_sha256": reference_bundle_hash,
                 "source_image_sha256s": hashes,
-                "requirements_sha256": "9" * 64,
+                "requirements_sha256": requirements_hash,
+                "host_application_version": app_version,
                 "same_building_id": "building-001" if family == "coordinated_mep_building" else "",
                 "host_id": host,
                 "required_hosts": list(HOSTS),
