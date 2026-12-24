@@ -70,7 +70,7 @@ jobs:
         run: |
           python -m py_compile training/nextai/operator_phase3/build_toolbar_action_dataset.py
           python -m unittest discover -s tests/nextai -p 'test_toolbar_action_dataset.py' -v
-      - name: Test same-reference independent native reconstruction across all four hosts
+      - name: Test same-reference four-host building and two-host mechanical reconstruction
         run: |
           python -m py_compile training/nextai/operator_phase3/four_host_reference_pairing.py
           python -m unittest discover -s tests/nextai -p 'test_phase3_four_host_reference_pairing.py' -v
