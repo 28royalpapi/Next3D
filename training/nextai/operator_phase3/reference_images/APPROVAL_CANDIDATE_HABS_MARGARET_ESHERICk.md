@@ -1,8 +1,8 @@
 # Visual approval candidate — HABS Margaret Esherick House
 
-**Status: awaiting your visual approval.** This is a different source from the earlier viewer-only candidates. The image file is committed in this GitHub branch, and this page embeds that file directly.
+**Status: REJECTED by the user on 2026-12-24.** This candidate is not approved and must not be admitted to NextAI training. The preview asset has been removed from the active branch.
 
-![HABS measured drawing sheet 1 — site plan, first-floor plan and second-floor plan](margaret_esherick_habs_sheet1_1280.jpg)
+_The rejected preview has been removed from this page._
 
 ## What this sheet contains
 
@@ -31,4 +31,4 @@ The house was designed by Louis I. Kahn and built between 1959 and 1962. The mea
 
 This is a strong architectural visual-reading candidate because it includes a complete sheet layout and two floor levels. It is not a complete coordinated engineering package: this candidate contains no same-building electrical, HVAC or plumbing sheets, and it does not include an editable CAD/BIM source model. HABS measured drawings document an existing building; they are not a current construction or code-compliance set.
 
-**Training status: HOLD.** Your visual approval would approve this sheet for further source collection and review only. It would not automatically admit the sheet to Phase 3 training. The remaining HABS sheets, any available service documentation, image/source hashes and four separate native-host reconstruction tests must still be checked.
+**Training status: REJECTED.** This drawing is excluded from Phase 3 source selection and training. A replacement must include the requested ground-floor plan, first-floor plan, electrical layout and plumbing layout.
