@@ -1,0 +1,67 @@
+{
+  "reference_group_id": "nextai-mechanical-stepped-shaft-reference-v1",
+  "drawing_id": "MCH-002",
+  "name": "Stepped shaft with keyway",
+  "category": "turned_machining_part",
+  "units": "mm",
+  "geometry": {
+    "overall_length": 120,
+    "segments_from_left": [
+      {
+        "length": 20,
+        "diameter": 20,
+        "feature": "journal"
+      },
+      {
+        "length": 55,
+        "diameter": 30,
+        "feature": "central_body_with_keyway"
+      },
+      {
+        "length": 30,
+        "diameter": 24,
+        "feature": "journal"
+      },
+      {
+        "length": 15,
+        "diameter": 20,
+        "feature": "external_thread_M20x1_5"
+      }
+    ],
+    "keyway": {
+      "width": 8,
+      "length": 40,
+      "depth": 3.3,
+      "position": "centred on Ø30 segment",
+      "axis": "parallel to shaft axis"
+    },
+    "thread": {
+      "designation": "M20 x 1.5",
+      "length": 15,
+      "class": "not specified"
+    }
+  },
+  "datums": {
+    "A": "left end face",
+    "B": "shaft centreline"
+  },
+  "notes": [
+    "Controlled practice geometry; not a release-for-manufacture drawing.",
+    "No material, bearing fit, key fit, thread class, heat treatment or surface finish is specified.",
+    "Do not invent shoulder radii, chamfers or additional keyways."
+  ],
+  "expected_native_checks": [
+    "overall length 120 mm",
+    "axial segment lengths 20, 55, 30 and 15 mm",
+    "segment diameters Ø20, Ø30, Ø24 and nominal M20 threaded end",
+    "one 8 x 40 x 3.3 mm keyway located on Ø30 section",
+    "thread annotation M20 x 1.5 over 15 mm end",
+    "rotational geometry is coaxial and has no self-intersecting or invalid solid"
+  ],
+  "required_hosts": [
+    "autocad",
+    "freecad"
+  ],
+  "status": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION",
+  "positive_training_eligible": false
+}
