@@ -210,7 +210,7 @@ def validate_four_host_reference_groups(
                 required_mechanical_checks = {
                     "dimensioned_geometry_matches_reference",
                     "orthographic_views_and_datums_are_consistent",
-                    "native_solid_or_parametric_feature_structure_is_valid",
+                    "native_geometry_or_feature_structure_is_valid",
                 }
                 missing_mechanical = sorted(required_mechanical_checks - set(mechanical_checks))
                 failed_mechanical = sorted(
