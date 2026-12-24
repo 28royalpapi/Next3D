@@ -46,12 +46,20 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p 'test_native_ui_catalog.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_native_ui_catalog_handoff.py' -v
+      - name: Run exact UI-to-native-tool mapping tests
+        run: python -m unittest discover -s tests/universal-host -p 'test_native_ui_surface_mapping.py' -v
+      - name: Run evidence-first native trace recorder tests
+        run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
+      - name: Run separate Phase 3 toolbar-action training standard tests
+        run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
       - name: Run the Windows installer opt-out contract
         run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
       - name: Validate the changed installer and inventory schemas
         run: |
           python -m py_compile scripts/install-nextai-freecad-workbench.py
           python -m json.tool training/nextai/operator_phase2/native_ui_surface_inventory.v1.json > /dev/null
+          python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
+          python -m json.tool training/nextai/operator_phase3/toolbar_action_training_standard.v1.json > /dev/null
 
   windows-dotnet-builds:
     runs-on: windows-2025
