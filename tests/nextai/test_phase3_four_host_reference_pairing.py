@@ -85,6 +85,8 @@ def make_four_host_group(family="architectural_building"):
                 "reference_bundle_sha256": reference_bundle_hash,
                 "source_image_sha256s": source_hashes,
                 "requirements_sha256": requirements_hash,
+                "confirmed_specification": task["confirmed_specification"],
+                "acceptance_requirements": task["acceptance_requirements"],
                 "host_application_version": versions[host],
                 "same_building_id": "building-001" if family == "coordinated_mep_building" else "",
                 "host_id": host,
@@ -129,6 +131,8 @@ class FourHostPairingTests(unittest.TestCase):
             record["project_lineage_id"] = f"mechanical-lineage-{host}"
             record["task"]["confirmed_specification"]["mechanical_part_or_assembly_id"] = "PART-001"
             record["task"]["confirmed_specification"].pop("building_id", None)
+            record["reference_pairing"]["confirmed_specification"] = record["task"]["confirmed_specification"]
+            record["reference_pairing"]["acceptance_requirements"] = record["task"]["acceptance_requirements"]
             record["native_ui_catalogue"]["application_version"] = versions[index]
             record["reference_pairing"].update({
                 "task_family": "mechanical_component_assembly",
@@ -181,6 +185,8 @@ class FourHostPairingTests(unittest.TestCase):
             record["reference_pairing"]["required_hosts"] = ["autocad", "freecad"]
             record["task"]["confirmed_specification"]["mechanical_part_or_assembly_id"] = "PART-001"
             record["task"]["confirmed_specification"].pop("building_id", None)
+            record["reference_pairing"]["confirmed_specification"] = record["task"]["confirmed_specification"]
+            record["reference_pairing"]["acceptance_requirements"] = record["task"]["acceptance_requirements"]
             record["visual_inputs"] = [{
                 "sheet_id": "MECH-001", "kind": "detail", "discipline": "mechanical",
                 "level_id": None, "artifact": {"sha256": "8" * 64},
