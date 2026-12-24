@@ -108,7 +108,8 @@ class NativeUiCatalogHandoffTests(unittest.TestCase):
         self.assertIn('Request("tools/list"', source)
         self.assertIn('CallTool("list_commands"', source)
         self.assertIn("public object CaptureNativeUiCatalog()", source)
-        self.assertIn("native_command_catalog = _nativeCommandCatalog.Clone()", source)
+        self.assertIn("native_command_catalog = _nativeCommandCatalog.ValueKind", source)
+        self.assertIn(": _nativeCommandCatalog.Clone()", source)
         self.assertIn("connected ? CaptureNativeUiCatalog() : null", source)
 
     def test_standalone_operator_receives_a_task_relevant_live_ui_inventory(self):
