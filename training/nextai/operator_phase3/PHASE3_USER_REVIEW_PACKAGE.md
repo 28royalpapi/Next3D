@@ -19,7 +19,7 @@ The same original floor-plan/building reference bundle must be independently rec
 
 A completed DWG exported into Revit, FreeCAD or BIMCraft does **not** pass. The source is the same; the action sequence, tool schemas, project file and verification evidence are host-specific.
 
-The same rule applies to the coordinated MEP building packet: ground floor, upper floor, electrical, HVAC/mechanical services and plumbing sheets all describe the same building. Each of the four hosts must make its own native result. Mechanical component/assembly drawing reconstruction is required in AutoCAD and FreeCAD; Revit and BIMCraft are tested for supported mechanical-services/MEP tools, not falsely treated as machining CAD.
+The same rule applies to the coordinated MEP building packet: ground and upper architectural plans plus separate ground- and upper-floor electrical, HVAC/mechanical-services and plumbing plans all describe the same building. Each of the four hosts must make its own native result. Mechanical component/assembly drawing reconstruction is required in AutoCAD and FreeCAD; Revit and BIMCraft are tested for supported mechanical-services/MEP tools, not falsely treated as machining CAD.
 
 ## Image versus non-image tasks
 
@@ -100,4 +100,4 @@ Approving this package means approving the **scope, four-host rule, fixed step a
 - `phase3_reference_asset_inventory.v1.json` — honest inventory of what source-image material is present and what still must be built.
 - `PHASE3_IMPLEMENTATION_AND_RECONSTRUCTION_PLAN.md` — implementation work packages and release criteria.
 
-**Do not submit to Kaggle until the required paired four-host traces and full dataset checks pass.**
+**Do not submit to Kaggle until the required architecture/MEP four-host traces, mechanical AutoCAD/FreeCAD pairs, actual image assets, and full dataset checks pass.**
