@@ -11,7 +11,7 @@ A later local layout experiment with explicit wall-hosted door/window coordinate
 - Source candidates and their exact public pages/download endpoints: `../reference_source_registry.v1.json`.
 - Mandatory drawing/image quality gate: `../reference_drawing_quality_gate.md`.
 
-The current source audit has located genuine CC0 DXF drawing candidates, including a four-bedroom duplex family with a first-floor plan, roof plan, elevations and section. Its exact matching ground-floor page is still unresolved, so that family is incomplete. Other CC0 ground-floor or electrical candidates are separate source groups and must not be combined as the same building without source geometry proof.
+The current source audit has located a stronger same-building CC0 candidate: the Innerscene 17 x 9 m house drafting set. Its G-001 index describes 14 sheets and a combined PDF; 12 sheet pages have been identified so far, including the ground floor (A-201), upper floor (A-202), roof, elevations, sections, schedules, structural framing, electrical (E-101) and HVAC (M-101). Two sheets remain unidentified and no plumbing sheet or matching per-floor MEP sheets have been found. The original DXF/PDF bytes have not yet been materialized in this repository, so the package remains blocked. The user can review the A-201 and A-202 original-source viewers through `APPROVAL_CANDIDATE_INNERSCENE_17x9M.md`.
 
 Autodesk's Snowdon Towers Revit samples provide an unusually useful coordinated multi-discipline project family (architecture, electrical, HVAC, plumbing, structure and more). However, the applicable reuse/training rights for exported images have not yet been confirmed; keep it as a desktop-reference candidate, not a training asset for now.
 
