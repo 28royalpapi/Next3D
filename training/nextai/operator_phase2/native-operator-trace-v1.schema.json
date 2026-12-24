@@ -862,6 +862,36 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "toolbar_action_training_ready"
+        ],
+        "properties": {
+          "toolbar_action_training_ready": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "native_ui_catalogue"
+        ],
+        "properties": {
+          "native_ui_catalogue": {
+            "$ref": "#/$defs/nativeUiCatalogue"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "required": [
+                "ui_surface_ref"
+              ]
+            }
+          }
+        }
+      }
     }
   ]
 }
