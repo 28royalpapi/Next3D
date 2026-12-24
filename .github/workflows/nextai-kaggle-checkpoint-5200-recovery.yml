@@ -171,10 +171,10 @@ jobs:
               adapter_config = (checkpoint / "adapter_config.json").is_file()
               if len(present) == len(required_full):
                   status = "FULL_RESUMABLE_CHECKPOINT_5200"
-                  slug = "nextai-four-host-native-operator-checkpoint-5200-20261224"
+                  slug = "nextai-op-5200-recovery-20261224"
               elif adapter_weights:
                   status = "WEIGHTS_ONLY_CHECKPOINT_5200"
-                  slug = "nextai-four-host-native-operator-weights-5200-20261224"
+                  slug = "nextai-op-weights-5200-20261224"
               else:
                   status = "CHECKPOINT_DIRECTORY_FOUND_BUT_ADAPTER_WEIGHTS_MISSING"
                   slug = None
