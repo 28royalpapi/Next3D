@@ -43,6 +43,8 @@ def make_record(**overrides):
         "input_schema_sha256": canonical_hash(schema),
         "visible": True,
         "enabled": True,
+        "screenshot_sha256": "a" * 64,
+        "screen_rect": {"x": 24, "y": 84, "width": 34, "height": 34},
     }
     catalogue = {
         "schema_version": "nextai.native-ui-action-surface.v1",
@@ -51,6 +53,16 @@ def make_record(**overrides):
         "captured_at_utc": "2026-12-24T08:00:00+00:00",
         "read_only": True,
         "actions_invoked": False,
+        "ui_capture": {
+            "capture_source": "active_application_window",
+            "process_id": 321,
+            "window_title": "Autodesk AutoCAD 2027",
+            "captured_at_utc": "2026-12-24T08:00:00+00:00",
+            "image_width": 1920,
+            "image_height": 1080,
+            "visual_input_sheet_id": "autocad-ui-screen",
+            "screenshot_sha256": "a" * 64,
+        },
         "discovery_source": {
             "live_runtime": True,
             "method": "Autodesk.Windows.ComponentManager.Ribbon",
@@ -77,10 +89,24 @@ def make_record(**overrides):
         "host_scope": [host],
         "project_lineage_id": "project-lineage-A",
         "runtime": {
-            "hosts": {host: {"application_version": "2027"}},
+            "hosts": {host: {"application_version": "2027", "process_id": 321}},
             "available_tools": [tool],
         },
         "native_ui_catalogue": catalogue,
+        "visual_inputs": [{
+            "sheet_id": "autocad-ui-screen",
+            "kind": "workspace_snapshot",
+            "discipline": "architecture",
+            "title": "AutoCAD 2027 Home ribbon and active drawing",
+            "scale": "screen pixels",
+            "artifact": {"path": "visuals/autocad-ui-screen.png", "sha256": "a" * 64},
+            "source": {
+                "source_type": "native_application_session",
+                "terms_reviewed": True,
+                "permission_status": "granted",
+                "license": "Internal live application capture",
+            },
+        }],
         "actions": [{
             "sequence": 0,
             "host": host,
@@ -118,6 +144,28 @@ class ToolbarActionDatasetTests(unittest.TestCase):
         self.assertEqual(report["ui_surface_count"], 1)
         self.assertEqual(report["surface_count_used"], 1)
         self.assertEqual(report["action_count"], 1)
+
+    def test_rejects_a_trace_without_a_real_application_screenshot_receipt(self):
+        record = make_record()
+        del record["native_ui_catalogue"]["ui_capture"]
+        payload = dict(record["native_ui_catalogue"])
+        payload.pop("catalogue_sha256")
+        record["native_ui_catalogue"]["catalogue_sha256"] = canonical_hash(payload)
+        record["model_io"]["input"]["native_ui_catalogue"] = record["native_ui_catalogue"]
+        record["actions"][0]["ui_surface_ref"]["catalogue_sha256"] = record["native_ui_catalogue"]["catalogue_sha256"]
+        with self.assertRaisesRegex(Phase3DatasetError, "missing its active-application screenshot receipt"):
+            validate_toolbar_action_trace(record)
+
+    def test_rejects_a_control_without_pixel_grounding_in_the_screenshot(self):
+        record = make_record()
+        del record["native_ui_catalogue"]["surface_items"][0]["screen_rect"]
+        payload = dict(record["native_ui_catalogue"])
+        payload.pop("catalogue_sha256")
+        record["native_ui_catalogue"]["catalogue_sha256"] = canonical_hash(payload)
+        record["model_io"]["input"]["native_ui_catalogue"] = record["native_ui_catalogue"]
+        record["actions"][0]["ui_surface_ref"]["catalogue_sha256"] = record["native_ui_catalogue"]["catalogue_sha256"]
+        with self.assertRaisesRegex(Phase3DatasetError, "no pixel rectangle"):
+            validate_toolbar_action_trace(record)
 
     def test_rejects_a_trace_not_marked_toolbar_action_ready(self):
         record = make_record(toolbar_action_training_ready=False)
