@@ -285,7 +285,7 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
             manifest = make_manifest(root)
             manifest.pop("four_host_reference_pairing")
             manifest.pop("four_host_reference_pairing_status")
-            with self.assertRaisesRegex(ValueError, "missing a passing same-reference native pairing"):
+            with self.assertRaisesRegex(ValueError, "native execution manifest failed its evidence contract"):
                 validate_operator_phase3_manifest(manifest, data_dir=root, max_steps=6000)
 
     def test_rejects_underfilled_same_building_mep_pair_quota(self):
