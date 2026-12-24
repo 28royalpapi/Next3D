@@ -1,0 +1,314 @@
+name: NextAI Phase 2 checkpoint 5200 recovery (read-only Kaggle retrieval)
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-kaggle-checkpoint-5200-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-phase2-checkpoint-5200-recovery
+  cancel-in-progress: false
+
+jobs:
+  retrieve-and-preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+      KERNEL_REF: habeeblateef/nextai-four-host-native-operator-10-000-steps
+    steps:
+      - name: Install Kaggle client
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+
+      - name: Pull existing kernel outputs without starting or changing training
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p kaggle-5200-retrieval/downloaded kaggle-5200-retrieval/kernel-source kaggle-5200-report
+          echo "RECOVERY_MODE=READ_ONLY_OUTPUT_RETRIEVAL" | tee kaggle-5200-report/mode.txt
+          echo "TARGET_KERNEL=$KERNEL_REF" | tee -a kaggle-5200-report/mode.txt
+          echo "NO_KERNEL_PUSH_OR_GPU_SUBMISSION=TRUE" | tee -a kaggle-5200-report/mode.txt
+
+          capture() {
+            label="$1"
+            shift
+            set +e
+            "$@" > "kaggle-5200-report/$label.txt" 2>&1
+            rc=$?
+            set -e
+            echo "$label exit=$rc"
+            tail -n 80 "kaggle-5200-report/$label.txt" || true
+            return 0
+          }
+
+          capture kernel-status kaggle kernels status "$KERNEL_REF"
+          capture kernel-logs kaggle kernels logs "$KERNEL_REF"
+          capture kernel-files kaggle kernels files "$KERNEL_REF" --page-size 100
+          capture gpu-quota kaggle quota
+          capture kernel-pull kaggle kernels pull "$KERNEL_REF" -p kaggle-5200-retrieval/kernel-source -m
+
+          # Attempt output retrieval even though the worker is cancelled. The command
+          # is read-only and does not submit, restart, or allocate a GPU session.
+          capture kernel-output-download kaggle kernels output "$KERNEL_REF" -p kaggle-5200-retrieval/downloaded
+          echo "KAGGLE_OUTPUT_RETRIEVAL_ATTEMPTED=TRUE" | tee -a kaggle-5200-report/mode.txt
+
+      - name: Inspect checkpoint files and preserve a resumable copy privately
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import shutil
+          import subprocess
+          import tarfile
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          root = Path("kaggle-5200-retrieval/downloaded").resolve()
+          report_dir = Path("kaggle-5200-report")
+          extracted = root / "_recovery_extracted"
+          extracted.mkdir(parents=True, exist_ok=True)
+
+          extraction_errors = []
+          archives = list(root.rglob("*.tar.gz")) + list(root.rglob("*.tgz"))
+          for index, archive_path in enumerate(archives):
+              destination = extracted / f"tar-{index}"
+              destination.mkdir(parents=True, exist_ok=True)
+              try:
+                  with tarfile.open(archive_path, "r:gz") as archive:
+                      members = archive.getmembers()
+                      unsafe = [
+                          item.name for item in members
+                          if PurePosixPath(item.name).is_absolute()
+                          or ".." in PurePosixPath(item.name).parts
+                      ]
+                      if unsafe:
+                          raise RuntimeError("Unsafe archive paths: " + repr(unsafe[:10]))
+                      archive.extractall(destination, filter="data")
+              except Exception as exc:
+                  extraction_errors.append({"archive": str(archive_path.relative_to(root)), "error": repr(exc)})
+
+          zip_archives = list(root.rglob("*.zip"))
+          for index, archive_path in enumerate(zip_archives):
+              destination = extracted / f"zip-{index}"
+              destination.mkdir(parents=True, exist_ok=True)
+              try:
+                  with zipfile.ZipFile(archive_path) as archive:
+                      unsafe = []
+                      for item in archive.infolist():
+                          path = PurePosixPath(item.filename)
+                          if path.is_absolute() or ".." in path.parts:
+                              unsafe.append(item.filename)
+                      if unsafe:
+                          raise RuntimeError("Unsafe archive paths: " + repr(unsafe[:10]))
+                      archive.extractall(destination)
+              except Exception as exc:
+                  extraction_errors.append({"archive": str(archive_path.relative_to(root)), "error": repr(exc)})
+
+          def read_json(path):
+              try:
+                  return json.loads(path.read_text(encoding="utf-8"))
+              except Exception:
+                  return {}
+
+          candidates = []
+          for state_path in root.rglob("trainer_state.json"):
+              folder = state_path.parent
+              if not folder.name.startswith("checkpoint-"):
+                  continue
+              state = read_json(state_path)
+              step = int(state.get("global_step", -1))
+              if step > 0:
+                  candidates.append({"folder": folder, "step": step, "state": state})
+
+          exact = [item for item in candidates if item["step"] == 5200 or item["folder"].name == "checkpoint-5200"]
+          exact.sort(key=lambda item: (item["step"] == 5200, item["step"]), reverse=True)
+
+          status = "NO_CHECKPOINT_RETRIEVED"
+          dataset_ref = None
+          published = False
+          verification = {}
+          selected = exact[0] if exact else None
+
+          if selected is not None:
+              checkpoint = selected["folder"]
+              required_full = (
+                  "adapter_model.safetensors",
+                  "optimizer.pt",
+                  "scheduler.pt",
+                  "rng_state.pth",
+                  "trainer_state.json",
+              )
+              present = [name for name in required_full if (checkpoint / name).is_file()]
+              missing = [name for name in required_full if name not in present]
+              adapter_weights = (
+                  (checkpoint / "adapter_model.safetensors").is_file()
+                  or (checkpoint / "adapter_model.bin").is_file()
+              )
+              adapter_config = (checkpoint / "adapter_config.json").is_file()
+              if len(present) == len(required_full):
+                  status = "FULL_RESUMABLE_CHECKPOINT_5200"
+                  slug = "nextai-four-host-native-operator-checkpoint-5200-20261224"
+              elif adapter_weights:
+                  status = "WEIGHTS_ONLY_CHECKPOINT_5200"
+                  slug = "nextai-four-host-native-operator-weights-5200-20261224"
+              else:
+                  status = "CHECKPOINT_DIRECTORY_FOUND_BUT_ADAPTER_WEIGHTS_MISSING"
+                  slug = None
+
+              if slug:
+                  package = Path("kaggle-5200-recovery-package").resolve()
+                  if package.exists():
+                      shutil.rmtree(package)
+                  checkpoint_target = package / "checkpoint-5200"
+                  checkpoint_target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copytree(checkpoint, checkpoint_target)
+
+                  # Preserve the matching training configuration, tokenizer and source
+                  # manifests when present. These are provenance/config files, not weights.
+                  optional_names = {
+                      "training_config.json",
+                      "tokenizer.json",
+                      "tokenizer_config.json",
+                      "special_tokens_map.json",
+                      "config.json",
+                      "generation_config.json",
+                      "source_dataset_manifest.json",
+                      "curriculum_schedule.json",
+                      "phase1-warmstart-receipt.json",
+                  }
+                  search_roots = [root] + [item["folder"].parent for item in candidates]
+                  for name in optional_names:
+                      matches = [path for search_root in search_roots for path in search_root.rglob(name) if path.is_file()]
+                      if matches:
+                          source = matches[0]
+                          if source.parent != checkpoint:
+                              shutil.copy2(source, package / name)
+
+                  file_hashes = {}
+                  for path in sorted(p for p in package.rglob("*") if p.is_file()):
+                      file_hashes[str(path.relative_to(package))] = {
+                          "bytes": path.stat().st_size,
+                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                      }
+                  manifest = {
+                      "schema_version": "nextai.phase2.recovered-checkpoint.v1",
+                      "status": status,
+                      "kernel": os.environ["KERNEL_REF"],
+                      "phase2_checkpoint_step": selected["step"],
+                      "phase1_adapter_warmstart_step": 6000,
+                      "phase2_target_additional_steps": 10000,
+                      "phase2_remaining_steps_at_capture": max(0, 10000 - selected["step"]),
+                      "optimizer_scheduler_rng_restored_for_exact_resume": status == "FULL_RESUMABLE_CHECKPOINT_5200",
+                      "adapter_weights_present": adapter_weights,
+                      "adapter_config_present": adapter_config,
+                      "full_checkpoint_required_files_present": present,
+                      "full_checkpoint_required_files_missing": missing,
+                      "checkpoint_source_relative_path": str(checkpoint.relative_to(root)),
+                      "file_inventory": file_hashes,
+                      "extraction_errors": extraction_errors,
+                  }
+                  (package / "recovery-manifest.json").write_text(
+                      json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+                  )
+                  metadata = {
+                      "title": "NextAI Four-Host Phase 2 Recovered Checkpoint 5200" if status.startswith("FULL_") else "NextAI Four-Host Phase 2 Recovered Weights 5200",
+                      "id": "habeeblateef/" + slug,
+                      "licenses": [{"name": "other"}],
+                      "keywords": ["nextai", "qwen3.5", "phase2", "checkpoint-recovery", "private-resume"],
+                      "description": "Private recovery copy from the existing cancelled NextAI four-host Phase 2 Kaggle kernel. No training was started by this recovery workflow. Consult recovery-manifest.json before selecting an exact optimizer resume or weights-only warm start."
+                  }
+                  (package / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+
+                  dataset_ref = metadata["id"]
+                  status_check = subprocess.run(
+                      ["kaggle", "datasets", "status", dataset_ref],
+                      text=True, capture_output=True, timeout=120
+                  )
+                  if status_check.returncode == 0:
+                      upload = subprocess.run(
+                          ["kaggle", "datasets", "version", "-p", str(package),
+                           "-m", "Preserve recovered Phase 2 step-5200 checkpoint; no training run started",
+                           "--dir-mode", "zip"],
+                          text=True, capture_output=True, timeout=3600
+                      )
+                  else:
+                      upload = subprocess.run(
+                          ["kaggle", "datasets", "create", "-p", str(package), "--dir-mode", "zip"],
+                          text=True, capture_output=True, timeout=3600
+                      )
+                  verification["publish_return_code"] = upload.returncode
+                  verification["publish_stdout"] = upload.stdout[-4000:]
+                  verification["publish_stderr"] = upload.stderr[-4000:]
+                  if upload.returncode == 0:
+                      published = True
+                      verify_download = Path("kaggle-5200-recovery-verification")
+                      verify_download.mkdir(parents=True, exist_ok=True)
+                      check = subprocess.run(
+                          ["kaggle", "datasets", "download", dataset_ref, "-p", str(verify_download), "--force"],
+                          text=True, capture_output=True, timeout=3600
+                      )
+                      verification["download_return_code"] = check.returncode
+                      verification["download_stdout"] = check.stdout[-3000:]
+                      verification["download_stderr"] = check.stderr[-3000:]
+                      if check.returncode == 0:
+                          downloaded_zips = list(verify_download.glob("*.zip"))
+                          verification["download_zip_count"] = len(downloaded_zips)
+                          if downloaded_zips:
+                              with zipfile.ZipFile(downloaded_zips[0]) as archive:
+                                  names = set(archive.namelist())
+                                  required_suffixes = [
+                                      "checkpoint-5200/trainer_state.json",
+                                      "checkpoint-5200/adapter_model.safetensors",
+                                  ]
+                                  verification["required_members_found"] = {
+                                      suffix: any(name.endswith(suffix) for name in names)
+                                      for suffix in required_suffixes
+                                  }
+                                  verification["dataset_roundtrip_verified"] = all(verification["required_members_found"].values())
+                      published = published and verification.get("dataset_roundtrip_verified", False)
+
+          report = {
+              "kernel": os.environ["KERNEL_REF"],
+              "retrieval_status": status,
+              "kernel_status_text": (report_dir / "kernel-status.txt").read_text(encoding="utf-8", errors="replace") if (report_dir / "kernel-status.txt").exists() else "",
+              "downloaded_files": [
+                  {"path": str(path.relative_to(root)), "bytes": path.stat().st_size}
+                  for path in sorted(root.rglob("*")) if path.is_file()
+              ],
+              "candidate_checkpoints": [
+                  {"path": str(item["folder"].relative_to(root)), "global_step": item["step"]}
+                  for item in candidates
+              ],
+              "selected_checkpoint_step": selected["step"] if selected else None,
+              "dataset_ref": dataset_ref,
+              "private_dataset_upload_accepted": published,
+              "dataset_verification": verification,
+              "extraction_errors": extraction_errors,
+              "training_started": False,
+              "gpu_compute_started": False,
+          }
+          report_path = report_dir / "recovery-result.json"
+          report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          print("NEXTAI_5200_RECOVERY_RESULT=" + json.dumps(report, sort_keys=True), flush=True)
+          if status == "FULL_RESUMABLE_CHECKPOINT_5200" and not published:
+              raise SystemExit("FULL_CHECKPOINT_FOUND_BUT_PRIVATE_DATASET_ROUNDTRIP_NOT_VERIFIED")
+          PY
+
+      - name: Upload only the recovery report (never the model weights) as an Actions artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-step5200-recovery-report
+          path: kaggle-5200-report/
+          if-no-files-found: warn
+          retention-days: 90
