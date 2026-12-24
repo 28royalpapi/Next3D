@@ -1,6 +1,8 @@
 """Strict cross-host pairing for Phase 3 reference-to-native reconstruction tasks."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections import Counter
 from typing import Any, Mapping
@@ -21,6 +23,17 @@ def _require(condition: bool, message: str) -> None:
 
 def _valid_hash(value: Any) -> bool:
     return isinstance(value, str) and bool(_SHA256.fullmatch(value.lower()))
+
+
+def _canonical_sha256(value: Any) -> str:
+    canonical = json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def validate_four_host_reference_groups(
@@ -87,6 +100,35 @@ def validate_four_host_reference_groups(
                 for item in drawing_visuals
             )
             _require(actual_source_hashes == source_hashes, f"{record_id}: paired source image hashes do not match the actual model drawing inputs.")
+            bundle_sheets = sorted(
+                [
+                    {
+                        "sheet_id": str(item.get("sheet_id") or ""),
+                        "kind": str(item.get("kind") or ""),
+                        "discipline": str(item.get("discipline") or ""),
+                        "level_id": item.get("level_id"),
+                        "image_sha256": str((item.get("artifact") or {}).get("sha256") or "").lower(),
+                    }
+                    for item in drawing_visuals
+                ],
+                key=lambda item: item["sheet_id"],
+            )
+            actual_bundle_hash = _canonical_sha256({"sheets": bundle_sheets})
+            _require(bundle_hash == actual_bundle_hash,
+                     f"{record_id}: reference_bundle_sha256 does not fingerprint the actual source sheets.")
+            task = record.get("task") or {}
+            requirements_payload = {
+                "confirmed_specification": task.get("confirmed_specification"),
+                "acceptance_requirements": task.get("acceptance_requirements"),
+            }
+            _require(isinstance(requirements_payload["confirmed_specification"], Mapping),
+                     f"{record_id}: paired drawing task has no confirmed specification.")
+            _require(isinstance(requirements_payload["acceptance_requirements"], list)
+                     and requirements_payload["acceptance_requirements"],
+                     f"{record_id}: paired drawing task has no explicit acceptance requirements.")
+            actual_requirements_hash = _canonical_sha256(requirements_payload)
+            _require(requirements_hash == actual_requirements_hash,
+                     f"{record_id}: requirements_sha256 does not fingerprint the actual confirmed requirements.")
             kinds = Counter(str(item.get("kind") or "") for item in drawing_visuals)
             architectural_levels = {
                 str(item.get("level_id") or "")
@@ -138,6 +180,13 @@ def validate_four_host_reference_groups(
                      f"{record_id}: native output hash does not match the saved native project receipt.")
             native_format = str(pairing.get("native_project_format") or "").strip()
             _require(native_format, f"{record_id}: native_project_format is missing.")
+            ui_catalogue = record.get("native_ui_catalogue") or {}
+            app_version = str(pairing.get("host_application_version") or "").strip()
+            _require(app_version and app_version == str(ui_catalogue.get("application_version") or ""),
+                     f"{record_id}: host application version does not match its live native UI catalogue.")
+            capture = ui_catalogue.get("ui_capture") or {}
+            _require(capture.get("process_id") is not None,
+                     f"{record_id}: paired native UI capture has no active host process ID.")
             lineage_id = str(record.get("project_lineage_id") or "").strip()
             _require(lineage_id, f"{record_id}: project_lineage_id is missing.")
 
@@ -168,11 +217,14 @@ def validate_four_host_reference_groups(
             _require(hosts == set(HOSTS),
                      f"Reference group {group_id!r} is incomplete: expected four hosts, got {sorted(hosts)}.")
             output_hashes = [item["output_sha256"] for item in group["host_records"].values()]
+            native_formats = [item["native_project_format"] for item in group["host_records"].values()]
             lineages = [item["project_lineage_id"] for item in group["host_records"].values()]
             _require(len(set(output_hashes)) == 4,
                      f"Reference group {group_id!r} reuses a native output across hosts.")
             _require(len(set(lineages)) == 4,
                      f"Reference group {group_id!r} reuses a project lineage across hosts.")
+            _require(len(set(native_formats)) == 4,
+                     f"Reference group {group_id!r} does not have four distinct host-native project formats.")
             family_counts[group["task_family"]] += 1
 
         summaries[split] = {
