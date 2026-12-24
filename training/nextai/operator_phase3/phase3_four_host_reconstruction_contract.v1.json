@@ -1,0 +1,217 @@
+{
+  "schema_version": "nextai.phase3.four-host-reconstruction-contract.v1",
+  "status": "DRAFT_READY_FOR_USER_REVIEW_NOT_TRAINING_READY",
+  "objective": "Phase 3 is an engineering CAD/BIM operator programme. Its core image tasks must be independently reconstructed in every applicable host with that application's own live native tools.",
+  "supported_hosts": [
+    "autocad",
+    "revit",
+    "freecad",
+    "bimcraft"
+  ],
+  "non_negotiable_invariants": [
+    "The same original reference drawing bundle and confirmed requirements are supplied to each required host.",
+    "Each host independently creates its own native project using its own live native tools and exact versioned schemas.",
+    "A native file exported or converted from one host and presented as the other hosts' work is not an acceptable reconstruction.",
+    "Every executed UI action is tied to a visible, enabled control/icon or live MCP surface, an exact native tool ID, schema version and schema hash.",
+    "The visible toolbar/ribbon/workbench/MCP inventory is captured read-only from the actual running host; it is never inferred from documentation alone.",
+    "Native geometry/semantics, dimensions, relationships, edits, actual undo, save, close, reopen and independent verification are evidenced.",
+    "No unsupported capability is simulated or silently substituted."
+  ],
+  "reference_families": {
+    "architecture_and_residential_building": {
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "required_reference_sheets": [
+        "ground_floor_plan",
+        "first_or_upper_floor_plan"
+      ],
+      "optional_reference_sheets": [
+        "additional_storey_plans",
+        "front_elevation",
+        "rear_elevation",
+        "left_elevation",
+        "right_elevation",
+        "sections",
+        "stair_details",
+        "roof_plan",
+        "room_schedule",
+        "door_window_schedule"
+      ],
+      "same_reference_rule": "One reference_bundle_id, one exact reference_bundle_sha256 and the same source sheet hashes are replayed in all four hosts.",
+      "native_output_requirements": {
+        "autocad": "Create editable native DWG entities, layers, dimensions, openings, annotations and requested views with AutoCAD tools/API.",
+        "revit": "Create native semantic BIM elements and hosted families, real levels, rooms, floors/slabs, actual stairs, roofs, views and schedules where the installed Revit API/families support them.",
+        "freecad": "Create native Draft/Sketcher/Arch/BIM/Part/TechDraw document objects and constraints using the installed workbench/API capabilities.",
+        "bimcraft": "Create only elements exposed by the active BIMCraft installation's live MCP/native commands and exact input schemas."
+      },
+      "prohibited_shortcuts": [
+        "importing another host's completed native project as the reconstruction",
+        "using an exported DWG/RVT/FCStd/BIMCraft file as the finished output for a different host",
+        "counting a plan description or screenshot as a native project"
+      ]
+    },
+    "same_building_coordinated_mep": {
+      "required_hosts": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "required_reference_sheets": [
+        "ground_floor_plan",
+        "first_or_upper_floor_plan",
+        "same_building_electrical_plan",
+        "same_building_hvac_mechanical_services_plan",
+        "same_building_plumbing_plan"
+      ],
+      "same_reference_rule": "All architecture and service sheets belong to one identified building, one level system and one shared reference_bundle_id. The identical bundle is independently reconstructed in each of the four hosts.",
+      "checks": [
+        "separate electrical drawing/model",
+        "separate HVAC/mechanical-services drawing/model",
+        "separate plumbing drawing/model",
+        "same room/level/shaft/opening references",
+        "electrical device/circuit/route consistency",
+        "HVAC equipment/supply/return/exhaust/duct/terminal relationships",
+        "plumbing hot/cold/soil/waste/vent/drainage relationships",
+        "riser continuity between floors",
+        "clearance and clash checks where the host supports them"
+      ],
+      "native_output_requirements": {
+        "autocad": "Separate editable DWG service sheets coordinated to the same building/floor geometry.",
+        "revit": "Native electrical, mechanical and plumbing system elements with connected devices/equipment/pipes/ducts/conduits only where live APIs, loaded families and connectors support them.",
+        "freecad": "Native supported Arch/BIM and service layout objects or explicitly labelled schematic service sheets using installed workbench APIs.",
+        "bimcraft": "Native service objects only through live supported MCP/native schemas; record unavailable service functions as blocked."
+      }
+    },
+    "mechanical_components_and_assemblies": {
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ],
+      "required_reference_sheets": [
+        "dimensioned_orthographic_drawing"
+      ],
+      "optional_reference_sheets": [
+        "section_view",
+        "isometric_view",
+        "detail_views",
+        "hole_table",
+        "datum_and_tolerance_notes",
+        "assembly_exploded_view"
+      ],
+      "scope_note": "AutoCAD and FreeCAD reconstruct dimensioned mechanical parts/assemblies. Revit and BIMCraft are assessed for building-services/mechanical MEP workflows in the coordinated same-building MEP family, not falsely treated as machining/PartDesign applications."
+    }
+  },
+  "stage_inputs": {
+    "live_workspace_toolbar_grounding": {
+      "engineering_reference_image_required": false,
+      "active_host_screenshot_required": true,
+      "required_evidence": [
+        "host_process_and_exact_version",
+        "read_only_live_ui_catalogue",
+        "toolbar_ribbon_workbench_or_mcp_surface_inventory",
+        "control_screen_rectangles_or_control_ids",
+        "tool_id_schema_version_schema_sha256"
+      ]
+    },
+    "architectural_reconstruction": {
+      "engineering_reference_images_required": true,
+      "paired_four_host_output_required": true
+    },
+    "coordinated_mep_reconstruction": {
+      "engineering_reference_images_required": true,
+      "same_building_bundle_required": true,
+      "paired_four_host_output_required": true
+    },
+    "mechanical_parts": {
+      "engineering_reference_images_required": true,
+      "required_hosts": [
+        "autocad",
+        "freecad"
+      ]
+    },
+    "edit_undo_recovery_and_persistence": {
+      "engineering_reference_image_required": false,
+      "standalone_drawing_image_required": false,
+      "required_evidence": [
+        "native_before_state",
+        "committed_native_edit",
+        "real_host_undo",
+        "restored_state_validation",
+        "save_receipt",
+        "close_receipt",
+        "reopen_receipt",
+        "reopened_native_state_validation"
+      ]
+    },
+    "integrated_operator_tasks": {
+      "engineering_reference_images_required": true,
+      "paired_four_host_output_required": true
+    }
+  },
+  "paired_record_contract": {
+    "grouping_key": "reference_group_id",
+    "required_fields": [
+      "task_family",
+      "reference_group_id",
+      "reference_bundle_sha256",
+      "source_image_sha256s",
+      "requirements_sha256",
+      "host_id",
+      "host_application_version",
+      "host_native_output_sha256",
+      "native_project_format",
+      "created_with_host_native_tools",
+      "imported_from_other_host_output"
+    ],
+    "expected_values": {
+      "host_id": "one of the four supported host IDs",
+      "created_with_host_native_tools": true,
+      "imported_from_other_host_output": false
+    },
+    "required_hosts_per_architecture_or_mep_group": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "same_across_host_records": [
+      "task_family",
+      "reference_group_id",
+      "reference_bundle_sha256",
+      "source_image_sha256s",
+      "requirements_sha256"
+    ],
+    "must_differ_per_host": [
+      "host_id",
+      "host_application_version",
+      "host_native_output_sha256",
+      "native_project_format",
+      "project_lineage_id"
+    ],
+    "native_output_hashes_must_be_unique_across_hosts": true,
+    "one_positive_native_result_per_host": true,
+    "split_isolation": "All four host records for one reference_group_id remain together in exactly one of train, validation or test. No source image hash, reference bundle or project lineage may leak between splits."
+  },
+  "action_sequence": [
+    "observe_host_and_workspace",
+    "capture_live_ui_and_tool_schemas_read_only",
+    "interpret_reference_bundle_and_requirements",
+    "identify_missing_information_without_guessing",
+    "produce_typed_host_specific_action_plan",
+    "request_mutation_approval",
+    "execute_exact_native_operations",
+    "verify_native_geometry_or_semantics",
+    "correct_and_edit",
+    "invoke_real_host_undo_and_verify_restoration",
+    "save_native_project",
+    "close_project",
+    "reopen_project",
+    "independently_verify_reopened_state"
+  ],
+  "release_rule": "All four required hosts must pass independently. Compile-only, CI-only, CLI-only, simulated output, visual similarity alone or a conversion from another host is not native desktop acceptance."
+}
