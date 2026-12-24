@@ -59,7 +59,10 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         builder = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
         self.assertIn("publish_approved_multistorey_building", handoff)
         self.assertIn("create_multistorey_building", handoff)
-        self.assertIn("operations=(\"create_floor_plan\", \"create_multistorey_building\")", panel)
+        self.assertIn(
+            "operations=(\"create_floor_plan\", \"create_multistorey_building\", \"create_multistorey_mep_sheets\")",
+            panel,
+        )
         self.assertIn("build_multistorey_building(", panel)
         self.assertIn("stair_objects", panel)
         self.assertIn("assemble_level_stack", builder)
