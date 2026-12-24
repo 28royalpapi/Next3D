@@ -8,7 +8,12 @@ from collections import Counter
 from typing import Any, Mapping
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
-PAIRED_TASK_FAMILIES = {"architectural_building", "coordinated_mep_building"}
+FAMILY_HOSTS = {
+    "architectural_building": HOSTS,
+    "coordinated_mep_building": HOSTS,
+    "mechanical_component_assembly": ("autocad", "freecad"),
+}
+PAIRED_TASK_FAMILIES = set(FAMILY_HOSTS)
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -139,7 +144,16 @@ def validate_four_host_reference_groups(
                      f"{record_id}: paired building task must include at least two distinct architectural floor levels.")
             if family == "coordinated_mep_building":
                 for required_kind in ("electrical_plan", "mechanical_plan", "plumbing_plan"):
-                    _require(kinds[required_kind] >= 1, f"{record_id}: same-building MEP bundle is missing {required_kind}.")
+                    for level_id in architectural_levels:
+                        matching_sheets = [
+                            item for item in drawing_visuals
+                            if item.get("kind") == required_kind
+                            and str(item.get("level_id") or "") == level_id
+                        ]
+                        _require(
+                            matching_sheets,
+                            f"{record_id}: same-building MEP bundle is missing {required_kind} for level {level_id!r}.",
+                        )
                 same_building_id = str(pairing.get("same_building_id") or "").strip()
                 _require(same_building_id,
                          f"{record_id}: coordinated MEP pairing is missing same_building_id.")
@@ -170,11 +184,40 @@ def validate_four_host_reference_groups(
                          f"{record_id}: coordinated MEP task lacks passing same-building/native-system checks; "
                          f"missing={missing_checks}, not_passed={failed_checks}.")
 
+            required_hosts_for_family = FAMILY_HOSTS[family]
             host = str(record.get("allocation_bucket") or "")
-            _require(host in HOSTS, f"{record_id}: unsupported host in four-host reference group.")
+            _require(host in required_hosts_for_family,
+                     f"{record_id}: unsupported host for {family}; expected {list(required_hosts_for_family)}.")
             _require(pairing.get("host_id") == host, f"{record_id}: pairing host_id differs from the live host allocation.")
-            _require(set(pairing.get("required_hosts") or []) == set(HOSTS),
-                     f"{record_id}: required_hosts must include AutoCAD, Revit, FreeCAD and BIMCraft.")
+            _require(set(pairing.get("required_hosts") or []) == set(required_hosts_for_family),
+                     f"{record_id}: required_hosts do not match the required native hosts for {family}.")
+            if family == "mechanical_component_assembly":
+                _require(
+                    kinds["detail"] + kinds["mechanical_plan"] >= 1,
+                    f"{record_id}: mechanical component reference requires a dimensioned detail/mechanical drawing image.",
+                )
+                specification = task.get("confirmed_specification") or {}
+                _require(bool(specification.get("mechanical_part_or_assembly_id")),
+                         f"{record_id}: mechanical task lacks a confirmed part/assembly identifier.")
+                mechanical_checks = {
+                    str(item.get("check_id") or ""): str(item.get("status") or "")
+                    for item in (record.get("validation") or {}).get("checks") or []
+                    if isinstance(item, Mapping)
+                }
+                required_mechanical_checks = {
+                    "dimensioned_geometry_matches_reference",
+                    "orthographic_views_and_datums_are_consistent",
+                    "native_solid_or_parametric_feature_structure_is_valid",
+                }
+                missing_mechanical = sorted(required_mechanical_checks - set(mechanical_checks))
+                failed_mechanical = sorted(
+                    key for key in required_mechanical_checks if mechanical_checks.get(key) != "PASS"
+                )
+                _require(
+                    not missing_mechanical and not failed_mechanical,
+                    f"{record_id}: mechanical native reconstruction checks did not pass; "
+                    f"missing={missing_mechanical}, not_passed={failed_mechanical}.",
+                )
             _require(pairing.get("created_with_host_native_tools") is True,
                      f"{record_id}: output was not confirmed as created with its host-native tools.")
             _require(pairing.get("imported_from_other_host_output") is False,
@@ -220,17 +263,19 @@ def validate_four_host_reference_groups(
 
         for group_id, group in groups.items():
             hosts = set(group["host_records"])
-            _require(hosts == set(HOSTS),
-                     f"Reference group {group_id!r} is incomplete: expected four hosts, got {sorted(hosts)}.")
+            expected_group_hosts = set(FAMILY_HOSTS[group["task_family"]])
+            _require(hosts == expected_group_hosts,
+                     f"Reference group {group_id!r} is incomplete: expected {sorted(expected_group_hosts)}, got {sorted(hosts)}.")
             output_hashes = [item["output_sha256"] for item in group["host_records"].values()]
             native_formats = [item["native_project_format"] for item in group["host_records"].values()]
             lineages = [item["project_lineage_id"] for item in group["host_records"].values()]
-            _require(len(set(output_hashes)) == 4,
+            expected_host_count = len(expected_group_hosts)
+            _require(len(set(output_hashes)) == expected_host_count,
                      f"Reference group {group_id!r} reuses a native output across hosts.")
-            _require(len(set(lineages)) == 4,
+            _require(len(set(lineages)) == expected_host_count,
                      f"Reference group {group_id!r} reuses a project lineage across hosts.")
-            _require(len(set(native_formats)) == 4,
-                     f"Reference group {group_id!r} does not have four distinct host-native project formats.")
+            _require(len(set(native_formats)) == expected_host_count,
+                     f"Reference group {group_id!r} does not have distinct host-native project formats.")
             family_counts[group["task_family"]] += 1
 
         summaries[split] = {
@@ -239,4 +284,9 @@ def validate_four_host_reference_groups(
             "groups_by_family": dict(family_counts),
         }
 
-    return {"status": "PASS", "required_hosts": list(HOSTS), "splits": summaries}
+    return {
+        "status": "PASS",
+        "required_hosts": list(HOSTS),
+        "required_hosts_by_family": {family: list(hosts) for family, hosts in FAMILY_HOSTS.items()},
+        "splits": summaries,
+    }
