@@ -36,6 +36,14 @@ This is identified as the 17 × 9 m house set. The page describes ground-floor c
 
 This is also identified as the 17 × 9 m house set. The page describes a furnace in the mud room, supply trunk and branch ducts to registers, a return grille and outdoor condensing unit.
 
+### Separate generic plumbing practice reference — not part of this house
+
+[**Open the CC0 kitchen and bathroom enlarged plumbing plan**](https://www.innerscene.com/v/7DiArzP2qBigfKFSKRHQ4H)
+
+[Source page and CC0 details](https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa)
+
+This separate A3 sheet shows a generic kitchen and bathroom with fixtures, hot/cold-water connections, drain sizes and slopes, a floor drain and dimensions. It is a useful plumbing interpretation reference, but its source page does not identify it as belonging to the 17 × 9 m house. It must not be combined with A-201/A-202/E-101/M-101 and labelled same-building plumbing.
+
 ## Other individually identified sheets
 
 - G-001 cover sheet and 14-sheet index: [open the original cover/index](https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r)
