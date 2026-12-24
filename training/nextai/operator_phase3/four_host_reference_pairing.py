@@ -32,6 +32,9 @@ def validate_four_host_reference_groups(
     four records. The host process, native output, and project lineage must differ.
     """
     group_split: dict[str, str] = {}
+    bundle_owner: dict[str, str] = {}
+    source_image_split: dict[str, str] = {}
+    source_image_owner: dict[str, str] = {}
     summaries: dict[str, Any] = {}
     for split in ("train", "validation", "test"):
         groups: dict[str, dict[str, Any]] = {}
@@ -66,6 +69,16 @@ def validate_four_host_reference_groups(
             source_hashes = sorted(str(value).lower() for value in source_hashes_raw)
             _require(all(_valid_hash(value) for value in source_hashes), f"{record_id}: source image SHA-256 list is invalid.")
             _require(len(source_hashes) == len(set(source_hashes)), f"{record_id}: duplicate source image hashes are not allowed.")
+            bundle_prior_group = bundle_owner.setdefault(bundle_hash, group_id)
+            _require(bundle_prior_group == group_id,
+                     f"{record_id}: the same reference bundle is being counted as multiple distinct task groups.")
+            for digest in source_hashes:
+                prior_split_for_image = source_image_split.setdefault(digest, split)
+                _require(prior_split_for_image == split,
+                         f"{record_id}: source image {digest} leaks between {prior_split_for_image} and {split}.")
+                prior_group_for_image = source_image_owner.setdefault(digest, group_id)
+                _require(prior_group_for_image == group_id,
+                         f"{record_id}: source image {digest} is reused across distinct reference groups.")
 
             visuals = record.get("visual_inputs") or []
             drawing_visuals = [item for item in visuals if item.get("kind") != "workspace_snapshot"]
