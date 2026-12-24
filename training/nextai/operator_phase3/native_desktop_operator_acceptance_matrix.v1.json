@@ -1,0 +1,133 @@
+{
+  "schema_version": "nextai.native-desktop-operator-acceptance-matrix.v1",
+  "status": "PREPARED_NOT_EXECUTED_ON_CUSTOMER_DESKTOPS",
+  "purpose": "A real-application acceptance exam for an engineering operator. Each host/version must prove create, edit, undo, save, close, reopen and verify using the active native application and the exact live tool catalogue.",
+  "universal_sequence": [
+    {
+      "step": 1,
+      "action": "inspect",
+      "requirement": "Observe the open project, active selection, units, view, and current native tool inventory."
+    },
+    {
+      "step": 2,
+      "action": "create",
+      "requirement": "Create a small but meaningful native engineering object or drawing from a confirmed brief."
+    },
+    {
+      "step": 3,
+      "action": "edit",
+      "requirement": "Modify an existing created object using an observed native UI control and the exact live native adapter schema."
+    },
+    {
+      "step": 4,
+      "action": "undo",
+      "requirement": "Invoke the host's actual undo mechanism for the edit and prove the pre-edit object state is restored."
+    },
+    {
+      "step": 5,
+      "action": "save",
+      "requirement": "Save a separate acceptance copy; never overwrite the user's source project."
+    },
+    {
+      "step": 6,
+      "action": "close",
+      "requirement": "Close the native document or project cleanly."
+    },
+    {
+      "step": 7,
+      "action": "reopen",
+      "requirement": "Reopen the saved acceptance copy in the same native application version."
+    },
+    {
+      "step": 8,
+      "action": "verify",
+      "requirement": "Verify object IDs, geometry or BIM semantics, edit/undo state, dimensions, host units and saved project identity."
+    },
+    {
+      "step": 9,
+      "action": "receipt",
+      "requirement": "Write a trace receipt with host PID/version, exact UI surface, native tool/schema hash, before/edit/undo states, save/reopen hashes and failures."
+    }
+  ],
+  "global_pass_conditions": [
+    "Must run inside the actual desktop application process, not in a mock, CLI-only substitute or CI simulator.",
+    "Must capture the real ribbon, toolbar, menu or MCP controls and exact host version/update while the application is open.",
+    "Every create/edit/undo operation must map to a discovered native tool schema and cite the exact observed UI surface.",
+    "Must demonstrate a real edit to a native object and a real host undo that restores its prior state.",
+    "The accepted final project must survive save, close and reopen.",
+    "Failed, skipped, dry-run or partially completed actions are not positive operator training examples.",
+    "A version is supported only after its exact API/runtime connector builds, auto-installs and passes the complete desktop exam."
+  ],
+  "hosts": {
+    "autocad": {
+      "version_targets": "2014-2027; each installed year and required update must be tested independently.",
+      "native_ui_source": "Autodesk.Windows.ComponentManager.Ribbon",
+      "current_implemented_acceptance": {
+        "create": "Existing NEXTAIACCEPTANCE command builds a native 2D architectural drawing, doors/windows and layers.",
+        "edit": "The current native acceptance receipt does not prove an independent post-creation edit.",
+        "undo": "The current acceptance command does not yet prove the real AutoCAD UNDO operation restores the edit.",
+        "save_reopen": "Existing acceptance saves a DWG copy and independently opens it with native AutoCAD Database APIs."
+      },
+      "required_scenario": "Create a small room-and-opening layout; change a wall or opening dimension/position using a captured ribbon tool; invoke native UNDO; prove original geometry is restored; save, close and reopen the DWG.",
+      "blockers": [
+        "Add an explicit editor-level edit/UNDO phase to NEXTAIACCEPTANCE and include before/edit/undo state hashes.",
+        "Build and launch each legacy/current connector against its exact year SDK and runtime.",
+        "AutoCAD 2014 still needs a real local ObjectARX 2014 SDK/API build and desktop acceptance; the shared current connector is not compatible."
+      ]
+    },
+    "revit": {
+      "version_targets": "2014-2027; each installed year and required update must be tested independently.",
+      "native_ui_source": "Live Revit ribbon plus version-matched Revit API tools.",
+      "current_implemented_acceptance": {
+        "create": "Existing NEXTAINATIVEACCEPTANCE creates two storeys with native levels, walls, rooms and hosted door/window family instances.",
+        "edit": "The current acceptance command does not yet prove a separate edit to an existing wall/family instance.",
+        "undo": "The current acceptance command does not yet prove a Revit Undo operation restores the pre-edit state.",
+        "save_reopen": "Existing acceptance saves a separate RVT copy, reopens it and checks levels, rooms, walls, hosted openings and stair detail geometry."
+      },
+      "required_scenario": "Create levels, walls, rooms and hosted openings; edit a selected wall or family instance using the live Revit command/API; invoke Revit Undo; verify dimensions, host and level are restored; save, close and reopen the RVT.",
+      "blockers": [
+        "Add an edit/undo test that exercises Revit's actual undo stack, not just Transaction.RollBack.",
+        "Current stair acceptance uses 2D DetailCurve geometry, not a native 3D Revit Stair element.",
+        "The current multi-storey test does not prove roof, slab and elevation creation."
+      ]
+    },
+    "freecad": {
+      "version_targets": "0.21.x, 1.0.x, 1.1.x and 26.3.x are the current probe targets; each exact release must pass independently.",
+      "native_ui_source": "FreeCADGui.listCommands and live Qt QToolBar/QAction inventories from the active workbench.",
+      "current_implemented_acceptance": {
+        "create": "Existing macros create native Arch, multi-storey, stair, roof and MEP-related objects.",
+        "edit": "Current Arch acceptance verifies created native objects but does not yet prove a separate toolbar-driven edit to an existing object.",
+        "undo": "Current acceptance macros do not yet prove a real FreeCAD undo restores the edited state.",
+        "save_reopen": "Existing macros save FCStd projects, close and reopen them, then recheck object identity and geometry."
+      },
+      "required_scenario": "Create an Arch wall and hosted opening; change wall length or opening placement from an observed workbench toolbar action; invoke the native FreeCAD undo stack; verify prior geometry is restored; save, close and reopen FCStd.",
+      "blockers": [
+        "Add an interactive UI acceptance path for edit and undo; the existing FreeCADCmd headless macros are not a substitute for proving the visible toolbar workflow.",
+        "Run the same action sequence in each supported FreeCAD Python/Qt/API release."
+      ]
+    },
+    "bimcraft": {
+      "version_targets": "BIMCraft with the verified MCP server/tool surface; current project requires MCP 0.12.0+ and a pinned upstream release.",
+      "native_ui_source": "Live MCP tools/list and BIMCraft native list_commands from the active desktop project.",
+      "current_implemented_acceptance": {
+        "create": "Existing CLI acceptance executes native wall and floor commands.",
+        "edit": "Current CLI acceptance does not establish a native edit command for an existing element.",
+        "undo": "Current CLI acceptance does not establish a native undo/rollback command for an existing element.",
+        "save_reopen": "Existing CLI acceptance saves a .bimc project, reopens it and checks native element counts."
+      },
+      "required_scenario": "Create a wall/floor, edit an existing element through a live discovered BIMCraft command, undo that edit through the host's native undo operation, then save, close and reopen the project.",
+      "blockers": [
+        "Discover or implement actual native BIMCraft element-edit and undo commands with versioned input schemas.",
+        "Do not train or claim native door/window editing until those commands exist and pass acceptance.",
+        "The current CLI wall/floor proof alone is not a complete desktop operator acceptance."
+      ]
+    }
+  },
+  "release_policy": {
+    "all_hosts_must_pass_all_steps": true,
+    "host_years_must_be_reported_separately": true,
+    "do_not_mark_unexecuted_hosts_as_pass": true,
+    "no_phase2_training_data_is_relabelled": true,
+    "current_release_status": "NOT_ACCEPTED_EDIT_UNDO_DESKTOP_PROOF_MISSING"
+  }
+}
