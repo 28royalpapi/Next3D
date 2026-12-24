@@ -1,4 +1,4 @@
-"""Strict cross-host pairing for Phase 3 reference-to-native reconstruction tasks."""
+"""Strict same-reference pairing for Phase 3 host-native reconstruction tasks."""
 from __future__ import annotations
 
 import hashlib
@@ -44,10 +44,11 @@ def _canonical_sha256(value: Any) -> str:
 def validate_four_host_reference_groups(
     splits: Mapping[str, list[dict[str, Any]]],
 ) -> dict[str, Any]:
-    """Check that every marked architecture/MEP reference has four independent native outputs.
+    """Check one independently created native output per required host and replay.
 
-    The reference-image hashes and requirements hash must be identical across the
-    four records. The host process, native output, and project lineage must differ.
+    Architecture and coordinated MEP require all four hosts; mechanical parts require
+    AutoCAD and FreeCAD. Reference-image and confirmed-brief hashes must match across
+    the required records, while each native project, format and lineage must differ.
     """
     group_split: dict[str, str] = {}
     bundle_owner: dict[str, str] = {}
@@ -64,14 +65,14 @@ def validate_four_host_reference_groups(
             if pairing is None:
                 _require(
                     family not in PAIRED_TASK_FAMILIES,
-                    f"{record.get('record_id')}: {family} task is missing its four-host reference_pairing block.",
+                    f"{record.get('record_id')}: {family} task is missing its native reference_pairing block.",
                 )
                 continue
             _require(isinstance(pairing, Mapping), f"{record.get('record_id')}: reference_pairing must be an object.")
             pairing = dict(pairing)
             record_id = str(record.get("record_id") or "<missing>")
             family = str(pairing.get("task_family") or family)
-            _require(family in PAIRED_TASK_FAMILIES, f"{record_id}: unsupported four-host paired task family {family!r}.")
+            _require(family in PAIRED_TASK_FAMILIES, f"{record_id}: unsupported native paired task family {family!r}.")
             _require(record.get("phase3_task_family") == family, f"{record_id}: phase3_task_family does not match reference_pairing.")
             group_id = str(pairing.get("reference_group_id") or "").strip()
             _require(group_id, f"{record_id}: reference_group_id is missing.")
