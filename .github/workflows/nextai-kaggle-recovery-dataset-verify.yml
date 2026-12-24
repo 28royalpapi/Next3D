@@ -1,0 +1,196 @@
+name: Verify private NextAI step-5200 recovery dataset
+
+on:
+  push:
+    branches:
+      - nextai-native-operator-10000
+    paths:
+      - ".github/workflows/nextai-kaggle-recovery-dataset-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-phase2-recovery-dataset-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-private-dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KAGGLE_API_TOKEN: \${{ secrets.KAGGLE_API_TOKEN }}
+      DATASET_REF: habeeblateef/nextai-op-5200-recovery-20261224
+    steps:
+      - name: Install Kaggle client
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+
+      - name: Verify Kaggle account owner
+        run: |
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username")
+          print("KAGGLE_AUTHENTICATED_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
+          PY
+
+      - name: Wait for private dataset propagation and download for verification
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p recovery-verification
+          : > recovery-verification/status-attempts.txt
+          available=0
+          for attempt in 1 2 3 4 5 6; do
+            set +e
+            kaggle datasets status "$DATASET_REF" > "recovery-verification/status-$attempt.txt" 2>&1
+            rc=$?
+            set -e
+            {
+              echo "attempt=$attempt status_exit=$rc"
+              cat "recovery-verification/status-$attempt.txt"
+              echo
+            } >> recovery-verification/status-attempts.txt
+            if [ "$rc" -eq 0 ]; then available=1; break; fi
+            sleep 20
+          done
+          if [ "$available" -ne 1 ]; then
+            echo "PRIVATE_DATASET_NOT_YET_READABLE=TRUE" | tee recovery-verification/outcome.txt
+            exit 0
+          fi
+
+          set +e
+          kaggle datasets files "$DATASET_REF" > recovery-verification/dataset-files.txt 2>&1
+          files_rc=$?
+          kaggle datasets download "$DATASET_REF" -p recovery-verification/download --force > recovery-verification/download.txt 2>&1
+          download_rc=$?
+          set -e
+          echo "FILES_EXIT=$files_rc" >> recovery-verification/outcome.txt
+          echo "DOWNLOAD_EXIT=$download_rc" >> recovery-verification/outcome.txt
+          cat recovery-verification/dataset-files.txt
+          cat recovery-verification/download.txt
+          if [ "$download_rc" -ne 0 ]; then
+            echo "PRIVATE_DATASET_DOWNLOAD_FAILED=TRUE" >> recovery-verification/outcome.txt
+            exit 0
+          fi
+
+      - name: Verify checkpoint-5200 archive contents and SHA-256 manifest
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          root = Path("recovery-verification")
+          report = {
+              "dataset_ref": "habeeblateef/nextai-op-5200-recovery-20261224",
+              "kaggle_dataset_downloaded": False,
+              "checkpoint_archive_found": False,
+              "checkpoint_files_verified": False,
+              "training_started": False,
+              "gpu_compute_started": False,
+          }
+          dataset_zips = list((root / "download").glob("*.zip"))
+          if dataset_zips:
+              report["kaggle_dataset_downloaded"] = True
+              outer = dataset_zips[0]
+              with zipfile.ZipFile(outer) as archive:
+                  members = archive.namelist()
+                  checkpoint_member = next(
+                      (name for name in members if name.endswith("checkpoint-5200.zip")),
+                      None,
+                  )
+                  manifest_member = next(
+                      (name for name in members if name.endswith("recovery-manifest.json")),
+                      None,
+                  )
+                  if checkpoint_member and manifest_member:
+                      report["checkpoint_archive_found"] = True
+                      manifest = json.loads(archive.read(manifest_member))
+                      checkpoint_bytes = archive.read(checkpoint_member)
+                      inner_path = root / "checkpoint-5200.zip"
+                      inner_path.write_bytes(checkpoint_bytes)
+                      with zipfile.ZipFile(inner_path) as checkpoint:
+                          checkpoint_names = set(checkpoint.namelist())
+                          required = {
+                              "adapter_config.json",
+                              "adapter_model.safetensors",
+                              "optimizer.pt",
+                              "scheduler.pt",
+                              "rng_state.pth",
+                              "trainer_state.json",
+                          }
+                          present = {
+                              name for name in required
+                              if any(item == name or item.endswith("/" + name) for item in checkpoint_names)
+                          }
+                          missing = sorted(required - present)
+                          report["required_files_present"] = sorted(present)
+                          report["required_files_missing"] = missing
+                          report["checkpoint_files_verified"] = not missing
+
+                          # Verify every checkpoint file for which the recovery manifest
+                          # recorded a path/hash. Match by relative suffix inside the zip.
+                          hashes = {}
+                          for name in checkpoint_names:
+                              if name.endswith("/"):
+                                  continue
+                              data = checkpoint.read(name)
+                              hashes[name] = hashlib.sha256(data).hexdigest()
+                          expected = {
+                              path.split("checkpoint-5200/", 1)[1]: entry["sha256"]
+                              for path, entry in manifest.get("file_inventory", {}).items()
+                              if path.startswith("checkpoint-5200/")
+                          }
+                          hash_results = {}
+                          for relative, expected_hash in expected.items():
+                              match = next(
+                                  (name for name in checkpoint_names
+                                   if name == relative or name.endswith("/" + relative)),
+                                  None,
+                              )
+                              hash_results[relative] = bool(
+                                  match and hashes.get(match) == expected_hash
+                              )
+                          report["manifest_checkpoint_files_checked"] = len(hash_results)
+                          report["manifest_checkpoint_hashes_pass"] = all(hash_results.values())
+                          report["manifest_checkpoint_hash_failures"] = [
+                              key for key, ok in hash_results.items() if not ok
+                          ]
+                          report["phase2_global_step"] = manifest.get("phase2_checkpoint_step")
+                          report["phase2_remaining_steps"] = manifest.get("phase2_remaining_steps_at_capture")
+                          report["exact_resume_files_present"] = (
+                              report["checkpoint_files_verified"]
+                              and report["manifest_checkpoint_hashes_pass"]
+                              and report["phase2_global_step"] == 5200
+                          )
+          report["private_recovery_verified"] = bool(
+              report.get("kaggle_dataset_downloaded")
+              and report.get("checkpoint_archive_found")
+              and report.get("exact_resume_files_present")
+          )
+          (root / "verification-result.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print("NEXTAI_PRIVATE_RECOVERY_VERIFICATION=" + json.dumps(report, sort_keys=True))
+          if report["private_recovery_verified"]:
+              print("NEXTAI_CHECKPOINT_5200_PRIVATE_BACKUP=PASS")
+          else:
+              print("NEXTAI_CHECKPOINT_5200_PRIVATE_BACKUP=NOT_YET_VERIFIED")
+          PY
+
+      - name: Upload verification report only (no model weights)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-step5200-private-backup-verification
+          path: recovery-verification/
+          if-no-files-found: warn
+          retention-days: 90
