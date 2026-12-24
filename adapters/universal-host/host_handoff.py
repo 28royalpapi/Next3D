@@ -29,13 +29,25 @@ def _write_json(path: Path, value: Mapping[str, Any]) -> None:
     os.replace(temp, path)
 
 def write_connector_status(host_id: str, product_name: str, application_version: str,
-                           adapter_id: str, adapter_version: str, connected: bool = True) -> dict:
+                           adapter_id: str, adapter_version: str, connected: bool = True,
+                           native_ui_catalog: Mapping[str, Any] | None = None) -> dict:
     host = _host(host_id)
+    if native_ui_catalog is not None:
+        if not isinstance(native_ui_catalog, Mapping):
+            raise HandoffError("native_ui_catalog must be an object when supplied.")
+        if str(native_ui_catalog.get("host_id", "")) != host:
+            raise HandoffError("native_ui_catalog host_id must match the active host.")
+        discovery = native_ui_catalog.get("discovery_source")
+        if not isinstance(discovery, Mapping) or discovery.get("read_only") is not True:
+            raise HandoffError("native_ui_catalog must declare read-only discovery.")
+        if discovery.get("actions_invoked") is not False:
+            raise HandoffError("UI inventory capture must not invoke toolbar or menu actions.")
     status = {
         "schema_version": HANDOFF_SCHEMA, "host_id": host,
         "product_name": str(product_name)[:120], "application_version": str(application_version)[:80],
         "adapter_id": str(adapter_id)[:120], "adapter_version": str(adapter_version)[:80],
         "operating_system": "windows", "status": "connected" if connected else "disconnected",
+        "native_ui_catalog": dict(native_ui_catalog) if connected and native_ui_catalog is not None else None,
         "last_seen_utc": datetime.now(timezone.utc).isoformat(),
     }
     _write_json(root_dir() / "connectors" / f"{host}.json", status)
