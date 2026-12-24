@@ -1,0 +1,12 @@
+{
+  "id": "habeeblateef/nextai-phase3-native-operator-6000",
+  "title": "NextAI Native Operator Phase 3 — 6,000 Steps",
+  "code_file": "nextai_phase3_native_operator_6000.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": []
+}
