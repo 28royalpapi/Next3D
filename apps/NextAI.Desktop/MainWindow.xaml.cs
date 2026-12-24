@@ -248,15 +248,16 @@ public partial class MainWindow : Window
                 mcpTools.Add(tool.Clone());
         }
         JsonElement nativeCommandCatalog = default;
-        if (ui.TryGetProperty("native_command_catalog", out JsonElement commandCatalog))
-            nativeCommandCatalog = commandCatalog.Clone();
-
         string[] tokens = Regex.Matches((question ?? "") + " " +
-            "create draw redraw draft modify edit wall line arc polyline rectangle room door window floor stair roof level grid family dimension layer trim offset move copy mirror extrude sketch pad pocket duct pipe beam column save undo", 
+            "create draw redraw draft modify edit wall line arc polyline rectangle room door window floor stair roof level grid family dimension layer trim offset move copy mirror extrude sketch pad pocket duct pipe beam column save undo",
             "[a-zA-Z][a-zA-Z0-9_+-]{1,}")
             .Select(match => match.Value.ToLowerInvariant())
             .Distinct()
             .ToArray();
+
+        if (ui.TryGetProperty("native_command_catalog", out JsonElement commandCatalog))
+            nativeCommandCatalog = SelectNativeCommands(commandCatalog, tokens, 90);
+
 
         var rankedControls = controls
             .Select(item => new
