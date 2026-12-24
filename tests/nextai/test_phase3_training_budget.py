@@ -105,6 +105,10 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                 pairing = {
                     "task_family": family,
                     "reference_group_id": group_id,
+                    "source_family_id": (
+                        f"{split}-mechanical-source-family-{group_index % 10}"
+                        if family == "mechanical_component_assembly" else ""
+                    ),
                     "reference_bundle_sha256": bundle_hash,
                     "source_image_sha256s": source_hashes,
                     "requirements_sha256": requirements_hash,
