@@ -1,0 +1,56 @@
+{
+  "MCH-001": {
+    "dxf_reopens": true,
+    "units_code": 4,
+    "modelspace_entities": 193,
+    "layers": [
+      "0",
+      "CENTER",
+      "DIMENSION",
+      "Defpoints",
+      "HATCH",
+      "HIDDEN",
+      "OBJECT",
+      "TEXT"
+    ],
+    "png_dimensions": [
+      3508,
+      2480
+    ],
+    "svg_bytes": 14477,
+    "png_bytes": 200730,
+    "dxf_bytes": 39945,
+    "sha256": {
+      "svg": "fa4e6b9842a7a751dabc4c7d9a6cb59236c71e356e9afdc9be077580bdd12a60",
+      "png": "c4a5dfd80d0dd15d5d899c7d264fcd46a8607ed42e27c4d8aa5971c29d6251cb",
+      "dxf": "417c87ec21c968aed3348404dad0717d46b8a63cee1f9309d51c3d894aece320"
+    }
+  },
+  "MCH-002": {
+    "dxf_reopens": true,
+    "units_code": 4,
+    "modelspace_entities": 266,
+    "layers": [
+      "0",
+      "CENTER",
+      "DIMENSION",
+      "Defpoints",
+      "HATCH",
+      "HIDDEN",
+      "OBJECT",
+      "TEXT"
+    ],
+    "png_dimensions": [
+      3508,
+      2480
+    ],
+    "svg_bytes": 19154,
+    "png_bytes": 206866,
+    "dxf_bytes": 53078,
+    "sha256": {
+      "svg": "c86bcf2773df258fff52de9d760e37ed6b54705e863267dc5c3f3c780db3fc6f",
+      "png": "d19dd9c1fe0f8bcd998efe70fe4e3ebc0f76de59c81378c1b78c27bd527c8097",
+      "dxf": "a74438fe55fe9e8ad60c4359d6f80955724459a679c5fa16ce0247276840043e"
+    }
+  }
+}
