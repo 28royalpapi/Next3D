@@ -192,7 +192,8 @@
       "phase3_task_family",
       "project_lineage_id",
       "confirmed_specification",
-      "acceptance_requirements"
+      "acceptance_requirements",
+      "source_family_id"
     ],
     "expected_values": {
       "host_id": "one of the four supported host IDs",
@@ -276,7 +277,8 @@
     "native_output_hashes_must_be_unique_per_required_host": true,
     "reference_bundle_reuse_across_distinct_groups_forbidden": true,
     "requirements_hash_fingerprints": "SHA-256 of canonical JSON built from reference_pairing.confirmed_specification and reference_pairing.acceptance_requirements. These are the confirmed input brief, not inferred from undocumented engineering knowledge.",
-    "group_type_note": "Architecture and same-building MEP groups require four host-native projects (AutoCAD, Revit, FreeCAD, BIMCraft). Mechanical component/assembly groups require two host-native projects (AutoCAD and FreeCAD)."
+    "group_type_note": "Architecture and same-building MEP groups require four host-native projects (AutoCAD, Revit, FreeCAD, BIMCraft). Mechanical component/assembly groups require two host-native projects (AutoCAD and FreeCAD).",
+    "source_family_split_isolation": "For mechanical tasks derived from a base STEP/assembly family, source_family_id must be present and every source family plus all derived views/crops/variants must remain inside exactly one of train, validation or test."
   },
   "action_sequence": [
     "observe_host_and_workspace",
