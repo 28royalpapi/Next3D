@@ -147,7 +147,7 @@ def validate_toolbar_action_trace(record: Mapping[str, Any]) -> dict[str, Any]:
         _require(surface.get("native_tool_id") == tool_key[0] and
                  surface.get("tool_schema_version") == tool_key[1],
                  f"{record_id}: action {index} UI surface is bound to a different native tool.")
-        schema_hash = _sha(tool_index[tool_key]["schema"])
+        schema_hash = _sha256(tool_index[tool_key]["schema"])
         _require(surface.get("input_schema_sha256") == schema_hash and
                  ref.get("input_schema_sha256") == schema_hash,
                  f"{record_id}: action {index} input schema hash differs from its live tool schema.")
@@ -169,12 +169,12 @@ def validate_toolbar_action_trace(record: Mapping[str, Any]) -> dict[str, Any]:
              f"{record_id}: model input must include the live native tool catalogue.")
     supplied_tools = {
         (str(item.get("host") or ""), str(item.get("tool_id") or ""), str(item.get("schema_version") or "")):
-        _sha(item.get("schema") or {})
+        _sha256(item.get("schema") or {})
         for item in model_input["available_native_tools"]
     }
     runtime_tools = {
         (str(item.get("host") or ""), str(item.get("tool_id") or ""), str(item.get("schema_version") or "")):
-        _sha(item.get("schema") or {})
+        _sha256(item.get("schema") or {})
         for item in tools
     }
     _require(supplied_tools == runtime_tools,
