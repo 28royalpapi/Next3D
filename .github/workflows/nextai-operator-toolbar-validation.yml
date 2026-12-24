@@ -1,0 +1,72 @@
+name: NextAI live native UI and operator handoff validation
+
+on:
+  push:
+    branches:
+      - nextai-operator-toolbar-host-hardening-20261224
+    paths:
+      - "adapters/dotnet-workspace/**"
+      - "adapters/autocad/**"
+      - "adapters/revit/**"
+      - "adapters/freecad/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "adapters/universal-host/**"
+      - "apps/NextAI.Desktop/**"
+      - "scripts/install-nextai-freecad-workbench.py"
+      - "packaging/windows/nextai-setup.iss"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_windows_setup_installer.py"
+      - ".github/workflows/nextai-operator-toolbar-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-live-ui-operator-validation
+  cancel-in-progress: true
+
+jobs:
+  python-host-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install host-contract test dependencies
+        run: python -m pip install --disable-pip-version-check pillow shapely
+      - name: Compile all Python host connectors
+        run: |
+          python -m py_compile adapters/universal-host/*.py adapters/freecad/NextAIWorkbench/*.py adapters/bimcraft/*.py adapters/nextcad-ai/NextAI/next_ai/*.py
+      - name: Run all four-host and multi-storey contracts
+        run: python -m unittest discover -s tests/universal-host -v
+      - name: Run live FreeCAD UI catalogue tests
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_native_ui_catalog.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_native_ui_catalog_handoff.py' -v
+      - name: Run the Windows installer opt-out contract
+        run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
+      - name: Validate the changed installer and inventory schemas
+        run: |
+          python -m py_compile scripts/install-nextai-freecad-workbench.py
+          python -m json.tool training/nextai/operator_phase2/native_ui_surface_inventory.v1.json > /dev/null
+
+  windows-dotnet-builds:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build shared designer contract
+        run: dotnet build tests/next-ai/NextAI.DesignerContract.csproj --configuration Release
+      - name: Build standalone NextAI Windows desktop assistant
+        run: dotnet build apps/NextAI.Desktop/NextAI.Desktop.csproj --configuration Release
+      - name: Compile AutoCAD 2027 native ribbon connector against the matching SDK reference
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Compile Revit 2027 native ribbon connector against the matching SDK reference
+        run: dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release -p:RevitYear=2027 -p:RevitRuntime=net10 -p:RevitUseNuGetSdk=true
