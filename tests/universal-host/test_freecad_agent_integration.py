@@ -74,7 +74,9 @@ class FreeCADAgentFloorPlanIntegrationTests(unittest.TestCase):
         self.assertEqual(item["parameters"]["required"], ["floor_plan"])
         plan = item["parameters"]["properties"]["floor_plan"]
         self.assertEqual(plan["properties"]["rooms"]["maxItems"], 500)
-        self.assertNotIn("openings", plan["properties"])
+        self.assertIn("openings", plan["properties"])
+        self.assertEqual(plan["properties"]["openings"]["type"], "array")
+        self.assertTrue(plan["properties"]["openings"]["items"]["required"])
         source = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/freecad_tools.py").read_text(encoding="utf-8")
         self.assertIn('if tool == "queue_architectural_floor_plan":', source)
         self.assertIn("publish_approved_floor_plan", source)
