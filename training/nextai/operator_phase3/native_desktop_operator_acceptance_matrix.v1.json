@@ -57,7 +57,8 @@
     "Must demonstrate a real edit to a native object and a real host undo that restores its prior state.",
     "The accepted final project must survive save, close and reopen.",
     "Failed, skipped, dry-run or partially completed actions are not positive operator training examples.",
-    "A version is supported only after its exact API/runtime connector builds, auto-installs and passes the complete desktop exam."
+    "A version is supported only after its exact API/runtime connector builds, auto-installs and passes the complete desktop exam.",
+    "The native undo operation must restore the prior geometry or BIM state, and the post-undo project must pass the same save/close/reopen verification."
   ],
   "hosts": {
     "autocad": {
