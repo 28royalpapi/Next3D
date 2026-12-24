@@ -451,6 +451,8 @@
       "Unchanged room boundaries, door/window positions and levels remain unchanged after an edit.",
       "A later natural-language revision correctly targets the previously created object without asking the user to repeat known context."
     ],
-    "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission."
+    "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission.",
+    "document": "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
+    "user_approval_status": "NOT_YET_APPROVED"
   }
 }
