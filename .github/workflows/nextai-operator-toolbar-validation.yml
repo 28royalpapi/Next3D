@@ -16,6 +16,7 @@ on:
       - "training/nextai/operator_phase3/**"
       - "tests/nextai/test_native_trace_recorder.py"
       - "tests/nextai/test_toolbar_action_training_standard.py"
+      - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
       - "scripts/install-nextai-freecad-workbench.py"
       - "packaging/windows/nextai-setup.iss"
       - "tests/universal-host/**"
@@ -56,6 +57,8 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
       - name: Run separate Phase 3 toolbar-action training standard tests
         run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
+      - name: Run four-host real desktop create-edit-undo-save-reopen matrix tests
+        run: python -m unittest discover -s tests/nextai -p 'test_native_desktop_operator_acceptance_matrix.py' -v
       - name: Run the Windows installer opt-out contract
         run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
       - name: Validate the changed installer and inventory schemas
@@ -64,6 +67,86 @@ jobs:
           python -m json.tool training/nextai/operator_phase2/native_ui_surface_inventory.v1.json > /dev/null
           python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
           python -m json.tool training/nextai/operator_phase3/toolbar_action_training_standard.v1.json > /dev/null
+          python -m json.tool training/nextai/operator_phase3/native_desktop_operator_acceptance_matrix.v1.json > /dev/null
+
+
+  autodesk-version-sdk-matrix:
+    name: \${{ matrix.host }} \${{ matrix.year }} \${{ matrix.runtime }} API build
+    runs-on: windows-2025
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - host: AutoCAD
+            year: "2021"
+            runtime: net48
+          - host: AutoCAD
+            year: "2022"
+            runtime: net48
+          - host: AutoCAD
+            year: "2023"
+            runtime: net48
+          - host: AutoCAD
+            year: "2024"
+            runtime: net48
+          - host: AutoCAD
+            year: "2025"
+            runtime: net8
+          - host: AutoCAD
+            year: "2025"
+            runtime: net10
+          - host: AutoCAD
+            year: "2026"
+            runtime: net8
+          - host: AutoCAD
+            year: "2026"
+            runtime: net10
+          - host: AutoCAD
+            year: "2027"
+            runtime: net10
+          - host: Revit
+            year: "2021"
+            runtime: net48
+          - host: Revit
+            year: "2022"
+            runtime: net48
+          - host: Revit
+            year: "2023"
+            runtime: net48
+          - host: Revit
+            year: "2024"
+            runtime: net48
+          - host: Revit
+            year: "2025"
+            runtime: net8
+          - host: Revit
+            year: "2025"
+            runtime: net10
+          - host: Revit
+            year: "2026"
+            runtime: net8
+          - host: Revit
+            year: "2026"
+            runtime: net10
+          - host: Revit
+            year: "2027"
+            runtime: net10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Compile version-matched native Autodesk connector
+        shell: pwsh
+        run: |
+          if ("\${{ matrix.host }}" -eq "AutoCAD") {
+            dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj --configuration Release -p:AutoCADYear=\${{ matrix.year }} -p:AutoCADRuntime=\${{ matrix.runtime }} -p:AutoCADUseNuGetSdk=true
+          } else {
+            dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj --configuration Release -p:RevitYear=\${{ matrix.year }} -p:RevitRuntime=\${{ matrix.runtime }} -p:RevitUseNuGetSdk=true
+          }
 
   windows-dotnet-builds:
     runs-on: windows-2025
