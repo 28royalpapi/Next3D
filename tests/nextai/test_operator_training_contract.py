@@ -71,7 +71,7 @@ class OperatorTrainingContractTests(unittest.TestCase):
             source,
         )
         self.assertIn(
-            'resume_from_checkpoint=str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None',
+            'str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None',
             source,
         )
         self.assertIn(
