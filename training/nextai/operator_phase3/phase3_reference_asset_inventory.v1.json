@@ -4,7 +4,7 @@
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
-  "status": "REJECTED_ASSISTANT_GENERATED_SEED_DRAWINGS_SOURCE_LED_REFERENCE_PACK_REQUIRED",
+  "status": "PARTIAL_CC0_SAME_BUILDING_SOURCE_IDENTIFIED_NOT_MATERIALIZED_NO_APPROVED_IMAGES",
   "tracked_image_files": {
     "count": 2,
     "files": [
@@ -12,7 +12,7 @@
       "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
     ],
     "engineering_reference_drawings_tracked": false,
-    "note": "The assistant-authored ten-sheet synthetic reference bundle has been removed after visual rejection. No engineering reference drawing is currently admitted in this branch. Source candidates and exact quality gates are recorded separately.",
+    "note": "The assistant-authored synthetic bundle remains removed. A same-building CC0 17 x 9 m Innerscene house drafting set has now been identified at source level (12 of 14 indexed sheets, including A-201/A-202, one electrical and one HVAC sheet), but its original files have not been materialized in this repository. No engineering reference image is admitted yet.",
     "image_files": [
       "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
       "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
@@ -216,13 +216,15 @@
     "The CC0 Innerscene four-bedroom duplex source family has a first-floor/roof/elevation/section set, but its exact matching ground-floor sheet still needs to be found and verified before it is a complete multi-storey bundle.",
     "The CC0 Innerscene 3BHK G+1 ground-floor plan and two-storey power-sheet candidates are separate source groups and must not be combined as one building without geometry/source identity proof.",
     "The Autodesk Snowdon Towers sample contains coordinated architecture, electrical, HVAC, plumbing, site and structural Revit models, but training/redistribution rights for exported images have not been confirmed.",
-    "No complete same-building architecture + per-level electrical + HVAC + plumbing image package is yet approved and materialized.",
     "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
-    "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts."
+    "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
+    "A CC0 same-building 17 x 9 m source family is identified (12/14 sheets); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
+    "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded."
   ],
   "package_gate": {
-    "status": "BLOCKED_PENDING_REAL_SOURCE_DRAWINGS_IMAGE_MATERIALIZATION_USER_REVIEW_AND_WINDOWS_NATIVE_REPLAYS",
+    "status": "BLOCKED_PENDING_FULL_SOURCE_MATERIALIZATION_USER_REVIEW_MEP_RECONCILIATION_AND_WINDOWS_NATIVE_REPLAYS",
     "required_before_training": [
+      "Review the Innerscene 17 x 9 m A-201 ground-floor and A-202 upper-floor source sheets; approval does not waive full source download, all-sheet reconciliation or MEP requirements.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
       "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
       "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels, or mark the MEP source group incomplete.",
@@ -237,7 +239,9 @@
       "that Autodesk sample-derived images are licensed for model training",
       "that the full same-building coordinated MEP source bundle exists",
       "that native tool action traces exist",
-      "that all four desktop hosts pass reconstruction acceptance"
+      "that all four desktop hosts pass reconstruction acceptance",
+      "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
+      "that matching plumbing or per-floor electrical/HVAC drawings exist for the 17 x 9 m source family"
     ]
   },
   "controlled_reference_image_bundles": [],
