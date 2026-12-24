@@ -34,6 +34,11 @@ PHASE2_MIN_PAIRED_STOREY_GROUPS = int(TRAINING_PROFILE.get("min_paired_storey_re
 PHASE2_MIN_STAIR_REFERENCE_PLANS = int(TRAINING_PROFILE.get("min_stair_reference_floorplans", 30))
 PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shapes"])
 
+PHASE3_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json"
+PHASE3_TRAINING_PROFILE = json.loads(PHASE3_PROFILE_PATH.read_text(encoding="utf-8"))
+PHASE3_OPERATOR_STEPS = int(PHASE3_TRAINING_PROFILE["optimizer_steps"]["planned_additional_steps"])
+PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_for_full_6000_step_run"]
+
 
 def phase2_resume_provenance(
     previous_config: dict[str, Any],
@@ -211,6 +216,133 @@ def validate_operator_phase2_manifest(
         raise ValueError("Operation reference source register contains duplicate or malformed entries.")
     if any(not isinstance(item, dict) or not str(item.get("url", "")).startswith("https://") for item in manifest["source_register"]):
         raise ValueError("Every operation reference source must retain a valid HTTPS URL.")
+
+
+def validate_operator_phase3_manifest(
+    manifest: dict[str, Any],
+    *,
+    data_dir: Path,
+    max_steps: int,
+) -> dict[str, Any]:
+    """Fail closed unless Phase 3 contains real, versioned native execution traces."""
+    if max_steps != PHASE3_OPERATOR_STEPS:
+        raise ValueError(
+            f"Phase 3 requires exactly {PHASE3_OPERATOR_STEPS} additional optimizer steps; "
+            f"received {max_steps}."
+        )
+    expected = {
+        "schema_version": "nextai.phase3.toolbar-action-dataset.v1",
+        "status": "PASS",
+        "phase": "operator_phase3",
+        "all_actions_have_exact_ui_surface_refs": True,
+        "all_actions_match_live_native_tool_schema_hashes": True,
+        "all_records_pass_native_save_close_reopen": True,
+        "phase2_dataset_modified": False,
+        "phase2_source_fingerprint": "unchanged-and-not-imported",
+    }
+    mismatches = {
+        key: {"expected": value, "actual": manifest.get(key)}
+        for key, value in expected.items()
+        if manifest.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(
+            "Phase 3 native execution manifest failed its evidence contract: "
+            + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+
+    minimums = PHASE3_MINIMUM_RECORDS["per_host"]
+    host_counts = manifest.get("host_counts") or {}
+    split_counts = manifest.get("split_counts") or {}
+    expected_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    for split in ("train", "validation", "test"):
+        counts = host_counts.get(split) or {}
+        missing = expected_hosts - set(counts)
+        if missing:
+            raise ValueError(
+                f"Phase 3 {split} split is missing hosts: {sorted(missing)}."
+            )
+        target = int(minimums[split])
+        deficient = {
+            host: {"required": target, "actual": int(counts.get(host, 0))}
+            for host in sorted(expected_hosts)
+            if int(counts.get(host, 0)) < target
+        }
+        if deficient:
+            raise ValueError(
+                f"Phase 3 {split} split does not meet its full 6,000-step data-volume gate: "
+                + json.dumps(deficient, sort_keys=True)
+            )
+        if int(split_counts.get(split, 0)) != sum(int(v) for v in counts.values()):
+            raise ValueError(
+                f"Phase 3 {split} split count does not equal its four-host allocation."
+            )
+
+    required_totals = PHASE3_MINIMUM_RECORDS["total"]
+    for split in ("train", "validation", "test"):
+        actual = int(split_counts.get(split, 0))
+        target = int(required_totals[split])
+        if actual < target:
+            raise ValueError(
+                f"Phase 3 {split} needs at least {target} unique verified task-session records; "
+                f"found {actual}."
+            )
+
+    action_count = int(manifest.get("native_action_count", 0))
+    if action_count <= 0:
+        raise ValueError("Phase 3 manifest contains no verified native actions.")
+    total_records = sum(int(split_counts[split]) for split in ("train", "validation", "test"))
+    if int(manifest.get("toolbar_action_training_ready_records", 0)) != total_records:
+        raise ValueError("Phase 3 training-ready record count does not match the split totals.")
+    if int(manifest.get("distinct_visual_hash_count", 0)) <= 0:
+        raise ValueError("Phase 3 manifest contains no distinct visual evidence.")
+
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, dict):
+        raise ValueError("Phase 3 manifest is missing split artifact hashes.")
+    verified_artifacts: dict[str, dict[str, str]] = {}
+    for split in ("train", "validation", "test"):
+        entry = artifacts.get(split)
+        if not isinstance(entry, dict):
+            raise ValueError(f"Phase 3 manifest is missing the {split} artifacts.")
+        verified_artifacts[split] = {}
+        for key, hash_key in (("sft_path", "sft_sha256"), ("evidence_path", "evidence_sha256")):
+            relative = Path(str(entry.get(key) or ""))
+            if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+                raise ValueError(f"Phase 3 {split} {key} must be a safe relative path.")
+            artifact_path = (data_dir / relative).resolve()
+            try:
+                artifact_path.relative_to(data_dir.resolve())
+            except ValueError as exc:
+                raise ValueError(f"Phase 3 {split} {key} escapes the dataset root.") from exc
+            if not artifact_path.is_file():
+                raise FileNotFoundError(f"Phase 3 {split} artifact is missing: {relative}")
+            actual_sha = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+            expected_sha = str(entry.get(hash_key) or "").lower()
+            if len(expected_sha) != 64 or actual_sha != expected_sha:
+                raise ValueError(f"Phase 3 {split} {key} SHA-256 mismatch.")
+            verified_artifacts[split][key] = actual_sha
+        if int(entry.get("records", -1)) != int(split_counts[split]):
+            raise ValueError(f"Phase 3 {split} artifact record count mismatch.")
+
+    fingerprint = hashlib.sha256(
+        "".join(artifacts[split]["sft_sha256"] for split in ("train", "validation", "test")).encode("ascii")
+    ).hexdigest()
+    if manifest.get("data_fingerprint") != fingerprint:
+        raise ValueError("Phase 3 dataset fingerprint does not match its verified SFT artifacts.")
+
+    return {
+        "status": "PASS",
+        "phase": "operator_phase3",
+        "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
+        "split_counts": {split: int(split_counts[split]) for split in ("train", "validation", "test")},
+        "host_counts": host_counts,
+        "native_action_count": action_count,
+        "distinct_visual_hash_count": int(manifest["distinct_visual_hash_count"]),
+        "data_fingerprint": fingerprint,
+        "verified_artifacts": verified_artifacts,
+        "held_out_test_used_for_gradient_updates": False,
+    }
 
 
 class IndexedJSONL:
@@ -858,6 +990,10 @@ def conversation_batch_for_collator(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--phase3", action="store_true",
+                        help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
+    parser.add_argument("--phase2-final-receipt", type=Path,
+                        help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
@@ -900,6 +1036,11 @@ def main() -> int:
 
     phase2_manifest = None
     phase2_manifest_sha256 = None
+    phase3_manifest = None
+    phase3_manifest_sha256 = None
+    phase3_profile_sha256 = hashlib.sha256(PHASE3_PROFILE_PATH.read_bytes()).hexdigest()
+    phase2_final_receipt = None
+    phase2_final_receipt_sha256 = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -937,10 +1078,62 @@ def main() -> int:
         resume_previous_config
         and resume_previous_config.get("phase") == "operator_phase2"
     )
+    is_phase3_resume = bool(
+        resume_previous_config
+        and resume_previous_config.get("phase") == "operator_phase3"
+    )
+    if args.phase3 and args.initial_adapter is None and not is_phase3_resume:
+        parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
+    if args.phase3 and args.phase2_final_receipt is None and not is_phase3_resume:
+        parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
+    if not args.phase3 and args.phase2_final_receipt is not None:
+        parser.error("--phase2-final-receipt is only valid with --phase3.")
     if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
         parser.error("--initial-adapter and --resume-from-checkpoint are mutually exclusive.")
 
-    if args.initial_adapter is not None or is_phase2_resume:
+    if args.phase3:
+        if args.max_seq_length < 4096:
+            parser.error("Phase 3 image-to-native operator training requires --max-seq-length of at least 4096.")
+        manifest_path = args.data_dir / "dataset_manifest.json"
+        if not manifest_path.is_file():
+            parser.error("Phase 3 requires a validated dataset_manifest.json from build_toolbar_action_dataset.py.")
+        phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        try:
+            validate_operator_phase3_manifest(
+                phase3_manifest,
+                data_dir=args.data_dir,
+                max_steps=args.max_steps,
+            )
+            if is_phase3_resume:
+                previous_phase3_manifest = str(resume_previous_config.get("phase3_dataset_manifest_sha256") or "")
+                previous_profile = str(resume_previous_config.get("phase3_profile_sha256") or "")
+                if previous_phase3_manifest != phase3_manifest_sha256:
+                    raise ValueError("Phase 3 resume dataset fingerprint differs from the original run.")
+                if previous_profile != phase3_profile_sha256:
+                    raise ValueError("Phase 3 resume training profile differs from the original run.")
+                initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
+                if not isinstance(initial_adapter_fingerprint, dict):
+                    raise ValueError("Phase 3 resume is missing its Phase 2 final-adapter fingerprint.")
+            else:
+                receipt_path = args.phase2_final_receipt.resolve()
+                if not receipt_path.is_file():
+                    raise FileNotFoundError("The Phase 2 final execution receipt does not exist.")
+                phase2_final_receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                phase2_final_receipt_sha256 = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
+                phase2_result = phase2_final_receipt.get("training_result") or {}
+                if (
+                    phase2_final_receipt.get("status") != "PASS"
+                    or int(phase2_final_receipt.get("phase2_steps_completed", 0)) != 10000
+                    or int(phase2_final_receipt.get("cumulative_steps_completed", 0)) != 16000
+                    or phase2_result.get("phase") != "operator_phase2"
+                    or int(phase2_result.get("global_step", 0)) != 10000
+                ):
+                    raise ValueError("Phase 3 may start only from a receipt-verified 10,000-step Phase 2 result (16,000 cumulative).")
+        except (ValueError, FileNotFoundError) as exc:
+            parser.error(str(exc))
+
+    if not args.phase3 and (args.initial_adapter is not None or is_phase2_resume):
         if args.max_seq_length < 4096:
             parser.error("Phase 2 native floor-plan/building proposals require --max-seq-length of at least 4096.")
         manifest_path = args.data_dir / "dataset_manifest.json"
@@ -1164,10 +1357,17 @@ def main() -> int:
         if state_path.is_file():
             state_data = json.loads(state_path.read_text(encoding="utf-8"))
             starting_global_step = int(state_data.get("global_step", 0))
-    is_phase2_run = args.initial_adapter is not None or is_phase2_resume
+    is_phase2_run = (not args.phase3) and (args.initial_adapter is not None or is_phase2_resume)
     run_config = {
         "base_model": args.base_model,
-        "phase": "operator_phase2" if is_phase2_run else "base_or_legacy_training",
+        "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
+        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
+        "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
+        "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
+        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 and phase2_final_receipt_sha256 else (
+            resume_previous_config.get("phase2_final_receipt_sha256") if args.phase3 and is_phase3_resume else None
+        ),
         "phase1_optimizer_steps": 6000 if is_phase2_run else None,
         "phase2_optimizer_steps_target": args.max_steps if is_phase2_run else None,
         "cumulative_optimizer_step_target": 6000 + args.max_steps if is_phase2_run else None,
@@ -1302,7 +1502,15 @@ def main() -> int:
 
     result = {
         "base_model": args.base_model,
-        "phase": "operator_phase2" if is_phase2_run else "base_or_legacy_training",
+        "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
+        "phase3_optimizer_steps_completed": int(trainer.state.global_step) if args.phase3 else None,
+        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
+        "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
+        "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
+        "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else (
+            resume_previous_config.get("phase2_final_receipt_sha256") if args.phase3 and is_phase3_resume else None
+        ),
         "phase1_optimizer_steps": 6000 if is_phase2_run else None,
         "phase2_optimizer_steps_completed": int(trainer.state.global_step),
         "cumulative_optimizer_steps_completed": (
@@ -1313,6 +1521,7 @@ def main() -> int:
         "phase2_resume_optimizer_state_restored": is_phase2_resume,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
         "phase2_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if is_phase2_run else None,
+        "phase3_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if args.phase3 else None,
         "global_step": int(trainer.state.global_step),
         "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",
