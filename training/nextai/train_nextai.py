@@ -339,6 +339,9 @@ def validate_operator_phase3_manifest(
     if not isinstance(artifacts, dict):
         raise ValueError("Phase 3 manifest is missing split artifact hashes.")
     verified_artifacts: dict[str, dict[str, str]] = {}
+    evidence_records_by_split: dict[str, list[dict[str, Any]]] = {
+        split: [] for split in ("train", "validation", "test")
+    }
     for split in ("train", "validation", "test"):
         entry = artifacts.get(split)
         if not isinstance(entry, dict):
@@ -360,8 +363,51 @@ def validate_operator_phase3_manifest(
             if len(expected_sha) != 64 or actual_sha != expected_sha:
                 raise ValueError(f"Phase 3 {split} {key} SHA-256 mismatch.")
             verified_artifacts[split][key] = actual_sha
+            if key == "evidence_path":
+                seen_evidence_ids: set[str] = set()
+                with artifact_path.open("r", encoding="utf-8") as evidence_file:
+                    for line_number, line in enumerate(evidence_file, 1):
+                        if not line.strip():
+                            continue
+                        try:
+                            evidence_record = json.loads(line)
+                        except json.JSONDecodeError as exc:
+                            raise ValueError(
+                                f"Phase 3 {split} native evidence line {line_number} is invalid JSON."
+                            ) from exc
+                        if not isinstance(evidence_record, dict):
+                            raise ValueError(
+                                f"Phase 3 {split} native evidence line {line_number} is not an object."
+                            )
+                        evidence_id = str(evidence_record.get("record_id") or "")
+                        if not evidence_id or evidence_id in seen_evidence_ids:
+                            raise ValueError(
+                                f"Phase 3 {split} native evidence has a missing or duplicate record ID."
+                            )
+                        seen_evidence_ids.add(evidence_id)
+                        if evidence_record.get("split") != split:
+                            raise ValueError(
+                                f"Phase 3 {split} native evidence contains a record from another split."
+                            )
+                        evidence_records_by_split[split].append(evidence_record)
+                if len(evidence_records_by_split[split]) != int(split_counts[split]):
+                    raise ValueError(
+                        f"Phase 3 {split} native evidence count does not match the SFT record count."
+                    )
         if int(entry.get("records", -1)) != int(split_counts[split]):
             raise ValueError(f"Phase 3 {split} artifact record count mismatch.")
+
+    # Recompute the paired-reference gate from the hashed evidence sidecars,
+    # rather than trusting a summary copied into dataset_manifest.json.
+    try:
+        from operator_phase3.four_host_reference_pairing import validate_four_host_reference_groups
+    except ImportError as exc:
+        raise RuntimeError("The Phase 3 four-host pairing validator is unavailable to the trainer.") from exc
+    recomputed_pairing_report = validate_four_host_reference_groups(evidence_records_by_split)
+    if recomputed_pairing_report != pairing_report:
+        raise ValueError(
+            "Phase 3 four-host pairing manifest does not match the hashed native evidence sidecars."
+        )
 
     fingerprint = hashlib.sha256(
         "".join(artifacts[split]["sft_sha256"] for split in ("train", "validation", "test")).encode("ascii")
