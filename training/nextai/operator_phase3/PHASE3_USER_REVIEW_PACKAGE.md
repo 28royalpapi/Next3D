@@ -1,0 +1,65 @@
+# NextAI Phase 3 — User Review Package
+
+**Status:** Ready for scope review; **not** ready for GPU submission or model acceptance.  
+**Branch:** `nextai-phase3-native-reconstruction-operator-20261224`  
+**Audited commit before this review-pack update:** `3d6d5b0f90cbf02047ab140cf16446ee35ba887a`
+
+## What this package is for
+
+Phase 3 is an **operator programme**, not another broad engineering-knowledge course. The target is to make NextAI observe a live CAD/BIM host, identify the real controls and exact native tool schemas, plan, execute, inspect, edit, undo, save, close, reopen and verify.
+
+## The four-host rule
+
+The same original floor-plan/building reference bundle must be independently recreated in:
+
+1. AutoCAD — native editable DWG, using AutoCAD's own commands/API and visible controls.
+2. Revit — native semantic RVT/BIM elements using Revit's own API, families and ribbon/tool mappings.
+3. FreeCAD — native FCStd objects/workbenches/constraints using FreeCAD's own commands and APIs.
+4. BIMCraft — native project objects using the active installation's real live MCP/native commands and schemas.
+
+A completed DWG exported into Revit, FreeCAD or BIMCraft does **not** pass. The source is the same; the action sequence, tool schemas, project file and verification evidence are host-specific.
+
+The same rule applies to the coordinated MEP building packet: ground floor, upper floor, electrical, HVAC/mechanical services and plumbing sheets all describe the same building. Each of the four hosts must make its own native result. Mechanical component/assembly drawing reconstruction is required in AutoCAD and FreeCAD; Revit and BIMCraft are tested for supported mechanical-services/MEP tools, not falsely treated as machining CAD.
+
+## Image versus non-image tasks
+
+| Phase 3 stage | Engineering reference drawing image? | Required evidence |
+|---|---|---|
+| Live workspace / ribbon / toolbar / workbench grounding | No | Real active-host screenshot, icon/control locations, live native tool IDs and schemas |
+| Architecture reconstruction | Yes | Same source bundle independently rebuilt by all four hosts |
+| Same-building electrical / HVAC / plumbing | Yes | Same-building reference sheets and four independent native outputs |
+| Mechanical components / assemblies | Yes | Dimensioned drawing references; AutoCAD and FreeCAD outputs |
+| Edit / undo / recovery / save / reopen | **No separate drawing image** | Native before/after state, committed edit, actual undo, save-close-reopen receipts |
+| Integrated operator run | Yes | Full reference-to-native-output task in each host |
+
+The toolbar screenshot is still required when it is evidence for a visible UI control. It is not an engineering reference image and does not turn an undo trace into an image-reconstruction example.
+
+## Fixed Phase 3 training budget
+
+The agreed proposal is **6,000 additional optimizer steps** (not 6,000 commands or 6,000 drawings). The six stage windows and per-host allocation are in `phase3_training_budget.v1.json`. It retains equal four-host coverage for toolbar grounding, architecture, same-building MEP, editing/recovery and integrated tasks; mechanical parts are assigned to AutoCAD and FreeCAD.
+
+Phase 3 must start only from the receipt-verified Phase 2 final adapter at step 10,000 (16,000 cumulative). The planned Phase 3 end is 6,000 additional steps (22,000 cumulative). No Phase 3 Kaggle GPU run has been submitted.
+
+## Important source-material finding
+
+The audited Git tree contains two image files, neither an engineering reference drawing. The repository does contain builders and source manifests:
+- Architectural plan images are materialised by a pinned Swiss Dwellings corpus builder.
+- Nine CC0 MEP DXF references are listed (three electrical, three HVAC, three plumbing) and rendered to PNG by a builder. They are **not** one coordinated same-building package.
+- Mechanical reference images are materialised from a pinned MIT dataset that the builder describes as programmatically generated/parametric variants from 17 STEP families.
+
+Therefore the image generators/manifests exist, but the actual drawing image packs are not stored in the current Git tree; the Phase 3 reference pack still needs materialisation, licence/hash validation and, crucially, a coherent same-building MEP package. See `phase3_reference_asset_inventory.v1.json`.
+
+## What approval would and would not mean
+
+Approving this package means approving the **scope, four-host rule, fixed step allocation and evidence gates**. It does not mean the trace dataset exists, that all four applications have passed, that the Phase 3 model has been trained, or that NextAI is already a working operator.
+
+## Files to inspect
+
+- `phase3_four_host_reconstruction_contract.v1.json` — exact same-reference / four-native-output contract.
+- `phase3_training_budget.v1.json` — 6,000-step schedule and data gates.
+- `two_blind_reconstruction_challenges.v1.json` — held-out residential+MEP and mechanical tests.
+- `toolbar_action_training_standard.v1.json` — exact live UI/icon-to-tool-schema evidence.
+- `phase3_reference_asset_inventory.v1.json` — honest inventory of what source-image material is present and what still must be built.
+- `PHASE3_IMPLEMENTATION_AND_RECONSTRUCTION_PLAN.md` — implementation work packages and release criteria.
+
+**Do not submit to Kaggle until the required paired four-host traces and full dataset checks pass.**
