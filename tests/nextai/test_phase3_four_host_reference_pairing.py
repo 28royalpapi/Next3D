@@ -168,7 +168,7 @@ class FourHostPairingTests(unittest.TestCase):
             record["validation"]["checks"] = [
                 {"check_id": "dimensioned_geometry_matches_reference", "status": "PASS"},
                 {"check_id": "orthographic_views_and_datums_are_consistent", "status": "PASS"},
-                {"check_id": "native_solid_or_parametric_feature_structure_is_valid", "status": "PASS"},
+                {"check_id": "native_geometry_or_feature_structure_is_valid", "status": "PASS"},
             ]
         summary = validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
         self.assertEqual(summary["splits"]["train"]["paired_reference_group_count"], 1)
@@ -203,7 +203,7 @@ class FourHostPairingTests(unittest.TestCase):
             record["validation"]["checks"] = [
                 {"check_id": "dimensioned_geometry_matches_reference", "status": "PASS"},
                 {"check_id": "orthographic_views_and_datums_are_consistent", "status": "PASS"},
-                {"check_id": "native_solid_or_parametric_feature_structure_is_valid", "status": "PASS"},
+                {"check_id": "native_geometry_or_feature_structure_is_valid", "status": "PASS"},
             ]
         with self.assertRaisesRegex(FourHostPairingError, "incomplete"):
             validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
