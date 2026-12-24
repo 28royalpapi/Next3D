@@ -52,10 +52,26 @@ The proposed minimum group quota for the full 6,000-step run is:
 | Validation | 47 | 28 | 75 | 300 |
 | Held-out test | 47 | 28 | 75 | 300 |
 
-These are **proposed data quotas in this approval package**, not captured records and not a claim that the images or native sessions already exist. The 6,000-step trainer will refuse to start without them. Additional mechanical-part examples target AutoCAD and FreeCAD. Edit/undo/recovery tasks carry state/action evidence and do not need a separate engineering reference image.
+These are **proposed data quotas in this approval package**, not captured records and not a claim that the images or native sessions already exist. They split the architectural/MEP pair groups in roughly the same 5:3 proportion as the 2,000/1,200 optimizer-step allocations. The 6,000-step trainer will refuse to start without them. Additional dimensioned mechanical-part examples target AutoCAD and FreeCAD. Edit/undo/recovery tasks carry state/action evidence and do not need a separate engineering reference image.
+
+For every pair group, the builder and trainer independently recompute:
+- the reference-bundle hash from the actual drawing-sheet IDs, kinds, disciplines, levels and image hashes;
+- the requirements hash from the confirmed specification and acceptance requirements;
+- the four-host pairing from the SHA-verified native evidence sidecars.
+
+The group must contain one successful record from each host, four distinct native output hashes, four distinct native project formats and separate project lineages. The host version must match that session's live UI catalogue. A converted project or a manifest-only count cannot pass.
 
 For the MEP family, every bundle must contain at least the ground and upper architectural plans plus the same building's electrical, HVAC/mechanical-services and plumbing sheets. The four hosts must each pass the specified same-building coordination checks; a host with a missing native function is marked BLOCKED, not silently counted as passed.
 
+
+## What is implemented in the package now
+
+- A four-host pairing validator rejects incomplete groups, different source-sheet hashes, different confirmed requirements, duplicate reference bundles, cross-split image leakage, cross-host output conversion, reused project files/lineages, missing live host-version binding and MEP records without passing same-building coordination checks.
+- The trace-to-SFT builder stores the pair identity and confirmed requirements in the hashed native evidence sidecar.
+- The trainer re-reads those sidecars, recomputes the pairing, and refuses the 6,000-step run unless the paired-group quotas pass.
+- The Kaggle CPU preflight includes the new pairing tests. Kaggle is still only a training environment; actual app sessions must be recorded in Windows installations first.
+
+This is a data-integrity and training-admission gate. It does not itself operate AutoCAD, Revit, FreeCAD or BIMCraft and it does not substitute for real desktop tests.
 ## Important source-material finding
 
 The audited Git tree contains two image files, neither an engineering reference drawing. The repository does contain builders and source manifests:
