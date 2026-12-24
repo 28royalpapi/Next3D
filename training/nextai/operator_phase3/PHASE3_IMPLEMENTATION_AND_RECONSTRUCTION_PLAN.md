@@ -210,7 +210,7 @@ Prioritise image-to-native tasks, not additional generic engineering Q&A. Cover 
 - Electrical, HVAC and plumbing drawings coordinated with the same building/levels.
 - Mechanical part drawings with orthographic and isometric views, dimensions, sections, holes, radii, datums and tolerances; plus assemblies where reference evidence exists.
 
-The old Phase 2 50/10/10-per-host Phase 3 builder threshold is a minimum data-admission floor, not proof of broad coverage or professional competence. Expand quotas by capability family and exact host version. A single trace may contain multiple actions, but repeated actions on one easy drawing must not masquerade as broad task coverage.
+The Phase 3 builder's 50 training / 10 validation / 10 test traces per host is only its initial evidence-admission floor. The full 6,000-step training run has a stricter gate: at least 750 unique verified training task-session records per host (3,000 total), plus at least 75 validation and 75 held-out test records per host (300 each). At effective batch size 2, 6,000 optimizer updates expose 12,000 training records, giving approximately four passes over 3,000 distinct training sessions. Expand coverage by capability family and exact host version. A single session may contain many actions, but repeated actions on one easy drawing must not masquerade as broad task coverage. The trainer must verify the actual split files and SHA-256 hashes before downloading/starting the model.
 
 ## 9. Two blind reconstruction challenges
 
