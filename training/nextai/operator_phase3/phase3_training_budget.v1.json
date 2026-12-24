@@ -323,10 +323,10 @@
   "reference_contract_file": "phase3_four_host_reconstruction_contract.v1.json",
   "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction.",
   "reference_image_package": {
-    "status": "REJECTED_ASSISTANT_GENERATED_SEED_DRAFTS_NO_APPROVED_IMAGE_BUNDLE",
+    "status": "USER_APPROVED_FOUR_PNG_PREVIEWS_COMMITTED_PARTIAL_SOURCE_BUNDLE_NOT_MEP_COMPLETE",
     "registry": "training/nextai/operator_phase3/reference_source_registry.v1.json",
     "quality_gate": "training/nextai/operator_phase3/reference_drawing_quality_gate.md",
-    "active_reference_image_count": 0,
+    "active_reference_image_count": 4,
     "assistant_generated_floorplan_drafts_admitted": false,
     "preferred_source_types": [
       "CC0/public-domain full-sheet DXF/DWG/PDF/SVG",
@@ -346,7 +346,31 @@
     ],
     "source_geometry_required": true,
     "door_window_opening_host_validation_required": true,
-    "package_gate": "Do not start Phase 3 training until a real source-led image bundle is materialized, visually approved and paired with successful host-native action traces."
+    "package_gate": "Do not start Phase 3 training until a real source-led image bundle is materialized, visually approved and paired with successful host-native action traces.",
+    "approved_reference_set_id": "innerscene-approved-phase3-reference-images-20261224",
+    "approved_reference_page": "training/nextai/operator_phase3/reference_images/APPROVED_REFERENCE_DRAWINGS_PHASE3_20261224.md",
+    "committed_image_paths": [
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png"
+    ],
+    "same_building_architecture_and_electrical": [
+      "A-201",
+      "A-202",
+      "E-101"
+    ],
+    "separate_generic_plumbing_reference": "PL-DETAIL",
+    "same_building_mep_complete": false,
+    "remaining_same_building_mep_sheets": [
+      "upper_floor_electrical_plan",
+      "ground_floor_hvac_mechanical_services_plan",
+      "upper_floor_hvac_mechanical_services_plan",
+      "ground_floor_plumbing_plan",
+      "upper_floor_plumbing_plan"
+    ],
+    "toolbar_requirement": "Every positive native action in AutoCAD, Revit, FreeCAD and BIMCraft must be tied to an observed visible enabled native toolbar/ribbon/workbench/MCP control, its exact live native tool ID, schema version and schema hash from the same active host/version. Do not infer toolbars from documentation or accept generic script-only traces.",
+    "launch_policy": "The four images are committed visual references, not evidence of successful native host execution and not a complete coordinated MEP bundle. Keep the existing eight-sheet same-building MEP gate and all Phase 2 receipt, adapter fingerprint, native trace and smoke-test gates."
   },
   "architectural_principles_and_interactive_editing_proposal": {
     "status": "PROPOSED_SUBALLOCATION_NOT_YET_USER_APPROVED",
