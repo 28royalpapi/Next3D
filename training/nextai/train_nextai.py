@@ -279,7 +279,7 @@ def validate_operator_phase3_manifest(
             )
         if int(split_counts.get(split, 0)) != sum(int(v) for v in counts.values()):
             raise ValueError(
-                f"Phase 3 {split} split count does not equal its four-host allocation."
+                f"Phase 3 {split} split count does not equal its native host allocations."
             )
 
     required_totals = PHASE3_MINIMUM_RECORDS["total"]
@@ -295,7 +295,7 @@ def validate_operator_phase3_manifest(
     pairing_report = manifest.get("four_host_reference_pairing")
     if manifest.get("four_host_reference_pairing_status") != "PASS" or not isinstance(pairing_report, dict):
         raise ValueError(
-            "Phase 3 manifest is missing a passing same-reference four-host reconstruction report."
+            "Phase 3 manifest is missing a passing same-reference native pairing report."
         )
     if pairing_report.get("status") != "PASS" or set(pairing_report.get("required_hosts") or []) != expected_hosts:
         raise ValueError("Phase 3 paired reference report does not cover the four required applications.")
@@ -317,7 +317,7 @@ def validate_operator_phase3_manifest(
         required_group_count = int(PHASE3_MINIMUM_PAIRED_GROUPS[split])
         if group_count < required_group_count:
             raise ValueError(
-                f"Phase 3 {split} needs at least {required_group_count} complete four-host reference groups; "
+                f"Phase 3 {split} needs at least {required_group_count} complete paired reference groups; "
                 f"found {group_count}."
             )
         family_counts = report.get("groups_by_family") or {}
