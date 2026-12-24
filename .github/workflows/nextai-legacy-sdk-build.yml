@@ -2,11 +2,13 @@ name: NextAI legacy Autodesk API reference compile
 
 on:
   push:
-    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening, nextai-operator-toolbar-host-hardening-20261224]
     paths:
       - "adapters/autocad-legacy/**"
       - "adapters/revit-legacy/**"
       - "adapters/dotnet-workspace/**"
+      - "scripts/build-nextai-windows-addins.ps1"
+      - "scripts/Install-NextAI-Connectors.ps1"
       - "tests/next-ai/test_product_branding.py"
       - ".github/workflows/nextai-legacy-sdk-build.yml"
   workflow_dispatch:
