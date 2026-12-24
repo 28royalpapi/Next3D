@@ -167,7 +167,13 @@
     "one_native_output_per_host_per_reference_group_required": true,
     "unique_host_native_output_hashes_required": true,
     "same_reference_groups_must_not_cross_train_validation_test": true,
-    "visual_reference_images_required_note": "Required for architectural, coordinated MEP and mechanical-part reconstruction records. Not required for standalone edit/undo/recovery/persistence state-operation records; those use native before/after state and active-host UI screenshots."
+    "visual_reference_images_required_note": "Required for architectural, coordinated MEP and mechanical-part reconstruction records. Not required for standalone edit/undo/recovery/persistence state-operation records; those use native before/after state and active-host UI screenshots.",
+    "vector_drawing_sources_allowed": true,
+    "vector_drawing_source_policy": "Use original full-sheet SVG source files and render full-size PNG model inputs without cropping. Persist SVG/PNG hashes and use exactly the same rendered PNG bytes for every required host replay of one reference bundle. Do not use the synthetic controlled seed as evidence of engineered/code-compliant MEP.",
+    "same_reference_bundle_identifiers": [
+      "nextai-two-storey-mansion-training-reference-v1",
+      "nextai-mechanical-bracket-reference-v1"
+    ]
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
@@ -311,5 +317,36 @@
     "A successful Kaggle run does not prove that the Windows desktop operator works."
   ],
   "reference_contract_file": "phase3_four_host_reconstruction_contract.v1.json",
-  "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction."
-}
+  "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction.",
+  "reference_image_package": {
+    "status": "ORIGINAL_LARGE_SVG_SEED_PACKAGE_COMMITTED_PNG_RENDERING_AND_USER_REVIEW_PENDING",
+    "manifest": "training/nextai/operator_phase3/reference_images/reference_image_bundle_manifest.v1.json",
+    "image_readme": "training/nextai/operator_phase3/reference_images/README.md",
+    "source_geometry": "training/nextai/operator_phase3/reference_images/source_geometry.v1.json",
+    "rendering_script": "training/nextai/operator_phase3/render_phase3_reference_images.py",
+    "rendering_requirements": "training/nextai/operator_phase3/requirements-reference-rendering.txt",
+    "building_reference_bundle_id": "nextai-two-storey-mansion-training-reference-v1",
+    "mechanical_reference_bundle_id": "nextai-mechanical-bracket-reference-v1",
+    "full_sheet_canvas_pixels": [
+      2400,
+      1700
+    ],
+    "source_vector_format": "SVG",
+    "model_input_format": "PNG rendered from full SVG without cropping",
+    "reconstruction_host_matrix": {
+      "architecture_structure_electrical_hvac_plumbing": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "dimensioned_mechanical_component": [
+        "autocad",
+        "freecad"
+      ]
+    },
+    "exact_same_reference_png_sha256_across_host_replays_required": true,
+    "seed_pack_is_not_the_full_3500_350_350_session_corpus": true,
+    "expansion_required": "Add independent reference families (different house footprints, 1-10-bedroom apartments, mansion layouts, multiple storeys, stairs, roofs/elevations/sections, and richer fully dimensioned electrical/HVAC/plumbing packages) before satisfying the complete data-volume gate."
+  }
+}\n
