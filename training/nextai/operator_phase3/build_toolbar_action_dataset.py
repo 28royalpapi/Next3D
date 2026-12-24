@@ -25,6 +25,11 @@ try:
 except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environment
     raise RuntimeError("The Phase 2 evidence validator must be importable for Phase 3 trace preparation.") from exc
 
+try:
+    from four_host_reference_pairing import validate_four_host_reference_groups
+except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environment
+    raise RuntimeError("The Phase 3 four-host reference pairing validator is missing.") from exc
+
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 UI_SCHEMA = "nextai.native-ui-action-surface.v1"
@@ -334,6 +339,10 @@ def prepare_phase3_dataset(
 ) -> dict[str, Any]:
     input_dir = input_dir.resolve()
     splits = _load_split_records(input_dir)
+    # Fail closed on incomplete or cross-host-converted architecture/MEP replays.
+    # Groups with all four hosts must share the same image/requirements hashes and
+    # produce four distinct, independently saved native project outputs.
+    pairing_summary = validate_four_host_reference_groups(splits)
     all_ids: set[str] = set()
     lineage_split: dict[str, str] = {}
     image_split: dict[str, str] = {}
@@ -382,6 +391,9 @@ def prepare_phase3_dataset(
             _require(len(text_parts) == 1, f"{record_id}: expected exactly one serialized model input.")
             context = json.loads(text_parts[0]["text"])
             context["native_ui_catalogue"] = record["native_ui_catalogue"]
+            if record.get("reference_pairing") is not None:
+                context["reference_pairing"] = record["reference_pairing"]
+                context["phase3_task_family"] = record.get("phase3_task_family")
             context["toolbar_action_training"] = {
                 "mode": "live_toolbar_and_native_tool_execution",
                 "instruction": "Use the exact visible UI surface and its bound native tool/schema to choose each engineering operation. A label alone is not permission to mutate; use the discovered schema, approval and native verification.",
@@ -399,6 +411,9 @@ def prepare_phase3_dataset(
             example["phase"] = "operator_phase3"
             example["record_type"] = "live_toolbar_native_execution"
             example["toolbar_action_training_ready"] = True
+            if record.get("reference_pairing") is not None:
+                example["reference_pairing"] = record["reference_pairing"]
+                example["phase3_task_family"] = record.get("phase3_task_family")
             example["application_version"] = summary["application_version"]
             example["native_ui_catalogue_sha256"] = summary["catalogue_sha256"]
             example["native_action_count"] = summary["action_count"]
@@ -406,6 +421,11 @@ def prepare_phase3_dataset(
             evidence = example.pop("_evidence_sidecar")
             evidence["native_ui_catalogue"] = record["native_ui_catalogue"]
             evidence["toolbar_action_training_ready"] = True
+            if record.get("reference_pairing") is not None:
+                evidence["reference_pairing"] = record["reference_pairing"]
+                evidence["phase3_task_family"] = record.get("phase3_task_family")
+                evidence["allocation_bucket"] = record.get("allocation_bucket")
+                evidence["project_lineage_id"] = record.get("project_lineage_id")
             evidence_rows[split].append(evidence)
             phase2_dataset.materialize_training_images(example, input_dir, output_dir)
             examples[split].append(example)
@@ -448,6 +468,9 @@ def prepare_phase3_dataset(
         "all_actions_have_exact_ui_surface_refs": True,
         "all_actions_match_live_native_tool_schema_hashes": True,
         "all_records_pass_native_save_close_reopen": True,
+        "four_host_reference_pairing_status": pairing_summary["status"],
+        "four_host_reference_pairing": pairing_summary,
+        "all_architecture_and_mep_groups_have_four_native_outputs": pairing_summary["status"] == "PASS",
         "phase2_dataset_modified": False,
         "prepared_at_utc": datetime.now(timezone.utc).isoformat(),
         "records": {split: reports[split] for split in SPLITS},
