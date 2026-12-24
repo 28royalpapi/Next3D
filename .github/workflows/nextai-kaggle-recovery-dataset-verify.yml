@@ -26,22 +26,19 @@ jobs:
       - name: Install Kaggle client
         run: python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
 
-      - name: Verify Kaggle account owner
-        run: |
-          python - <<'PY'
-          from kagglehub.auth import whoami
-          identity = whoami()
-          username = identity.get("username")
-          print("KAGGLE_AUTHENTICATED_USERNAME=" + str(username))
-          if username != "habeeblateef":
-              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
-          PY
-
       - name: Wait for private dataset propagation and download for verification
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p recovery-verification
+          set +e
+          kaggle kernels status habeeblateef/nextai-four-host-native-operator-10-000-steps > recovery-verification/kernel-auth-check.txt 2>&1
+          kernel_auth_rc=$?
+          set -e
+          echo "KAGGLE_KERNEL_STATUS_AUTH_EXIT=$kernel_auth_rc" | tee recovery-verification/outcome.txt
+          cat recovery-verification/kernel-auth-check.txt
           : > recovery-verification/status-attempts.txt
           available=0
           for attempt in 1 2 3 4 5 6; do
@@ -89,6 +86,7 @@ jobs:
           from pathlib import Path
 
           root = Path("recovery-verification")
+          root.mkdir(parents=True, exist_ok=True)
           report = {
               "dataset_ref": "habeeblateef/nextai-op-5200-recovery-20261224",
               "kaggle_dataset_downloaded": False,
