@@ -23,8 +23,41 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     from mep_native_builder import build_native_mep_schematic, build_native_multistorey_mep_sheets
     from mep_discipline_validation import validate_mep_calculation_package
     import FreeCAD as App
+    import FreeCADGui as Gui
 
-    state = {"busy": False}
+    # Load the read-only inventory collector from the installed NextAI package.
+    # In a source checkout, fall back to the repository's shared NextAI package.
+    workbench_root = Path(__file__).resolve().parent
+    collector_roots = (
+        workbench_root.parent / "NextAI" / "next_ai",
+        workbench_root.parents[2] / "nextcad-ai" / "NextAI" / "next_ai",
+    )
+    for collector_root in collector_roots:
+        if collector_root.is_dir() and str(collector_root) not in sys.path:
+            sys.path.insert(0, str(collector_root))
+    try:
+        from native_ui_catalog import capture_freecad_ui_catalog
+        native_ui_catalog = capture_freecad_ui_catalog(Gui, App)
+    except Exception as exc:
+        native_ui_catalog = {
+            "schema_version": "1.0.0",
+            "host_id": "freecad",
+            "product": "FreeCAD",
+            "application_version": ".".join(str(part) for part in App.Version()),
+            "capture_status": "capture_failed",
+            "capture_error": str(exc)[:300],
+            "discovery_source": {
+                "toolbars": "capture_failed",
+                "read_only": True,
+                "actions_invoked": False,
+            },
+            "toolbars": [],
+            "registered_commands": [],
+            "toolbar_count": 0,
+            "toolbar_action_count": 0,
+        }
+
+    state = {"busy": False, "native_ui_catalog": native_ui_catalog}
 
     def progress(step, total, tool_name):
         App.Console.PrintMessage(
@@ -35,7 +68,8 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
         try:
             version = ".".join(str(part) for part in App.Version())
             write_connector_status(
-                "freecad", "FreeCAD", version, "freecad-native-python-workbench", "0.1.0"
+                "freecad", "FreeCAD", version, "freecad-native-python-workbench", "0.1.0",
+                native_ui_catalog=state["native_ui_catalog"],
             )
             if state["busy"]:
                 return
