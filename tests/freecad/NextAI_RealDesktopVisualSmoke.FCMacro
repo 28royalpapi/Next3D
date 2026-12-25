@@ -103,6 +103,8 @@ def _write_report_and_screenshot():
             catalog = capture_freecad_ui_catalog(Gui, App)
             if not isinstance(catalog, dict) or "toolbar_count" not in catalog:
                 raise RuntimeError("FreeCAD returned no structured live toolbar catalogue.")
+            if not catalog.get("catalogue_sha256"):
+                raise RuntimeError("The live FreeCAD toolbar catalogue has no SHA-256 fingerprint.")
         except Exception as exc:
             catalog_error = str(exc)
 
