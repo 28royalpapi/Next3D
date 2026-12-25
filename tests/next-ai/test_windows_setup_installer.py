@@ -25,7 +25,7 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("Compression=lzma2/fast", script)
         self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
         self.assertIn("ewWaitUntilTerminated", script)
-        self.assertIn("select Install connectors", script)
+        self.assertIn("Use NextAI Setup > Repair", script)
         self.assertIn("procedure ShowNextAISetupMessage", script)
         self.assertIn("if WizardSilent then", script)
         self.assertIn("Log(MessageText)", script)
