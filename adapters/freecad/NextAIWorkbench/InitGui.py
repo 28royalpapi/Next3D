@@ -49,21 +49,38 @@ class NextAIWorkbench:
 
 Gui.addWorkbench(NextAIWorkbench())
 
-def _show_nextai_on_startup():
-    """Open the dock after FreeCAD has created its main window and dock areas."""
+def _show_nextai_on_startup(attempt=0):
+    """Open the dock after FreeCAD's GUI has completed its startup layout."""
     try:
+        if Gui.getMainWindow() is None:
+            raise RuntimeError("FreeCAD's main window is not ready yet")
         from nextai_panel import show_panel
-        show_panel()
+        dock = show_panel()
+        if dock is None:
+            raise RuntimeError("NextAI's dock could not be created")
+        dock.show()
+        dock.raise_()
+        return
     except Exception as exc:
+        # FreeCAD's user workbenches can be activated before the main window
+        # has finished restoring docks. Retry briefly instead of silently
+        # leaving the user with no assistant on the right-hand side.
+        if attempt < 12:
+            QtCore.QTimer.singleShot(
+                500, lambda: _show_nextai_on_startup(attempt + 1)
+            )
+            return
         try:
             import FreeCAD
-            FreeCAD.Console.PrintWarning("NextAI startup panel could not open: %s\n" % exc)
+            FreeCAD.Console.PrintWarning(
+                "NextAI startup panel could not open after retries: %s\\n" % exc
+            )
         except Exception:
             pass
 
 
 # FreeCAD executes InitGui.py for enabled GUI workbenches during startup.
-# Defer dock creation until its main window and Qt dock areas are ready.
+# A short delay allows the dock areas and restored window layout to settle.
 try:
     from PySide import QtCore
 except ImportError:
@@ -72,4 +89,4 @@ except ImportError:
     except ImportError:
         from PySide6 import QtCore
 
-QtCore.QTimer.singleShot(0, _show_nextai_on_startup)
+QtCore.QTimer.singleShot(1800, _show_nextai_on_startup)
