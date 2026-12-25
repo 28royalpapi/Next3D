@@ -80,6 +80,8 @@ class HostIdentityTests(unittest.TestCase):
 
     def test_freecad_workbench_auto_opens_the_compact_native_panel_at_gui_startup(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
+        self.assertIn("class NextAIWorkbench(Gui.Workbench):", source)
+        self.assertIn("Gui.addWorkbench(NextAIWorkbench())", source)
         self.assertIn("QtCore.QTimer.singleShot(1800, _show_nextai_on_startup)", source)
         self.assertIn("QTimer.singleShot(", source)
         self.assertIn("attempt < 12", source)
