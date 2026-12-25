@@ -113,6 +113,30 @@ jobs:
           $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '"'
           Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
           $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+
+          # Independently photograph the live Windows virtual desktop after
+          # the real application has had time to draw. This is an actual
+          # desktop capture, not a generated or reconstructed UI image.
+          Start-Sleep -Seconds 30
+          try {
+            $shell = New-Object -ComObject WScript.Shell
+            [void]$shell.AppActivate($process.Id)
+            Start-Sleep -Seconds 3
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -AssemblyName System.Windows.Forms
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $desktopBitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+            $graphics = [System.Drawing.Graphics]::FromImage($desktopBitmap)
+            $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+            $desktopShot = Join-Path $captureDir "FreeCAD-26.3-Actual-Windows-Desktop.png"
+            $desktopBitmap.Save($desktopShot, [System.Drawing.Imaging.ImageFormat]::Png)
+            $graphics.Dispose()
+            $desktopBitmap.Dispose()
+            Write-Host "FREECAD_ACTUAL_WINDOWS_DESKTOP_SCREENSHOT=$desktopShot"
+          } catch {
+            Write-Warning "The Windows desktop screenshot API failed: $($_.Exception.Message)"
+          }
+
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
           $deadline = (Get-Date).AddMinutes(3)
