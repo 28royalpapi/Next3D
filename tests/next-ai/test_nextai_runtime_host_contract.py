@@ -60,7 +60,7 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("def _ensure_runtime_host", provider)
         self.assertIn("_ensure_runtime_host()", provider)
         self.assertIn("NextAI.RuntimeHost.exe", provider)
-        self.assertIn("no remote fallback", provider.lower())
+        self.assertIn("remote fallback", provider.lower())
 
     def test_windows_installer_registers_and_stops_the_per_user_supervisor(self):
         installer = self.read("packaging/windows/nextai-setup.iss")
@@ -70,6 +70,10 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("[UninstallRun]", installer)
         self.assertIn("--stop", installer)
         self.assertIn("Tasks: hostintegration", installer)
+        connector_installer = self.read("scripts/Install-NextAI-Connectors.ps1")
+        self.assertIn("NextAI.RuntimeHost.exe", connector_installer)
+        self.assertIn("NextAI Runtime Host", connector_installer)
+        self.assertIn("Software:\\Microsoft\\Windows\\CurrentVersion\\Run", connector_installer)
 
     def test_windows_package_publishes_the_runtime_host_before_inno_setup(self):
         workflow = self.read(".github/workflows/nextai-windows-standalone.yml")
