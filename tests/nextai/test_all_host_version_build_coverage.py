@@ -141,6 +141,15 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         self.assertIn("capture_freecad_ui_catalog(Gui, App)", macro)
         self.assertIn('"catalogue_sha256"', macro)
         self.assertIn("startup_panel_auto_opened_before_manual_fallback", macro)
+        self.assertIn("NextAI-FreeCAD-26.3-Visual-Smoke.trace.log", macro)
+        self.assertIn("QtCore.QTimer.singleShot(3500, _write_report_and_screenshot)", macro)
+        self.assertNotIn("_wait_for_runtime_or_deadline", macro)
+        self.assertNotIn("_deadline", macro)
+        self.assertIn("runtime_ready", macro)
+        # The screenshot must be captured while the model loads; inference
+        # readiness is diagnostic data, never a prerequisite for GUI capture.
+        self.assertIn("failure screenshot also failed", macro)
+        self.assertIn('"result": "FAIL"', macro)
 
     def test_bimcraft_is_live_version_and_command_catalogue_probed(self):
         policy = self.plan["hosts"]["bimcraft"]
