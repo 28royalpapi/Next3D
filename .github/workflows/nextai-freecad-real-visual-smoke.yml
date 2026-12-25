@@ -109,6 +109,7 @@ jobs:
           $probeSource = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe"
           $probeTarget = Join-Path $env:APPDATA "FreeCAD/Mod/NextAIVisualAcceptanceProbe"
           New-Item -ItemType Directory -Force -Path $probeTarget | Out-Null
+          Copy-Item (Join-Path $probeSource "Init.py") (Join-Path $probeTarget "Init.py") -Force
           Copy-Item (Join-Path $probeSource "InitGui.py") (Join-Path $probeTarget "InitGui.py") -Force
           $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '"'
           Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
