@@ -243,7 +243,17 @@ if ($freecadInstallations.Count -eq 0) {
             }
             return $node
         }
-        $baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
+        # FreeCAD's user.cfg nests all user parameters beneath the Root group.
+        # Keep the existing preferences in place and create/repair that group
+        # before editing BaseApp. A sibling BaseApp at the document root is
+        # ignored by FreeCAD even though a naive XML-only check can find it.
+        $parameterRoot = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "Root"
+        $legacyBaseApp = $xml.DocumentElement.SelectSingleNode("FCParamGroup[@Name='BaseApp']")
+        if ($null -ne $legacyBaseApp) {
+            [void]$xml.DocumentElement.RemoveChild($legacyBaseApp)
+            [void]$parameterRoot.AppendChild($legacyBaseApp)
+        }
+        $baseApp = Get-OrCreateFreeCADGroup $xml $parameterRoot "BaseApp"
         $preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
         $general = Get-OrCreateFreeCADGroup $xml $preferences "General"
 
@@ -283,7 +293,7 @@ if ($freecadInstallations.Count -eq 0) {
                     $backupXml = New-Object System.Xml.XmlDocument
                     $backupXml.Load($backup)
                     $backupPrimary = $backupXml.SelectSingleNode(
-                        "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+                        "/FCParameters/FCParamGroup[@Name='Root']/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
                     )
                     if ($null -ne $backupPrimary) {
                         $originalPrimary = [string]$backupPrimary.InnerText
@@ -303,7 +313,7 @@ if ($freecadInstallations.Count -eq 0) {
         $verified = New-Object System.Xml.XmlDocument
         $verified.Load($userCfg)
         $loadedBackground = $verified.SelectSingleNode(
-            "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='BackgroundAutoloadModules']"
+            "/FCParameters/FCParamGroup[@Name='Root']/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='BackgroundAutoloadModules']"
         )
         $verifiedBackgroundModules = @()
         if ($null -ne $loadedBackground -and ![string]::IsNullOrWhiteSpace($loadedBackground.InnerText)) {
