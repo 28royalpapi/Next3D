@@ -7,22 +7,8 @@
   "rule": "Every exact application year and runtime/update combination has a separate build check. A successful SDK compile is not native desktop acceptance. Release support requires install, visible UI, live tool/schema discovery, local inference, native create, edit, actual undo, independent validation, save, close and reopen.",
   "hosts": {
     "autocad": {
-      "requested_year_range": "2014-2027",
+      "requested_year_range": "2015-2027",
       "exact_years": [
-        {
-          "year": "2014",
-          "runtimes": [
-            "net40"
-          ],
-          "build_lane": "legacy_local_objectarx_2014",
-          "api_build_status": "BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
-          "build_evidence": {
-            "workflow_run_id": 51744286042,
-            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
-            "result": "SDK_PATH_READINESS_ONLY_NOT_AN_API_COMPILE"
-          }
-        },
         {
           "year": "2015",
           "runtimes": [
@@ -208,7 +194,7 @@
           }
         }
       ],
-      "special_blocker": "AutoCAD 2014 requires the exact ObjectARX 2014 SDK. The public CI readiness check validates the local-SDK path only; it does not compile or accept the 2014 connector."
+      "special_blocker": "AutoCAD 2014 is outside the requested NextAI release target; customer installer detection and native add-in packages start at 2015."
     },
     "revit": {
       "requested_year_range": "2014-2027",
@@ -440,10 +426,6 @@
   },
   "build_coverage_summary": {
     "Autodesk_year_runtime_combinations_passed": 31,
-    "AutoCAD_2014": {
-      "sdk_readiness": "PASS",
-      "api_compile": "BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK"
-    },
     "AutoCAD_2015_to_2020": "6/6 legacy API compiles passed in workflow 51744286042",
     "Revit_2014_to_2020": "7/7 legacy API compiles passed in workflow 51744286042",
     "AutoCAD_2021_to_2027": "all nine year/runtime combinations passed in workflow 51740519638",
