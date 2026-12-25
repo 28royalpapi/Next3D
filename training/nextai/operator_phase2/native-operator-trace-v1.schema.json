@@ -95,6 +95,7 @@
           "enum": [
             "architecture",
             "mechanical_design",
+            "mechanical_parts",
             "electrical_design",
             "plumbing_design",
             "mep",
@@ -887,6 +888,40 @@
             "items": {
               "required": [
                 "ui_surface_ref"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "required": [
+              "domain"
+            ],
+            "properties": {
+              "domain": {
+                "enum": [
+                  "mechanical_design",
+                  "mechanical_parts"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "host_scope": {
+            "items": {
+              "enum": [
+                "autocad",
+                "freecad"
               ]
             }
           }
