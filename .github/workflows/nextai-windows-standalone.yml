@@ -2,10 +2,12 @@ name: NextAI standalone Windows assistant and host contracts
 
 on:
   push:
-    branches: [nextai-deep-training]
+    branches: [nextai-deep-training, nextai-phase3-native-reconstruction-operator-20261224]
     paths:
       - "apps/NextAI.Desktop/**"
+      - "apps/NextAI.RuntimeHost/**"
       - "adapters/dotnet-workspace/**"
+      - "docs/next-ai/NEXTAI_ZERO_TOUCH_OPERATOR_PRODUCT_PLAN.md"
       - "adapters/universal-host/**"
       - "adapters/autocad/**"
       - "adapters/autocad-legacy/**"
@@ -55,6 +57,8 @@ jobs:
         run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
       - name: Verify the one-click Windows setup wizard
         run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
+      - name: Verify zero-touch local runtime and host startup contract
+        run: python -m unittest discover -s tests/next-ai -p 'test_nextai_runtime_host_contract.py' -v
       - name: Validate host registry, four-host release matrix and runtime references
         run: |
           python - <<'PY'
@@ -84,6 +88,14 @@ jobs:
         run: dotnet build tests/next-ai/NextAI.DesignerContract.csproj --configuration Release
       - name: Build the standalone NextAI Windows assistant
         run: dotnet publish apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/NextAI-Windows
+      - name: Publish hidden self-contained NextAI Runtime Host
+        run: dotnet publish apps/NextAI.RuntimeHost/NextAI.RuntimeHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/NextAI-RuntimeHost
+      - name: Verify and place the shared Runtime Host
+        shell: pwsh
+        run: |
+          $runtimeHost = "dist/NextAI-RuntimeHost/NextAI.RuntimeHost.exe"
+          if (!(Test-Path $runtimeHost)) { throw "Self-contained NextAI.RuntimeHost.exe was not published." }
+          Copy-Item $runtimeHost "dist/NextAI-Windows/NextAI.RuntimeHost.exe" -Force
       - name: Parse the customer-facing PowerShell installer and Autodesk builder
         shell: pwsh
         run: |
@@ -101,6 +113,7 @@ jobs:
         run: |
           $exe = Join-Path (Resolve-Path "dist/NextAI-Windows") "NextAI.exe"
           if (!(Test-Path $exe)) { throw "Standalone NextAI.exe was not published." }
+          if (!(Test-Path "dist/NextAI-Windows/NextAI.RuntimeHost.exe")) { throw "Shared hidden NextAI Runtime Host is missing." }
           $desktop = Get-Content "apps/NextAI.Desktop/MainWindow.xaml.cs" -Raw
           foreach ($hostName in @("AutoCAD", "Revit", "FreeCAD", "BIMCraft")) {
             if ($desktop -notmatch [regex]::Escape($hostName)) { throw "Missing host choice: $hostName" }
@@ -185,6 +198,7 @@ jobs:
         run: |
           if (!(Test-Path "dist/NextAI-Windows/NextAI.exe")) { throw "Standalone NextAI desktop app is missing." }
           if (!(Test-Path "dist/NextAI-Windows/Install-NextAI-Connectors.ps1")) { throw "Automatic connector installer is missing." }
+          if (!(Test-Path "dist/NextAI-Windows/NextAI.RuntimeHost.exe")) { throw "Automatic shared runtime supervisor is missing." }
           $sourceDir = (Resolve-Path "dist/NextAI-Windows").Path
           $outputDir = (Resolve-Path "dist").Path
           & $env:NEXTAI_INNO_SETUP_COMPILER "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "packaging/windows/nextai-setup.iss"
