@@ -101,8 +101,11 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
             freecad_copy.index("Copy-Item -Path (Join-Path $from"),
         )
         # Stop the transcript before appending trap details to its locked file.
-        trap_body = installer.split("trap {", 1)[1].split("}", 1)[0]
-        self.assertLess(trap_body.index("Stop-Transcript"), trap_body.index("Add-Content"))
+        trap_body = installer.split("trap {", 1)[1].split("exit 1", 1)[0]
+        self.assertLess(
+            trap_body.index("try { Stop-Transcript"),
+            trap_body.index("try { Add-Content"),
+        )
 
     def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
         builder = self.read("scripts/build-nextai-windows-addins.ps1")
