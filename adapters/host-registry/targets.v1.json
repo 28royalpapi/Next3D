@@ -41,8 +41,17 @@
         "2d_geometry",
         "dimensions_and_annotations",
         "native_transaction_and_undo",
-        "save_reopen"
-      ]
+        "save_reopen",
+        "mechanical_parts_and_assemblies"
+      ],
+      "supported_task_families": [
+        "architecture",
+        "mep_electrical",
+        "mep_hvac_mechanical_services",
+        "mep_plumbing",
+        "mechanical_parts_machining"
+      ],
+      "unsupported_task_families": []
     },
     {
       "host_id": "revit",
@@ -73,6 +82,15 @@
         "views_and_schedules",
         "transaction_and_undo",
         "save_reopen"
+      ],
+      "supported_task_families": [
+        "architecture",
+        "mep_electrical",
+        "mep_hvac_mechanical_services",
+        "mep_plumbing"
+      ],
+      "unsupported_task_families": [
+        "mechanical_parts_machining"
       ]
     },
     {
@@ -104,8 +122,17 @@
         "draft_and_techdraw",
         "arch_bim_objects",
         "measurements_and_geometry_validation",
-        "native_save_reopen_and_undo"
-      ]
+        "native_save_reopen_and_undo",
+        "mechanical_parts_and_assemblies"
+      ],
+      "supported_task_families": [
+        "architecture",
+        "mep_electrical",
+        "mep_hvac_mechanical_services",
+        "mep_plumbing",
+        "mechanical_parts_machining"
+      ],
+      "unsupported_task_families": []
     },
     {
       "host_id": "bimcraft",
@@ -135,6 +162,15 @@
         "native_element_creation",
         "native_element_query_and_validation",
         "native_save_and_reopen"
+      ],
+      "supported_task_families": [
+        "architecture",
+        "mep_electrical",
+        "mep_hvac_mechanical_services",
+        "mep_plumbing"
+      ],
+      "unsupported_task_families": [
+        "mechanical_parts_machining"
       ]
     }
   ],
@@ -153,5 +189,36 @@
       "support_status": "prototype",
       "note": "Internal product; distinct from the external BIMCraft host connector."
     }
-  ]
+  ],
+  "task_family_scope": {
+    "architecture": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_electrical": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_hvac_mechanical_services": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_plumbing": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mechanical_parts_machining": [
+      "autocad",
+      "freecad"
+    ],
+    "rule": "Mechanical building-services MEP is distinct from machining. Every reference drawing is independently reconstructed in each applicable host using that host's native tools. Do not import another host's finished model as a reconstruction."
+  }
 }
