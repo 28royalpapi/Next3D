@@ -1,0 +1,202 @@
+# NextAI real FreeCAD 26.3 desktop visual smoke test.
+# Runs inside the real FreeCAD GUI process. It does not draw a synthetic floor
+# plan or execute any model-changing NextAI operation.
+import os
+import sys
+import json
+import time
+import traceback
+from pathlib import Path
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide6 import QtCore, QtWidgets
+except ImportError:
+    try:
+        from PySide2 import QtCore, QtWidgets
+    except ImportError:
+        from PySide import QtCore, QtGui as QtWidgets
+
+_CAPTURE_DIR = Path(os.environ.get("NEXTAI_CAPTURE_DIR", str(Path.home() / "NextAI-FreeCAD-Smoke")))
+_CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
+_SCREENSHOT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.png"
+_REPORT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.json"
+_started = time.time()
+_deadline = _started + 180.0
+_state = {"finished": False, "error": None}
+
+
+def _find_dock(main_window):
+    for dock in main_window.findChildren(QtWidgets.QDockWidget):
+        if dock.objectName() == "NextAIWorkspaceDock":
+            return dock
+    return None
+
+
+def _write_report_and_screenshot():
+    if _state["finished"]:
+        return
+    _state["finished"] = True
+    try:
+        app = QtWidgets.QApplication.instance()
+        main_window = Gui.getMainWindow()
+        main_window.showMaximized()
+        app.processEvents()
+
+        dock_before_explicit_show = _find_dock(main_window)
+        autoload_dock_visible = bool(dock_before_explicit_show and dock_before_explicit_show.isVisible())
+
+        # If startup did not open the panel, open the SAME repository-owned panel
+        # and record automatic startup separately; do not hide an autoload failure.
+        import nextai_panel
+        dock = dock_before_explicit_show
+        if dock is None:
+            dock = nextai_panel.show_panel()
+        app.processEvents()
+        if dock is None:
+            raise RuntimeError("The repository NextAI FreeCAD panel returned no dock widget.")
+
+        dock.show()
+        dock.raise_()
+        app.processEvents()
+
+        widget = dock.widget()
+        widget_class = widget.__class__.__name__ if widget is not None else None
+        is_real_nextai_widget = widget_class == "NextAIWidget"
+
+        status_text = None
+        retry_visible = None
+        prompt_placeholder = None
+        visible_controls = []
+        if widget is not None:
+            status = getattr(widget, "status", None)
+            if status is not None:
+                status_text = str(status.text())
+            retry = getattr(widget, "check_model_button", None)
+            if retry is not None:
+                retry_visible = bool(retry.isVisible())
+            prompt = getattr(widget, "prompt", None)
+            if prompt is not None:
+                prompt_placeholder = str(prompt.placeholderText())
+            for name in ("attach_button", "send_button", "clear_attachments_button",
+                         "observe_manual_changes"):
+                control = getattr(widget, name, None)
+                if control is not None:
+                    visible_controls.append({
+                        "name": name,
+                        "text": str(control.text()) if hasattr(control, "text") else "",
+                        "visible": bool(control.isVisible()),
+                        "enabled": bool(control.isEnabled()),
+                    })
+
+        version = ".".join(str(x) for x in App.Version()[:3])
+        catalog = None
+        catalog_error = None
+        try:
+            workbench_root = Path(nextai_panel.__file__).resolve().parent
+            universal_host = workbench_root / "universal-host"
+            if str(universal_host) not in sys.path:
+                sys.path.insert(0, str(universal_host))
+            from native_ui_catalog import capture_freecad_ui_catalog
+            catalog = capture_freecad_ui_catalog(Gui, App)
+        except Exception as exc:
+            catalog_error = str(exc)
+
+        app.processEvents()
+        pixmap = main_window.grab()
+        if pixmap.isNull():
+            raise RuntimeError("Qt returned an empty screenshot for the real FreeCAD main window.")
+        if not pixmap.save(str(_SCREENSHOT), "PNG"):
+            raise RuntimeError("Could not save the real FreeCAD main-window screenshot.")
+
+        report = {
+            "test_type": "real_freecad_desktop_application_visual_smoke",
+            "application": "FreeCAD",
+            "application_version": version,
+            "python_version": ".".join(str(x) for x in sys.version_info[:3]),
+            "process_id": int(os.getpid()),
+            "main_window_class": main_window.__class__.__name__,
+            "main_window_title": str(main_window.windowTitle()),
+            "active_workbench": str(Gui.activeWorkbench()),
+            "configured_startup_workbench": "NextAIWorkbench",
+            "startup_panel_auto_opened_before_manual_fallback": autoload_dock_visible,
+            "nextai_dock_found": True,
+            "nextai_dock_title": str(dock.windowTitle()),
+            "nextai_dock_object_name": str(dock.objectName()),
+            "nextai_widget_class": widget_class,
+            "nextai_widget_loaded": bool(is_real_nextai_widget),
+            "nextai_status_text": status_text,
+            "retry_control_visible": retry_visible,
+            "prompt_placeholder": prompt_placeholder,
+            "visible_controls": visible_controls,
+            "native_toolbar_catalogue": catalog,
+            "native_toolbar_catalogue_error": catalog_error,
+            "document_created_by_smoke_test": False,
+            "nextai_native_write_executed": False,
+            "save_undo_or_geometry_claimed": False,
+            "screenshot": str(_SCREENSHOT),
+            "screenshot_width": int(pixmap.width()),
+            "screenshot_height": int(pixmap.height()),
+            "elapsed_seconds": round(time.time() - _started, 2),
+            "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
+            "result": "PASS" if is_real_nextai_widget else "FAIL",
+            "limitations": [
+                "This proves the real FreeCAD GUI and repository NextAI panel loaded; it does not prove a native CAD drawing was reconstructed.",
+                "No model object was created or modified during this visual smoke test.",
+                "Runtime connection status is recorded as observed; it is not fabricated or forced to ready.",
+                "Actual native create/edit/undo/save/close/reopen acceptance remains a separate test."
+            ]
+        }
+        _REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        App.Console.PrintMessage("NEXTAI_FREECAD_VISUAL_SMOKE=" + report["result"] + "\n")
+        App.Console.PrintMessage("NEXTAI_FREECAD_REPORT=" + str(_REPORT) + "\n")
+    except Exception as exc:
+        _state["error"] = str(exc)
+        failure = {
+            "test_type": "real_freecad_desktop_application_visual_smoke",
+            "application": "FreeCAD",
+            "application_version": ".".join(str(x) for x in App.Version()[:3]),
+            "result": "FAIL",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        }
+        _REPORT.write_text(json.dumps(failure, indent=2), encoding="utf-8")
+        App.Console.PrintError("NEXTAI_FREECAD_VISUAL_SMOKE=FAIL " + str(exc) + "\n")
+    finally:
+        QtCore.QTimer.singleShot(1500, Gui.getMainWindow().close)
+
+
+def _wait_for_runtime_or_deadline():
+    try:
+        main_window = Gui.getMainWindow()
+        dock = _find_dock(main_window)
+        widget = dock.widget() if dock is not None else None
+        ready = bool(getattr(widget, "_runtime_ready", False)) if widget else False
+        if ready or time.time() >= _deadline:
+            _write_report_and_screenshot()
+            return
+    except Exception:
+        if time.time() >= _deadline:
+            _write_report_and_screenshot()
+            return
+    QtCore.QTimer.singleShot(2000, _wait_for_runtime_or_deadline)
+
+
+def _start_smoke():
+    try:
+        main_window = Gui.getMainWindow()
+        main_window.showMaximized()
+        app = QtWidgets.QApplication.instance()
+        app.processEvents()
+        try:
+            Gui.activateWorkbench("NextAIWorkbench")
+        except Exception:
+            pass
+        QtCore.QTimer.singleShot(12000, _wait_for_runtime_or_deadline)
+    except Exception:
+        _write_report_and_screenshot()
+
+
+QtCore.QTimer.singleShot(8000, _start_smoke)
