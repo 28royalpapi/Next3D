@@ -107,6 +107,48 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
             trap_body.index("try { Add-Content"),
         )
 
+    def test_customer_installer_prefers_prebuilt_exact_version_autodesk_addins(self):
+        installer = self.read("scripts/Install-NextAI-Connectors.ps1")
+        self.assertIn("Install-NextAIPrebuiltAutoCAD", installer)
+        self.assertIn("Install-NextAIPrebuiltRevit", installer)
+        self.assertIn('connectors/Autodesk/AutoCAD/$year/$runtime/NextAI.bundle', installer)
+        self.assertIn('connectors/Autodesk/Revit/$year/$runtime/Addins', installer)
+        self.assertIn('NEXTAI_AUTOCAD_PREBUILT_INSTALLED=', installer)
+        self.assertIn('NEXTAI_REVIT_PREBUILT_INSTALLED=', installer)
+        self.assertIn('$missingAutoCADYears', installer)
+        self.assertIn('$missingRevitYears', installer)
+        fallback = installer.split('if ($missingAutoCADYears.Count -gt 0 -or $missingRevitYears.Count -gt 0)', 1)[1]
+        self.assertIn('Ensure-NextAIBuildTools', fallback)
+        self.assertIn('A missing prebuilt AutoCAD/Revit connector could not be built', fallback)
+
+    def test_release_installer_builds_and_bundles_separate_autodesk_year_runtime_packages(self):
+        workflow = self.read(".github/workflows/nextai-windows-standalone.yml")
+        self.assertIn("autodesk-versioned-packages:", workflow)
+        self.assertIn("needs: autodesk-versioned-packages", workflow)
+        self.assertIn("pattern: nextai-autodesk-*", workflow)
+        self.assertIn("merge-multiple: true", workflow)
+        self.assertIn("package_nextai_autodesk_addins.py", workflow)
+        self.assertIn("NextAI.AutoCAD.Legacy.dll", workflow)
+        self.assertIn("NextAI.Revit.Legacy.dll", workflow)
+        for host, year, runtime in (
+            ("AutoCAD", "2015", "net45"),
+            ("AutoCAD", "2024", "net48"),
+            ("AutoCAD", "2025", "net8"),
+            ("AutoCAD", "2025", "net10"),
+            ("AutoCAD", "2026", "net8"),
+            ("AutoCAD", "2026", "net10"),
+            ("AutoCAD", "2027", "net10"),
+            ("Revit", "2014", "net40"),
+            ("Revit", "2020", "net472"),
+            ("Revit", "2025", "net8"),
+            ("Revit", "2025", "net10"),
+            ("Revit", "2026", "net8"),
+            ("Revit", "2026", "net10"),
+            ("Revit", "2027", "net10"),
+        ):
+            entry = f"host: {host}\\n            year: \"{year}\"\\n            runtime: {runtime}"
+            self.assertIn(entry, workflow, entry)
+
     def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
         builder = self.read("scripts/build-nextai-windows-addins.ps1")
         self.assertIn("Get-InstalledProductVersion", builder)
