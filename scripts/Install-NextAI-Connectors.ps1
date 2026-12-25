@@ -282,6 +282,19 @@ if ($foundAutodeskHost) {
 }
 
 Write-Host ""
+# Register the shared local runtime for this Windows user. This is also
+# executed when users install/repair connectors later from the NextAI desktop UI.
+$runtimeHost = Join-Path $PSScriptRoot "NextAI.RuntimeHost.exe"
+if (!(Test-Path $runtimeHost)) {
+    throw "The shared NextAI runtime supervisor is missing from the installed package."
+}
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+New-Item -Path $runKey -Force | Out-Null
+$runCommand = '"' + $runtimeHost + '" --background'
+New-ItemProperty -Path $runKey -Name "NextAI Runtime Host" -Value $runCommand -PropertyType String -Force | Out-Null
+Start-Process -FilePath $runtimeHost -ArgumentList "--background" -WindowStyle Hidden
+Write-Host "NEXTAI_RUNTIME_HOST=REGISTERED"
+
 Write-Host "NEXTAI_CONNECTOR_INSTALL=PASS"
 Write-Host "FreeCAD: installed into $freecadMod"
 Write-Host "AutoCAD/Revit: built against locally installed proprietary API assemblies where detected"
