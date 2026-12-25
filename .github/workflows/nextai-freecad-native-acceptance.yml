@@ -159,7 +159,19 @@ jobs:
           if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_REPORT)) { throw "Multi-storey MEP native acceptance receipt was not written." }
           $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_MEP_REPORT -Raw | ConvertFrom-Json
           if ($receipt.status -ne "PASS") { throw "Native multi-storey MEP acceptance failed." }
-          if ($receipt.sheet_count -ne 6 -or $receipt.level_count -ne 2) { throw "Expected six distinct storey/discipline sheets across two levels." }
+          $sheets = @($receipt.sheets)
+          $levels = @($sheets | ForEach-Object { $_.level_id } | Sort-Object -Unique)
+          $disciplines = @($sheets | ForEach-Object { $_.discipline } | Sort-Object -Unique)
+          $levelDisciplinePairs = @($sheets | ForEach-Object { "$($_.level_id)|$($_.discipline)" } | Sort-Object -Unique)
+          if ($sheets.Count -ne 6 -or $levels.Count -ne 2 -or $disciplines.Count -ne 3 -or $levelDisciplinePairs.Count -ne 6) {
+            throw "Expected one electrical, mechanical and plumbing sheet for each of two levels; got sheets=$($sheets.Count), levels=$($levels.Count), disciplines=$($disciplines.Count), pairs=$($levelDisciplinePairs.Count)."
+          }
+          if ($receipt.checks.separate_floor_and_discipline_sheets -ne "PASS" -or $receipt.checks.save_close_reopen_inventory -ne "PASS" -or $receipt.checks.save_close_reopen_geometry -ne "PASS") {
+            throw "The native MEP sheet or save/reopen receipt checks did not pass."
+          }
+          if ($receipt.native_object_count_before_close -ne $receipt.reopened_object_count -or $receipt.native_mep_object_count -le 0) {
+            throw "The native MEP object inventory did not persist unchanged after reopening."
+          }
           if ($receipt.engineering_validation -ne "not_performed" -or $receipt.construction_approved -ne $false) { throw "MEP package incorrectly claims engineering or construction approval." }
           if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_PROJECT)) { throw "Multi-storey MEP FCStd project was not saved." }
           Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_MEP_ACCEPTANCE=PASS"
