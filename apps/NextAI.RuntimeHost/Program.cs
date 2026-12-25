@@ -136,6 +136,7 @@ internal static class Program
 
         using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, StopEventName);
         Process? server = null;
+        DateTime serverStartedUtc = DateTime.MinValue;
         DateTime lastHostSeen = DateTime.MinValue;
         DateTime lastStartAttempt = DateTime.MinValue;
         bool loggedIdle = false;
@@ -155,6 +156,18 @@ internal static class Program
                     Log("llama-server exited. It will be restarted if the local package remains valid.");
                     DisposeServer(server);
                     server = null;
+                    serverStartedUtc = DateTime.MinValue;
+                }
+
+                if (server is not null && !IsModelReady() &&
+                    serverStartedUtc != DateTime.MinValue &&
+                    DateTime.UtcNow - serverStartedUtc > TimeSpan.FromMinutes(5))
+                {
+                    Log("Local model did not become healthy within five minutes; restarting the packaged server.");
+                    StopServer(server);
+                    DisposeServer(server);
+                    server = null;
+                    serverStartedUtc = DateTime.MinValue;
                 }
 
                 if (server is null && !IsModelReady() &&
@@ -166,6 +179,7 @@ internal static class Program
                     {
                         try { if (File.Exists(startupError)) File.Delete(startupError); } catch { }
                         server = StartModelServer(runtimeDirectory);
+                        serverStartedUtc = DateTime.UtcNow;
                         Log("Local model server process started.");
                     }
                     catch (Exception ex)
@@ -200,6 +214,7 @@ internal static class Program
                     StopServer(server);
                     DisposeServer(server);
                     server = null;
+                    serverStartedUtc = DateTime.MinValue;
                     lastHostSeen = DateTime.MinValue;
                 }
             }
