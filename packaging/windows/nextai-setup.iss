@@ -52,6 +52,18 @@ Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--background"; WorkingDir
 Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--stop"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated
 
 [Code]
+procedure ShowNextAISetupMessage(const MessageText: String);
+begin
+  if WizardSilent then
+  begin
+    Log(MessageText);
+  end
+  else
+  begin
+    MsgBox(MessageText, mbInformation, MB_OK);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -62,26 +74,27 @@ begin
   begin
     if not WizardIsTaskSelected('hostintegration') then
     begin
-      MsgBox('NextAI was installed without changing any CAD/BIM application. You can enable native connectors later from NextAI > Install connectors.', mbInformation, MB_OK);
+      ShowNextAISetupMessage('NextAI was installed without changing any CAD/BIM application. You can enable native connectors later from NextAI > Install connectors.');
     end
     else
     begin
       ScriptPath := ExpandConstant('{app}\Install-NextAI-Connectors.ps1');
       PowerShellPath := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
-      if FileExists(ScriptPath) then
+      if not FileExists(ScriptPath) then
       begin
-        if not Exec(PowerShellPath, '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-        begin
-          MsgBox('NextAI was installed, but automatic connector setup could not start. Open NextAI and select Install connectors.', mbInformation, MB_OK);
-        end
-        else if ResultCode <> 0 then
-        begin
-          MsgBox('NextAI was installed, but connector setup reported a problem. Open NextAI and select Install connectors to retry. Exit code: ' + IntToStr(ResultCode) + '.', mbInformation, MB_OK);
-        end
-        else
-        begin
-          MsgBox('NextAI is installed in your detected CAD/BIM applications. Open AutoCAD, Revit, FreeCAD or BIMCraft and the NextAI assistant will appear inside the application. You do not need to open a separate NextAI window.', mbInformation, MB_OK);
-        end;
+        ShowNextAISetupMessage('NextAI was installed, but the automatic connector installer is missing. Use NextAI Setup > Repair.');
+      end
+      else if not Exec(PowerShellPath, '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      begin
+        ShowNextAISetupMessage('NextAI was installed, but automatic connector setup could not start. Use NextAI Setup > Repair.');
+      end
+      else if ResultCode <> 0 then
+      begin
+        ShowNextAISetupMessage('NextAI was installed, but connector setup reported a problem. Use NextAI Setup > Repair. Exit code: ' + IntToStr(ResultCode) + '.');
+      end
+      else
+      begin
+        ShowNextAISetupMessage('NextAI is installed in your detected CAD/BIM applications. Open AutoCAD, Revit, FreeCAD or BIMCraft and the NextAI assistant will appear inside the application. You do not need to open a separate NextAI window.');
       end;
     end;
   end;
