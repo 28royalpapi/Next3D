@@ -100,7 +100,14 @@ jobs:
           $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
           $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
-          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList @($macro) -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+          # FreeCAD's documented Windows form passes the quoted .FCMacro
+          # as one command-line argument. Keep the quoting explicit and save
+          # the exact launch command for diagnosing a GUI that opens but does
+          # not execute the macro.
+          $macroArgument = '"' + $macro + '"'
+          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '" ' + $macroArgument
+          Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $macroArgument -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
           $deadline = (Get-Date).AddMinutes(3)
@@ -118,7 +125,10 @@ jobs:
             $procInfo = if (!$process.HasExited) {
               Get-Process -Id $process.Id -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowHandle, MainWindowTitle, Responding | ConvertTo-Json -Compress
             } else { "FreeCAD exited with code $($process.ExitCode)." }
-            throw "No screenshot/report in three minutes. Process=$procInfo. Trace=$traceText"
+            $commandLine = if (!$process.HasExited) {
+              (Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)" -ErrorAction SilentlyContinue).CommandLine
+            } else { "Process already exited." }
+            throw "No screenshot/report in three minutes. Process=$procInfo. CommandLine=$commandLine. Trace=$traceText"
           }
           $result = Get-Content $report -Raw | ConvertFrom-Json
           if ($result.result -ne "PASS") {
