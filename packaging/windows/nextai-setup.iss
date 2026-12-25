@@ -47,7 +47,6 @@ Name: "desktopicon"; Description: "Create a NextAI desktop shortcut"; GroupDescr
 
 [Run]
 Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--background"; WorkingDir: "{app}"; Tasks: hostintegration; Flags: runhidden nowait skipifsilent
-Filename: "{app}\NextAI.exe"; Description: "Launch NextAI"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--stop"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated
