@@ -18,7 +18,7 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         )
         cls.modern_workflow = (ROOT / ".github/workflows/nextai-operator-toolbar-validation.yml").read_text(encoding="utf-8")
         cls.legacy_workflow = (ROOT / ".github/workflows/nextai-legacy-sdk-build.yml").read_text(encoding="utf-8")
-        cls.freecad_workflow = (ROOT / ".github/workflows/nextai-freecad-live-virtual-test.yml").read_text(encoding="utf-8")
+        cls.freecad_workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
         cls.acceptance = json.loads(
             (ROOT / "training/nextai/operator_phase3/native_desktop_operator_acceptance_matrix.v1.json").read_text(encoding="utf-8")
         )
@@ -88,8 +88,10 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
             "0.21.x, 1.0.x, 1.1.x and 26.3.x are the current probe targets; each exact release must pass independently.",
         )
         self.assertIn("FreeCAD_26.3-Windows-x86_64.7z", self.freecad_workflow)
-        self.assertIn("NextAI_RealDesktopVisualSmoke.FCMacro", self.freecad_workflow)
-        self.assertIn("NextAI-Real-FreeCAD-26.3-Desktop-Capture", self.freecad_workflow)
+        freecad_job = self.freecad_workflow.split("  freecad-real-desktop:", 1)[1]
+        self.assertIn("needs: windows-desktop", freecad_job)
+        self.assertIn("NextAI_RealDesktopVisualSmoke.FCMacro", freecad_job)
+        self.assertIn("NextAI-Real-FreeCAD-26.3-Desktop-Capture", freecad_job)
 
     def test_bimcraft_is_live_version_and_command_catalogue_probed(self):
         policy = self.plan["hosts"]["bimcraft"]
