@@ -36,7 +36,16 @@ except ImportError:
         from PySide import QtCore, QtGui as QtWidgets
 _trace("Qt modules imported")
 
-_state = {"finished": False, "error": None, "startup_dock_visible": False}
+_state = {
+    "finished": False,
+    "error": None,
+    "startup_dock_visible": False,
+    "primary_autoload_module": None,
+    "background_autoload_modules": None,
+    "registered_workbenches": [],
+    "active_workbench_before_fallback": None,
+    "manual_activation_error": None,
+}
 
 
 def _find_dock(main_window):
@@ -140,7 +149,12 @@ def _write_report_and_screenshot():
             "main_window_class": main_window.__class__.__name__,
             "main_window_title": str(main_window.windowTitle()),
             "active_workbench": str(Gui.activeWorkbench()),
-            "configured_startup_workbench": "NextAIWorkbench",
+            "active_workbench_before_fallback": _state["active_workbench_before_fallback"],
+            "configured_startup_workbench": _state["primary_autoload_module"],
+            "background_autoload_modules": _state["background_autoload_modules"],
+            "registered_workbenches_before_fallback": _state["registered_workbenches"],
+            "nextai_workbench_registered_before_fallback": "NextAIWorkbench" in _state["registered_workbenches"],
+            "manual_workbench_activation_error": _state["manual_activation_error"],
             "startup_panel_auto_opened_before_manual_fallback": autoload_dock_visible,
             "nextai_dock_found": True,
             "nextai_dock_title": str(dock.windowTitle()),
@@ -162,7 +176,17 @@ def _write_report_and_screenshot():
             "elapsed_seconds": round(time.time() - _started, 2),
             "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
             "result": "PASS" if (is_real_nextai_widget and autoload_dock_visible) else "FAIL",
-            "startup_failure_reason": None if autoload_dock_visible else "NextAI dock was not visible before the smoke test activated the workbench manually.",
+            "startup_failure_reason": None if autoload_dock_visible else (
+                "NextAI dock was not visible before manual fallback; "
+                "AutoloadModule=%r; BackgroundAutoloadModules=%r; "
+                "workbench_registered=%r; manual_activation_error=%r"
+                % (
+                    _state["primary_autoload_module"],
+                    _state["background_autoload_modules"],
+                    "NextAIWorkbench" in _state["registered_workbenches"],
+                    _state["manual_activation_error"],
+                )
+            ),
             "limitations": [
                 "This proves the real FreeCAD GUI and repository NextAI panel loaded; it does not prove a native CAD drawing was reconstructed.",
                 "No model object was created or modified during this visual smoke test.",
@@ -217,6 +241,18 @@ def _start_smoke():
         app = QtWidgets.QApplication.instance()
         app.processEvents()
 
+        # Record FreeCAD's real startup configuration and loaded workbenches
+        # before this smoke test activates or imports anything from NextAI.
+        preferences = App.ParamGet("User parameter:BaseApp/Preferences/General")
+        _state["primary_autoload_module"] = preferences.GetString("AutoloadModule", "")
+        _state["background_autoload_modules"] = preferences.GetString("BackgroundAutoloadModules", "")
+        try:
+            _state["registered_workbenches"] = sorted(str(name) for name in Gui.listWorkbenches())
+        except Exception as exc:
+            _state["registered_workbenches"] = []
+            _trace("could not enumerate registered workbenches: " + str(exc))
+        _state["active_workbench_before_fallback"] = str(Gui.activeWorkbench())
+
         # Record the dock state BEFORE any test-driven workbench activation.
         existing_dock = _find_dock(main_window)
         _state["startup_dock_visible"] = bool(existing_dock and existing_dock.isVisible())
@@ -224,8 +260,10 @@ def _start_smoke():
         if existing_dock is None:
             try:
                 Gui.activateWorkbench("NextAIWorkbench")
-            except Exception:
-                pass
+                _trace("manual NextAI workbench activation returned")
+            except Exception as exc:
+                _state["manual_activation_error"] = str(exc)
+                _trace("manual NextAI workbench activation failed: " + str(exc))
         # Allow Qt to finish its normal layout and paint cycle, then capture
         # immediately. A 180-second model readiness wait previously prevented
         # any screenshot from being produced on a cold CI machine.
