@@ -36,12 +36,21 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\NextAI"; Filename: "{app}\NextAI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Registry]
+; One hidden per-user supervisor is shared by all four native applications.
+; It waits while no supported host is open and never starts a remote service.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "NextAI Runtime Host"; ValueType: string; ValueData: """{app}\NextAI.RuntimeHost.exe"" --background"; Tasks: hostintegration; Flags: uninsdeletevalue
+
 [Tasks]
 Name: "hostintegration"; Description: "Install NextAI inside detected AutoCAD, Revit, FreeCAD and BIMCraft applications (recommended)"; GroupDescription: "Native CAD/BIM integration:"
 Name: "desktopicon"; Description: "Create a NextAI desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Run]
+Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--background"; WorkingDir: "{app}"; Tasks: hostintegration; Flags: runhidden nowait skipifsilent
 Filename: "{app}\NextAI.exe"; Description: "Launch NextAI"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{app}\NextAI.RuntimeHost.exe"; Parameters: "--stop"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
