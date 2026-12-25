@@ -365,6 +365,44 @@ jobs:
           pattern: nextai-autodesk-*
           path: dist/NextAI-Windows/connectors/Autodesk
           merge-multiple: true
+      - name: Verify all versioned Autodesk packages are bundled and contain no host API binaries
+        shell: pwsh
+        run: |
+          $root = "dist/NextAI-Windows/connectors/Autodesk"
+          $autocad = @(
+            @("2015","net45"), @("2016","net45"), @("2017","net46"),
+            @("2018","net46"), @("2019","net47"), @("2020","net47"),
+            @("2021","net48"), @("2022","net48"), @("2023","net48"), @("2024","net48"),
+            @("2025","net8"), @("2025","net10"),
+            @("2026","net8"), @("2026","net10"), @("2027","net10")
+          )
+          $revit = @(
+            @("2014","net40"), @("2015","net45"), @("2016","net452"),
+            @("2017","net452"), @("2018","net452"), @("2019","net47"), @("2020","net472"),
+            @("2021","net48"), @("2022","net48"), @("2023","net48"), @("2024","net48"),
+            @("2025","net8"), @("2025","net10"),
+            @("2026","net8"), @("2026","net10"), @("2027","net10")
+          )
+          foreach ($target in $autocad) {
+            $year, $runtime = $target
+            $bundle = Join-Path $root "AutoCAD/$year/$runtime/NextAI.bundle"
+            $manifest = Join-Path $bundle "PackageContents.xml"
+            $assembly = Get-ChildItem (Join-Path $bundle "Contents/Windows/$year/$runtime") -Filter "NextAI.AutoCAD*.dll" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (!(Test-Path $manifest) -or !$assembly) { throw "Missing prebuilt AutoCAD $year/$runtime AppBundle or assembly." }
+          }
+          foreach ($target in $revit) {
+            $year, $runtime = $target
+            $addins = Join-Path $root "Revit/$year/$runtime/Addins"
+            $manifest = Join-Path $addins "NextAI-$runtime.addin"
+            $assembly = Get-ChildItem (Join-Path $addins "NextAI-$runtime") -Filter "NextAI.Revit*.dll" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (!(Test-Path $manifest) -or !$assembly) { throw "Missing prebuilt Revit $year/$runtime add-in or assembly." }
+          }
+          $forbidden = @("AcCoreMgd.dll","AcDbMgd.dll","AcMgd.dll","RevitAPI.dll","RevitAPIUI.dll")
+          $leaked = Get-ChildItem $root -File -Recurse | Where-Object { $_.Name -in $forbidden }
+          if ($leaked) { throw "Autodesk API runtime binaries must not be redistributed: $($leaked.FullName -join ', ')" }
+          Write-Host "NEXTAI_PREBUILT_AUTOCAD_PACKAGES=$($autocad.Count)"
+          Write-Host "NEXTAI_PREBUILT_REVIT_PACKAGES=$($revit.Count)"
+          Write-Host "NEXTAI_AUTODESK_PACKAGES_EXCLUDE_PROPRIETARY_API=PASS"
       - name: Upload standalone NextAI assistant with its local model runtime
         uses: actions/upload-artifact@v4
         with:
