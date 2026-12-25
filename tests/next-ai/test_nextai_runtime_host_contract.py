@@ -91,6 +91,18 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("connector-install.log", installer)
         self.assertIn("Start-Transcript", installer)
         self.assertIn("Stop-Transcript", installer)
+        # The first FreeCAD copy must target an existing directory; otherwise
+        # PowerShell can treat the destination as a leaf and fail when it
+        # encounters the next source folder.
+        freecad_copy = installer.split("foreach ($entry in $freecadSources)", 1)[1].split("$userCfg =", 1)[0]
+        self.assertIn("New-Item -ItemType Directory -Force -Path $to | Out-Null", freecad_copy)
+        self.assertLess(
+            freecad_copy.index("New-Item -ItemType Directory -Force -Path $to | Out-Null"),
+            freecad_copy.index("Copy-Item -Path (Join-Path $from"),
+        )
+        # Stop the transcript before appending trap details to its locked file.
+        trap_body = installer.split("trap {", 1)[1].split("}", 1)[0]
+        self.assertLess(trap_body.index("Stop-Transcript"), trap_body.index("Add-Content"))
 
     def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
         builder = self.read("scripts/build-nextai-windows-addins.ps1")
