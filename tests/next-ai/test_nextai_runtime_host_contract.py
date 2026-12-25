@@ -107,6 +107,25 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
             trap_body.index("try { Add-Content"),
         )
 
+    def test_customer_installer_enables_bimcraft_project_bridge_without_manual_settings(self):
+        installer = self.read("scripts/Install-NextAI-Connectors.ps1")
+        self.assertIn("function Resolve-NextAIBIMCraftCli", installer)
+        self.assertIn("function Enable-NextAIBIMCraftBridge", installer)
+        self.assertIn('settings.agents.listen', installer)
+        self.assertIn('agents.listen', installer)
+        self.assertIn('agents.port', installer)
+        self.assertIn('agents.edit', installer)
+        self.assertIn('BIMCRAFT_FAVORITES', installer)
+        self.assertIn('BIMCRAFT_CLI', installer)
+        self.assertIn('CONFIGURED_FOR_NEXT_START', installer)
+        self.assertIn('NOT_CONFIGURED_NO_UNAMBIGUOUS_CLI', installer)
+        self.assertIn('settingsPath.before-nextai', installer)
+        self.assertIn('settingsPath.nextai.tmp', installer)
+        self.assertIn('More than one BIMCraft CLI is installed', installer)
+        # The installer must report this as bridge setup, not falsely claim
+        # that it has installed the patched native Assistant palette.
+        self.assertNotIn('built-in Assistant in the patched host', installer)
+
     def test_customer_installer_prefers_prebuilt_exact_version_autodesk_addins(self):
         installer = self.read("scripts/Install-NextAI-Connectors.ps1")
         self.assertIn("Install-NextAIPrebuiltAutoCAD", installer)
