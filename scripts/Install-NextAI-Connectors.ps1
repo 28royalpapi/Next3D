@@ -283,18 +283,127 @@ function Ensure-NextAIBuildTools {
     return @{ DotNet = $dotnetExe; Python = $pythonExe }
 }
 
-if ($foundAutodeskHost) {
+function Install-NextAIPrebuiltAutoCAD([string]$year, [string]$runtime) {
+    $prebuiltRoot = Join-Path $PSScriptRoot "connectors/Autodesk/AutoCAD/$year/$runtime/NextAI.bundle"
+    $manifest = Join-Path $prebuiltRoot "PackageContents.xml"
+    if (!(Test-Path $manifest)) { return $false }
+    $plugins = Join-Path $env:APPDATA "Autodesk/ApplicationPlugins"
+    New-Item -ItemType Directory -Force -Path $plugins | Out-Null
+    $target = Join-Path $plugins "NextAI-$year-$runtime.bundle"
+    $temporary = "$target.installing"
+    if (Test-Path $temporary) { Remove-Item $temporary -Recurse -Force }
+    Copy-Item -Path $prebuiltRoot -Destination $temporary -Recurse -Force
+    if (!(Test-Path (Join-Path $temporary "PackageContents.xml"))) {
+        Remove-Item $temporary -Recurse -Force
+        throw "The prebuilt AutoCAD $year/$runtime package is incomplete."
+    }
+    $module = Get-ChildItem (Join-Path $temporary "Contents/Windows/$year/$runtime") -Filter "NextAI.AutoCAD*.dll" -File |
+        Select-Object -First 1
+    if (!$module) {
+        Remove-Item $temporary -Recurse -Force
+        throw "The prebuilt AutoCAD $year/$runtime assembly is missing."
+    }
+    foreach ($sibling in @(Get-ChildItem $plugins -Directory -Filter "NextAI-$year-*.bundle" -ErrorAction SilentlyContinue)) {
+        Remove-Item $sibling.FullName -Recurse -Force
+    }
+    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+    Move-Item $temporary $target
+    Write-Host "NEXTAI_AUTOCAD_PREBUILT_INSTALLED=$year/$runtime"
+    return $true
+}
+
+function Install-NextAIPrebuiltRevit([string]$year, [string]$runtime) {
+    $sourceRoot = Join-Path $PSScriptRoot "connectors/Autodesk/Revit/$year/$runtime/Addins"
+    $sourceManifest = Join-Path $sourceRoot "NextAI-$runtime.addin"
+    $sourcePayload = Join-Path $sourceRoot "NextAI-$runtime"
+    if (!(Test-Path $sourceManifest) -or !(Test-Path $sourcePayload -PathType Container)) { return $false }
+    $sourceAssembly = Get-ChildItem $sourcePayload -Filter "NextAI.Revit*.dll" -File |
+        Select-Object -First 1
+    if (!$sourceAssembly) { throw "The prebuilt Revit $year/$runtime assembly is missing." }
+
+    $targetRoot = Join-Path $env:APPDATA "Autodesk/Revit/Addins/$year"
+    New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
+    $targetPayloadName = "NextAI-$runtime"
+    $targetPayload = Join-Path $targetRoot $targetPayloadName
+    $temporaryPayload = "$targetPayload.installing"
+    if (Test-Path $temporaryPayload) { Remove-Item $temporaryPayload -Recurse -Force }
+    Copy-Item -Path $sourcePayload -Destination $temporaryPayload -Recurse -Force
+    $targetAssembly = Join-Path $targetPayload $sourceAssembly.Name
+    $stagedAssembly = Join-Path $temporaryPayload $sourceAssembly.Name
+    if (!(Test-Path $stagedAssembly)) {
+        Remove-Item $temporaryPayload -Recurse -Force
+        throw "The staged Revit $year/$runtime assembly is missing."
+    }
+
+    [xml]$addin = Get-Content $sourceManifest -Raw
+    $assemblyNode = $addin.SelectSingleNode("/RevitAddIns/AddIn/Assembly")
+    if ($null -eq $assemblyNode) {
+        Remove-Item $temporaryPayload -Recurse -Force
+        throw "The prebuilt Revit $year/$runtime manifest has no Assembly entry."
+    }
+    $assemblyNode.InnerText = $targetAssembly
+    $temporaryManifest = Join-Path $targetRoot "NextAI-$runtime.addin.installing"
+    $addin.Save($temporaryManifest)
+
+    foreach ($oldManifest in @(Get-ChildItem $targetRoot -Filter "NextAI-*.addin" -File -ErrorAction SilentlyContinue)) {
+        Remove-Item $oldManifest.FullName -Force
+    }
+    foreach ($oldPayload in @(Get-ChildItem $targetRoot -Directory -Filter "NextAI-*" -ErrorAction SilentlyContinue)) {
+        Remove-Item $oldPayload.FullName -Recurse -Force
+    }
+    Move-Item $temporaryPayload $targetPayload
+    $installedManifest = Join-Path $targetRoot "NextAI-$runtime.addin"
+    Move-Item $temporaryManifest $installedManifest
+    [xml]$verified = Get-Content $installedManifest -Raw
+    $installedAssembly = $verified.SelectSingleNode("/RevitAddIns/AddIn/Assembly")
+    if ($null -eq $installedAssembly -or !(Test-Path $installedAssembly.InnerText)) {
+        throw "The installed Revit $year/$runtime add-in manifest does not resolve to its assembly."
+    }
+    Write-Host "NEXTAI_REVIT_PREBUILT_INSTALLED=$year/$runtime"
+    return $true
+}
+
+$missingAutoCADYears = @()
+$missingRevitYears = @()
+foreach ($year in @($autocadInstallPaths.Keys | Sort-Object)) {
+    $runtime = Get-AutoCADRuntime $year $autocadInstallPaths[$year]
+    if (!(Install-NextAIPrebuiltAutoCAD $year $runtime)) {
+        $missingAutoCADYears += $year
+        Write-Warning "No prebuilt AutoCAD $year/$runtime package is bundled; this version requires a local API build."
+    }
+}
+foreach ($year in @($revitInstallPaths.Keys | Sort-Object)) {
+    $runtime = Get-RevitRuntime $year $revitInstallPaths[$year]
+    if (!(Install-NextAIPrebuiltRevit $year $runtime)) {
+        $missingRevitYears += $year
+        Write-Warning "No prebuilt Revit $year/$runtime package is bundled; this version requires a local API build."
+    }
+}
+
+if ($missingAutoCADYears.Count -gt 0 -or $missingRevitYears.Count -gt 0) {
     $buildTools = Ensure-NextAIBuildTools
     $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
     $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
-    $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
-                   "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
-                   "-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
-    if ($AutoCADInstallOverrides.Count -gt 0) {
-        $buildArgs += @("-AutoCADInstallOverrides") + $AutoCADInstallOverrides
+    $buildArgs = @("-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
+    if ($missingAutoCADYears.Count -gt 0) {
+        $buildArgs += @("-AutoCADYears") + $missingAutoCADYears
+        $missingAutoOverrides = @($AutoCADInstallOverrides | Where-Object {
+            $candidateYear = $_.Split("|",2)[0]
+            $candidateYear -in $missingAutoCADYears
+        })
+        if ($missingAutoOverrides.Count -gt 0) {
+            $buildArgs += @("-AutoCADInstallOverrides") + $missingAutoOverrides
+        }
     }
-    if ($RevitInstallOverrides.Count -gt 0) {
-        $buildArgs += @("-RevitInstallOverrides") + $RevitInstallOverrides
+    if ($missingRevitYears.Count -gt 0) {
+        $buildArgs += @("-RevitYears") + $missingRevitYears
+        $missingRevitOverrides = @($RevitInstallOverrides | Where-Object {
+            $candidateYear = $_.Split("|",2)[0]
+            $candidateYear -in $missingRevitYears
+        })
+        if ($missingRevitOverrides.Count -gt 0) {
+            $buildArgs += @("-RevitInstallOverrides") + $missingRevitOverrides
+        }
     }
     if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
     if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
@@ -302,10 +411,12 @@ if ($foundAutodeskHost) {
     if ($Revit2026Runtime) { $buildArgs += @("-Revit2026Runtime",$Revit2026Runtime) }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $autodeskBuilder @buildArgs
     if ($LASTEXITCODE -ne 0) {
-        throw "AutoCAD/Revit connector build or installation failed. Check the installed product version/update level and use the required Runtime parameter for 2025/2026."
+        throw "A missing prebuilt AutoCAD/Revit connector could not be built against the locally installed host API."
     }
+} elseif ($foundAutodeskHost) {
+    Write-Host "NEXTAI_AUTODESK_PREBUILT_CONNECTORS=PASS"
 } else {
-    Write-Host "No supported AutoCAD/Revit installation was detected. Their native add-ins remain available in connectors/source for a later install."
+    Write-Host "No supported AutoCAD/Revit installation was detected. Their versioned prebuilt add-ins remain bundled for a later installation."
 }
 
 Write-Host ""
