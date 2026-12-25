@@ -392,7 +392,10 @@ jobs:
             if (!(Test-Path $manifest) -or !$assembly) { throw "Missing prebuilt AutoCAD $year/$runtime AppBundle or assembly." }
           }
           foreach ($target in $revit) {
-            $year, $runtime = $target
+            # Matrix records are hashtables: read named keys explicitly.
+            # Array destructuring a hashtable yields one hashtable and no runtime.
+            $year = $target.year
+            $runtime = $target.runtime
             $addins = Join-Path $root "Revit/$year/$runtime/Addins"
             $manifest = Join-Path $addins "NextAI-$runtime.addin"
             $assembly = Get-ChildItem (Join-Path $addins "NextAI-$runtime") -Filter "NextAI.Revit*.dll" -File -ErrorAction SilentlyContinue | Select-Object -First 1
