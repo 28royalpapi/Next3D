@@ -41,12 +41,44 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP "ObjectARX2014"
           $url = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"
           Invoke-WebRequest -Uri $url -OutFile $archive
-          $sevenZip = "C:\Program Files\7-Zip\7z.exe"
-          if (!(Test-Path $sevenZip)) { throw "7-Zip is required to extract the ObjectARX 2014 self-extracting SDK." }
-          & $sevenZip x $archive "-o$extract" -y
-          if ($LASTEXITCODE -ne 0) { throw "ObjectARX 2014 SDK extraction failed." }
+          if (!(Test-Path $archive) -or (Get-Item $archive).Length -lt 1000000) {
+            throw "The ObjectARX 2014 self-extracting SDK download is missing or incomplete."
+          }
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+
+          # Autodesk distributes the 2014 kit as a Windows self-extracting
+          # executable, not a 7-Zip archive. Launch the real extractor and
+          # supply the destination in its folder prompt.
+          $extractor = Start-Process -FilePath $archive -PassThru
+          $shell = New-Object -ComObject WScript.Shell
+          $deadline = (Get-Date).AddSeconds(60)
+          $activated = $false
+          while ((Get-Date) -lt $deadline -and !$extractor.HasExited) {
+            $extractor.Refresh()
+            if ($extractor.MainWindowHandle -ne 0) {
+              $activated = $shell.AppActivate($extractor.Id)
+              if ($activated) { break }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          if (!$activated) {
+            if (!$extractor.HasExited) { Stop-Process -Id $extractor.Id -Force -ErrorAction SilentlyContinue }
+            throw "ObjectARX 2014 self-extractor did not present its destination prompt."
+          }
+          Start-Sleep -Milliseconds 800
+          [System.Windows.Forms.SendKeys]::SendWait("^a")
+          [System.Windows.Forms.SendKeys]::SendWait($extract)
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          if (!$extractor.WaitForExit(180000)) {
+            Stop-Process -Id $extractor.Id -Force -ErrorAction SilentlyContinue
+            throw "ObjectARX 2014 SDK extraction timed out."
+          }
+          $extractor.Refresh()
+          if ($extractor.ExitCode -ne 0) {
+            throw "ObjectARX 2014 self-extractor exited with code $($extractor.ExitCode)."
+          }
           $managedApi = Get-ChildItem $extract -Recurse -Filter "AcMgd.dll" -File | Select-Object -First 1
-          if (!$managedApi) { throw "ObjectARX 2014 SDK did not expose AcMgd.dll." }
+          if (!$managedApi) { throw "ObjectARX 2014 SDK did not expose AcMgd.dll under $extract." }
           $apiDir = $managedApi.Directory.FullName
           foreach ($name in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) {
             if (!(Test-Path (Join-Path $apiDir $name))) { throw "ObjectARX 2014 SDK is missing $name." }
