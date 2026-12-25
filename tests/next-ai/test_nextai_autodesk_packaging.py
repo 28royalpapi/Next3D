@@ -51,6 +51,18 @@ class NextAIAutodeskPackagingTests(unittest.TestCase):
             self.assertFalse(any((payload / name).exists() for name in MODULE.HOST_API_ASSEMBLIES))
             self.assertTrue((addins_root / "NextAI-net48.addin").is_file())
 
+    def test_all_autodesk_api_references_are_compile_time_only(self):
+        projects = (
+            "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
+            "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj",
+            "adapters/revit/NextAI.Revit/NextAI.Revit.csproj",
+            "adapters/revit-legacy/NextAI.Revit.Legacy.csproj",
+        )
+        for relative in projects:
+            with self.subTest(project=relative):
+                source = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertIn('ExcludeAssets="runtime"', source)
+
     def test_exact_update_runtime_variants_remain_distinct_package_targets(self):
         self.assertEqual(MODULE.AUTOCAD_RUNTIMES["2025"], {"net8", "net10"})
         self.assertEqual(MODULE.AUTOCAD_RUNTIMES["2026"], {"net8", "net10"})
