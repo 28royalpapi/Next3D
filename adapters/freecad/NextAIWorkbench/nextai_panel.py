@@ -29,6 +29,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     # In a source checkout, fall back to the repository's shared NextAI package.
     workbench_root = Path(__file__).resolve().parent
     collector_roots = (
+        workbench_root / "next_ai",
         workbench_root.parent / "NextAI" / "next_ai",
         workbench_root.parents[2] / "nextcad-ai" / "NextAI" / "next_ai",
     )
