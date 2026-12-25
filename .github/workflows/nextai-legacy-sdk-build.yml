@@ -2,7 +2,7 @@ name: NextAI legacy Autodesk API reference compile
 
 on:
   push:
-    branches: [nextai-deep-training, nextai-building-intelligence-hardening, nextai-operator-toolbar-host-hardening-20261224, nextai-phase3-native-reconstruction-operator-20261224]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening, nextai-operator-toolbar-host-hardening-20261224, nextai-phase3-native-reconstruction-operator-20261224, nextai-autocad2014-compatibility-20261225]
     paths:
       - "adapters/autocad-legacy/**"
       - "adapters/revit-legacy/**"
@@ -15,6 +15,8 @@ on:
       - "adapters/universal-host/VERSION_BUILD_COVERAGE_PLAN.v1.json"
       - "adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json"
       - "training/nextai/operator_phase3/native_desktop_operator_acceptance_matrix.v1.json"
+      - "scripts/Install-NextAI-Connectors.ps1"
+      - "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj"
       - ".github/workflows/nextai-legacy-sdk-build.yml"
   workflow_dispatch:
 
@@ -22,6 +24,44 @@ permissions:
   contents: read
 
 jobs:
+  compile-autocad-2014:
+    name: AutoCAD 2014 ObjectARX 2014 API compile (net40)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Download and extract official ObjectARX 2014 SDK
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "ObjectARX2014.sfx.exe"
+          $extract = Join-Path $env:RUNNER_TEMP "ObjectARX2014"
+          $url = "https://download.autodesk.com/esd/objectarx/2014/Autodesk_ObjectARX_2014_Win_64_and_32Bit.sfx.exe"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+          if (!(Test-Path $sevenZip)) { throw "7-Zip is required to extract the ObjectARX 2014 self-extracting SDK." }
+          & $sevenZip x $archive "-o$extract" -y
+          if ($LASTEXITCODE -ne 0) { throw "ObjectARX 2014 SDK extraction failed." }
+          $managedApi = Get-ChildItem $extract -Recurse -Filter "AcMgd.dll" -File | Select-Object -First 1
+          if (!$managedApi) { throw "ObjectARX 2014 SDK did not expose AcMgd.dll." }
+          $apiDir = $managedApi.Directory.FullName
+          foreach ($name in @("AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll")) {
+            if (!(Test-Path (Join-Path $apiDir $name))) { throw "ObjectARX 2014 SDK is missing $name." }
+          }
+          "AUTOCAD_2014_API_DIR=$apiDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Compile the AutoCAD 2014 legacy connector against its exact .NET 4.0 API
+        shell: pwsh
+        run: |
+          dotnet build adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj --configuration Release `
+            -p:LegacyTargetFramework=net40 `
+            -p:InstallDir="$env:AUTOCAD_2014_API_DIR" `
+            -p:NextAIUseNuGetHostSdk=false
+          if ($LASTEXITCODE -ne 0) { throw "AutoCAD 2014 net40 API compile failed." }
+          Write-Host "NEXTAI_AUTOCAD_2014_NET40_API_COMPILE=PASS"
+
   compile-legacy-connectors:
     name: ${{ matrix.host }} ${{ matrix.year }} API compile
     runs-on: windows-2025
