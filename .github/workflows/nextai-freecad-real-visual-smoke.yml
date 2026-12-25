@@ -175,68 +175,93 @@ jobs:
           Write-Host "NEXTAI_FREECAD_VERSIONED_WORKBENCH=PASS"
           Write-Host "NEXTAI_FREECAD_VERSIONED_AUTOLOAD_CONFIG=PASS"
 
-      - name: Launch real FreeCAD from its own application directory and capture NextAI
+      - name: Launch real FreeCAD with the in-process acceptance macro
         shell: pwsh
         run: |
           $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/freecad-26.3-visual"
           New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
           $env:NEXTAI_CAPTURE_DIR = $captureDir
-          $env:NEXTAI_CAPTURE_MACRO = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+          $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+          if (!(Test-Path $macro)) { throw "The real FreeCAD acceptance macro is missing: $macro" }
           $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
           $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
-          # The installed NextAI workbench is the configured AutoloadModule.
-          # Append this CI-only hook to that exact versioned InitGui.py in the
-          # disposable runner so FreeCAD executes the capture callback from
-          # the real workbench startup. The customer source and installer are
-          # not modified by this test instrumentation.
-          $captureHook = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe/InitGui.py"
-          $workbenchInit = $env:NEXTAI_FREECAD_WORKBENCH_INIT
-          if (!(Test-Path $captureHook) -or !(Test-Path $workbenchInit)) {
-            throw "The versioned NextAI workbench startup file or capture hook is missing."
-          }
-          Add-Content -Path $workbenchInit -Value (Get-Content $captureHook -Raw) -Encoding UTF8
-          Write-Host "NEXTAI_FREECAD_CI_CAPTURE_HOOK=APPENDED_TO_VERSIONED_AUTOLOAD_WORKBENCH"
-          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '"'
-          Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
-          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+          $macroStdout = Join-Path $captureDir "freecad-macro-stdout.log"
+          $macroStderr = Join-Path $captureDir "freecad-macro-stderr.log"
+          # FreeCAD accepts an .FCMacro path as a command-line argument.
+          # Invoke it directly rather than relying on an InitGui hook which
+          # the previous runner never executed.
+          $quotedMacro = '"' + $macro + '"'
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $quotedMacro -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru -RedirectStandardOutput $macroStdout -RedirectStandardError $macroStderr
+          Write-Host "FREECAD_GUI_PROCESS_ID=$($process.Id)"
+          Write-Host "FREECAD_LAUNCH_ARGUMENT=$quotedMacro"
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
+          $diagnosticScreenshot = Join-Path $captureDir "FreeCAD-real-window-diagnostic.png"
           $deadline = (Get-Date).AddMinutes(3)
           while ((Get-Date) -lt $deadline -and !(Test-Path $report)) {
             Start-Sleep -Seconds 2
             $process.Refresh()
             if ($process.HasExited -and !(Test-Path $report)) {
-              $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro trace was never created." }
-              throw "FreeCAD exited before writing its real screenshot. Exit=$($process.ExitCode). Trace: $traceText"
+              $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The .FCMacro never entered the FreeCAD interpreter." }
+              throw "FreeCAD exited before writing its desktop report. Exit=$($process.ExitCode). Trace=$traceText"
             }
           }
           if (!(Test-Path $report)) {
-            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The screenshot macro did not create its trace file." }
-            $probeLog = Join-Path $captureDir "NextAI-FreeCAD-26.3-Startup-Probe.log"
-            if (Test-Path $probeLog) { $traceText += "`nSTARTUP PROBE:`n" + (Get-Content $probeLog -Raw) }
             $process.Refresh()
-            $procInfo = if (!$process.HasExited) {
+            $processInfo = if (!$process.HasExited) {
               Get-Process -Id $process.Id -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowHandle, MainWindowTitle, Responding | ConvertTo-Json -Compress
-            } else { "FreeCAD exited with code $($process.ExitCode)." }
+            } else {
+              "FreeCAD exited with code $($process.ExitCode)."
+            }
             $commandLine = if (!$process.HasExited) {
               (Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)" -ErrorAction SilentlyContinue).CommandLine
             } else { "Process already exited." }
-            throw "No screenshot/report in three minutes. Process=$procInfo. CommandLine=$commandLine. Trace=$traceText"
+            # Preserve a screenshot of the genuine FreeCAD window even when
+            # the in-process macro is not entered. Diagnostic only; never PASS.
+            try {
+              Add-Type -AssemblyName System.Drawing
+              Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NextAIFreeCADDiagnosticCapture {
+            [StructLayout(LayoutKind.Sequential)]
+            public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+          }
+          '@
+              $handle = (Get-Process -Id $process.Id -ErrorAction Stop).MainWindowHandle
+              if ($handle -ne [IntPtr]::Zero) {
+                $rect = New-Object NextAIFreeCADDiagnosticCapture+RECT
+                if ([NextAIFreeCADDiagnosticCapture]::GetWindowRect($handle,[ref]$rect) -and $rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top) {
+                  $bitmap = New-Object System.Drawing.Bitmap ($rect.Right-$rect.Left),($rect.Bottom-$rect.Top)
+                  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                  $graphics.CopyFromScreen($rect.Left,$rect.Top,0,0,$bitmap.Size)
+                  $bitmap.Save($diagnosticScreenshot,[System.Drawing.Imaging.ImageFormat]::Png)
+                  $graphics.Dispose()
+                  $bitmap.Dispose()
+                }
+              }
+            } catch { Write-Warning "External FreeCAD screenshot capture failed: $_" }
+            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "No macro trace was created." }
+            $stdoutText = if (Test-Path $macroStdout) { Get-Content $macroStdout -Raw } else { "" }
+            $stderrText = if (Test-Path $macroStderr) { Get-Content $macroStderr -Raw } else { "" }
+            throw "FreeCAD did not produce the in-app screenshot/report within three minutes. Process=$processInfo. CommandLine=$commandLine. DiagnosticScreenshot=$(Test-Path $diagnosticScreenshot). Trace=$traceText. Stdout=$stdoutText. Stderr=$stderrText"
           }
           $result = Get-Content $report -Raw | ConvertFrom-Json
-          if ($result.result -ne "PASS") {
-            throw "The actual NextAI FreeCAD panel did not pass visual acceptance: $($result.error) $($result.startup_failure_reason)"
-          }
-          if ($result.main_window_title -notlike "*FreeCAD 26.3*") { throw "Wrong FreeCAD product window: $($result.main_window_title) (API version $($result.application_version))." }
-          if (!$result.startup_panel_auto_opened_before_manual_fallback) { throw "NextAI did not auto-open at startup." }
-          if (!$result.nextai_widget_loaded) { throw "The repository-owned NextAIWidget was not loaded." }
-          if (!(Test-Path $result.screenshot)) { throw "The actual FreeCAD screenshot is missing." }
-          Write-Host "NEXTAI_REAL_FREECAD_VISUAL=PASS"
-          Write-Host "FREECAD_SCREENSHOT=$($result.screenshot)"
-          Write-Host "FREECAD_TOOLBARS=$($result.native_toolbar_catalogue.toolbar_count)"
-          Write-Host "FREECAD_TOOL_ACTIONS=$($result.native_toolbar_catalogue.toolbar_action_count)"
-          Write-Host "FREECAD_RUNTIME_READY=$($result.runtime_ready)"
+          if ($result.result -ne "PASS") { throw "NextAI real FreeCAD panel failed: $($result.error) $($result.startup_failure_reason)" }
+          if ($result.application_version -notlike "26.3*") { throw "Unexpected FreeCAD version: $($result.application_version)" }
+          if (!$result.startup_panel_auto_opened_before_manual_fallback) { throw "FreeCAD did not auto-open the NextAI dock at application startup." }
+          if (!$result.nextai_widget_loaded) { throw "The actual repository NextAIWidget did not load." }
+          if (!$result.native_toolbar_catalogue) { throw "The real FreeCAD toolbar catalogue was not captured: $($result.native_toolbar_catalogue_error)" }
+          if (!$result.native_toolbar_catalogue.catalogue_sha256) { throw "The FreeCAD toolbar catalogue has no fingerprint." }
+          if (!(Test-Path $result.screenshot)) { throw "The real FreeCAD window screenshot is missing." }
+          Write-Host "NEXTAI_REAL_FREECAD_26_3_GUI=PASS"
+          Write-Host "NEXTAI_FREECAD_AUTOLOAD_VISIBLE=$($result.startup_panel_auto_opened_before_manual_fallback)"
+          Write-Host "NEXTAI_FREECAD_RUNTIME_READY=$($result.runtime_ready)"
+          Write-Host "NEXTAI_FREECAD_TOOLBARS=$($result.native_toolbar_catalogue.toolbar_count)"
+          Write-Host "NEXTAI_FREECAD_TOOL_ACTIONS=$($result.native_toolbar_catalogue.toolbar_action_count)"
+          Write-Host "NEXTAI_FREECAD_SCREENSHOT=$($result.screenshot)"
 
       - name: Upload genuine FreeCAD screen, report and trace
         if: always()
