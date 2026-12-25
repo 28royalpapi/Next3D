@@ -246,22 +246,74 @@ if ($freecadInstallations.Count -eq 0) {
         $baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
         $preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
         $general = Get-OrCreateFreeCADGroup $xml $preferences "General"
-        $setting = $general.SelectSingleNode("FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']")
-        if ($null -eq $setting) {
-            $setting = $xml.CreateElement("FCText")
-            $setting.SetAttribute("Name", "AutoloadModule")
-            [void]$general.AppendChild($setting)
+
+        # Load NextAI as a background workbench, not as the customer's primary
+        # startup workbench. FreeCAD activates BackgroundAutoloadModules during
+        # startup and then restores the user's selected AutoloadModule.
+        $backgroundSetting = $general.SelectSingleNode(
+            "FCText[@Name='BackgroundAutoloadModules'] | FCString[@Name='BackgroundAutoloadModules']"
+        )
+        if ($null -eq $backgroundSetting) {
+            $backgroundSetting = $xml.CreateElement("FCText")
+            $backgroundSetting.SetAttribute("Name", "BackgroundAutoloadModules")
+            [void]$general.AppendChild($backgroundSetting)
         }
-        $setting.InnerText = "NextAIWorkbench"
+        $backgroundModules = @()
+        if (![string]::IsNullOrWhiteSpace($backgroundSetting.InnerText)) {
+            $backgroundModules = @(
+                $backgroundSetting.InnerText -split "," |
+                    ForEach-Object { $_.Trim() } |
+                    Where-Object { $_ }
+            )
+        }
+        if ($backgroundModules -notcontains "NextAIWorkbench") {
+            $backgroundModules += "NextAIWorkbench"
+        }
+        $backgroundSetting.InnerText = $backgroundModules -join ","
+
+        # Migrate older NextAI installations that replaced the customer's
+        # primary workbench. Restore the pre-NextAI value from our first backup.
+        $primarySetting = $general.SelectSingleNode(
+            "FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']"
+        )
+        if ($null -ne $primarySetting -and $primarySetting.InnerText -eq "NextAIWorkbench") {
+            $originalPrimary = $null
+            if (Test-Path $backup -PathType Leaf) {
+                try {
+                    $backupXml = New-Object System.Xml.XmlDocument
+                    $backupXml.Load($backup)
+                    $backupPrimary = $backupXml.SelectSingleNode(
+                        "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+                    )
+                    if ($null -ne $backupPrimary) {
+                        $originalPrimary = [string]$backupPrimary.InnerText
+                    }
+                } catch {
+                    throw "The original FreeCAD preferences backup could not be read; it was preserved: $backup"
+                }
+            }
+            if ([string]::IsNullOrWhiteSpace($originalPrimary)) {
+                [void]$general.RemoveChild($primarySetting)
+            } else {
+                $primarySetting.InnerText = $originalPrimary
+            }
+        }
         $xml.Save($userCfg)
 
         $verified = New-Object System.Xml.XmlDocument
         $verified.Load($userCfg)
-        $loadedWorkbench = $verified.SelectSingleNode(
-            "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+        $loadedBackground = $verified.SelectSingleNode(
+            "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='BackgroundAutoloadModules']"
         )
-        if ($null -eq $loadedWorkbench -or $loadedWorkbench.InnerText -ne "NextAIWorkbench") {
-            throw "FreeCAD's startup workbench preference could not be verified: $userCfg"
+        $verifiedBackgroundModules = @()
+        if ($null -ne $loadedBackground -and ![string]::IsNullOrWhiteSpace($loadedBackground.InnerText)) {
+            $verifiedBackgroundModules = @(
+                $loadedBackground.InnerText -split "," |
+                    ForEach-Object { $_.Trim() }
+            )
+        }
+        if ($null -eq $loadedBackground -or $verifiedBackgroundModules -notcontains "NextAIWorkbench") {
+            throw "FreeCAD's background workbench autoload preference could not be verified: $userCfg"
         }
         $freecadReceipts += [pscustomobject]@{
             application_version = $installation.application_version
@@ -271,12 +323,13 @@ if ($freecadInstallations.Count -eq 0) {
             user_cfg_path = $userCfg
             workbench_path = (Join-Path $freecadMod "NextAIWorkbench")
             workbench_initgui_path = (Join-Path $freecadMod "NextAIWorkbench/InitGui.py")
+            background_autoload_modules = @($verifiedBackgroundModules)
         }
         Write-Host "NEXTAI_FREECAD_VERSIONED_CONFIG=$($installation.application_version)"
         Write-Host "NEXTAI_FREECAD_USER_APP_DATA=$($installation.user_app_data_dir)"
         Write-Host "NEXTAI_FREECAD_USER_CONFIG=$($installation.user_config_dir)"
         Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
-        Write-Host "NEXTAI_FREECAD_AUTOSTART=PASS"
+        Write-Host "NEXTAI_FREECAD_BACKGROUND_AUTOLOAD=PASS"
     }
 
     $freecadReceiptPath = Join-Path $nextaiLogRoot "freecad-installations.json"
