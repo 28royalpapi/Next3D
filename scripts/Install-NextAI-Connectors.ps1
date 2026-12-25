@@ -17,10 +17,11 @@ try {
     # its real errors through the installer exit code.
 }
 trap {
-    try {
-        $_ | Out-String | Add-Content -Path $nextaiConnectorLog
-        Stop-Transcript | Out-Null
-    } catch { }
+    $failureDetails = $_ | Out-String
+    # Stop the transcript before appending: Windows PowerShell holds the
+    # transcript file open, so Add-Content must not target it first.
+    try { Stop-Transcript | Out-Null } catch { }
+    try { Add-Content -Path $nextaiConnectorLog -Value $failureDetails } catch { }
     exit 1
 }
 $sourceRoot = Join-Path $PSScriptRoot "connectors/source"
@@ -86,6 +87,16 @@ foreach ($entry in $freecadSources) {
     if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
     $to = Join-Path $freecadMod $entry.Target
     New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+    if (Test-Path $to -PathType Leaf) {
+        throw "FreeCAD connector destination is a file, not a folder: $to. Move that conflicting file and run NextAI Setup > Repair."
+    }
+    # Copy-Item cannot merge a wildcard container into a destination that does
+    # not yet exist: the first file may create a leaf at that path, causing the
+    # next directory to fail with 'Container cannot be copied onto existing
+    # leaf item'. Create the destination directory before copying any contents.
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    Write-Host "NEXTAI_FREECAD_COPY_SOURCE=$($entry.Source)"
+    Write-Host "NEXTAI_FREECAD_COPY_DESTINATION=$to"
     Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
 }
 $userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
