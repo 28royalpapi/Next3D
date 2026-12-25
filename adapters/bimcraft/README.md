@@ -64,12 +64,14 @@ The pinned upstream release tag is `v1.0.0-pre.1`, while the Cargo workspace pac
 
 The pinned BIMCraft upstream revision contains its public MCP server in apps/bimcraft-cli/src/mcp.rs. It supports the command bimcraft-cli mcp --connect, which attaches to the project already open in the desktop window rather than creating a separate headless model. The documented tools include inspect_model, list_commands, query_elements, render, execute and atomic script. The implementation in adapters/bimcraft/mcp_client.py uses this documented path.
 
-Set BIMCRAFT_CLI to the path of the CLI executable shipped with the installed BIMCraft build if it is not already on PATH. In BIMCraft, enable its local agent bridge under File > Settings > Agents. The connector:
-- uses BIMCraft's local bridge and its per-user local token;
-- discovers the tool list and the live native command catalogue from the running build;
+NextAI Setup now discovers the CLI beside a running BIMCraft desktop process, through the registered install location, standard install folders or PATH. It enables the pinned BIMCraft desktop's documented local control bridge by merging these settings into the user's settings.json beside favorites.json: agents.listen=true, agents.port=0, agents.edit=true. It preserves unrelated preferences, backs up the original settings file once, verifies the written configuration, and respects BIMCRAFT_FAVORITES when the user has selected a custom favorites file. The desktop opens the loopback-only control bridge on its next start and creates its own per-user bridge.json token. NextAI then connects with bimcraft-cli mcp --connect to the project already open in that window. If more than one CLI is found, the installer refuses to guess. If no unambiguous CLI is found, it preserves settings and reports the blocker rather than asking the customer to edit a path.
+
+The connector:
+- uses BIMCraft's loopback bridge and its per-user local token;
+- discovers the MCP tool list, server/protocol version and live native command catalogue from the running build;
 - does not open or replace the active project;
 - composes an atomic command batch and requests a dry-run before any approved write;
 - blocks project lifecycle/file replacement and direct unreviewed command or script calls.
 
-The existing BIMCraft Assistant palette remains the in-app NextAI workspace and continues to use the shared local model route. The MCP connector provides the shared NextAI host agent with a documented connection to the active BIMCraft document. It requires no cloud service or paid API.
+This bridge setup does not, by itself, install the separately patched NextAI-branded Assistant palette or prove the native Assistant UI is available in every BIMCraft release. That remains a separate product-integration and desktop-acceptance requirement. The MCP connector itself requires no cloud service or paid API.
 
