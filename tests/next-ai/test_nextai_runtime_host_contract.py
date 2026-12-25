@@ -70,6 +70,9 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("[UninstallRun]", installer)
         self.assertIn("--stop", installer)
         self.assertIn("Tasks: hostintegration", installer)
+        run_section = installer.split("[Run]", 1)[1].split("[UninstallRun]", 1)[0]
+        self.assertNotIn('Filename: "{app}\\\\NextAI.exe"', run_section)
+        self.assertIn("Open AutoCAD, Revit, FreeCAD or BIMCraft", installer)
         connector_installer = self.read("scripts/Install-NextAI-Connectors.ps1")
         self.assertIn("NextAI.RuntimeHost.exe", connector_installer)
         self.assertIn("NextAI Runtime Host", connector_installer)
@@ -81,6 +84,19 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("NextAI.RuntimeHost.exe", workflow)
         self.assertIn("PublishSingleFile=true", workflow)
         self.assertIn("test_nextai_runtime_host_contract.py", workflow)
+
+    def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
+        builder = self.read("scripts/build-nextai-windows-addins.ps1")
+        self.assertIn("Get-InstalledProductVersion", builder)
+        for host in ("AutoCAD", "Revit"):
+            for year in ("2025", "2026"):
+                self.assertIn(host + year + "Runtime", builder)
+        self.assertIn("Detected AutoCAD 2025 build", builder)
+        self.assertIn("Detected AutoCAD 2026 build", builder)
+        self.assertIn("Detected Revit 2025 build", builder)
+        self.assertIn("Detected Revit 2026 build", builder)
+        self.assertIn("Could not determine the AutoCAD 2025 update", builder)
+        self.assertIn("Could not determine the Revit 2026 update", builder)
 
     def test_drawing_scope_remains_four_hosts_for_building_and_two_for_machining(self):
         budget = json.loads(
