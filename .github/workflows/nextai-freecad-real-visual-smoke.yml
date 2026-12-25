@@ -5,6 +5,7 @@ on:
     branches: [nextai-phase3-native-reconstruction-operator-20261224]
     paths:
       - "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+      - "tests/freecad/NextAI_FreeCAD_Handoff_Desktop_Acceptance.FCMacro"
       - "tests/freecad/NextAIVisualAcceptanceProbe/**"
       - "adapters/freecad/NextAIWorkbench/**"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
@@ -300,6 +301,52 @@ jobs:
           Write-Host "NEXTAI_FREECAD_TOOLBARS=$($result.native_toolbar_catalogue.toolbar_count)"
           Write-Host "NEXTAI_FREECAD_TOOL_ACTIONS=$($result.native_toolbar_catalogue.toolbar_action_count)"
           Write-Host "NEXTAI_FREECAD_SCREENSHOT=$($result.screenshot)"
+
+      - name: Exercise the installed NextAI approval handoff, native edit, undo and save/reopen in FreeCAD
+        shell: pwsh
+        run: |
+          $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/freecad-26.3-visual"
+          New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
+          $env:NEXTAI_CAPTURE_DIR = $captureDir
+          $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_FreeCAD_Handoff_Desktop_Acceptance.FCMacro"
+          if (!(Test-Path $macro)) { throw "The real NextAI operator handoff macro is missing: $macro" }
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
+          $stdout = Join-Path $captureDir "freecad-handoff-stdout.log"
+          $stderr = Join-Path $captureDir "freecad-handoff-stderr.log"
+          $quotedMacro = '"' + $macro + '"'
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $quotedMacro -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Operator-Handoff.json"
+          $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Operator-Handoff.trace.log"
+          $deadline = (Get-Date).AddMinutes(3)
+          while ((Get-Date) -lt $deadline -and !(Test-Path $report)) {
+            Start-Sleep -Seconds 2
+            $process.Refresh()
+            if ($process.HasExited -and !(Test-Path $report)) {
+              $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The operator macro did not enter FreeCAD." }
+              throw "FreeCAD exited before completing the installed NextAI handoff test. Exit=$($process.ExitCode). Trace=$traceText"
+            }
+          }
+          if (!(Test-Path $report)) {
+            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "No operator handoff trace was created." }
+            $stdoutText = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { "" }
+            $stderrText = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
+            throw "The installed NextAI approval handoff timed out. Trace=$traceText. Stdout=$stdoutText. Stderr=$stderrText"
+          }
+          $result = Get-Content $report -Raw | ConvertFrom-Json
+          if ($result.result -ne "PASS") { throw "The installed NextAI host handoff failed: $($result.error)" }
+          if ($result.application_version -notlike "26.3*") { throw "Unexpected FreeCAD operator host version: $($result.application_version)" }
+          if (!$result.approved_by_user -or !$result.startup_panel_visible_before_request) { throw "The real approval or automatic dock startup was not verified." }
+          if (!$result.native_edit_applied -or !$result.undo_restored_original_label) { throw "Native edit/undo verification failed." }
+          if (!$result.all_native_objects_persisted -or !$result.all_native_shapes_valid_after_reopen) { throw "Native objects or geometry did not survive reopen." }
+          if ($result.object_count_before_close -ne $result.object_count_after_reopen) { throw "FreeCAD object count changed after reopen." }
+          if (!(Test-Path $result.project_path) -or !(Test-Path $result.screenshot)) { throw "Native FCStd or real GUI screenshot is missing." }
+          Write-Host "NEXTAI_FREECAD_APPROVED_GUI_HANDOFF=PASS"
+          Write-Host "NEXTAI_FREECAD_NATIVE_OBJECTS=$($result.native_object_count)"
+          Write-Host "NEXTAI_FREECAD_EDIT_UNDO=PASS"
+          Write-Host "NEXTAI_FREECAD_SAVE_CLOSE_REOPEN=PASS"
+          Write-Host "NEXTAI_FREECAD_HANDOFF_SCREENSHOT=$($result.screenshot)"
 
       - name: Upload genuine FreeCAD screen, report and trace
         if: always()
