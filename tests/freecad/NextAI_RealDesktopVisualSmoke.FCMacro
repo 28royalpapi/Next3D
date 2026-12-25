@@ -96,11 +96,13 @@ def _write_report_and_screenshot():
         catalog_error = None
         try:
             workbench_root = Path(nextai_panel.__file__).resolve().parent
-            universal_host = workbench_root / "universal-host"
-            if str(universal_host) not in sys.path:
-                sys.path.insert(0, str(universal_host))
+            collector_root = workbench_root / "next_ai"
+            if str(collector_root) not in sys.path:
+                sys.path.insert(0, str(collector_root))
             from native_ui_catalog import capture_freecad_ui_catalog
             catalog = capture_freecad_ui_catalog(Gui, App)
+            if not isinstance(catalog, dict) or "toolbar_count" not in catalog:
+                raise RuntimeError("FreeCAD returned no structured live toolbar catalogue.")
         except Exception as exc:
             catalog_error = str(exc)
 
