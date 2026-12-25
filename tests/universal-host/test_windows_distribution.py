@@ -245,6 +245,8 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
     def test_freecad_toolbar_command_is_registered(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/InitGui.py").read_text(encoding="utf-8")
         self.assertIn('Gui.addCommand("NextAI_ShowWorkspace", NextAIShowWorkspaceCommand())', source)
+        self.assertIn("class NextAIWorkbench(Gui.Workbench):", source)
+        self.assertIn("Gui.addWorkbench(NextAIWorkbench())", source)
         self.assertIn('self.appendToolbar("NextAI", ["NextAI_ShowWorkspace"])', source)
 
     def test_shared_agent_uses_active_host_label(self):
@@ -269,6 +271,10 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
         self.assertIn('Join-Path $installation.user_config_dir "user.cfg"', install)
         self.assertIn('Join-Path $installation.user_app_data_dir "Mod"', install)
         self.assertIn("BackgroundAutoloadModules", install)
+        self.assertIn('$parameterRoot = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "Root"', install)
+        self.assertIn('$baseApp = Get-OrCreateFreeCADGroup $xml $parameterRoot "BaseApp"', install)
+        self.assertIn("/FCParameters/FCParamGroup[@Name='Root']/FCParamGroup[@Name='BaseApp']", install)
+        self.assertNotIn("/FCParameters/FCParamGroup[@Name='BaseApp']", install)
         self.assertIn('"NextAIWorkbench"', install)
         self.assertIn('adapters/freecad/NextAIWorkbench', install)
         self.assertNotIn('& python $freecadInstaller', install)
