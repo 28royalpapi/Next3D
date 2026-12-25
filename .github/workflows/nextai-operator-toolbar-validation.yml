@@ -81,6 +81,11 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_image_bundle.py' -v
           python -m json.tool training/nextai/operator_phase3/reference_source_registry.v1.json > /dev/null
           python -m json.tool training/nextai/operator_phase3/phase3_reference_asset_inventory.v1.json > /dev/null
+      - name: Verify every application year and release family has its own coverage row
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_all_host_version_build_coverage.py' -v
+          python -m json.tool adapters/universal-host/VERSION_BUILD_COVERAGE_PLAN.v1.json > /dev/null
+
       - name: Test the Phase 3 6,000-step budget and four-host paired-data gate
         run: |
           python -m py_compile training/nextai/train_nextai.py
