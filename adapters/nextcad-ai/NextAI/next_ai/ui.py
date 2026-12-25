@@ -164,6 +164,7 @@ class NextAIWidget(QtWidgets.QWidget):
         self._architectural_interview_active = False
         self._worker = None
         self._runtime_worker = None
+        self._runtime_ready = False
         self._turn_token = None
         self._turn_allowed_tools = []
         self._active_user_request = ""
@@ -319,10 +320,10 @@ class NextAIWidget(QtWidgets.QWidget):
         try:
             if enabled:
                 self._activity_observer.start()
-                self.status.setText("Manual activity observation is on; events stay local until you send a prompt.")
+                self.status.setText("Your recent drawing actions will be included with your next message. They stay on this computer.")
             else:
                 self._activity_observer.stop()
-                self.status.setText("Manual activity observation is off.")
+                self.status.setText("Recent drawing actions are not being included.")
         except Exception as exc:
             self.observe_manual_changes.blockSignals(True)
             self.observe_manual_changes.setChecked(False)
@@ -340,7 +341,8 @@ class NextAIWidget(QtWidgets.QWidget):
         if self._runtime_worker is not None:
             return
         self.check_model_button.setEnabled(False)
-        self.status.setText("Checking the local NextAI model server and vision projector…")
+        self.check_model_button.setVisible(False)
+        self.status.setText("Connecting to NextAI on this computer…")
         self._runtime_worker = _RuntimeWorker(self)
         self._runtime_worker.completed.connect(self._on_runtime_status)
         self._runtime_worker.failed.connect(self._on_runtime_error)
@@ -348,15 +350,24 @@ class NextAIWidget(QtWidgets.QWidget):
         self._runtime_worker.start()
 
     def _on_runtime_status(self, result):
-        self.status.setText(str(result.get("message", "Local model status unavailable.")))
+        self._runtime_ready = bool(result.get("ready"))
+        if self._runtime_ready:
+            self.status.setText("Ready — NextAI is connected to this computer.")
+            self.check_model_button.setVisible(False)
+        else:
+            self.status.setText(str(result.get("message", "NextAI could not connect. Select Retry to try again.")))
+            self.check_model_button.setVisible(True)
 
     def _on_runtime_error(self, message):
-        self.status.setText("NextAI model check failed: " + str(message))
+        self._runtime_ready = False
+        self.status.setText("NextAI could not connect. " + str(message))
+        self.check_model_button.setVisible(True)
 
     def _runtime_check_finished(self):
         worker = self._runtime_worker
         self._runtime_worker = None
         self.check_model_button.setEnabled(True)
+        self.check_model_button.setVisible(not self._runtime_ready)
         if worker is not None:
             worker.deleteLater()
 
