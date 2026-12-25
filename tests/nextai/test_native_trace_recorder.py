@@ -144,6 +144,97 @@ class NativeTraceRecorderTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def make_domain_recorder(self, host, domain, service_discipline=None):
+        identity = NativeHostIdentity(
+            host_id=host,
+            application_version="2026.0",
+            tool_schema_version=host + "-native-v1",
+            session_id="session-" + host + "-scope",
+            process_id=5000,
+            adapter_id=host + "-native-adapter",
+            adapter_version="0.3.0",
+        )
+        task = base_task(
+            prompt="Reconstruct the dimensioned engineering reference using this native host.",
+            task_type="create",
+            domain=domain,
+            scenario_family="mechanical_scope_guard" if domain in ("mechanical_design", "mechanical_parts") else "mep_scope_guard",
+        )
+        if service_discipline is not None:
+            task["service_discipline"] = service_discipline
+        tool = {
+            "host": host,
+            "tool_id": host + ".create_test_native_geometry",
+            "schema_version": host + "-native-v1",
+            "schema": {
+                "type": "object",
+                "properties": {"geometry": {"type": "object"}},
+                "required": ["geometry"],
+            },
+        }
+        return NativeTraceRecorder(
+            self.root / ("collection-" + host + "-" + domain),
+            identity=identity,
+            split="train",
+            allocation_bucket=host,
+            project_lineage_id=host + "-scope-lineage",
+            task=task,
+            model_contract="nextai_action_plan.v2",
+            model_input={
+                "host_context": {"host_id": host, "application_version": "2026.0"},
+                "user_message": "Reconstruct the requested engineering drawing.",
+            },
+            model_target={"task_family": domain, "native_operation_plan": {"operations": []}},
+            initial_workspace_state={"document": "ScopeTest", "object_count": 1},
+            available_tools=[tool],
+            project_source={
+                "source_type": "user_owned",
+                "terms_reviewed": True,
+                "permission_status": "granted",
+                "license": "user-consented-private-training",
+                "user_consent": True,
+            },
+            privacy={"contains_personal_data": False, "redaction_status": "not_needed"},
+            visual_inputs=[{
+                "sheet_id": "mechanical-source",
+                "kind": "mechanical_plan",
+                "discipline": "mechanical",
+                "title": "Dimensioned mechanical reference",
+                "scale": "1:1",
+                "image_path": str(self.image),
+                "source": {
+                    "source_type": "user_owned",
+                    "terms_reviewed": True,
+                    "permission_status": "granted",
+                    "license": "user-consented-private-training",
+                    "user_consent": True,
+                },
+            }],
+            record_id=host + "-" + domain + "-scope-record",
+        )
+
+    def test_mechanical_machining_parts_are_admitted_only_for_autocad_and_freecad(self):
+        for host in ("autocad", "freecad"):
+            with self.subTest(host=host):
+                recorder = self.make_domain_recorder(host, "mechanical_parts")
+                self.assertEqual(recorder.identity.host_id, host)
+        for host in ("revit", "bimcraft"):
+            with self.subTest(host=host):
+                with self.assertRaisesRegex(NativeTraceCaptureError, "only in AutoCAD and FreeCAD"):
+                    self.make_domain_recorder(host, "mechanical_parts")
+
+    def test_legacy_mechanical_design_domain_cannot_bypass_machining_host_scope(self):
+        for host in ("revit", "bimcraft"):
+            with self.subTest(host=host):
+                with self.assertRaisesRegex(NativeTraceCaptureError, "only in AutoCAD and FreeCAD"):
+                    self.make_domain_recorder(host, "mechanical_design")
+
+    def test_mechanical_building_services_mep_remains_valid_in_all_four_hosts(self):
+        for host in ("autocad", "revit", "freecad", "bimcraft"):
+            with self.subTest(host=host):
+                recorder = self.make_domain_recorder(host, "mep", service_discipline="mechanical")
+                self.assertEqual(recorder.task["service_discipline"], "mechanical")
+
     def record_one_success(self):
         self.recorder.record_action(
             tool_id="freecad.create_floor_plan",
