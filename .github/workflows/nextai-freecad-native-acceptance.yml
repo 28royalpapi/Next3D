@@ -3,9 +3,11 @@ name: NextAI standalone FreeCAD 26.3 native Arch acceptance
 
 on:
   push:
-    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening, nextai-phase3-native-reconstruction-operator-20261224]
     paths:
       - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/universal-host/host_handoff.py"
+      - "scripts/Install-NextAI-Connectors.ps1"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/building_level_stack.py"
       - "adapters/universal-host/staircase_design.py"
