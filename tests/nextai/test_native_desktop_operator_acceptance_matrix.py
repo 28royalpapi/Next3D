@@ -50,7 +50,8 @@ class NativeDesktopOperatorAcceptanceMatrixTests(unittest.TestCase):
     def test_version_acceptance_is_per_host_year_not_inferred_from_a_modern_build(self):
         for host in ("autocad", "revit"):
             target = self.matrix["hosts"][host]["version_targets"]
-            self.assertIn("2014-2027", target)
+            expected_range = "2015-2027" if host == "autocad" else "2014-2027"
+            self.assertIn(expected_range, target)
             self.assertIn("independently", target)
         self.assertTrue(self.matrix["release_policy"]["host_years_must_be_reported_separately"])
 
