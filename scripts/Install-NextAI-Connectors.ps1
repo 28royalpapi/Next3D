@@ -248,10 +248,15 @@ if ($freecadInstallations.Count -eq 0) {
         # before editing BaseApp. A sibling BaseApp at the document root is
         # ignored by FreeCAD even though a naive XML-only check can find it.
         $parameterRoot = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "Root"
+        $rootBaseApp = $parameterRoot.SelectSingleNode("FCParamGroup[@Name='BaseApp']")
         $legacyBaseApp = $xml.DocumentElement.SelectSingleNode("FCParamGroup[@Name='BaseApp']")
         if ($null -ne $legacyBaseApp) {
             [void]$xml.DocumentElement.RemoveChild($legacyBaseApp)
-            [void]$parameterRoot.AppendChild($legacyBaseApp)
+            if ($null -eq $rootBaseApp) {
+                [void]$parameterRoot.AppendChild($legacyBaseApp)
+            }
+            # Otherwise this is the misplaced sibling written by earlier
+            # NextAI setup builds. Discard it; preserve FreeCAD's real Root tree.
         }
         $baseApp = Get-OrCreateFreeCADGroup $xml $parameterRoot "BaseApp"
         $preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
