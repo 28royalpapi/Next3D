@@ -1,0 +1,144 @@
+name: NextAI real FreeCAD 26.3 visual screenshot
+
+on:
+  push:
+    branches: [nextai-phase3-native-reconstruction-operator-20261224]
+    paths:
+      - "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "scripts/Install-NextAI-Connectors.ps1"
+      - ".github/workflows/nextai-freecad-real-visual-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  real-freecad-visual:
+    name: Real FreeCAD 26.3 application + genuine NextAI screenshot
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the already-built single-file NextAI installer
+        uses: actions/download-artifact@v4
+        with:
+          name: NextAI-Setup-Windows
+          run-id: 51750947035
+          github-token: ${{ github.token }}
+          path: downloaded-nextai-setup
+
+      - name: Download official FreeCAD 26.3 Windows portable release
+        shell: pwsh
+        run: |
+          $url = "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-x86_64.7z"
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          curl.exe -L --fail --retry 3 --retry-delay 3 $url -o $archive
+          if ($LASTEXITCODE -ne 0) { throw "Official FreeCAD 26.3 download failed." }
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "097f7bb05e43770583599ed9f079ae3a70649be23a776fa7c426cb33c3413a5a"
+          if ($actual -ne $expected) { throw "FreeCAD 26.3 SHA-256 mismatch: $actual" }
+          Write-Host "FREECAD_26_3_DOWNLOAD=PASS"
+          Write-Host "FREECAD_26_3_SHA256=$actual"
+
+      - name: Extract the genuine FreeCAD application
+        shell: pwsh
+        run: |
+          $sevenZipCommand = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          $sevenZip = if ($sevenZipCommand) { $sevenZipCommand.Source } else { "$env:ProgramFiles/7-Zip/7z.exe" }
+          if (!(Test-Path $sevenZip)) {
+            choco install 7zip --yes --no-progress
+            $sevenZip = "$env:ProgramFiles/7-Zip/7z.exe"
+          }
+          if (!(Test-Path $sevenZip)) { throw "7-Zip is not available to extract FreeCAD." }
+          $destination = Join-Path $env:RUNNER_TEMP "FreeCAD-26.3"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          & $sevenZip x -y "-o$destination" (Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z")
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD extraction failed." }
+          $exe = Get-ChildItem $destination -Filter "FreeCAD.exe" -File -Recurse | Select-Object -First 1
+          if (!$exe) { throw "Official FreeCAD executable was not found." }
+          $bin = Split-Path -Parent $exe.FullName
+          "NEXTAI_FREECAD_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          "NEXTAI_FREECAD_BIN=$bin" >> $env:GITHUB_ENV
+          Write-Host "FREECAD_EXE=$($exe.FullName)"
+
+      - name: Install NextAI using the real single-file customer installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "downloaded-nextai-setup" -Filter "NextAI-Setup-Windows.exe" -File -Recurse | Select-Object -First 1
+          if (!$setup) { throw "The previously built NextAI single-file installer is missing." }
+          $log = Join-Path $env:RUNNER_TEMP "NextAI-FreeCAD-26.3-setup.log"
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log") -PassThru
+          if (!$process.WaitForExit(900000)) {
+            try { $process.Kill() } catch { }
+            throw "NextAI setup exceeded 15 minutes. Log: $log"
+          }
+          if ($process.ExitCode -ne 0) {
+            $tail = if (Test-Path $log) { (Get-Content $log -Tail 80) -join " | " } else { "No setup log." }
+            throw "NextAI setup failed with exit code $($process.ExitCode): $tail"
+          }
+          $installRoot = Join-Path $env:LOCALAPPDATA "Programs/NextAI"
+          $workbench = Join-Path $env:APPDATA "FreeCAD/Mod/NextAIWorkbench/InitGui.py"
+          $userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
+          if (!(Test-Path (Join-Path $installRoot "NextAI.RuntimeHost.exe"))) { throw "NextAI Runtime Host was not installed." }
+          if (!(Test-Path $workbench)) { throw "The real FreeCAD workbench was not installed." }
+          if (!(Test-Path $userCfg)) { throw "FreeCAD startup workbench preference was not installed." }
+          Write-Host "NEXTAI_SINGLE_FILE_INSTALL=PASS"
+          Write-Host "NEXTAI_FREECAD_WORKBENCH=PASS"
+          Write-Host "NEXTAI_FREECAD_AUTOLOAD_CONFIG=PASS"
+
+      - name: Launch real FreeCAD from its own application directory and capture NextAI
+        shell: pwsh
+        run: |
+          $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/freecad-26.3-visual"
+          New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
+          $env:NEXTAI_CAPTURE_DIR = $captureDir
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
+          $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList @($macro) -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+          $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
+          $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
+          $deadline = (Get-Date).AddMinutes(3)
+          while ((Get-Date) -lt $deadline -and !(Test-Path $report)) {
+            Start-Sleep -Seconds 2
+            $process.Refresh()
+            if ($process.HasExited -and !(Test-Path $report)) {
+              $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro trace was never created." }
+              throw "FreeCAD exited before writing its real screenshot. Exit=$($process.ExitCode). Trace: $traceText"
+            }
+          }
+          if (!(Test-Path $report)) {
+            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro did not create its trace file." }
+            $process.Refresh()
+            $procInfo = if (!$process.HasExited) {
+              Get-Process -Id $process.Id -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowHandle, MainWindowTitle, Responding | ConvertTo-Json -Compress
+            } else { "FreeCAD exited with code $($process.ExitCode)." }
+            throw "No screenshot/report in three minutes. Process=$procInfo. Trace=$traceText"
+          }
+          $result = Get-Content $report -Raw | ConvertFrom-Json
+          if ($result.result -ne "PASS") {
+            throw "The actual NextAI FreeCAD panel did not pass visual acceptance: $($result.error) $($result.startup_failure_reason)"
+          }
+          if ($result.application_version -notlike "26.3*") { throw "Wrong FreeCAD version: $($result.application_version)" }
+          if (!$result.startup_panel_auto_opened_before_manual_fallback) { throw "NextAI did not auto-open at startup." }
+          if (!$result.nextai_widget_loaded) { throw "The repository-owned NextAIWidget was not loaded." }
+          if (!(Test-Path $result.screenshot)) { throw "The actual FreeCAD screenshot is missing." }
+          Write-Host "NEXTAI_REAL_FREECAD_VISUAL=PASS"
+          Write-Host "FREECAD_SCREENSHOT=$($result.screenshot)"
+          Write-Host "FREECAD_TOOLBARS=$($result.native_toolbar_catalogue.toolbar_count)"
+          Write-Host "FREECAD_TOOL_ACTIONS=$($result.native_toolbar_catalogue.toolbar_action_count)"
+          Write-Host "FREECAD_RUNTIME_READY=$($result.runtime_ready)"
+
+      - name: Upload genuine FreeCAD screen, report and trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-FreeCAD-26.3-Genuine-Screenshot
+          path: artifacts/freecad-26.3-visual/
+          if-no-files-found: warn
+          retention-days: 30
