@@ -8,8 +8,24 @@ import time
 import traceback
 from pathlib import Path
 
+# Record entry before importing FreeCAD/Qt. If the binary opens but never runs
+# its supplied macro, the missing sidecar proves that the launch argument was
+# not consumed. If a FreeCAD/Qt import fails, the trace still captures it.
+_CAPTURE_DIR = Path(os.environ.get("NEXTAI_CAPTURE_DIR", str(Path.home() / "NextAI-FreeCAD-Smoke")))
+_CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
+_SCREENSHOT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.png"
+_REPORT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.json"
+_started = time.time()
+_TRACE = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
+def _trace(message):
+    with _TRACE.open("a", encoding="utf-8") as stream:
+        stream.write("[%0.3f] %s\\n" % (time.time() - _started, message))
+_trace("macro entered before FreeCAD imports")
+
 import FreeCAD as App
+_trace("FreeCAD module imported")
 import FreeCADGui as Gui
+_trace("FreeCADGui module imported")
 
 try:
     from PySide6 import QtCore, QtWidgets
@@ -18,21 +34,8 @@ except ImportError:
         from PySide2 import QtCore, QtWidgets
     except ImportError:
         from PySide import QtCore, QtGui as QtWidgets
+_trace("Qt modules imported")
 
-_CAPTURE_DIR = Path(os.environ.get("NEXTAI_CAPTURE_DIR", str(Path.home() / "NextAI-FreeCAD-Smoke")))
-_CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
-_SCREENSHOT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.png"
-_REPORT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.json"
-_started = time.time()
-# The visual acceptance must not wait for local model initialisation. The panel
-# is a real GUI deliverable even while its background model worker is still
-# loading. Keep a sidecar trace so a hung Qt event loop is distinguishable from
-# a macro that never started.
-_TRACE = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
-def _trace(message):
-    with _TRACE.open("a", encoding="utf-8") as stream:
-        stream.write("[%0.3f] %s\\n" % (time.time() - _started, message))
-_trace("macro entered")
 _state = {"finished": False, "error": None, "startup_dock_visible": False}
 
 
