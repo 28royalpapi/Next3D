@@ -4,18 +4,26 @@
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
-  "status": "PARTIAL_CC0_SAME_BUILDING_SOURCE_IDENTIFIED_NOT_MATERIALIZED_NO_APPROVED_IMAGES",
+  "status": "PARTIAL_USER_APPROVED_SOURCE_PREVIEWS_TRACKED_FULL_NATIVE_TRAINING_BUNDLE_BLOCKED",
   "tracked_image_files": {
-    "count": 2,
+    "count": 6,
     "files": [
       "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
-      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png"
     ],
-    "engineering_reference_drawings_tracked": false,
-    "note": "The assistant-authored synthetic bundle remains removed. A same-building CC0 17 x 9 m Innerscene house drafting set has now been identified at source level (12 of 14 indexed sheets, including A-201/A-202, one electrical and one HVAC sheet), but its original files have not been materialized in this repository. No engineering reference image is admitted yet.",
+    "engineering_reference_drawings_tracked": true,
+    "note": "Four genuine source-viewer full-sheet PNG previews were committed and visually approved by the user. They are reference inputs only, not positive native training records. The original vector/source files have not yet been materialized, and the 17 x 9 m same-building eight-sheet MEP package remains incomplete.",
     "image_files": [
       "adapters/freecad/NextAIWorkbench/templates/NextAI_A3_Landscape.svg",
-      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png"
+      "apps/Next3DLauncher/assets/next3d-concept-c-splash.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png"
     ]
   },
   "reference_builders": [
@@ -73,7 +81,7 @@
       "actual BIMCraft live MCP/UI catalogue plus successful native trace",
       "four distinct native outputs for each paired architecture/MEP reference group"
     ],
-    "note": "Reference image builders do not replace actual Windows application sessions. Kaggle is only the later training environment."
+    "note": "The four approved PNG previews do not constitute native execution traces; actual AutoCAD, Revit, FreeCAD and BIMCraft sessions and successful paired outputs are still required."
   },
   "user_approval_items": [
     "Approve the same-reference/four-independent-native-reconstruction rule.",
@@ -222,7 +230,7 @@
     "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded."
   ],
   "package_gate": {
-    "status": "BLOCKED_PENDING_FULL_SOURCE_MATERIALIZATION_USER_REVIEW_MEP_RECONCILIATION_AND_WINDOWS_NATIVE_REPLAYS",
+    "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
     "required_before_training": [
       "Review the Innerscene 17 x 9 m A-201 ground-floor and A-202 upper-floor source sheets; approval does not waive full source download, all-sheet reconciliation or MEP requirements.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
@@ -241,7 +249,10 @@
       "that native tool action traces exist",
       "that all four desktop hosts pass reconstruction acceptance",
       "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
-      "that matching plumbing or per-floor electrical/HVAC drawings exist for the 17 x 9 m source family"
+      "that matching plumbing or per-floor electrical/HVAC drawings exist for the 17 x 9 m source family",
+      "that the original DXF/PDF/SVG bytes for the four user-approved previews have been materialized in the Phase 3 working package",
+      "that the complete eight-sheet same-building architecture/electrical/HVAC/plumbing package has been assembled",
+      "that the four user-approved preview images have successful native reconstructions in every required host"
     ]
   },
   "controlled_reference_image_bundles": [],
@@ -290,5 +301,58 @@
     "active_branch_cleanup": "Generated SVG sheets, invented source geometry and the v1 manifest were removed from the active reference_images directory.",
     "second_local_draft_status": "NOT_APPROVED_NOT_COMMITTED_NOT_FOR_TRAINING",
     "positive_training_eligibility": false
+  },
+  "approved_visual_reference_previews": [
+    {
+      "id": "A-201",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "source_set": "innerscene-house-drafting-set-17x9m-14-sheet",
+      "discipline": "architecture",
+      "level": "ground",
+      "user_approved": true,
+      "source_license": "CC0-1.0",
+      "source_original_materialized": false,
+      "positive_training_eligible": false
+    },
+    {
+      "id": "A-202",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+      "source_set": "innerscene-house-drafting-set-17x9m-14-sheet",
+      "discipline": "architecture",
+      "level": "upper",
+      "user_approved": true,
+      "source_license": "CC0-1.0",
+      "source_original_materialized": false,
+      "positive_training_eligible": false
+    },
+    {
+      "id": "E-101",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "source_set": "innerscene-house-drafting-set-17x9m-14-sheet",
+      "discipline": "electrical",
+      "level": "ground",
+      "user_approved": true,
+      "source_license": "CC0-1.0",
+      "source_original_materialized": false,
+      "positive_training_eligible": false
+    },
+    {
+      "id": "PL-DETAIL",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png",
+      "source_set": "innerscene-generic-kitchen-bath-plumbing-detail",
+      "discipline": "plumbing",
+      "level": "detail",
+      "user_approved": true,
+      "source_license": "CC0-1.0",
+      "source_original_materialized": false,
+      "positive_training_eligible": false,
+      "coordination_note": "Separate generic plumbing drawing; not part of the 17 x 9 m house."
+    }
+  ],
+  "reference_admission_summary": {
+    "user_approved_preview_count": 4,
+    "complete_controlled_reference_group_count": 0,
+    "positive_native_training_record_count": 0,
+    "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
   }
 }
