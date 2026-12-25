@@ -173,6 +173,21 @@ def _write_report_and_screenshot():
     except Exception as exc:
         _state["error"] = str(exc)
         _trace("capture failure: " + traceback.format_exc())
+        failure_screenshot = None
+        failure_width = failure_height = None
+        try:
+            # Even a panel-load failure should leave a genuine screenshot of
+            # the actual FreeCAD window for diagnosis; it is never marked PASS.
+            failed_window = Gui.getMainWindow()
+            failed_window.showMaximized()
+            QtWidgets.QApplication.instance().processEvents()
+            failed_pixmap = failed_window.grab()
+            if not failed_pixmap.isNull() and failed_pixmap.save(str(_SCREENSHOT), "PNG"):
+                failure_screenshot = str(_SCREENSHOT)
+                failure_width = int(failed_pixmap.width())
+                failure_height = int(failed_pixmap.height())
+        except Exception as screenshot_exc:
+            _trace("failure screenshot also failed: " + str(screenshot_exc))
         failure = {
             "test_type": "real_freecad_desktop_application_visual_smoke",
             "application": "FreeCAD",
@@ -180,14 +195,19 @@ def _write_report_and_screenshot():
             "result": "FAIL",
             "error": str(exc),
             "traceback": traceback.format_exc(),
+            "screenshot": failure_screenshot,
+            "screenshot_width": failure_width,
+            "screenshot_height": failure_height,
         }
         _REPORT.write_text(json.dumps(failure, indent=2), encoding="utf-8")
+        _trace("failure report written")
         App.Console.PrintError("NEXTAI_FREECAD_VISUAL_SMOKE=FAIL " + str(exc) + "\n")
     finally:
         QtCore.QTimer.singleShot(1500, Gui.getMainWindow().close)
 
 
 def _start_smoke():
+    _trace("startup smoke callback entered")
     try:
         main_window = Gui.getMainWindow()
         main_window.showMaximized()
