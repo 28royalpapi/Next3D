@@ -542,7 +542,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
           $env:NEXTAI_CAPTURE_DIR = $captureDir
           $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
-          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $macro -PassThru
+          $macroStdout = Join-Path $captureDir "freecad-macro-stdout.log"
+          $macroStderr = Join-Path $captureDir "freecad-macro-stderr.log"
+          $quotedMacro = '"' + $macro + '"'
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $quotedMacro -WorkingDirectory (Split-Path $env:NEXTAI_FREECAD_EXE) -PassThru -RedirectStandardOutput $macroStdout -RedirectStandardError $macroStderr
           $deadline = (Get-Date).AddMinutes(3)
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
@@ -564,7 +567,35 @@ jobs:
             } else {
               "FreeCAD process exited with code $($process.ExitCode)."
             }
-            throw "FreeCAD did not produce the desktop capture within three minutes. Process: $processInfo. Macro trace: $traceText"
+            # Capture the real FreeCAD top-level window even when the in-app
+            # macro has not started. This is diagnostic evidence, never PASS.
+            try {
+              Add-Type -AssemblyName System.Drawing
+              Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NextAIWindowCapture {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+}
+'@
+              $process.Refresh()
+              $handle = (Get-Process -Id $process.Id -ErrorAction Stop).MainWindowHandle
+              if ($handle -ne [IntPtr]::Zero) {
+                $rect = New-Object NextAIWindowCapture+RECT
+                if ([NextAIWindowCapture]::GetWindowRect($handle,[ref]$rect) -and $rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top) {
+                  $bitmap = New-Object System.Drawing.Bitmap ($rect.Right-$rect.Left),($rect.Bottom-$rect.Top)
+                  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                  $graphics.CopyFromScreen($rect.Left,$rect.Top,0,0,$bitmap.Size)
+                  $bitmap.Save((Join-Path $captureDir "FreeCAD-real-window-diagnostic.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+                  $graphics.Dispose(); $bitmap.Dispose()
+                }
+              }
+            } catch { Write-Warning "External FreeCAD window capture failed: $_" }
+            $stdoutText = if (Test-Path $macroStdout) { Get-Content $macroStdout -Raw } else { "" }
+            $stderrText = if (Test-Path $macroStderr) { Get-Content $macroStderr -Raw } else { "" }
+            throw "FreeCAD did not produce the desktop capture within three minutes. Process: $processInfo. Macro trace: $traceText. Stdout: $stdoutText. Stderr: $stderrText"
           }
           $result = Get-Content $report -Raw | ConvertFrom-Json
           if ($result.result -ne "PASS") { throw "NextAI real FreeCAD panel failed: $($result.error) $($result.startup_failure_reason)" }
