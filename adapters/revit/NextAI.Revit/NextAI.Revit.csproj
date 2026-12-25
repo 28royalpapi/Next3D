@@ -52,6 +52,7 @@
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitSdkPackageVersion)" Condition="'$(RevitUseNuGetSdk)' == 'true'" />
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitSdkPackageVersion)" Condition="'$(RevitUseNuGetSdk)' == 'true'" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeRibbonCatalog.cs" Link="NativeRibbonCatalog.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
