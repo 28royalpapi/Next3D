@@ -25,7 +25,7 @@ _SCREENSHOT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.png"
 _REPORT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.json"
 _started = time.time()
 _deadline = _started + 180.0
-_state = {"finished": False, "error": None}
+_state = {"finished": False, "error": None, "startup_dock_visible": False}
 
 
 def _find_dock(main_window):
@@ -46,7 +46,7 @@ def _write_report_and_screenshot():
         app.processEvents()
 
         dock_before_explicit_show = _find_dock(main_window)
-        autoload_dock_visible = bool(dock_before_explicit_show and dock_before_explicit_show.isVisible())
+        autoload_dock_visible = bool(_state["startup_dock_visible"])
 
         # If startup did not open the panel, open the SAME repository-owned panel
         # and record automatic startup separately; do not hide an autoload failure.
@@ -141,7 +141,8 @@ def _write_report_and_screenshot():
             "screenshot_height": int(pixmap.height()),
             "elapsed_seconds": round(time.time() - _started, 2),
             "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
-            "result": "PASS" if is_real_nextai_widget else "FAIL",
+            "result": "PASS" if (is_real_nextai_widget and autoload_dock_visible) else "FAIL",
+            "startup_failure_reason": None if autoload_dock_visible else "NextAI dock was not visible before the smoke test activated the workbench manually.",
             "limitations": [
                 "This proves the real FreeCAD GUI and repository NextAI panel loaded; it does not prove a native CAD drawing was reconstructed.",
                 "No model object was created or modified during this visual smoke test.",
@@ -190,10 +191,16 @@ def _start_smoke():
         main_window.showMaximized()
         app = QtWidgets.QApplication.instance()
         app.processEvents()
-        try:
-            Gui.activateWorkbench("NextAIWorkbench")
-        except Exception:
-            pass
+
+        # Record the dock state BEFORE any test-driven workbench activation.
+        existing_dock = _find_dock(main_window)
+        _state["startup_dock_visible"] = bool(existing_dock and existing_dock.isVisible())
+
+        if existing_dock is None:
+            try:
+                Gui.activateWorkbench("NextAIWorkbench")
+            except Exception:
+                pass
         QtCore.QTimer.singleShot(12000, _wait_for_runtime_or_deadline)
     except Exception:
         _write_report_and_screenshot()
