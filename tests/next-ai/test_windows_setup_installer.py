@@ -10,8 +10,8 @@ class NextAIWindowsSetupTests(unittest.TestCase):
     def test_setup_is_per_user_and_has_one_simple_start_menu_entry(self):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("PrivilegesRequired=lowest", script)
-        self.assertIn(r"DefaultDirName={localappdata}\\Programs\\NextAI", script)
-        self.assertIn(r'Name: "{autoprograms}\\NextAI"; Filename: "{app}\\NextAI.exe"', script)
+        self.assertIn(r"DefaultDirName={localappdata}\Programs\NextAI", script)
+        self.assertIn(r'Name: "{autoprograms}\NextAI"; Filename: "{app}\NextAI.exe"', script)
         self.assertNotIn("{autodesktop}", script)
         self.assertNotIn("[Tasks]", script)
 
@@ -32,7 +32,7 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("if not Exec(PowerShellPath,", script)
         self.assertIn("if ResultCode <> 0 then", script)
         self.assertIn("RaiseException(", script)
-        self.assertIn(r"%LOCALAPPDATA%\\NextAI\\Logs\\connector-install.log", script)
+        self.assertIn(r"%LOCALAPPDATA%\NextAI\Logs\\connector-install.log", script)
         self.assertNotIn("ShowNextAISetupMessage", script)
 
     def test_runtime_supervisor_is_started_once_by_the_connector_installer(self):
