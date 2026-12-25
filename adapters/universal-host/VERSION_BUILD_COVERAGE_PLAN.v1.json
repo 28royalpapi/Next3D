@@ -1,0 +1,299 @@
+{
+  "schema_version": "nextai.host-version-build-coverage.v1",
+  "product": "NextAI",
+  "audited_date": "2026-12-25",
+  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "release_status": "PROTOTYPE_NO_HOST_YEAR_IS_RELEASE_ACCEPTED",
+  "rule": "Every exact application year and runtime/update combination has a separate build check. A successful SDK compile is not native desktop acceptance. Release support requires install, visible UI, live tool/schema discovery, local inference, native create, edit, actual undo, independent validation, save, close and reopen.",
+  "hosts": {
+    "autocad": {
+      "requested_year_range": "2014-2027",
+      "exact_years": [
+        {
+          "year": "2014",
+          "runtimes": [
+            "net40"
+          ],
+          "build_lane": "legacy_local_objectarx_2014",
+          "api_build_status": "BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2015",
+          "runtimes": [
+            "net45"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2016",
+          "runtimes": [
+            "net45"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2017",
+          "runtimes": [
+            "net46"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2018",
+          "runtimes": [
+            "net46"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2019",
+          "runtimes": [
+            "net47"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2020",
+          "runtimes": [
+            "net47"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2021",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2022",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2023",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2024",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2025",
+          "runtimes": [
+            "net8",
+            "net10"
+          ],
+          "build_lane": "modern_update_level_matrix",
+          "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2026",
+          "runtimes": [
+            "net8",
+            "net10"
+          ],
+          "build_lane": "modern_update_level_matrix",
+          "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2027",
+          "runtimes": [
+            "net10"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        }
+      ],
+      "special_blocker": "AutoCAD 2014 requires the exact ObjectARX 2014 SDK. The public CI readiness check validates the local-SDK path only; it does not compile or accept the 2014 connector."
+    },
+    "revit": {
+      "requested_year_range": "2014-2027",
+      "exact_years": [
+        {
+          "year": "2014",
+          "runtimes": [
+            "net40"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2015",
+          "runtimes": [
+            "net45"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2016",
+          "runtimes": [
+            "net452"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2017",
+          "runtimes": [
+            "net452"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2018",
+          "runtimes": [
+            "net452"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2019",
+          "runtimes": [
+            "net47"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2020",
+          "runtimes": [
+            "net472"
+          ],
+          "build_lane": "legacy_sdk_compile_matrix",
+          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2021",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2022",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2023",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2024",
+          "runtimes": [
+            "net48"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2025",
+          "runtimes": [
+            "net8",
+            "net10"
+          ],
+          "build_lane": "modern_update_level_matrix",
+          "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2026",
+          "runtimes": [
+            "net8",
+            "net10"
+          ],
+          "build_lane": "modern_update_level_matrix",
+          "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        },
+        {
+          "year": "2027",
+          "runtimes": [
+            "net10"
+          ],
+          "build_lane": "modern_sdk_compile_matrix",
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+        }
+      ]
+    },
+    "freecad": {
+      "requested_release_families": [
+        "0.21.x",
+        "1.0.x",
+        "1.1.x",
+        "26.3.x"
+      ],
+      "current_visual_smoke_target": "26.3.x",
+      "release_build_and_gui_status": "26.3_REAL_GUI_SMOKE_QUEUED_OTHER_RELEASE_FAMILIES_NOT_YET_RUN",
+      "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+    },
+    "bimcraft": {
+      "version_policy": "Probe exact running desktop serverInfo and MCP tool catalogue; do not advertise older releases unless their protocol and schemas are verified.",
+      "minimum_server_info_version": "0.12.0",
+      "pinned_upstream_release_tag": "v1.0.0-pre.1",
+      "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+    }
+  },
+  "workflows": {
+    "modern_autodesk": ".github/workflows/nextai-operator-toolbar-validation.yml",
+    "legacy_autodesk": ".github/workflows/nextai-legacy-sdk-build.yml",
+    "freecad_real_gui": ".github/workflows/nextai-freecad-live-virtual-test.yml"
+  }
+}
