@@ -73,6 +73,7 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn('QtWidgets.QLabel("NextAI")', ui)
         self.assertIn(f'QtWidgets.QLabel("{CREDIT}")', ui)
         self.assertIn('os.environ["NEXTAI_HOST_ID"] = "freecad"', init_gui)
+        self.assertIn("class NextAIWorkbench(Gui.Workbench):", init_gui)
         self.assertIn("QtCore.QTimer.singleShot(1800, _show_nextai_on_startup)", init_gui)
         self.assertIn("attempt < 12", init_gui)
         self.assertIn("QTimer.singleShot(", init_gui)
