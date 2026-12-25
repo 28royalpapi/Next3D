@@ -149,8 +149,8 @@ internal static class Program
                     string startupError = Path.Combine(runtimeDirectory, "state", "runtime-host-startup-error.txt");
                     try
                     {
-                        server = StartModelServer(runtimeDirectory);
                         try { if (File.Exists(startupError)) File.Delete(startupError); } catch { }
+                        server = StartModelServer(runtimeDirectory);
                         Log("Local model server process started.");
                     }
                     catch (Exception ex)
