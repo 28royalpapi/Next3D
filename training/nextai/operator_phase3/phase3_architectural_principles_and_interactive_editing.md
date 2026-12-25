@@ -1,6 +1,6 @@
 # Phase 3 proposal — architectural floor-plan principles and interactive editing
 
-**Status:** Proposed 1,500-step suballocation inside the existing 6,000-step Phase 3 budget. Not yet user-approved; not a new 1,500-step GPU run.
+**Status:** The floor-plan principle requirement is now explicitly requested for Phase 3 (2026-12-25). The 1,500-step suballocation below remains inside the fixed 6,000-step Phase 3 budget; it is not a separate GPU run.
 
 ## Decision
 
@@ -119,6 +119,20 @@ The same design intent is shared, but native objects and execution differ:
 Revit and BIMCraft must never share one assumed tool ID or schema. AutoCAD and FreeCAD must not be treated as Revit-family hosts.
 
 ## 6. Positive training-record contract
+
+### Mandatory wall/opening validation
+
+Every architectural-building and coordinated-MEP native record must pass all seven checks before it can enter the positive Phase 3 dataset:
+
+- `walls_and_room_topology_match_reference_without_walls_crossing_openings`
+- `doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces`
+- `door_hinge_leaf_and_swing_clearances_match_requirements`
+- `windows_are_hosted_in_correct_wall_openings`
+- `no_orphaned_or_mid_room_door_window_symbols`
+- `stair_landings_voids_and_upper_level_alignment_match_reference`
+- `dimensions_and_room_boundaries_match_source`
+
+A missing check or any status other than `PASS` rejects that host record. These checks must be supported by actual host-native geometry and semantic inspection. A PASS string, documentation-derived procedure, static screenshot or saved file alone is not evidence. The Phase 3 trace builder also provides the principles in this document as explicit multimodal training context for architectural and coordinated-MEP examples.
 
 A positive example for this suballocation must include:
 - original approved drawing image(s), source identity and image SHA-256;
