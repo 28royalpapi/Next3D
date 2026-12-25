@@ -93,6 +93,13 @@ def _write_report_and_screenshot():
         status_text = None
         retry_visible = None
         prompt_placeholder = None
+        conversation_label_visible = None
+        transcript_visible = None
+        transcript_read_only = None
+        reference_button_text = None
+        remove_reference_visible = None
+        designer_credit_present = False
+        composer_line_edit_count = 0
         visible_controls = []
         if widget is not None:
             status = getattr(widget, "status", None)
@@ -104,6 +111,24 @@ def _write_report_and_screenshot():
             prompt = getattr(widget, "prompt", None)
             if prompt is not None:
                 prompt_placeholder = str(prompt.placeholderText())
+            conversation_label = getattr(widget, "conversation_label", None)
+            if conversation_label is not None:
+                conversation_label_visible = bool(conversation_label.isVisible())
+            transcript = getattr(widget, "transcript", None)
+            if transcript is not None:
+                transcript_visible = bool(transcript.isVisible())
+                transcript_read_only = bool(transcript.isReadOnly())
+            reference_button = getattr(widget, "attach_button", None)
+            if reference_button is not None:
+                reference_button_text = str(reference_button.text())
+            remove_reference = getattr(widget, "clear_attachments_button", None)
+            if remove_reference is not None:
+                remove_reference_visible = bool(remove_reference.isVisible())
+            composer_line_edit_count = len(widget.findChildren(QtWidgets.QLineEdit))
+            designer_credit_present = any(
+                str(label.text()).strip() == "Designed by Yakub Muhammed Olajuwon"
+                for label in widget.findChildren(QtWidgets.QLabel)
+            )
             for name in ("attach_button", "send_button", "clear_attachments_button",
                          "observe_manual_changes"):
                 control = getattr(widget, name, None)
@@ -164,6 +189,21 @@ def _write_report_and_screenshot():
             "nextai_status_text": status_text,
             "retry_control_visible": retry_visible,
             "prompt_placeholder": prompt_placeholder,
+            "conversation_label_visible": conversation_label_visible,
+            "transcript_visible_before_first_message": transcript_visible,
+            "transcript_read_only": transcript_read_only,
+            "reference_button_text": reference_button_text,
+            "remove_reference_visible_when_empty": remove_reference_visible,
+            "designer_credit_present": designer_credit_present,
+            "composer_line_edit_count": composer_line_edit_count,
+            "layout_acceptance": {
+                "single_message_composer": composer_line_edit_count == 1,
+                "conversation_hidden_until_used": conversation_label_visible is False and transcript_visible is False,
+                "history_is_read_only": transcript_read_only is True,
+                "reference_control_is_clear": reference_button_text == "Reference",
+                "empty_remove_control_hidden": remove_reference_visible is False,
+                "founder_credit_preserved": designer_credit_present,
+            },
             "visible_controls": visible_controls,
             "native_toolbar_catalogue": catalog,
             "native_toolbar_catalogue_error": catalog_error,
@@ -175,7 +215,17 @@ def _write_report_and_screenshot():
             "screenshot_height": int(pixmap.height()),
             "elapsed_seconds": round(time.time() - _started, 2),
             "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
-            "result": "PASS" if (is_real_nextai_widget and autoload_dock_visible) else "FAIL",
+            "result": "PASS" if (
+                is_real_nextai_widget and autoload_dock_visible
+                and prompt_placeholder == "Message NextAI…"
+                and composer_line_edit_count == 1
+                and conversation_label_visible is False
+                and transcript_visible is False
+                and transcript_read_only is True
+                and reference_button_text == "Reference"
+                and remove_reference_visible is False
+                and designer_credit_present
+            ) else "FAIL",
             "startup_failure_reason": None if autoload_dock_visible else (
                 "NextAI dock was not visible before manual fallback; "
                 "AutoloadModule=%r; BackgroundAutoloadModules=%r; "
