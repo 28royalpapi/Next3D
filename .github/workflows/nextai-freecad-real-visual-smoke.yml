@@ -24,13 +24,79 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the already-built single-file NextAI installer
+      - name: Download the existing standalone NextAI package
         uses: actions/download-artifact@v4
         with:
-          name: NextAI-Setup-Windows
+          name: NextAI-Standalone-Windows
           run-id: 51750947035
           github-token: ${{ github.token }}
-          path: downloaded-nextai-setup
+          path: downloaded-nextai-standalone
+
+      - name: Inject current connectors and the current customer installer
+        shell: pwsh
+        run: |
+          $packageRoot = Join-Path $env:GITHUB_WORKSPACE "dist/NextAI-Windows"
+          New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+          Copy-Item -Path "downloaded-nextai-standalone/*" -Destination $packageRoot -Recurse -Force
+          $sourceRoot = Join-Path $packageRoot "connectors/source"
+          $directories = @(
+            "adapters/autocad/NextAI.AutoCAD",
+            "adapters/autocad-legacy",
+            "adapters/revit/NextAI.Revit",
+            "adapters/revit-legacy",
+            "adapters/freecad/NextAIWorkbench",
+            "adapters/universal-host",
+            "adapters/dotnet-workspace/NextAI.DotNetWorkspace",
+            "adapters/nextcad-ai/NextAI/next_ai",
+            "adapters/nextcad-ai/NextAI/knowledge_packs",
+            "adapters/host-registry",
+            "adapters/bimcraft",
+            "docs/next-ai",
+            "scripts"
+          )
+          foreach ($relative in $directories) {
+            $source = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (!(Test-Path $source)) { throw "Current connector source is missing: $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+            if (Test-Path $destination) { Remove-Item $destination -Recurse -Force }
+            Copy-Item -Path $source -Destination $destination -Recurse -Force
+          }
+          foreach ($relative in @(
+            "scripts/build-nextai-windows-addins.ps1",
+            "scripts/package_nextai_autodesk_addins.py",
+            "scripts/install-nextai-freecad-workbench.py"
+          )) {
+            if (!(Test-Path (Join-Path $sourceRoot $relative))) { throw "Installer helper is missing: $relative" }
+          }
+          Copy-Item "scripts/Install-NextAI-Connectors.ps1" (Join-Path $packageRoot "Install-NextAI-Connectors.ps1") -Force
+          Copy-Item "apps/NextAI.Desktop/connectors/README.md" (Join-Path $packageRoot "CONNECTORS-README.txt") -Force
+          if (!(Test-Path (Join-Path $packageRoot "NextAI.exe")) -or
+              !(Test-Path (Join-Path $packageRoot "NextAI.RuntimeHost.exe")) -or
+              !(Test-Path (Join-Path $packageRoot "runtime/NextAI/bin/llama-server.exe"))) {
+            throw "The reusable standalone package is incomplete."
+          }
+          Write-Host "NEXTAI_CURRENT_CONNECTOR_SOURCE_INJECTED=PASS"
+
+      - name: Build a fresh single-file installer from this commit
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $compiler = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) { throw "Inno Setup compiler was not installed." }
+          $packageRoot = (Resolve-Path "dist/NextAI-Windows").Path
+          $outputRoot = (Resolve-Path "dist").Path
+          & $compiler "/DSourceDir=$packageRoot" "/DOutputDir=$outputRoot" "packaging/windows/nextai-setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Current one-file NextAI installer build failed." }
+          $setup = "dist/NextAI-Setup-Windows.exe"
+          if (!(Test-Path $setup) -or (Get-Item $setup).Length -lt 100000000) {
+            throw "Current one-file installer was not built with its local model."
+          }
+          Write-Host "NEXTAI_CURRENT_SINGLE_FILE_INSTALLER=PASS"
+          Write-Host "NEXTAI_SETUP_BYTES=$((Get-Item $setup).Length)"
 
       - name: Download official FreeCAD 26.3 Windows portable release
         shell: pwsh
@@ -69,10 +135,13 @@ jobs:
       - name: Install NextAI using the real single-file customer installer
         shell: pwsh
         run: |
-          $setup = Get-ChildItem "downloaded-nextai-setup" -Filter "NextAI-Setup-Windows.exe" -File -Recurse | Select-Object -First 1
-          if (!$setup) { throw "The previously built NextAI single-file installer is missing." }
+          $setup = Join-Path $env:GITHUB_WORKSPACE "dist/NextAI-Setup-Windows.exe"
+          if (!(Test-Path $setup)) { throw "The current-commit NextAI single-file installer is missing." }
           $log = Join-Path $env:RUNNER_TEMP "NextAI-FreeCAD-26.3-setup.log"
-          $process = Start-Process -FilePath $setup.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log") -PassThru
+          # Pass the portable FreeCAD executable to the connector installer so
+          # its bundled FreeCADCmd can report the exact versioned profile path.
+          $env:NEXTAI_FREECAD_EXE = $env:NEXTAI_FREECAD_EXE
+          $process = Start-Process -FilePath $setup -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log") -PassThru
           if (!$process.WaitForExit(900000)) {
             try { $process.Kill() } catch { }
             throw "NextAI setup exceeded 15 minutes. Log: $log"
