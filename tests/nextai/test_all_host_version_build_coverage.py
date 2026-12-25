@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PLAN = ROOT / "adapters" / "universal-host" / "VERSION_BUILD_COVERAGE_PLAN.v1.json"
+
+
+class EveryHostVersionCoverageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = json.loads(PLAN.read_text(encoding="utf-8"))
+        cls.compat = json.loads(
+            (ROOT / "adapters/universal-host/HOST_VERSION_COMPATIBILITY.v1.json").read_text(encoding="utf-8")
+        )
+        cls.modern_workflow = (ROOT / ".github/workflows/nextai-operator-toolbar-validation.yml").read_text(encoding="utf-8")
+        cls.legacy_workflow = (ROOT / ".github/workflows/nextai-legacy-sdk-build.yml").read_text(encoding="utf-8")
+        cls.freecad_workflow = (ROOT / ".github/workflows/nextai-freecad-live-virtual-test.yml").read_text(encoding="utf-8")
+        cls.acceptance = json.loads(
+            (ROOT / "training/nextai/operator_phase3/native_desktop_operator_acceptance_matrix.v1.json").read_text(encoding="utf-8")
+        )
+
+    def _assert_matrix_years(self, host: str):
+        rows = self.plan["hosts"][host]["exact_years"]
+        actual = {int(item["year"]) for item in rows}
+        self.assertEqual(actual, set(range(2014, 2028)))
+        self.assertEqual(len(rows), 14)
+        self.assertTrue(all(item["native_desktop_acceptance"] == "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+                            for item in rows))
+
+    def test_autocad_2014_through_2027_are_all_individually_tracked(self):
+        self._assert_matrix_years("autocad")
+        rows = {int(item["year"]): item for item in self.plan["hosts"]["autocad"]["exact_years"]}
+        self.assertEqual(rows[2014]["build_lane"], "legacy_local_objectarx_2014")
+        self.assertIn("BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK", rows[2014]["api_build_status"])
+        self.assertEqual(rows[2025]["runtimes"], ["net8", "net10"])
+        self.assertEqual(rows[2026]["runtimes"], ["net8", "net10"])
+        self.assertEqual(rows[2027]["runtimes"], ["net10"])
+
+    def test_revit_2014_through_2027_are_all_individually_tracked(self):
+        self._assert_matrix_years("revit")
+        rows = {int(item["year"]): item for item in self.plan["hosts"]["revit"]["exact_years"]}
+        self.assertEqual(rows[2014]["runtimes"], ["net40"])
+        self.assertEqual(rows[2020]["runtimes"], ["net472"])
+        self.assertEqual(rows[2025]["runtimes"], ["net8", "net10"])
+        self.assertEqual(rows[2026]["runtimes"], ["net8", "net10"])
+        self.assertEqual(rows[2027]["runtimes"], ["net10"])
+
+    def test_modern_autodesk_workflow_has_one_job_for_each_year_runtime_pair(self):
+        matrix = self.modern_workflow.split("  autodesk-version-sdk-matrix:", 1)[1].split("  windows-dotnet-builds:", 1)[0]
+        for host in ("AutoCAD", "Revit"):
+            for year in range(2021, 2028):
+                marker = f"host: {host}\n            year: \"{year}\""
+                self.assertIn(marker, matrix, f"Missing exact modern API build: {host} {year}")
+        for host in ("AutoCAD", "Revit"):
+            for year in (2025, 2026):
+                for runtime in ("net8", "net10"):
+                    marker = f"host: {host}\n            year: \"{year}\"\n            runtime: {runtime}"
+                    self.assertIn(marker, matrix, f"Missing update/runtime build: {host} {year} {runtime}")
+
+    def test_legacy_workflow_runs_current_branch_and_has_individual_old_year_jobs(self):
+        self.assertIn("nextai-phase3-native-reconstruction-operator-20261224", self.legacy_workflow.split("  paths:", 1)[0])
+        matrix = self.legacy_workflow.split("        include:", 1)[1].split("\n\n    steps:", 1)[0]
+        for host, start, end in (("AutoCAD", 2015, 2020), ("Revit", 2014, 2020)):
+            for year in range(start, end + 1):
+                self.assertRegex(matrix, rf"host: {host}\s+year: \"{year}\"")
+        self.assertIn("AutoCAD 2014 local ObjectARX SDK readiness", self.legacy_workflow)
+        self.assertIn("A real AutoCAD 2014 installation or its ObjectARX 2014 SDK is still required", self.legacy_workflow)
+
+    def test_modern_build_passes_are_not_mislabeled_as_native_host_acceptance(self):
+        for host in ("autocad", "revit"):
+            for item in self.plan["hosts"][host]["exact_years"]:
+                self.assertEqual(item["native_desktop_acceptance"], "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED")
+        self.assertEqual(self.acceptance["release_policy"]["all_hosts_must_pass_all_steps"], True)
+        self.assertEqual(self.acceptance["release_policy"]["host_years_must_be_reported_separately"], True)
+        self.assertEqual(self.acceptance["release_policy"]["do_not_mark_unexecuted_hosts_as_pass"], True)
+
+    def test_freecad_release_families_are_explicit_and_26_3_real_gui_workflow_exists(self):
+        self.assertEqual(
+            self.plan["hosts"]["freecad"]["requested_release_families"],
+            ["0.21.x", "1.0.x", "1.1.x", "26.3.x"],
+        )
+        self.assertEqual(
+            self.acceptance["hosts"]["freecad"]["version_targets"],
+            "0.21.x, 1.0.x, 1.1.x and 26.3.x are the current probe targets; each exact release must pass independently.",
+        )
+        self.assertIn("FreeCAD_26.3-Windows-x86_64.7z", self.freecad_workflow)
+        self.assertIn("NextAI_RealDesktopVisualSmoke.FCMacro", self.freecad_workflow)
+        self.assertIn("NextAI-Real-FreeCAD-26.3-Desktop-Capture", self.freecad_workflow)
+
+    def test_bimcraft_is_live_version_and_command_catalogue_probed(self):
+        policy = self.plan["hosts"]["bimcraft"]
+        self.assertEqual(policy["minimum_server_info_version"], "0.12.0")
+        self.assertEqual(policy["pinned_upstream_release_tag"], "v1.0.0-pre.1")
+        self.assertEqual(policy["native_desktop_acceptance"], "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED")
+
+    def test_coverage_plan_never_claims_a_whole_host_range_is_accepted(self):
+        self.assertEqual(self.plan["release_status"], "PROTOTYPE_NO_HOST_YEAR_IS_RELEASE_ACCEPTED")
+        self.assertIn("A successful SDK compile is not native desktop acceptance", self.plan["rule"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
