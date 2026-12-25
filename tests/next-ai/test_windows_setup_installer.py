@@ -7,37 +7,48 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class NextAIWindowsSetupTests(unittest.TestCase):
-    def test_setup_wizard_installs_per_user_and_creates_shortcuts(self):
+    def test_setup_is_per_user_and_has_one_simple_start_menu_entry(self):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("PrivilegesRequired=lowest", script)
-        self.assertIn(r"DefaultDirName={localappdata}\Programs\NextAI", script)
-        self.assertIn(r'Name: "{autoprograms}\NextAI"; Filename: "{app}\NextAI.exe"', script)
-        self.assertIn(r'Name: "{autodesktop}\NextAI"; Filename: "{app}\NextAI.exe"', script)
-        self.assertIn(r'Filename: "{app}\NextAI.exe"', script)
+        self.assertIn(r"DefaultDirName={localappdata}\\Programs\\NextAI", script)
+        self.assertIn(r'Name: "{autoprograms}\\NextAI"; Filename: "{app}\\NextAI.exe"', script)
+        self.assertNotIn("{autodesktop}", script)
+        self.assertNotIn("[Tasks]", script)
 
-    def test_setup_wizard_runs_native_connector_provisioning_and_reports_failure(self):
+    def test_native_host_connectors_are_installed_automatically_without_customer_choice(self):
         script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
         self.assertIn("Install-NextAI-Connectors.ps1", script)
-        self.assertIn('Name: "hostintegration"', script)
-        self.assertIn("WizardIsTaskSelected('hostintegration')", script)
-        self.assertIn("without changing any CAD/BIM application", script)
-        self.assertIn("OutputDir={#OutputDir}", script)
-        self.assertIn("Compression=lzma2/fast", script)
         self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
         self.assertIn("ewWaitUntilTerminated", script)
-        self.assertIn("Use NextAI Setup > Repair", script)
-        self.assertIn("procedure ShowNextAISetupMessage", script)
-        self.assertIn("if WizardSilent then", script)
-        self.assertIn("Log(MessageText)", script)
-        self.assertIn("ShowNextAISetupMessage(", script)
-        self.assertNotIn("MsgBox('NextAI", script)
+        self.assertIn("NEXTAI_ZERO_TOUCH_HOST_INTEGRATION=PASS", script)
+        self.assertNotIn("hostintegration", script)
+        self.assertNotIn("WizardIsTaskSelected", script)
+        self.assertNotIn("Install connectors", script)
+        self.assertNotIn("without changing any CAD/BIM application", script)
+
+    def test_connector_failures_do_not_get_reported_as_a_successful_install(self):
+        script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
+        self.assertIn("if not FileExists(ScriptPath) then", script)
+        self.assertIn("if not Exec(PowerShellPath,", script)
+        self.assertIn("if ResultCode <> 0 then", script)
+        self.assertIn("RaiseException(", script)
+        self.assertIn(r"%LOCALAPPDATA%\\NextAI\\Logs\\connector-install.log", script)
+        self.assertNotIn("ShowNextAISetupMessage", script)
+
+    def test_runtime_supervisor_is_started_once_by_the_connector_installer(self):
+        script = (ROOT / "packaging/windows/nextai-setup.iss").read_text(encoding="utf-8")
+        self.assertNotIn("[Registry]", script)
+        self.assertNotIn("[Run]", script)
+        connectors = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
+        self.assertIn('New-ItemProperty -Path $runKey -Name "NextAI Runtime Host"', connectors)
+        self.assertIn('Start-Process -FilePath $runtimeHost -ArgumentList "--background"', connectors)
 
     def test_connector_installer_detects_registered_custom_autodesk_paths_and_never_guesses_multiple_copies(self):
         installer = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
         builder = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
         for value in (
             "Get-NextAIRegisteredAutodeskPaths",
-            "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+            "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall",
             "InstallLocation",
             "Test-NextAIHostInstallDirectory",
             "AutoCADInstallOverrides",
