@@ -49,17 +49,38 @@ APP_BUNDLE_UPGRADE = "{D5C201D3-6F48-4AA7-9F4B-6D61B2C1A102}"
 REVIT_ADDIN_ID = "84E64F74-0D20-4F48-9316-9A6DB6B9C2D1"
 
 
+# Autodesk API assemblies are runtime-owned by the user's installed host.
+# They are reference-only at compile time and must never be copied into the
+# NextAI installer, even if a NuGet package marks one as copy-local.
+HOST_API_ASSEMBLIES = {
+    "accoremgd.dll", "acdbmgd.dll", "acmgd.dll", "adcui.dll", "adwindows.dll",
+    "revitapi.dll", "revitapiui.dll",
+}
+
+
 def copy_managed_output(assembly: Path, target_dir: Path) -> Path:
     assembly = assembly.expanduser().resolve()
     if not assembly.is_file() or assembly.suffix.lower() != ".dll":
         raise FileNotFoundError(f"Compiled add-in DLL does not exist: {assembly}")
     target_dir.mkdir(parents=True, exist_ok=True)
     for candidate in assembly.parent.iterdir():
-        if candidate.is_file() and candidate.suffix.lower() in {".dll", ".json"}:
-            shutil.copy2(candidate, target_dir / candidate.name)
+        if not candidate.is_file() or candidate.suffix.lower() not in {".dll", ".json"}:
+            continue
+        if candidate.name.casefold() in HOST_API_ASSEMBLIES:
+            continue
+        shutil.copy2(candidate, target_dir / candidate.name)
     copied = target_dir / assembly.name
     if not copied.is_file():
         shutil.copy2(assembly, copied)
+    bundled_host_apis = sorted(
+        item.name for item in target_dir.iterdir()
+        if item.is_file() and item.name.casefold() in HOST_API_ASSEMBLIES
+    )
+    if bundled_host_apis:
+        raise RuntimeError(
+            "Autodesk host API assemblies must be supplied by the installed product, not NextAI: "
+            + ", ".join(bundled_host_apis)
+        )
     return copied.resolve()
 
 
