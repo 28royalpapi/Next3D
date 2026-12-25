@@ -81,7 +81,7 @@ begin
         end
         else
         begin
-          MsgBox('NextAI and the detected connectors have been installed. Restart any CAD/BIM applications that were already open.', mbInformation, MB_OK);
+          MsgBox('NextAI is installed in your detected CAD/BIM applications. Open AutoCAD, Revit, FreeCAD or BIMCraft and the NextAI assistant will appear inside the application. You do not need to open a separate NextAI window.', mbInformation, MB_OK);
         end;
       end;
     end;
