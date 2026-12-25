@@ -572,14 +572,14 @@ jobs:
             try {
               Add-Type -AssemblyName System.Drawing
               Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class NextAIWindowCapture {
-  [StructLayout(LayoutKind.Sequential)]
-  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-}
-'@
+              using System;
+              using System.Runtime.InteropServices;
+              public static class NextAIWindowCapture {
+                [StructLayout(LayoutKind.Sequential)]
+                public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+                [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+              }
+              '@
               $process.Refresh()
               $handle = (Get-Process -Id $process.Id -ErrorAction Stop).MainWindowHandle
               if ($handle -ne [IntPtr]::Zero) {
