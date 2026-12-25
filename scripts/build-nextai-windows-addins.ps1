@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string[]]$AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
-    [string[]]$RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014"),
+    [string[]]$AutoCADYears = @(),
+    [string[]]$RevitYears = @(),
     [ValidateSet("net8", "net10")][string]$AutoCAD2025Runtime,
     [ValidateSet("net8", "net10")][string]$AutoCAD2026Runtime,
     [ValidateSet("net8", "net10")][string]$Revit2025Runtime,
@@ -14,6 +14,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# With no year lists, preserve the script's original all-supported-years
+# behaviour. The customer installer now passes only missing prebuilt years.
+if ($AutoCADYears.Count -eq 0 -and $RevitYears.Count -eq 0) {
+    $AutoCADYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014")
+    $RevitYears = @("2027", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014")
+}
 if ($env:OS -ne "Windows_NT") { throw "NextAI Autodesk add-ins must be built on Windows." }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
