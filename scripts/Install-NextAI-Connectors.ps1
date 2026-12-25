@@ -26,7 +26,6 @@ trap {
 }
 $sourceRoot = Join-Path $PSScriptRoot "connectors/source"
 if (!(Test-Path $sourceRoot)) { throw "The packaged native connector sources are missing: $sourceRoot" }
-$freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"
 $autodeskBuilder = Join-Path $sourceRoot "scripts/build-nextai-windows-addins.ps1"
 
 Write-Host "Installing NextAI native connectors for applications already installed on this Windows PC."
@@ -73,75 +72,223 @@ if (Test-Path (Join-Path $packagedRuntime "nextai-model-manifest.json")) {
     throw "The complete standalone NextAI package is required; runtime/NextAI is missing."
 }
 
-# Install FreeCAD without requiring Python or the user to locate its embedded interpreter.
-# The package files are copied into the normal per-user Mod folder and the genuine
-# FreeCAD AutoloadModule preference is updated while preserving the rest of user.cfg.
-$freecadSources = @(
-    @{ Source = "adapters/freecad/NextAIWorkbench"; Target = "NextAIWorkbench" },
-    @{ Source = "adapters/nextcad-ai/NextAI/next_ai"; Target = "NextAIWorkbench/next_ai" },
-    @{ Source = "adapters/nextcad-ai/NextAI/knowledge_packs"; Target = "NextAIWorkbench/knowledge_packs" },
-    @{ Source = "adapters/universal-host"; Target = "NextAIWorkbench/universal-host" }
-)
-foreach ($entry in $freecadSources) {
-    $from = Join-Path $sourceRoot $entry.Source
-    if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
-    $to = Join-Path $freecadMod $entry.Target
-    New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
-    if (Test-Path $to -PathType Leaf) {
-        throw "FreeCAD connector destination is a file, not a folder: $to. Move that conflicting file and run NextAI Setup > Repair."
+# FreeCAD 1.1+ moved per-user data into versioned directories (for example
+# %APPDATA%\FreeCAD\v1-1). Never create the legacy unversioned user.cfg for a
+# current FreeCAD build: it triggers the first-run migration dialog and the
+# workbench would be installed into the wrong Mod directory.
+function Get-NextAIFreeCADCommandPaths {
+    $roots = @()
+    if ($env:NEXTAI_FREECAD_EXE -and (Test-Path $env:NEXTAI_FREECAD_EXE -PathType Leaf)) {
+        $roots += (Split-Path -Parent $env:NEXTAI_FREECAD_EXE)
     }
-    # Copy-Item cannot merge a wildcard container into a destination that does
-    # not yet exist: the first file may create a leaf at that path, causing the
-    # next directory to fail with 'Container cannot be copied onto existing
-    # leaf item'. Create the destination directory before copying any contents.
-    New-Item -ItemType Directory -Force -Path $to | Out-Null
-    Write-Host "NEXTAI_FREECAD_COPY_SOURCE=$($entry.Source)"
-    Write-Host "NEXTAI_FREECAD_COPY_DESTINATION=$to"
-    Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
+    foreach ($processName in @("freecad", "FreeCAD")) {
+        foreach ($hostProcess in @(Get-Process -Name $processName -ErrorAction SilentlyContinue)) {
+            try { $roots += (Split-Path -Parent $hostProcess.MainModule.FileName) } catch { }
+        }
+    }
+
+    $programRoots = @($env:ProgramFiles, [Environment]::GetFolderPath("ProgramFilesX86")) |
+        Where-Object { $_ -and (Test-Path $_) }
+    foreach ($programRoot in $programRoots) {
+        foreach ($directory in @(Get-ChildItem $programRoot -Directory -Filter "FreeCAD*" -ErrorAction SilentlyContinue)) {
+            $roots += $directory.FullName
+        }
+    }
+    $localPrograms = Join-Path $env:LOCALAPPDATA "Programs"
+    if (Test-Path $localPrograms) {
+        foreach ($directory in @(Get-ChildItem $localPrograms -Directory -Filter "FreeCAD*" -ErrorAction SilentlyContinue)) {
+            $roots += $directory.FullName
+        }
+    }
+
+    foreach ($registryRoot in @(
+        "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKLM:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKCU:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKCU:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*"
+    )) {
+        foreach ($entry in @(Get-ItemProperty -Path $registryRoot -ErrorAction SilentlyContinue)) {
+            if ([string]$entry.DisplayName -match "FreeCAD" -and $entry.InstallLocation) {
+                $roots += [string]$entry.InstallLocation
+            }
+        }
+    }
+
+    $commands = @()
+    foreach ($root in @($roots | Where-Object { $_ } | Select-Object -Unique)) {
+        $candidateDirs = @($root, (Join-Path $root "bin"))
+        foreach ($candidateDir in $candidateDirs) {
+            foreach ($commandName in @("FreeCADCmd.exe", "freecadcmd.exe")) {
+                $candidate = Join-Path $candidateDir $commandName
+                if (Test-Path $candidate -PathType Leaf) {
+                    $commands += (Resolve-Path $candidate).Path
+                }
+            }
+        }
+    }
+    return @($commands | Select-Object -Unique)
 }
-$userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
-New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
-$xml = New-Object System.Xml.XmlDocument
-if (Test-Path $userCfg) {
-    $xml.PreserveWhitespace = $false
-    $xml.Load($userCfg)
-    $backup = "$userCfg.before-nextai"
-    if (!(Test-Path $backup)) { Copy-Item $userCfg $backup }
+
+function Get-NextAIFreeCADConfig([string]$commandPath, [int]$index) {
+    $probeMacro = Join-Path $env:TEMP "NextAI-FreeCAD-ConfigProbe-$index.FCMacro"
+    $probeOutput = Join-Path $env:TEMP "NextAI-FreeCAD-ConfigProbe-$index.json"
+    if (Test-Path $probeOutput) { Remove-Item $probeOutput -Force }
+    $probeSource = @'
+import json
+import os
+import FreeCAD as App
+
+destination = os.environ.get("NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT")
+if not destination:
+    raise RuntimeError("NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT is missing")
+result = {
+    "application_version": ".".join(str(part) for part in App.Version()[:3]),
+    "user_app_data_dir": str(App.getUserAppDataDir()),
+    "user_config_dir": str(App.getUserConfigDir()),
+}
+with open(destination, "w", encoding="utf-8") as stream:
+    json.dump(result, stream)
+'@
+    $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+    [System.IO.File]::WriteAllText($probeMacro, $probeSource, $utf8NoBom)
+    $previousProbeOutput = $env:NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT
+    $env:NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT = $probeOutput
+    try {
+        Write-Host "NEXTAI_FREECAD_CONFIG_PROBE=$commandPath"
+        & $commandPath $probeMacro 2>&1 | ForEach-Object { Write-Host "FREECAD_CONFIG_PROBE: $_" }
+        $probeExitCode = $LASTEXITCODE
+    } finally {
+        if ($null -eq $previousProbeOutput) {
+            Remove-Item Env:NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT -ErrorAction SilentlyContinue
+        } else {
+            $env:NEXTAI_FREECAD_CONFIG_PROBE_OUTPUT = $previousProbeOutput
+        }
+    }
+    if (!(Test-Path $probeOutput -PathType Leaf)) {
+        throw "FreeCAD's own command-line runtime did not return its versioned user directories: $commandPath (exit $probeExitCode)."
+    }
+    $result = Get-Content $probeOutput -Raw | ConvertFrom-Json
+    foreach ($field in @("application_version", "user_app_data_dir", "user_config_dir")) {
+        if ([string]::IsNullOrWhiteSpace([string]$result.$field)) {
+            throw "FreeCAD config probe returned an empty $field value: $commandPath"
+        }
+    }
+    return $result
+}
+
+$freecadCommandPaths = @(Get-NextAIFreeCADCommandPaths)
+$freecadInstallations = @()
+$seenFreeCADConfigs = @{}
+$freecadIndex = 0
+foreach ($commandPath in $freecadCommandPaths) {
+    $freecadIndex++
+    $config = Get-NextAIFreeCADConfig $commandPath $freecadIndex
+    $identity = ([string]$config.user_app_data_dir).TrimEnd("\") + "|" +
+                ([string]$config.user_config_dir).TrimEnd("\")
+    if (!$seenFreeCADConfigs.ContainsKey($identity)) {
+        $seenFreeCADConfigs[$identity] = $true
+        $freecadInstallations += [pscustomobject]@{
+            command_path = $commandPath
+            application_version = [string]$config.application_version
+            user_app_data_dir = [string]$config.user_app_data_dir
+            user_config_dir = [string]$config.user_config_dir
+        }
+    }
+}
+
+if ($freecadInstallations.Count -eq 0) {
+    Write-Host "NEXTAI_FREECAD_INSTALL=NOT_CONFIGURED_NO_FREECADCMD_FOUND"
+    Write-Warning "No FreeCAD command-line runtime was found. FreeCAD integration is not configured; install or repair FreeCAD, then run NextAI Setup > Repair."
 } else {
-    $root = $xml.CreateElement("FCParameters")
-    [void]$xml.AppendChild($root)
-}
-function Get-OrCreateFreeCADGroup([System.Xml.XmlDocument]$document, [System.Xml.XmlNode]$parent, [string]$name) {
-    $node = $parent.SelectSingleNode("FCParamGroup[@Name='$name']")
-    if ($null -eq $node) {
-        $node = $document.CreateElement("FCParamGroup")
-        $node.SetAttribute("Name", $name)
-        [void]$parent.AppendChild($node)
+    $freecadSourceComponents = @(
+        @{ Source = "adapters/freecad/NextAIWorkbench"; Target = "NextAIWorkbench" },
+        @{ Source = "adapters/nextcad-ai/NextAI/next_ai"; Target = "NextAIWorkbench/next_ai" },
+        @{ Source = "adapters/nextcad-ai/NextAI/knowledge_packs"; Target = "NextAIWorkbench/knowledge_packs" },
+        @{ Source = "adapters/universal-host"; Target = "NextAIWorkbench/universal-host" }
+    )
+    $freecadReceipts = @()
+    foreach ($installation in $freecadInstallations) {
+        $freecadMod = Join-Path $installation.user_app_data_dir "Mod"
+        $userCfg = Join-Path $installation.user_config_dir "user.cfg"
+        New-Item -ItemType Directory -Force -Path $freecadMod | Out-Null
+        foreach ($entry in $freecadSourceComponents) {
+            $from = Join-Path $sourceRoot $entry.Source
+            if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
+            $to = Join-Path $freecadMod $entry.Target
+            New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+            if (Test-Path $to -PathType Leaf) {
+                throw "FreeCAD connector destination is a file, not a folder: $to. Move that conflicting file and run NextAI Setup > Repair."
+            }
+            New-Item -ItemType Directory -Force -Path $to | Out-Null
+            Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
+        }
+
+        New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
+        $xml = New-Object System.Xml.XmlDocument
+        if (Test-Path $userCfg) {
+            $xml.PreserveWhitespace = $false
+            $xml.Load($userCfg)
+            $backup = "$userCfg.before-nextai"
+            if (!(Test-Path $backup)) { Copy-Item $userCfg $backup }
+        } else {
+            $root = $xml.CreateElement("FCParameters")
+            [void]$xml.AppendChild($root)
+        }
+        function Get-OrCreateFreeCADGroup([System.Xml.XmlDocument]$document, [System.Xml.XmlNode]$parent, [string]$name) {
+            $node = $parent.SelectSingleNode("FCParamGroup[@Name='$name']")
+            if ($null -eq $node) {
+                $node = $document.CreateElement("FCParamGroup")
+                $node.SetAttribute("Name", $name)
+                [void]$parent.AppendChild($node)
+            }
+            return $node
+        }
+        $baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
+        $preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
+        $general = Get-OrCreateFreeCADGroup $xml $preferences "General"
+        $setting = $general.SelectSingleNode("FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']")
+        if ($null -eq $setting) {
+            $setting = $xml.CreateElement("FCText")
+            $setting.SetAttribute("Name", "AutoloadModule")
+            [void]$general.AppendChild($setting)
+        }
+        $setting.InnerText = "NextAIWorkbench"
+        $xml.Save($userCfg)
+
+        $verified = New-Object System.Xml.XmlDocument
+        $verified.Load($userCfg)
+        $loadedWorkbench = $verified.SelectSingleNode(
+            "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+        )
+        if ($null -eq $loadedWorkbench -or $loadedWorkbench.InnerText -ne "NextAIWorkbench") {
+            throw "FreeCAD's startup workbench preference could not be verified: $userCfg"
+        }
+        $freecadReceipts += [pscustomobject]@{
+            application_version = $installation.application_version
+            command_path = $installation.command_path
+            user_app_data_dir = $installation.user_app_data_dir
+            user_config_dir = $installation.user_config_dir
+            user_cfg_path = $userCfg
+            workbench_path = (Join-Path $freecadMod "NextAIWorkbench")
+            workbench_initgui_path = (Join-Path $freecadMod "NextAIWorkbench/InitGui.py")
+        }
+        Write-Host "NEXTAI_FREECAD_VERSIONED_CONFIG=$($installation.application_version)"
+        Write-Host "NEXTAI_FREECAD_USER_APP_DATA=$($installation.user_app_data_dir)"
+        Write-Host "NEXTAI_FREECAD_USER_CONFIG=$($installation.user_config_dir)"
+        Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
+        Write-Host "NEXTAI_FREECAD_AUTOSTART=PASS"
     }
-    return $node
+
+    $freecadReceiptPath = Join-Path $nextaiLogRoot "freecad-installations.json"
+    $freecadReceipt = @{
+        schema_version = "nextai.freecad.installation-receipt.v1"
+        recorded_at_utc = [DateTime]::UtcNow.ToString("o")
+        installations = @($freecadReceipts)
+    } | ConvertTo-Json -Depth 12
+    [System.IO.File]::WriteAllText($freecadReceiptPath, $freecadReceipt, (New-Object System.Text.UTF8Encoding -ArgumentList $false))
+    Write-Host "NEXTAI_FREECAD_INSTALL=PASS"
+    Write-Host "NEXTAI_FREECAD_INSTALLATION_RECEIPT=$freecadReceiptPath"
 }
-$baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
-$preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
-$general = Get-OrCreateFreeCADGroup $xml $preferences "General"
-$setting = $general.SelectSingleNode("FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']")
-if ($null -eq $setting) {
-    $setting = $xml.CreateElement("FCText")
-    $setting.SetAttribute("Name", "AutoloadModule")
-    [void]$general.AppendChild($setting)
-}
-$setting.InnerText = "NextAIWorkbench"
-$xml.Save($userCfg)
-$verified = New-Object System.Xml.XmlDocument
-$verified.Load($userCfg)
-$loadedWorkbench = $verified.SelectSingleNode(
-    "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
-)
-if ($null -eq $loadedWorkbench -or $loadedWorkbench.InnerText -ne "NextAIWorkbench") {
-    throw "FreeCAD's startup workbench preference could not be verified."
-}
-Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
-Write-Host "NEXTAI_FREECAD_AUTOSTART=PASS"
-Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
 
 # AutoCAD and Revit use the exact API assemblies from the applications installed by the user.
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
