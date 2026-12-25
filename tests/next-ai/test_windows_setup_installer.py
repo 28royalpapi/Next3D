@@ -32,7 +32,7 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("if not Exec(PowerShellPath,", script)
         self.assertIn("if ResultCode <> 0 then", script)
         self.assertIn("RaiseException(", script)
-        self.assertIn(r"%LOCALAPPDATA%\NextAI\Logs\\connector-install.log", script)
+        self.assertIn(r"%LOCALAPPDATA%\NextAI\Logs\connector-install.log", script)
         self.assertNotIn("ShowNextAISetupMessage", script)
 
     def test_runtime_supervisor_is_started_once_by_the_connector_installer(self):
