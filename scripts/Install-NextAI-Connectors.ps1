@@ -273,7 +273,12 @@ function Enable-NextAIBIMCraftBridge {
     }
 
     $temporary = "$settingsPath.nextai.tmp"
-    $settings | ConvertTo-Json -Depth 100 | Set-Content -Path $temporary -Encoding UTF8
+    $jsonText = $settings | ConvertTo-Json -Depth 100
+    # Windows PowerShell 5's -Encoding UTF8 writes a BOM. serde_json in the
+    # pinned BIMCraft build reads UTF-8 JSON directly, so write strict UTF-8
+    # without a BOM to keep the customer's settings file readable.
+    $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+    [System.IO.File]::WriteAllText($temporary, $jsonText, $utf8NoBom)
     Move-Item -Path $temporary -Destination $settingsPath -Force
 
     # Make the CLI discoverable to the NextAI desktop service after sign-in.
