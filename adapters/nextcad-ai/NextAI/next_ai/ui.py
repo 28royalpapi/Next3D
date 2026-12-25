@@ -173,34 +173,78 @@ class NextAIWidget(QtWidgets.QWidget):
         self._pending_images = []
         self._activity_observer = activity_observer.NextCADActivityObserver()
 
+        self.setStyleSheet("""
+            QWidget#NextAIWidget { background: #F4F8FB; color: #10243A; }
+            QLabel { color: #26384A; }
+            QLabel#NextAIHeader {
+                background: #16273D; color: #FFFFFF;
+                border-radius: 8px; padding: 10px 11px;
+                font-size: 17px; font-weight: 700;
+            }
+            QLabel#NextAIHostIdentity { color: #63798B; font-size: 9px; }
+            QLabel#NextAIStatus {
+                background: #FFFFFF; border: 1px solid #D8E3EA;
+                border-radius: 7px; padding: 8px; color: #415060;
+            }
+            QTextEdit {
+                background: #FFFFFF; border: 1px solid #D8E3EA;
+                border-radius: 7px; padding: 7px; color: #172B40;
+            }
+            QLineEdit {
+                background: #FFFFFF; border: 1px solid #D2DBE5;
+                border-radius: 7px; padding: 9px; color: #172B40;
+            }
+            QPushButton {
+                background: #FFFFFF; border: 1px solid #D2DBE5;
+                border-radius: 6px; padding: 7px 9px; color: #17314B;
+            }
+            QPushButton:hover { background: #EAF2F8; }
+            QPushButton#NextAISend {
+                background: #1E5B82; border: 0; color: #FFFFFF;
+                font-weight: 600; padding: 8px 13px;
+            }
+            QPushButton#NextAIRetry {
+                background: #FFFFFF; color: #1E5B82;
+                border: 1px solid #B8CBD9;
+            }
+            QCheckBox { color: #63798B; font-size: 9px; }
+        """)
         layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(7)
+
         heading = QtWidgets.QLabel("NextAI")
-        font = heading.font()
-        font.setBold(True)
-        heading.setFont(font)
+        heading.setObjectName("NextAIHeader")
         layout.addWidget(heading)
         try:
             import FreeCAD as App
             host_version = ".".join(str(part) for part in App.Version()[:3])
         except Exception:
             host_version = "version unavailable"
-        host_identity = QtWidgets.QLabel("Inside FreeCAD · " + host_version)
-        host_identity.setStyleSheet("color: #63798b; font-size: 9px;")
+        host_identity = QtWidgets.QLabel("Inside FreeCAD  •  " + host_version)
+        host_identity.setObjectName("NextAIHostIdentity")
         layout.addWidget(host_identity)
 
         status_row = QtWidgets.QHBoxLayout()
-        self.status = QtWidgets.QLabel("NextAI model: not checked")
+        status_row.setSpacing(6)
+        self.status = QtWidgets.QLabel("Preparing NextAI…")
+        self.status.setObjectName("NextAIStatus")
         self.status.setWordWrap(True)
         status_row.addWidget(self.status, 1)
-        self.check_model_button = QtWidgets.QPushButton("Check local model")
+        self.check_model_button = QtWidgets.QPushButton("Retry")
+        self.check_model_button.setObjectName("NextAIRetry")
+        self.check_model_button.setToolTip("Try connecting to NextAI again.")
         self.check_model_button.clicked.connect(self.check_local_model)
+        self.check_model_button.setVisible(False)
         status_row.addWidget(self.check_model_button)
         layout.addLayout(status_row)
 
-        self.observe_manual_changes = QtWidgets.QCheckBox("Observe manual model changes")
+        self.observe_manual_changes = QtWidgets.QCheckBox(
+            "Include my recent drawing actions with the next request"
+        )
         self.observe_manual_changes.setToolTip(
-            "When enabled, NextAI keeps a short local log of object types, commands and selections. "
-            "The log is included only with your next prompt."
+            "When enabled, NextAI keeps a short local log of recent object types, commands and selections. "
+            "The log stays on this computer and is included only with your next message."
         )
         self.observe_manual_changes.setChecked(False)
         self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
@@ -209,43 +253,49 @@ class NextAIWidget(QtWidgets.QWidget):
         self.transcript = QtWidgets.QTextEdit()
         self.transcript.setReadOnly(True)
         self.transcript.setPlaceholderText(
-            "Ask Next AI to create a drawing, inspect a model, or use a native CAD workbench."
+            "Tell NextAI what you want to create, inspect or change. "
+            "It will ask for missing details and request approval before changing your project."
         )
         layout.addWidget(self.transcript, 1)
 
         attachments = QtWidgets.QHBoxLayout()
-        self.attach_button = QtWidgets.QPushButton("Attach drawing / image")
+        attachments.setSpacing(5)
+        self.attach_button = QtWidgets.QPushButton("Attach drawing")
         self.attach_button.clicked.connect(self.attach_images)
         attachments.addWidget(self.attach_button)
-        self.clear_attachments_button = QtWidgets.QPushButton("Clear")
+        self.clear_attachments_button = QtWidgets.QPushButton("Remove")
         self.clear_attachments_button.clicked.connect(self.clear_images)
+        self.clear_attachments_button.setEnabled(False)
         attachments.addWidget(self.clear_attachments_button)
-        self.attachments_label = QtWidgets.QLabel("No drawings attached")
+        self.attachments_label = QtWidgets.QLabel("No drawing attached")
+        self.attachments_label.setObjectName("NextAIHostIdentity")
         self.attachments_label.setWordWrap(True)
         attachments.addWidget(self.attachments_label, 1)
         layout.addLayout(attachments)
 
         row = QtWidgets.QHBoxLayout()
+        row.setSpacing(6)
         self.prompt = QtWidgets.QLineEdit()
-        self.prompt.setPlaceholderText("Describe the CAD task…")
+        self.prompt.setPlaceholderText("What would you like to create or change?")
         self.prompt.returnPressed.connect(self.send)
         row.addWidget(self.prompt, 1)
         self.send_button = QtWidgets.QPushButton("Send")
+        self.send_button.setObjectName("NextAISend")
         self.send_button.clicked.connect(self.send)
         row.addWidget(self.send_button)
         layout.addLayout(row)
 
         note = QtWidgets.QLabel(
-            "Local-only processing. Attached drawings go to the local model on this computer. "
-            "Model changes are shown as a native plan and require your approval."
+            "Your drawings stay on this computer. NextAI asks before making changes."
         )
+        note.setObjectName("NextAIHostIdentity")
         note.setWordWrap(True)
         layout.addWidget(note)
 
         credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
+        credit.setObjectName("NextAIHostIdentity")
         credit.setAlignment(QtCore.Qt.AlignRight)
-        credit.setStyleSheet("color: #8c9bb0; font-size: 9px;")
-        credit.setToolTip("Next3D 2027 product authorship")
+        credit.setToolTip("Next3D product authorship")
         layout.addWidget(credit)
 
         self._refresh_attachments()
