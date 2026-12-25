@@ -20,7 +20,13 @@ TRACE_SCHEMA = "nextai.native-operator-trace.v1"
 SUPPORTED_HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 MEP_SERVICES = ("electrical", "mechanical", "plumbing")
-VALID_DOMAINS = ("architecture", "mep", "mep_coordination", "architecture_mep", "workflow")
+MECHANICAL_PART_HOSTS = ("autocad", "freecad")
+MECHANICAL_PART_DOMAINS = ("mechanical_design", "mechanical_parts")
+VALID_DOMAINS = (
+    "architecture", "mechanical_design", "mechanical_parts",
+    "electrical_design", "plumbing_design",
+    "mep", "mep_coordination", "architecture_mep", "workflow",
+)
 
 
 class NativeTraceCaptureError(ValueError):
@@ -134,6 +140,16 @@ class NativeTraceRecorder:
             _require(allocation_bucket == identity.host_id,
                      "Host-specific trace allocation must match the running native application.")
         _require(task.get("domain") in VALID_DOMAINS, "task.domain is missing or unsupported.")
+        if task.get("domain") in MECHANICAL_PART_DOMAINS:
+            _require(
+                identity.host_id in MECHANICAL_PART_HOSTS,
+                "Mechanical machining-part traces are supported only in AutoCAD and FreeCAD; "
+                "Revit and BIMCraft are building-services/MEP hosts for this product, not machining-part hosts.",
+            )
+            _require(
+                allocation_bucket == identity.host_id,
+                "A mechanical machining-part trace must be allocated to its own AutoCAD or FreeCAD host session.",
+            )
         _require(str(task.get("prompt") or "").strip(), "The actual user task prompt is required.")
         _require(isinstance(task.get("confirmed_specification"), Mapping),
                  "The user's confirmed design specification is required.")
