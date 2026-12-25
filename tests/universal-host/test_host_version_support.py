@@ -17,8 +17,8 @@ class AutoCADVersionTests(unittest.TestCase):
         for year in (2021, 2022, 2023, 2024):
             self.assertEqual(resolve_autocad(str(year)).runtime, "net48")
 
-    def test_2014_to_2020_targets_are_known_but_current_adapter_is_incompatible(self):
-        expected = {2014: "net40", 2015: "net45", 2016: "net45",
+    def test_2015_to_2020_targets_are_known_but_current_adapter_is_incompatible(self):
+        expected = {2015: "net45", 2016: "net45",
                     2017: "net46", 2018: "net46", 2019: "net47", 2020: "net47"}
         for year, runtime in expected.items():
             with self.subTest(year=year):
@@ -40,9 +40,11 @@ class AutoCADVersionTests(unittest.TestCase):
         self.assertEqual(resolve_autocad("2026", "1.1").runtime, "net8")
         self.assertEqual(resolve_autocad("2026", "1.2").runtime, "net10")
 
-    def test_pre_2014_requires_legacy_bridge(self):
-        with self.assertRaises(HostVersionError):
-            resolve_autocad("2013")
+    def test_pre_2015_is_outside_the_nextai_release_target(self):
+        for version in ("2014", "2013"):
+            with self.subTest(version=version):
+                with self.assertRaises(HostVersionError):
+                    resolve_autocad(version)
 
 
 class AutoCADProjectRuntimeTests(unittest.TestCase):
