@@ -224,11 +224,11 @@ if ($freecadInstallations.Count -eq 0) {
         }
 
         New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
+        $backup = "$userCfg.before-nextai"
         $xml = New-Object System.Xml.XmlDocument
         if (Test-Path $userCfg) {
             $xml.PreserveWhitespace = $false
             $xml.Load($userCfg)
-            $backup = "$userCfg.before-nextai"
             if (!(Test-Path $backup)) { Copy-Item $userCfg $backup }
         } else {
             $root = $xml.CreateElement("FCParameters")
