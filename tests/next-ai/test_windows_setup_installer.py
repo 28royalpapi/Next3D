@@ -65,6 +65,12 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn('$revitYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")', installer)
         self.assertNotIn('$autodeskYears =', installer)
 
+    def test_autodesk_bundle_verifier_reads_revit_matrix_hash_keys(self):
+        workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
+        self.assertIn("$year = $target.year", workflow)
+        self.assertIn("$runtime = $target.runtime", workflow)
+        self.assertNotIn("$year, $runtime = $target", workflow)
+
     def test_windows_workflow_builds_and_uploads_one_click_installer(self):
         workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
         self.assertIn("packaging/windows/nextai-setup.iss", workflow)
