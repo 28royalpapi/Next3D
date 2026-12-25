@@ -224,7 +224,21 @@ function Enable-NextAIBIMCraftBridge {
         return $false
     }
 
-    $settingsRoot = Join-Path $env:APPDATA "BIMCraft"
+    # BIMCraft's settings.json is stored beside favorites.json. Respect the
+    # documented BIMCRAFT_FAVORITES override rather than writing to the
+    # default profile when this user has chosen a custom favorites location.
+    $favoritesFile = [Environment]::GetEnvironmentVariable("BIMCRAFT_FAVORITES", "User")
+    if ([string]::IsNullOrWhiteSpace($favoritesFile)) {
+        $favoritesFile = $env:BIMCRAFT_FAVORITES
+    }
+    if (![string]::IsNullOrWhiteSpace($favoritesFile)) {
+        $favoritesPath = [System.IO.Path]::GetFullPath($favoritesFile)
+        $settingsRoot = Split-Path -Parent $favoritesPath
+        if ([string]::IsNullOrWhiteSpace($settingsRoot)) { $settingsRoot = (Get-Location).Path }
+        Write-Host "NEXTAI_BIMCRAFT_FAVORITES_OVERRIDE=HONOURED"
+    } else {
+        $settingsRoot = Join-Path $env:APPDATA "BIMCraft"
+    }
     $settingsPath = Join-Path $settingsRoot "settings.json"
     New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
     if (Test-Path $settingsPath -PathType Leaf) {
