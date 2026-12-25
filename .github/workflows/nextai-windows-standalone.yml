@@ -272,9 +272,11 @@ jobs:
       - name: Install NextAI using the actual one-file Windows installer
         shell: pwsh
         run: |
+          $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts\freecad-26.3"
+          New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
           $setup = Get-ChildItem "downloaded-nextai-setup" -Filter "NextAI-Setup-Windows.exe" -File -Recurse | Select-Object -First 1
           if (!$setup) { throw "The completed NextAI single-file installer is missing." }
-          $setupLog = Join-Path $env:RUNNER_TEMP "NextAI-Setup-Windows-install.log"
+          $setupLog = Join-Path $captureDir "NextAI-Setup-Windows-install.log"
           $process = Start-Process -FilePath $setup.FullName -ArgumentList @(
             "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$setupLog"
           ) -PassThru
@@ -334,10 +336,11 @@ jobs:
           Write-Host "NEXTAI_FREECAD_SCREENSHOT=$($result.screenshot)"
 
       - name: Upload actual FreeCAD desktop screen and host inventory
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: NextAI-Real-FreeCAD-26.3-Desktop-Capture
           path: artifacts/freecad-26.3/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
