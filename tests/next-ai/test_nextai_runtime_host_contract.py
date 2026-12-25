@@ -76,7 +76,7 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         connector_installer = self.read("scripts/Install-NextAI-Connectors.ps1")
         self.assertIn("NextAI.RuntimeHost.exe", connector_installer)
         self.assertIn("NextAI Runtime Host", connector_installer)
-        self.assertIn("Software:\\Microsoft\\Windows\\CurrentVersion\\Run", connector_installer)
+        self.assertIn("HKCU:" + chr(92) + "Software" + chr(92) + "Microsoft" + chr(92) + "Windows" + chr(92) + "CurrentVersion" + chr(92) + "Run", connector_installer)
 
     def test_windows_package_publishes_the_runtime_host_before_inno_setup(self):
         workflow = self.read(".github/workflows/nextai-windows-standalone.yml")
