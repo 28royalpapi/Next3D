@@ -82,14 +82,29 @@ jobs:
             throw "NextAI setup failed with exit code $($process.ExitCode): $tail"
           }
           $installRoot = Join-Path $env:LOCALAPPDATA "Programs/NextAI"
-          $workbench = Join-Path $env:APPDATA "FreeCAD/Mod/NextAIWorkbench/InitGui.py"
-          $userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
+          $receiptPath = Join-Path $env:LOCALAPPDATA "NextAI/Logs/freecad-installations.json"
           if (!(Test-Path (Join-Path $installRoot "NextAI.RuntimeHost.exe"))) { throw "NextAI Runtime Host was not installed." }
-          if (!(Test-Path $workbench)) { throw "The real FreeCAD workbench was not installed." }
-          if (!(Test-Path $userCfg)) { throw "FreeCAD startup workbench preference was not installed." }
+          if (!(Test-Path $receiptPath)) { throw "The installer did not produce the FreeCAD versioned-install receipt." }
+          $receipt = Get-Content $receiptPath -Raw | ConvertFrom-Json
+          if (!$receipt.installations -or $receipt.installations.Count -lt 1) { throw "No FreeCAD runtime/configuration was detected by the installer." }
+          $installation = @($receipt.installations | Where-Object {
+            (Split-Path -Parent $_.command_path) -eq $env:NEXTAI_FREECAD_BIN
+          } | Select-Object -First 1)
+          if ($installation.Count -eq 0) { $installation = @($receipt.installations | Select-Object -First 1) }
+          $installation = $installation[0]
+          if (!(Test-Path $installation.workbench_initgui_path)) { throw "The real FreeCAD workbench was not installed in the runtime-reported Mod directory." }
+          if (!(Test-Path $installation.user_cfg_path)) { throw "FreeCAD's versioned startup configuration was not written." }
+          if ($installation.application_version -notlike "1.1*") {
+            Write-Warning "FreeCAD API version reported as $($installation.application_version); product title is checked after GUI launch."
+          }
+          "NEXTAI_FREECAD_USER_APP_DATA=$($installation.user_app_data_dir)" >> $env:GITHUB_ENV
+          "NEXTAI_FREECAD_WORKBENCH_INIT=$($installation.workbench_initgui_path)" >> $env:GITHUB_ENV
+          Write-Host "FREECAD_API_VERSION=$($installation.application_version)"
+          Write-Host "FREECAD_USER_APP_DATA=$($installation.user_app_data_dir)"
+          Write-Host "FREECAD_USER_CONFIG=$($installation.user_config_dir)"
           Write-Host "NEXTAI_SINGLE_FILE_INSTALL=PASS"
-          Write-Host "NEXTAI_FREECAD_WORKBENCH=PASS"
-          Write-Host "NEXTAI_FREECAD_AUTOLOAD_CONFIG=PASS"
+          Write-Host "NEXTAI_FREECAD_VERSIONED_WORKBENCH=PASS"
+          Write-Host "NEXTAI_FREECAD_VERSIONED_AUTOLOAD_CONFIG=PASS"
 
       - name: Launch real FreeCAD from its own application directory and capture NextAI
         shell: pwsh
@@ -106,7 +121,7 @@ jobs:
           # temporary probe from inside the real GUI process. The probe is
           # test-only and is not included in the customer installer.
           $probeSource = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe"
-          $probeTarget = Join-Path $env:APPDATA "FreeCAD/Mod/NextAIVisualAcceptanceProbe"
+          $probeTarget = Join-Path $env:NEXTAI_FREECAD_USER_APP_DATA "Mod/NextAIVisualAcceptanceProbe"
           if (!(Test-Path (Join-Path $probeSource "Init.py")) -or !(Test-Path (Join-Path $probeSource "InitGui.py"))) {
             throw "The FreeCAD GUI startup probe module is incomplete."
           }
@@ -146,7 +161,7 @@ jobs:
           if ($result.result -ne "PASS") {
             throw "The actual NextAI FreeCAD panel did not pass visual acceptance: $($result.error) $($result.startup_failure_reason)"
           }
-          if ($result.application_version -notlike "26.3*") { throw "Wrong FreeCAD version: $($result.application_version)" }
+          if ($result.main_window_title -notlike "*FreeCAD 26.3*") { throw "Wrong FreeCAD product window: $($result.main_window_title) (API version $($result.application_version))." }
           if (!$result.startup_panel_auto_opened_before_manual_fallback) { throw "NextAI did not auto-open at startup." }
           if (!$result.nextai_widget_loaded) { throw "The repository-owned NextAIWidget was not loaded." }
           if (!(Test-Path $result.screenshot)) { throw "The actual FreeCAD screenshot is missing." }
