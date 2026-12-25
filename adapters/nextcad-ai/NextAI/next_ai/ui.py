@@ -183,6 +183,9 @@ class NextAIWidget(QtWidgets.QWidget):
                 font-size: 17px; font-weight: 700;
             }
             QLabel#NextAIHostIdentity { color: #63798B; font-size: 9px; }
+            QLabel#NextAIConversationLabel {
+                color: #63798B; font-size: 10px; font-weight: 600;
+            }
             QLabel#NextAIStatus {
                 background: #FFFFFF; border: 1px solid #D8E3EA;
                 border-radius: 7px; padding: 8px; color: #415060;
@@ -251,33 +254,36 @@ class NextAIWidget(QtWidgets.QWidget):
         self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
         layout.addWidget(self.observe_manual_changes)
 
+        self.conversation_label = QtWidgets.QLabel("Conversation")
+        self.conversation_label.setObjectName("NextAIConversationLabel")
+        self.conversation_label.setVisible(False)
+        layout.addWidget(self.conversation_label)
+
         self.transcript = QtWidgets.QTextEdit()
         self.transcript.setReadOnly(True)
-        self.transcript.setPlaceholderText(
-            "Tell NextAI what you want to create, inspect or change. "
-            "It will ask for missing details and request approval before changing your project."
-        )
+        self.transcript.setAccessibleName("NextAI conversation history")
+        self.transcript.setVisible(False)
         layout.addWidget(self.transcript, 1)
 
-        attachments = QtWidgets.QHBoxLayout()
-        attachments.setSpacing(5)
-        self.attach_button = QtWidgets.QPushButton("Attach drawing")
-        self.attach_button.clicked.connect(self.attach_images)
-        attachments.addWidget(self.attach_button)
-        self.clear_attachments_button = QtWidgets.QPushButton("Remove")
-        self.clear_attachments_button.clicked.connect(self.clear_images)
-        self.clear_attachments_button.setEnabled(False)
-        attachments.addWidget(self.clear_attachments_button)
-        self.attachments_label = QtWidgets.QLabel("No drawing attached")
-        self.attachments_label.setObjectName("NextAIHostIdentity")
-        self.attachments_label.setWordWrap(True)
-        attachments.addWidget(self.attachments_label, 1)
-        layout.addLayout(attachments)
-
+        # A single composer is the only text-entry field. Reference images are
+        # optional visual context for NextAI; they are not imported as CAD geometry.
         row = QtWidgets.QHBoxLayout()
-        row.setSpacing(6)
+        row.setSpacing(5)
+        self.attach_button = QtWidgets.QPushButton("Reference")
+        self.attach_button.setToolTip(
+            "Add an optional drawing or image for NextAI to inspect. "
+            "It is visual reference only and does not import geometry into FreeCAD."
+        )
+        self.attach_button.clicked.connect(self.attach_images)
+        row.addWidget(self.attach_button)
+        self.clear_attachments_button = QtWidgets.QPushButton("×")
+        self.clear_attachments_button.setFixedWidth(28)
+        self.clear_attachments_button.setToolTip("Remove attached reference images")
+        self.clear_attachments_button.clicked.connect(self.clear_images)
+        self.clear_attachments_button.setVisible(False)
+        row.addWidget(self.clear_attachments_button)
         self.prompt = QtWidgets.QLineEdit()
-        self.prompt.setPlaceholderText("What would you like to create or change?")
+        self.prompt.setPlaceholderText("Message NextAI…")
         self.prompt.returnPressed.connect(self.send)
         row.addWidget(self.prompt, 1)
         self.send_button = QtWidgets.QPushButton("Send")
@@ -287,7 +293,7 @@ class NextAIWidget(QtWidgets.QWidget):
         layout.addLayout(row)
 
         note = QtWidgets.QLabel(
-            "Your drawings stay on this computer. NextAI asks before making changes."
+            "Your project stays in FreeCAD. NextAI asks before making changes."
         )
         note.setObjectName("NextAIHostIdentity")
         note.setWordWrap(True)
@@ -306,14 +312,21 @@ class NextAIWidget(QtWidgets.QWidget):
 
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
-        self.attachments_label.setText(
-            ", ".join(names) if names else "No drawings attached"
+        count = len(names)
+        self.attach_button.setText("Reference" if count == 0 else f"Reference ({count})")
+        detail = (
+            "Selected reference images: " + ", ".join(names)
+            if names else
+            "Add an optional drawing/image for visual interpretation only; "
+            "this does not import geometry into FreeCAD."
         )
+        self.attach_button.setToolTip(detail)
         self.attach_button.setEnabled(
-            self._worker is None and len(self._pending_images) < MAX_ATTACHMENTS
+            self._worker is None and count < MAX_ATTACHMENTS
         )
+        self.clear_attachments_button.setVisible(bool(names))
         self.clear_attachments_button.setEnabled(
-            self._worker is None and bool(self._pending_images)
+            self._worker is None and bool(names)
         )
 
     def _toggle_manual_observation(self, enabled):
@@ -376,7 +389,7 @@ class NextAIWidget(QtWidgets.QWidget):
             return
         paths, _selected_filter = QtWidgets.QFileDialog.getOpenFileNames(
             self,
-            "Attach engineering drawings or images",
+            "Choose reference images for NextAI to inspect (not imported into CAD)",
             "",
             "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)",
         )
@@ -400,6 +413,10 @@ class NextAIWidget(QtWidgets.QWidget):
         self._refresh_attachments()
 
     def _append(self, role, text):
+        # The history area only appears once there is something to show. It is
+        # deliberately read-only; the message composer below is the only input.
+        self.conversation_label.setVisible(True)
+        self.transcript.setVisible(True)
         safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.transcript.append("<b>" + role + "</b>")
         self.transcript.append(safe)
