@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -108,6 +109,18 @@ internal static class Program
         catch (WaitHandleCannotBeOpenedException)
         {
             // Already stopped.
+        }
+
+        // Also remove the per-user auto-start entry when called by the uninstaller.
+        try
+        {
+            using RegistryKey? run = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
+            run?.DeleteValue("NextAI Runtime Host", throwOnMissingValue: false);
+        }
+        catch (Exception ex)
+        {
+            Log("Could not remove the per-user startup entry: " + ex.Message);
         }
         return 0;
     }
