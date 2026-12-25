@@ -145,6 +145,137 @@ Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
 
 # AutoCAD and Revit use the exact API assemblies from the applications installed by the user.
 # Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
+function Resolve-NextAIBIMCraftCli {
+    # Prefer the CLI that sits beside the currently running desktop. This avoids
+    # connecting to a different side-by-side BIMCraft installation.
+    foreach ($processName in @("bimcraft", "nextbim")) {
+        foreach ($hostProcess in @(Get-Process -Name $processName -ErrorAction SilentlyContinue)) {
+            try {
+                $hostPath = $hostProcess.MainModule.FileName
+                $folder = Split-Path -Parent $hostPath
+                foreach ($name in @("bimcraft-cli.exe", "nextbim-cli.exe")) {
+                    $candidate = Join-Path $folder $name
+                    if (Test-Path $candidate -PathType Leaf) { return (Resolve-Path $candidate).Path }
+                }
+            } catch {
+                # Access to MainModule can be restricted; continue with registered paths.
+            }
+        }
+    }
+
+    $candidates = @()
+    if ($env:BIMCRAFT_CLI -and (Test-Path $env:BIMCRAFT_CLI -PathType Leaf)) {
+        $candidates += (Resolve-Path $env:BIMCRAFT_CLI).Path
+    }
+    $pathCommand = Get-Command "bimcraft-cli.exe" -ErrorAction SilentlyContinue
+    if ($pathCommand -and (Test-Path $pathCommand.Source -PathType Leaf)) {
+        $candidates += (Resolve-Path $pathCommand.Source).Path
+    }
+
+    $roots = @(
+        (Join-Path $env:ProgramFiles "BIMCraft"),
+        (Join-Path $env:ProgramFiles "Next BIM"),
+        (Join-Path $env:ProgramFiles "NextBIM"),
+        (Join-Path $env:LOCALAPPDATA "Programs/BIMCraft"),
+        (Join-Path $env:LOCALAPPDATA "Programs/Next BIM"),
+        (Join-Path $env:LOCALAPPDATA "Programs/NextBIM")
+    )
+    $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+    if ($programFilesX86) {
+        $roots += @(
+            (Join-Path $programFilesX86 "BIMCraft"),
+            (Join-Path $programFilesX86 "Next BIM"),
+            (Join-Path $programFilesX86 "NextBIM")
+        )
+    }
+    foreach ($registryRoot in @(
+        "HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKLM:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKCU:/SOFTWARE/Microsoft/Windows/CurrentVersion/Uninstall/*",
+        "HKCU:/SOFTWARE/WOW6432Node/Microsoft/Windows/CurrentVersion/Uninstall/*"
+    )) {
+        foreach ($entry in @(Get-ItemProperty -Path $registryRoot -ErrorAction SilentlyContinue)) {
+            if ([string]$entry.DisplayName -match "BIMCraft|Next BIM|NextBIM") {
+                if ($entry.InstallLocation) { $roots += [string]$entry.InstallLocation }
+            }
+        }
+    }
+
+    foreach ($folder in @($roots | Where-Object { $_ } | Select-Object -Unique)) {
+        foreach ($name in @("bimcraft-cli.exe", "nextbim-cli.exe")) {
+            $candidate = Join-Path $folder $name
+            if (Test-Path $candidate -PathType Leaf) {
+                $candidates += (Resolve-Path $candidate).Path
+            }
+        }
+    }
+    $unique = @($candidates | Where-Object { $_ } | Select-Object -Unique)
+    if ($unique.Count -eq 1) { return $unique[0] }
+    if ($unique.Count -gt 1) {
+        Write-Warning "More than one BIMCraft CLI is installed. NextAI will not guess which project host to connect to."
+    }
+    return $null
+}
+
+function Enable-NextAIBIMCraftBridge {
+    $cli = Resolve-NextAIBIMCraftCli
+    if (!$cli) {
+        Write-Host "NEXTAI_BIMCRAFT_BRIDGE=NOT_CONFIGURED_NO_UNAMBIGUOUS_CLI"
+        return $false
+    }
+
+    $settingsRoot = Join-Path $env:APPDATA "BIMCraft"
+    $settingsPath = Join-Path $settingsRoot "settings.json"
+    New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
+    if (Test-Path $settingsPath -PathType Leaf) {
+        try {
+            $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
+        } catch {
+            throw "BIMCraft settings.json is not valid JSON; it was preserved. Repair that file before enabling the NextAI bridge."
+        }
+        if ($null -eq $settings -or $settings -isnot [pscustomobject]) {
+            throw "BIMCraft settings.json is not a JSON object; it was preserved."
+        }
+        $backup = "$settingsPath.before-nextai"
+        if (!(Test-Path $backup)) { Copy-Item $settingsPath $backup -Force }
+    } else {
+        $settings = [pscustomobject]@{}
+    }
+
+    $agentsProperty = $settings.PSObject.Properties["agents"]
+    if (!$agentsProperty -or $null -eq $settings.agents -or $settings.agents -isnot [pscustomobject]) {
+        if ($agentsProperty) { $settings.PSObject.Properties.Remove("agents") }
+        $settings | Add-Member -MemberType NoteProperty -Name "agents" -Value ([pscustomobject]@{})
+    }
+    $agents = $settings.agents
+    foreach ($setting in @(
+        @{ Name = "listen"; Value = $true },
+        @{ Name = "port"; Value = 0 },
+        @{ Name = "edit"; Value = $true }
+    )) {
+        $property = $agents.PSObject.Properties[$setting.Name]
+        if ($property) { $property.Value = $setting.Value }
+        else { $agents | Add-Member -MemberType NoteProperty -Name $setting.Name -Value $setting.Value }
+    }
+
+    $temporary = "$settingsPath.nextai.tmp"
+    $settings | ConvertTo-Json -Depth 100 | Set-Content -Path $temporary -Encoding UTF8
+    Move-Item -Path $temporary -Destination $settingsPath -Force
+
+    # Make the CLI discoverable to the NextAI desktop service after sign-in.
+    [Environment]::SetEnvironmentVariable("BIMCRAFT_CLI", $cli, "User")
+    $verified = Get-Content $settingsPath -Raw | ConvertFrom-Json
+    if (!$verified.agents.listen -or $verified.agents.port -ne 0 -or !$verified.agents.edit) {
+        throw "BIMCraft's local NextAI bridge settings could not be verified."
+    }
+    Write-Host "NEXTAI_BIMCRAFT_CLI=$cli"
+    Write-Host "NEXTAI_BIMCRAFT_SETTINGS=$settingsPath"
+    Write-Host "NEXTAI_BIMCRAFT_BRIDGE=CONFIGURED_FOR_NEXT_START"
+    return $true
+}
+
+$script:bimCraftBridgeConfigured = Enable-NextAIBIMCraftBridge
+
 $autodeskYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
 
 function Test-NextAIHostInstallDirectory([string]$product, [string]$path) {
@@ -439,7 +570,7 @@ Write-Host "AutoCAD/Revit: built against locally installed proprietary API assem
 if ($foundAutodeskHost) {
     Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
 }
-Write-Host "BIMCraft: NextAI is the built-in Assistant in the patched host; the standalone app detects the running BIMCraft process and searches standard install folders for its CLI."
+if ($script:bimCraftBridgeConfigured) { Write-Host "BIMCraft: local active-project bridge is enabled automatically for the next desktop start. NextAI connects using the verified sibling/registered CLI." } else { Write-Host "BIMCraft: no unambiguous CLI was found; the installer preserved all settings and did not guess an installation." }
 Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
 
 try {
