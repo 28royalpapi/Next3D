@@ -293,6 +293,13 @@ jobs:
           }
           Write-Host "NEXTAI_INSTALLER_LOG=$setupLog"
           Get-Content $setupLog -Tail 30
+          $connectorLog = Join-Path $env:LOCALAPPDATA "NextAI\Logs\connector-install.log"
+          if (Test-Path $connectorLog) {
+            Copy-Item $connectorLog (Join-Path $captureDir "connector-install.log") -Force
+            Get-Content $connectorLog -Tail 100
+          } else {
+            Write-Warning "Connector installer did not produce its diagnostic log."
+          }
           $installRoot = Join-Path $env:LOCALAPPDATA "Programs\NextAI"
           if (!(Test-Path (Join-Path $installRoot "NextAI.RuntimeHost.exe"))) {
             throw "The installed shared NextAI Runtime Host is missing."
