@@ -75,6 +75,280 @@
         "Add an explicit editor-level edit/UNDO phase to NEXTAIACCEPTANCE and include before/edit/undo state hashes.",
         "Build and launch each legacy/current connector against its exact year SDK and runtime.",
         "AutoCAD 2014 still needs a real local ObjectARX 2014 SDK/API build and desktop acceptance; the shared current connector is not compatible."
+      ],
+      "version_acceptance_cases": [
+        {
+          "application_year": "2014",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2015",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2016",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2017",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2018",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2019",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2020",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2021",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2022",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2023",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2024",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2025",
+          "variant": "before_update_1.4_net8",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2025",
+          "variant": "update_1.4_plus_net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2026",
+          "variant": "through_update_1.1_net8",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2026",
+          "variant": "update_1.2_plus_net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2027",
+          "variant": "net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        }
       ]
     },
     "revit": {
@@ -91,6 +365,280 @@
         "Add an edit/undo test that exercises Revit's actual undo stack, not just Transaction.RollBack.",
         "Current stair acceptance uses 2D DetailCurve geometry, not a native 3D Revit Stair element.",
         "The current multi-storey test does not prove roof, slab and elevation creation."
+      ],
+      "version_acceptance_cases": [
+        {
+          "application_year": "2014",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2015",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2016",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2017",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2018",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2019",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2020",
+          "variant": "default",
+          "api_compile_status": "PENDING_OR_SPECIAL",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2021",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2022",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2023",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2024",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2025",
+          "variant": "before_update_5.5_net8",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2025",
+          "variant": "update_5.5_plus_net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2026",
+          "variant": "before_update_6.5_net8",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2026",
+          "variant": "update_6.5_plus_net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "application_year": "2027",
+          "variant": "net10",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        }
       ]
     },
     "freecad": {
@@ -106,6 +654,80 @@
       "blockers": [
         "Add an interactive UI acceptance path for edit and undo; the existing FreeCADCmd headless macros are not a substitute for proving the visible toolbar workflow.",
         "Run the same action sequence in each supported FreeCAD Python/Qt/API release."
+      ],
+      "version_acceptance_cases": [
+        {
+          "release_family": "0.21.x",
+          "version_detection": "probe_exact_version_at_runtime",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "workbench_load",
+            "startup_dock_visible",
+            "embedded_python_and_qt_probe",
+            "live_toolbar_catalogue",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "release_family": "1.0.x",
+          "version_detection": "probe_exact_version_at_runtime",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "workbench_load",
+            "startup_dock_visible",
+            "embedded_python_and_qt_probe",
+            "live_toolbar_catalogue",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "release_family": "1.1.x",
+          "version_detection": "probe_exact_version_at_runtime",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "workbench_load",
+            "startup_dock_visible",
+            "embedded_python_and_qt_probe",
+            "live_toolbar_catalogue",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
+        {
+          "release_family": "26.3.x",
+          "version_detection": "probe_exact_version_at_runtime",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "workbench_load",
+            "startup_dock_visible",
+            "embedded_python_and_qt_probe",
+            "live_toolbar_catalogue",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        }
       ]
     },
     "bimcraft": {
@@ -122,6 +744,25 @@
         "Discover or implement actual native BIMCraft element-edit and undo commands with versioned input schemas.",
         "Do not train or claim native door/window editing until those commands exist and pass acceptance.",
         "The current CLI wall/floor proof alone is not a complete desktop operator acceptance."
+      ],
+      "version_acceptance_cases": [
+        {
+          "release_tag": "v1.0.0-pre.1",
+          "server_info_minimum": "0.12.0",
+          "version_detection": "capture_exact_live_serverInfo_and_negotiated_MCP_protocol",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "existing_assistant_palette",
+            "live_MCP_tools_and_schema_catalogue",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "native_undo_or_rollback",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        }
       ]
     }
   },
@@ -131,5 +772,20 @@
     "do_not_mark_unexecuted_hosts_as_pass": true,
     "no_phase2_training_data_is_relabelled": true,
     "current_release_status": "NOT_ACCEPTED_EDIT_UNDO_DESKTOP_PROOF_MISSING"
+  },
+  "version_acceptance_policy": {
+    "exact_application_version_required": true,
+    "update_runtime_variants_are_separate_cases": true,
+    "compilation_does_not_equal_desktop_acceptance": true,
+    "generic_host_level_pass_forbidden": true,
+    "no_case_may_be_marked_supported_without_all_required_evidence": true,
+    "status_values": [
+      "NOT_RUN",
+      "IN_PROGRESS",
+      "PASS",
+      "FAIL",
+      "BLOCKED"
+    ],
+    "pass_rule": "A year/release case passes only when the actual exact host version launches NextAI, connects to the local runtime, discovers that running version's native UI/tool schemas, performs native create and edit, executes the real host undo/rollback, validates the restored geometry/semantics and survives save-close-reopen."
   }
 }
