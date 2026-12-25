@@ -9,6 +9,9 @@ on:
       - "adapters/freecad/NextAIWorkbench/**"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
       - "scripts/Install-NextAI-Connectors.ps1"
+      - "packaging/windows/nextai-setup.iss"
+      - "tests/next-ai/test_windows_setup_installer.py"
+      - "tests/next-ai/test_nextai_runtime_host_contract.py"
       - ".github/workflows/nextai-freecad-real-visual-smoke.yml"
   workflow_dispatch:
 
