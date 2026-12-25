@@ -274,8 +274,21 @@ jobs:
         run: |
           $setup = Get-ChildItem "downloaded-nextai-setup" -Filter "NextAI-Setup-Windows.exe" -File -Recurse | Select-Object -First 1
           if (!$setup) { throw "The completed NextAI single-file installer is missing." }
-          $process = Start-Process -FilePath $setup.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "NextAI one-file installer returned exit code $($process.ExitCode)." }
+          $setupLog = Join-Path $env:RUNNER_TEMP "NextAI-Setup-Windows-install.log"
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$setupLog"
+          ) -PassThru
+          if (!$process.WaitForExit(900000)) {
+            try { $process.Kill() } catch { }
+            $tail = if (Test-Path $setupLog) { (Get-Content $setupLog -Tail 60) -join "`n" } else { "No Inno Setup log was produced." }
+            throw "NextAI silent setup exceeded the 15-minute acceptance limit. Installer log: $setupLog`n$tail"
+          }
+          if ($process.ExitCode -ne 0) {
+            $tail = if (Test-Path $setupLog) { (Get-Content $setupLog -Tail 60) -join "`n" } else { "No Inno Setup log was produced." }
+            throw "NextAI one-file installer returned exit code $($process.ExitCode). Installer log: $setupLog`n$tail"
+          }
+          Write-Host "NEXTAI_INSTALLER_LOG=$setupLog"
+          Get-Content $setupLog -Tail 30
           $installRoot = Join-Path $env:LOCALAPPDATA "Programs\NextAI"
           if (!(Test-Path (Join-Path $installRoot "NextAI.RuntimeHost.exe"))) {
             throw "The installed shared NextAI Runtime Host is missing."
