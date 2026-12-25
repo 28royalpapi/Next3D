@@ -26,7 +26,9 @@ except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environ
     raise RuntimeError("The Phase 2 evidence validator must be importable for Phase 3 trace preparation.") from exc
 
 try:
-    from four_host_reference_pairing import validate_four_host_reference_groups
+    from four_host_reference_pairing import (
+        ARCHITECTURE_CHECKS, validate_four_host_reference_groups,
+    )
 except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environment
     raise RuntimeError("The Phase 3 four-host reference pairing validator is missing.") from exc
 
@@ -34,6 +36,19 @@ HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 UI_SCHEMA = "nextai.native-ui-action-surface.v1"
 MINIMUM_RECORDS_PER_HOST_AND_SPLIT = {"train": 50, "validation": 10, "test": 10}
+
+FLOOR_PLAN_RECONSTRUCTION_RULES = (
+    "Model room spaces separately from wall construction geometry. Preserve one coherent "
+    "external perimeter and each shared/internal partition once; do not draw closed wall "
+    "boxes around every room. Preserve source dimensions, room boundaries, adjacency, "
+    "circulation and required clearances. A door must occupy its specified real host-wall "
+    "opening, connect the intended spaces, and have the correct jamb, hinge, leaf and swing. "
+    "A window must occupy its specified host-wall opening and interrupt the wall; do not "
+    "place doors or windows in the middle of a room or leave a continuous wall behind an "
+    "opening symbol. Preserve stair flights, landings, stairwell voids and alignment between "
+    "storeys. Ask for clarification when the drawing or confirmed brief does not resolve "
+    "an opening, wall, room relationship or level. Never invent a door/window placement."
+)
 
 
 class Phase3DatasetError(ValueError):
@@ -390,6 +405,11 @@ def prepare_phase3_dataset(
                 "observed task and exact native schemas; require approval for mutations, then "
                 "verify the actual native result. Never infer a tool from a label alone."
             )
+            task_family = record.get("phase3_task_family")
+            if task_family in {"architectural_building", "coordinated_mep_building"}:
+                example["messages"][0]["content"] += (
+                    " PHASE 3 FLOOR-PLAN PRINCIPLES: " + FLOOR_PLAN_RECONSTRUCTION_RULES
+                )
             user_message = example["messages"][1]
             text_parts = [part for part in user_message["content"] if part.get("type") == "text"]
             _require(len(text_parts) == 1, f"{record_id}: expected exactly one serialized model input.")
@@ -398,6 +418,11 @@ def prepare_phase3_dataset(
             if record.get("reference_pairing") is not None:
                 context["reference_pairing"] = record["reference_pairing"]
                 context["phase3_task_family"] = record.get("phase3_task_family")
+            if task_family in {"architectural_building", "coordinated_mep_building"}:
+                context["floor_plan_reconstruction_contract"] = {
+                    "required_rules": [FLOOR_PLAN_RECONSTRUCTION_RULES],
+                    "required_native_validation_checks": sorted(ARCHITECTURE_CHECKS),
+                }
             context["toolbar_action_training"] = {
                 "mode": "live_toolbar_and_native_tool_execution",
                 "instruction": "Use the exact visible UI surface and its bound native tool/schema to choose each engineering operation. A label alone is not permission to mutate; use the discovered schema, approval and native verification.",
