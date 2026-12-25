@@ -249,6 +249,9 @@ class NextAIWidget(QtWidgets.QWidget):
         layout.addWidget(credit)
 
         self._refresh_attachments()
+        # Start/join the shared model supervisor automatically. The user should
+        # never have to press a diagnostic button before the in-host assistant works.
+        self.check_local_model()
 
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
