@@ -146,7 +146,7 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
             ("Revit", "2026", "net10"),
             ("Revit", "2027", "net10"),
         ):
-            entry = f"host: {host}\\n            year: \"{year}\"\\n            runtime: {runtime}"
+            entry = f"host: {host}\n            year: \"{year}\"\n            runtime: {runtime}"
             self.assertIn(entry, workflow, entry)
 
     def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
