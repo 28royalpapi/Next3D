@@ -26,7 +26,7 @@ class NextAIShowWorkspaceCommand:
 Gui.addCommand("NextAI_ShowWorkspace", NextAIShowWorkspaceCommand())
 
 
-class NextAIWorkbench:
+class NextAIWorkbench(Gui.Workbench):
     MenuText = "NextAI"
     ToolTip = "Independent NextAI engineering operator"
     Icon = ""
