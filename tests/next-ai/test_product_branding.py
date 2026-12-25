@@ -73,7 +73,9 @@ class NextAIHostSurfaceIdentityTests(unittest.TestCase):
         self.assertIn('QtWidgets.QLabel("NextAI")', ui)
         self.assertIn(f'QtWidgets.QLabel("{CREDIT}")', ui)
         self.assertIn('os.environ["NEXTAI_HOST_ID"] = "freecad"', init_gui)
-        self.assertIn("QtCore.QTimer.singleShot(0, _show_nextai_on_startup)", init_gui)
+        self.assertIn("QtCore.QTimer.singleShot(1800, _show_nextai_on_startup)", init_gui)
+        self.assertIn("attempt < 12", init_gui)
+        self.assertIn("QTimer.singleShot(", init_gui)
         self.assertIn('QtWidgets.QDockWidget("NextAI", main_window)', panel)
 
     def test_legacy_autodesk_surfaces_show_exact_credit_and_autoload(self):
