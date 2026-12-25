@@ -30,6 +30,27 @@ class UniversalHostRegistryTests(unittest.TestCase):
                 self.assertEqual(host["support_status"], "prototype")
                 self.assertEqual(host["cohort"], "initial_external")
 
+    def test_mechanical_parts_are_two_host_only_but_building_services_mep_uses_all_four(self):
+        hosts = {item["host_id"]: item for item in self.registry["external_targets"]}
+        self.assertEqual(
+            self.registry["task_family_scope"]["mechanical_parts_machining"],
+            ["autocad", "freecad"],
+        )
+        for host_id in ("autocad", "freecad"):
+            with self.subTest(host=host_id):
+                self.assertIn("mechanical_parts_machining", hosts[host_id]["supported_task_families"])
+                self.assertIn("mechanical_parts_and_assemblies", hosts[host_id]["initial_capability_groups"])
+        for host_id in ("revit", "bimcraft"):
+            with self.subTest(host=host_id):
+                self.assertIn("mechanical_parts_machining", hosts[host_id]["unsupported_task_families"])
+                self.assertNotIn("mechanical_parts_machining", hosts[host_id]["supported_task_families"])
+        for family in ("architecture", "mep_electrical", "mep_hvac_mechanical_services", "mep_plumbing"):
+            with self.subTest(family=family):
+                self.assertEqual(
+                    self.registry["task_family_scope"][family],
+                    ["autocad", "revit", "freecad", "bimcraft"],
+                )
+
     def test_each_host_uses_its_native_integration_mechanism(self):
         hosts = {item["host_id"]: item for item in self.registry["external_targets"]}
         self.assertEqual(hosts["autocad"]["integration"]["mechanism"], "native_dotnet_addin")
