@@ -31,8 +31,10 @@ internal static class Program
         try
         {
             string mode = args.FirstOrDefault(x => x.StartsWith("--", StringComparison.Ordinal)) ?? "--background";
-            string runtime = GetArgument(args, "--runtime-dir") ?? DefaultRuntimeDirectory();
-            runtime = Path.GetFullPath(runtime);
+            string? configuredRuntime = GetArgument(args, "--runtime-dir");
+            string runtime = Path.GetFullPath(string.IsNullOrWhiteSpace(configuredRuntime)
+                ? DefaultRuntimeDirectory()
+                : configuredRuntime);
 
             return mode switch
             {
@@ -409,16 +411,16 @@ internal static class Program
         return CryptographicOperations.FixedTimeEquals(actual, claimed);
     }
 
-    private static string GetArgument(string[] args, string name)
+    private static string? GetArgument(string[] args, string name)
     {
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
-        return string.Empty;
+        return null;
     }
 
     private static int ParseWaitSeconds(string[] args)
     {
-        string value = GetArgument(args, "--wait-seconds");
+        string value = GetArgument(args, "--wait-seconds") ?? string.Empty;
         return int.TryParse(value, out int parsed) ? Math.Clamp(parsed, 10, 300) : 180;
     }
 
