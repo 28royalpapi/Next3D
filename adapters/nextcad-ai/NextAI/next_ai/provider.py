@@ -113,6 +113,17 @@ def _local_get(path: str) -> dict:
 
 def _ensure_runtime_host(timeout_seconds: int = 240) -> None:
     """Start or join the shared hidden Windows supervisor; no Python server is required."""
+    try:
+        health = _local_get("/health")
+        models = _local_get("/v1/models")
+        entries = models.get("data", [])
+        if str(health.get("status", "")).casefold() == "ok" and isinstance(entries, list):
+            if any(isinstance(item, dict) and str(item.get("id", "")).casefold() == DEFAULT_MODEL.casefold()
+                   for item in entries):
+                return
+    except Exception:
+        pass
+
     if os.name != "nt":
         # A non-Windows developer setup may already have started the loopback server.
         try:
