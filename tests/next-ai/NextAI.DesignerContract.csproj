@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <Compile Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
   </ItemGroup>
 </Project>
