@@ -24,7 +24,15 @@ _CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
 _SCREENSHOT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.png"
 _REPORT = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Real-Desktop.json"
 _started = time.time()
-_deadline = _started + 180.0
+# The visual acceptance must not wait for local model initialisation. The panel
+# is a real GUI deliverable even while its background model worker is still
+# loading. Keep a sidecar trace so a hung Qt event loop is distinguishable from
+# a macro that never started.
+_TRACE = _CAPTURE_DIR / "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
+def _trace(message):
+    with _TRACE.open("a", encoding="utf-8") as stream:
+        stream.write("[%0.3f] %s\\n" % (time.time() - _started, message))
+_trace("macro entered")
 _state = {"finished": False, "error": None, "startup_dock_visible": False}
 
 
@@ -39,6 +47,7 @@ def _write_report_and_screenshot():
     if _state["finished"]:
         return
     _state["finished"] = True
+    _trace("capture callback entered")
     try:
         app = QtWidgets.QApplication.instance()
         main_window = Gui.getMainWindow()
@@ -47,6 +56,8 @@ def _write_report_and_screenshot():
 
         dock_before_explicit_show = _find_dock(main_window)
         autoload_dock_visible = bool(_state["startup_dock_visible"])
+        _trace("window ready; autoload_dock_visible=%s dock_found=%s" %
+               (autoload_dock_visible, bool(dock_before_explicit_show)))
 
         # If startup did not open the panel, open the SAME repository-owned panel
         # and record automatic startup separately; do not hide an autoload failure.
@@ -61,6 +72,7 @@ def _write_report_and_screenshot():
         dock.show()
         dock.raise_()
         app.processEvents()
+        _trace("NextAI dock shown")
 
         widget = dock.widget()
         widget_class = widget.__class__.__name__ if widget is not None else None
@@ -109,6 +121,7 @@ def _write_report_and_screenshot():
             catalog_error = str(exc)
 
         app.processEvents()
+        _trace("capturing FreeCAD main window")
         pixmap = main_window.grab()
         if pixmap.isNull():
             raise RuntimeError("Qt returned an empty screenshot for the real FreeCAD main window.")
@@ -159,6 +172,7 @@ def _write_report_and_screenshot():
         App.Console.PrintMessage("NEXTAI_FREECAD_REPORT=" + str(_REPORT) + "\n")
     except Exception as exc:
         _state["error"] = str(exc)
+        _trace("capture failure: " + traceback.format_exc())
         failure = {
             "test_type": "real_freecad_desktop_application_visual_smoke",
             "application": "FreeCAD",
@@ -171,22 +185,6 @@ def _write_report_and_screenshot():
         App.Console.PrintError("NEXTAI_FREECAD_VISUAL_SMOKE=FAIL " + str(exc) + "\n")
     finally:
         QtCore.QTimer.singleShot(1500, Gui.getMainWindow().close)
-
-
-def _wait_for_runtime_or_deadline():
-    try:
-        main_window = Gui.getMainWindow()
-        dock = _find_dock(main_window)
-        widget = dock.widget() if dock is not None else None
-        ready = bool(getattr(widget, "_runtime_ready", False)) if widget else False
-        if ready or time.time() >= _deadline:
-            _write_report_and_screenshot()
-            return
-    except Exception:
-        if time.time() >= _deadline:
-            _write_report_and_screenshot()
-            return
-    QtCore.QTimer.singleShot(2000, _wait_for_runtime_or_deadline)
 
 
 def _start_smoke():
@@ -205,9 +203,15 @@ def _start_smoke():
                 Gui.activateWorkbench("NextAIWorkbench")
             except Exception:
                 pass
-        QtCore.QTimer.singleShot(12000, _wait_for_runtime_or_deadline)
+        # Allow Qt to finish its normal layout and paint cycle, then capture
+        # immediately. A 180-second model readiness wait previously prevented
+        # any screenshot from being produced on a cold CI machine.
+        _trace("startup probe complete; scheduling visual capture")
+        QtCore.QTimer.singleShot(3500, _write_report_and_screenshot)
     except Exception:
+        _trace("startup callback failed: " + traceback.format_exc())
         _write_report_and_screenshot()
 
 
+_trace("FreeCAD and Qt imports complete")
 QtCore.QTimer.singleShot(8000, _start_smoke)
