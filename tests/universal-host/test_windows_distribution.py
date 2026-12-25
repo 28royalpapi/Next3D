@@ -265,12 +265,15 @@ class NativeWorkspaceLaunchTests(unittest.TestCase):
 
     def test_freecad_connector_installs_without_python_or_manual_workbench_search(self):
         install = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
-        self.assertIn('Join-Path $env:APPDATA "FreeCAD/user.cfg"', install)
-        self.assertIn('AutoloadModule', install)
+        self.assertIn("Get-NextAIFreeCADConfig", install)
+        self.assertIn('Join-Path $installation.user_config_dir "user.cfg"', install)
+        self.assertIn('Join-Path $installation.user_app_data_dir "Mod"', install)
+        self.assertIn("BackgroundAutoloadModules", install)
         self.assertIn('"NextAIWorkbench"', install)
         self.assertIn('adapters/freecad/NextAIWorkbench', install)
         self.assertNotIn('& python $freecadInstaller', install)
-        self.assertIn("NEXTAI_FREECAD_AUTOSTART=PASS", install)
+        self.assertIn("NEXTAI_FREECAD_BACKGROUND_AUTOLOAD=PASS", install)
+        self.assertNotIn('Join-Path $env:APPDATA "FreeCAD/user.cfg"', install)
         self.assertIn("Ensure-NextAIBuildTools", install)
         self.assertIn("dotnet-install.ps1", install)
         self.assertIn(' -Channel "10.0" ', install)
