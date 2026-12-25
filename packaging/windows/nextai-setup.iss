@@ -63,5 +63,11 @@ begin
       RaiseException('NextAI host integration failed (exit code ' + IntToStr(ResultCode) + '). Review %LOCALAPPDATA%\NextAI\Logs\connector-install.log and run the installer again after resolving the reported issue.');
 
     Log('NEXTAI_ZERO_TOUCH_HOST_INTEGRATION=PASS');
+    if not WizardSilent then
+      MsgBox(
+        'NextAI setup and automatic host detection are complete.' + #13#10 + #13#10 +
+        'Supported AutoCAD (2015–2027), Revit (2014–2027), FreeCAD and BIMCraft integrations were checked against the applications installed on this PC.' + #13#10 + #13#10 +
+        'Open your CAD/BIM application to use its installed NextAI integration. Connector details are recorded in %LOCALAPPDATA%\NextAI\Logs\connector-install.log.',
+        mbInformation, MB_OK);
   end;
 end;
