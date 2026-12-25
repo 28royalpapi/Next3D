@@ -321,16 +321,29 @@ jobs:
           $env:NEXTAI_CAPTURE_DIR = $captureDir
           $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
           $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $macro -PassThru
-          $deadline = (Get-Date).AddMinutes(5)
+          $deadline = (Get-Date).AddMinutes(3)
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
+          $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
           while ((Get-Date) -lt $deadline -and !(Test-Path $report)) {
             Start-Sleep -Seconds 2
             $process.Refresh()
             if ($process.HasExited -and !(Test-Path $report)) {
-              throw "FreeCAD exited before writing the real desktop capture. Exit code: $($process.ExitCode)."
+              $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro trace was never created." }
+              throw "FreeCAD exited before writing the real desktop capture. Exit code: $($process.ExitCode). Trace: $traceText"
             }
           }
-          if (!(Test-Path $report)) { throw "FreeCAD did not produce the desktop capture within five minutes." }
+          if (!(Test-Path $report)) {
+            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro trace was never created; the GUI macro was not entered." }
+            $process.Refresh()
+            $processInfo = if (!$process.HasExited) {
+              Get-Process -Id $process.Id -ErrorAction SilentlyContinue |
+                Select-Object Id, ProcessName, MainWindowHandle, MainWindowTitle, Responding |
+                ConvertTo-Json -Compress
+            } else {
+              "FreeCAD process exited with code $($process.ExitCode)."
+            }
+            throw "FreeCAD did not produce the desktop capture within three minutes. Process: $processInfo. Macro trace: $traceText"
+          }
           $result = Get-Content $report -Raw | ConvertFrom-Json
           if ($result.result -ne "PASS") { throw "NextAI real FreeCAD panel failed: $($result.error) $($result.startup_failure_reason)" }
           if ($result.application_version -notlike "26.3*") { throw "Unexpected FreeCAD version: $($result.application_version)" }
