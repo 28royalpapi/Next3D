@@ -66,6 +66,7 @@ jobs:
             throw "ObjectARX 2014 self-extractor did not present its destination prompt."
           }
           Start-Sleep -Milliseconds 800
+          Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.SendKeys]::SendWait("^a")
           [System.Windows.Forms.SendKeys]::SendWait($extract)
           [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
