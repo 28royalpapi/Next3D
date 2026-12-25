@@ -1,0 +1,131 @@
+name: NextAI real FreeCAD 26.3 desktop visual smoke
+
+on:
+  push:
+    branches:
+      - nextai-phase3-native-reconstruction-operator-20261224
+    paths:
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "adapters/universal-host/**"
+      - "tests/freecad/**"
+      - "scripts/Install-NextAI-Connectors.ps1"
+      - ".github/workflows/nextai-freecad-live-virtual-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-real-freecad-26-3-visual-smoke
+  cancel-in-progress: true
+
+jobs:
+  freecad-26-3-real-desktop:
+    name: Download FreeCAD 26.3, install NextAI and capture the real panel
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the completed single-file NextAI installer
+        uses: actions/download-artifact@v4
+        with:
+          name: NextAI-Setup-Windows
+          run-id: 51740313553
+          github-token: \${{ github.token }}
+          path: downloaded-nextai-setup
+
+      - name: Download official FreeCAD 26.3 portable Windows release
+        shell: pwsh
+        run: |
+          $url = "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-x86_64.7z"
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          curl.exe -L --fail --retry 3 --retry-delay 3 $url -o $archive
+          if ($LASTEXITCODE -ne 0) { throw "Official FreeCAD 26.3 download failed." }
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "097f7bb05e43770583599ed9f079ae3a70649be23a776fa7c426cb33c3413a5a"
+          if ($actual -ne $expected) { throw "FreeCAD 26.3 archive SHA-256 mismatch: $actual" }
+          Write-Host "FREECAD_26_3_DOWNLOAD=PASS"
+          Write-Host "FREECAD_26_3_SHA256=$actual"
+
+      - name: Extract and verify the real FreeCAD application
+        shell: pwsh
+        run: |
+          $sevenZipCommand = Get-Command 7z.exe -ErrorAction SilentlyContinue
+          $sevenZip = if ($sevenZipCommand) { $sevenZipCommand.Source } else { $null }
+          if (!$sevenZip) {
+            $candidates = @("$env:ProgramFiles\7-Zip\7z.exe", "\${env:ProgramFiles(x86)}\7-Zip\7z.exe")
+            $sevenZip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$sevenZip) { throw "7-Zip is required to extract the official FreeCAD portable release." }
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          $destination = Join-Path $env:RUNNER_TEMP "FreeCAD-26.3"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          & $sevenZip x -y "-o$destination" $archive
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD 26.3 extraction failed." }
+          $exe = Get-ChildItem $destination -Filter "FreeCAD.exe" -File -Recurse |
+            Select-Object -First 1
+          if (!$exe) { throw "The official FreeCAD archive did not contain FreeCAD.exe." }
+          "NEXTAI_FREECAD_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          Write-Host "FREECAD_26_3_EXECUTABLE=$($exe.FullName)"
+
+      - name: Install NextAI using the actual one-file Windows installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "downloaded-nextai-setup" -Filter "NextAI-Setup-Windows.exe" -File -Recurse |
+            Select-Object -First 1
+          if (!$setup) { throw "The completed NextAI single-file installer is missing." }
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "NextAI one-file installer returned exit code $($process.ExitCode)." }
+          $installRoot = Join-Path $env:LOCALAPPDATA "Programs\NextAI"
+          if (!(Test-Path (Join-Path $installRoot "NextAI.RuntimeHost.exe"))) {
+            throw "The installed shared NextAI Runtime Host is missing."
+          }
+          if (!(Test-Path (Join-Path $env:APPDATA "FreeCAD\Mod\NextAIWorkbench\InitGui.py"))) {
+            throw "The actual NextAI installer did not install the FreeCAD workbench."
+          }
+          if (!(Test-Path (Join-Path $env:APPDATA "FreeCAD\user.cfg"))) {
+            throw "The FreeCAD startup configuration was not written by the installer."
+          }
+          Write-Host "NEXTAI_SINGLE_FILE_INSTALL=PASS"
+          Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
+
+      - name: Run FreeCAD and capture its actual NextAI panel
+        shell: pwsh
+        run: |
+          $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts\freecad-26.3"
+          New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
+          $env:NEXTAI_CAPTURE_DIR = $captureDir
+          $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $macro -PassThru
+          $deadline = (Get-Date).AddMinutes(5)
+          $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
+          while ((Get-Date) -lt $deadline -and !(Test-Path $report)) {
+            Start-Sleep -Seconds 2
+            $process.Refresh()
+            if ($process.HasExited -and !(Test-Path $report)) {
+              throw "FreeCAD exited before writing the real desktop capture. Exit code: $($process.ExitCode)."
+            }
+          }
+          if (!(Test-Path $report)) { throw "FreeCAD did not produce the desktop capture within five minutes." }
+          $result = Get-Content $report -Raw | ConvertFrom-Json
+          if ($result.result -ne "PASS") { throw "NextAI real FreeCAD panel failed: $($result.error)" }
+          if ($result.application_version -notlike "26.3*") { throw "Unexpected FreeCAD version: $($result.application_version)" }
+          if (!$result.nextai_widget_loaded) { throw "The actual repository NextAIWidget did not load." }
+          if (!(Test-Path $result.screenshot)) { throw "The real FreeCAD window screenshot is missing." }
+          Write-Host "NEXTAI_REAL_FREECAD_26_3_GUI=PASS"
+          Write-Host "NEXTAI_FREECAD_AUTOLOAD_VISIBLE=$($result.startup_panel_auto_opened_before_manual_fallback)"
+          Write-Host "NEXTAI_FREECAD_RUNTIME_READY=$($result.runtime_ready)"
+          Write-Host "NEXTAI_FREECAD_TOOLBARS=$($result.native_toolbar_catalogue.toolbar_count)"
+          Write-Host "NEXTAI_FREECAD_TOOL_ACTIONS=$($result.native_toolbar_catalogue.toolbar_action_count)"
+          Write-Host "NEXTAI_FREECAD_SCREENSHOT=$($result.screenshot)"
+
+      - name: Upload the real FreeCAD screen, runtime state and UI catalogue
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Real-FreeCAD-26.3-Desktop-Capture
+          path: artifacts/freecad-26.3/
+          if-no-files-found: error
+          retention-days: 30
