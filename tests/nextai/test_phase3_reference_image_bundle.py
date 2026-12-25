@@ -24,11 +24,23 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         cls.gate = QUALITY_GATE.read_text(encoding="utf-8")
 
     def test_assistant_generated_floorplan_sheets_are_not_admitted(self):
-        self.assertFalse(self.inventory["tracked_image_files"]["engineering_reference_drawings_tracked"])
+        self.assertTrue(self.inventory["tracked_image_files"]["engineering_reference_drawings_tracked"])
+        self.assertEqual(self.inventory["tracked_image_files"]["count"], 6)
+        self.assertEqual(len(self.inventory["approved_visual_reference_previews"]), 4)
+        self.assertEqual(
+            {item["id"] for item in self.inventory["approved_visual_reference_previews"]},
+            {"A-201", "A-202", "E-101", "PL-DETAIL"},
+        )
+        self.assertTrue(all(
+            item["user_approved"] and not item["positive_training_eligible"]
+            for item in self.inventory["approved_visual_reference_previews"]
+        ))
         self.assertEqual(self.inventory["controlled_reference_image_bundles"], [])
         self.assertFalse(self.budget["reference_image_package"]["assistant_generated_floorplan_drafts_admitted"])
-        self.assertEqual(self.budget["reference_image_package"]["active_reference_image_count"], 0)
-        self.assertIn("REJECTED", self.inventory["status"])
+        self.assertEqual(self.budget["reference_image_package"]["active_reference_image_count"], 4)
+        self.assertIn("REJECTED", self.inventory["draft_disposition"]["status"])
+        self.assertFalse(self.inventory["draft_disposition"]["positive_training_eligibility"])
+        self.assertEqual(self.inventory["phase3_action_trace_assets"]["status"], "NOT_CAPTURED")
 
     def test_old_synthetic_geometry_and_image_manifests_are_absent(self):
         forbidden = (
