@@ -23,9 +23,11 @@ The local provider preparation is split into two explicit steps:
 1. patches/nextbim-local-provider.patch.gz adds the optional local-only provider route.
 2. scripts/fix-nextbim-local-provider-type.py migrates its endpoint and model alias to the shared NextAI llama.cpp service at 127.0.0.1:8001/v1/chat/completions, model alias next3d-nextai.
 
-The migration script verifies the fixed loopback endpoint, shared model alias and allow-list. It keeps the provider keyless and prohibits remote fallback. Do not point BIMCraft to a separate model on Ollama's default port. The model runtime must already be running locally; if it is unavailable, the app must show that state rather than switching to a paid or remote model.
+The migration script verifies the fixed loopback endpoint, shared model alias and allow-list. It keeps the provider keyless and prohibits remote fallback. Do not point BIMCraft to a separate model on Ollama's default port.
 
-The existing scripts/apply-source-patches.sh runs this migration after applying the pinned provider patch. This is the same runtime used by the AutoCAD/Revit conversational panel and the FreeCAD local agent.
+On Windows, NextAI Setup registers the shared hidden NextAI Runtime Host in the current user's startup entry. The supervisor detects the BIMCraft desktop process, starts the verified local model on 127.0.0.1:8001, and stops it after all supported CAD/BIM hosts have been closed for the idle grace period. BIMCraft reuses this one model; it does not start a second server or require the separate NextAI desktop window. If the local model cannot start, the existing Assistant reports the unavailable local provider; it must never fall back to a paid or remote model.
+
+The existing scripts/apply-source-patches.sh runs this migration after applying the pinned provider patch. The supervisor provides the same shared runtime used by the AutoCAD/Revit in-host panels and the FreeCAD workbench.
 
 ## Residential floor-plan behaviour
 
