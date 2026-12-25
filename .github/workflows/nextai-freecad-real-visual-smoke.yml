@@ -168,7 +168,7 @@ jobs:
           if (!(Test-Path $installation.user_cfg_path)) { throw "FreeCAD's versioned startup configuration was not written." }
           [xml]$freecadConfig = Get-Content $installation.user_cfg_path -Raw
           $backgroundNode = $freecadConfig.SelectSingleNode("/FCParameters/FCParamGroup[@Name='Root']/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/FCText[@Name='BackgroundAutoloadModules']")
-          if ($null -eq $backgroundNode -or ($backgroundNode.InnerText -split "," -notcontains "NextAIWorkbench")) {
+          if ($null -eq $backgroundNode -or (@($backgroundNode.InnerText -split ",") -notcontains "NextAIWorkbench")) {
             throw "FreeCAD's BackgroundAutoloadModules setting is missing from the real Root/BaseApp user parameter tree."
           }
           if ($installation.application_version -notlike "1.1*") {
