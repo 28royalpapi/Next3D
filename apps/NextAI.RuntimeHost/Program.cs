@@ -283,8 +283,8 @@ internal static class Program
         if (ReadString(runtime, "bind_host") != Host ||
             ReadString(runtime, "model_alias") != Alias ||
             ReadInt(runtime, "port") != Port ||
-            ReadBool(runtime, "cloud_fallback") ||
-            ReadBool(runtime, "api_key_required"))
+            !IsExplicitFalse(runtime, "cloud_fallback") ||
+            !IsExplicitFalse(runtime, "api_key_required"))
             throw new InvalidDataException("The model runtime is not configured for local-only NextAI inference.");
 
         var modelEntries = m.GetProperty("files").EnumerateArray().ToArray();
@@ -433,6 +433,8 @@ internal static class Program
         e.TryGetProperty(name, out JsonElement v) && v.TryGetInt64(out long n) ? n : -1;
     private static bool ReadBool(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
+    private static bool IsExplicitFalse(JsonElement e, string name) =>
+        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.False;
 
     private static void AppendLog(string path, string line)
     {
