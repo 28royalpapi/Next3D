@@ -121,6 +121,8 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn('NOT_CONFIGURED_NO_UNAMBIGUOUS_CLI', installer)
         self.assertIn('settingsPath.before-nextai', installer)
         self.assertIn('settingsPath.nextai.tmp', installer)
+        self.assertIn('System.Text.UTF8Encoding -ArgumentList $false', installer)
+        self.assertIn('[System.IO.File]::WriteAllText($temporary, $jsonText, $utf8NoBom)', installer)
         self.assertIn('More than one BIMCraft CLI is installed', installer)
         # The installer must report this as bridge setup, not falsely claim
         # that it has installed the patched native Assistant palette.
