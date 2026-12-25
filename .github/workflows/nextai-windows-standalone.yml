@@ -81,7 +81,176 @@ jobs:
           print("NEXTAI_LOCAL_APPROVAL_HANDOFF=PASS")
           PY
 
+  autodesk-versioned-packages:
+    name: ${{ matrix.host }} ${{ matrix.year }} ${{ matrix.runtime }} prebuilt add-in
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - host: AutoCAD
+            year: "2015"
+            runtime: net45
+          - host: AutoCAD
+            year: "2016"
+            runtime: net45
+          - host: AutoCAD
+            year: "2017"
+            runtime: net46
+          - host: AutoCAD
+            year: "2018"
+            runtime: net46
+          - host: AutoCAD
+            year: "2019"
+            runtime: net47
+          - host: AutoCAD
+            year: "2020"
+            runtime: net47
+          - host: Revit
+            year: "2014"
+            runtime: net40
+            package_id: Revit_All_Main_Versions_API_x64
+            package_ui_id: ""
+          - host: Revit
+            year: "2015"
+            runtime: net45
+            package_id: Revit.RevitApi.x64
+            package_ui_id: "Revit.RevitApiUI.x64"
+          - host: Revit
+            year: "2016"
+            runtime: net452
+            package_id: Revit_API_x64
+            package_ui_id: ""
+          - host: Revit
+            year: "2017"
+            runtime: net452
+            package_id: Revit_API_x64
+            package_ui_id: ""
+          - host: Revit
+            year: "2018"
+            runtime: net452
+            package_id: Revit_API_x64
+            package_ui_id: ""
+          - host: Revit
+            year: "2019"
+            runtime: net47
+            package_id: Revit_API_x64
+            package_ui_id: ""
+          - host: Revit
+            year: "2020"
+            runtime: net472
+            package_id: Revit_API_x64
+            package_ui_id: ""
+          - host: AutoCAD
+            year: "2021"
+            runtime: net48
+          - host: AutoCAD
+            year: "2022"
+            runtime: net48
+          - host: AutoCAD
+            year: "2023"
+            runtime: net48
+          - host: AutoCAD
+            year: "2024"
+            runtime: net48
+          - host: AutoCAD
+            year: "2025"
+            runtime: net8
+          - host: AutoCAD
+            year: "2025"
+            runtime: net10
+          - host: AutoCAD
+            year: "2026"
+            runtime: net8
+          - host: AutoCAD
+            year: "2026"
+            runtime: net10
+          - host: AutoCAD
+            year: "2027"
+            runtime: net10
+          - host: Revit
+            year: "2021"
+            runtime: net48
+          - host: Revit
+            year: "2022"
+            runtime: net48
+          - host: Revit
+            year: "2023"
+            runtime: net48
+          - host: Revit
+            year: "2024"
+            runtime: net48
+          - host: Revit
+            year: "2025"
+            runtime: net8
+          - host: Revit
+            year: "2025"
+            runtime: net10
+          - host: Revit
+            year: "2026"
+            runtime: net8
+          - host: Revit
+            year: "2026"
+            runtime: net10
+          - host: Revit
+            year: "2027"
+            runtime: net10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile the exact host/year/runtime connector against its matching API reference
+        shell: pwsh
+        run: |
+          $hostName = "${{ matrix.host }}"
+          $year = "${{ matrix.year }}"
+          $runtime = "${{ matrix.runtime }}"
+          $hostSlug = $hostName.ToLowerInvariant()
+          $legacy = [int]$year -lt 2021
+          if ($legacy) {
+            $project = if ($hostName -eq "AutoCAD") { "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj" } else { "adapters/revit-legacy/NextAI.Revit.Legacy.csproj" }
+            $args = @("build", $project, "--configuration", "Release", "-p:LegacyTargetFramework=$runtime", "-p:NextAIUseNuGetHostSdk=true")
+            if ($hostName -eq "AutoCAD") {
+              $versions = @{"2015"="20.0.0"; "2016"="20.1.0"; "2017"="21.0.2"; "2018"="22.0.0"; "2019"="23.0.0"; "2020"="23.1.0"}
+              $args += "-p:AutoCADApiPackageVersion=$($versions[$year])"
+              $assemblyName = "NextAI.AutoCAD.Legacy.dll"
+            } else {
+              $versions = @{"2014"="2014.0.0"; "2015"="2015.0.0"; "2016"="2016.0.0"; "2017"="2017.0.0"; "2018"="2018.0.0"; "2019"="2019.0.0"; "2020"="2020.0.0"}
+              $args += @("-p:RevitApiPackageId=${{ matrix.package_id }}", "-p:RevitApiUiPackageId=${{ matrix.package_ui_id }}", "-p:RevitApiPackageVersion=$($versions[$year])")
+              $assemblyName = "NextAI.Revit.Legacy.dll"
+            }
+          } else {
+            $project = if ($hostName -eq "AutoCAD") { "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj" } else { "adapters/revit/NextAI.Revit/NextAI.Revit.csproj" }
+            $property = if ($hostName -eq "AutoCAD") { "AutoCAD" } else { "Revit" }
+            $args = @("build", $project, "--configuration", "Release", "-p:$($property)Year=$year", "-p:$($property)Runtime=$runtime", "-p:$($property)UseNuGetSdk=true")
+            $assemblyName = if ($hostName -eq "AutoCAD") { "NextAI.AutoCAD.dll" } else { "NextAI.Revit.dll" }
+          }
+          $buildOut = Join-Path $env:GITHUB_WORKSPACE "build/nextai-prebuilt/$hostName/$year/$runtime"
+          New-Item -ItemType Directory -Force -Path $buildOut | Out-Null
+          $args += @("--output", $buildOut)
+          & dotnet @args
+          if ($LASTEXITCODE -ne 0) { throw "$hostName $year $runtime API compilation failed." }
+          $assembly = Join-Path $buildOut $assemblyName
+          if (!(Test-Path $assembly)) { throw "Expected connector DLL was not produced: $assembly" }
+          Write-Host "NEXTAI_PREBUILT_API_CONNECTOR=PASS $hostName $year $runtime"
+          $destination = "dist/NextAI-Windows/connectors/Autodesk"
+          python scripts/package_nextai_autodesk_addins.py --host $hostSlug --year $year --runtime $runtime --assembly $assembly --destination-root $destination
+          if ($LASTEXITCODE -ne 0) { throw "Could not package $hostName $year $runtime add-in." }
+      - name: Upload this exact versioned Autodesk add-in package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-autodesk-${{ matrix.host }}-${{ matrix.year }}-${{ matrix.runtime }}
+          path: dist/NextAI-Windows/connectors/Autodesk/
+          if-no-files-found: error
+          retention-days: 30
   windows-desktop:
+    needs: autodesk-versioned-packages
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -182,6 +351,12 @@ jobs:
           Copy-Item "apps/NextAI.Desktop/connectors/README.md" "dist/NextAI-Windows/CONNECTORS-README.txt" -Force
           Write-Host "NEXTAI_FOUR_NATIVE_CONNECTOR_KIT=PASS"
           Write-Host "NEXTAI_STANDALONE_WINDOWS_PACKAGE=PASS"
+      - name: Download prebuilt exact-version AutoCAD and Revit add-ins
+        uses: actions/download-artifact@v4
+        with:
+          pattern: nextai-autodesk-*
+          path: dist/NextAI-Windows/connectors/Autodesk
+          merge-multiple: true
       - name: Upload standalone NextAI assistant with its local model runtime
         uses: actions/upload-artifact@v4
         with:
