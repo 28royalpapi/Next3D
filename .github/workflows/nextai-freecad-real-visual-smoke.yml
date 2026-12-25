@@ -166,6 +166,11 @@ jobs:
           $installation = $installation[0]
           if (!(Test-Path $installation.workbench_initgui_path)) { throw "The real FreeCAD workbench was not installed in the runtime-reported Mod directory." }
           if (!(Test-Path $installation.user_cfg_path)) { throw "FreeCAD's versioned startup configuration was not written." }
+          [xml]$freecadConfig = Get-Content $installation.user_cfg_path -Raw
+          $backgroundNode = $freecadConfig.SelectSingleNode("/FCParameters/FCParamGroup[@Name='Root']/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/FCText[@Name='BackgroundAutoloadModules']")
+          if ($null -eq $backgroundNode -or ($backgroundNode.InnerText -split "," -notcontains "NextAIWorkbench")) {
+            throw "FreeCAD's BackgroundAutoloadModules setting is missing from the real Root/BaseApp user parameter tree."
+          }
           if ($installation.application_version -notlike "1.1*") {
             Write-Warning "FreeCAD API version reported as $($installation.application_version); product title is checked after GUI launch."
           }
@@ -177,6 +182,36 @@ jobs:
           Write-Host "NEXTAI_SINGLE_FILE_INSTALL=PASS"
           Write-Host "NEXTAI_FREECAD_VERSIONED_WORKBENCH=PASS"
           Write-Host "NEXTAI_FREECAD_VERSIONED_AUTOLOAD_CONFIG=PASS"
+
+      - name: Preserve the exact FreeCAD installer receipt, config and installed module tree
+        shell: pwsh
+        run: |
+          $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/freecad-26.3-visual"
+          New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
+          $logRoot = Join-Path $env:LOCALAPPDATA "NextAI/Logs"
+          foreach ($name in @("connector-install.log","freecad-installations.json")) {
+            $source = Join-Path $logRoot $name
+            if (Test-Path $source) { Copy-Item $source (Join-Path $captureDir $name) -Force }
+          }
+          $setupLog = Join-Path $env:RUNNER_TEMP "NextAI-FreeCAD-26.3-setup.log"
+          if (Test-Path $setupLog) { Copy-Item $setupLog (Join-Path $captureDir "NextAI-Setup-Windows-install.log") -Force }
+          $receipt = Join-Path $logRoot "freecad-installations.json"
+          if (Test-Path $receipt) {
+            $data = Get-Content $receipt -Raw | ConvertFrom-Json
+            $index = 0
+            foreach ($installation in $data.installations) {
+              $index++
+              if (Test-Path $installation.user_cfg_path) {
+                Copy-Item $installation.user_cfg_path (Join-Path $captureDir "freecad-user-$index.cfg") -Force
+              }
+              $module = $installation.workbench_path
+              if (Test-Path $module) {
+                Get-ChildItem $module -Recurse -File |
+                  ForEach-Object { $_.FullName.Substring($module.Length).TrimStart("\") } |
+                  Set-Content (Join-Path $captureDir "freecad-workbench-$index-files.txt")
+              }
+            }
+          }
 
       - name: Launch real FreeCAD with the in-process acceptance macro
         shell: pwsh
