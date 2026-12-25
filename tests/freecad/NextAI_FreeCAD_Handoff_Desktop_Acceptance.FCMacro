@@ -1,0 +1,238 @@
+# Real FreeCAD GUI acceptance of the installed NextAI approval handoff.
+# Uses the same host_handoff queue and dock poller as a customer installation.
+import os
+import sys
+import json
+import time
+import traceback
+from pathlib import Path
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide6 import QtCore, QtWidgets
+except ImportError:
+    try:
+        from PySide2 import QtCore, QtWidgets
+    except ImportError:
+        from PySide import QtCore, QtGui as QtWidgets
+
+CAPTURE = Path(os.environ.get("NEXTAI_CAPTURE_DIR", str(Path.home() / "NextAI-Handoff-Acceptance")))
+CAPTURE.mkdir(parents=True, exist_ok=True)
+REPORT = CAPTURE / "NextAI-FreeCAD-26.3-Operator-Handoff.json"
+SCREENSHOT = CAPTURE / "NextAI-FreeCAD-26.3-Handoff-Operator.png"
+PROJECT = CAPTURE / "NextAI-FreeCAD-26.3-Handoff-Operator.FCStd"
+TRACE = CAPTURE / "NextAI-FreeCAD-26.3-Operator-Handoff.trace.log"
+STARTED = time.time()
+STATE = {"finished": False, "request_id": None, "startup_panel_visible": False}
+
+def trace(message):
+    with TRACE.open("a", encoding="utf-8") as stream:
+        stream.write("[%0.3f] %s\n" % (time.time() - STARTED, message))
+
+def fail(error):
+    if STATE["finished"]:
+        return
+    STATE["finished"] = True
+    trace("FAIL: " + str(error))
+    details = {
+        "suite": "nextai_freecad_installed_gui_approved_handoff_edit_undo_save_reopen",
+        "application": "FreeCAD",
+        "application_version": ".".join(str(part) for part in App.Version()[:3]),
+        "result": "FAIL",
+        "error": str(error),
+        "traceback": traceback.format_exc(),
+        "request_id": STATE["request_id"],
+        "startup_panel_visible_before_request": STATE["startup_panel_visible"],
+    }
+    REPORT.write_text(json.dumps(details, indent=2), encoding="utf-8")
+    try:
+        main_window = Gui.getMainWindow()
+        main_window.showMaximized()
+        QtWidgets.QApplication.instance().processEvents()
+        pixmap = main_window.grab()
+        if not pixmap.isNull():
+            pixmap.save(str(SCREENSHOT), "PNG")
+    except Exception as screenshot_error:
+        trace("failure screenshot: " + str(screenshot_error))
+    App.Console.PrintError("NEXTAI_FREECAD_OPERATOR_HANDOFF=FAIL " + str(error) + "\n")
+    QtCore.QTimer.singleShot(1500, Gui.getMainWindow().close)
+
+def _find_nextai_dock(main_window):
+    for dock in main_window.findChildren(QtWidgets.QDockWidget):
+        if dock.objectName() == "NextAIWorkspaceDock":
+            return dock
+    return None
+
+def start_handoff():
+    try:
+        main_window = Gui.getMainWindow()
+        main_window.showMaximized()
+        QtWidgets.QApplication.instance().processEvents()
+        dock = _find_nextai_dock(main_window)
+        STATE["startup_panel_visible"] = bool(dock is not None and dock.isVisible())
+        if not STATE["startup_panel_visible"]:
+            raise RuntimeError("The NextAI dock was not visible automatically in the second fresh FreeCAD process.")
+        if App.ActiveDocument is not None:
+            raise RuntimeError("A fresh FreeCAD process unexpectedly opened an existing active document.")
+
+        panel_module = __import__("nextai_panel")
+        workbench_root = Path(panel_module.__file__).resolve().parent
+        universal_host = workbench_root / "universal-host"
+        if not universal_host.is_dir():
+            raise RuntimeError("The installed NextAI workbench is missing its adjacent universal-host package.")
+        if str(universal_host) not in sys.path:
+            sys.path.insert(0, str(universal_host))
+        from host_handoff import publish_approved_floor_plan, root_dir
+
+        pending_dir = root_dir() / "pending" / "freecad"
+        if pending_dir.exists() and any(pending_dir.glob("*.json")):
+            raise RuntimeError("The FreeCAD approval queue was not empty before this isolated acceptance test.")
+
+        plan = {
+            "schema_version": "1.0.0",
+            "units": "mm",
+            "building_name": "NextAI Live Operator Acceptance",
+            "storey_name": "Ground Floor",
+            "envelope": {"width_mm": 12000, "depth_mm": 15000},
+            "wall_height_mm": 2700,
+            "wall_thickness_mm": 150,
+            "rooms": [
+                {
+                    "id": "living",
+                    "name": "Living Room",
+                    "rect": {"x_mm": 150, "y_mm": 150, "width_mm": 5000, "depth_mm": 4500},
+                },
+                {
+                    "id": "bedroom",
+                    "name": "Bedroom",
+                    "rect": {"x_mm": 5400, "y_mm": 150, "width_mm": 3500, "depth_mm": 3500},
+                },
+            ],
+        }
+        queued = publish_approved_floor_plan("freecad", plan)
+        STATE["request_id"] = queued["request_id"]
+        result_path = root_dir() / "results" / (queued["request_id"] + ".json")
+        deadline = time.time() + 60.0
+        trace("approved plan queued; waiting for the installed NextAI dock poller: " + queued["request_id"])
+
+        def poll_handoff_result():
+            if STATE["finished"]:
+                return
+            try:
+                if not result_path.is_file():
+                    if time.time() >= deadline:
+                        raise TimeoutError("The installed NextAI dock did not complete the approved request within 60 seconds.")
+                    QtCore.QTimer.singleShot(500, poll_handoff_result)
+                    return
+
+                result_envelope = json.loads(result_path.read_text(encoding="utf-8"))
+                result = result_envelope.get("result", {})
+                if result.get("status") != "succeeded":
+                    raise RuntimeError("The installed NextAI dock rejected the approved native operation: " + str(result.get("error")))
+                if result.get("geometry_validation") != "PASS":
+                    raise RuntimeError("The installed NextAI dock did not return a passing native geometry receipt.")
+                native_objects = result.get("native_objects", [])
+                if len(native_objects) < 4:
+                    raise RuntimeError("The approved plan created too few native FreeCAD objects: %s" % len(native_objects))
+
+                doc = App.ActiveDocument
+                if doc is None:
+                    raise RuntimeError("The installed dock returned success but no active FreeCAD document exists.")
+                names = [str(item.get("name", "")) for item in native_objects]
+                if any(not name or doc.getObject(name) is None for name in names):
+                    raise RuntimeError("The active FreeCAD document is missing one or more objects in the native handoff receipt.")
+
+                # Perform a genuine native edit, then exercise FreeCAD Undo and
+                # assert that it restores the exact original label.
+                target = doc.getObject(names[0])
+                original_label = str(target.Label)
+                doc.openTransaction("NextAI acceptance: edit native object")
+                target.Label = original_label + " — operator edit check"
+                doc.commitTransaction()
+                if str(target.Label) != original_label + " — operator edit check":
+                    raise RuntimeError("FreeCAD did not apply the native object edit.")
+                doc.undo()
+                doc.recompute()
+                undo_restored = str(target.Label) == original_label
+                if not undo_restored:
+                    raise RuntimeError("FreeCAD Undo did not restore the original native object label.")
+
+                doc.recompute()
+                object_count_before_close = len(doc.Objects)
+                doc.saveAs(str(PROJECT))
+                if not PROJECT.is_file() or PROJECT.stat().st_size <= 0:
+                    raise RuntimeError("FreeCAD did not write a non-empty native FCStd project.")
+                doc_name = doc.Name
+                App.closeDocument(doc_name)
+                reopened = App.openDocument(str(PROJECT))
+                reopened.recompute()
+                reopened_count = len(reopened.Objects)
+                if reopened_count != object_count_before_close:
+                    raise RuntimeError("The native object inventory changed across save/close/reopen.")
+                missing_after_reopen = [name for name in names if reopened.getObject(name) is None]
+                if missing_after_reopen:
+                    raise RuntimeError("Native handoff objects were lost after reopen: " + ", ".join(missing_after_reopen))
+
+                invalid_shapes = []
+                for name in names:
+                    obj = reopened.getObject(name)
+                    shape = getattr(obj, "Shape", None)
+                    if shape is not None and (shape.isNull() or not shape.isValid()):
+                        invalid_shapes.append(name)
+                if invalid_shapes:
+                    raise RuntimeError("Native geometry became invalid after reopen: " + ", ".join(invalid_shapes))
+
+                try:
+                    view = Gui.activeDocument().activeView()
+                    view.viewTop()
+                    view.fitAll()
+                except Exception:
+                    pass
+                QtWidgets.QApplication.instance().processEvents()
+                pixmap = main_window.grab()
+                if pixmap.isNull() or not pixmap.save(str(SCREENSHOT), "PNG"):
+                    raise RuntimeError("Could not capture the real FreeCAD window after native operator reconstruction.")
+
+                STATE["finished"] = True
+                report = {
+                    "suite": "nextai_freecad_installed_gui_approved_handoff_edit_undo_save_reopen",
+                    "application": "FreeCAD",
+                    "application_version": ".".join(str(part) for part in App.Version()[:3]),
+                    "result": "PASS",
+                    "request_id": queued["request_id"],
+                    "approved_by_user": True,
+                    "operation": "create_floor_plan",
+                    "startup_panel_visible_before_request": STATE["startup_panel_visible"],
+                    "native_object_count": len(native_objects),
+                    "native_object_names": names,
+                    "geometry_validation": result["geometry_validation"],
+                    "native_edit_applied": True,
+                    "undo_restored_original_label": undo_restored,
+                    "project_path": str(PROJECT),
+                    "object_count_before_close": object_count_before_close,
+                    "object_count_after_reopen": reopened_count,
+                    "all_native_objects_persisted": True,
+                    "all_native_shapes_valid_after_reopen": True,
+                    "screenshot": str(SCREENSHOT),
+                    "screenshot_width": int(pixmap.width()),
+                    "screenshot_height": int(pixmap.height()),
+                    "result_receipt_path": str(result_path),
+                    "elapsed_seconds": round(time.time() - STARTED, 2),
+                }
+                REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+                trace("PASS: installed NextAI handoff, native edit, undo, save and reopen")
+                App.Console.PrintMessage("NEXTAI_FREECAD_OPERATOR_HANDOFF=PASS\n")
+                QtCore.QTimer.singleShot(2000, Gui.getMainWindow().close)
+            except Exception as exc:
+                fail(exc)
+
+        # The real workbench poller is a separate Qt timer. Never block the GUI
+        # thread while waiting for the host to claim and execute the approved job.
+        QtCore.QTimer.singleShot(500, poll_handoff_result)
+    except Exception as exc:
+        fail(exc)
+
+trace("NextAI real GUI handoff acceptance macro entered")
+QtCore.QTimer.singleShot(5000, start_handoff)
