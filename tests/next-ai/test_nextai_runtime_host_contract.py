@@ -74,7 +74,7 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("[UninstallRun]", installer)
         self.assertIn("--stop", installer)
         self.assertIn("NextAI Runtime Host", installer)
-        self.assertIn("Open AutoCAD, Revit, FreeCAD or BIMCraft", installer)
+        self.assertIn("Open your CAD/BIM application", installer)
         connector_installer = self.read("scripts/Install-NextAI-Connectors.ps1")
         self.assertIn("NextAI.RuntimeHost.exe", connector_installer)
         self.assertIn("NextAI Runtime Host", connector_installer)
