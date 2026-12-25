@@ -1,9 +1,9 @@
 {
   "schema_version": "nextai.phase3.reference-asset-inventory.v1",
-  "audit_date": "2026-12-24",
+  "audit_date": "2026-12-25",
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
-  "audited_commit": "3d6d5b0f90cbf02047ab140cf16446ee35ba887a",
+  "audited_commit": "0c9fed2f41c24200de22a6859d7adf27c8eefecc",
   "status": "PARTIAL_USER_APPROVED_SOURCE_PREVIEWS_TRACKED_FULL_NATIVE_TRAINING_BUNDLE_BLOCKED",
   "tracked_image_files": {
     "count": 6,
@@ -86,7 +86,7 @@
   "user_approval_items": [
     "Approve the same-reference/four-independent-native-reconstruction rule.",
     "Approve the coordinated same-building architecture/electrical/HVAC/plumbing packet as a required common task family.",
-    "Review the source-material status and approve the sources or replace them with user-selected references.",
+    "The user has visually approved the four current source-preview PNGs; any additional source sheets still require visual review before use.",
     "Approve the full 6,000-step run only after the paired native trace and data-volume gates pass."
   ],
   "additional_repository_builders": [
@@ -232,7 +232,7 @@
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
     "required_before_training": [
-      "Review the Innerscene 17 x 9 m A-201 ground-floor and A-202 upper-floor source sheets; approval does not waive full source download, all-sheet reconciliation or MEP requirements.",
+      "The user has visually approved the A-201/A-202 reference previews; this does not waive original source materialization, reconciliation of all indexed sheets or the complete same-building MEP requirement.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
       "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
       "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels, or mark the MEP source group incomplete.",
