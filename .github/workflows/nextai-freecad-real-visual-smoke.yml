@@ -5,6 +5,7 @@ on:
     branches: [nextai-phase3-native-reconstruction-operator-20261224]
     paths:
       - "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
+      - "tests/freecad/NextAIVisualAcceptanceProbe/**"
       - "adapters/freecad/NextAIWorkbench/**"
       - "adapters/nextcad-ai/NextAI/next_ai/**"
       - "scripts/Install-NextAI-Connectors.ps1"
@@ -96,18 +97,22 @@ jobs:
           $captureDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/freecad-26.3-visual"
           New-Item -ItemType Directory -Force -Path $captureDir | Out-Null
           $env:NEXTAI_CAPTURE_DIR = $captureDir
+          $env:NEXTAI_CAPTURE_MACRO = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
           $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
           $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
-          $macro = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
-          # FreeCAD's documented Windows form passes the quoted .FCMacro
-          # as one command-line argument. Keep the quoting explicit and save
-          # the exact launch command for diagnosing a GUI that opens but does
-          # not execute the macro.
-          $macroArgument = '"' + $macro + '"'
-          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '" ' + $macroArgument
+          # Install a temporary test-only FreeCAD Mod. Its InitGui.py runs
+          # from inside the genuine application after the normal workbench
+          # startup, then invokes the repository screenshot macro through
+          # FreeCAD's own GUI Python interpreter. The probe is not part of the
+          # customer installer and is removed with this hosted CI VM.
+          $probeSource = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe"
+          $probeTarget = Join-Path $env:APPDATA "FreeCAD/Mod/NextAIVisualAcceptanceProbe"
+          New-Item -ItemType Directory -Force -Path $probeTarget | Out-Null
+          Copy-Item (Join-Path $probeSource "InitGui.py") (Join-Path $probeTarget "InitGui.py") -Force
+          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '"'
           Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
-          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $macroArgument -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
           $deadline = (Get-Date).AddMinutes(3)
@@ -120,7 +125,9 @@ jobs:
             }
           }
           if (!(Test-Path $report)) {
-            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The macro did not create its trace file." }
+            $traceText = if (Test-Path $trace) { Get-Content $trace -Raw } else { "The screenshot macro did not create its trace file." }
+            $probeLog = Join-Path $captureDir "NextAI-FreeCAD-26.3-Startup-Probe.log"
+            if (Test-Path $probeLog) { $traceText += "`nSTARTUP PROBE:`n" + (Get-Content $probeLog -Raw) }
             $process.Refresh()
             $procInfo = if (!$process.HasExited) {
               Get-Process -Id $process.Id -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, MainWindowHandle, MainWindowTitle, Responding | ConvertTo-Json -Compress
