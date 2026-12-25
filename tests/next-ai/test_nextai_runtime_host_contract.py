@@ -62,16 +62,18 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("NextAI.RuntimeHost.exe", provider)
         self.assertIn("remote fallback", provider.lower())
 
-    def test_windows_installer_registers_and_stops_the_per_user_supervisor(self):
+    def test_windows_installer_runs_connectors_automatically_and_cleans_up_the_runtime(self):
         installer = self.read("packaging/windows/nextai-setup.iss")
-        self.assertIn("CurrentVersion" + chr(92) + "Run", installer)
         self.assertIn("NextAI.RuntimeHost.exe", installer)
-        self.assertIn("--background", installer)
+        self.assertIn("Install-NextAI-Connectors.ps1", installer)
+        self.assertIn("RaiseException(", installer)
+        self.assertNotIn("[Registry]", installer)
+        self.assertNotIn("[Run]", installer)
+        self.assertNotIn("[Tasks]", installer)
+        self.assertNotIn("Tasks: hostintegration", installer)
         self.assertIn("[UninstallRun]", installer)
         self.assertIn("--stop", installer)
-        self.assertIn("Tasks: hostintegration", installer)
-        run_section = installer.split("[Run]", 1)[1].split("[UninstallRun]", 1)[0]
-        self.assertNotIn('Filename: "{app}' + chr(92) + 'NextAI.exe"', run_section)
+        self.assertIn("NextAI Runtime Host", installer)
         self.assertIn("Open AutoCAD, Revit, FreeCAD or BIMCraft", installer)
         connector_installer = self.read("scripts/Install-NextAI-Connectors.ps1")
         self.assertIn("NextAI.RuntimeHost.exe", connector_installer)
@@ -100,6 +102,9 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn('Join-Path $installation.user_config_dir "user.cfg"', installer)
         self.assertIn('freecad-installations.json', installer)
         self.assertIn("NEXTAI_FREECAD_VERSIONED_CONFIG=", installer)
+        self.assertIn("BackgroundAutoloadModules", installer)
+        self.assertIn("NEXTAI_FREECAD_BACKGROUND_AUTOLOAD=PASS", installer)
+        self.assertIn("Migrate older NextAI installations", installer)
         self.assertNotIn('$freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"', installer)
         # Create each destination before copying to avoid Copy-Item flattening
         # into a leaf when the target directory does not yet exist.
