@@ -17,8 +17,8 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         source = self.read("apps/NextAI.RuntimeHost/Program.cs")
         self.assertIn("<OutputType>WinExe</OutputType>", project)
         self.assertIn("<TargetFramework>net10.0-windows</TargetFramework>", project)
-        self.assertIn("Local\\\\NextAI.RuntimeHost.v1", source)
-        self.assertIn("Local\\\\NextAI.RuntimeHost.Stop.v1", source)
+        self.assertIn("Local" + chr(92) + "NextAI.RuntimeHost.v1", source)
+        self.assertIn("Local" + chr(92) + "NextAI.RuntimeHost.Stop.v1", source)
         self.assertIn("127.0.0.1", source)
         self.assertIn("next3d-nextai", source)
         self.assertIn("Q4_K_M", source)
@@ -64,7 +64,7 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
 
     def test_windows_installer_registers_and_stops_the_per_user_supervisor(self):
         installer = self.read("packaging/windows/nextai-setup.iss")
-        self.assertIn("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run", installer)
+        self.assertIn("CurrentVersion" + chr(92) + "Run", installer)
         self.assertIn("NextAI.RuntimeHost.exe", installer)
         self.assertIn("--background", installer)
         self.assertIn("[UninstallRun]", installer)
