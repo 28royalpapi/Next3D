@@ -61,6 +61,9 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("Multiple $hostName $year install-directory overrides", builder)
         self.assertIn("The detected $hostName $year install directory no longer exists", builder)
         self.assertIn("Get-InstalledProductVersion", builder)
+        self.assertIn('$autoCADYears = @("2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")', installer)
+        self.assertIn('$revitYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")', installer)
+        self.assertNotIn('$autodeskYears =', installer)
 
     def test_windows_workflow_builds_and_uploads_one_click_installer(self):
         workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
