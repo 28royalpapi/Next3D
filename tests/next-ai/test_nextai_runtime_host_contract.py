@@ -85,6 +85,13 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("PublishSingleFile=true", workflow)
         self.assertIn("test_nextai_runtime_host_contract.py", workflow)
 
+    def test_connector_installer_writes_diagnostics_for_real_desktop_acceptance(self):
+        installer = self.read("scripts/Install-NextAI-Connectors.ps1")
+        self.assertIn("NextAI/Logs", installer)
+        self.assertIn("connector-install.log", installer)
+        self.assertIn("Start-Transcript", installer)
+        self.assertIn("Stop-Transcript", installer)
+
     def test_autodesk_2025_and_2026_runtime_is_detected_without_customer_choice(self):
         builder = self.read("scripts/build-nextai-windows-addins.ps1")
         self.assertIn("Get-InstalledProductVersion", builder)
