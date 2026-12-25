@@ -91,15 +91,20 @@ class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
         self.assertIn("connector-install.log", installer)
         self.assertIn("Start-Transcript", installer)
         self.assertIn("Stop-Transcript", installer)
-        # The first FreeCAD copy must target an existing directory; otherwise
-        # PowerShell can treat the destination as a leaf and fail when it
-        # encounters the next source folder.
-        freecad_copy = installer.split("foreach ($entry in $freecadSources)", 1)[1].split("$userCfg =", 1)[0]
-        self.assertIn("New-Item -ItemType Directory -Force -Path $to | Out-Null", freecad_copy)
-        self.assertLess(
-            freecad_copy.index("New-Item -ItemType Directory -Force -Path $to | Out-Null"),
-            freecad_copy.index("Copy-Item -Path (Join-Path $from"),
-        )
+        self.assertIn("function Get-NextAIFreeCADCommandPaths", installer)
+        self.assertIn("function Get-NextAIFreeCADConfig", installer)
+        self.assertIn("FreeCADCmd.exe", installer)
+        self.assertIn("App.getUserAppDataDir()", installer)
+        self.assertIn("App.getUserConfigDir()", installer)
+        self.assertIn('Join-Path $installation.user_app_data_dir "Mod"', installer)
+        self.assertIn('Join-Path $installation.user_config_dir "user.cfg"', installer)
+        self.assertIn('freecad-installations.json', installer)
+        self.assertIn("NEXTAI_FREECAD_VERSIONED_CONFIG=", installer)
+        self.assertNotIn('$freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"', installer)
+        # Create each destination before copying to avoid Copy-Item flattening
+        # into a leaf when the target directory does not yet exist.
+        self.assertIn('New-Item -ItemType Directory -Force -Path $to | Out-Null', installer)
+        self.assertIn('Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force', installer)
         # Stop the transcript before appending trap details to its locked file.
         trap_body = installer.split("trap {", 1)[1].split("exit 1", 1)[0]
         self.assertLess(
