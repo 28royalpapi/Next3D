@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+from pathlib import Path
+import json
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ZeroTouchRuntimeHostContractTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_runtime_host_is_a_self_contained_windows_background_supervisor(self):
+        project = self.read("apps/NextAI.RuntimeHost/NextAI.RuntimeHost.csproj")
+        source = self.read("apps/NextAI.RuntimeHost/Program.cs")
+        self.assertIn("<OutputType>WinExe</OutputType>", project)
+        self.assertIn("<TargetFramework>net10.0-windows</TargetFramework>", project)
+        self.assertIn("Local\\\\NextAI.RuntimeHost.v1", source)
+        self.assertIn("Local\\\\NextAI.RuntimeHost.Stop.v1", source)
+        self.assertIn("127.0.0.1", source)
+        self.assertIn("next3d-nextai", source)
+        self.assertIn("Q4_K_M", source)
+        self.assertIn("Q8_0", source)
+        self.assertIn("SHA256.HashData", source)
+        self.assertIn("cloud_fallback", source)
+        self.assertIn("api_key_required", source)
+        self.assertIn("TimeSpan.FromMinutes(2)", source)
+        for process_name in ("acad", "revit", "freecad", "bimcraft", "nextbim"):
+            self.assertIn('"' + process_name + '"', source.lower())
+
+    def test_current_dotnet_chat_starts_or_joins_shared_runtime_before_model_call(self):
+        control = self.read(
+            "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
+        )
+        self.assertIn("await NextAIRuntimeBootstrap.EnsureReadyAsync()", control)
+        self.assertLess(
+            control.index("await NextAIRuntimeBootstrap.EnsureReadyAsync()"),
+            control.index("AgentTurn turn = await AskLocalModelAsync(question)")
+        )
+        for project in (
+            "adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj",
+            "adapters/revit/NextAI.Revit/NextAI.Revit.csproj",
+            "tests/next-ai/NextAI.DesignerContract.csproj",
+        ):
+            self.assertIn("NextAIRuntimeBootstrap.cs", self.read(project))
+
+    def test_desktop_window_no_longer_owns_or_kills_shared_model_server(self):
+        service = self.read("apps/NextAI.Desktop/NextAIRuntimeService.cs")
+        self.assertIn("NextAIRuntimeBootstrap.EnsureReadyAsync()", service)
+        self.assertIn("public void Dispose() { }", service)
+        self.assertNotIn("llama-server.exe", service)
+        self.assertNotIn("Process.Kill", service)
+
+    def test_freecad_starts_runtime_automatically_when_panel_opens(self):
+        ui = self.read("adapters/nextcad-ai/NextAI/next_ai/ui.py")
+        provider = self.read("adapters/nextcad-ai/NextAI/next_ai/provider.py")
+        self.assertIn("self.check_local_model()", ui)
+        self.assertIn("def _ensure_runtime_host", provider)
+        self.assertIn("_ensure_runtime_host()", provider)
+        self.assertIn("NextAI.RuntimeHost.exe", provider)
+        self.assertIn("no remote fallback", provider.lower())
+
+    def test_windows_installer_registers_and_stops_the_per_user_supervisor(self):
+        installer = self.read("packaging/windows/nextai-setup.iss")
+        self.assertIn("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run", installer)
+        self.assertIn("NextAI.RuntimeHost.exe", installer)
+        self.assertIn("--background", installer)
+        self.assertIn("[UninstallRun]", installer)
+        self.assertIn("--stop", installer)
+        self.assertIn("Tasks: hostintegration", installer)
+
+    def test_windows_package_publishes_the_runtime_host_before_inno_setup(self):
+        workflow = self.read(".github/workflows/nextai-windows-standalone.yml")
+        self.assertIn("apps/NextAI.RuntimeHost/NextAI.RuntimeHost.csproj", workflow)
+        self.assertIn("NextAI.RuntimeHost.exe", workflow)
+        self.assertIn("PublishSingleFile=true", workflow)
+        self.assertIn("test_nextai_runtime_host_contract.py", workflow)
+
+    def test_drawing_scope_remains_four_hosts_for_building_and_two_for_machining(self):
+        budget = json.loads(
+            self.read("training/nextai/operator_phase3/phase3_training_budget.v1.json")
+        )
+        stage = next(
+            item for item in budget["stages"]
+            if item["name"] == "dimensioned_mechanical_parts_and_assemblies"
+        )
+        self.assertEqual(budget["optimizer_steps"]["planned_additional_steps"], 6000)
+        self.assertEqual((stage["start"], stage["end"]), (4001, 5000))
+        self.assertEqual(stage["host_steps"], {
+            "autocad": 500, "revit": 0, "freecad": 500, "bimcraft": 0
+        })
+        self.assertEqual(
+            budget["data_collection"]["mechanical_reference_reconstruction_hosts"],
+            ["autocad", "freecad"]
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
