@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import (
     HTTPRedirectHandler,
@@ -108,8 +111,62 @@ def _local_get(path: str) -> dict:
     return value
 
 
+def _ensure_runtime_host(timeout_seconds: int = 240) -> None:
+    """Start or join the shared hidden Windows supervisor; no Python server is required."""
+    if os.name != "nt":
+        # A non-Windows developer setup may already have started the loopback server.
+        try:
+            health = _local_get("/health")
+            if str(health.get("status", "")).casefold() == "ok":
+                return
+        except Exception:
+            pass
+        raise ProviderError("The automatic NextAI Runtime Host is part of the Windows desktop package.")
+
+    local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    executable_candidates = (
+        local / "Programs" / "NextAI" / "NextAI.RuntimeHost.exe",
+        local / "NextAI" / "NextAI.RuntimeHost.exe",
+    )
+    executable = next((item for item in executable_candidates if item.is_file()), None)
+    if executable is None:
+        raise ProviderError("NextAI's local runtime component is missing. Run NextAI Setup and choose Repair.")
+
+    runtime = local / "NextAI" / "runtime" / "NextAI"
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    try:
+        result = subprocess.run(
+            [str(executable), "--ensure", "--runtime-dir", str(runtime),
+             "--wait-seconds", str(max(10, min(int(timeout_seconds), 300)))],
+            capture_output=True,
+            text=True,
+            timeout=max(20, min(int(timeout_seconds), 300) + 10),
+            creationflags=flags,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ProviderError("The local NextAI model is taking too long to start. Retry from the assistant panel.") from exc
+    except OSError as exc:
+        raise ProviderError("Windows could not start NextAI's local runtime. Use the NextAI Setup Repair option.") from exc
+    if result.returncode != 0:
+        log = local / "Logs" / "runtime-host.log"
+        raise ProviderError(
+            "NextAI could not start its local model. No drawing changes were made. "
+            "Use NextAI Setup > Repair. Diagnostic log: " + str(log)
+        )
+
+
 def runtime_status() -> dict:
-    """Verify the local llama.cpp server, selected model alias and reported image modality."""
+    """Verify/start the shared local runtime, model alias and reported image modality."""
+    try:
+        _ensure_runtime_host()
+    except ProviderError as exc:
+        return {
+            "ready": False,
+            "version": "unknown",
+            "model": DEFAULT_MODEL,
+            "message": str(exc),
+        }
     health = _local_get("/health")
     if str(health.get("status", "")).casefold() != "ok":
         return {
@@ -374,6 +431,7 @@ def chat(
     max_plan_items: int = 20,
 ) -> str:
     """Send a bounded local text/image request; never use remote fallback."""
+    _ensure_runtime_host()
     url = _validated_endpoint(endpoint)
     payload = build_payload(
         messages,
