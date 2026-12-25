@@ -2,7 +2,7 @@ name: NextAI real FreeCAD 26.3 visual screenshot
 
 on:
   push:
-    branches: [nextai-phase3-native-reconstruction-operator-20261224]
+    branches: [nextai-phase3-native-reconstruction-operator-20261224, nextai-panel-ux-20261225]
     paths:
       - "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro"
       - "tests/freecad/NextAI_FreeCAD_Handoff_Desktop_Acceptance.FCMacro"
