@@ -22,6 +22,7 @@ on:
       - "tests/nextai/test_toolbar_action_training_standard.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
       - "tests/nextai/test_phase3_reference_image_bundle.py"
+      - "tests/nextai/test_all_host_version_build_coverage.py"
       - "tests/nextai/test_toolbar_action_dataset.py"
       - "training/nextai/operator_phase3/build_toolbar_action_dataset.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
