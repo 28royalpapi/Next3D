@@ -26,16 +26,16 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
     def _assert_matrix_years(self, host: str):
         rows = self.plan["hosts"][host]["exact_years"]
         actual = {int(item["year"]) for item in rows}
-        self.assertEqual(actual, set(range(2014, 2028)))
-        self.assertEqual(len(rows), 14)
+        start_year = 2015 if host == "autocad" else 2014
+        self.assertEqual(actual, set(range(start_year, 2028)))
+        self.assertEqual(len(rows), 2028 - start_year)
         self.assertTrue(all(item["native_desktop_acceptance"] == "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
                             for item in rows))
 
-    def test_autocad_2014_through_2027_are_all_individually_tracked(self):
+    def test_autocad_2015_through_2027_are_all_individually_tracked(self):
         self._assert_matrix_years("autocad")
         rows = {int(item["year"]): item for item in self.plan["hosts"]["autocad"]["exact_years"]}
-        self.assertEqual(rows[2014]["build_lane"], "legacy_local_objectarx_2014")
-        self.assertIn("BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK", rows[2014]["api_build_status"])
+        self.assertNotIn(2014, rows)
         self.assertEqual(rows[2025]["runtimes"], ["net8", "net10"])
         self.assertEqual(rows[2026]["runtimes"], ["net8", "net10"])
         self.assertEqual(rows[2027]["runtimes"], ["net10"])
@@ -67,8 +67,7 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         for host, start, end in (("AutoCAD", 2015, 2020), ("Revit", 2014, 2020)):
             for year in range(start, end + 1):
                 self.assertRegex(matrix, rf"host: {host}\s+year: \"{year}\"")
-        self.assertIn("AutoCAD 2014 local ObjectARX SDK readiness", self.legacy_workflow)
-        self.assertIn("A real AutoCAD 2014 installation or its ObjectARX 2014 SDK is still required", self.legacy_workflow)
+        self.assertNotIn("AutoCAD 2014", self.legacy_workflow)
 
     def test_modern_build_passes_are_not_mislabeled_as_native_host_acceptance(self):
         for host in ("autocad", "revit"):
@@ -98,8 +97,9 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
             with self.subTest(host=host):
                 cases = self.acceptance["hosts"][host]["version_acceptance_cases"]
                 years = {int(item["application_year"]) for item in cases}
-                self.assertEqual(years, set(range(2014, 2028)))
-                self.assertEqual(len(cases), 16)
+                start_year = 2015 if host == "autocad" else 2014
+                self.assertEqual(years, set(range(start_year, 2028)))
+                self.assertEqual(len(cases), 15 if host == "autocad" else 16)
                 self.assertTrue(all(item["exact_host_test_required"] for item in cases))
                 self.assertTrue(all(item["actual_desktop_status"] == "NOT_RUN" for item in cases))
                 self.assertTrue(all("real_host_undo" in item["required_evidence"] or
