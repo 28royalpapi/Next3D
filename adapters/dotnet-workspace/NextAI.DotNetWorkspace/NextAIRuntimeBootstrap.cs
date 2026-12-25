@@ -53,9 +53,14 @@ namespace NextAI.DotNetWorkspace
                 string output = await stdout.ConfigureAwait(false);
                 string error = await stderr.ConfigureAwait(false);
                 if (process.ExitCode != 0)
+                {
+                    string log = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "NextAI", "Logs", "runtime-host.log");
                     throw new InvalidOperationException(
-                        "The local NextAI model could not start. No drawing changes were made. " +
-                        (string.IsNullOrWhiteSpace(error) ? output : error).Trim());
+                        "NextAI could not start its local model. No drawing changes were made. " +
+                        "Use NextAI Setup > Repair. If the issue continues, share this diagnostic file: " + log);
+                }
             }
 
             if (!await IsReadyAsync().ConfigureAwait(false))
