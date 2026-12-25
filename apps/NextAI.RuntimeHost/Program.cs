@@ -59,9 +59,19 @@ internal static class Program
 
         StartBackground(runtimeDirectory);
         DateTime deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
+        string startupError = Path.Combine(runtimeDirectory, "state", "runtime-host-startup-error.txt");
         while (DateTime.UtcNow < deadline)
         {
             if (IsModelReady()) return 0;
+            if (File.Exists(startupError))
+            {
+                string detail = File.ReadAllText(startupError).Trim();
+                if (!string.IsNullOrWhiteSpace(detail))
+                {
+                    Log("Ensure detected a local runtime startup error: " + detail);
+                    return 4;
+                }
+            }
             Thread.Sleep(1500);
         }
 
@@ -136,13 +146,21 @@ internal static class Program
                     DateTime.UtcNow - lastStartAttempt >= RestartBackoff)
                 {
                     lastStartAttempt = DateTime.UtcNow;
+                    string startupError = Path.Combine(runtimeDirectory, "state", "runtime-host-startup-error.txt");
                     try
                     {
                         server = StartModelServer(runtimeDirectory);
+                        try { if (File.Exists(startupError)) File.Delete(startupError); } catch { }
                         Log("Local model server process started.");
                     }
                     catch (Exception ex)
                     {
+                        try
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(startupError)!);
+                            File.WriteAllText(startupError, ex.Message);
+                        }
+                        catch { }
                         Log("Model startup failed: " + ex.Message);
                     }
                 }
@@ -248,6 +266,9 @@ internal static class Program
             ReadInt(m, "optimizer_steps") != 6000 ||
             ReadInt(r, "optimizer_steps") != 6000)
             throw new InvalidDataException("The installed model is not the verified NextAI 6,000-step package.");
+        if (!ReadBool(m, "training_checkpoint_is_not_shipped") ||
+            !ReadBool(m, "training_corpus_is_not_shipped"))
+            throw new InvalidDataException("The distributable runtime must exclude training checkpoints and training corpora.");
         if (ReadString(m, "language_model_quantization") != "Q4_K_M" ||
             ReadString(m, "vision_projector_quantization") != "Q8_0")
             throw new InvalidDataException("The installed NextAI package does not contain the required Q4_K_M/Q8_0 model pair.");
@@ -280,6 +301,13 @@ internal static class Program
             long size = new FileInfo(path).Length;
             if (size != ReadLong(item, "size_bytes"))
                 throw new InvalidDataException("NextAI model file size mismatch: " + relative);
+            using (FileStream header = File.OpenRead(path))
+            {
+                byte[] signature = new byte[4];
+                if (header.Read(signature, 0, signature.Length) != signature.Length ||
+                    System.Text.Encoding.ASCII.GetString(signature) != "GGUF")
+                    throw new InvalidDataException("NextAI model file is not a GGUF container: " + relative);
+            }
             if (!HashMatches(path, ReadString(item, "sha256")))
                 throw new InvalidDataException("NextAI model SHA-256 mismatch: " + relative);
             total += size;
@@ -316,17 +344,19 @@ internal static class Program
         string[] hostNames = { "acad", "revit", "freecad", "freecadcmd", "bimcraft", "nextbim", "nextai" };
         try
         {
-            return Process.GetProcesses().Any(p =>
+            foreach (Process process in Process.GetProcesses())
             {
-                try { return hostNames.Contains(p.ProcessName, StringComparer.OrdinalIgnoreCase); }
-                catch { return false; }
-                finally { p.Dispose(); }
-            });
+                try
+                {
+                    if (hostNames.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch { }
+                finally { process.Dispose(); }
+            }
         }
-        catch
-        {
-            return false;
-        }
+        catch { }
+        return false;
     }
 
     private static string DefaultRuntimeDirectory()
@@ -383,7 +413,7 @@ internal static class Program
     {
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
-        return null ?? string.Empty;
+        return string.Empty;
     }
 
     private static int ParseWaitSeconds(string[] args)
