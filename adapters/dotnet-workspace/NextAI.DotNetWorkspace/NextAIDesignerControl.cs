@@ -169,7 +169,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         _status = new TextBlock
         {
-            Text = "Local NextAI is ready.",
+            Text = "NextAI is ready. The local model starts automatically when you send a request.",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 10,
             Foreground = new SolidColorBrush(Color.FromRgb(65, 79, 96))
