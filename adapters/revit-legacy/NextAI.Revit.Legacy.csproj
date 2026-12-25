@@ -22,8 +22,8 @@
     </Reference>
   </ItemGroup>
   <ItemGroup Condition="'$(NextAIUseNuGetHostSdk)' == 'true'">
-    <PackageReference Include="$(RevitApiPackageId)" Version="$(RevitApiPackageVersion)" />
-    <PackageReference Include="$(RevitApiUiPackageId)" Version="$(RevitApiPackageVersion)"
+    <PackageReference Include="$(RevitApiPackageId)" Version="$(RevitApiPackageVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="$(RevitApiUiPackageId)" Version="$(RevitApiPackageVersion)" ExcludeAssets="runtime"
                       Condition="'$(RevitApiUiPackageId)' != ''" />
   </ItemGroup>
   <Target Name="ValidateNextAILegacyRevitSdk" BeforeTargets="PrepareForBuild" Condition="'$(NextAIUseNuGetHostSdk)' != 'true'">
