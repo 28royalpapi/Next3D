@@ -93,6 +93,45 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         self.assertIn("NextAI_RealDesktopVisualSmoke.FCMacro", freecad_job)
         self.assertIn("NextAI-Real-FreeCAD-26.3-Desktop-Capture", freecad_job)
 
+    def test_every_autocad_and_revit_year_has_separate_native_acceptance_cases(self):
+        for host in ("autocad", "revit"):
+            with self.subTest(host=host):
+                cases = self.acceptance["hosts"][host]["version_acceptance_cases"]
+                years = {int(item["application_year"]) for item in cases}
+                self.assertEqual(years, set(range(2014, 2028)))
+                self.assertEqual(len(cases), 16)
+                self.assertTrue(all(item["exact_host_test_required"] for item in cases))
+                self.assertTrue(all(item["actual_desktop_status"] == "NOT_RUN" for item in cases))
+                self.assertTrue(all("real_host_undo" in item["required_evidence"] or
+                                    "native_undo_or_rollback" in item["required_evidence"]
+                                    for item in cases))
+        acad = self.acceptance["hosts"]["autocad"]["version_acceptance_cases"]
+        revit = self.acceptance["hosts"]["revit"]["version_acceptance_cases"]
+        self.assertEqual(
+            {item["variant"] for item in acad if item["application_year"] == "2025"},
+            {"before_update_1.4_net8", "update_1.4_plus_net10"},
+        )
+        self.assertEqual(
+            {item["variant"] for item in revit if item["application_year"] == "2026"},
+            {"before_update_6.5_net8", "update_6.5_plus_net10"},
+        )
+
+    def test_freecad_and_bimcraft_each_have_individual_release_acceptance_records(self):
+        freecad_cases = self.acceptance["hosts"]["freecad"]["version_acceptance_cases"]
+        self.assertEqual(
+            {item["release_family"] for item in freecad_cases},
+            {"0.21.x", "1.0.x", "1.1.x", "26.3.x"},
+        )
+        self.assertTrue(all(item["actual_desktop_status"] == "NOT_RUN" for item in freecad_cases))
+        bimcraft_cases = self.acceptance["hosts"]["bimcraft"]["version_acceptance_cases"]
+        self.assertEqual(len(bimcraft_cases), 1)
+        self.assertEqual(bimcraft_cases[0]["release_tag"], "v1.0.0-pre.1")
+        self.assertEqual(bimcraft_cases[0]["actual_desktop_status"], "NOT_RUN")
+        policy = self.acceptance["version_acceptance_policy"]
+        self.assertTrue(policy["update_runtime_variants_are_separate_cases"])
+        self.assertTrue(policy["compilation_does_not_equal_desktop_acceptance"])
+        self.assertTrue(policy["generic_host_level_pass_forbidden"])
+
     def test_bimcraft_is_live_version_and_command_catalogue_probed(self):
         policy = self.plan["hosts"]["bimcraft"]
         self.assertEqual(policy["minimum_server_info_version"], "0.12.0")
