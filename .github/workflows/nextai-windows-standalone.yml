@@ -327,6 +327,8 @@ jobs:
           if ($result.application_version -notlike "26.3*") { throw "Unexpected FreeCAD version: $($result.application_version)" }
           if (!$result.startup_panel_auto_opened_before_manual_fallback) { throw "FreeCAD did not auto-open the NextAI dock at application startup." }
           if (!$result.nextai_widget_loaded) { throw "The actual repository NextAIWidget did not load." }
+          if (!$result.native_toolbar_catalogue) { throw "The real FreeCAD toolbar catalogue was not captured: $($result.native_toolbar_catalogue_error)" }
+          if (!$result.native_toolbar_catalogue.catalogue_sha256) { throw "The FreeCAD toolbar catalogue has no fingerprint." }
           if (!(Test-Path $result.screenshot)) { throw "The real FreeCAD window screenshot is missing." }
           Write-Host "NEXTAI_REAL_FREECAD_26_3_GUI=PASS"
           Write-Host "NEXTAI_FREECAD_AUTOLOAD_VISIBLE=$($result.startup_panel_auto_opened_before_manual_fallback)"
