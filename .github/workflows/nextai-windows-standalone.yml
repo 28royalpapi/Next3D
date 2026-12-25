@@ -39,7 +39,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: nextai-standalone-windows
+  # Keep the active branch's latest package build independent from stale runs
+  # left behind by other branches; supersede earlier runs on this same branch.
+  group: nextai-standalone-windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
