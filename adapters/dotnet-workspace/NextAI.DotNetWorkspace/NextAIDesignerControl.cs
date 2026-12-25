@@ -436,6 +436,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         ReportProgress("Sending request to the local NextAI model…");
         try
         {
+            ReportProgress("Starting the local NextAI model if needed…");
+            await NextAIRuntimeBootstrap.EnsureReadyAsync();
+            ReportProgress("Sending request to the local NextAI model…");
             AgentTurn turn = await AskLocalModelAsync(question);
             Append("NextAI", turn.Message);
             if (turn.FloorPlanJson != null)
