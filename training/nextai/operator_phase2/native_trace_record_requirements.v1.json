@@ -166,6 +166,38 @@
     "A native file that was created but not independently inspected.",
     "A native file that was not saved and reopened.",
     "Synthetic action traces presented as real host demonstrations.",
-    "Any held-out test item used for gradient updates."
-  ]
+    "Any held-out test item used for gradient updates.",
+    "A mechanical machining-part or assembly trace recorded against Revit or BIMCraft."
+  ],
+  "domain_host_scope": {
+    "architecture": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_electrical": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_mechanical_services": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mep_plumbing": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mechanical_parts_machining": [
+      "autocad",
+      "freecad"
+    ],
+    "rule": "Mechanical building-services MEP (ducts, equipment, supply/return routes, terminals and coordination) is not machining. Only machining-part/assembly drawing tasks are restricted to AutoCAD and FreeCAD."
+  }
 }
