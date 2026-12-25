@@ -495,7 +495,8 @@ function Enable-NextAIBIMCraftBridge {
 
 $script:bimCraftBridgeConfigured = Enable-NextAIBIMCraftBridge
 
-$autodeskYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
+$autoCADYears = @("2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
+$revitYears = @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")
 
 function Test-NextAIHostInstallDirectory([string]$product, [string]$path) {
     if ([string]::IsNullOrWhiteSpace($path) -or !(Test-Path $path)) { return $false }
@@ -546,12 +547,16 @@ function Get-NextAIRegisteredAutodeskPaths([string]$product, [string[]]$years) {
 $autocadInstallPaths = @{}
 $revitInstallPaths = @{}
 $programRoots = @($env:ProgramFiles, [Environment]::GetFolderPath("ProgramFilesX86")) | Where-Object { $_ }
-foreach ($year in $autodeskYears) {
+foreach ($year in $autoCADYears) {
     foreach ($root in $programRoots) {
         $autoPath = Join-Path $root "Autodesk/AutoCAD $year"
         if (!$autocadInstallPaths.ContainsKey($year) -and (Test-NextAIHostInstallDirectory "AutoCAD" $autoPath)) {
             $autocadInstallPaths[$year] = (Resolve-Path $autoPath).Path
         }
+    }
+}
+foreach ($year in $revitYears) {
+    foreach ($root in $programRoots) {
         $revitPath = Join-Path $root "Autodesk/Revit $year"
         if (!$revitInstallPaths.ContainsKey($year) -and (Test-NextAIHostInstallDirectory "Revit" $revitPath)) {
             $revitInstallPaths[$year] = (Resolve-Path $revitPath).Path
@@ -559,9 +564,9 @@ foreach ($year in $autodeskYears) {
     }
 }
 
-$registeredAutoCAD = Get-NextAIRegisteredAutodeskPaths "AutoCAD" $autodeskYears
-$registeredRevit = Get-NextAIRegisteredAutodeskPaths "Revit" $autodeskYears
-foreach ($year in $autodeskYears) {
+$registeredAutoCAD = Get-NextAIRegisteredAutodeskPaths "AutoCAD" $autoCADYears
+$registeredRevit = Get-NextAIRegisteredAutodeskPaths "Revit" $revitYears
+foreach ($year in $autoCADYears) {
     if (!$autocadInstallPaths.ContainsKey($year) -and $registeredAutoCAD.ContainsKey($year)) {
         if ($registeredAutoCAD[$year].Count -eq 1) {
             $autocadInstallPaths[$year] = $registeredAutoCAD[$year][0]
@@ -569,6 +574,8 @@ foreach ($year in $autodeskYears) {
             Write-Warning "AutoCAD $year has multiple registered install locations. NextAI will not guess which copy to modify."
         }
     }
+}
+foreach ($year in $revitYears) {
     if (!$revitInstallPaths.ContainsKey($year) -and $registeredRevit.ContainsKey($year)) {
         if ($registeredRevit[$year].Count -eq 1) {
             $revitInstallPaths[$year] = $registeredRevit[$year][0]
@@ -790,7 +797,7 @@ if ($foundAutodeskHost) {
     Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
 }
 if ($script:bimCraftBridgeConfigured) { Write-Host "BIMCraft: local active-project bridge is enabled automatically for the next desktop start. NextAI connects using the verified sibling/registered CLI." } else { Write-Host "BIMCraft: no unambiguous CLI was found; the installer preserved all settings and did not guess an installation." }
-Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
+Write-Host "AutoCAD and Revit add-ins are installed for detected supported versions. FreeCAD background-loads NextAI while preserving the preferred workbench. BIMCraft receives its local active-project bridge; native Assistant palette availability is tracked separately by release acceptance."
 
 try {
     Stop-Transcript | Out-Null
