@@ -16,7 +16,12 @@
           ],
           "build_lane": "legacy_local_objectarx_2014",
           "api_build_status": "BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "SDK_PATH_READINESS_ONLY_NOT_AN_API_COMPILE"
+          }
         },
         {
           "year": "2015",
@@ -24,8 +29,13 @@
             "net45"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2016",
@@ -33,8 +43,13 @@
             "net45"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2017",
@@ -42,8 +57,13 @@
             "net46"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2018",
@@ -51,8 +71,13 @@
             "net46"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2019",
@@ -60,8 +85,13 @@
             "net47"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2020",
@@ -69,8 +99,13 @@
             "net47"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2021",
@@ -79,7 +114,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2022",
@@ -88,7 +128,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2023",
@@ -97,7 +142,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2024",
@@ -106,7 +156,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2025",
@@ -116,7 +171,12 @@
           ],
           "build_lane": "modern_update_level_matrix",
           "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2026",
@@ -126,7 +186,12 @@
           ],
           "build_lane": "modern_update_level_matrix",
           "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2027",
@@ -135,7 +200,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         }
       ],
       "special_blocker": "AutoCAD 2014 requires the exact ObjectARX 2014 SDK. The public CI readiness check validates the local-SDK path only; it does not compile or accept the 2014 connector."
@@ -149,8 +219,13 @@
             "net40"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2015",
@@ -158,8 +233,13 @@
             "net45"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2016",
@@ -167,8 +247,13 @@
             "net452"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2017",
@@ -176,8 +261,13 @@
             "net452"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2018",
@@ -185,8 +275,13 @@
             "net452"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2019",
@@ -194,8 +289,13 @@
             "net47"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2020",
@@ -203,8 +303,13 @@
             "net472"
           ],
           "build_lane": "legacy_sdk_compile_matrix",
-          "api_build_status": "PENDING_CURRENT_BRANCH_LEGACY_MATRIX",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "api_build_status": "API_COMPILE_PASS_2026_12_25",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51744286042,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51744286042",
+            "result": "VERSION_SPECIFIC_LEGACY_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2021",
@@ -213,7 +318,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2022",
@@ -222,7 +332,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2023",
@@ -231,7 +346,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2024",
@@ -240,7 +360,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2025",
@@ -250,7 +375,12 @@
           ],
           "build_lane": "modern_update_level_matrix",
           "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2026",
@@ -260,7 +390,12 @@
           ],
           "build_lane": "modern_update_level_matrix",
           "api_build_status": "BOTH_RUNTIME_API_COMPILES_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         },
         {
           "year": "2027",
@@ -269,7 +404,12 @@
           ],
           "build_lane": "modern_sdk_compile_matrix",
           "api_build_status": "API_COMPILE_PASS_2026_12_25",
-          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "workflow_run_id": 51740519638,
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/51740519638",
+            "result": "VERSION_SPECIFIC_MODERN_API_COMPILE_PASS"
+          }
         }
       ]
     },
@@ -282,7 +422,9 @@
       ],
       "current_visual_smoke_target": "26.3.x",
       "release_build_and_gui_status": "26.3_REAL_GUI_SMOKE_QUEUED_OTHER_RELEASE_FAMILIES_NOT_YET_RUN",
-      "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
+      "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+      "visual_smoke_workflow_status": "PENDING_SAME_RUN_INSTALLER_DEPENDENT_REAL_GUI_JOB",
+      "visual_smoke_workflow": ".github/workflows/nextai-windows-standalone.yml::freecad-real-desktop"
     },
     "bimcraft": {
       "version_policy": "Probe exact running desktop serverInfo and MCP tool catalogue; do not advertise older releases unless their protocol and schemas are verified.",
@@ -295,5 +437,17 @@
     "modern_autodesk": ".github/workflows/nextai-operator-toolbar-validation.yml",
     "legacy_autodesk": ".github/workflows/nextai-legacy-sdk-build.yml",
     "freecad_real_gui": ".github/workflows/nextai-freecad-live-virtual-test.yml"
+  },
+  "build_coverage_summary": {
+    "Autodesk_year_runtime_combinations_passed": 31,
+    "AutoCAD_2014": {
+      "sdk_readiness": "PASS",
+      "api_compile": "BLOCKED_REQUIRES_EXACT_OBJECTARX_2014_SDK"
+    },
+    "AutoCAD_2015_to_2020": "6/6 legacy API compiles passed in workflow 51744286042",
+    "Revit_2014_to_2020": "7/7 legacy API compiles passed in workflow 51744286042",
+    "AutoCAD_2021_to_2027": "all nine year/runtime combinations passed in workflow 51740519638",
+    "Revit_2021_to_2027": "all nine year/runtime combinations passed in workflow 51740519638",
+    "caveat": "These are version-specific API-reference build results only. No Autodesk year is yet native desktop accepted for create/edit/undo/save/close/reopen."
   }
 }
