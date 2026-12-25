@@ -185,23 +185,21 @@ jobs:
           $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
           $env:QT_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:NEXTAI_FREECAD_BIN "plugins"
-          # FreeCAD documents -M <module-folder> as a supported way to load
-          # a module at startup. Use that exact native mechanism to load the
-          # temporary probe from inside the real GUI process. The probe is
-          # test-only and is not included in the customer installer.
-          $probeSource = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe"
-          $probeTarget = Join-Path $env:NEXTAI_FREECAD_USER_APP_DATA "Mod/NextAIVisualAcceptanceProbe"
-          if (!(Test-Path (Join-Path $probeSource "Init.py")) -or !(Test-Path (Join-Path $probeSource "InitGui.py"))) {
-            throw "The FreeCAD GUI startup probe module is incomplete."
+          # The installed NextAI workbench is the configured AutoloadModule.
+          # Append this CI-only hook to that exact versioned InitGui.py in the
+          # disposable runner so FreeCAD executes the capture callback from
+          # the real workbench startup. The customer source and installer are
+          # not modified by this test instrumentation.
+          $captureHook = Join-Path $env:GITHUB_WORKSPACE "tests/freecad/NextAIVisualAcceptanceProbe/InitGui.py"
+          $workbenchInit = $env:NEXTAI_FREECAD_WORKBENCH_INIT
+          if (!(Test-Path $captureHook) -or !(Test-Path $workbenchInit)) {
+            throw "The versioned NextAI workbench startup file or capture hook is missing."
           }
-          New-Item -ItemType Directory -Force -Path $probeTarget | Out-Null
-          Copy-Item (Join-Path $probeSource "Init.py") (Join-Path $probeTarget "Init.py") -Force
-          Copy-Item (Join-Path $probeSource "InitGui.py") (Join-Path $probeTarget "InitGui.py") -Force
-          $launchArguments = '-M "' + $probeTarget + '"'
-          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '" ' + $launchArguments
+          Add-Content -Path $workbenchInit -Value (Get-Content $captureHook -Raw) -Encoding UTF8
+          Write-Host "NEXTAI_FREECAD_CI_CAPTURE_HOOK=APPENDED_TO_VERSIONED_AUTOLOAD_WORKBENCH"
+          $launchCommand = '"' + $env:NEXTAI_FREECAD_EXE + '"'
           Write-Host "FREECAD_LAUNCH_COMMAND=$launchCommand"
-          Write-Host "FREECAD_TEST_PROBE_MODULE=$probeTarget"
-          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -ArgumentList $launchArguments -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
+          $process = Start-Process -FilePath $env:NEXTAI_FREECAD_EXE -WorkingDirectory $env:NEXTAI_FREECAD_BIN -PassThru
           $report = Join-Path $captureDir "NextAI-FreeCAD-26.3-Real-Desktop.json"
           $trace = Join-Path $captureDir "NextAI-FreeCAD-26.3-Visual-Smoke.trace.log"
           $deadline = (Get-Date).AddMinutes(3)
