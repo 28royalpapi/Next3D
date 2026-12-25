@@ -223,6 +223,23 @@ class NativeTraceRecorderTests(unittest.TestCase):
                 with self.assertRaisesRegex(NativeTraceCaptureError, "only in AutoCAD and FreeCAD"):
                     self.make_domain_recorder(host, "mechanical_parts")
 
+    def test_mechanical_parts_trace_schema_restricts_host_scope(self):
+        schema_path = Path(__file__).resolve().parents[2] / (
+            "training/nextai/operator_phase2/native-operator-trace-v1.schema.json"
+        )
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        domains = schema["properties"]["task"]["properties"]["domain"]["enum"]
+        self.assertIn("mechanical_parts", domains)
+        restrictions = [
+            item for item in schema.get("allOf", [])
+            if item.get("if", {}).get("properties", {}).get("task", {})
+            .get("properties", {}).get("domain", {}).get("enum")
+            == ["mechanical_design", "mechanical_parts"]
+        ]
+        self.assertTrue(restrictions, "Machining-part host restriction must be encoded in the trace schema.")
+        allowed_hosts = restrictions[0]["then"]["properties"]["host_scope"]["items"]["enum"]
+        self.assertEqual(allowed_hosts, ["autocad", "freecad"])
+
     def test_legacy_mechanical_design_domain_cannot_bypass_machining_host_scope(self):
         for host in ("revit", "bimcraft"):
             with self.subTest(host=host):
