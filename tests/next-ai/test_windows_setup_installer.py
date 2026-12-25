@@ -26,6 +26,11 @@ class NextAIWindowsSetupTests(unittest.TestCase):
         self.assertIn("CurStepChanged(CurStep: TSetupStep)", script)
         self.assertIn("ewWaitUntilTerminated", script)
         self.assertIn("select Install connectors", script)
+        self.assertIn("procedure ShowNextAISetupMessage", script)
+        self.assertIn("if WizardSilent then", script)
+        self.assertIn("Log(MessageText)", script)
+        self.assertIn("ShowNextAISetupMessage(", script)
+        self.assertNotIn("MsgBox('NextAI", script)
 
     def test_connector_installer_detects_registered_custom_autodesk_paths_and_never_guesses_multiple_copies(self):
         installer = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
