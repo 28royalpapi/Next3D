@@ -7,6 +7,22 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$nextaiLogRoot = Join-Path $env:LOCALAPPDATA "NextAI/Logs"
+New-Item -ItemType Directory -Force -Path $nextaiLogRoot | Out-Null
+$nextaiConnectorLog = Join-Path $nextaiLogRoot "connector-install.log"
+try {
+    Start-Transcript -Path $nextaiConnectorLog -Append | Out-Null
+} catch {
+    # Transcript is diagnostic only; connector installation must still report
+    # its real errors through the installer exit code.
+}
+trap {
+    try {
+        $_ | Out-String | Add-Content -Path $nextaiConnectorLog
+        Stop-Transcript | Out-Null
+    } catch { }
+    exit 1
+}
 $sourceRoot = Join-Path $PSScriptRoot "connectors/source"
 if (!(Test-Path $sourceRoot)) { throw "The packaged native connector sources are missing: $sourceRoot" }
 $freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"
@@ -303,3 +319,7 @@ if ($foundAutodeskHost) {
 }
 Write-Host "BIMCraft: NextAI is the built-in Assistant in the patched host; the standalone app detects the running BIMCraft process and searches standard install folders for its CLI."
 Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."
+
+try {
+    Stop-Transcript | Out-Null
+} catch { }
