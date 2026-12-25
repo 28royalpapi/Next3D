@@ -56,7 +56,6 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
     # incompatible with the current shared add-in until their separate legacy
     # projects are built against the matching host SDK.
     legacy_frameworks = {
-        2014: "net40",
         2015: "net45",
         2016: "net45",
         2017: "net46",
@@ -64,8 +63,8 @@ def resolve_autocad(version: str, update: str | None = None) -> Compatibility:
         2019: "net47",
         2020: "net47",
     }
-    if year < 2014:
-        raise HostVersionError("AutoCAD before 2014 requires a separate legacy ARX/LISP bridge.")
+    if year < 2015:
+        raise HostVersionError("AutoCAD before 2015 is outside the current NextAI release target (2015–2027).")
     if year in legacy_frameworks:
         runtime = legacy_frameworks[year]
         return _result(
