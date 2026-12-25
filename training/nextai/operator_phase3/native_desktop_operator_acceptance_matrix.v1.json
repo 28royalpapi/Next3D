@@ -62,7 +62,7 @@
   ],
   "hosts": {
     "autocad": {
-      "version_targets": "2015-2027; each installed year and required update must be tested independently.",
+      "version_targets": "2014-2027; each installed year and required update must be tested independently.",
       "native_ui_source": "Autodesk.Windows.ComponentManager.Ribbon",
       "current_implemented_acceptance": {
         "create": "Existing NEXTAIACCEPTANCE command builds a native 2D architectural drawing, doors/windows and layers.",
@@ -76,6 +76,23 @@
         "Build and launch each legacy/current connector against its exact year SDK and runtime."
       ],
       "version_acceptance_cases": [
+        {
+          "application_year": "2014",
+          "variant": "net40_ObjectARX_2014",
+          "api_compile_status": "PENDING",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ]
+        },
         {
           "application_year": "2015",
           "variant": "default",
