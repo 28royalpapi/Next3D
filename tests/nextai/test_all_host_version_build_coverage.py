@@ -132,6 +132,16 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         self.assertTrue(policy["compilation_does_not_equal_desktop_acceptance"])
         self.assertTrue(policy["generic_host_level_pass_forbidden"])
 
+    def test_freecad_visual_capture_imports_the_actual_installed_toolbar_catalogue(self):
+        macro = (ROOT / "tests/freecad/NextAI_RealDesktopVisualSmoke.FCMacro").read_text(encoding="utf-8")
+        panel = (ROOT / "adapters/freecad/NextAIWorkbench/nextai_panel.py").read_text(encoding="utf-8")
+        self.assertIn('workbench_root / "next_ai"', macro)
+        self.assertIn("from native_ui_catalog import capture_freecad_ui_catalog", macro)
+        self.assertIn('workbench_root / "next_ai"', panel)
+        self.assertIn("capture_freecad_ui_catalog(Gui, App)", macro)
+        self.assertIn('"catalogue_sha256"', macro)
+        self.assertIn("startup_panel_auto_opened_before_manual_fallback", macro)
+
     def test_bimcraft_is_live_version_and_command_catalogue_probed(self):
         policy = self.plan["hosts"]["bimcraft"]
         self.assertEqual(policy["minimum_server_info_version"], "0.12.0")
