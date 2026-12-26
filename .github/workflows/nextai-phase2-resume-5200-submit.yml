@@ -84,7 +84,11 @@ jobs:
           missing = [text for text in required_code if text not in joined]
           if missing:
               raise SystemExit("RESUME_NOTEBOOK_CONTRACT_MISSING: " + json.dumps(missing))
-          if '"--initial-adapter"' in joined:
+          command_cells = [cell for cell in cells if "command = [" in cell and '"--resume-from-checkpoint"' in cell]
+          if len(command_cells) != 1:
+              raise SystemExit("EXPECTED_ONE_PHASE2_RESUME_COMMAND")
+          command_block = command_cells[0].split("command = [", 1)[1].split("]", 1)[0]
+          if '"--initial-adapter"' in command_block:
               raise SystemExit("PHASE2_MUST_NOT_REINITIALIZE_FROM_PHASE1_ADAPTER")
 
           for slug in sorted(expected):
