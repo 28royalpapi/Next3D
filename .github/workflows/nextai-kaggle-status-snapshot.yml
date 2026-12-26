@@ -62,14 +62,31 @@ jobs:
           phase2_ref = "habeeblateef/nextai-four-host-native-operator-resume-5200"
           for action, args in (
               ("STATUS", ["kaggle", "kernels", "status", phase2_ref]),
-              ("LOGS", ["kaggle", "kernels", "logs", phase2_ref]),
+              # Follow the active session briefly; ordinary logs can be empty
+              # until Kaggle flushes notebook output at kernel completion.
+              ("LOGS", ["kaggle", "kernels", "logs", phase2_ref, "-f"]),
           ):
-              result = subprocess.run(args, text=True, capture_output=True, timeout=180)
-              body = (result.stdout or "") + (result.stderr or "")
+              try:
+                  result = subprocess.run(
+                      args, text=True, capture_output=True,
+                      timeout=35 if action == "LOGS" else 180
+                  )
+                  body = (result.stdout or "") + (result.stderr or "")
+                  exit_code = result.returncode
+              except subprocess.TimeoutExpired as exc:
+                  stdout = exc.stdout or ""
+                  stderr = exc.stderr or ""
+                  if isinstance(stdout, bytes):
+                      stdout = stdout.decode("utf-8", errors="replace")
+                  if isinstance(stderr, bytes):
+                      stderr = stderr.decode("utf-8", errors="replace")
+                  body = (stdout or "") + (stderr or "")
+                  body += "\nLIVE_LOG_FOLLOW_WINDOW_ENDED_AFTER_35_SECONDS\n"
+                  exit_code = 0 if action == "LOGS" else 124
               (out / f"phase2-resume-5200-{action.lower()}.txt").write_text(body, encoding="utf-8")
-              print(f"===== PHASE 2 RESUME KERNEL {action} (exit={result.returncode}) =====")
+              print(f"===== PHASE 2 RESUME KERNEL {action} (exit={exit_code}) =====")
               print(body[-24000:] if body else "(empty)", flush=True)
-              if result.returncode != 0:
+              if exit_code != 0:
                   raise SystemExit("PHASE2_RESUME_KERNEL_" + action + "_FAILED")
 
           datasets = {
