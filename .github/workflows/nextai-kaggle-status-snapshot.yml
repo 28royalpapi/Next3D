@@ -57,6 +57,20 @@ jobs:
           print(kernels_text[-30000:] if kernels_text else "(empty)", flush=True)
           print("OWNED_KERNEL_LIST_EXIT=" + str(kernels.returncode), flush=True)
 
+          # Check the exact newly submitted Phase 2 resume kernel.
+          phase2_ref = "habeeblateef/nextai-four-host-native-operator-resume-5200"
+          for action, args in (
+              ("STATUS", ["kaggle", "kernels", "status", phase2_ref]),
+              ("LOGS", ["kaggle", "kernels", "logs", phase2_ref]),
+          ):
+              result = subprocess.run(args, text=True, capture_output=True, timeout=180)
+              body = (result.stdout or "") + (result.stderr or "")
+              (out / f"phase2-resume-5200-{action.lower()}.txt").write_text(body, encoding="utf-8")
+              print(f"===== PHASE 2 RESUME KERNEL {action} (exit={result.returncode}) =====")
+              print(body[-24000:] if body else "(empty)", flush=True)
+              if result.returncode != 0:
+                  raise SystemExit("PHASE2_RESUME_KERNEL_" + action + "_FAILED")
+
           datasets = {
               "RECOVERY_5200": "habeeblateef/nextai-op-5200-recovery-20261224",
               "PHASE1_MODEL": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
