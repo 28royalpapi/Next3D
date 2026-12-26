@@ -65,6 +65,14 @@ def _find_nextai_dock(main_window):
             return dock
     return None
 
+def _stop_handoff_poller(main_window):
+    dock = _find_nextai_dock(main_window)
+    timer = getattr(dock, "_nextai_handoff_timer", None) if dock is not None else None
+    if timer is not None:
+        timer.stop()
+        trace("installed handoff poller stopped for isolated edit/undo/persistence verification")
+
+
 def start_handoff():
     try:
         main_window = Gui.getMainWindow()
@@ -144,30 +152,54 @@ def start_handoff():
                 if any(not name or doc.getObject(name) is None for name in names):
                     raise RuntimeError("The active FreeCAD document is missing one or more objects in the native handoff receipt.")
 
-                # Perform a genuine native edit, then exercise FreeCAD Undo and
-                # assert that it restores the exact original label.
-                target = doc.getObject(names[0])
+                # Stop the periodic connector callback before the isolated
+                # edit/undo/close/reopen test. All operations still run on the
+                # real FreeCAD GUI thread; this only prevents unrelated polling.
+                _stop_handoff_poller(main_window)
+
+                # Perform a genuine native edit, then exercise FreeCAD Undo.
+                # FreeCAD may invalidate Python wrappers when undo restores the
+                # document's object state, so never dereference an object wrapper
+                # created before doc.undo(). Reacquire by stable native object name.
+                target_name = names[0]
+                trace("native handoff receipt verified; beginning native edit on " + target_name)
+                target = doc.getObject(target_name)
+                if target is None:
+                    raise RuntimeError("The first native handoff object disappeared before editing.")
                 original_label = str(target.Label)
                 doc.openTransaction("NextAI acceptance: edit native object")
+                trace("edit transaction opened")
                 target.Label = original_label + " — operator edit check"
                 doc.commitTransaction()
-                if str(target.Label) != original_label + " — operator edit check":
+                target = None
+                edited = doc.getObject(target_name)
+                if edited is None or str(edited.Label) != original_label + " — operator edit check":
                     raise RuntimeError("FreeCAD did not apply the native object edit.")
+                trace("native edit committed; invoking real FreeCAD undo")
+                edited = None
                 doc.undo()
                 doc.recompute()
-                undo_restored = str(target.Label) == original_label
+                restored = doc.getObject(target_name)
+                undo_restored = restored is not None and str(restored.Label) == original_label
+                restored = None
                 if not undo_restored:
                     raise RuntimeError("FreeCAD Undo did not restore the original native object label.")
+                trace("real FreeCAD undo restored the original object state")
 
                 doc.recompute()
                 object_count_before_close = len(doc.Objects)
+                trace("saving native FCStd project")
                 doc.saveAs(str(PROJECT))
                 if not PROJECT.is_file() or PROJECT.stat().st_size <= 0:
                     raise RuntimeError("FreeCAD did not write a non-empty native FCStd project.")
                 doc_name = doc.Name
+                trace("closing native document before independent reopen")
                 App.closeDocument(doc_name)
+                doc = None
+                trace("reopening native FCStd project in same FreeCAD process")
                 reopened = App.openDocument(str(PROJECT))
                 reopened.recompute()
+                trace("native project reopened and recomputed")
                 reopened_count = len(reopened.Objects)
                 if reopened_count != object_count_before_close:
                     raise RuntimeError("The native object inventory changed across save/close/reopen.")
@@ -188,13 +220,15 @@ def start_handoff():
                     view = Gui.activeDocument().activeView()
                     view.viewTop()
                     view.fitAll()
-                except Exception:
-                    pass
+                    trace("reopened native project view framed")
+                except Exception as view_error:
+                    trace("view framing unavailable after reopen: " + str(view_error))
                 QtWidgets.QApplication.instance().processEvents()
                 pixmap = main_window.grab()
                 if pixmap.isNull() or not pixmap.save(str(SCREENSHOT), "PNG"):
                     raise RuntimeError("Could not capture the real FreeCAD window after native operator reconstruction.")
 
+                trace("final native screenshot captured; writing PASS receipt")
                 STATE["finished"] = True
                 report = {
                     "suite": "nextai_freecad_installed_gui_approved_handoff_edit_undo_save_reopen",
@@ -226,6 +260,7 @@ def start_handoff():
                 App.Console.PrintMessage("NEXTAI_FREECAD_OPERATOR_HANDOFF=PASS\n")
                 QtCore.QTimer.singleShot(2000, Gui.getMainWindow().close)
             except Exception as exc:
+                trace("native handoff acceptance exception: " + traceback.format_exc())
                 fail(exc)
 
         # The real workbench poller is a separate Qt timer. Never block the GUI

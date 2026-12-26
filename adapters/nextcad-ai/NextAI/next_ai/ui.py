@@ -174,146 +174,195 @@ class NextAIWidget(QtWidgets.QWidget):
         self._pending_images = []
         self._activity_observer = activity_observer.NextCADActivityObserver()
 
+        self.setMinimumWidth(360)
         self.setStyleSheet("""
-            QWidget#NextAIWidget { background: #F4F8FB; color: #10243A; }
-            QLabel { color: #26384A; }
+            QWidget#NextAIWidget {
+                background: #212121;
+                color: #ECECEC;
+            }
             QLabel#NextAIHeader {
-                background: #16273D; color: #FFFFFF;
-                border-radius: 8px; padding: 10px 11px;
-                font-size: 17px; font-weight: 700;
+                color: #F5F5F5;
+                font-size: 16px;
+                font-weight: 650;
+                padding: 2px 3px;
             }
-            QLabel#NextAIHostIdentity { color: #63798B; font-size: 9px; }
-            QLabel#NextAIStatus {
-                background: #FFFFFF; border: 1px solid #D8E3EA;
-                border-radius: 7px; padding: 8px; color: #415060;
+            QTextEdit#NextAITranscript {
+                background: transparent;
+                border: 0;
+                padding: 8px 3px;
+                color: #ECECEC;
+                selection-background-color: #365D83;
+                font-size: 10pt;
             }
-            QTextEdit {
-                background: #FFFFFF; border: 1px solid #D8E3EA;
-                border-radius: 7px; padding: 7px; color: #172B40;
+            QFrame#NextAIComposer {
+                background: #303030;
+                border: 1px solid #444444;
+                border-radius: 15px;
             }
-            QLineEdit {
-                background: #FFFFFF; border: 1px solid #D2DBE5;
-                border-radius: 7px; padding: 9px; color: #172B40;
+            QLineEdit#NextAIPrompt {
+                background: transparent;
+                border: 0;
+                color: #F2F2F2;
+                selection-background-color: #365D83;
+                font-size: 10pt;
+                padding: 9px 3px;
             }
-            QPushButton {
-                background: #FFFFFF; border: 1px solid #D2DBE5;
-                border-radius: 6px; padding: 7px 9px; color: #17314B;
+            QLineEdit#NextAIPrompt:focus {
+                border: 0;
             }
-            QPushButton:hover { background: #EAF2F8; }
+            QPushButton#NextAIAddReference {
+                background: transparent;
+                border: 0;
+                color: #B8B8B8;
+                border-radius: 16px;
+                font-size: 19px;
+                min-width: 30px;
+                max-width: 30px;
+                min-height: 30px;
+                max-height: 30px;
+            }
+            QPushButton#NextAIAddReference:hover {
+                background: #444444;
+                color: #FFFFFF;
+            }
+            QPushButton#NextAIClearReference {
+                background: transparent;
+                border: 0;
+                color: #B8B8B8;
+                font-size: 15px;
+                min-width: 22px;
+                max-width: 22px;
+            }
+            QLabel#NextAIReferenceNames {
+                color: #BBBBBB;
+                font-size: 8pt;
+            }
             QPushButton#NextAISend {
-                background: #1E5B82; border: 0; color: #FFFFFF;
-                font-weight: 600; padding: 8px 13px;
+                background: #F0F0F0;
+                border: 0;
+                color: #202020;
+                border-radius: 16px;
+                font-size: 17px;
+                font-weight: 700;
+                min-width: 31px;
+                max-width: 31px;
+                min-height: 31px;
+                max-height: 31px;
             }
-            QPushButton#NextAIRetry {
-                background: #FFFFFF; color: #1E5B82;
-                border: 1px solid #B8CBD9;
+            QPushButton#NextAISend:hover {
+                background: #FFFFFF;
             }
-            QCheckBox { color: #63798B; font-size: 9px; }
+            QLabel#NextAICredit {
+                color: #858585;
+                font-size: 8pt;
+                padding: 1px 3px 0 0;
+            }
         """)
+
         layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(12, 10, 12, 8)
         layout.setSpacing(7)
 
-        heading = QtWidgets.QLabel("NextAI")
-        heading.setObjectName("NextAIHeader")
-        layout.addWidget(heading)
-        try:
-            import FreeCAD as App
-            host_version = ".".join(str(part) for part in App.Version()[:3])
-        except Exception:
-            host_version = "version unavailable"
-        host_identity = QtWidgets.QLabel("Inside FreeCAD  •  " + host_version)
-        host_identity.setObjectName("NextAIHostIdentity")
-        layout.addWidget(host_identity)
-
-        status_row = QtWidgets.QHBoxLayout()
-        status_row.setSpacing(6)
-        self.status = QtWidgets.QLabel("Preparing NextAI…")
-        self.status.setObjectName("NextAIStatus")
-        self.status.setWordWrap(True)
-        status_row.addWidget(self.status, 1)
-        self.check_model_button = QtWidgets.QPushButton("Retry")
-        self.check_model_button.setObjectName("NextAIRetry")
-        self.check_model_button.setToolTip("Try connecting to NextAI again.")
-        self.check_model_button.clicked.connect(self.check_local_model)
-        self.check_model_button.setVisible(False)
-        status_row.addWidget(self.check_model_button)
-        layout.addLayout(status_row)
-
-        self.observe_manual_changes = QtWidgets.QCheckBox(
-            "Include my recent drawing actions with the next request"
-        )
-        self.observe_manual_changes.setToolTip(
-            "When enabled, NextAI keeps a short local log of recent object types, commands and selections. "
-            "The log stays on this computer and is included only with your next message."
-        )
-        self.observe_manual_changes.setChecked(False)
-        self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
-        layout.addWidget(self.observe_manual_changes)
+        # The in-host panel intentionally behaves like a minimal chat surface:
+        # brand, conversation, one composer, and the requested authorship credit.
+        header = QtWidgets.QLabel("NextAI")
+        header.setObjectName("NextAIHeader")
+        layout.addWidget(header)
 
         self.transcript = QtWidgets.QTextEdit()
+        self.transcript.setObjectName("NextAITranscript")
         self.transcript.setReadOnly(True)
-        self.transcript.setPlaceholderText(
-            "Tell NextAI what you want to create, inspect or change. "
-            "It will ask for missing details and request approval before changing your project."
-        )
+        self.transcript.setAccessibleName("NextAI conversation")
+        self.transcript.setVisible(False)
         layout.addWidget(self.transcript, 1)
 
-        attachments = QtWidgets.QHBoxLayout()
-        attachments.setSpacing(5)
-        self.attach_button = QtWidgets.QPushButton("Attach drawing")
+        # Keep diagnostic/status state available internally without adding
+        # persistent status panels, badges, workspace cards or task shortcuts.
+        self.status = QtWidgets.QLabel()
+        self.status.setObjectName("NextAIStatus")
+        self.status.hide()
+        self.check_model_button = QtWidgets.QPushButton()
+        self.check_model_button.hide()
+        self.observe_manual_changes = QtWidgets.QCheckBox()
+        self.observe_manual_changes.setChecked(False)
+        self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
+
+        composer = QtWidgets.QFrame()
+        composer.setObjectName("NextAIComposer")
+        composer_layout = QtWidgets.QHBoxLayout(composer)
+        composer_layout.setContentsMargins(8, 5, 8, 5)
+        composer_layout.setSpacing(5)
+
+        self.attach_button = QtWidgets.QPushButton("+")
+        self.attach_button.setObjectName("NextAIAddReference")
+        self.attach_button.setAccessibleName("Attach a reference image")
+        self.attach_button.setToolTip("Attach an optional drawing or image for NextAI to inspect.")
         self.attach_button.clicked.connect(self.attach_images)
-        attachments.addWidget(self.attach_button)
-        self.clear_attachments_button = QtWidgets.QPushButton("Remove")
+        composer_layout.addWidget(self.attach_button)
+
+        self.reference_names = QtWidgets.QLabel()
+        self.reference_names.setObjectName("NextAIReferenceNames")
+        self.reference_names.setVisible(False)
+        self.reference_names.setMaximumWidth(110)
+        composer_layout.addWidget(self.reference_names)
+
+        self.clear_attachments_button = QtWidgets.QPushButton("×")
+        self.clear_attachments_button.setObjectName("NextAIClearReference")
+        self.clear_attachments_button.setAccessibleName("Remove attached reference images")
+        self.clear_attachments_button.setToolTip("Remove attached reference images")
         self.clear_attachments_button.clicked.connect(self.clear_images)
-        self.clear_attachments_button.setEnabled(False)
-        attachments.addWidget(self.clear_attachments_button)
-        self.attachments_label = QtWidgets.QLabel("No drawing attached")
-        self.attachments_label.setObjectName("NextAIHostIdentity")
-        self.attachments_label.setWordWrap(True)
-        attachments.addWidget(self.attachments_label, 1)
-        layout.addLayout(attachments)
+        self.clear_attachments_button.setVisible(False)
+        composer_layout.addWidget(self.clear_attachments_button)
 
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(6)
         self.prompt = QtWidgets.QLineEdit()
-        self.prompt.setPlaceholderText("What would you like to create or change?")
+        self.prompt.setObjectName("NextAIPrompt")
+        self.prompt.setPlaceholderText("Message NextAI")
+        self.prompt.setClearButtonEnabled(False)
         self.prompt.returnPressed.connect(self.send)
-        row.addWidget(self.prompt, 1)
-        self.send_button = QtWidgets.QPushButton("Send")
-        self.send_button.setObjectName("NextAISend")
-        self.send_button.clicked.connect(self.send)
-        row.addWidget(self.send_button)
-        layout.addLayout(row)
+        composer_layout.addWidget(self.prompt, 1)
 
-        note = QtWidgets.QLabel(
-            "Your drawings stay on this computer. NextAI asks before making changes."
-        )
-        note.setObjectName("NextAIHostIdentity")
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        self.send_button = QtWidgets.QPushButton("↑")
+        self.send_button.setObjectName("NextAISend")
+        self.send_button.setAccessibleName("Send message")
+        self.send_button.setToolTip("Send message")
+        self.send_button.clicked.connect(self.send)
+        composer_layout.addWidget(self.send_button)
+        layout.addWidget(composer)
 
         credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
-        credit.setObjectName("NextAIHostIdentity")
+        credit.setObjectName("NextAICredit")
         credit.setAlignment(QtCore.Qt.AlignRight)
         credit.setToolTip("Next3D product authorship")
         layout.addWidget(credit)
 
         self._refresh_attachments()
-        # Start/join the shared model supervisor automatically. The user should
-        # never have to press a diagnostic button before the in-host assistant works.
+        # Start/join the shared local model supervisor automatically.
         self.check_local_model()
+
+    def _set_prompt(self, text):
+        """Prefill the instruction field from an operator task shortcut."""
+        self.prompt.setText(str(text))
+        self.prompt.setFocus()
+        self.prompt.selectAll()
 
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
-        self.attachments_label.setText(
-            ", ".join(names) if names else "No drawings attached"
+        count = len(names)
+        # Keep the composer visually quiet; image handling stays behind the
+        # small plus control and appears only after the user selects a file.
+        self.attach_button.setText("+")
+        self.attach_button.setToolTip(
+            "Attach an optional visual reference" if not names
+            else "Attached reference: " + ", ".join(names)
         )
+        self.reference_names.setText(", ".join(names))
+        self.reference_names.setVisible(bool(names))
         self.attach_button.setEnabled(
-            self._worker is None and len(self._pending_images) < MAX_ATTACHMENTS
+            self._worker is None and count < MAX_ATTACHMENTS
         )
+        self.clear_attachments_button.setVisible(bool(names))
         self.clear_attachments_button.setEnabled(
-            self._worker is None and bool(self._pending_images)
+            self._worker is None and bool(names)
         )
 
     def _toggle_manual_observation(self, enabled):
@@ -351,23 +400,25 @@ class NextAIWidget(QtWidgets.QWidget):
 
     def _on_runtime_status(self, result):
         self._runtime_ready = bool(result.get("ready"))
+        self.check_model_button.setVisible(False)
         if self._runtime_ready:
-            self.status.setText("Ready — NextAI is connected to this computer.")
-            self.check_model_button.setVisible(False)
+            self.status.setText("Ready")
         else:
-            self.status.setText(str(result.get("message", "NextAI could not connect. Select Retry to try again.")))
-            self.check_model_button.setVisible(True)
+            message = str(result.get("message", "The local NextAI model is not available yet."))
+            self.status.setText(message)
+            self._append("NextAI", "I couldn't connect to the local model. " + message)
 
     def _on_runtime_error(self, message):
         self._runtime_ready = False
         self.status.setText("NextAI could not connect. " + str(message))
-        self.check_model_button.setVisible(True)
+        self.check_model_button.setVisible(False)
+        self._append("NextAI", "I couldn't connect to the local model. " + str(message))
 
     def _runtime_check_finished(self):
         worker = self._runtime_worker
         self._runtime_worker = None
         self.check_model_button.setEnabled(True)
-        self.check_model_button.setVisible(not self._runtime_ready)
+        self.check_model_button.setVisible(False)
         if worker is not None:
             worker.deleteLater()
 
@@ -376,7 +427,7 @@ class NextAIWidget(QtWidgets.QWidget):
             return
         paths, _selected_filter = QtWidgets.QFileDialog.getOpenFileNames(
             self,
-            "Attach engineering drawings or images",
+            "Choose reference images for NextAI to inspect (not imported into CAD)",
             "",
             "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)",
         )
@@ -400,9 +451,11 @@ class NextAIWidget(QtWidgets.QWidget):
         self._refresh_attachments()
 
     def _append(self, role, text):
+        self.transcript.setVisible(True)
         safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.transcript.append("<b>" + role + "</b>")
         self.transcript.append(safe)
+        self.transcript.moveCursor(QtGui.QTextCursor.End)
 
     def send(self):
         question = self.prompt.text().strip()
@@ -452,6 +505,7 @@ class NextAIWidget(QtWidgets.QWidget):
         self._append("You", visible_request)
         self.prompt.clear()
         self.send_button.setEnabled(False)
+        self.send_button.setText("…")
         self.attach_button.setEnabled(False)
         self.clear_attachments_button.setEnabled(False)
         self.status.setText("Thinking with the local model…")
@@ -535,6 +589,7 @@ class NextAIWidget(QtWidgets.QWidget):
         worker = self._worker
         self._worker = None
         self.send_button.setEnabled(True)
+        self.send_button.setText("↑")
         self._refresh_attachments()
         if worker is not None:
             worker.deleteLater()
