@@ -39,11 +39,11 @@ jobs:
           from kagglehub.auth import whoami
 
           username = whoami()["username"]
+          expected_username = "habeeblateef"
+          if username.casefold() != expected_username:
+              raise SystemExit(f"Unexpected Kaggle account: {username}; expected {expected_username}")
           kernels = {
-              "CPU": f"{username}/nextai-qwen3-5-engineering-cpu",
-              "GPU": f"{username}/nextai-qwen3-5-engineering-pilot",
-              "GPU_CONTINUATION": f"{username}/nextai-qwen3-5-engineering-continuation",
-              "POSTTRAINING_EVAL_EXPORT": f"{username}/nextai-qwen3-5-post-training-evaluation",
+              "PHASE2_RESUME_5200": "habeeblateef/nextai-four-host-native-operator-resume-5200",
           }
           out = Path("kaggle-live-snapshot")
           print("KAGGLE_IDENTITY=" + username)
@@ -65,27 +65,53 @@ jobs:
           print("===== KAGGLE QUOTA =====")
           print(quota_text, flush=True)
 
-          # The regular logs endpoint can be empty while a kernel is active.
-          # Current Kaggle CLI supports --follow for live session output.
-          ref = kernels["POSTTRAINING_EVAL_EXPORT"]
-          print("===== POST-TRAINING LIVE LOG FOLLOW (15 MIN READ-ONLY) =====", flush=True)
-          try:
-              live = subprocess.run(
-                  ["kaggle", "kernels", "logs", ref, "--follow", "--interval", "10"],
-                  text=True, capture_output=True, timeout=900
-              )
-              live_body = (live.stdout or "") + (live.stderr or "")
-              (out / "posttraining_eval_export-live-logs.txt").write_text(live_body, encoding="utf-8")
-              print(live_body[-30000:] if live_body else "(no live log lines returned)", flush=True)
-              print("POSTTRAINING_LIVE_LOG_FOLLOW_EXIT=" + str(live.returncode), flush=True)
-          except subprocess.TimeoutExpired as exc:
-              captured = exc.stdout or ""
-              if isinstance(captured, bytes):
-                  captured = captured.decode("utf-8", errors="replace")
-              captured += "\\nLIVE_LOG_FOLLOW_WINDOW_ENDED_AFTER_900_SECONDS; KERNEL_NOT_CANCELLED.\\n"
-              (out / "posttraining_eval_export-live-logs.txt").write_text(captured, encoding="utf-8")
-              print(captured[-30000:], flush=True)
-          print("READ_ONLY_STATUS_SNAPSHOT=PASS")
+          # Pull the remote kernel metadata so that the status receipt proves
+          # the exact Phase 2 checkpoint-recovery dataset is attached.
+          import json
+          pull_dir = out / "phase2-kernel-metadata"
+          pull_dir.mkdir(parents=True, exist_ok=True)
+          ref = kernels["PHASE2_RESUME_5200"]
+          pull = subprocess.run(
+              ["kaggle", "kernels", "pull", ref, "-p", str(pull_dir), "-m"],
+              text=True, capture_output=True, timeout=180
+          )
+          pull_body = (pull.stdout or "") + (pull.stderr or "")
+          (out / "phase2-kernel-pull.txt").write_text(pull_body, encoding="utf-8")
+          print("===== REMOTE PHASE 2 KERNEL METADATA =====")
+          print(pull_body[-16000:] if pull_body else "(no pull output)", flush=True)
+          if pull.returncode != 0:
+              raise SystemExit("Could not pull remote Phase 2 kernel metadata.")
+
+          metadata_path = pull_dir / "kernel-metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit("Remote Kaggle kernel metadata file is missing.")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          sources = set(metadata.get("dataset_sources") or [])
+          required = {
+              "habeeblateef/nextai-op-5200-recovery-20261224",
+              "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
+          }
+          print("REMOTE_KERNEL_GPU_ENABLED=" + str(metadata.get("enable_gpu")))
+          print("REMOTE_KERNEL_MACHINE_SHAPE=" + str(metadata.get("machine_shape")))
+          print("REMOTE_KERNEL_DATASET_SOURCES=" + json.dumps(sorted(sources)))
+          missing = sorted(required - sources)
+          print("REMOTE_PHASE2_REQUIRED_DATASETS_MISSING=" + json.dumps(missing))
+          if metadata.get("enable_gpu") not in (True, "true", "True"):
+              raise SystemExit("Remote Phase 2 notebook is not configured for GPU.")
+          if missing:
+              raise SystemExit("Remote Phase 2 notebook does not attach all required datasets.")
+
+          # Re-read quota after metadata operations. This workflow is strictly
+          # read-only and never pushes, restarts or cancels Kaggle kernels.
+          quota = subprocess.run(["kaggle", "quota"], text=True, capture_output=True, timeout=60)
+          quota_text = (quota.stdout or "") + (quota.stderr or "")
+          (out / "quota-after-metadata.txt").write_text(quota_text, encoding="utf-8")
+          print("===== KAGGLE QUOTA RECHECK =====")
+          print(quota_text, flush=True)
+          if quota.returncode != 0:
+              raise SystemExit("Kaggle quota command failed.")
+          print("READ_ONLY_PHASE2_STATUS_SNAPSHOT=PASS")
           PY
 
       - name: Preserve current Kaggle evidence
