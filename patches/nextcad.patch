@@ -9,7 +9,7 @@
  #include <QDockWidget>
  #include <QFontMetrics>
  #include <QHash>
-@@ -705,6 +707,39 @@
+@@ -705,6 +707,42 @@
  
      initDockWindows(false);
  
@@ -42,6 +42,9 @@
 +        nextAiContent);
 +    nextAiStatus->setWordWrap(true);
 +    nextAiLayout->addWidget(nextAiStatus);
++    auto nextAiCredit = new QLabel(QObject::tr("Designed by Yakub Muhammed Olajuwon"), nextAiContent);
++    nextAiCredit->setStyleSheet(QStringLiteral("color: #8c9bb0; font-size: 9px;"));
++    nextAiLayout->addWidget(nextAiCredit);
 +    nextAiDock->setWidget(nextAiContent);
 +    addDockWidget(Qt::RightDockWidgetArea, nextAiDock);
 +    nextAiDock->show();

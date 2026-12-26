@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "release_scope": {
+    "operating_system": "windows",
+    "initial_implementation_targets": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "release_status": "prototype",
+    "support_policy": "These four hosts are the initial implementation cohort, not a claim of released support. A host/version is supported only after its native add-in/workbench, local model connection, typed operations, undo/rollback, validation, save/reopen and Windows acceptance tests pass.",
+    "platform_policy": "The initial product release is Windows only. Do not ship or advertise macOS/Linux support.",
+    "host_family_map": {
+      "autocad": "CAD — DWG geometry through AutoCAD Managed .NET API.",
+      "freecad": "CAD — parametric/document-based geometry through FreeCAD Python, Draft and Arch/BIM APIs.",
+      "revit": "BIM — semantic building elements and spatial relationships through the Revit .NET API.",
+      "bimcraft": "BIM — semantic building model through the Rust command engine and MCP."
+    },
+    "compatibility_warning": "A listed runtime/API mapping is not proof of an operational add-in. Only entries that compile against the exact installed SDK and pass native Windows UI, local inference, native edit, undo/rollback, validation, save and reopen tests may be marked supported."
+  },
+  "shared_behaviour": {
+    "conversation": "The user describes the desired result; NextAI asks one useful clarification at a time and carries confirmed answers forward.",
+    "design_flow": [
+      "inspect_host",
+      "collect_requirements",
+      "propose_layout",
+      "show_preview",
+      "request_approval",
+      "create_native_objects",
+      "verify_geometry_and_relationships",
+      "report_receipt"
+    ],
+    "source_of_truth": "The open host application's native document and geometry/BIM model.",
+    "local_ai": "One local NextAI model and shared engineering/design knowledge; no per-host model and no remote API fallback.",
+    "execution": "Only allow-listed, schema-validated operations through the host's supported API. Never run model-generated code, shell commands or arbitrary macros.",
+    "workflow": [
+      "detect_active_host_and_version",
+      "inspect_native_document",
+      "collect_requirements_one_question_at_a_time",
+      "propose_editable_layout",
+      "show_preview_and_assumptions",
+      "request_explicit_approval",
+      "create_native_objects_visibly",
+      "validate_native_geometry_and_relationships",
+      "report_execution_receipt"
+    ],
+    "assistant_surface": {
+      "form_factor": "Compact extension-like docked side panel, target width 360 logical pixels and maximum 390; never a full-screen takeover.",
+      "brand": "NextAI",
+      "byline": "Designed by Yakub Muhammed Olajuwon",
+      "visible_parts": [
+        "NextAI heading and active host/version",
+        "conversation transcript",
+        "single prompt composer and Send action",
+        "compact activity log showing each work stage",
+        "schematic plan preview only when a proposal is ready",
+        "Approve & Create action only for a validated proposal"
+      ],
+      "execution_visibility": "Display inspect, clarify, prepare proposal, wait for approval, create native objects, validate and receipt steps while the application's own viewport shows native geometry.",
+      "approval": "No write before explicit user approval. A declined proposal must leave the active document unchanged."
+    }
+  },
+  "hosts": [
+    {
+      "host_id": "autocad",
+      "product_name": "AutoCAD",
+      "native_language": "C#",
+      "native_api": "AutoCAD Managed .NET API",
+      "native_workspace": "Dockable PaletteSet",
+      "native_document": "DWG Database",
+      "native_objects": [
+        "Polyline",
+        "Line",
+        "Arc",
+        "BlockReference",
+        "DBText",
+        "MText",
+        "Dimension",
+        "LayerTableRecord"
+      ],
+      "transactions": "Database Transaction; execute inside AutoCAD command context/document lock.",
+      "floor_plan_v1": {
+        "result": "Editable native 2D CAD floor plan",
+        "creates": [
+          "editable wall-strip and partition polylines",
+          "room outline polylines",
+          "MText room labels",
+          "AlignedDimensions",
+          "dedicated DWG layers"
+        ],
+        "does_not_claim": [
+          "semantic BIM room objects",
+          "hosted Revit families",
+          "a code-compliant architectural design"
+        ],
+        "first_slice_limitations": [
+          "AutoCAD output is a drafting drawing, not semantic BIM rooms",
+          "door/window host openings and 3D building assemblies are not yet implemented"
+        ]
+      },
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Load on AutoCAD startup and automatically show the native NextAI PaletteSet; NEXTAI command remains a fallback.",
+        "native_container": "AutoCAD PaletteSet hosting a compact WinForms ElementHost/WPF control; create/show on extension startup, refresh on DocumentActivated, and run DWG transactions in AutoCAD command context."
+      },
+      "version_support": {
+        "family": "CAD",
+        "requested_range": "AutoCAD 2014–2027",
+        "current_shared_adapter_build_targets": [
+          "2021–2024/net48",
+          "2025/net8 or net10 by update level",
+          "2026/net8 or net10 by update level",
+          "2027/net10"
+        ],
+        "legacy_adapter_source": "adapters/autocad-legacy/NextAI.AutoCAD.Legacy.csproj",
+        "legacy_runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net45",
+          "2017": "net46",
+          "2018": "net46",
+          "2019": "net47",
+          "2020": "net47"
+        },
+        "native_api": "AutoCAD Managed .NET API (AcCoreMgd, AcDbMgd, AcMgd), exact SDK assemblies from the installed AutoCAD year.",
+        "packaging": "Year-specific NextAI.bundle with LoadOnAutoCADStartup; the native PaletteSet appears as the application loads.",
+        "runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net45",
+          "2017": "net46",
+          "2018": "net46",
+          "2019": "net47",
+          "2020": "net47",
+          "2025": "net8 before Update 1.4; net10 from Update 1.4",
+          "2026": "net8 through Update 1.1; net10 from Update 1.2",
+          "2027": "net10",
+          "2021-2024": "net48",
+          "2025_before_update_1.4": "net8",
+          "2025_Update_1.4_plus": "net10",
+          "2026_through_Update_1.1": "net8",
+          "2026_Update_1.2_plus": "net10"
+        },
+        "acceptance_status": "Legacy source project provides a native startup PaletteSet and typed local line operation; modern source supports the shared WPF workspace. No specific AutoCAD year is released until its matching installed SDK build and native create/undo/save/reopen tests pass.",
+        "legacy_adapter_required": [
+          "2014–2020: separate .NET Framework legacy project is present; target each installed year's exact AutoCAD API DLLs; native host acceptance and full feature parity remain required."
+        ]
+      }
+    },
+    {
+      "host_id": "revit",
+      "product_name": "Autodesk Revit",
+      "native_language": "C#",
+      "native_api": "Revit .NET API",
+      "native_workspace": "Registered WPF Dockable Pane",
+      "native_document": "Revit Document",
+      "native_objects": [
+        "Wall",
+        "Room",
+        "Level",
+        "Floor",
+        "FamilyInstance",
+        "ViewPlan",
+        "Dimension"
+      ],
+      "transactions": "Revit Transaction executed through ExternalEvent on the Revit API thread.",
+      "floor_plan_v1": {
+        "result": "Editable native Revit BIM floor plan",
+        "creates": [
+          "native Revit Wall elements",
+          "native bounded Room elements",
+          "Room Tags when compatible tag family/view is available",
+          "measured room areas"
+        ],
+        "family_rule": "Doors and windows are placed only when compatible family symbols are loaded and their host placement is validated.",
+        "first_slice_limitations": [
+          "hosted doors/windows and floor slabs are not yet implemented in this first slice",
+          "real Revit SDK build and room-boundary acceptance tests pending"
+        ]
+      },
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Register the NextAI DockablePane at Revit startup and show it on the first Idling event; keep the ribbon command as a fallback.",
+        "native_container": "Revit registered WPF DockablePane on the right; auto-show once Revit is idle after startup, retain the ribbon launcher as fallback, and dispatch model writes through ExternalEvent."
+      },
+      "version_support": {
+        "family": "BIM",
+        "requested_range": "Revit 2014–2027",
+        "current_shared_adapter_build_targets": [
+          "2021–2024/net48",
+          "2025/net8 or net10 by update level",
+          "2026/net8 or net10 by update level",
+          "2027/net10"
+        ],
+        "legacy_adapter_source": "adapters/revit-legacy/NextAI.Revit.Legacy.csproj",
+        "native_api": "RevitAPI.dll and RevitAPIUI.dll from the installed Revit version; legacy writes use native Wall.Create in a Revit Transaction and are dispatched through ExternalEvent.",
+        "packaging": "Version-specific .addin manifest, automatically loaded by Revit; registered dockable pane opens on the first Idling event.",
+        "runtime_mapping": {
+          "2014": "net40",
+          "2015": "net45",
+          "2016": "net452",
+          "2017": "net452",
+          "2018": "net452",
+          "2019": "net47",
+          "2020": "net472",
+          "2025": "net8 before 2025.5; net10 from 2025.5",
+          "2026": "net8 before 2026.5; net10 from 2026.5",
+          "2027": "net10",
+          "2021-2024": "net48",
+          "2025.5_plus": "net10",
+          "2026.5_plus": "net10",
+          "2025_before_5.5": "net8",
+          "2026_before_6.5": "net8"
+        },
+        "acceptance_status": "Legacy source project provides an automatically opened WPF DockablePane and approved native wall operation; modern source supports shared walls/rooms workflows. No Revit year is released until its matching installed SDK build and native create/undo/save/reopen tests pass.",
+        "legacy_adapter_required": [
+          "2014–2020: separate .NET Framework legacy project is present; target each installed year's exact RevitAPI/RevitAPIUI DLLs; native host acceptance and full feature parity remain required."
+        ]
+      }
+    },
+    {
+      "host_id": "freecad",
+      "product_name": "FreeCAD",
+      "native_language": "Python",
+      "native_api": "FreeCAD Python API, Draft and Arch/BIM modules",
+      "native_workspace": "Native Qt/PySide Workbench and dockable panel",
+      "native_document": "FreeCAD Document (FCStd)",
+      "native_objects": [
+        "Arch Wall",
+        "Arch Space",
+        "Arch Floor",
+        "Draft Wire",
+        "Draft Text",
+        "Draft Dimension"
+      ],
+      "transactions": "FreeCAD Document.openTransaction/commitTransaction/abortTransaction and recompute.",
+      "floor_plan_v1": {
+        "result": "Editable native FreeCAD architectural/BIM model",
+        "creates": [
+          "native Arch Wall objects",
+          "native Arch Space objects",
+          "native BuildingPart container",
+          "Draft room labels and dimensions"
+        ],
+        "ifc_rule": "IFC semantics are assigned only through properties supported by the installed FreeCAD version and are verified on the resulting objects.",
+        "first_slice_limitations": [
+          "hosted doors/windows not yet implemented in the standalone connector",
+          "verify Arch Space and BuildingPart relationships in each supported FreeCAD version"
+        ]
+      },
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Installer sets NextAIWorkbench as FreeCAD's AutoloadModule preference; InitGui.py opens the dock after the native GUI starts.",
+        "native_container": "FreeCAD QDockWidget inside the native Qt/PySide workbench; startup QTimer opens it after GUI initialization, without creating a separate window."
+      },
+      "version_support": {
+        "family": "CAD",
+        "requested_range": "FreeCAD 0.21.x, 1.0.x, 1.1.x and 26.3.x",
+        "runtime_mapping": "Uses FreeCAD's embedded Python and its bundled Qt/PySide runtime; do not substitute the system Python interpreter.",
+        "native_api": "FreeCAD Python API, Qt/PySide, Draft and Arch/BIM modules; feature-probe each symbol at workbench startup.",
+        "required_probes": [
+          "FreeCAD and FreeCADGui imports",
+          "Python 3.10+",
+          "PySide binding/Qt major version",
+          "Arch wall/space/building part support",
+          "Draft labels/dimensions",
+          "transaction, recompute, save and reopen"
+        ],
+        "legacy_adapter_required": [
+          "Before FreeCAD 0.21 or embedded Python below 3.10"
+        ],
+        "acceptance_status": "Shared source path implemented; each listed FreeCAD release/embedded runtime still needs native Windows acceptance and save/reopen tests."
+      }
+    },
+    {
+      "host_id": "bimcraft",
+      "product_name": "BIMCraft (the app previously branded NextBIM)",
+      "native_language": "Rust",
+      "native_api": "BIMCraft command registry and native Session/bridge",
+      "native_workspace": "BIMCraft's existing Assistant palette, branded Next AI",
+      "native_document": "BIMCraft project model (.bimc)",
+      "native_objects": [
+        "Wall",
+        "Door",
+        "Window",
+        "Room",
+        "Floor",
+        "Level",
+        "Schedule",
+        "View"
+      ],
+      "transactions": "BIMCraft command engine checks each command and merges an assistant turn into one undo step.",
+      "floor_plan_v1": {
+        "result": "Native BIMCraft building model and generated plan views",
+        "creates": [
+          "walls",
+          "rooms",
+          "doors/windows when available",
+          "floors and levels",
+          "native plan view/schedule where the command catalogue supports them"
+        ],
+        "rule": "Reuse BIMCraft's existing Assistant palette, branded Next AI. The assistant inspects the project, discovers actual command schemas with list_commands, queries objects, and executes native commands. Do not create a second panel or assume commands exist without runtime discovery.",
+        "first_slice_limitations": [
+          "actual available commands and parameter schemas are version-dependent and must be discovered in the running BIMCraft build",
+          "provider patch must use the shared 127.0.0.1:8001 NextAI runtime"
+        ]
+      },
+      "initial_connector_status": "source_prototype_not_yet_native_host_accepted",
+      "assistant_surface": {
+        "branding": "NextAI",
+        "byline": "Designed by Yakub Muhammed Olajuwon",
+        "target_width_logical_px": 360,
+        "maximum_width_logical_px": 390,
+        "behaviour": "Patch the existing Assistant dock so Next AI is the active tab beside Project Browser on project startup; no duplicate panel.",
+        "native_container": "Reuse BIMCraft's Rust Assistant palette, make NextAI the active tab in the right-side Browser stack on startup, label it NextAI and constrain content to approximately 360 px; do not add a second panel."
+      },
+      "version_support": {
+        "family": "BIM",
+        "requested_range": "BIMCraft builds whose live MCP bridge meets the required protocol and capabilities",
+        "runtime_mapping": "Rust desktop process and live MCP-probed negotiated protocol; no version-specific .NET runtime target.",
+        "native_api": "BIMCraft native Rust command engine via local MCP bridge; inspect_model, list_commands, query_elements and script/execute surface.",
+        "required_probes": [
+          "MCP serverInfo version >= 0.12.0",
+          "Supported negotiated protocol",
+          "Active desktop project attachment",
+          "Required read/inspect/command discovery tools",
+          "Live command names and typed parameter schemas for each intended object"
+        ],
+        "legacy_adapter_required": [
+          "Any older build missing the required MCP surface; capability must be discovered, never assumed."
+        ],
+        "acceptance_status": "Existing Assistant palette is reused; compatibility is determined from the running build and its live command catalogue. The compact-panel source patch still requires native build and UI acceptance."
+      }
+    }
+  ]
+}

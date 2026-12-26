@@ -1,0 +1,149 @@
+name: NextAI Kaggle cancellation and verification
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-stop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cancel-and-verify-obsolete-sessions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Kaggle API client
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle requests
+
+      - name: Cancel old versions through Kaggle session REST endpoint and verify
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p nextai-kaggle-stop
+          python - <<'PY'
+          import json
+          import subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          import requests
+          from kaggle.api.kaggle_api_extended import KaggleApi
+
+          KERNEL = "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          VERSION_IDS = (4, 5)
+
+          api = KaggleApi()
+          api.authenticate()
+          token = api.get_config_value(api.CONFIG_NAME_TOKEN)
+          username = api.get_config_value(api.CONFIG_NAME_USER)
+          legacy_key = api.get_config_value(api.CONFIG_NAME_KEY)
+          strategies = []
+          if username and legacy_key:
+              strategies.append(("legacy_basic", (username, legacy_key), None))
+          if token:
+              strategies.append(("bearer", None, {"Authorization": "Bearer " + token}))
+          if not strategies:
+              raise RuntimeError("Kaggle CLI authenticated but exposed no supported credential strategy.")
+
+          cancellations = []
+          for version_id in VERSION_IDS:
+              url = f"https://kaggle.com/api/v1/kernels/cancel-session/{version_id}"
+              attempts = []
+              accepted = False
+              for strategy_name, basic_auth, extra_headers in strategies:
+                  session = requests.Session()
+                  headers = {
+                      "Accept": "application/json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "NextAI-session-stop/1.0",
+                  }
+                  if extra_headers:
+                      headers.update(extra_headers)
+                  session.headers.update(headers)
+                  try:
+                      # The generated request serializes kernelSessionId in JSON
+                      # as well as placing it into the REST path.
+                      response = session.post(
+                          url, json={"kernelSessionId": version_id},
+                          auth=basic_auth, timeout=30,
+                      )
+                      attempt = {
+                          "auth_strategy": strategy_name,
+                          "http_status": response.status_code,
+                          "accepted": response.status_code in (200, 202, 204),
+                          "response_excerpt": response.text[:1000],
+                      }
+                  except requests.RequestException as exc:
+                      attempt = {
+                          "auth_strategy": strategy_name,
+                          "accepted": False,
+                          "error": str(exc),
+                      }
+                  finally:
+                      session.close()
+                  attempts.append(attempt)
+                  if attempt.get("accepted"):
+                      accepted = True
+                      break
+              item = {
+                  "kernel": KERNEL,
+                  "version_or_session_id": version_id,
+                  "accepted": accepted,
+                  "attempts": attempts,
+              }
+              cancellations.append(item)
+              print("KAGGLE_REST_CANCEL_RESULT=" + json.dumps(item, sort_keys=True))
+          Path("nextai-kaggle-stop/rest-cancellation.json").write_text(
+              json.dumps({
+                  "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                  "method": "POST /api/v1/kernels/cancel-session/{versionNumber}",
+                  "kernel": KERNEL,
+                  "cancellations": cancellations,
+                  "kernel_deleted": False,
+                  "historical_versions_deleted": False,
+              }, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+
+          # Read-only post-cancel status check; a 2xx response alone is not proof
+          # that the batch worker has actually stopped.
+          refs = (KERNEL, KERNEL + "/4", KERNEL + "/5")
+          statuses = []
+          for ref in refs:
+              proc = subprocess.run(
+                  ["kaggle", "kernels", "status", ref],
+                  capture_output=True, text=True, timeout=60,
+              )
+              body = ((proc.stdout or "") + (proc.stderr or "")).strip()
+              print("POST_CANCEL_STATUS " + ref + ": " + body)
+              statuses.append({"ref": ref, "return_code": proc.returncode, "status": body})
+
+          Path("nextai-kaggle-stop/post-cancel-status.json").write_text(
+              json.dumps({
+                  "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                  "statuses": statuses,
+              }, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+
+          # This workflow reports the cancellation result even if Kaggle rejected
+          # one version ID, so the receipt and post-status can be inspected.
+          if not all(item.get("accepted", False) for item in cancellations):
+              print("NEXTAI_KAGGLE_CANCELLATION=NOT_CONFIRMED")
+          else:
+              print("NEXTAI_KAGGLE_CANCELLATION_REQUESTS=ACCEPTED")
+          PY
+
+      - name: Upload cancellation and verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-kaggle-rest-cancellation-evidence
+          path: nextai-kaggle-stop/
+          if-no-files-found: warn
+          retention-days: 90

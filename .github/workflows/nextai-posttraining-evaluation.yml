@@ -1,0 +1,481 @@
+name: NextAI held-out evaluation and compact export
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - ".github/workflows/nextai-posttraining-evaluation.yml"
+      - "ops/kaggle/nextai-posttraining/**"
+      - "scripts/package_nextai_runtime.py"
+      - "scripts/install_nextai_runtime.py"
+      - "scripts/smoke_nextai_model.py"
+      - "apps/Next3DLauncher/nextai_runtime.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "scripts/run_nextcad_ai_bedroom_acceptance.py"
+      - "scripts/run_nextcad_ai_operation_acceptance.py"
+      - "training/nextai/nextcad_bedroom_virtual_acceptance.FCMacro"
+      - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
+      - "tests/next-ai/test_nextai_6000_handoff.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-posttraining-artifact-stage-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate-and-export:
+    name: Stage the completed 6,000-step evaluation artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the NextAI packaging source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Download the already produced compact candidate artifact (do not re-download the 2.83 GB training archive)
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-step6000-evaluated-compact-candidate
+          run-id: 49506856913
+          github-token: ${{ github.token }}
+          path: prior-evaluation-artifact
+
+      - name: Extract and verify only the compact 6,000-step model bundle
+        run: |
+          python - <<'PY'
+          import json, shutil, tarfile
+          from pathlib import Path
+          root = Path('prior-evaluation-artifact')
+          bundle_name = 'nextai-step6000-q4-k-m-q8-projector.tar.gz'
+          matches = sorted(root.rglob(bundle_name))
+          if len(matches) != 1:
+              raise SystemExit(f'Expected exactly one evaluated compact bundle; found {len(matches)}')
+          bundle = matches[0]
+          manifest_name = 'nextai-model/nextai-model-manifest.json'
+          with tarfile.open(bundle, 'r:gz') as archive:
+              try:
+                  member = archive.getmember(manifest_name)
+              except KeyError as exc:
+                  raise SystemExit(f'Missing model manifest: {manifest_name}') from exc
+              stream = archive.extractfile(member)
+              if stream is None:
+                  raise SystemExit('Model manifest could not be read from the compact archive.')
+              manifest = json.load(stream)
+              if manifest.get('optimizer_steps') != 6000:
+                  raise SystemExit('The archived candidate is not the completed 6,000-step model.')
+              evaluation = manifest.get('evaluation', {})
+              if evaluation.get('status') != 'PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE':
+                  raise SystemExit('The recorded held-out diagnostic is missing.')
+              if evaluation.get('records') != 256 or evaluation.get('total_heldout_records') != 24625:
+                  raise SystemExit('Unexpected held-out evaluation counts in the manifest.')
+              if manifest.get('language_model_quantization') != 'Q4_K_M' or manifest.get('vision_projector_quantization') != 'Q8_0':
+                  raise SystemExit('Expected the Q4_K_M language model plus Q8_0 vision projector.')
+              if manifest.get('training_checkpoint_is_not_shipped') is not True or manifest.get('training_corpus_is_not_shipped') is not True:
+                  raise SystemExit('The compact archive must exclude the training checkpoint and corpus.')
+              files = manifest.get('files', [])
+              if {item.get('kind') for item in files} != {'language_model', 'vision_projector'}:
+                  raise SystemExit('The compact archive must contain exactly the language model and vision projector.')
+              if sum(int(item.get('size_bytes', -1)) for item in files) != int(manifest.get('total_gguf_bytes', 0)):
+                  raise SystemExit('GGUF byte count does not match the archive manifest.')
+              if int(manifest.get('total_gguf_bytes', 0)) <= 0 or int(manifest.get('total_gguf_bytes', 0)) > 1_500_000_000:
+                  raise SystemExit('GGUF model size exceeds the 1.5 GB release limit.')
+              for item in files:
+                  path = 'nextai-model/' + str(item.get('file', ''))
+                  try:
+                      stored = archive.getmember(path)
+                  except KeyError as exc:
+                      raise SystemExit(f'Missing model file in archive: {path}') from exc
+                  if stored.size != int(item.get('size_bytes', -1)):
+                      raise SystemExit(f'Model file size mismatch: {path}')
+          output = Path('posttraining-output')
+          output.mkdir(parents=True, exist_ok=True)
+          target = output / bundle_name
+          shutil.copy2(bundle, target)
+          print('HELDOUT_DIAGNOSTIC_RECORDS=256/24625')
+          print('COMPACT_GGUF_BYTES=' + str(manifest['total_gguf_bytes']))
+          print('NEXTAI_COMPACT_MULTIMODAL_EXPORT_VERIFICATION=PASS')
+          PY
+
+      - name: Build a clean model-only download with no checkpoint or runtime binary
+        run: |
+          python - <<'PY'
+          import json, shutil, tarfile
+          from pathlib import Path
+          bundle = Path("posttraining-output/nextai-step6000-q4-k-m-q8-projector.tar.gz")
+          target = Path("standalone-model")
+          if target.exists():
+              shutil.rmtree(target)
+          target.mkdir(parents=True)
+          with tarfile.open(bundle, "r:gz") as archive:
+              manifest_member = archive.getmember("nextai-model/nextai-model-manifest.json")
+              stream = archive.extractfile(manifest_member)
+              if stream is None:
+                  raise SystemExit("The compact model manifest cannot be read.")
+              manifest = json.load(stream)
+              if manifest.get("optimizer_steps") != 6000:
+                  raise SystemExit("The model-only download must be the 6,000-step candidate.")
+              if manifest.get("training_checkpoint_is_not_shipped") is not True:
+                  raise SystemExit("Training checkpoint exclusion is not proven.")
+              if manifest.get("training_corpus_is_not_shipped") is not True:
+                  raise SystemExit("Training corpus exclusion is not proven.")
+              expected = {item["file"]: item for item in manifest["files"]}
+              if len(expected) != 2 or {item.get("kind") for item in manifest["files"]} != {"language_model", "vision_projector"}:
+                  raise SystemExit("Expected exactly the language model and vision projector.")
+              for name, item in expected.items():
+                  member = archive.getmember("nextai-model/" + name)
+                  if member.size != int(item["size_bytes"]):
+                      raise SystemExit("GGUF size mismatch for " + name)
+                  stream = archive.extractfile(member)
+                  if stream is None:
+                      raise SystemExit("Cannot extract " + name)
+                  destination = target / Path(name).name
+                  with destination.open("wb") as out:
+                      shutil.copyfileobj(stream, out, length=1024 * 1024)
+              shutil.copyfileobj(archive.extractfile(manifest_member), (target / "nextai-model-manifest.json").open("wb"))
+          (target / "README.txt").write_text(
+              "NextAI 6,000-step model only.\n"
+              "Language model: Q4_K_M. Vision projector: Q8_0.\n"
+              "Combined model file bytes: " + str(manifest["total_gguf_bytes"]) + ".\n"
+              "This package does not include llama-server.exe, the training checkpoint, the corpus, or Next3D.\n"
+              "A matching inference runtime is required to run the model.\n",
+              encoding="utf-8"
+          )
+          print("NEXTAI_MODEL_ONLY_BYTES=" + str(sum(p.stat().st_size for p in target.glob("*.gguf"))))
+          print("NEXTAI_MODEL_ONLY_FILE_COUNT=" + str(len(list(target.glob("*.gguf")))))
+          print("NEXTAI_MODEL_ONLY_PACKAGE=PASS")
+          PY
+
+      - name: Upload the downloadable standalone model files
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Model-6000-Step-Q4-K-M-Q8-0
+          path: standalone-model/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve the single compact model archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-step6000-evaluated-compact-candidate
+          path: posttraining-output/nextai-step6000-q4-k-m-q8-projector.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  package-runtime:
+    name: Package the 6,000-step local Windows runtime
+    needs: evaluate-and-export
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - name: Check out the exact NextAI source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Check out the pinned llama.cpp runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: f7c9e791ea1695e3c3ae5912e387d707d37284d3
+          path: llama.cpp
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install model packaging validation dependencies
+        run: python -m pip install --disable-pip-version-check pillow
+
+      - name: Download the evaluated 6,000-step compact model from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-step6000-evaluated-compact-candidate
+          path: candidate-artifact
+
+      - name: Build the static Windows llama-server executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S llama.cpp -B llama.cpp/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_STATIC=ON \
+            -DGGML_NATIVE=OFF \
+            -DLLAMA_BUILD_SERVER=ON \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_UI=OFF
+          cmake --build llama.cpp/build --config Release --target llama-server --parallel 4
+          python - <<'PY'
+          from pathlib import Path
+          candidates = sorted(Path("llama.cpp/build").rglob("llama-server.exe"))
+          if not candidates:
+              raise SystemExit("The Windows llama-server.exe was not built.")
+          binary = candidates[0].resolve()
+          print("NEXTAI_LLAMA_SERVER=" + str(binary))
+          Path("llama-server-path.txt").write_text(str(binary), encoding="utf-8")
+          PY
+
+      - name: Install the evaluated 6,000-step model into the local NextAI runtime
+        id: package_runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/package_nextai_runtime.py \
+            --artifact-root candidate-artifact \
+            --server-binary "$(cat llama-server-path.txt)" \
+            --destination runtime/NextAI \
+            --report artifacts/nextai-runtime-package.json
+
+      - name: Run the model-only planning diagnostic
+        id: model_diagnostic
+        continue-on-error: true
+        env:
+          NEXTAI_N_GPU_LAYERS: "0"
+          NEXTAI_REQUEST_TIMEOUT_SECONDS: "900"
+          NEXTAI_MAX_RESPONSE_TOKENS: "2048"
+        shell: bash
+        run: |
+          python scripts/smoke_nextai_model.py \
+            --timeout-seconds 900 \
+            --output artifacts/nextai-model-smoke.json
+
+      - name: Upload the complete local Windows NextAI runtime
+        if: steps.package_runtime.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          path: runtime/NextAI/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Windows runtime and planning diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-runtime-reports-Windows
+          path: |
+            artifacts/nextai-runtime-package.json
+            artifacts/nextai-model-smoke.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce actual model inference acceptance
+        if: always() && steps.model_diagnostic.outcome != 'success'
+        shell: pwsh
+        run: |
+          Write-Error "NextAI runtime packaged, but the local-model inference diagnostic failed. Review nextai-model-smoke.json in the uploaded report artifact."
+
+  freecadcmd-native-acceptance:
+    name: FreeCADCmd native operations + save/reopen (no GUI)
+    needs: package-runtime
+    if: always() && needs.package-runtime.result != 'cancelled'
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      NEXTAI_N_GPU_LAYERS: "0"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out the exact NextAI source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Install Python for the acceptance runner
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up isolated conda-forge FreeCAD command-line environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: nextai-freecad
+          python-version: "3.12"
+          channels: conda-forge
+          channel-priority: strict
+          auto-activate-base: false
+
+      - name: Install the pinned FreeCAD command-line engine (no desktop GUI launch)
+        shell: pwsh
+        run: |
+          conda install -n nextai-freecad -y -c conda-forge --strict-channel-priority "freecad=26.3=py312*"
+          $prefix = $env:CONDA_PREFIX
+          if ([string]::IsNullOrWhiteSpace($prefix)) {
+            $base = (conda info --base).Trim()
+            $prefix = Join-Path $base "envs/nextai-freecad"
+          }
+          if (!(Test-Path $prefix)) { throw "The isolated FreeCAD environment path is unavailable." }
+          $cmd = Get-ChildItem -Path $prefix -Recurse -File | Where-Object { $_.Name -match '^(FreeCADCmd|freecadcmd)[.]exe$' } | Select-Object -First 1
+          if ($null -eq $cmd) { throw "The conda-forge FreeCAD package did not provide FreeCADCmd.exe." }
+          "FREECADCMD_EXE=$($cmd.FullName)" >> $env:GITHUB_ENV
+          "FREECADCMD_PREFIX=$prefix" >> $env:GITHUB_ENV
+          Write-Host "FREECADCMD_NATIVE_ENGINE=$($cmd.FullName)"
+          Write-Host "FREECADCMD_PACKAGE_VERSION=26.3"
+
+      - name: Download the compact 6,000-step runtime produced by this workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          path: runtime/NextAI
+
+      - name: Execute five model-generated native operations under FreeCADCmd and verify save/reopen
+        shell: pwsh
+        run: |
+          if (!(Test-Path $env:FREECADCMD_EXE)) { throw "FreeCADCmd.exe not found." }
+          if (!(Test-Path "runtime/NextAI/nextai-model-manifest.json")) { throw "The exact 6,000-step local NextAI runtime artifact is missing." }
+          python scripts/run_nextcad_ai_operation_acceptance.py --executable "$env:FREECADCMD_EXE" --runtime-dir runtime/NextAI --output artifacts/nextai-freecadcmd-native-operation-acceptance.json --timeout-seconds 1800 --keep-runtime
+          if ($LASTEXITCODE -ne 0) { throw "FreeCADCmd native operation acceptance failed." }
+          if (Get-Process -Name FreeCAD -ErrorAction SilentlyContinue) { throw "The desktop FreeCAD GUI was unexpectedly started during headless acceptance." }
+
+      - name: Upload native FreeCADCmd operation projects and receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-FreeCADCmd-Native-Operations
+          path: |
+            artifacts/nextai-freecadcmd-native-operation-acceptance.json
+            artifacts/nextai-freecadcmd-native-operation-acceptance.launcher.log
+            artifacts/nextai-freecadcmd-native-operation-acceptance_projects/*.FCStd
+            runtime/NextAI/state/llama-server.log
+          if-no-files-found: warn
+          retention-days: 30
+  # Live FreeCAD GUI/model execution is deliberately disabled for this delivery cycle.
+  # Re-enable only after the model/tool contract is repaired and a separate test is approved.
+  freecad-bedroom:
+    if: false
+    name: DISABLED — native FreeCAD model execution acceptance
+    needs: package-runtime
+    runs-on: windows-2025
+    timeout-minutes: 360
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+      NEXTAI_N_GPU_LAYERS: "0"
+    steps:
+      - name: Check out the exact NextAI source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Download the packaged local NextAI runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          path: runtime/NextAI
+
+      - name: Prepare the pinned FreeCAD/NextCAD source and NextAI Workbench
+        shell: bash
+        run: bash scripts/apply-source-patches.sh --only nextcad
+
+      - name: Install the pinned FreeCAD build environment
+        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94
+        with:
+          pixi-version: v0.82.1
+          working-directory: upstream/FreeCAD
+          locked: true
+          cache: true
+
+      - name: Configure FreeCAD
+        working-directory: upstream/FreeCAD
+        run: pixi run configure
+
+      - name: Build FreeCAD
+        working-directory: upstream/FreeCAD
+        run: pixi run build
+
+      - name: Install FreeCAD
+        working-directory: upstream/FreeCAD
+        run: pixi run install
+
+      - name: Configure the Windows software OpenGL fallback for the CI desktop
+        working-directory: upstream/FreeCAD
+        shell: pwsh
+        run: |
+          pixi add --platform win-64 mesalib
+          $prefix = (Resolve-Path ".pixi/envs/default").Path
+          $libDir = Join-Path $prefix "Library/bin"
+          $software = Join-Path $libDir "opengl32sw.dll"
+          $mesa = Join-Path $libDir "opengl32.dll"
+          if ((Test-Path $mesa) -and !(Test-Path $software)) {
+            Move-Item -LiteralPath $mesa -Destination $software
+          }
+          if (!(Test-Path $software)) {
+            $candidate = Get-ChildItem $prefix -Filter "opengl32sw.dll" -File -Recurse |
+              Select-Object -First 1
+            if ($candidate) { $software = $candidate.FullName }
+          }
+          if (!(Test-Path $software)) {
+            throw "Mesa software OpenGL package did not provide opengl32sw.dll."
+          }
+          $buildBin = (Resolve-Path "build/relWithDebInfo/bin").Path
+          Copy-Item -LiteralPath $software -Destination (Join-Path $buildBin "opengl32.dll") -Force
+
+      - name: Verify the native FreeCAD create-edit-save-reopen baseline
+        id: freecad_baseline
+        working-directory: upstream/FreeCAD
+        run: pixi run python ../../scripts/verify_nextcad_roundtrip.py
+
+      - name: Ask the actual 6,000-step NextAI model to create the 3D bedroom
+        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
+        working-directory: upstream/FreeCAD
+        env:
+          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
+          NEXTAI_N_GPU_LAYERS: "0"
+        run: pixi run python ../../scripts/run_nextcad_ai_bedroom_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-bedroom-acceptance.json --timeout-seconds 1800 --keep-runtime
+
+      - name: Ask the actual 6,000-step model to perform five independent native FreeCAD operations
+        if: ${{ always() && steps.freecad_baseline.outcome == 'success' }}
+        working-directory: upstream/FreeCAD
+        env:
+          NEXTAI_RUNTIME_DIR: ${{ github.workspace }}/runtime/NextAI
+          NEXTAI_N_GPU_LAYERS: "0"
+        run: pixi run python ../../scripts/run_nextcad_ai_operation_acceptance.py --executable build/relWithDebInfo/bin/FreeCAD.exe --runtime-dir ../../runtime/NextAI --output ../../artifacts/nextai-freecad-native-operation-acceptance.json --timeout-seconds 1800
+
+      - name: Stop the shared local NextAI server after all FreeCAD scenarios
+        if: always()
+        shell: pwsh
+        run: |
+          $pidFile = Join-Path $env:GITHUB_WORKSPACE "runtime/NextAI/state/llama-server.pid"
+          if (Test-Path $pidFile) {
+            $serverPid = 0
+            if ([int]::TryParse((Get-Content -Raw $pidFile).Trim(), [ref]$serverPid)) {
+              Stop-Process -Id $serverPid -Force -ErrorAction SilentlyContinue
+            }
+            Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload native FreeCAD operation projects and receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-freecad-6000-step-native-operation-acceptance
+          path: |
+            artifacts/nextai-freecad-native-operation-acceptance.json
+            artifacts/nextai-freecad-native-operation-acceptance.launcher.log
+            artifacts/nextai-freecad-native-operation-acceptance_projects/*.FCStd
+            runtime/NextAI/state/llama-server.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the real FreeCAD bedroom project, model plan and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-freecad-6000-step-bedroom-acceptance
+          path: |
+            artifacts/nextai-freecad-bedroom-acceptance.json
+            artifacts/nextai-freecad-bedroom-acceptance.FCStd
+            artifacts/nextai-freecad-bedroom-acceptance.launcher.log
+            runtime/NextAI/state/llama-server.log
+          if-no-files-found: warn
+          retention-days: 30

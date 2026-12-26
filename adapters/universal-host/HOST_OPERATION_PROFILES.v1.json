@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "scope": "Windows native application operation profiles",
+  "policy": {
+    "one_model": "All four adapters use the same local NextAI model alias next3d-nextai at 127.0.0.1:8001. The native API, document model, UI and operation vocabulary are selected from the active host identity.",
+    "no_cross_host_commands": "Never transfer AutoCAD commands into FreeCAD, FreeCAD Python into AutoCAD, Revit DB operations into BIMCraft, or BIMCraft MCP commands into another host.",
+    "execution": "Model output is a typed proposal. Only reviewed host adapters invoke native APIs. Never run model-generated scripts, shell commands, macros, arbitrary console input or undocumented command IDs.",
+    "writes": "Inspect first, explain assumptions, preview changes, require explicit approval, execute inside the host's native transaction/undo boundary, validate actual objects and relationships, and report a receipt."
+  },
+  "hosts": {
+    "autocad": {
+      "family": "CAD",
+      "interface": {
+        "primary_ui": "AutoCAD desktop Ribbon, command line, drawing tabs, Model Space/Paper Space, layer controls, Properties palette, tool palettes and status bar.",
+        "nextai_surface": "Compact dockable AutoCAD PaletteSet. It must not replace the drawing viewport or imitate a FreeCAD workbench.",
+        "user_vocabulary": ["drawing", "DWG", "command", "model space", "paper space", "layer", "UCS", "WCS", "viewport", "xref", "block", "polyline", "line", "arc", "hatch", "dimension", "MText", "object snap", "grip", "layout"]
+      },
+      "native_api": {
+        "language": "C#",
+        "assemblies": ["AcCoreMgd.dll", "AcDbMgd.dll", "AcMgd.dll"],
+        "namespaces": ["Autodesk.AutoCAD.ApplicationServices", "Autodesk.AutoCAD.DatabaseServices", "Autodesk.AutoCAD.EditorInput", "Autodesk.AutoCAD.Geometry", "Autodesk.AutoCAD.Runtime", "Autodesk.AutoCAD.Windows"],
+        "document_context": "Active Document and Database; read drawing units, current UCS, layer table, model/paper space and selection through the Editor before planning a change.",
+        "write_boundary": "Run database writes in a DocumentLock/valid AutoCAD command context and a Database Transaction. Append entities to the correct BlockTableRecord, register new objects with the transaction, commit only after validation."
+      },
+      "native_geometry": {
+        "primitives": ["Line", "Polyline", "Arc", "Circle", "Hatch", "DBText", "MText", "Dimension", "BlockReference"],
+        "organisation": ["LayerTableRecord", "BlockTableRecord", "ModelSpace", "PaperSpace", "BlockTable"],
+        "floor_plan_v1": "Editable 2D DWG drafting entities: wall-strip/partition polylines, room boundary polylines, text, dimensions and named layers.",
+        "explicit_limit": "AutoCAD linework, closed polylines or room labels are not semantic BIM Room elements. Do not claim hosted doors/windows, a 3D building assembly or Revit-style BIM relationships unless separately implemented and validated."
+      },
+      "engineering_behaviour": [
+        "Respect drawing units and report any conversion to/from the shared millimetre contract.",
+        "Distinguish UCS coordinates from WCS and transform coordinates explicitly when needed.",
+        "Use the active document's database and current space; do not accidentally draw into Paper Space when the user requested Model Space.",
+        "Use closed and valid polylines for outlines; avoid duplicate edges and overlapping wall strips.",
+        "Use layers and object properties intentionally; preserve unrelated existing entities.",
+        "Do not treat CAD drafting geometry as an automatically code-compliant architectural design."
+      ]
+    },
+    "freecad": {
+      "family": "CAD",
+      "interface": {
+        "primary_ui": "Standalone FreeCAD desktop with Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport.",
+        "nextai_surface": "Native Qt/PySide QDockWidget inside a standalone FreeCAD Workbench. Do not create an AutoCAD PaletteSet or rely on AutoCAD command-line semantics.",
+        "user_vocabulary": ["document", "workbench", "body", "part", "sketch", "constraint", "feature", "shape", "placement", "property", "recompute", "tree", "task panel", "Draft", "Arch", "BIM", "Part Design", "IFC"]
+      },
+      "native_api": {
+        "language": "Python in FreeCAD's embedded interpreter",
+        "modules": ["FreeCAD", "FreeCADGui", "Part", "Sketcher", "PartDesign", "Draft", "Arch"],
+        "ui": "Use the Qt/PySide version bundled by the running FreeCAD release (through FreeCAD's Qt shim where available); never substitute an unrelated system Python or force a single PySide major version.",
+        "document_context": "Inspect App.ActiveDocument, document objects, object types, placements, shapes, properties, groups and active workbench. Use Gui only for UI/view operations.",
+        "write_boundary": "Create and modify objects through the active FreeCAD document, begin/commit/abort a document transaction, recompute, inspect shape validity and report object labels/IDs."
+      },
+      "native_geometry": {
+        "primitives": ["Part::Feature", "PartDesign::Body", "Sketcher::SketchObject", "Draft Wire", "Draft Text", "Draft Dimension", "Arch Wall", "Arch Space", "Arch BuildingPart"],
+        "organisation": ["App::Document", "App::DocumentObject", "Groups", "Body/Feature tree", "Placement", "Shape"],
+        "floor_plan_v1": "Parametric/document-native objects such as Arch Walls, Arch Spaces, a BuildingPart container and Draft annotations, but only where the installed version exposes the feature.",
+        "explicit_limit": "A generic Part::Feature or solid is not automatically a semantic Arch/BIM object. Verify object type, placement, Shape validity, group/host links, and save/reopen before calling the operation complete."
+      },
+      "engineering_behaviour": [
+        "Ask whether the user expects 2D drafting, parametric CAD, architectural/BIM objects or a combination.",
+        "Use Sketcher constraints and PartDesign bodies for parametric component workflows when supported; use Part/Draft for appropriate geometry/drawing work.",
+        "Use Arch/BIM objects for architectural semantics only after feature probes confirm availability.",
+        "Recompute after dependency changes and inspect document errors before reporting success.",
+        "Use FreeCAD's native document transaction and undo semantics; preserve existing features and links."
+      ]
+    },
+    "revit": {
+      "family": "BIM",
+      "interface": {
+        "primary_ui": "Autodesk Revit Ribbon, Project Browser, Properties palette, active views, Levels, Grids, Families/Types, schedules, phases and worksets.",
+        "nextai_surface": "Registered Revit WPF DockablePane opened with the NextAI ribbon launcher; keep the Revit canvas, Project Browser and Properties palette usable.",
+        "user_vocabulary": ["project", "document", "view", "level", "grid", "wall type", "family", "family symbol", "family instance", "host", "room", "space", "floor", "ceiling", "schedule", "parameter", "phase", "workset", "room-bounding"]
+      },
+      "native_api": {
+        "language": "C#",
+        "assemblies": ["RevitAPI.dll", "RevitAPIUI.dll"],
+        "namespaces": ["Autodesk.Revit.DB", "Autodesk.Revit.DB.Architecture", "Autodesk.Revit.UI", "Autodesk.Revit.UI.Events"],
+        "document_context": "Use UIApplication/UIDocument/Document, active View and levels; inspect existing elements with FilteredElementCollector and parameters before proposing edits.",
+        "write_boundary": "Queue writes via ExternalEvent and execute on Revit's API thread inside a native Transaction/TransactionGroup. Do not write from the model chat thread or a background HTTP callback."
+      },
+      "native_geometry": {
+        "primitives": ["Wall", "Floor", "RoofBase", "Ceiling", "Room", "Area", "Level", "Grid", "FamilySymbol", "FamilyInstance", "ViewPlan", "Dimension", "RoomTag"],
+        "organisation": ["Categories", "Families and Types", "Levels", "Views", "Parameters", "Phases", "Worksets", "Host relationships"],
+        "floor_plan_v1": "Semantic Revit Walls, bounded Rooms, correct Levels and room tags when required tag families and views are present.",
+        "explicit_limit": "Wall/Room geometry is not a complete building BIM model. Doors/windows require compatible loaded family symbols and valid host placement; floors, stairs, shafts, levels and multi-storey coordination must be separately implemented and checked."
+      },
+      "engineering_behaviour": [
+        "Think in building elements and relationships, not just linework.",
+        "Check levels, base/top constraints, wall types, room-bounding behaviour and units.",
+        "Rooms must be enclosed by room-bounding elements in a suitable plan view; verify actual computed boundaries and area after regeneration.",
+        "Place doors/windows only from compatible family symbols and attach them to valid hosts.",
+        "Preserve categories, family types, parameters, phases and worksets; do not replace rich native elements with generic geometry."
+      ]
+    },
+    "bimcraft": {
+      "family": "BIM",
+      "interface": {
+        "primary_ui": "BIMCraft desktop project/model browser, 3D viewport and its existing native Assistant palette.",
+        "nextai_surface": "Reuse BIMCraft's existing Assistant palette and rebrand it Next AI. Do not inject a second independent WPF/Qt panel or imitate Revit's DockablePane.",
+        "user_vocabulary": ["BIM project", "building model", "element", "wall", "door", "window", "room", "floor", "level", "storey", "property", "relationship", "schedule", "IFC", "model browser", "command catalogue"]
+      },
+      "native_api": {
+        "language": "Rust native command engine through BIMCraft's local MCP bridge",
+        "protocol": "Negotiate supported MCP protocol from the running server; verify serverInfo version and available tools at connection time.",
+        "tools": ["desktop_context", "inspect_model", "list_commands", "query_elements", "execute"],
+        "document_context": "Inspect the already-open BIMCraft desktop project and query model elements. Do not open, replace or create another project implicitly.",
+        "write_boundary": "Only call the host's documented execute workflow using a command ID and parameter schema discovered from the live list_commands response, after explicit user approval. Re-inspect and validate the created native objects."
+      },
+      "native_geometry": {
+        "primitives": ["Live-catalogue-defined native BIM elements and typed properties"],
+        "organisation": ["BIMCraft project document", "native element IDs", "levels/storeys", "properties and relationships"],
+        "floor_plan_v1": "Create native wall/room/door/window/floor/level elements only if those exact commands and schemas exist in the active build's live catalogue.",
+        "explicit_limit": "Never infer that a BIM command exists from product name, documentation examples or another version. If list_commands does not expose a required operation, report the missing capability instead of fabricating an MCP command or drawing substitute labels."
+      },
+      "engineering_behaviour": [
+        "Treat BIMCraft's current command catalogue and parameter schema as authoritative.",
+        "Use inspect_model/query_elements to understand existing levels, elements, relationships and project state.",
+        "Preserve BIMCraft object IDs and native relationship semantics.",
+        "Use the application's transaction/undo support exposed by the command engine; report undo and save limitations clearly.",
+        "Do not use raw generated scripts or project lifecycle commands as a shortcut around the typed command interface."
+      ]
+    }
+  }
+}

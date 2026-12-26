@@ -1,0 +1,53 @@
+name: NextAI architectural design reasoning acceptance
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/freecad/NextAIWorkbench/elevation_builder.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/provider.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/response_parser.py"
+      - "tests/nextai/test_design_intake.py"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/engineering_skills.py"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_architectural_design.py"
+      - "tests/nextai/test_architectural_plan_gate.py"
+      - "scripts/install-nextai-freecad-workbench.py"
+      - "tests/universal-host/test_freecad_autostart_installer.py"
+      - ".github/workflows/nextai-architectural-design-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-design-acceptance
+  cancel-in-progress: false
+
+jobs:
+  architectural-design:
+    name: Architectural brief, grid, room-box and semantic tool acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal test-only dependencies
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Verify architectural reasoning contracts
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_*.py" -v
+          python -m unittest discover -s tests/next-ai -p "test_provider_schema_contract.py" -v
+          python -m unittest discover -s tests/universal-host -p "test_freecad_autostart_installer.py" -v

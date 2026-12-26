@@ -1,17 +1,7 @@
 name: NextAI Kaggle live status snapshot
-# Include GPU/TPU quota and pulled kernel metadata for runtime configuration diagnosis.
-# Fresh read-only poll of the active Kaggle T4 kernel queue.
-# Read-only diagnostics for the currently running private kernel.
-# Fresh queue check after corpus workflow repair.
-# Additional live poll at the finish-line verification checkpoint.
-# Poll again after the curriculum isolation gate.
-# Current follow-up poll after the 08:13 UTC snapshot.
-# Follow-up snapshot after pinning the published Unsloth dependency set.
-# Check current kernel after dependency resolver passed.
-# Final pre-replacement poll of the previously submitted kernel version.
-# Latest live verification after successful curriculum rebuild and corrected kernel submission.
-# Recheck worker allocation and training artifacts after the latest audit.
-# Check whether the corrected T4 run has been allocated after the latest queue interval.
+# Read-only refresh after the Phase 2 resume-5200 T4 submission; verify current queue/running/completed status.
+# Fresh read-only status refresh to verify queued checkpoint continuation.
+# Manual refresh request: 2026-12-09 15:11 Africa/Lagos.
 
 on:
   workflow_dispatch:
@@ -24,71 +14,97 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nextai-kaggle-readonly-status
+  cancel-in-progress: true
+
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
       - name: Install Kaggle CLI
         run: |
           python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
           python -m pip install --disable-pip-version-check six
 
-      - name: Collect current Kaggle kernel state and logs
+      - name: Collect CPU, GPU and quota status without changing either kernel
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           mkdir -p kaggle-live-snapshot
           python - <<'PY'
-          import os, subprocess, sys
+          import os, subprocess
+          from pathlib import Path
           from kagglehub.auth import whoami
 
           username = whoami()["username"]
-          ref = f"{username}/nextai-qwen3-5-engineering-pilot"
-          print("KAGGLE_KERNEL_REF=" + ref)
-          for label, command in [
-              ("OWN_KERNELS", ["kaggle", "kernels", "list", "--mine", "--page-size", "100"]),
-              ("GPU_QUOTA", ["kaggle", "quota"]),
-              ("STATUS", ["kaggle", "kernels", "status", ref]),
-              ("LOGS", ["kaggle", "kernels", "logs", ref]),
-              ("OUTPUT_FILES", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
-          ]:
-              result = subprocess.run(command, text=True, capture_output=True)
-              output = (result.stdout or "") + (result.stderr or "")
-              path = f"kaggle-live-snapshot/{label.lower()}.txt"
-              with open(path, "w", encoding="utf-8") as handle:
-                  handle.write(output)
-              print(f"===== {label} (exit={result.returncode}) =====")
-              print(output[-20000:])
-          pull_dir = "kaggle-live-snapshot/pulled-notebook"
-          os.makedirs(pull_dir, exist_ok=True)
-          pull = subprocess.run(
-              ["kaggle", "kernels", "pull", "-p", pull_dir, "-k", ref, "-m"],
-              text=True, capture_output=True
+          expected_username = "habeeblateef"
+          if username.casefold() != expected_username:
+              raise SystemExit(f"Unexpected Kaggle account: {username}; expected {expected_username}")
+          out = Path("kaggle-live-snapshot")
+          print("KAGGLE_IDENTITY=" + username)
+
+          # The planned Phase 2 resume notebook may not exist remotely yet.
+          # List existing notebooks owned by this account without assuming a slug.
+          kernels = subprocess.run(
+              ["kaggle", "kernels", "list", "-m", "--page-size", "100"],
+              text=True, capture_output=True, timeout=180
           )
-          pull_text = (pull.stdout or "") + (pull.stderr or "")
-          with open("kaggle-live-snapshot/pull-metadata.txt", "w", encoding="utf-8") as handle:
-              handle.write(pull_text)
-          print(f"===== PULL_METADATA (exit={pull.returncode}) =====")
-          print(pull_text[-12000:])
+          kernels_text = (kernels.stdout or "") + (kernels.stderr or "")
+          (out / "owned-kernels.txt").write_text(kernels_text, encoding="utf-8")
+          print("===== EXISTING KAGGLE KERNELS OWNED BY ACCOUNT =====")
+          print(kernels_text[-30000:] if kernels_text else "(empty)", flush=True)
+          print("OWNED_KERNEL_LIST_EXIT=" + str(kernels.returncode), flush=True)
+
+          # Check the exact newly submitted Phase 2 resume kernel.
+          phase2_ref = "habeeblateef/nextai-four-host-native-operator-resume-5200"
+          for action, args in (
+              ("STATUS", ["kaggle", "kernels", "status", phase2_ref]),
+              ("LOGS", ["kaggle", "kernels", "logs", phase2_ref]),
+          ):
+              result = subprocess.run(args, text=True, capture_output=True, timeout=180)
+              body = (result.stdout or "") + (result.stderr or "")
+              (out / f"phase2-resume-5200-{action.lower()}.txt").write_text(body, encoding="utf-8")
+              print(f"===== PHASE 2 RESUME KERNEL {action} (exit={result.returncode}) =====")
+              print(body[-24000:] if body else "(empty)", flush=True)
+              if result.returncode != 0:
+                  raise SystemExit("PHASE2_RESUME_KERNEL_" + action + "_FAILED")
+
+          datasets = {
+              "RECOVERY_5200": "habeeblateef/nextai-op-5200-recovery-20261224",
+              "PHASE1_MODEL": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "PHASE2_TRAINING_DATA": "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
+          }
+          for label, dataset in datasets.items():
+              print(f"===== {label} DATASET: {dataset} =====", flush=True)
+              for action, args in (
+                  ("STATUS", ["kaggle", "datasets", "status", dataset]),
+                  ("FILES", ["kaggle", "datasets", "files", dataset, "--page-size", "100"]),
+              ):
+                  result = subprocess.run(args, text=True, capture_output=True, timeout=180)
+                  body = (result.stdout or "") + (result.stderr or "")
+                  (out / f"{label.lower()}-{action.lower()}.txt").write_text(body, encoding="utf-8")
+                  print(f"--- {action} (exit={result.returncode}) ---")
+                  print(body[-12000:] if body else "(empty)", flush=True)
+
+          # Read the quota twice; neither the account's kernels nor datasets
+          # are mutated by this workflow.
+          quota = subprocess.run(["kaggle", "quota"], text=True, capture_output=True, timeout=60)
+          quota_text = (quota.stdout or "") + (quota.stderr or "")
+          (out / "quota.txt").write_text(quota_text, encoding="utf-8")
+          print("===== KAGGLE GPU QUOTA =====")
+          print(quota_text, flush=True)
+          if quota.returncode != 0:
+              raise SystemExit("Kaggle quota command failed.")
+          print("READ_ONLY_PHASE2_DATASET_AND_QUOTA_AUDIT=PASS")
           PY
 
-      - name: Save live Kaggle snapshot
+      - name: Preserve current Kaggle evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-kaggle-live-status
+          name: nextai-kaggle-cpu-gpu-status
           path: kaggle-live-snapshot/
           if-no-files-found: warn
-          retention-days: 7
-# Live status refresh at 11:54 UTC on 2026-12-06.
-# Immediate queue refresh, requested 2026-12-06 at 12:25 UTC.
-
-# Immediate live queue check at 15:59 UTC on 2026-12-06.
-# Read-only live Kaggle status refresh requested 2026-12-08 07:44 Africa/Lagos.
-# Read-only Kaggle status refresh requested 2026-12-08 08:05 Africa/Lagos.
+          retention-days: 14

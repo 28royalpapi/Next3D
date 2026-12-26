@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import ast
+import json
+import unittest
+from pathlib import Path
+
+NOTEBOOK = (
+    Path(__file__).resolve().parents[2]
+    / "training/nextai/kaggle-operator-v2/nextai_native_engineering_operator_9000.ipynb"
+)
+METADATA = NOTEBOOK.with_name("kernel-metadata.json")
+
+
+class OperatorKaggleNotebookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        cls.cells = cls.notebook["cells"]
+        cls.code = [
+            "".join(cell.get("source", []))
+            for cell in cls.cells
+            if cell.get("cell_type") == "code"
+        ]
+        cls.all_code = "\n".join(cls.code)
+
+    def test_notebook_is_valid_and_all_python_cells_parse(self):
+        self.assertEqual(self.notebook.get("nbformat"), 4)
+        self.assertGreaterEqual(len(self.cells), 10)
+        for index, source in enumerate(self.code):
+            if source.lstrip().startswith("%pip"):
+                continue
+            ast.parse(source, filename=f"operator_notebook_cell_{index}")
+
+    def test_notebook_targets_exactly_9000_additional_steps(self):
+        self.assertIn('"--max-steps", "9000"', self.all_code)
+        self.assertIn('"--max-seq-length", "4096"', self.all_code)
+        self.assertIn("phase2_steps_requested", self.all_code)
+
+    def test_notebook_requires_7600_genuine_native_records(self):
+        self.assertIn("nextai.native-operator-trace.v1", self.all_code)
+        self.assertIn('"autocad": 3200', self.all_code)
+        self.assertIn('"revit": 3200', self.all_code)
+        self.assertIn('"freecad": 600', self.all_code)
+        self.assertIn('"bimcraft": 600', self.all_code)
+        self.assertIn("training_record_count", self.all_code) 
+        self.assertIn("== 7600", self.all_code)
+        self.assertIn("NATIVE_TRACE_VALIDATION_FAILED", self.all_code)
+
+    def test_notebook_does_not_approve_the_extra_400_record_bucket(self):
+        self.assertIn("cross_host_mep_allocation_confirmed", self.all_code)
+        self.assertIn('"cross_host_400_not_approved"', self.all_code)
+
+    def test_metadata_does_not_submit_or_reference_the_obsolete_kernel(self):
+        metadata = json.loads(METADATA.read_text(encoding="utf-8"))
+        self.assertEqual(metadata["id"], "habeeblateef/nextai-native-engineering-operator-9000")
+        self.assertTrue(metadata["enable_gpu"])
+        self.assertTrue(metadata["enable_internet"])
+        self.assertNotIn("nextai-qwen3-5-engineering-operator-8000-step", json.dumps(metadata))
+
+    def test_notebook_requires_6000_step_adapter_and_keeps_optimizer_fresh(self):
+        self.assertIn("training_config.json", self.all_code)
+        self.assertIn('config.get("max_steps", 0)) == 6000', self.all_code)
+        self.assertIn("find_verified_step_6000", self.all_code)
+        self.assertIn('"checkpoint-6000"', self.all_code)
+        self.assertIn("adapter_config.json", self.all_code)
+        self.assertIn("PHASE1_ADAPTER_CONFIG_NOT_UNIQUE_IN_6000_STEP_DATASET", self.all_code)
+        self.assertIn('phase1_config.get("lora_rank", -1)', self.all_code)
+        self.assertIn("phase1_adapter_config_source", self.all_code)
+        self.assertIn("adapter_model.safetensors", self.all_code)
+        self.assertIn("zipfile.ZipFile", self.all_code)
+        self.assertIn('"--initial-adapter"', self.all_code)
+        self.assertIn("PHASE1_WEIGHT_WARMSTART_VERIFIED=PASS", self.all_code)
+        self.assertIn("PHASE2_OPTIMIZER_DID_NOT_START_FRESH", self.all_code)
+        self.assertIn("PHASE1_ADAPTER_WEIGHT_FINGERPRINT_MISMATCH", self.all_code)
+        self.assertNotIn('tarfile.open(bundle, "a:gz")', self.all_code)
+        self.assertIn("optimizer_state_restored", self.all_code)
+        self.assertIn('"optimizer_state_restored": False', self.all_code)
+
+    def test_notebook_checks_saved_checkpoint_and_measured_step_count(self):
+        self.assertIn("checkpoint-9000", self.all_code)
+        self.assertIn("PHASE2_STEP_COUNT_NOT_9000", self.all_code)
+        self.assertIn("CUMULATIVE_STEP_ACCOUNTING_NOT_15000", self.all_code)
+
+
+if __name__ == "__main__":
+    unittest.main()

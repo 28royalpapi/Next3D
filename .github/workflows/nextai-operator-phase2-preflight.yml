@@ -1,0 +1,90 @@
+name: NextAI operator Phase 2 data-contract preflight
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - "training/nextai/operator_phase2/**"
+      - "tests/nextai/test_operator_phase2_dataset.py"
+      - "tests/nextai/test_operator_training_contract.py"
+      - "tests/nextai/test_operator_kaggle_notebook.py"
+      - "tests/nextai/test_residential_topology.py"
+      - "adapters/universal-host/residential_topology.py"
+      - "training/nextai/kaggle-operator-v2/**"
+      - "tests/nextai/test_native_trace_recorder.py"
+      - "adapters/universal-host/native_trace_recorder.py"
+      - "adapters/universal-host/nextai_host_core.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/native_ui_catalog.py"
+      - "adapters/freecad/NextAIWorkbench/adapter.py"
+      - "adapters/bimcraft/mcp_client.py"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeRibbonCatalog.cs"
+      - "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs"
+      - "adapters/revit/NextAI.Revit/NextAIApplication.cs"
+      - "tests/universal-host/test_native_ui_catalog_registry.py"
+      - "training/nextai/OPERATOR_PHASE2_HANDOFF.md"
+      - ".github/workflows/nextai-operator-phase2-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate the versioned native operator trace JSON schema
+        run: python -m json.tool training/nextai/operator_phase2/native-operator-trace-v1.schema.json > /dev/null
+      - name: Compile Phase 2 processor and unit tests
+        run: |
+          python -m py_compile training/nextai/operator_phase2/phase2_dataset.py
+          python -m py_compile training/nextai/train_nextai.py
+          python -m py_compile tests/nextai/test_operator_phase2_dataset.py
+          python -m py_compile tests/nextai/test_operator_training_contract.py
+          python -m py_compile tests/nextai/test_operator_kaggle_notebook.py
+          python -m py_compile tests/nextai/test_residential_topology.py adapters/universal-host/residential_topology.py
+          python -m py_compile adapters/universal-host/native_trace_recorder.py
+          python -m py_compile tests/nextai/test_native_trace_recorder.py
+      - name: Run Phase 2 evidence-gate tests
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_phase2_dataset.py' -v
+      - name: Test the approved 7,600-record, 9,000-step fresh-optimizer contract
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_training_contract.py' -v
+      - name: Parse and validate the separate Kaggle operator notebook
+        run: python -m unittest discover -s tests/nextai -p 'test_operator_kaggle_notebook.py' -v
+      - name: Check actual residential room access, exterior doors and bedroom windows
+        run: python -m unittest discover -s tests/nextai -p 'test_residential_topology.py' -v
+      - name: Compile corrected native tool registry and regression-test native SFT converter
+        run: |
+          python -m py_compile adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
+          python -m unittest discover -s tests/next-ai -p 'test_nextbim_native_collection.py' -v
+      - name: Test real native trace recorder and publication gates
+        run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
+      - name: Test live host UI catalog registry safety
+        run: |
+          python -m py_compile adapters/universal-host/nextai_host_core.py
+          python -m py_compile adapters/nextcad-ai/NextAI/next_ai/native_ui_catalog.py
+          python -m py_compile adapters/freecad/NextAIWorkbench/adapter.py
+          python -m py_compile adapters/bimcraft/mcp_client.py
+          python -m unittest discover -s tests/universal-host -p 'test_native_ui_catalog_registry.py' -v
+      - name: Verify Phase 2 dataset builder CLI and the unapproved 400-record gate
+        run: |
+          python training/nextai/operator_phase2/phase2_dataset.py --help > phase2-dataset-help.txt
+          grep -q -- "--confirm-cross-host-mep-allocation" phase2-dataset-help.txt
+          python training/nextai/operator_phase2/phase2_dataset.py --help
+      - name: Verify trainer exposes a separate adapter warm-start path
+        run: |
+          python training/nextai/train_nextai.py --help > phase2-trainer-help.txt
+          grep -q -- "--initial-adapter" phase2-trainer-help.txt
+          grep -q -- "--confirm-cross-host-mep-allocation" phase2-trainer-help.txt
+          echo "PHASE2_FRESH_OPTIMIZER_WARM_START=AVAILABLE"
+      - name: Explicitly record that this workflow performs no Kaggle action
+        run: |
+          echo "PHASE2_PREFLIGHT=CPU_ONLY"
+          echo "KAGGLE_KERNEL_SUBMITTED=false"
+          echo "GPU_TRAINING_STARTED=false"
+          echo "NATIVE_TRACE_DATA_COLLECTED=false"

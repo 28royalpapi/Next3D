@@ -29,7 +29,11 @@ SAFE_VIEW_COMMANDS = frozenset({
 
 def _apps():
     import FreeCAD as App
-    import FreeCADGui as Gui
+    try:
+        import FreeCADGui as Gui
+    except ImportError:
+        # FreeCADCmd exposes native document APIs without the GUI module.
+        Gui = None
     return App, Gui
 
 
@@ -311,11 +315,40 @@ def inspect_document():
     return {"open": True, **_doc_summary(doc)}
 
 
+def _gui_collection(Gui, method_name: str, fallback):
+    """Read optional GUI discovery APIs without breaking FreeCADCmd/headless mode."""
+    if Gui is None:
+        return fallback
+    method = getattr(Gui, method_name, None)
+    if not callable(method):
+        return fallback
+    try:
+        value = method()
+    except Exception:
+        return fallback
+    return value if isinstance(value, (dict, list, tuple, set)) else fallback
+
+
 def discover_capabilities(query: str = ""):
-    """Discover live FreeCAD workbenches and rank native commands for this task."""
+    """Discover commands and the real live Qt toolbar without invoking UI actions."""
     App, Gui = _apps()
-    workbenches = Gui.listWorkbenches()
-    commands = Gui.listCommands()
+    try:
+        from .native_ui_catalog import capture_freecad_ui_catalog
+        native_ui_catalog = capture_freecad_ui_catalog(Gui, App) if Gui is not None else {
+            "schema_version": "1.0.0", "host_id": "freecad",
+            "discovery_source": {"toolbars": "unavailable", "read_only": True, "actions_invoked": False},
+            "toolbars": [], "toolbar_count": 0, "toolbar_action_count": 0,
+            "registered_commands": [], "registered_command_count": 0,
+        }
+    except Exception as exc:
+        native_ui_catalog = {
+            "schema_version": "1.0.0", "host_id": "freecad",
+            "discovery_source": {"toolbars": "capture_failed", "read_only": True, "actions_invoked": False},
+            "capture_error": str(exc)[:300],
+            "toolbars": [], "toolbar_count": 0, "toolbar_action_count": 0,
+        }
+    workbenches = _gui_collection(Gui, "listWorkbenches", {})
+    commands = _gui_collection(Gui, "listCommands", [])
     if isinstance(workbenches, dict):
         workbench_ids = sorted(str(key) for key in workbenches.keys())
     else:
@@ -336,9 +369,13 @@ def discover_capabilities(query: str = ""):
         "application": "NextCAD (FreeCAD native engine)",
         "version": str(getattr(App, "Version", lambda: "unknown")()),
         "workbenches": workbench_ids,
+        "gui_available": Gui is not None,
+        "gui_workbench_discovery_available": callable(getattr(Gui, "listWorkbenches", None)) if Gui is not None else False,
+        "gui_command_discovery_available": callable(getattr(Gui, "listCommands", None)) if Gui is not None else False,
         "command_count": len(command_ids),
         "commands": selected_commands,
         "commands_truncated": len(command_ids) > len(selected_commands),
+        "native_ui_catalog": native_ui_catalog,
         "native_formats": [
             "FCStd", "STEP", "IGES", "BREP", "STL", "OBJ", "DXF", "SVG", "IFC"
         ],
@@ -720,6 +757,65 @@ def _create_step(doc, tool, args):
     if not isinstance(args, dict):
         raise ValueError("Tool arguments must be an object.")
 
+    if tool == "queue_architectural_floor_plan":
+        from host_handoff import publish_approved_floor_plan
+        result = publish_approved_floor_plan(
+            "freecad", args.get("floor_plan")
+        )
+        return {
+            "queued": True,
+            "operation": "create_floor_plan",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "message": (
+                "The approved floor plan was queued for native FreeCAD Arch generation. "
+                "The workbench must return its native execution receipt before the operation can be called successful."
+            ),
+        }
+
+    if tool == "queue_multistorey_building":
+        from host_handoff import publish_approved_multistorey_building
+        result = publish_approved_multistorey_building(
+            "freecad", args.get("building_spec")
+        )
+        return {
+            "queued": True,
+            "operation": "create_multistorey_building",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "message": (
+                "The approved multi-storey building was queued for the active FreeCAD native workbench. "
+                "The workbench must return a native execution receipt before the operation can be called successful."
+            ),
+        }
+
+    if tool == "queue_multistorey_mep_sheets":
+        from host_handoff import publish_approved_multistorey_mep
+        result = publish_approved_multistorey_mep(
+            "freecad",
+            args.get("building_spec"),
+            args.get("requested_services"),
+            args.get("briefs_by_level"),
+            args.get("architectural_approvals_by_level"),
+        )
+        return {
+            "queued": True,
+            "operation": "create_multistorey_mep_sheets",
+            "request_id": result["request_id"],
+            "host_id": result["host_id"],
+            "status": result["status"],
+            "level_count": result["level_count"],
+            "sheet_count": result["sheet_count"],
+            "message": (
+                "The separately approved MEP package was generated from the approved per-storey architectural plans "
+                "and queued for the active FreeCAD workbench. The workbench must verify that native architecture "
+                "for every requested storey exists, then create separate Electrical, Mechanical and Plumbing sheets. "
+                "Wait for its native execution receipt before claiming these sheets were created."
+            ),
+        }
+
     if tool == "create_model_schedule":
         return _create_model_schedule(doc, args)
 
@@ -756,6 +852,28 @@ def _create_step(doc, tool, args):
         if args.get("label"):
             obj.Label = str(args["label"])[:120]
         return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId}
+
+    if tool == "create_draft_line_by_length":
+        import Draft
+        length = _number(args.get("length"), "length", 0.001, 1_000_000.0)
+        angle = _number(args.get("angle_degrees", 0.0), "angle_degrees", -360.0, 360.0)
+        start_values = _point(args.get("start", [0, 0, 0]), "start")
+        radians = math.radians(angle)
+        end_values = [
+            start_values[0] + length * math.cos(radians),
+            start_values[1] + length * math.sin(radians),
+            start_values[2],
+        ]
+        start = App.Vector(*start_values)
+        end = App.Vector(*end_values)
+        obj = Draft.make_line(start, end)
+        if obj is None:
+            raise RuntimeError("FreeCAD did not create the length-based Draft line.")
+        if args.get("label"):
+            obj.Label = str(args["label"])[:120]
+        return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId,
+                "length_mm": length, "angle_degrees": angle,
+                "start": start_values, "end": end_values}
 
     if tool == "create_draft_rectangle":
         import Draft
@@ -935,6 +1053,8 @@ def _create_step(doc, tool, args):
         return {"created": obj.Name, "label": obj.Label, "type": obj.TypeId}
 
     if tool == "activate_workbench":
+        if Gui is None:
+            raise RuntimeError("This GUI-only operation is unavailable in FreeCADCmd.")
         workbench_id = args.get("workbench_id")
         available = discover_capabilities()["workbenches"]
         if not isinstance(workbench_id, str) or workbench_id not in available:
@@ -943,6 +1063,8 @@ def _create_step(doc, tool, args):
         return {"activated_workbench": workbench_id}
 
     if tool == "run_native_command":
+        if Gui is None:
+            raise RuntimeError("This GUI-only command is unavailable in FreeCADCmd.")
         command_id = args.get("command_id")
         if not isinstance(command_id, str) or command_id not in SAFE_VIEW_COMMANDS:
             raise ValueError(
@@ -1118,6 +1240,17 @@ def _partdesign_step(doc, tool, args):
                     f"'{name}' already exists and is not a PartDesign body."
                 )
             return {"body": existing.Name, "created": False, **_partdesign_body_state(existing)}
+        # Register the native PartDesign types and GeoFeature extensions before
+        # creating a Body. Clean macOS/Windows sessions may not have loaded this
+        # workbench yet when a user asks NextAI for a parametric model.
+        try:
+            import PartDesign  # noqa: F401
+            import PartDesignGui  # noqa: F401
+            _Gui.activateWorkbench("PartDesignWorkbench")
+        except Exception as exc:
+            raise RuntimeError(
+                "NextAI could not initialize the native PartDesign workbench: " + str(exc)
+            ) from exc
         body = doc.addObject("PartDesign::Body", name)
         doc.recompute()
         if body is None or body.TypeId != "PartDesign::Body":

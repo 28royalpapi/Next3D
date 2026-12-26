@@ -17,16 +17,16 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_endpoint_is_fixed_loopback(self):
         self.assertEqual(
             provider._validated_endpoint(),
-            "http://127.0.0.1:11434/v1/chat/completions",
+            "http://127.0.0.1:8001/v1/chat/completions",
         )
 
     def test_remote_endpoint_is_rejected(self):
         for endpoint in (
             "https://example.com/v1/chat/completions",
-            "http://localhost:8080/v1/chat/completions",
-            "http://192.168.1.10:8080/v1/chat/completions",
-            "http://127.0.0.1:8080/v1/chat/completions",
-            "http://127.0.0.1:11434/redirect",
+            "http://localhost:8001/v1/chat/completions",
+            "http://192.168.1.10:8001/v1/chat/completions",
+            "http://127.0.0.1:11434/v1/chat/completions",
+            "http://127.0.0.1:8001/redirect",
         ):
             with self.subTest(endpoint=endpoint):
                 with self.assertRaises(provider.ProviderError):
@@ -38,22 +38,35 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("ProxyHandler({})", source)
         self.assertIn("_NoRedirect()", source)
 
-    def test_local_runtime_requires_multimodal_ollama_version(self):
+    def test_local_runtime_requires_ready_llamacpp_server(self):
         from unittest.mock import patch
-        with patch.object(provider, "_local_get", return_value={"version": "0.40.10"}):
+        with patch.object(provider, "_local_get", return_value={"status": "loading"}):
             status = provider.runtime_status()
         self.assertFalse(status["ready"])
-        self.assertIn("0.40.11", status["message"])
+        self.assertIn("not finished loading", status["message"])
 
-    def test_local_runtime_checks_selected_model_installation(self):
+    def test_local_runtime_checks_selected_multimodal_model(self):
         from unittest.mock import patch
         with patch.object(provider, "_local_get", side_effect=[
-            {"version": "0.40.11"},
-            {"models": [{"name": provider.DEFAULT_MODEL}]},
+            {"status": "ok"},
+            {"data": [{"id": provider.DEFAULT_MODEL,
+                       "architecture": {"input_modalities": ["text", "image"]}}]},
         ]):
             status = provider.runtime_status()
         self.assertTrue(status["ready"])
         self.assertEqual(status["model"], provider.DEFAULT_MODEL)
+        self.assertTrue(status["image_input_reported"])
+
+    def test_local_runtime_rejects_text_only_server_alias(self):
+        from unittest.mock import patch
+        with patch.object(provider, "_local_get", side_effect=[
+            {"status": "ok"},
+            {"data": [{"id": provider.DEFAULT_MODEL,
+                       "architecture": {"input_modalities": ["text"]}}]},
+        ]):
+            status = provider.runtime_status()
+        self.assertFalse(status["ready"])
+        self.assertIn("vision projector", status["message"])
 
     def test_multimodal_payload_preserves_local_image(self):
         image_uri = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/"
@@ -84,7 +97,7 @@ class NativeToolSafetyTests(unittest.TestCase):
     def test_selected_shared_model_identifier(self):
         self.assertEqual(
             provider.DEFAULT_MODEL,
-            "hf.co/turintech/Qwen3.5-0.8B-Artemis-GGUF:Q4_K_M",
+            "next3d-nextai",
         )
 
     def test_model_manifest_requires_vision_and_records_size_gate(self):
@@ -93,9 +106,12 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertEqual(manifest["quantization"], "Q4_K_M")
         self.assertTrue(manifest["vision"]["enabled"])
         self.assertTrue(manifest["vision"]["supports_image_input"])
-        self.assertEqual(manifest["minimum_ollama_version_for_vision"], "0.40.11")
-        self.assertEqual(manifest["runtime_validation"], "pending")
-        self.assertEqual(manifest["release_size_validation"], "pending")
+        self.assertEqual(manifest["runtime"]["endpoint"], "http://127.0.0.1:8001/v1/chat/completions")
+        self.assertEqual(manifest["runtime_validation"], "PENDING_NATIVE_NEXTCAD_NEXTBIM_TESTS")
+        self.assertEqual(manifest["release_size_validation"], "PASS_663231456_OF_1500000000")
+        self.assertEqual(manifest["evaluation"]["status"], "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE")
+        self.assertEqual(manifest["evaluation"]["records_evaluated"], 256)
+        self.assertEqual(manifest["fine_tuning"]["optimizer_steps_completed"], 3000)
 
     def test_offline_native_manual_retrieval(self):
         with TemporaryDirectory() as temp:
@@ -198,6 +214,7 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertNotIn("execute_code", names)
         self.assertNotIn("run_python", names)
         self.assertIn("create_draft_line", names)
+        self.assertIn("create_draft_line_by_length", names)
         self.assertIn("create_arch_wall", names)
         self.assertIn("create_draft_wire", names)
         self.assertIn("create_draft_dimension", names)
@@ -205,6 +222,57 @@ class NativeToolSafetyTests(unittest.TestCase):
         self.assertIn("create_part_cylinder", names)
         self.assertIn("create_part_sphere", names)
         self.assertIn("create_part_cone", names)
+
+    def test_length_based_line_tool_requires_length_and_defaults_to_xy_origin(self):
+        tools = {item["name"]: item for item in tool_registry.TOOLS}
+        schema = tools["create_draft_line_by_length"]["parameters"]
+        self.assertEqual(schema["required"], ["length"])
+        self.assertEqual(schema["properties"]["start"]["default"], [0, 0, 0])
+        self.assertEqual(schema["properties"]["angle_degrees"]["default"], 0)
+        self.assertFalse(schema["additionalProperties"])
+        self.assertFalse(tools["create_draft_line_by_length"]["read_only"])
+
+    def test_native_length_based_line_uses_requested_length_and_angle(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import math
+        import sys
+        import types
+
+        class Vector:
+            def __init__(self, *values):
+                self.values = tuple(values)
+                self.Length = math.sqrt(sum(value * value for value in values))
+
+        class FakeLine:
+            Name = "NextAILine"
+            Label = "Measured line"
+            TypeId = "Part::Part2DObjectPython"
+
+        class FakeDraft(types.ModuleType):
+            def __init__(self):
+                super().__init__("Draft")
+                self.received = None
+            def make_line(self, start, end):
+                self.received = (start, end)
+                return FakeLine()
+
+        draft = FakeDraft()
+        app = SimpleNamespace(Vector=Vector)
+        with patch.object(freecad_tools, "_apps", return_value=(app, None)), \
+             patch.dict(sys.modules, {"Draft": draft}):
+            result = freecad_tools._create_step(
+                object(), "create_draft_line_by_length",
+                {"length": 5000, "angle_degrees": 90, "start": [100, 200, 25],
+                 "label": "5 m vertical on plan"}
+            )
+        self.assertEqual(result["length_mm"], 5000.0)
+        self.assertEqual(result["start"], [100.0, 200.0, 25.0])
+        self.assertAlmostEqual(result["end"][0], 100.0, places=6)
+        self.assertAlmostEqual(result["end"][1], 5200.0, places=6)
+        self.assertEqual(result["end"][2], 25.0)
+        self.assertEqual(draft.received[0].values, (100.0, 200.0, 25.0))
+        self.assertAlmostEqual(draft.received[1].values[1] - draft.received[0].values[1], 5000.0, places=6)
 
     def test_native_primitive_tools_have_explicit_geometry_schemas(self):
         tools = {item["name"]: item for item in tool_registry.TOOLS}

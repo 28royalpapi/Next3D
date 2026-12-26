@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK = ROOT / "training" / "nextai" / "NextAI_Qwen35_Engineering_Student.ipynb"
 RUNNER = ROOT / "training" / "nextai" / "run_large_scale_training.py"
 KAGGLE_NOTEBOOK = ROOT / "training" / "nextai" / "kaggle" / "nextai_kaggle_training.ipynb"
+POSTTRAINING_NOTEBOOK = ROOT / "ops" / "kaggle" / "nextai-posttraining" / "nextai_post_training_evaluation.ipynb"
 
 
 class TrainingNotebookContractTests(unittest.TestCase):
@@ -57,6 +58,22 @@ class TrainingNotebookContractTests(unittest.TestCase):
             "candidate_engineering_benchmark.json", "adapter",
         ):
             self.assertIn(item, source)
+
+    def test_posttraining_export_discovers_unsloth_materialized_gguf_directory(self):
+        notebook = json.loads(POSTTRAINING_NOTEBOOK.read_text(encoding="utf-8"))
+        sources = [
+            (cell.get("source", []) if isinstance(cell.get("source", []), str)
+             else "".join(cell.get("source", [])))
+            for cell in notebook.get("cells", [])
+            if cell.get("cell_type") == "code"
+        ]
+        export = next((source for source in sources if "save_pretrained_gguf" in source), "")
+        self.assertIn("GGUF_REQUEST_DIR", export)
+        self.assertIn("OUTPUT_DIR.rglob('*.gguf')", export)
+        self.assertIn("'Q4_K_M' in path.name.upper()", export)
+        self.assertIn("'MMPROJ' not in path.name.upper()", export)
+        self.assertIn("GGUF_DIR=q4_main_files[0].parent", export)
+        compile(export, str(POSTTRAINING_NOTEBOOK), "exec")
 
     def test_runner_preserves_base_candidate_evaluation_and_independent_benchmark(self):
         runner = RUNNER.read_text(encoding="utf-8")
