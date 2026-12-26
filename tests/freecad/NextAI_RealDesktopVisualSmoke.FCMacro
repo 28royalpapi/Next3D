@@ -100,6 +100,10 @@ def _write_report_and_screenshot():
         remove_reference_visible = None
         designer_credit_present = False
         composer_line_edit_count = 0
+        welcome_panel_visible = False
+        quick_action_count = 0
+        workspace_title = None
+        reference_hint_text = None
         visible_controls = []
         if widget is not None:
             status = getattr(widget, "status", None)
@@ -111,6 +115,20 @@ def _write_report_and_screenshot():
             prompt = getattr(widget, "prompt", None)
             if prompt is not None:
                 prompt_placeholder = str(prompt.placeholderText())
+            welcome_panel = getattr(widget, "welcome_panel", None)
+            if welcome_panel is not None:
+                welcome_panel_visible = bool(welcome_panel.isVisible())
+            quick_action_count = sum(
+                1 for name in ("create_task_button", "inspect_task_button", "modify_task_button")
+                if getattr(widget, name, None) is not None
+                and getattr(widget, name).isVisible()
+            )
+            workspace_value = getattr(widget, "workspace_title", None)
+            if workspace_value is not None:
+                workspace_title = str(workspace_value.text())
+            reference_hint = getattr(widget, "reference_hint", None)
+            if reference_hint is not None:
+                reference_hint_text = str(reference_hint.text())
             conversation_label = getattr(widget, "conversation_label", None)
             if conversation_label is not None:
                 conversation_label_visible = bool(conversation_label.isVisible())
@@ -189,6 +207,10 @@ def _write_report_and_screenshot():
             "nextai_status_text": status_text,
             "retry_control_visible": retry_visible,
             "prompt_placeholder": prompt_placeholder,
+            "welcome_panel_visible_before_first_message": welcome_panel_visible,
+            "quick_action_count": quick_action_count,
+            "workspace_title": workspace_title,
+            "reference_hint_text": reference_hint_text,
             "conversation_label_visible": conversation_label_visible,
             "transcript_visible_before_first_message": transcript_visible,
             "transcript_read_only": transcript_read_only,
@@ -198,9 +220,12 @@ def _write_report_and_screenshot():
             "composer_line_edit_count": composer_line_edit_count,
             "layout_acceptance": {
                 "single_message_composer": composer_line_edit_count == 1,
+                "first_use_task_launcher_visible": welcome_panel_visible and quick_action_count == 3,
+                "active_workspace_is_identified": bool(workspace_title),
                 "conversation_hidden_until_used": conversation_label_visible is False and transcript_visible is False,
                 "history_is_read_only": transcript_read_only is True,
-                "reference_control_is_clear": reference_button_text == "Reference",
+                "reference_control_is_clear": reference_button_text == "＋  Add reference",
+                "reference_is_not_cad_geometry": bool(reference_hint_text) and "not inserted" in reference_hint_text.lower(),
                 "empty_remove_control_hidden": remove_reference_visible is False,
                 "founder_credit_preserved": designer_credit_present,
             },
@@ -217,12 +242,15 @@ def _write_report_and_screenshot():
             "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
             "result": "PASS" if (
                 is_real_nextai_widget and autoload_dock_visible
-                and prompt_placeholder == "Message NextAI…"
+                and prompt_placeholder == "Describe what you want built, checked or changed…"
                 and composer_line_edit_count == 1
+                and welcome_panel_visible and quick_action_count == 3
+                and bool(workspace_title)
                 and conversation_label_visible is False
                 and transcript_visible is False
                 and transcript_read_only is True
-                and reference_button_text == "Reference"
+                and reference_button_text == "＋  Add reference"
+                and bool(reference_hint_text) and "not inserted" in reference_hint_text.lower()
                 and remove_reference_visible is False
                 and designer_credit_present
             ) else "FAIL",
