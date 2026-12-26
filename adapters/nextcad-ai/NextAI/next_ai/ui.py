@@ -174,64 +174,253 @@ class NextAIWidget(QtWidgets.QWidget):
         self._pending_images = []
         self._activity_observer = activity_observer.NextCADActivityObserver()
 
+        self.setMinimumWidth(360)
         self.setStyleSheet("""
-            QWidget#NextAIWidget { background: #F4F8FB; color: #10243A; }
-            QLabel { color: #26384A; }
-            QLabel#NextAIHeader {
-                background: #16273D; color: #FFFFFF;
-                border-radius: 8px; padding: 10px 11px;
-                font-size: 17px; font-weight: 700;
+            QWidget#NextAIWidget {
+                background: #F2F5F9;
+                color: #172B43;
             }
-            QLabel#NextAIHostIdentity { color: #63798B; font-size: 9px; }
-            QLabel#NextAIConversationLabel {
-                color: #63798B; font-size: 10px; font-weight: 600;
+            QLabel { color: #24384F; }
+            QFrame#NextAIHero {
+                background: #14263D;
+                border: 1px solid #213B59;
+                border-radius: 12px;
+            }
+            QLabel#NextAIHeroMark {
+                background: #2D77B8;
+                color: #FFFFFF;
+                border-radius: 11px;
+                font-size: 20px;
+                font-weight: 800;
+            }
+            QLabel#NextAIHeroTitle {
+                color: #FFFFFF;
+                font-size: 19px;
+                font-weight: 750;
+            }
+            QLabel#NextAIHeroSubtitle {
+                color: #AFC4D9;
+                font-size: 8px;
+                font-weight: 700;
+                letter-spacing: 1px;
+            }
+            QLabel#NextAILocalBadge {
+                color: #B8F0D3;
+                background: #1B3D3B;
+                border: 1px solid #2C6657;
+                border-radius: 8px;
+                padding: 5px 8px;
+                font-size: 8px;
+                font-weight: 700;
+            }
+            QFrame#NextAIWorkspaceCard,
+            QFrame#NextAIWelcome,
+            QFrame#NextAIReferenceCard,
+            QFrame#NextAIComposerCard {
+                background: #FFFFFF;
+                border: 1px solid #DCE5EE;
+                border-radius: 11px;
+            }
+            QLabel#NextAISectionEyebrow {
+                color: #6A8097;
+                font-size: 8px;
+                font-weight: 750;
+                letter-spacing: 1px;
+            }
+            QLabel#NextAIWorkspaceTitle {
+                color: #1B3048;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            QLabel#NextAIWorkspaceDetail {
+                color: #71839A;
+                font-size: 9px;
             }
             QLabel#NextAIStatus {
-                background: #FFFFFF; border: 1px solid #D8E3EA;
-                border-radius: 7px; padding: 8px; color: #415060;
+                background: #EAF6F0;
+                border: 1px solid #CDE8D9;
+                border-radius: 8px;
+                padding: 8px 10px;
+                color: #226044;
+                font-size: 9px;
+                font-weight: 650;
             }
-            QTextEdit {
-                background: #FFFFFF; border: 1px solid #D8E3EA;
-                border-radius: 7px; padding: 7px; color: #172B40;
+            QLabel#NextAIConversationLabel {
+                color: #60758D;
+                font-size: 9px;
+                font-weight: 750;
+                letter-spacing: 1px;
             }
-            QLineEdit {
-                background: #FFFFFF; border: 1px solid #D2DBE5;
-                border-radius: 7px; padding: 9px; color: #172B40;
+            QLabel#NextAIWelcomeTitle {
+                color: #1B3048;
+                font-size: 16px;
+                font-weight: 750;
             }
-            QPushButton {
-                background: #FFFFFF; border: 1px solid #D2DBE5;
-                border-radius: 6px; padding: 7px 9px; color: #17314B;
+            QLabel#NextAIWelcomeText {
+                color: #667B91;
+                font-size: 9px;
             }
-            QPushButton:hover { background: #EAF2F8; }
+            QPushButton#NextAITask {
+                background: #F5F9FD;
+                border: 1px solid #D8E5F0;
+                border-radius: 8px;
+                color: #244563;
+                padding: 9px 8px;
+                text-align: left;
+                font-size: 9px;
+                font-weight: 700;
+                min-height: 34px;
+            }
+            QPushButton#NextAITask:hover {
+                background: #E9F3FB;
+                border-color: #9BBAD4;
+            }
+            QLabel#NextAIReferenceTitle {
+                color: #243B54;
+                font-size: 10px;
+                font-weight: 750;
+            }
+            QLabel#NextAIReferenceHint,
+            QLabel#NextAIReferenceNames {
+                color: #74869A;
+                font-size: 8px;
+            }
+            QPushButton#NextAIReference {
+                background: #F0F6FC;
+                color: #215A88;
+                border: 1px solid #C7DAE9;
+                border-radius: 7px;
+                padding: 7px 10px;
+                font-size: 9px;
+                font-weight: 700;
+            }
+            QPushButton#NextAIReference:hover { background: #E3EFF9; }
+            QPushButton#NextAIClearReference {
+                background: transparent;
+                border: 0;
+                color: #687D91;
+                padding: 5px;
+                font-size: 8px;
+            }
+            QTextEdit#NextAITranscript {
+                background: #FFFFFF;
+                border: 1px solid #DCE5EE;
+                border-radius: 9px;
+                padding: 9px;
+                color: #20344A;
+                font-size: 10px;
+            }
+            QFrame#NextAIComposerCard {
+                border-color: #C9D9E7;
+            }
+            QLabel#NextAIComposerLabel {
+                color: #647A91;
+                font-size: 8px;
+                font-weight: 750;
+                letter-spacing: 1px;
+            }
+            QLineEdit#NextAIPrompt {
+                background: #F7F9FC;
+                border: 1px solid #D4DFE9;
+                border-radius: 8px;
+                padding: 11px 10px;
+                color: #172B43;
+                font-size: 10px;
+            }
             QPushButton#NextAISend {
-                background: #1E5B82; border: 0; color: #FFFFFF;
-                font-weight: 600; padding: 8px 13px;
+                background: #1D5D8E;
+                border: 0;
+                color: #FFFFFF;
+                border-radius: 8px;
+                font-size: 9px;
+                font-weight: 750;
+                padding: 9px 12px;
             }
+            QPushButton#NextAISend:hover { background: #174C75; }
             QPushButton#NextAIRetry {
-                background: #FFFFFF; color: #1E5B82;
+                background: #FFFFFF;
+                color: #1E5B82;
                 border: 1px solid #B8CBD9;
+                border-radius: 7px;
+                padding: 6px 9px;
             }
-            QCheckBox { color: #63798B; font-size: 9px; }
+            QCheckBox {
+                color: #687D92;
+                font-size: 8px;
+            }
+            QLabel#NextAIFooter {
+                color: #74869A;
+                font-size: 8px;
+            }
+            QLabel#NextAICredit {
+                color: #5F7890;
+                font-size: 8px;
+                font-weight: 650;
+            }
         """)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(7)
+        layout.setContentsMargins(11, 11, 11, 10)
+        layout.setSpacing(8)
 
-        heading = QtWidgets.QLabel("NextAI")
-        heading.setObjectName("NextAIHeader")
-        layout.addWidget(heading)
+        # Branded operator identity and a persistent local-runtime indicator.
+        hero = QtWidgets.QFrame()
+        hero.setObjectName("NextAIHero")
+        hero_layout = QtWidgets.QHBoxLayout(hero)
+        hero_layout.setContentsMargins(12, 10, 12, 10)
+        hero_layout.setSpacing(10)
+        mark = QtWidgets.QLabel("N")
+        mark.setObjectName("NextAIHeroMark")
+        mark.setAlignment(QtCore.Qt.AlignCenter)
+        mark.setFixedSize(38, 38)
+        hero_layout.addWidget(mark)
+        brand_column = QtWidgets.QVBoxLayout()
+        brand_column.setSpacing(1)
+        brand_title = QtWidgets.QLabel("NextAI")
+        brand_title.setObjectName("NextAIHeroTitle")
+        brand_subtitle = QtWidgets.QLabel("ENGINEERING OPERATOR")
+        brand_subtitle.setObjectName("NextAIHeroSubtitle")
+        brand_column.addWidget(brand_title)
+        brand_column.addWidget(brand_subtitle)
+        hero_layout.addLayout(brand_column, 1)
+        self.local_badge = QtWidgets.QLabel("●  LOCAL RUNTIME")
+        self.local_badge.setObjectName("NextAILocalBadge")
+        self.local_badge.setAlignment(QtCore.Qt.AlignCenter)
+        hero_layout.addWidget(self.local_badge)
+        layout.addWidget(hero)
+
+        # The panel identifies the actual host and open document instead of
+        # looking like a generic chat window detached from the CAD workspace.
         try:
             import FreeCAD as App
             host_version = ".".join(str(part) for part in App.Version()[:3])
+            active_document = getattr(App, "ActiveDocument", None)
+            document_name = (
+                str(getattr(active_document, "Label", "") or getattr(active_document, "Name", "Untitled"))
+                if active_document else "No document open"
+            )
         except Exception:
             host_version = "version unavailable"
-        host_identity = QtWidgets.QLabel("Inside FreeCAD  •  " + host_version)
-        host_identity.setObjectName("NextAIHostIdentity")
-        layout.addWidget(host_identity)
+            document_name = "Workspace not detected"
+        workspace = QtWidgets.QFrame()
+        workspace.setObjectName("NextAIWorkspaceCard")
+        workspace_layout = QtWidgets.QVBoxLayout(workspace)
+        workspace_layout.setContentsMargins(11, 9, 11, 9)
+        workspace_layout.setSpacing(3)
+        workspace_eyebrow = QtWidgets.QLabel("ACTIVE WORKSPACE")
+        workspace_eyebrow.setObjectName("NextAISectionEyebrow")
+        workspace_layout.addWidget(workspace_eyebrow)
+        self.workspace_title = QtWidgets.QLabel(document_name)
+        self.workspace_title.setObjectName("NextAIWorkspaceTitle")
+        self.workspace_title.setWordWrap(True)
+        workspace_layout.addWidget(self.workspace_title)
+        workspace_detail = QtWidgets.QLabel("FreeCAD  " + host_version + "   ·   Native document context")
+        workspace_detail.setObjectName("NextAIWorkspaceDetail")
+        workspace_layout.addWidget(workspace_detail)
+        layout.addWidget(workspace)
 
         status_row = QtWidgets.QHBoxLayout()
         status_row.setSpacing(6)
-        self.status = QtWidgets.QLabel("Preparing NextAI…")
+        self.status = QtWidgets.QLabel("Connecting to NextAI on this computer…")
         self.status.setObjectName("NextAIStatus")
         self.status.setWordWrap(True)
         status_row.addWidget(self.status, 1)
@@ -243,64 +432,155 @@ class NextAIWidget(QtWidgets.QWidget):
         status_row.addWidget(self.check_model_button)
         layout.addLayout(status_row)
 
-        self.observe_manual_changes = QtWidgets.QCheckBox(
-            "Include my recent drawing actions with the next request"
-        )
+        context_row = QtWidgets.QHBoxLayout()
+        context_row.setContentsMargins(2, 0, 2, 0)
+        self.observe_manual_changes = QtWidgets.QCheckBox("Include recent drawing actions")
         self.observe_manual_changes.setToolTip(
             "When enabled, NextAI keeps a short local log of recent object types, commands and selections. "
             "The log stays on this computer and is included only with your next message."
         )
         self.observe_manual_changes.setChecked(False)
         self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
-        layout.addWidget(self.observe_manual_changes)
+        context_row.addWidget(self.observe_manual_changes)
+        context_row.addStretch(1)
+        context_label = QtWidgets.QLabel("OPTIONAL CONTEXT")
+        context_label.setObjectName("NextAISectionEyebrow")
+        context_row.addWidget(context_label)
+        layout.addLayout(context_row)
 
-        self.conversation_label = QtWidgets.QLabel("Conversation")
+        self.conversation_label = QtWidgets.QLabel("CONVERSATION")
         self.conversation_label.setObjectName("NextAIConversationLabel")
         self.conversation_label.setVisible(False)
         layout.addWidget(self.conversation_label)
 
         self.transcript = QtWidgets.QTextEdit()
+        self.transcript.setObjectName("NextAITranscript")
         self.transcript.setReadOnly(True)
         self.transcript.setAccessibleName("NextAI conversation history")
         self.transcript.setVisible(False)
         layout.addWidget(self.transcript, 1)
 
-        # A single composer is the only text-entry field. Reference images are
-        # optional visual context for NextAI; they are not imported as CAD geometry.
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(5)
-        self.attach_button = QtWidgets.QPushButton("Reference")
+        # The empty state introduces operator tasks, so the first screen is not
+        # an unexplained blank transcript.
+        self.welcome_panel = QtWidgets.QFrame()
+        self.welcome_panel.setObjectName("NextAIWelcome")
+        welcome_layout = QtWidgets.QVBoxLayout(self.welcome_panel)
+        welcome_layout.setContentsMargins(12, 11, 12, 11)
+        welcome_layout.setSpacing(7)
+        welcome_title = QtWidgets.QLabel("What are we working on?")
+        welcome_title.setObjectName("NextAIWelcomeTitle")
+        welcome_layout.addWidget(welcome_title)
+        welcome_text = QtWidgets.QLabel(
+            "Describe the outcome. NextAI reads the active model and proposes native FreeCAD operations."
+        )
+        welcome_text.setObjectName("NextAIWelcomeText")
+        welcome_text.setWordWrap(True)
+        welcome_layout.addWidget(welcome_text)
+        task_row = QtWidgets.QHBoxLayout()
+        task_row.setSpacing(6)
+        self.create_task_button = QtWidgets.QPushButton("＋  Create")
+        self.create_task_button.setObjectName("NextAITask")
+        self.create_task_button.setToolTip("Start a new native drawing or model request.")
+        self.create_task_button.clicked.connect(
+            lambda: self._set_prompt("Help me create a native FreeCAD drawing or model. Ask for any dimensions you need first.")
+        )
+        task_row.addWidget(self.create_task_button, 1)
+        self.inspect_task_button = QtWidgets.QPushButton("⌕  Inspect")
+        self.inspect_task_button.setObjectName("NextAITask")
+        self.inspect_task_button.setToolTip("Inspect the active document without changing it.")
+        self.inspect_task_button.clicked.connect(
+            lambda: self._set_prompt("Inspect the active FreeCAD document and explain its objects, geometry and important properties. Do not modify anything.")
+        )
+        task_row.addWidget(self.inspect_task_button, 1)
+        self.modify_task_button = QtWidgets.QPushButton("✎  Modify")
+        self.modify_task_button.setObjectName("NextAITask")
+        self.modify_task_button.setToolTip("Describe an edit to an existing native object.")
+        self.modify_task_button.clicked.connect(
+            lambda: self._set_prompt("I want to modify an existing object in the active FreeCAD document. Inspect the current model and ask what needs to change.")
+        )
+        task_row.addWidget(self.modify_task_button, 1)
+        welcome_layout.addLayout(task_row)
+        layout.addWidget(self.welcome_panel)
+
+        # Reference images are explicitly optional visual context. They are
+        # never described as imported geometry or placed in the CAD document.
+        reference_card = QtWidgets.QFrame()
+        reference_card.setObjectName("NextAIReferenceCard")
+        reference_layout = QtWidgets.QVBoxLayout(reference_card)
+        reference_layout.setContentsMargins(11, 9, 11, 9)
+        reference_layout.setSpacing(4)
+        reference_top = QtWidgets.QHBoxLayout()
+        reference_title = QtWidgets.QLabel("REFERENCE DRAWING")
+        reference_title.setObjectName("NextAIReferenceTitle")
+        reference_top.addWidget(reference_title)
+        reference_top.addStretch(1)
+        optional_label = QtWidgets.QLabel("OPTIONAL")
+        optional_label.setObjectName("NextAISectionEyebrow")
+        reference_top.addWidget(optional_label)
+        reference_layout.addLayout(reference_top)
+        self.reference_hint = QtWidgets.QLabel(
+            "Visual guidance for interpretation only — not inserted into your CAD model."
+        )
+        self.reference_hint.setObjectName("NextAIReferenceHint")
+        self.reference_hint.setWordWrap(True)
+        reference_layout.addWidget(self.reference_hint)
+        reference_controls = QtWidgets.QHBoxLayout()
+        reference_controls.setSpacing(5)
+        self.attach_button = QtWidgets.QPushButton("＋  Add reference")
+        self.attach_button.setObjectName("NextAIReference")
         self.attach_button.setToolTip(
-            "Add an optional drawing or image for NextAI to inspect. "
-            "It is visual reference only and does not import geometry into FreeCAD."
+            "Choose an optional drawing/image for NextAI to inspect as visual context. "
+            "It is not imported as CAD geometry."
         )
         self.attach_button.clicked.connect(self.attach_images)
-        row.addWidget(self.attach_button)
-        self.clear_attachments_button = QtWidgets.QPushButton("×")
-        self.clear_attachments_button.setFixedWidth(28)
-        self.clear_attachments_button.setToolTip("Remove attached reference images")
+        reference_controls.addWidget(self.attach_button)
+        self.reference_names = QtWidgets.QLabel("No reference selected")
+        self.reference_names.setObjectName("NextAIReferenceNames")
+        self.reference_names.setWordWrap(True)
+        reference_controls.addWidget(self.reference_names, 1)
+        self.clear_attachments_button = QtWidgets.QPushButton("Clear")
+        self.clear_attachments_button.setObjectName("NextAIClearReference")
+        self.clear_attachments_button.setToolTip("Remove all selected reference images")
         self.clear_attachments_button.clicked.connect(self.clear_images)
         self.clear_attachments_button.setVisible(False)
-        row.addWidget(self.clear_attachments_button)
+        reference_controls.addWidget(self.clear_attachments_button)
+        reference_layout.addLayout(reference_controls)
+        layout.addWidget(reference_card)
+
+        composer_card = QtWidgets.QFrame()
+        composer_card.setObjectName("NextAIComposerCard")
+        composer_layout = QtWidgets.QVBoxLayout(composer_card)
+        composer_layout.setContentsMargins(11, 9, 11, 10)
+        composer_layout.setSpacing(6)
+        composer_label = QtWidgets.QLabel("YOUR INSTRUCTION")
+        composer_label.setObjectName("NextAIComposerLabel")
+        composer_layout.addWidget(composer_label)
+        composer_row = QtWidgets.QHBoxLayout()
+        composer_row.setSpacing(6)
         self.prompt = QtWidgets.QLineEdit()
-        self.prompt.setPlaceholderText("Message NextAI…")
+        self.prompt.setObjectName("NextAIPrompt")
+        self.prompt.setPlaceholderText("Describe what you want built, checked or changed…")
         self.prompt.returnPressed.connect(self.send)
-        row.addWidget(self.prompt, 1)
-        self.send_button = QtWidgets.QPushButton("Send")
+        composer_row.addWidget(self.prompt, 1)
+        self.send_button = QtWidgets.QPushButton("Run request  →")
         self.send_button.setObjectName("NextAISend")
         self.send_button.clicked.connect(self.send)
-        row.addWidget(self.send_button)
-        layout.addLayout(row)
+        composer_row.addWidget(self.send_button)
+        composer_layout.addLayout(composer_row)
+        layout.addWidget(composer_card)
 
-        note = QtWidgets.QLabel(
-            "Your project stays in FreeCAD. NextAI asks before making changes."
-        )
-        note.setObjectName("NextAIHostIdentity")
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        footer_row = QtWidgets.QHBoxLayout()
+        footer_note = QtWidgets.QLabel("Native changes are shown for your approval before execution.")
+        footer_note.setObjectName("NextAIFooter")
+        footer_note.setWordWrap(True)
+        footer_row.addWidget(footer_note, 1)
+        local_note = QtWidgets.QLabel("LOCAL FIRST")
+        local_note.setObjectName("NextAISectionEyebrow")
+        footer_row.addWidget(local_note)
+        layout.addLayout(footer_row)
 
         credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
-        credit.setObjectName("NextAIHostIdentity")
+        credit.setObjectName("NextAICredit")
         credit.setAlignment(QtCore.Qt.AlignRight)
         credit.setToolTip("Next3D product authorship")
         layout.addWidget(credit)
@@ -310,15 +590,25 @@ class NextAIWidget(QtWidgets.QWidget):
         # never have to press a diagnostic button before the in-host assistant works.
         self.check_local_model()
 
+    def _set_prompt(self, text):
+        """Prefill the instruction field from an operator task shortcut."""
+        self.prompt.setText(str(text))
+        self.prompt.setFocus()
+        self.prompt.selectAll()
+
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
         count = len(names)
-        self.attach_button.setText("Reference" if count == 0 else f"Reference ({count})")
+        self.attach_button.setText(
+            "＋  Add reference" if count == 0 else f"＋  Add another ({count}/{MAX_ATTACHMENTS})"
+        )
+        self.reference_names.setText(
+            "No reference selected" if not names else "Selected: " + ", ".join(names)
+        )
         detail = (
-            "Selected reference images: " + ", ".join(names)
+            "Selected visual references: " + ", ".join(names)
             if names else
-            "Add an optional drawing/image for visual interpretation only; "
-            "this does not import geometry into FreeCAD."
+            "Choose an optional image to provide visual context. It is not imported as CAD geometry."
         )
         self.attach_button.setToolTip(detail)
         self.attach_button.setEnabled(
@@ -413,8 +703,8 @@ class NextAIWidget(QtWidgets.QWidget):
         self._refresh_attachments()
 
     def _append(self, role, text):
-        # The history area only appears once there is something to show. It is
-        # deliberately read-only; the message composer below is the only input.
+        # Replace the first-use task launcher with actual conversation history.
+        self.welcome_panel.setVisible(False)
         self.conversation_label.setVisible(True)
         self.transcript.setVisible(True)
         safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
