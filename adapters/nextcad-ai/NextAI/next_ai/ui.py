@@ -177,407 +177,157 @@ class NextAIWidget(QtWidgets.QWidget):
         self.setMinimumWidth(360)
         self.setStyleSheet("""
             QWidget#NextAIWidget {
-                background: #F2F5F9;
-                color: #172B43;
+                background: #212121;
+                color: #ECECEC;
             }
-            QLabel { color: #24384F; }
-            QFrame#NextAIHero {
-                background: #14263D;
-                border: 1px solid #213B59;
-                border-radius: 12px;
-            }
-            QLabel#NextAIHeroMark {
-                background: #2D77B8;
-                color: #FFFFFF;
-                border-radius: 11px;
-                font-size: 20px;
-                font-weight: 800;
-            }
-            QLabel#NextAIHeroTitle {
-                color: #FFFFFF;
-                font-size: 19px;
-                font-weight: 750;
-            }
-            QLabel#NextAIHeroSubtitle {
-                color: #AFC4D9;
-                font-size: 8px;
-                font-weight: 700;
-                letter-spacing: 1px;
-            }
-            QLabel#NextAILocalBadge {
-                color: #B8F0D3;
-                background: #1B3D3B;
-                border: 1px solid #2C6657;
-                border-radius: 8px;
-                padding: 5px 8px;
-                font-size: 8px;
-                font-weight: 700;
-            }
-            QFrame#NextAIWorkspaceCard,
-            QFrame#NextAIWelcome,
-            QFrame#NextAIReferenceCard,
-            QFrame#NextAIComposerCard {
-                background: #FFFFFF;
-                border: 1px solid #DCE5EE;
-                border-radius: 11px;
-            }
-            QLabel#NextAISectionEyebrow {
-                color: #6A8097;
-                font-size: 8px;
-                font-weight: 750;
-                letter-spacing: 1px;
-            }
-            QLabel#NextAIWorkspaceTitle {
-                color: #1B3048;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QLabel#NextAIWorkspaceDetail {
-                color: #71839A;
-                font-size: 9px;
-            }
-            QLabel#NextAIStatus {
-                background: #EAF6F0;
-                border: 1px solid #CDE8D9;
-                border-radius: 8px;
-                padding: 8px 10px;
-                color: #226044;
-                font-size: 9px;
-                font-weight: 650;
-            }
-            QLabel#NextAIConversationLabel {
-                color: #60758D;
-                font-size: 9px;
-                font-weight: 750;
-                letter-spacing: 1px;
-            }
-            QLabel#NextAIWelcomeTitle {
-                color: #1B3048;
+            QLabel#NextAIHeader {
+                color: #F5F5F5;
                 font-size: 16px;
-                font-weight: 750;
+                font-weight: 650;
+                padding: 2px 3px;
             }
-            QLabel#NextAIWelcomeText {
-                color: #667B91;
-                font-size: 9px;
+            QTextEdit#NextAITranscript {
+                background: transparent;
+                border: 0;
+                padding: 8px 3px;
+                color: #ECECEC;
+                selection-background-color: #365D83;
+                font-size: 10pt;
             }
-            QPushButton#NextAITask {
-                background: #F5F9FD;
-                border: 1px solid #D8E5F0;
-                border-radius: 8px;
-                color: #244563;
-                padding: 9px 8px;
-                text-align: left;
-                font-size: 9px;
-                font-weight: 700;
-                min-height: 34px;
+            QFrame#NextAIComposer {
+                background: #303030;
+                border: 1px solid #444444;
+                border-radius: 15px;
             }
-            QPushButton#NextAITask:hover {
-                background: #E9F3FB;
-                border-color: #9BBAD4;
+            QLineEdit#NextAIPrompt {
+                background: transparent;
+                border: 0;
+                color: #F2F2F2;
+                selection-background-color: #365D83;
+                font-size: 10pt;
+                padding: 9px 3px;
             }
-            QLabel#NextAIReferenceTitle {
-                color: #243B54;
-                font-size: 10px;
-                font-weight: 750;
+            QLineEdit#NextAIPrompt:focus {
+                border: 0;
             }
-            QLabel#NextAIReferenceHint,
-            QLabel#NextAIReferenceNames {
-                color: #74869A;
-                font-size: 8px;
+            QPushButton#NextAIAddReference {
+                background: transparent;
+                border: 0;
+                color: #B8B8B8;
+                border-radius: 16px;
+                font-size: 19px;
+                min-width: 30px;
+                max-width: 30px;
+                min-height: 30px;
+                max-height: 30px;
             }
-            QPushButton#NextAIReference {
-                background: #F0F6FC;
-                color: #215A88;
-                border: 1px solid #C7DAE9;
-                border-radius: 7px;
-                padding: 7px 10px;
-                font-size: 9px;
-                font-weight: 700;
+            QPushButton#NextAIAddReference:hover {
+                background: #444444;
+                color: #FFFFFF;
             }
-            QPushButton#NextAIReference:hover { background: #E3EFF9; }
             QPushButton#NextAIClearReference {
                 background: transparent;
                 border: 0;
-                color: #687D91;
-                padding: 5px;
-                font-size: 8px;
+                color: #B8B8B8;
+                font-size: 15px;
+                min-width: 22px;
+                max-width: 22px;
             }
-            QTextEdit#NextAITranscript {
-                background: #FFFFFF;
-                border: 1px solid #DCE5EE;
-                border-radius: 9px;
-                padding: 9px;
-                color: #20344A;
-                font-size: 10px;
-            }
-            QFrame#NextAIComposerCard {
-                border-color: #C9D9E7;
-            }
-            QLabel#NextAIComposerLabel {
-                color: #647A91;
-                font-size: 8px;
-                font-weight: 750;
-                letter-spacing: 1px;
-            }
-            QLineEdit#NextAIPrompt {
-                background: #F7F9FC;
-                border: 1px solid #D4DFE9;
-                border-radius: 8px;
-                padding: 11px 10px;
-                color: #172B43;
-                font-size: 10px;
+            QLabel#NextAIReferenceNames {
+                color: #BBBBBB;
+                font-size: 8pt;
             }
             QPushButton#NextAISend {
-                background: #1D5D8E;
+                background: #F0F0F0;
                 border: 0;
-                color: #FFFFFF;
-                border-radius: 8px;
-                font-size: 9px;
-                font-weight: 750;
-                padding: 9px 12px;
+                color: #202020;
+                border-radius: 16px;
+                font-size: 17px;
+                font-weight: 700;
+                min-width: 31px;
+                max-width: 31px;
+                min-height: 31px;
+                max-height: 31px;
             }
-            QPushButton#NextAISend:hover { background: #174C75; }
-            QPushButton#NextAIRetry {
+            QPushButton#NextAISend:hover {
                 background: #FFFFFF;
-                color: #1E5B82;
-                border: 1px solid #B8CBD9;
-                border-radius: 7px;
-                padding: 6px 9px;
-            }
-            QCheckBox {
-                color: #687D92;
-                font-size: 8px;
-            }
-            QLabel#NextAIFooter {
-                color: #74869A;
-                font-size: 8px;
             }
             QLabel#NextAICredit {
-                color: #5F7890;
-                font-size: 8px;
-                font-weight: 650;
+                color: #858585;
+                font-size: 8pt;
+                padding: 1px 3px 0 0;
             }
         """)
+
         layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(11, 11, 11, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 10, 12, 8)
+        layout.setSpacing(7)
 
-        # Branded operator identity and a persistent local-runtime indicator.
-        hero = QtWidgets.QFrame()
-        hero.setObjectName("NextAIHero")
-        hero_layout = QtWidgets.QHBoxLayout(hero)
-        hero_layout.setContentsMargins(12, 10, 12, 10)
-        hero_layout.setSpacing(10)
-        mark = QtWidgets.QLabel("N")
-        mark.setObjectName("NextAIHeroMark")
-        mark.setAlignment(QtCore.Qt.AlignCenter)
-        mark.setFixedSize(38, 38)
-        hero_layout.addWidget(mark)
-        brand_column = QtWidgets.QVBoxLayout()
-        brand_column.setSpacing(1)
-        brand_title = QtWidgets.QLabel("NextAI")
-        brand_title.setObjectName("NextAIHeroTitle")
-        brand_subtitle = QtWidgets.QLabel("ENGINEERING OPERATOR")
-        brand_subtitle.setObjectName("NextAIHeroSubtitle")
-        brand_column.addWidget(brand_title)
-        brand_column.addWidget(brand_subtitle)
-        hero_layout.addLayout(brand_column, 1)
-        self.local_badge = QtWidgets.QLabel("●  LOCAL RUNTIME")
-        self.local_badge.setObjectName("NextAILocalBadge")
-        self.local_badge.setAlignment(QtCore.Qt.AlignCenter)
-        hero_layout.addWidget(self.local_badge)
-        layout.addWidget(hero)
-
-        # The panel identifies the actual host and open document instead of
-        # looking like a generic chat window detached from the CAD workspace.
-        try:
-            import FreeCAD as App
-            host_version = ".".join(str(part) for part in App.Version()[:3])
-            active_document = getattr(App, "ActiveDocument", None)
-            document_name = (
-                str(getattr(active_document, "Label", "") or getattr(active_document, "Name", "Untitled"))
-                if active_document else "No document open"
-            )
-        except Exception:
-            host_version = "version unavailable"
-            document_name = "Workspace not detected"
-        workspace = QtWidgets.QFrame()
-        workspace.setObjectName("NextAIWorkspaceCard")
-        workspace_layout = QtWidgets.QVBoxLayout(workspace)
-        workspace_layout.setContentsMargins(11, 9, 11, 9)
-        workspace_layout.setSpacing(3)
-        workspace_eyebrow = QtWidgets.QLabel("ACTIVE WORKSPACE")
-        workspace_eyebrow.setObjectName("NextAISectionEyebrow")
-        workspace_layout.addWidget(workspace_eyebrow)
-        self.workspace_title = QtWidgets.QLabel(document_name)
-        self.workspace_title.setObjectName("NextAIWorkspaceTitle")
-        self.workspace_title.setWordWrap(True)
-        workspace_layout.addWidget(self.workspace_title)
-        workspace_detail = QtWidgets.QLabel("FreeCAD  " + host_version + "   ·   Native document context")
-        workspace_detail.setObjectName("NextAIWorkspaceDetail")
-        workspace_layout.addWidget(workspace_detail)
-        layout.addWidget(workspace)
-
-        status_row = QtWidgets.QHBoxLayout()
-        status_row.setSpacing(6)
-        self.status = QtWidgets.QLabel("Connecting to NextAI on this computer…")
-        self.status.setObjectName("NextAIStatus")
-        self.status.setWordWrap(True)
-        status_row.addWidget(self.status, 1)
-        self.check_model_button = QtWidgets.QPushButton("Retry")
-        self.check_model_button.setObjectName("NextAIRetry")
-        self.check_model_button.setToolTip("Try connecting to NextAI again.")
-        self.check_model_button.clicked.connect(self.check_local_model)
-        self.check_model_button.setVisible(False)
-        status_row.addWidget(self.check_model_button)
-        layout.addLayout(status_row)
-
-        context_row = QtWidgets.QHBoxLayout()
-        context_row.setContentsMargins(2, 0, 2, 0)
-        self.observe_manual_changes = QtWidgets.QCheckBox("Include recent drawing actions")
-        self.observe_manual_changes.setToolTip(
-            "When enabled, NextAI keeps a short local log of recent object types, commands and selections. "
-            "The log stays on this computer and is included only with your next message."
-        )
-        self.observe_manual_changes.setChecked(False)
-        self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
-        context_row.addWidget(self.observe_manual_changes)
-        context_row.addStretch(1)
-        context_label = QtWidgets.QLabel("OPTIONAL CONTEXT")
-        context_label.setObjectName("NextAISectionEyebrow")
-        context_row.addWidget(context_label)
-        layout.addLayout(context_row)
-
-        self.conversation_label = QtWidgets.QLabel("CONVERSATION")
-        self.conversation_label.setObjectName("NextAIConversationLabel")
-        self.conversation_label.setVisible(False)
-        layout.addWidget(self.conversation_label)
+        # The in-host panel intentionally behaves like a minimal chat surface:
+        # brand, conversation, one composer, and the requested authorship credit.
+        header = QtWidgets.QLabel("NextAI")
+        header.setObjectName("NextAIHeader")
+        layout.addWidget(header)
 
         self.transcript = QtWidgets.QTextEdit()
         self.transcript.setObjectName("NextAITranscript")
         self.transcript.setReadOnly(True)
-        self.transcript.setAccessibleName("NextAI conversation history")
+        self.transcript.setAccessibleName("NextAI conversation")
         self.transcript.setVisible(False)
         layout.addWidget(self.transcript, 1)
 
-        # The empty state introduces operator tasks, so the first screen is not
-        # an unexplained blank transcript.
-        self.welcome_panel = QtWidgets.QFrame()
-        self.welcome_panel.setObjectName("NextAIWelcome")
-        welcome_layout = QtWidgets.QVBoxLayout(self.welcome_panel)
-        welcome_layout.setContentsMargins(12, 11, 12, 11)
-        welcome_layout.setSpacing(7)
-        welcome_title = QtWidgets.QLabel("What are we working on?")
-        welcome_title.setObjectName("NextAIWelcomeTitle")
-        welcome_layout.addWidget(welcome_title)
-        welcome_text = QtWidgets.QLabel(
-            "Describe the outcome. NextAI reads the active model and proposes native FreeCAD operations."
-        )
-        welcome_text.setObjectName("NextAIWelcomeText")
-        welcome_text.setWordWrap(True)
-        welcome_layout.addWidget(welcome_text)
-        task_row = QtWidgets.QHBoxLayout()
-        task_row.setSpacing(6)
-        self.create_task_button = QtWidgets.QPushButton("＋  Create")
-        self.create_task_button.setObjectName("NextAITask")
-        self.create_task_button.setToolTip("Start a new native drawing or model request.")
-        self.create_task_button.clicked.connect(
-            lambda: self._set_prompt("Help me create a native FreeCAD drawing or model. Ask for any dimensions you need first.")
-        )
-        task_row.addWidget(self.create_task_button, 1)
-        self.inspect_task_button = QtWidgets.QPushButton("⌕  Inspect")
-        self.inspect_task_button.setObjectName("NextAITask")
-        self.inspect_task_button.setToolTip("Inspect the active document without changing it.")
-        self.inspect_task_button.clicked.connect(
-            lambda: self._set_prompt("Inspect the active FreeCAD document and explain its objects, geometry and important properties. Do not modify anything.")
-        )
-        task_row.addWidget(self.inspect_task_button, 1)
-        self.modify_task_button = QtWidgets.QPushButton("✎  Modify")
-        self.modify_task_button.setObjectName("NextAITask")
-        self.modify_task_button.setToolTip("Describe an edit to an existing native object.")
-        self.modify_task_button.clicked.connect(
-            lambda: self._set_prompt("I want to modify an existing object in the active FreeCAD document. Inspect the current model and ask what needs to change.")
-        )
-        task_row.addWidget(self.modify_task_button, 1)
-        welcome_layout.addLayout(task_row)
-        layout.addWidget(self.welcome_panel)
+        # Keep diagnostic/status state available internally without adding
+        # persistent status panels, badges, workspace cards or task shortcuts.
+        self.status = QtWidgets.QLabel()
+        self.status.setObjectName("NextAIStatus")
+        self.status.hide()
+        self.check_model_button = QtWidgets.QPushButton()
+        self.check_model_button.hide()
+        self.observe_manual_changes = QtWidgets.QCheckBox()
+        self.observe_manual_changes.setChecked(False)
+        self.observe_manual_changes.toggled.connect(self._toggle_manual_observation)
 
-        # Reference images are explicitly optional visual context. They are
-        # never described as imported geometry or placed in the CAD document.
-        reference_card = QtWidgets.QFrame()
-        reference_card.setObjectName("NextAIReferenceCard")
-        reference_layout = QtWidgets.QVBoxLayout(reference_card)
-        reference_layout.setContentsMargins(11, 9, 11, 9)
-        reference_layout.setSpacing(4)
-        reference_top = QtWidgets.QHBoxLayout()
-        reference_title = QtWidgets.QLabel("REFERENCE DRAWING")
-        reference_title.setObjectName("NextAIReferenceTitle")
-        reference_top.addWidget(reference_title)
-        reference_top.addStretch(1)
-        optional_label = QtWidgets.QLabel("OPTIONAL")
-        optional_label.setObjectName("NextAISectionEyebrow")
-        reference_top.addWidget(optional_label)
-        reference_layout.addLayout(reference_top)
-        self.reference_hint = QtWidgets.QLabel(
-            "Visual guidance for interpretation only — not inserted into your CAD model."
-        )
-        self.reference_hint.setObjectName("NextAIReferenceHint")
-        self.reference_hint.setWordWrap(True)
-        reference_layout.addWidget(self.reference_hint)
-        reference_controls = QtWidgets.QHBoxLayout()
-        reference_controls.setSpacing(5)
-        self.attach_button = QtWidgets.QPushButton("＋  Add reference")
-        self.attach_button.setObjectName("NextAIReference")
-        self.attach_button.setToolTip(
-            "Choose an optional drawing/image for NextAI to inspect as visual context. "
-            "It is not imported as CAD geometry."
-        )
+        composer = QtWidgets.QFrame()
+        composer.setObjectName("NextAIComposer")
+        composer_layout = QtWidgets.QHBoxLayout(composer)
+        composer_layout.setContentsMargins(8, 5, 8, 5)
+        composer_layout.setSpacing(5)
+
+        self.attach_button = QtWidgets.QPushButton("+")
+        self.attach_button.setObjectName("NextAIAddReference")
+        self.attach_button.setAccessibleName("Attach a reference image")
+        self.attach_button.setToolTip("Attach an optional drawing or image for NextAI to inspect.")
         self.attach_button.clicked.connect(self.attach_images)
-        reference_controls.addWidget(self.attach_button)
-        self.reference_names = QtWidgets.QLabel("No reference selected")
+        composer_layout.addWidget(self.attach_button)
+
+        self.reference_names = QtWidgets.QLabel()
         self.reference_names.setObjectName("NextAIReferenceNames")
-        self.reference_names.setWordWrap(True)
-        reference_controls.addWidget(self.reference_names, 1)
-        self.clear_attachments_button = QtWidgets.QPushButton("Clear")
+        self.reference_names.setVisible(False)
+        self.reference_names.setMaximumWidth(110)
+        composer_layout.addWidget(self.reference_names)
+
+        self.clear_attachments_button = QtWidgets.QPushButton("×")
         self.clear_attachments_button.setObjectName("NextAIClearReference")
-        self.clear_attachments_button.setToolTip("Remove all selected reference images")
+        self.clear_attachments_button.setAccessibleName("Remove attached reference images")
+        self.clear_attachments_button.setToolTip("Remove attached reference images")
         self.clear_attachments_button.clicked.connect(self.clear_images)
         self.clear_attachments_button.setVisible(False)
-        reference_controls.addWidget(self.clear_attachments_button)
-        reference_layout.addLayout(reference_controls)
-        layout.addWidget(reference_card)
+        composer_layout.addWidget(self.clear_attachments_button)
 
-        composer_card = QtWidgets.QFrame()
-        composer_card.setObjectName("NextAIComposerCard")
-        composer_layout = QtWidgets.QVBoxLayout(composer_card)
-        composer_layout.setContentsMargins(11, 9, 11, 10)
-        composer_layout.setSpacing(6)
-        composer_label = QtWidgets.QLabel("YOUR INSTRUCTION")
-        composer_label.setObjectName("NextAIComposerLabel")
-        composer_layout.addWidget(composer_label)
-        composer_row = QtWidgets.QHBoxLayout()
-        composer_row.setSpacing(6)
         self.prompt = QtWidgets.QLineEdit()
         self.prompt.setObjectName("NextAIPrompt")
-        self.prompt.setPlaceholderText("Describe what you want built, checked or changed…")
+        self.prompt.setPlaceholderText("Message NextAI")
+        self.prompt.setClearButtonEnabled(False)
         self.prompt.returnPressed.connect(self.send)
-        composer_row.addWidget(self.prompt, 1)
-        self.send_button = QtWidgets.QPushButton("Run request  →")
-        self.send_button.setObjectName("NextAISend")
-        self.send_button.clicked.connect(self.send)
-        composer_row.addWidget(self.send_button)
-        composer_layout.addLayout(composer_row)
-        layout.addWidget(composer_card)
+        composer_layout.addWidget(self.prompt, 1)
 
-        footer_row = QtWidgets.QHBoxLayout()
-        footer_note = QtWidgets.QLabel("Native changes are shown for your approval before execution.")
-        footer_note.setObjectName("NextAIFooter")
-        footer_note.setWordWrap(True)
-        footer_row.addWidget(footer_note, 1)
-        local_note = QtWidgets.QLabel("LOCAL FIRST")
-        local_note.setObjectName("NextAISectionEyebrow")
-        footer_row.addWidget(local_note)
-        layout.addLayout(footer_row)
+        self.send_button = QtWidgets.QPushButton("↑")
+        self.send_button.setObjectName("NextAISend")
+        self.send_button.setAccessibleName("Send message")
+        self.send_button.setToolTip("Send message")
+        self.send_button.clicked.connect(self.send)
+        composer_layout.addWidget(self.send_button)
+        layout.addWidget(composer)
 
         credit = QtWidgets.QLabel("Designed by Yakub Muhammed Olajuwon")
         credit.setObjectName("NextAICredit")
@@ -586,8 +336,7 @@ class NextAIWidget(QtWidgets.QWidget):
         layout.addWidget(credit)
 
         self._refresh_attachments()
-        # Start/join the shared model supervisor automatically. The user should
-        # never have to press a diagnostic button before the in-host assistant works.
+        # Start/join the shared local model supervisor automatically.
         self.check_local_model()
 
     def _set_prompt(self, text):
