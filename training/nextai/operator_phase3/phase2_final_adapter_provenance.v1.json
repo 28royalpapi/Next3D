@@ -1,0 +1,81 @@
+{
+  "schema_version": "nextai.phase2.final-adapter-provenance.v1",
+  "status": "PHASE2_10000_STEP_ADAPTER_OUTPUT_RETRIEVED_AND_HASH_VERIFIED_POST_TRAINING_DOMAIN_EVALUATION_PENDING",
+  "verified_at_utc": "2026-12-26T18:26:51Z",
+  "source": {
+    "repository": "28royalpapi/Next3D",
+    "phase2_branch": "nextai-deep-training",
+    "phase2_kernel_slug": "habeeblateef/nextai-four-host-native-operator-resume-5200",
+    "phase2_kernel_url": "https://www.kaggle.com/code/habeeblateef/nextai-four-host-native-operator-resume-5200",
+    "github_status_audit_run_id": 51989513087,
+    "github_status_audit_url": "https://github.com/28royalpapi/Next3D/actions/runs/51989513087",
+    "github_audit_artifact_id": 17927949245,
+    "github_audit_artifact_digest": "sha256:241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6"
+  },
+  "training": {
+    "base_model": "Qwen/Qwen3.5-0.8B",
+    "phase1_optimizer_steps_completed": 6000,
+    "phase2_optimizer_steps_completed": 10000,
+    "cumulative_optimizer_steps_completed": 16000,
+    "phase2_global_step": 10000,
+    "resume_checkpoint_step": 5200,
+    "phase2_steps_after_resume": 4800,
+    "resume_receipt_status": "PASS",
+    "resume_training_completed": true,
+    "phase2_optimizer_scheduler_rng_scaler_state_restored": true,
+    "train_records": 11454,
+    "validation_records": 1667,
+    "held_out_test_records": 1572,
+    "train_loss": 0.01975929010286927,
+    "eval_loss": 0.24118898808956146,
+    "validation_metrics_by_domain_status": "PENDING_POST_TRAINING_EVALUATION",
+    "held_out_test_metrics_by_domain_status": "PENDING_POST_TRAINING",
+    "test_used_for_gradient_updates": false,
+    "notebook_kernel_status": "KernelWorkerStatus.ERROR_AFTER_TRAINING_DURING_POST_TRAINING_REPORT_CELL",
+    "post_training_report_error": "AttributeError: 'str' object has no attribute 'get' while reading result.get('curriculum_schedule', ...); training_result.json and final adapter files were nevertheless saved and retrieved."
+  },
+  "lineage": {
+    "phase2_dataset_manifest_sha256": "f0fdb4ab0d67f30469f2d8831308fa3529b08336ecb0b7dd650437daeedfb815",
+    "phase2_resume_training_config_sha256": "7bb4425a33615dca87ff4cf9608a2002033f92582a6bf1abe1105beab9f4e441",
+    "final_training_config_file_sha256": "acb32f1afe0db9862720fd6def0fe614c96ebe451b54602645f4309c0b280227",
+    "resume_receipt_sha256": "8cbdea49245a0f560dddeb0af2aaca00d14de614e7f8c2d4f90a4ce1cdcaa037",
+    "training_result_sha256": "b24cfb09ddec656df8621eb2a5236480f0faa315fa9ce44a14534769b4040e2a",
+    "checkpoint_10000_trainer_state_sha256": "2b863fb23a555587e10e9da1ca8fa0ca519bd3e585bd57ed71d05bcef0be91ea"
+  },
+  "final_adapter": {
+    "kaggle_output_path": "training-output/adapter",
+    "checkpoint_output_path": "training-output/checkpoints/checkpoint-10000",
+    "adapter_model_file": "adapter_model.safetensors",
+    "adapter_model_bytes": 52796656,
+    "adapter_model_sha256": "3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74",
+    "checkpoint_10000_adapter_model_sha256": "3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74",
+    "adapter_config_sha256": "50b81cafc1ded836085dfa11bd19c9cad99ffd5263dc7fa063508e7ab58e8734",
+    "tokenizer_sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+    "tokenizer_config_sha256": "a27c2005b0a17cfdfddaa59ef7aef683100544c3602ab42f56bdd2c89e871175",
+    "processor_config_sha256": "bfbc24af59a3e73a9cd0653b8d4ae758dfaec4e3e6c15dfb1c6c8ee8d5683c85",
+    "chat_template_sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+    "adapter_config_base_model": "Qwen/Qwen3.5-0.8B",
+    "peft_type": "LORA",
+    "lora_rank": 16
+  },
+  "phase3_start_policy": {
+    "required_initialization": "The hash-verified training-output/adapter from Phase 2 global_step 10000.",
+    "forbidden_initialization": "Do not initialize Phase 3 from the Phase 2 recovery checkpoint at step 5200 or the step 9900 checkpoint.",
+    "phase3_training_steps_if_required": 6000,
+    "may_skip_gpu_training_if_native_runtime_acceptance_passes": true,
+    "launch_blocked_until": [
+      "Complete native application reference-to-output traces exist.",
+      "The Phase 3 data gate verifies live toolbar/ribbon/workbench/MCP tool bindings and exact schemas.",
+      "Architecture and coordinated same-building MEP reference groups meet the four-host replay rule.",
+      "Mechanical reference groups meet the AutoCAD and FreeCAD pairing rule.",
+      "Edit, committed undo, save, close, reopen, and independent geometry/semantic validation receipts are present.",
+      "A multimodal training smoke test passes using the hash-pinned Phase 2 adapter."
+    ]
+  },
+  "integrity_notes": [
+    "The 10,000 optimizer steps and final adapter files are independently confirmed by the Kaggle kernel output bundle.",
+    "The Kaggle kernel status is ERROR because the final report cell raised an AttributeError after training; this did not prevent the final adapter and checkpoint-10000 files from being saved.",
+    "Aggregate train/eval loss is present, but validation-by-domain and held-out test-by-domain results remain pending. This manifest does not claim those evaluations are complete.",
+    "This provenance file records hashes and locations; the adapter binary remains in the Kaggle kernel output and is not copied into Git."
+  ]
+}
