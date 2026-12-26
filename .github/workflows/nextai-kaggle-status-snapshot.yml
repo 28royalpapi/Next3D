@@ -89,6 +89,29 @@ jobs:
               if exit_code != 0:
                   raise SystemExit("PHASE2_RESUME_KERNEL_" + action + "_FAILED")
 
+          # Download the completed kernel's saved outputs (read-only) and hash any final adapter.
+          phase2_output = out / "phase2-kernel-output"
+          phase2_output.mkdir(parents=True, exist_ok=True)
+          output_result = subprocess.run(
+              ["kaggle", "kernels", "output", phase2_ref, "--path", str(phase2_output)],
+              text=True, capture_output=True, timeout=600
+          )
+          output_text = (output_result.stdout or "") + (output_result.stderr or "")
+          (out / "phase2-output-download.txt").write_text(output_text, encoding="utf-8")
+          print("===== PHASE 2 SAVED KERNEL OUTPUT DOWNLOAD =====")
+          print(output_text[-16000:] if output_text else "(empty)", flush=True)
+          print("PHASE2_OUTPUT_DOWNLOAD_EXIT=" + str(output_result.returncode), flush=True)
+          import hashlib
+          for path in sorted(phase2_output.rglob("*")):
+              if path.is_file():
+                  digest = hashlib.sha256()
+                  with path.open("rb") as stream:
+                      for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                          digest.update(chunk)
+                  print(f"PHASE2_OUTPUT_FILE={path.relative_to(out)} SIZE={path.stat().st_size} SHA256={digest.hexdigest()}", flush=True)
+          if output_result.returncode != 0:
+              print("PHASE2_OUTPUT_DOWNLOAD=UNAVAILABLE; preserving logs and continuing read-only audit", flush=True)
+
           datasets = {
               "RECOVERY_5200": "habeeblateef/nextai-op-5200-recovery-20261224",
               "PHASE1_MODEL": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
