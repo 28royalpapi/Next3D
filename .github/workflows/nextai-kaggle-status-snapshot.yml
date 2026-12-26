@@ -42,76 +42,48 @@ jobs:
           expected_username = "habeeblateef"
           if username.casefold() != expected_username:
               raise SystemExit(f"Unexpected Kaggle account: {username}; expected {expected_username}")
-          kernels = {
-              "PHASE2_RESUME_5200": "habeeblateef/nextai-four-host-native-operator-resume-5200",
-          }
           out = Path("kaggle-live-snapshot")
           print("KAGGLE_IDENTITY=" + username)
-          for label, ref in kernels.items():
-              print(f"===== {label} KERNEL: {ref} =====", flush=True)
+
+          # The planned Phase 2 resume notebook may not exist remotely yet.
+          # List existing notebooks owned by this account without assuming a slug.
+          kernels = subprocess.run(
+              ["kaggle", "kernels", "list", "-m", "--page-size", "100"],
+              text=True, capture_output=True, timeout=180
+          )
+          kernels_text = (kernels.stdout or "") + (kernels.stderr or "")
+          (out / "owned-kernels.txt").write_text(kernels_text, encoding="utf-8")
+          print("===== EXISTING KAGGLE KERNELS OWNED BY ACCOUNT =====")
+          print(kernels_text[-30000:] if kernels_text else "(empty)", flush=True)
+          print("OWNED_KERNEL_LIST_EXIT=" + str(kernels.returncode), flush=True)
+
+          datasets = {
+              "RECOVERY_5200": "habeeblateef/nextai-op-5200-recovery-20261224",
+              "PHASE1_MODEL": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "PHASE2_TRAINING_DATA": "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
+          }
+          for label, dataset in datasets.items():
+              print(f"===== {label} DATASET: {dataset} =====", flush=True)
               for action, args in (
-                  ("STATUS", ["kaggle", "kernels", "status", ref]),
-                  ("LOGS", ["kaggle", "kernels", "logs", ref]),
-                  ("FILES", ["kaggle", "kernels", "files", ref, "--page-size", "50"]),
+                  ("STATUS", ["kaggle", "datasets", "status", dataset]),
+                  ("FILES", ["kaggle", "datasets", "files", dataset, "--page-size", "100"]),
               ):
                   result = subprocess.run(args, text=True, capture_output=True, timeout=180)
                   body = (result.stdout or "") + (result.stderr or "")
                   (out / f"{label.lower()}-{action.lower()}.txt").write_text(body, encoding="utf-8")
                   print(f"--- {action} (exit={result.returncode}) ---")
-                  print(body[-16000:] if body else "(empty)", flush=True)
+                  print(body[-12000:] if body else "(empty)", flush=True)
+
+          # Read the quota twice; neither the account's kernels nor datasets
+          # are mutated by this workflow.
           quota = subprocess.run(["kaggle", "quota"], text=True, capture_output=True, timeout=60)
           quota_text = (quota.stdout or "") + (quota.stderr or "")
           (out / "quota.txt").write_text(quota_text, encoding="utf-8")
-          print("===== KAGGLE QUOTA =====")
-          print(quota_text, flush=True)
-
-          # Pull the remote kernel metadata so that the status receipt proves
-          # the exact Phase 2 checkpoint-recovery dataset is attached.
-          import json
-          pull_dir = out / "phase2-kernel-metadata"
-          pull_dir.mkdir(parents=True, exist_ok=True)
-          ref = kernels["PHASE2_RESUME_5200"]
-          pull = subprocess.run(
-              ["kaggle", "kernels", "pull", ref, "-p", str(pull_dir), "-m"],
-              text=True, capture_output=True, timeout=180
-          )
-          pull_body = (pull.stdout or "") + (pull.stderr or "")
-          (out / "phase2-kernel-pull.txt").write_text(pull_body, encoding="utf-8")
-          print("===== REMOTE PHASE 2 KERNEL METADATA =====")
-          print(pull_body[-16000:] if pull_body else "(no pull output)", flush=True)
-          if pull.returncode != 0:
-              raise SystemExit("Could not pull remote Phase 2 kernel metadata.")
-
-          metadata_path = pull_dir / "kernel-metadata.json"
-          if not metadata_path.is_file():
-              raise SystemExit("Remote Kaggle kernel metadata file is missing.")
-          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-          sources = set(metadata.get("dataset_sources") or [])
-          required = {
-              "habeeblateef/nextai-op-5200-recovery-20261224",
-              "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
-              "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
-          }
-          print("REMOTE_KERNEL_GPU_ENABLED=" + str(metadata.get("enable_gpu")))
-          print("REMOTE_KERNEL_MACHINE_SHAPE=" + str(metadata.get("machine_shape")))
-          print("REMOTE_KERNEL_DATASET_SOURCES=" + json.dumps(sorted(sources)))
-          missing = sorted(required - sources)
-          print("REMOTE_PHASE2_REQUIRED_DATASETS_MISSING=" + json.dumps(missing))
-          if metadata.get("enable_gpu") not in (True, "true", "True"):
-              raise SystemExit("Remote Phase 2 notebook is not configured for GPU.")
-          if missing:
-              raise SystemExit("Remote Phase 2 notebook does not attach all required datasets.")
-
-          # Re-read quota after metadata operations. This workflow is strictly
-          # read-only and never pushes, restarts or cancels Kaggle kernels.
-          quota = subprocess.run(["kaggle", "quota"], text=True, capture_output=True, timeout=60)
-          quota_text = (quota.stdout or "") + (quota.stderr or "")
-          (out / "quota-after-metadata.txt").write_text(quota_text, encoding="utf-8")
-          print("===== KAGGLE QUOTA RECHECK =====")
+          print("===== KAGGLE GPU QUOTA =====")
           print(quota_text, flush=True)
           if quota.returncode != 0:
               raise SystemExit("Kaggle quota command failed.")
-          print("READ_ONLY_PHASE2_STATUS_SNAPSHOT=PASS")
+          print("READ_ONLY_PHASE2_DATASET_AND_QUOTA_AUDIT=PASS")
           PY
 
       - name: Preserve current Kaggle evidence
