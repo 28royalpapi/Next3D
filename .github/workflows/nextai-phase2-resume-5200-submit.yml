@@ -118,10 +118,14 @@ jobs:
           print("KAGGLE_GPU_QUOTA_BEFORE_SUBMISSION\\n" + quota_body, flush=True)
           if quota.returncode != 0:
               raise SystemExit("KAGGLE_QUOTA_QUERY_FAILED")
-          match = re.search(r"(?m)^GPU\\s+([0-9.]+)h\\s+([0-9.]+)h", quota_body)
-          if not match:
-              raise SystemExit("KAGGLE_GPU_QUOTA_PARSE_FAILED")
-          used_hours, remaining_hours = map(float, match.groups())
+          gpu_rows = [line.split() for line in quota_body.splitlines() if line.strip().startswith("GPU ")]
+          if len(gpu_rows) != 1 or len(gpu_rows[0]) < 4:
+              raise SystemExit("KAGGLE_GPU_QUOTA_PARSE_FAILED: " + quota_body)
+          gpu_columns = gpu_rows[0]
+          if not gpu_columns[1].endswith("h") or not gpu_columns[2].endswith("h"):
+              raise SystemExit("KAGGLE_GPU_QUOTA_UNEXPECTED_FORMAT: " + quota_body)
+          used_hours = float(gpu_columns[1][:-1])
+          remaining_hours = float(gpu_columns[2][:-1])
           print(f"KAGGLE_GPU_USED_HOURS={used_hours:.2f}", flush=True)
           print(f"KAGGLE_GPU_REMAINING_HOURS={remaining_hours:.2f}", flush=True)
           if remaining_hours < 12.1:
