@@ -348,18 +348,15 @@ class NextAIWidget(QtWidgets.QWidget):
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
         count = len(names)
-        self.attach_button.setText(
-            "＋  Add reference" if count == 0 else f"＋  Add another ({count}/{MAX_ATTACHMENTS})"
+        # Keep the composer visually quiet; image handling stays behind the
+        # small plus control and appears only after the user selects a file.
+        self.attach_button.setText("+")
+        self.attach_button.setToolTip(
+            "Attach an optional visual reference" if not names
+            else "Attached reference: " + ", ".join(names)
         )
-        self.reference_names.setText(
-            "No reference selected" if not names else "Selected: " + ", ".join(names)
-        )
-        detail = (
-            "Selected visual references: " + ", ".join(names)
-            if names else
-            "Choose an optional image to provide visual context. It is not imported as CAD geometry."
-        )
-        self.attach_button.setToolTip(detail)
+        self.reference_names.setText(", ".join(names))
+        self.reference_names.setVisible(bool(names))
         self.attach_button.setEnabled(
             self._worker is None and count < MAX_ATTACHMENTS
         )
@@ -403,23 +400,25 @@ class NextAIWidget(QtWidgets.QWidget):
 
     def _on_runtime_status(self, result):
         self._runtime_ready = bool(result.get("ready"))
+        self.check_model_button.setVisible(False)
         if self._runtime_ready:
-            self.status.setText("Ready — NextAI is connected to this computer.")
-            self.check_model_button.setVisible(False)
+            self.status.setText("Ready")
         else:
-            self.status.setText(str(result.get("message", "NextAI could not connect. Select Retry to try again.")))
-            self.check_model_button.setVisible(True)
+            message = str(result.get("message", "The local NextAI model is not available yet."))
+            self.status.setText(message)
+            self._append("NextAI", "I couldn't connect to the local model. " + message)
 
     def _on_runtime_error(self, message):
         self._runtime_ready = False
         self.status.setText("NextAI could not connect. " + str(message))
-        self.check_model_button.setVisible(True)
+        self.check_model_button.setVisible(False)
+        self._append("NextAI", "I couldn't connect to the local model. " + str(message))
 
     def _runtime_check_finished(self):
         worker = self._runtime_worker
         self._runtime_worker = None
         self.check_model_button.setEnabled(True)
-        self.check_model_button.setVisible(not self._runtime_ready)
+        self.check_model_button.setVisible(False)
         if worker is not None:
             worker.deleteLater()
 
@@ -452,13 +451,11 @@ class NextAIWidget(QtWidgets.QWidget):
         self._refresh_attachments()
 
     def _append(self, role, text):
-        # Replace the first-use task launcher with actual conversation history.
-        self.welcome_panel.setVisible(False)
-        self.conversation_label.setVisible(True)
         self.transcript.setVisible(True)
         safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.transcript.append("<b>" + role + "</b>")
         self.transcript.append(safe)
+        self.transcript.moveCursor(QtGui.QTextCursor.End)
 
     def send(self):
         question = self.prompt.text().strip()
@@ -508,6 +505,7 @@ class NextAIWidget(QtWidgets.QWidget):
         self._append("You", visible_request)
         self.prompt.clear()
         self.send_button.setEnabled(False)
+        self.send_button.setText("…")
         self.attach_button.setEnabled(False)
         self.clear_attachments_button.setEnabled(False)
         self.status.setText("Thinking with the local model…")
@@ -591,6 +589,7 @@ class NextAIWidget(QtWidgets.QWidget):
         worker = self._worker
         self._worker = None
         self.send_button.setEnabled(True)
+        self.send_button.setText("↑")
         self._refresh_attachments()
         if worker is not None:
             worker.deleteLater()
