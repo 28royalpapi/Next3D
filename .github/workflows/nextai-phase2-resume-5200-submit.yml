@@ -1,0 +1,269 @@
+name: NextAI Phase 2 resume — verified checkpoint 5200 to 10000
+
+on:
+  push:
+    branches:
+      - nextai-phase2-resume-prep-20261224
+    paths:
+      - "training/nextai/kaggle-operator-resume-5200/**"
+      - ".github/workflows/nextai-phase2-resume-5200-submit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-phase2-resume-5200-submit
+  cancel-in-progress: false
+
+jobs:
+  verify-and-submit:
+    name: Verify preserved 5200 checkpoint, then submit remaining 4800 steps to Kaggle T4
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out the exact Phase 2 resume commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install Kaggle CLI and helpers
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade kaggle kagglehub
+          python -m pip install --disable-pip-version-check six
+
+      - name: Verify account, Phase 2 notebook contract and all attached datasets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, re, subprocess, sys
+          from pathlib import Path
+          from kagglehub.auth import whoami
+
+          root = Path("training/nextai/kaggle-operator-resume-5200")
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          notebook = json.loads((root / metadata["code_file"]).read_text(encoding="utf-8"))
+          identity = whoami()["username"]
+          if identity.casefold() != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH: " + identity)
+
+          expected = {
+              "habeeblateef/nextai-op-5200-recovery-20261224",
+              "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "habeeblateef/nextai-four-host-operator-phase2-10000-20261222",
+          }
+          attached = set(metadata.get("dataset_sources") or [])
+          notebook_sources = {
+              item.get("sourceId") for item in
+              notebook.get("metadata", {}).get("kaggle", {}).get("dataSources", [])
+          }
+          if attached != expected:
+              raise SystemExit("KERNEL_METADATA_DATASET_SOURCES_MISMATCH: " + json.dumps(sorted(attached)))
+          if notebook_sources != expected:
+              raise SystemExit("NOTEBOOK_DATASET_SOURCES_MISMATCH: " + json.dumps(sorted(notebook_sources)))
+          if metadata.get("id") != "habeeblateef/nextai-four-host-native-operator-resume-5200":
+              raise SystemExit("UNEXPECTED_PHASE2_RESUME_KERNEL_ID")
+          if metadata.get("enable_gpu") != "true" or metadata.get("machine_shape") != "NvidiaTeslaT4":
+              raise SystemExit("PHASE2_RESUME_MUST_USE_GPU_T4")
+          if notebook.get("metadata", {}).get("kaggle", {}).get("isGpuEnabled") is not True:
+              raise SystemExit("NOTEBOOK_GPU_METADATA_DISABLED")
+
+          cells = ["".join(cell.get("source", [])) for cell in notebook.get("cells", [])]
+          joined = "\\n".join(cells)
+          required_code = (
+              '"--resume-from-checkpoint", str(RESUME_CHECKPOINT)',
+              '"--max-steps", "10000"',
+              'FULL_RESUMABLE_CHECKPOINT_5200',
+              'phase2_checkpoint_step',
+              'phase2_dataset_manifest_sha256',
+              'torch.cuda.is_available()',
+          )
+          missing = [text for text in required_code if text not in joined]
+          if missing:
+              raise SystemExit("RESUME_NOTEBOOK_CONTRACT_MISSING: " + json.dumps(missing))
+          if '"--initial-adapter"' in joined:
+              raise SystemExit("PHASE2_MUST_NOT_REINITIALIZE_FROM_PHASE1_ADAPTER")
+
+          for slug in sorted(expected):
+              status = subprocess.run(
+                  ["kaggle", "datasets", "status", slug],
+                  text=True, capture_output=True, timeout=120
+              )
+              body = (status.stdout or "") + (status.stderr or "")
+              print("DATASET_STATUS[" + slug + "]=" + body.strip(), flush=True)
+              if status.returncode != 0 or "ready" not in body.casefold():
+                  raise SystemExit("REQUIRED_PHASE2_DATASET_NOT_READY: " + slug)
+
+          # Refuse to create/update a duplicate run if this resume kernel already exists.
+          listing = subprocess.run(
+              ["kaggle", "kernels", "list", "-m", "--page-size", "100"],
+              text=True, capture_output=True, timeout=120
+          )
+          list_body = (listing.stdout or "") + (listing.stderr or "")
+          if listing.returncode != 0:
+              raise SystemExit("KAGGLE_OWNED_KERNEL_LIST_FAILED: " + list_body[-4000:])
+          kernel_slug = "nextai-four-host-native-operator-resume-5200"
+          if kernel_slug.casefold() in list_body.casefold():
+              raise SystemExit("PHASE2_RESUME_KERNEL_ALREADY_EXISTS: refusing duplicate or overwrite submission.")
+
+          quota = subprocess.run(["kaggle", "quota"], text=True, capture_output=True, timeout=60)
+          quota_body = (quota.stdout or "") + (quota.stderr or "")
+          print("KAGGLE_GPU_QUOTA_BEFORE_SUBMISSION\\n" + quota_body, flush=True)
+          if quota.returncode != 0:
+              raise SystemExit("KAGGLE_QUOTA_QUERY_FAILED")
+          match = re.search(r"(?m)^GPU\\s+([0-9.]+)h\\s+([0-9.]+)h", quota_body)
+          if not match:
+              raise SystemExit("KAGGLE_GPU_QUOTA_PARSE_FAILED")
+          used_hours, remaining_hours = map(float, match.groups())
+          print(f"KAGGLE_GPU_USED_HOURS={used_hours:.2f}", flush=True)
+          print(f"KAGGLE_GPU_REMAINING_HOURS={remaining_hours:.2f}", flush=True)
+          if remaining_hours < 12.1:
+              raise SystemExit("INSUFFICIENT_GPU_QUOTA_FOR_ONE_12H_PHASE2_SESSION")
+
+          print("PHASE2_NOTEBOOK_CONTRACT=PASS")
+          print("PHASE2_REQUIRED_DATASETS=READY")
+          print("PHASE2_GPU_QUOTA_PREFLIGHT=PASS")
+          PY
+
+      - name: Download and verify the complete 5200-step recovery checkpoint before using GPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/phase2-recovery"
+          kaggle datasets download \
+            habeeblateef/nextai-op-5200-recovery-20261224 \
+            --path "${RUNNER_TEMP}/phase2-recovery" --force
+          python - "${RUNNER_TEMP}/phase2-recovery" <<'PY'
+          import hashlib, json, sys, zipfile
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          archives = list(root.glob("*.zip"))
+          if len(archives) != 1:
+              raise SystemExit("EXPECTED_ONE_5200_RECOVERY_DATASET_ZIP: " + repr([p.name for p in archives]))
+          extract = root / "extracted"
+          extract.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(archives[0]) as archive:
+              for item in archive.infolist():
+                  name = Path(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit("UNSAFE_RECOVERY_DATASET_MEMBER: " + item.filename)
+              archive.extractall(extract)
+
+          manifests = list(extract.rglob("recovery-manifest.json"))
+          if len(manifests) != 1:
+              raise SystemExit("EXPECTED_ONE_RECOVERY_MANIFEST: " + repr([str(p) for p in manifests]))
+          manifest_path = manifests[0]
+          recovery_root = manifest_path.parent
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest.get("schema_version") != "nextai.phase2.recovered-checkpoint.v1":
+              raise SystemExit("RECOVERY_MANIFEST_SCHEMA_MISMATCH")
+          if manifest.get("status") != "FULL_RESUMABLE_CHECKPOINT_5200":
+              raise SystemExit("RECOVERY_MANIFEST_NOT_FULL_RESUMABLE")
+          if int(manifest.get("phase2_checkpoint_step", 0)) != 5200:
+              raise SystemExit("RECOVERY_MANIFEST_CHECKPOINT_STEP_MISMATCH")
+
+          inventory = manifest.get("file_inventory") or {}
+          if not inventory:
+              raise SystemExit("RECOVERY_MANIFEST_FILE_INVENTORY_EMPTY")
+          verified = []
+          for relative, entry in inventory.items():
+              file_path = (recovery_root / relative).resolve()
+              if recovery_root.resolve() not in file_path.parents:
+                  raise SystemExit("UNSAFE_RECOVERY_MANIFEST_PATH: " + relative)
+              if not file_path.is_file():
+                  raise SystemExit("RECOVERED_CHECKPOINT_FILE_MISSING: " + relative)
+              actual = hashlib.sha256(file_path.read_bytes()).hexdigest()
+              if actual != entry.get("sha256"):
+                  raise SystemExit("RECOVERED_CHECKPOINT_SHA256_MISMATCH: " + relative)
+              verified.append(relative)
+
+          checkpoint = recovery_root / "checkpoint-5200"
+          required = (
+              "adapter_config.json", "adapter_model.safetensors", "optimizer.pt",
+              "scheduler.pt", "rng_state.pth", "scaler.pt", "trainer_state.json",
+              "tokenizer.json", "tokenizer_config.json", "training_args.bin",
+          )
+          missing = [name for name in required if not (checkpoint / name).is_file()]
+          if missing:
+              raise SystemExit("PHASE2_CHECKPOINT_REQUIRED_FILES_MISSING: " + json.dumps(missing))
+          state = json.loads((checkpoint / "trainer_state.json").read_text(encoding="utf-8"))
+          if int(state.get("global_step", 0)) != 5200:
+              raise SystemExit("PHASE2_CHECKPOINT_TRAINER_STATE_NOT_5200")
+
+          training_config = json.loads((recovery_root / "training_config.json").read_text(encoding="utf-8"))
+          if training_config.get("phase") != "operator_phase2":
+              raise SystemExit("RECOVERED_TRAINING_CONFIG_NOT_PHASE2")
+          if int(training_config.get("max_steps", 0)) != 10000:
+              raise SystemExit("RECOVERED_PHASE2_MAX_STEPS_NOT_10000")
+          if int(training_config.get("phase2_optimizer_steps_target", 0)) != 10000:
+              raise SystemExit("RECOVERED_PHASE2_TARGET_NOT_10000")
+          if int(training_config.get("phase1_optimizer_steps", 0)) != 6000:
+              raise SystemExit("PHASE1_6000_STEP_PROVENANCE_MISSING")
+
+          receipt = {
+              "status": "PASS",
+              "dataset": "habeeblateef/nextai-op-5200-recovery-20261224",
+              "checkpoint_step": 5200,
+              "phase2_target_global_step": 10000,
+              "remaining_optimizer_steps": 4800,
+              "recovery_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+              "verified_file_count": len(verified),
+              "verified_files": verified,
+              "checkpoint_state_global_step": int(state["global_step"]),
+              "checkpoint_optimizer_state_present": True,
+              "checkpoint_scheduler_rng_scaler_present": True,
+          }
+          Path("phase2-checkpoint-verification.json").write_text(json.dumps(receipt, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps(receipt, indent=2))
+          print("PHASE2_STEP5200_CHECKPOINT_SHA256_VERIFICATION=PASS")
+          PY
+
+      - name: Push the same Phase 2 resume notebook to Kaggle T4 (12-hour session cap)
+        shell: bash
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          kaggle kernels push \
+            -p training/nextai/kaggle-operator-resume-5200 \
+            --accelerator NvidiaTeslaT4 \
+            --timeout 43200 2>&1 | tee phase2-kaggle-push.log
+          grep -Eiq "kernel|url|push|success|submitted|queued" phase2-kaggle-push.log
+          echo "KAGGLE_PHASE2_RESUME_5200_PUSH=ACCEPTED" | tee -a phase2-kaggle-push.log
+
+      - name: Capture the new Kaggle kernel ref and initial status
+        shell: bash
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +e
+          REF="habeeblateef/nextai-four-host-native-operator-resume-5200"
+          echo "KAGGLE_PHASE2_KERNEL_REF=$REF" | tee phase2-kaggle-submission-receipt.txt
+          kaggle kernels status "$REF" 2>&1 | tee phase2-kaggle-initial-status.txt
+          STATUS_RC=${PIPESTATUS[0]}
+          echo "KAGGLE_PHASE2_STATUS_EXIT=$STATUS_RC" | tee -a phase2-kaggle-submission-receipt.txt
+          kaggle quota 2>&1 | tee phase2-kaggle-quota-after-push.txt
+          if [ "$STATUS_RC" -eq 0 ]; then
+            echo "KAGGLE_PHASE2_REMOTE_KERNEL_STATUS=READABLE" | tee -a phase2-kaggle-submission-receipt.txt
+          else
+            echo "KAGGLE_PHASE2_REMOTE_KERNEL_STATUS=NOT_YET_READABLE" | tee -a phase2-kaggle-submission-receipt.txt
+          fi
+          exit 0
+
+      - name: Preserve checkpoint verification and Kaggle submission evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase2-resume-5200-to-10000-submission-evidence
+          path: |
+            phase2-checkpoint-verification.json
+            phase2-kaggle-push.log
+            phase2-kaggle-submission-receipt.txt
+            phase2-kaggle-initial-status.txt
+            phase2-kaggle-quota-after-push.txt
+          if-no-files-found: warn
+          retention-days: 30
