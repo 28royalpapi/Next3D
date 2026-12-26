@@ -1,0 +1,136 @@
+{
+  "schema_version": "nextai.phase3.autocad-freecad-electrical-acceptance.v1",
+  "audit_date": "2026-12-26",
+  "status": "REQUIREMENTS_DEFINED_NATIVE_RECONSTRUCTION_NOT_YET_CAPTURED",
+  "purpose": "Add an explicit AutoCAD and FreeCAD electrical-drawing reconstruction gate without weakening or replacing the four-host architectural and coordinated-MEP reconstruction requirements.",
+  "required_hosts": [
+    {
+      "id": "autocad",
+      "native_project_format": "DWG"
+    },
+    {
+      "id": "freecad",
+      "native_project_format": "FCStd"
+    }
+  ],
+  "host_execution_rule": "Each required host must independently recreate every admitted electrical reference using its own live native application UI and native tools. Do not count importing the other host's output, opening a converted deliverable, scripted geometry created outside the target host, a compile-only test, a rendered preview, or a written procedure as native reconstruction.",
+  "reference_tasks": [
+    {
+      "id": "E-101-17x9m-ground-electrical",
+      "source_set_id": "innerscene-house-drafting-set-17x9m-14-sheet",
+      "source_sheet_id": "E-101",
+      "source_relationship": "same_17x9m_house",
+      "discipline": "electrical",
+      "level": "ground",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
+      "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T",
+      "approved_visual_reference_path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "licence": "CC0-1.0",
+      "source_original_materialized": false,
+      "admission_note": "The existing user-approved PNG is a valid visual reference preview. The source DXF/PDF/SVG bytes must still be obtained and SHA-256 pinned before it can qualify as an editable-source reconstruction bundle.",
+      "required_native_hosts": [
+        "autocad",
+        "freecad"
+      ]
+    },
+    {
+      "id": "E-POWER-8x12m-ground-and-upper",
+      "source_set_id": "innerscene-two-storey-house-power-plans-8x12m",
+      "source_sheet_id": "POWER-GF-FF",
+      "source_relationship": "separate_8x12m_electrical_only_source",
+      "discipline": "electrical",
+      "level": "ground_and_upper",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+      "viewer_url": "https://www.innerscene.com/v/2ZRbCk35zgoXbpTMBzQLsl",
+      "download_url": "https://www.innerscene.com/api/library/two-storey-house-power-plans-per-floor-1-100-4f01c56a/download",
+      "licence": "CC0-1.0",
+      "source_original_materialized": false,
+      "admission_note": "Separate electrical-only example, nominal 8 x 12 m two-storey house. Do not merge with the 17 x 9 m house or claim it is the coordinated building MEP package.",
+      "required_native_hosts": [
+        "autocad",
+        "freecad"
+      ]
+    },
+    {
+      "id": "E-LIGHT-8x12m-ground-and-upper",
+      "source_set_id": "innerscene-two-storey-house-lighting-plans-8x12m",
+      "source_sheet_id": "LIGHT-GF-FF",
+      "source_relationship": "separate_8x12m_electrical_only_source_alignment_not_yet_verified",
+      "discipline": "electrical",
+      "level": "ground_and_upper",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-lighting-plans-per-floor-1-100-ec302769",
+      "viewer_url": "https://www.innerscene.com/v/6FDzNBJmrLtNrmMF7sRzz9",
+      "download_url": "https://www.innerscene.com/api/library/two-storey-house-lighting-plans-per-floor-1-100-ec302769/download",
+      "licence": "CC0-1.0",
+      "source_original_materialized": false,
+      "admission_note": "Separate electrical-only lighting example with nominal 8 x 12 m description. Its alignment/coordinate relationship to the power-plan source is not proven; retain as a separate source task until checked.",
+      "required_native_hosts": [
+        "autocad",
+        "freecad"
+      ]
+    }
+  ],
+  "native_trace_acceptance": {
+    "required_per_reference_and_host": [
+      "source_artifact_and_license_receipt_with_sha256",
+      "active_native_application_window_capture_and_window_title",
+      "live_native_ui_catalogue_with_visible_toolbar_or_ribbon_controls",
+      "exact_native_tool_ids_and_schema_versions_with_schema_hashes",
+      "visible_control_to_native_tool_binding_for_each_action",
+      "successful_action_receipts_with_before_and_after_state",
+      "independent_geometry_and_semantic_validation",
+      "native_project_saved_to_host_native_format",
+      "native_edit_of_at_least_one_electrical_element_or_route",
+      "real_native_undo_restores_the_pre_edit_state",
+      "save_close_reopen_and_revalidation"
+    ],
+    "electrical_validation_checks": [
+      "device_symbol_inventory_and_positions_match_source",
+      "lighting_fixtures_switches_and_two_way_stair_control_match_source_where_present",
+      "socket_outlets_and_dedicated_appliance_points_match_source_where_present",
+      "circuit_identifiers_and_panel_or_distribution_board_labels_match_source_where_present",
+      "routes_and_connections_are_continuous_and_connect_to_intended_devices_where_source_shows_them",
+      "layers_or_native_categories_preserve_electrical_discipline_separation",
+      "dimensions_scale_and_sheet_orientation_match_source",
+      "no_orphaned_symbols_or_unconnected_routes_without_source_basis"
+    ],
+    "per_host_output_must_be_independently_created": true,
+    "cross_host_import_counts_as_native_creation": false,
+    "compile_only_or_preview_only_counts_as_pass": false
+  },
+  "relationship_to_primary_phase3_gate": {
+    "architecture_and_coordinated_same_building_mep_required_hosts": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "mechanical_component_assembly_required_hosts": [
+      "autocad",
+      "freecad"
+    ],
+    "electrical_supplemental_acceptance_required_hosts": [
+      "autocad",
+      "freecad"
+    ],
+    "supplemental_electrical_examples_count_toward_coordinated_mep_group_quota": false,
+    "existing_phase3_family_quotas_changed": false,
+    "existing_fixed_phase3_optimizer_step_target_changed": false,
+    "phase2_dataset_modified": false
+  },
+  "current_evidence": {
+    "native_trace_count": 0,
+    "accepted_native_outputs_count": 0,
+    "source_dxf_pdf_svg_materialized_count": 0,
+    "source_previews_admitted_for_visual_practice": [
+      "E-101"
+    ],
+    "training_ready": false,
+    "blockers": [
+      "Materialize and hash the original source DXF/PDF/SVG files before source-backed positive training admission.",
+      "Capture independent AutoCAD and FreeCAD UI/tool catalogues and successful reconstruction traces for every electrical task.",
+      "Run independent edit, real undo, save-close-reopen and electrical semantic checks in both hosts.",
+      "Do not merge the two 8 x 12 m electrical candidates until their source relationship is verified."
+    ]
+  }
+}

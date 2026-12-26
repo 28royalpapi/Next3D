@@ -1,6 +1,6 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
-  "audit_date": "2026-12-24",
+  "audit_date": "2026-12-26",
   "status": "USER_APPROVED_CC0_REFERENCE_IMAGES_COMMITTED_PARTIAL_SAME_BUILDING_MEP",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
@@ -132,7 +132,9 @@
       "format": "DXF, PDF and SVG",
       "description": "One A3 sheet with ground- and first-floor power plans for an 8 x 12 m house, including sockets, kitchen/appliance circuits, cooker outlet, panel under stair and numbered circuits.",
       "limitation": "Electrical reference only. It is not proven to be coordinated with any of the separately catalogued 4-bedroom duplex plans. Do not join them into one building package.",
-      "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE"
+      "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE_NOT_MATERIALIZED",
+      "viewer_url": "https://www.innerscene.com/v/2ZRbCk35zgoXbpTMBzQLsl",
+      "materialization_status": "SOURCE_DXF_PDF_SVG_NOT_YET_MATERIALIZED"
     },
     {
       "id": "autodesk-snowdon-towers-multidiscipline-revit-sample",
@@ -427,6 +429,19 @@
       ],
       "permitted_use": "User-approved Phase 3 visual reference material and source interpretation practice, subject to the Phase 3 image/hash/provenance contract.",
       "prohibited_claim": "Do not use this four-image set as a complete same-building coordinated MEP bundle or mark the eight-sheet MEP coverage gate PASS."
+    },
+    {
+      "id": "innerscene-two-storey-house-lighting-plans-8x12m",
+      "source": "Innerscene original model",
+      "licence": "CC0-1.0 public domain per source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-lighting-plans-per-floor-1-100-ec302769",
+      "viewer_url": "https://www.innerscene.com/v/6FDzNBJmrLtNrmMF7sRzz9",
+      "download_url": "https://www.innerscene.com/api/library/two-storey-house-lighting-plans-per-floor-1-100-ec302769/download",
+      "format": "DXF, PDF and SVG",
+      "description": "One A3 sheet with ground- and first-floor lighting plans for a nominal 8 x 12 m two-storey house. Includes lights, two-way stair switching, bathroom fans, detectors and circuits L1-L3. Drawing units are mm; sheet presentation is 1:100 with named layers.",
+      "limitation": "The source has the same nominal 8 x 12 m description as the separately catalogued two-storey power plans, but a shared origin/geometry alignment between the two source sheets has not yet been verified. It is an electrical-only candidate and must not be merged into the primary 17 x 9 m coordinated building package or claimed as a full MEP set.",
+      "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE_NOT_MATERIALIZED",
+      "materialization_status": "SOURCE_DXF_PDF_SVG_NOT_YET_MATERIALIZED"
     }
   ],
   "bimcraft_and_revit_notes": {
