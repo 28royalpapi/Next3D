@@ -590,15 +590,25 @@ class NextAIWidget(QtWidgets.QWidget):
         # never have to press a diagnostic button before the in-host assistant works.
         self.check_local_model()
 
+    def _set_prompt(self, text):
+        """Prefill the instruction field from an operator task shortcut."""
+        self.prompt.setText(str(text))
+        self.prompt.setFocus()
+        self.prompt.selectAll()
+
     def _refresh_attachments(self):
         names = [item["name"] for item in self._pending_images]
         count = len(names)
-        self.attach_button.setText("Reference" if count == 0 else f"Reference ({count})")
+        self.attach_button.setText(
+            "＋  Add reference" if count == 0 else f"＋  Add another ({count}/{MAX_ATTACHMENTS})"
+        )
+        self.reference_names.setText(
+            "No reference selected" if not names else "Selected: " + ", ".join(names)
+        )
         detail = (
-            "Selected reference images: " + ", ".join(names)
+            "Selected visual references: " + ", ".join(names)
             if names else
-            "Add an optional drawing/image for visual interpretation only; "
-            "this does not import geometry into FreeCAD."
+            "Choose an optional image to provide visual context. It is not imported as CAD geometry."
         )
         self.attach_button.setToolTip(detail)
         self.attach_button.setEnabled(
@@ -693,8 +703,8 @@ class NextAIWidget(QtWidgets.QWidget):
         self._refresh_attachments()
 
     def _append(self, role, text):
-        # The history area only appears once there is something to show. It is
-        # deliberately read-only; the message composer below is the only input.
+        # Replace the first-use task launcher with actual conversation history.
+        self.welcome_panel.setVisible(False)
         self.conversation_label.setVisible(True)
         self.transcript.setVisible(True)
         safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
