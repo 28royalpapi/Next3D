@@ -26,6 +26,16 @@ class AutoCADNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn('doc.Editor.Command("_.QSAVE")', self.source)
         self.assertIn("ExtentsSnapshot.Equal(current, _baseline)", self.source)
 
+    def test_autocad_receipt_uses_documented_snake_case_json_fields(self):
+        for field in (
+            "status", "host", "host_version", "drawing_path", "entity_handle",
+            "entity_type", "baseline", "edited", "edit_status", "undo_status",
+            "save_status", "close_reopen_status", "completed_utc",
+            "min_x", "min_y", "min_z", "max_x", "max_y", "max_z"
+        ):
+            with self.subTest(field=field):
+                self.assertIn(f'JsonPropertyName("{field}")', self.source)
+
     def test_close_reopen_uses_persisted_handle_and_geometry_baseline(self):
         self.assertIn("Database.GetObjectId", self.source)
         self.assertIn("receipt.EntityHandle", self.source)
