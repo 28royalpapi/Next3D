@@ -173,7 +173,7 @@ def build_freecad_phase3_session_manifest(
     available_tools: dict[str, dict[str, Any]] = {}
     surface_bindings: list[dict[str, Any]] = []
     _require(str(tool_registry_schema_version).strip(), "The exact FreeCAD native tool-registry schema version is required.")
-    schema_version = f"freecad-{version}-tool-registry-{tool_registry_schema_version}"
+    schema_version = str(tool_registry_schema_version).strip()
 
     for command_id, tool_name in FREECAD_ACTION_TOOL_BINDINGS.items():
         matches = live_actions.get(command_id, [])
