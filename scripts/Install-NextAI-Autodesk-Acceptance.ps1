@@ -39,10 +39,10 @@ if ($AutodeskHost -eq "AutoCAD") {
     }
     $targetRoot = Join-Path $appData "Autodesk/ApplicationPlugins"
     New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
+    # Remove only NextAI's other runtime bundle for this same AutoCAD year.
+    Get-ChildItem -LiteralPath $targetRoot -Directory -Filter "NextAI-$Year-*.bundle" |
+        Remove-Item -Recurse -Force
     $targetBundle = Join-Path $targetRoot "NextAI-$Year-$Runtime.bundle"
-    if (Test-Path -LiteralPath $targetBundle) {
-        Remove-Item -LiteralPath $targetBundle -Recurse -Force
-    }
     Copy-Item -LiteralPath $sourceBundle -Destination $targetBundle -Recurse -Force
     if (!(Test-Path -LiteralPath (Join-Path $targetBundle "PackageContents.xml") -PathType Leaf)) {
         throw "AutoCAD AppBundle copy verification failed."
@@ -63,6 +63,18 @@ if (!(Test-Path -LiteralPath $sourceManifest -PathType Leaf) -or
 
 $targetRoot = Join-Path $appData "Autodesk/Revit/Addins/$Year"
 New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
+# Revit must have one NextAI runtime variant for this product year only.
+$otherRuntimes = @("net48", "net8", "net10") | Where-Object { $_ -ne $Runtime }
+foreach ($otherRuntime in $otherRuntimes) {
+    $stalePayload = Join-Path $targetRoot "NextAI-$otherRuntime"
+    $staleManifest = Join-Path $targetRoot "NextAI-$otherRuntime.addin"
+    if (Test-Path -LiteralPath $stalePayload) {
+        Remove-Item -LiteralPath $stalePayload -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $staleManifest) {
+        Remove-Item -LiteralPath $staleManifest -Force
+    }
+}
 $targetPayload = Join-Path $targetRoot "NextAI-$Runtime"
 $targetManifest = Join-Path $targetRoot "NextAI-$Runtime.addin"
 if (Test-Path -LiteralPath $targetPayload) {
