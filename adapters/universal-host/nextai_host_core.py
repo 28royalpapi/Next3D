@@ -102,6 +102,142 @@ class HostCapability:
         return capability
 
 
+def _schema_error(value: Any, schema: Mapping[str, Any], path: str = "$") -> str | None:
+    """Validate the JSON Schema subset used by live native CAD/BIM tool inputs.
+
+    The broker intentionally supports a bounded, deterministic subset rather than
+    evaluating arbitrary schema code or remote references.
+    """
+    if not isinstance(schema, Mapping):
+        return f"{path}: input schema must be an object."
+    expected = schema.get("type")
+    if expected is not None:
+        allowed_types = expected if isinstance(expected, list) else [expected]
+        def matches(kind: str) -> bool:
+            if kind == "object":
+                return isinstance(value, Mapping)
+            if kind == "array":
+                return isinstance(value, list)
+            if kind == "string":
+                return isinstance(value, str)
+            if kind == "boolean":
+                return isinstance(value, bool)
+            if kind == "integer":
+                return isinstance(value, int) and not isinstance(value, bool)
+            if kind == "number":
+                return isinstance(value, (int, float)) and not isinstance(value, bool)
+            if kind == "null":
+                return value is None
+            return False
+        if not any(matches(str(kind)) for kind in allowed_types):
+            return f"{path}: expected JSON type {allowed_types}, received {type(value).__name__}."
+
+    if "enum" in schema and value not in schema["enum"]:
+        return f"{path}: value is not one of the allowed enum values."
+
+    if isinstance(value, Mapping):
+        properties = schema.get("properties") or {}
+        required = schema.get("required") or []
+        if not isinstance(properties, Mapping) or not isinstance(required, list):
+            return f"{path}: object schema properties/required are malformed."
+        missing = [key for key in required if key not in value]
+        if missing:
+            return f"{path}: missing required properties {missing}."
+        for key, item in value.items():
+            child_schema = properties.get(key)
+            if child_schema is None:
+                additional = schema.get("additionalProperties", True)
+                if additional is False:
+                    return f"{path}.{key}: additional property is not allowed."
+                if isinstance(additional, Mapping):
+                    error = _schema_error(item, additional, f"{path}.{key}")
+                    if error:
+                        return error
+                continue
+            error = _schema_error(item, child_schema, f"{path}.{key}")
+            if error:
+                return error
+        if len(value) < int(schema.get("minProperties", 0)):
+            return f"{path}: object has fewer than minProperties."
+        if "maxProperties" in schema and len(value) > int(schema["maxProperties"]):
+            return f"{path}: object has more than maxProperties."
+
+    if isinstance(value, list):
+        if len(value) < int(schema.get("minItems", 0)):
+            return f"{path}: array has fewer than minItems."
+        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
+            return f"{path}: array has more than maxItems."
+        if schema.get("uniqueItems") is True:
+            canonical = [json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) for item in value]
+            if len(canonical) != len(set(canonical)):
+                return f"{path}: array items must be unique."
+        item_schema = schema.get("items")
+        if item_schema is not None:
+            for index, item in enumerate(value):
+                error = _schema_error(item, item_schema, f"{path}[{index}]")
+                if error:
+                    return error
+
+    if isinstance(value, str):
+        if len(value) < int(schema.get("minLength", 0)):
+            return f"{path}: string is shorter than minLength."
+        if "maxLength" in schema and len(value) > int(schema["maxLength"]):
+            return f"{path}: string is longer than maxLength."
+        pattern = schema.get("pattern")
+        if pattern is not None and re.search(str(pattern), value) is None:
+            return f"{path}: string does not match the required pattern."
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            return f"{path}: value is below minimum."
+        if "maximum" in schema and value > schema["maximum"]:
+            return f"{path}: value is above maximum."
+        if isinstance(schema.get("exclusiveMinimum"), (int, float)) and value <= schema["exclusiveMinimum"]:
+            return f"{path}: value is not above exclusiveMinimum."
+        if isinstance(schema.get("exclusiveMaximum"), (int, float)) and value >= schema["exclusiveMaximum"]:
+            return f"{path}: value is not below exclusiveMaximum."
+        if schema.get("exclusiveMinimum") is True and "minimum" in schema and value <= schema["minimum"]:
+            return f"{path}: value is not above exclusive minimum."
+        if schema.get("exclusiveMaximum") is True and "maximum" in schema and value >= schema["maximum"]:
+            return f"{path}: value is not below exclusive maximum."
+
+    return None
+
+
+def _validate_native_tool_catalogue(host_id: str, tools_raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(tools_raw, list) or not tools_raw:
+        raise HostContractError("A Phase 3 host must publish its live executable native tool schemas.")
+    tools: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    forbidden_fragments = ("run_shell", "shell.", "execute_code", "execute_python", "python.exec", "arbitrary_code")
+    for item in tools_raw:
+        if not isinstance(item, Mapping):
+            raise HostContractError("Every native tool definition must be an object.")
+        tool_id = str(item.get("tool_id") or "")
+        schema_version = str(item.get("schema_version") or "")
+        schema = item.get("schema")
+        if not tool_id.startswith(host_id + ".") or not schema_version:
+            raise HostContractError("Native tools require a host-prefixed tool_id and exact schema_version.")
+        if any(fragment in tool_id.casefold() for fragment in forbidden_fragments):
+            raise HostContractError(f"Unsafe arbitrary-code tool is not allowed: {tool_id}")
+        if item.get("host") != host_id or not isinstance(schema, Mapping) or not schema:
+            raise HostContractError(f"Native tool {tool_id!r} has no valid live host input schema.")
+        if tool_id in seen:
+            raise HostContractError(f"Duplicate native tool identifier: {tool_id}")
+        seen.add(tool_id)
+        if schema.get("type") not in ("object", None):
+            raise HostContractError(f"Native tool {tool_id!r} arguments must use an object schema.")
+        if not isinstance(schema.get("properties", {}), Mapping) or not isinstance(schema.get("required", []), list):
+            raise HostContractError(f"Native tool {tool_id!r} schema properties/required are malformed.")
+        entry = dict(item)
+        entry["schema_sha256"] = __import__("hashlib").sha256(
+            json.dumps(schema, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+        tools.append(entry)
+    return tools
+
+
 class HostSessionRegistry:
     """In-memory registry for currently connected, native application sessions."""
 
