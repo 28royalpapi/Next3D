@@ -119,5 +119,30 @@ class AutodeskAcceptancePackageInstallerTests(unittest.TestCase):
         self.assertIn('$stalePayload = Join-Path $targetRoot "NextAI-$otherRuntime"', self.installer)
         self.assertIn('Join-Path $appData "Autodesk/Revit/Addins/$Year"', self.installer)
 
+
+class AutodeskScreenshotEvidenceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.helper = (ROOT / "scripts/Capture-NextAI-Autodesk-Acceptance-Screen.ps1").read_text()
+        cls.workflow = (ROOT / ".github/workflows/nextai-operator-toolbar-validation.yml").read_text()
+
+    def test_capture_helper_records_all_four_acceptance_stages(self):
+        for stage in ("addin-loaded", "native-execution", "undo-restored", "reopened"):
+            with self.subTest(stage=stage):
+                self.assertIn(f'"{stage}"', self.helper)
+
+    def test_capture_helper_hashes_full_desktop_png_and_writes_manifest(self):
+        self.assertIn("[System.Windows.Forms.SystemInformation]::VirtualScreen", self.helper)
+        self.assertIn("CopyFromScreen", self.helper)
+        self.assertIn("Get-FileHash", self.helper)
+        self.assertIn("screenshot-evidence.v1.json", self.helper)
+        self.assertIn("VirtualScreen", self.helper)
+
+    def test_tester_kit_bundles_and_power_shell_parses_capture_helper(self):
+        self.assertIn('"scripts/Capture-NextAI-Autodesk-Acceptance-Screen.ps1"', self.workflow)
+        self.assertIn('Copy-Item "scripts/Capture-NextAI-Autodesk-Acceptance-Screen.ps1" $root -Force', self.workflow)
+        self.assertIn('$captureHelper = Join-Path $root "Capture-NextAI-Autodesk-Acceptance-Screen.ps1"', self.workflow)
+        self.assertIn("Parser]::ParseFile", self.workflow)
+
 if __name__ == "__main__":
     unittest.main()
