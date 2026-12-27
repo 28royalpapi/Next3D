@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - nextai-phase3-live-ui-capture-20261227
+      - nextai-phase3-freecad-live-tools-20261227
+      - nextai-phase3-host-tool-schema-broker-20261227
+      - nextai-phase3-bimcraft-live-native-tools-20261227
     paths:
       - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
       - "tests/nextai/test_phase3_live_ui_capture.py"
@@ -20,6 +23,14 @@ on:
     paths:
       - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
       - "tests/nextai/test_phase3_live_ui_capture.py"
+      - "adapters/freecad/NextAIWorkbench/phase3_live_tools.py"
+      - "adapters/freecad/NextAIWorkbench/adapter.py"
+      - "tests/nextai/test_phase3_freecad_live_tools.py"
+      - "adapters/universal-host/nextai_host_core.py"
+      - "tests/universal-host/test_phase3_native_tool_schema_broker.py"
+      - "adapters/bimcraft/phase3_live_tools.py"
+      - "adapters/bimcraft/mcp_client.py"
+      - "tests/nextai/test_phase3_bimcraft_live_tools.py"
       - ".github/workflows/nextai-phase3-live-ui-capture.yml"
   workflow_dispatch:
 
