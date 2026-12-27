@@ -1,0 +1,37 @@
+name: NextAI Phase 3 live UI capture contract
+
+on:
+  push:
+    branches:
+      - nextai-phase3-live-ui-capture-20261227
+    paths:
+      - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
+      - "tests/nextai/test_phase3_live_ui_capture.py"
+      - ".github/workflows/nextai-phase3-live-ui-capture.yml"
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
+      - "tests/nextai/test_phase3_live_ui_capture.py"
+      - ".github/workflows/nextai-phase3-live-ui-capture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture-contract:
+    name: Validate read-only UI capture contract / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Phase 3 capture module
+        run: python -m py_compile training/nextai/operator_phase3/capture_live_ui_evidence.py
+      - name: Run exact UI-to-tool mapping tests
+        run: python -m unittest discover -s tests/nextai -p test_phase3_live_ui_capture.py -v
