@@ -260,6 +260,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                 arguments={"start": [0, 0], "height": 3},
                 approved=True,
                 session_manifest=manifest,
+                native_ui_catalogue=self.normalized_ui_catalogue(manifest),
             )
 
     def test_native_dispatch_rejects_unobserved_or_disabled_mcp_command_surface(self):
