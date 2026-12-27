@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   build-versioned-addins:
-    name: \${{ matrix.host }} \${{ matrix.year }} \${{ matrix.runtime }} package
+    name: ${{ matrix.host }} ${{ matrix.year }} ${{ matrix.runtime }} package
     runs-on: windows-2025
     timeout-minutes: 40
     strategy:
@@ -100,9 +100,9 @@ jobs:
       - name: Compile exact host/version/runtime connector and create installable package
         shell: pwsh
         run: |
-          $hostName = "\${{ matrix.host }}"
-          $year = "\${{ matrix.year }}"
-          $runtime = "\${{ matrix.runtime }}"
+          $hostName = "${{ matrix.host }}"
+          $year = "${{ matrix.year }}"
+          $runtime = "${{ matrix.runtime }}"
           $hostSlug = $hostName.ToLowerInvariant()
           $buildOut = Join-Path $env:GITHUB_WORKSPACE "build/nextai-acceptance/$hostName/$year/$runtime"
           New-Item -ItemType Directory -Force -Path $buildOut | Out-Null
@@ -136,7 +136,7 @@ jobs:
       - name: Upload this versioned Autodesk package
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-autodesk-acceptance-\${{ matrix.host }}-\${{ matrix.year }}-\${{ matrix.runtime }}
+          name: nextai-autodesk-acceptance-${{ matrix.host }}-${{ matrix.year }}-${{ matrix.runtime }}
           path: dist/NextAI-Autodesk/**
           if-no-files-found: error
           retention-days: 30
