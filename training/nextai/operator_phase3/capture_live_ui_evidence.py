@@ -51,6 +51,16 @@ def _normalise_process_name(value: Any) -> str:
     return Path(str(value or "")).name.casefold()
 
 
+def _validate_privacy_review(privacy: Any) -> dict[str, Any]:
+    _require(isinstance(privacy, Mapping), "An explicit privacy review is required before screenshot capture.")
+    result = dict(privacy)
+    _require(
+        result.get("contains_personal_data") is False or result.get("redaction_status") == "complete",
+        "The active application window/project may contain personal data; redact it before capture.",
+    )
+    return result
+
+
 def _control_rect(control: Mapping[str, Any], window_rect: Sequence[int]) -> dict[str, int]:
     rect = control.get("screen_rect")
     _require(isinstance(rect, Mapping), "UI Automation control is missing its screen rectangle.")
@@ -238,6 +248,8 @@ def normalise_live_catalogue(
 
 
 def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
+    # Validate consent/privacy before obtaining any pixels from the active window.
+    privacy_review = _validate_privacy_review(host_manifest.get("privacy"))
     if __import__("os").name != "nt":
         raise Phase3UICaptureError("Live desktop capture requires Windows with the native CAD/BIM application open.")
     try:
@@ -333,6 +345,7 @@ def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> d
         "native_ui_catalogue": catalogue,
         "available_tools": host_manifest["available_tools"],
         "visual_inputs": [visual_input],
+        "privacy": privacy_review,
         "screenshot_path": str(screenshot_path),
         "screenshot_sha256": catalogue["ui_capture"]["screenshot_sha256"],
         "captured_at_utc": catalogue["captured_at_utc"],
@@ -364,6 +377,7 @@ def main() -> int:
         "surface_count": len(bundle["native_ui_catalogue"]["surface_items"]),
         "screenshot_sha256": bundle["screenshot_sha256"],
         "actions_invoked": False,
+        "privacy_review": bundle["privacy"],
         "bundle": str(args.output_dir / "phase3-ui-capture-bundle.json"),
     }, indent=2))
     return 0

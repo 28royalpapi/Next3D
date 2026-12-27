@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
 from capture_live_ui_evidence import (
     Phase3UICaptureError,
     normalise_live_catalogue,
+    _validate_privacy_review,
 )
 
 
@@ -174,6 +175,20 @@ class Phase3LiveUICaptureTests(unittest.TestCase):
         self.assertEqual(surface["native_tool_id"], "bimcraft.execute")
         self.assertNotIn("screen_rect", surface)
         self.assertFalse(catalogue["actions_invoked"])
+
+    def test_requires_privacy_review_or_completed_redaction(self):
+        with self.assertRaisesRegex(Phase3UICaptureError, "explicit privacy review"):
+            _validate_privacy_review(None)
+        with self.assertRaisesRegex(Phase3UICaptureError, "may contain personal data"):
+            _validate_privacy_review({"contains_personal_data": True, "redaction_status": "pending"})
+        self.assertEqual(
+            _validate_privacy_review({"contains_personal_data": False, "redaction_status": "not_needed"}),
+            {"contains_personal_data": False, "redaction_status": "not_needed"},
+        )
+        self.assertEqual(
+            _validate_privacy_review({"contains_personal_data": True, "redaction_status": "complete"}),
+            {"contains_personal_data": True, "redaction_status": "complete"},
+        )
 
     def test_rejects_fuzzy_only_locator(self):
         manifest = json.loads(json.dumps(self.manifest))
