@@ -8,7 +8,7 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("net48", "net8", "net10")]
     [string]$Runtime,
-    [string]$PackageRoot = (Join-Path $PSScriptRoot "Autodesk")
+    [string]$PackageRoot = $PSScriptRoot
 )
 
 $ErrorActionPreference = "Stop"
