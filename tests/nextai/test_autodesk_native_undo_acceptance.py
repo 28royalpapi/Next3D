@@ -54,9 +54,13 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
 
     def test_save_close_reopen_and_persistence_are_explicit(self):
         self.assertIn("doc.Save()", self.source)
-        self.assertIn("doc.Close(false)", self.source)
-        self.assertIn("uiapp.OpenAndActivateDocument(path)", self.source)
-        self.assertIn("close_reopen_status", self.source)
+        self.assertIn('["close_reopen_status"] = "PENDING_USER_CLOSE_REOPEN"', self.source)
+        self.assertNotIn("OpenAndActivateDocument", self.source)
+
+        verify_source = self.source.split("public sealed class NextAIRevitVerifyReopenAcceptanceCommand", 1)[1]
+        self.assertIn("nextai-revit-native-acceptance.rvt", verify_source)
+        self.assertIn("doc.GetElement(uniqueId)", verify_source)
+        self.assertIn('["close_reopen_status"] = "PASS"', verify_source)
 
     def test_only_runs_against_the_isolated_acceptance_project(self):
         self.assertIn("nextai-revit-native-acceptance.rvt", self.source)
@@ -65,6 +69,9 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn('"NextAIEditUndoAcceptance"', self.application)
         self.assertIn('"Edit + Undo"', self.application)
         self.assertIn("NextAIRevitEditUndoAcceptanceCommand", self.application)
+        self.assertIn('"NextAIVerifyReopenAcceptance"', self.application)
+        self.assertIn('"Verify Reopen"', self.application)
+        self.assertIn("NextAIRevitVerifyReopenAcceptanceCommand", self.application)
 
 
 if __name__ == "__main__":
