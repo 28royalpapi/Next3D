@@ -323,6 +323,10 @@ def capture_freecad_ui_catalog(
         "product": "FreeCAD",
         "application_version": version or "unknown",
         "active_workbench": active_workbench,
+        # The shared HostSessionRegistry validates these top-level declarations;
+        # nested discovery_source metadata is retained as the detailed provenance.
+        "read_only": True,
+        "actions_invoked": False,
         "discovery_source": {
             "registered_commands": "FreeCADGui.listCommands" if command_api_available else "unavailable",
             "workbenches": "FreeCADGui.listWorkbenches" if workbench_api_available else "unavailable",
