@@ -195,6 +195,36 @@ class NativeToolSchemaValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(HostContractError, "arbitrary-code"):
             registry.register(hello)
 
+    def test_accepts_existing_read_only_autodesk_ribbon_catalogue_shape(self):
+        hello = {
+            "host": {
+                "host_id": "autocad",
+                "product_name": "AutoCAD",
+                "application_version": "26.0",
+                "adapter_id": "autocad-managed-dotnet",
+                "adapter_version": "0.1.0",
+                "operating_system": "windows",
+            },
+            "capabilities": [
+                {"id": "autocad.inspect_drawing", "access": "observe", "status": "implemented"}
+            ],
+            "native_ui_catalog": {
+                "schema_version": "1.0.0",
+                "host_id": "autocad",
+                "application_version": "26.0",
+                "read_only": True,
+                "actions_invoked": False,
+                "discovery_source": "Autodesk.Windows.ComponentManager.Ribbon via reflection",
+                "available": True,
+                "tabs": [],
+                "catalogue_sha256": "c" * 64,
+            },
+        }
+        registry = HostSessionRegistry()
+        session = registry.register(hello)
+        self.assertEqual(session["native_ui_catalog"]["host_id"], "autocad")
+        self.assertFalse(session["phase3_capture_mode"])
+
     def test_phase3_registration_requires_complete_live_inputs_and_surfaces(self):
         registry = HostSessionRegistry()
         hello = self.hello()
