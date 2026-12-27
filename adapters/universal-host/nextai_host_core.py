@@ -262,10 +262,18 @@ class HostSessionRegistry:
             if str(native_ui_catalog.get("host_id", "")) != identity.host_id:
                 raise HostContractError("native_ui_catalog host_id must match the active host.")
             discovery = native_ui_catalog.get("discovery_source")
-            if not isinstance(discovery, Mapping) or discovery.get("read_only") is not True:
+            # Autodesk's raw NativeRibbonCatalog places read_only/actions_invoked
+            # at the catalogue root; the FreeCAD/Phase 3 normalized form nests
+            # the live-runtime source metadata under discovery_source.
+            if native_ui_catalog.get("read_only") is not True:
                 raise HostContractError("native_ui_catalog must declare read-only discovery.")
-            if discovery.get("actions_invoked") is not False:
+            if native_ui_catalog.get("actions_invoked") is not False:
                 raise HostContractError("UI discovery must not invoke toolbar or menu actions.")
+            if isinstance(discovery, Mapping):
+                if discovery.get("read_only") is not True or discovery.get("actions_invoked") is not False:
+                    raise HostContractError("Nested UI discovery metadata must be read-only.")
+            elif not str(discovery or "").strip():
+                raise HostContractError("native_ui_catalog must identify its live discovery source.")
         native_command_catalog = hello.get("native_command_catalog")
         if native_command_catalog is not None and not isinstance(native_command_catalog, (dict, list)):
             raise HostContractError("native_command_catalog must be an object or list.")
