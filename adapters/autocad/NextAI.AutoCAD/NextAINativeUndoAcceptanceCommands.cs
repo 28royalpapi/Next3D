@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -202,31 +203,53 @@ public sealed class NextAINativeUndoAcceptanceCommands
 
     public sealed class EditUndoReceipt
     {
+        [JsonPropertyName("status")]
         public string Status { get; set; } = "FAIL";
+        [JsonPropertyName("host")]
         public string Host { get; set; } = "autocad";
+        [JsonPropertyName("host_version")]
         public string HostVersion { get; set; } = "";
+        [JsonPropertyName("drawing_path")]
         public string DrawingPath { get; set; } = "";
+        [JsonPropertyName("entity_handle")]
         public string EntityHandle { get; set; } = "";
+        [JsonPropertyName("entity_type")]
         public string EntityType { get; set; } = "";
+        [JsonPropertyName("layer")]
         public string Layer { get; set; } = "";
+        [JsonPropertyName("baseline")]
         public ExtentsSnapshot Baseline { get; set; } = new();
+        [JsonPropertyName("edited")]
         public ExtentsSnapshot Edited { get; set; } = new();
+        [JsonPropertyName("final_before_close")]
         public ExtentsSnapshot? FinalBeforeClose { get; set; }
+        [JsonPropertyName("reopened_extents")]
         public ExtentsSnapshot? ReopenedExtents { get; set; }
+        [JsonPropertyName("edit_status")]
         public string EditStatus { get; set; } = "PENDING";
+        [JsonPropertyName("undo_status")]
         public string UndoStatus { get; set; } = "PENDING";
+        [JsonPropertyName("save_status")]
         public string SaveStatus { get; set; } = "PENDING";
+        [JsonPropertyName("close_reopen_status")]
         public string CloseReopenStatus { get; set; } = "PENDING";
+        [JsonPropertyName("completed_utc")]
         public DateTimeOffset? CompletedUtc { get; set; }
     }
 
     public sealed class ExtentsSnapshot
     {
+        [JsonPropertyName("min_x")]
         public double MinX { get; set; }
+        [JsonPropertyName("min_y")]
         public double MinY { get; set; }
+        [JsonPropertyName("min_z")]
         public double MinZ { get; set; }
+        [JsonPropertyName("max_x")]
         public double MaxX { get; set; }
+        [JsonPropertyName("max_y")]
         public double MaxY { get; set; }
+        [JsonPropertyName("max_z")]
         public double MaxZ { get; set; }
 
         public static ExtentsSnapshot From(Extents3d value) => new()
