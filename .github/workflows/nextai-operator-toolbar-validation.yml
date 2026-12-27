@@ -182,6 +182,10 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Install Python for Autodesk package generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Compile version-matched native Autodesk connector
         shell: pwsh
         run: |
