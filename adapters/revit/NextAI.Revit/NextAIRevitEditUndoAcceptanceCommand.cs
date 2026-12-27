@@ -188,9 +188,9 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
                 ["completed_utc"] = DateTimeOffset.UtcNow
             });
             TaskDialog.Show("NextAI Revit edit/undo",
-                "Native Revit edit: PASS\\nNative Revit Undo: PASS\\nSave: PASS\\n\\n" +
+                "Native Revit edit: PASS\nNative Revit Undo: PASS\nSave: PASS\n\n" +
                 "Close this acceptance RVT, reopen the same file, and click NextAI > Engineering Assistant > Verify Reopen. " +
-                "That final command checks the wall after a real close/reopen.\\n\\nReceipt: " + receiptPath);
+                "That final command checks the wall after a real close/reopen.\n\nReceipt: " + receiptPath);
             ClearPending();
         }
         catch (Exception ex)
@@ -308,7 +308,7 @@ public sealed class NextAIRevitVerifyReopenAcceptanceCommand : IExternalCommand
             File.WriteAllText(receiptPath, JsonSerializer.Serialize(finalReceipt,
                 new JsonSerializerOptions { WriteIndented = true }));
             TaskDialog.Show("NextAI Revit verification",
-                "Native edit: PASS\\nNative Undo: PASS\\nSave: PASS\\nActual close/reopen: PASS\\n\\nReceipt: " + receiptPath);
+                "Native edit: PASS\nNative Undo: PASS\nSave: PASS\nActual close/reopen: PASS\n\nReceipt: " + receiptPath);
             return Result.Succeeded;
         }
         catch (Exception ex)
