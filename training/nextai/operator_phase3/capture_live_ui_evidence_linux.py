@@ -16,9 +16,13 @@ from pathlib import Path
 import subprocess
 from typing import Any, Mapping
 
-from PIL import Image
 
 from capture_live_ui_evidence import Phase3UICaptureError, normalise_live_catalogue
+
+
+def _stable_window_title(value: str) -> str:
+    """Remove only FreeCAD's leading modified-marker decoration."""
+    return str(value or "").lstrip(" *").strip()
 
 
 def _require(condition: bool, message: str) -> None:
@@ -57,8 +61,8 @@ def _window_for_process(process_id: int, expected_title: str) -> tuple[int, str]
         # disappear after save/reopen without changing the process or window.
         # Compare the stable title while retaining the exact captured title
         # in the evidence catalogue.
-        stable_title = title.lstrip(" *").strip()
-        stable_expected = expected_title.lstrip(" *").strip()
+        stable_title = _stable_window_title(title)
+        stable_expected = _stable_window_title(expected_title)
         if stable_title == stable_expected:
             matches.append((window_id, title))
     _require(len(matches) == 1,
@@ -123,11 +127,12 @@ def capture_linux_ui_bundle(
     _require(comm == process_name.casefold(),
              f"/proc process name {comm!r} differs from captured name {process_name!r}.")
     window_id, live_title = _window_for_process(process_id, window_title)
-    _require(live_title.lstrip(" *").strip() == window_title.lstrip(" *").strip(),
+    _require(_stable_window_title(live_title) == _stable_window_title(window_title),
              "The X11 window identity changed after native UI discovery (apart from FreeCAD's modified marker).")
 
     screenshot = screenshot_path.expanduser().resolve()
     _require(screenshot.is_file(), "Active application screenshot does not exist.")
+    from PIL import Image
     with Image.open(screenshot) as image:
         width, height = image.size
         encoding = image.format
