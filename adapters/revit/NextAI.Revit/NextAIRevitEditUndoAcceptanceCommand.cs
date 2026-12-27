@@ -35,7 +35,7 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
         string expectedAcceptancePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NextAI", "acceptance", "nextai-revit-native-acceptance.rvt");
-        if (doc is null || doc.IsFamilyDocument ||
+        if (doc is null || doc.IsFamilyDocument || string.IsNullOrWhiteSpace(doc.PathName) ||
             !string.Equals(Path.GetFullPath(doc.PathName), Path.GetFullPath(expectedAcceptancePath),
                 StringComparison.OrdinalIgnoreCase))
         {
@@ -266,7 +266,7 @@ public sealed class NextAIRevitVerifyReopenAcceptanceCommand : IExternalCommand
 
         try
         {
-            if (doc is null || doc.IsFamilyDocument ||
+            if (doc is null || doc.IsFamilyDocument || string.IsNullOrWhiteSpace(doc.PathName) ||
                 !string.Equals(Path.GetFullPath(doc.PathName), Path.GetFullPath(expectedPath),
                     StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
