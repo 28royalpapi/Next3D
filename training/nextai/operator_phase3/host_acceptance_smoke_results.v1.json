@@ -1,0 +1,55 @@
+{
+  "schema_version": "nextai.phase3.host_acceptance_bundle.v1",
+  "captured_date": "2026-12-27",
+  "purpose": "Controlled native host acceptance examples; not a full Phase 3 training dataset.",
+  "hosts": {
+    "freecad": {
+      "evidence_status": "PASS_NATIVE_UI_TO_TYPED_TOOL_EXECUTION_EVIDENCE",
+      "validation_status": "PASS",
+      "validation_checks": 14,
+      "training_record_eligibility": "NOT_A_COMPLETE_PHASE3_TRAINING_RECORD",
+      "exclusion_reasons": [
+        "One controlled FreeCAD acceptance example is not the required dataset volume.",
+        "The screenshot is a host workspace snapshot, not a user-supplied architectural reference drawing.",
+        "No train/validation/test split or four-host paired project lineage is assigned."
+      ],
+      "native_project_sha256": "0c90e2e70c860aab080f196ec76116ffd5e784308adb9a9b02ca2520b750ddf9",
+      "screenshot_sha256": "d1856a80e45f59664854fe55177656096dec99fbb51047cbc44efd01f23c6c00",
+      "catalogue_sha256": "402ae8253d0027ceb79beff59bdd98adc0b49647984dcdb158efc904c454480b",
+      "native_project_format": "FCStd",
+      "operation": "Create a 4000 x 3000 mm Draft rectangle using freecad.create_draft_rectangle"
+    },
+    "bimcraft": {
+      "evidence_status": "PASS_NATIVE_UI_TO_TYPED_COMMAND_EXECUTION_EVIDENCE",
+      "validation_status": "PASS",
+      "validation_checks": 18,
+      "training_record_eligibility": "NOT_A_COMPLETE_PHASE3_TRAINING_RECORD",
+      "exclusion_reasons": [
+        "This is one controlled BIMCraft toolbar/command acceptance example, not the required Phase 3 dataset volume.",
+        "The workspace screenshot is not a user-supplied architectural reference drawing.",
+        "No train/validation/test split or four-host reference pairing is assigned."
+      ],
+      "native_project_sha256": "2898447e3eca45dab8907890ec7219fa06cf5e3eb6e4f74a0d2f0bf820bdc312",
+      "screenshot_sha256": "17544f98b19a8a279ccc477e94525b609c17642122aef874fac67ec9f046909b",
+      "catalogue_sha256": "4c55bef26a75e68a7eed08be7e061c7436e7067e17c30e17948d4f3ade166281",
+      "native_project_format": "BIMC",
+      "operation": "Create and edit a native door hosted in a verified wall using bimcraft.execute"
+    }
+  },
+  "acceptance_scope": {
+    "validated": [
+      "Live application screenshot and runtime UI catalogue",
+      "Visible control to native command/tool ID mapping",
+      "Tool schema version and input schema hash",
+      "Successful native operation and geometry/state verification",
+      "Actual application undo",
+      "Save, close, reopen, and native file hash verification"
+    ],
+    "not_yet_proven": [
+      "Reference-drawing-to-model reconstruction",
+      "Paired identical task across all four hosts",
+      "Phase 3 train/validation/test corpus quotas",
+      "AutoCAD and Revit native execution"
+    ]
+  }
+}
