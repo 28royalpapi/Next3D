@@ -53,7 +53,13 @@ def _window_for_process(process_id: int, expected_title: str) -> tuple[int, str]
             capture_output=True, text=True, timeout=5,
         )
         title = title_result.stdout.strip()
-        if title == expected_title:
+        # FreeCAD prepends an asterisk while a document is modified. It can
+        # disappear after save/reopen without changing the process or window.
+        # Compare the stable title while retaining the exact captured title
+        # in the evidence catalogue.
+        stable_title = title.lstrip(" *").strip()
+        stable_expected = expected_title.lstrip(" *").strip()
+        if stable_title == stable_expected:
             matches.append((window_id, title))
     _require(len(matches) == 1,
              f"Expected one visible X11 window for the exact host process/title; found {len(matches)}.")
@@ -117,7 +123,8 @@ def capture_linux_ui_bundle(
     _require(comm == process_name.casefold(),
              f"/proc process name {comm!r} differs from captured name {process_name!r}.")
     window_id, live_title = _window_for_process(process_id, window_title)
-    _require(live_title == window_title, "The X11 window title changed after native UI discovery.")
+    _require(live_title.lstrip(" *").strip() == window_title.lstrip(" *").strip(),
+             "The X11 window identity changed after native UI discovery (apart from FreeCAD's modified marker).")
 
     screenshot = screenshot_path.expanduser().resolve()
     _require(screenshot.is_file(), "Active application screenshot does not exist.")
