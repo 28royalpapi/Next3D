@@ -340,6 +340,7 @@ class BIMCraftMCPClient:
         arguments: Mapping[str, Any],
         approved: bool,
         session_manifest: Mapping[str, Any],
+        native_ui_catalogue: Mapping[str, Any],
     ) -> Any:
         """Execute one exact live BIMCraft native command via the atomic MCP path.
 
@@ -383,6 +384,49 @@ class BIMCraftMCPClient:
         if schema_error:
             raise BIMCraftMCPError(f"Invalid arguments for {tool_id}: {schema_error}")
 
+        if not isinstance(native_ui_catalogue, Mapping):
+            raise BIMCraftMCPError("A normalized live UI/MCP surface catalogue is required to execute a positive Phase 3 action.")
+        if (
+            native_ui_catalogue.get("schema_version") != "nextai.native-ui-action-surface.v1" or
+            native_ui_catalogue.get("host_id") != "bimcraft" or
+            str(native_ui_catalogue.get("application_version") or "") != str(current["application_version"]) or
+            native_ui_catalogue.get("read_only") is not True or
+            native_ui_catalogue.get("actions_invoked") is not False or
+            not isinstance(native_ui_catalogue.get("discovery_source"), Mapping) or
+            native_ui_catalogue["discovery_source"].get("live_runtime") is not True
+        ):
+            raise BIMCraftMCPError("The normalized BIMCraft UI catalogue is stale, untrusted or from a different host version.")
+        surface_id = "bimcraft.command." + command_id.casefold()
+        surface_binding = next(
+            (item for item in session_manifest.get("surface_bindings", [])
+             if item.get("native_tool_id") == tool_id),
+            None,
+        )
+        _require_binding = (
+            isinstance(surface_binding, Mapping) and
+            surface_binding.get("surface_id") == surface_id and
+            surface_binding.get("tool_schema_version") == tool_schema_version and
+            surface_binding.get("input_schema_sha256") == tool["schema_sha256"]
+        )
+        if not _require_binding:
+            raise BIMCraftMCPError("The native tool does not match the command surface in the approved BIMCraft session manifest.")
+        live_surfaces = {
+            str(item.get("surface_id") or ""): item
+            for item in native_ui_catalogue.get("surface_items", [])
+            if isinstance(item, Mapping)
+        }
+        live_surface = live_surfaces.get(surface_id)
+        if (
+            live_surface is None or
+            live_surface.get("visible") is not True or
+            live_surface.get("enabled") is not True or
+            live_surface.get("surface_type") != "mcp_command" or
+            live_surface.get("native_tool_id") != tool_id or
+            live_surface.get("tool_schema_version") != tool_schema_version or
+            live_surface.get("input_schema_sha256") != tool["schema_sha256"]
+        ):
+            raise BIMCraftMCPError("The selected BIMCraft command is not present as an enabled surface in the captured live catalogue.")
+
         command_id = str(tool.get("native_command_identifier") or "")
         before = self.inspect_model()
         result = self.execute_atomic(
@@ -393,16 +437,35 @@ class BIMCraftMCPClient:
         changed = json.dumps(before, ensure_ascii=False, sort_keys=True) != json.dumps(
             after, ensure_ascii=False, sort_keys=True
         )
+        execution_id = uuid.uuid4().hex
         return {
             "status": "succeeded" if changed else "execution_unverified_no_observable_change",
             "native_tool_id": tool_id,
             "tool_schema_version": tool_schema_version,
             "native_command_identifier": command_id,
-            "execution_id": uuid.uuid4().hex,
+            "execution_id": execution_id,
+            "transaction_id": execution_id,
             "native_execution_result": result,
             "before_state": before,
             "after_state": after,
+            "before_state_sha256": hashlib.sha256(
+                json.dumps(before, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest(),
+            "after_state_sha256": hashlib.sha256(
+                json.dumps(after, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest(),
             "observable_model_change": changed,
+            "ui_surface_ref": {
+                "surface_id": surface_id,
+                "surface_type": live_surface.get("surface_type"),
+                "label": live_surface.get("label"),
+                "panel_path": live_surface.get("panel_path"),
+                "native_command_identifier": command_id,
+                "native_tool_id": tool_id,
+                "tool_schema_version": tool_schema_version,
+                "input_schema_sha256": tool["schema_sha256"],
+                "catalogue_sha256": native_ui_catalogue.get("catalogue_sha256"),
+            },
         }
 
     def execute_atomic(
