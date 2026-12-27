@@ -82,5 +82,34 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn("NextAIRevitVerifyReopenAcceptanceCommand", self.application)
 
 
+
+
+class AutodeskAcceptancePackageInstallerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.installer = (ROOT / "scripts/Install-NextAI-Autodesk-Acceptance.ps1").read_text()
+
+    def test_supports_year_specific_runtime_variants(self):
+        for expected in (
+            '"2021" = @("net48")',
+            '"2024" = @("net48")',
+            '"2025" = @("net8", "net10")',
+            '"2026" = @("net8", "net10")',
+            '"2027" = @("net10")',
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, self.installer)
+
+    def test_installs_autocad_appbundle_to_user_applicationplugins(self):
+        self.assertIn("Autodesk/ApplicationPlugins", self.installer)
+        self.assertIn("PackageContents.xml", self.installer)
+        self.assertIn("NextAI-$Year-$Runtime.bundle", self.installer)
+
+    def test_installs_revit_addin_and_rewrites_assembly_to_local_path(self):
+        self.assertIn("Autodesk/Revit/Addins/$Year", self.installer)
+        self.assertIn("NextAI-$Runtime.addin", self.installer)
+        self.assertIn('SelectSingleNode("/RevitAddIns/AddIn/Assembly")', self.installer)
+        self.assertIn("[System.IO.Path]::GetFullPath($installedAssembly)", self.installer)
+
 if __name__ == "__main__":
     unittest.main()
