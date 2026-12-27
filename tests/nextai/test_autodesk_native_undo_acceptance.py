@@ -90,6 +90,7 @@ class AutodeskAcceptancePackageInstallerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.installer = (ROOT / "scripts/Install-NextAI-Autodesk-Acceptance.ps1").read_text()
+        cls.workflow = (ROOT / ".github/workflows/nextai-operator-toolbar-validation.yml").read_text()
 
     def test_supports_year_specific_runtime_variants(self):
         for expected in (
