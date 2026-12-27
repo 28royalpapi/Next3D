@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters" / "bimcraft"))
+from phase3_live_tools import (
+    BIMCraftPhase3ManifestError,
+    build_bimcraft_phase3_session_manifest,
+)
+
+
+class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.live = {
+            "host_id": "bimcraft",
+            "server": {"name": "BIMCraft", "version": "0.12.0"},
+            "protocol_version": "2025-06-18",
+            "read_only": True,
+            "actions_invoked": False,
+            "discovery_source": {
+                "mcp_tools": "live MCP tools/list",
+                "native_commands": "live BIMCraft list_commands",
+                "read_only": True,
+                "actions_invoked": False,
+            },
+            "mcp_tools": [{
+                "name": "script",
+                "description": "Execute an atomic native command batch",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "atomic": {"type": "boolean"},
+                        "dry_run": {"type": "boolean"},
+                    },
+                    "required": ["text", "atomic", "dry_run"],
+                },
+            }],
+            "native_command_catalog": {
+                "commands": [
+                    {
+                        "id": "wall",
+                        "label": "Wall",
+                        "params": [
+                            {"name": "start", "type": "array", "required": True},
+                            {"name": "end", "type": "array", "required": True},
+                            {"name": "height", "type": "number", "required": True},
+                        ],
+                    },
+                    {
+                        "id": "room",
+                        "label": "Room",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {"name": {"type": "string"}},
+                            "required": ["name"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    {
+                        "id": "script",
+                        "label": "Script",
+                        "params": [{"name": "text", "type": "string"}],
+                    },
+                    {
+                        "id": "unknown_valued",
+                        "label": "Unknown",
+                        "params": [{"name": "mystery", "type": "maybe"}],
+                    },
+                    {
+                        "id": "documented_only",
+                        "label": "Documented only",
+                        "params_doc": "x: wall length in millimetres",
+                    },
+                ]
+            },
+            "project_snapshot": {"project": "Test Project"},
+        }
+        self.privacy = {
+            "contains_personal_data": False,
+            "redaction_status": "not_needed",
+            "permission_status": "granted",
+            "license": "User-authorized internal BIMCraft test project",
+        }
+
+    def build(self, *, live=None, privacy=None):
+        return build_bimcraft_phase3_session_manifest(
+            live_surface=live or self.live,
+            privacy_review=privacy or self.privacy,
+        )
+
+    def test_admits_only_live_native_commands_with_explicit_parameter_types(self):
+        result = self.build()
+        self.assertEqual(result["host_id"], "bimcraft")
+        self.assertEqual(result["application_version"], "0.12.0")
+        self.assertEqual(result["protocol_version"], "2025-06-18")
+        self.assertEqual(
+            {item["native_command_identifier"] for item in result["available_tools"]},
+            {"wall", "room"},
+        )
+        wall = next(item for item in result["available_tools"] if item["native_command_identifier"] == "wall")
+        self.assertEqual(wall["tool_id"], "bimcraft.command.wall")
+        self.assertEqual(wall["schema"]["required"], ["start", "end", "height"])
+        self.assertEqual(result["admitted_command_count"], 2)
+        self.assertEqual(len(result["rejected_commands"]), 3)
+
+    def test_every_admitted_command_maps_to_its_live_mcp_command_surface(self):
+        result = self.build()
+        ids = {item["native_tool_id"] for item in result["surface_bindings"]}
+        self.assertEqual(ids, {item["tool_id"] for item in result["available_tools"]})
+        self.assertTrue(all(item["surface_type"] == "mcp_command" for item in result["surface_bindings"]))
+        self.assertTrue(all(item["visible"] and item["enabled"] for item in result["surface_bindings"]))
+        self.assertEqual(len(result["script_mcp_schema_sha256"]), 64)
+        self.assertFalse(result["actions_invoked"])
+
+    def test_rejects_untrusted_script_schema_or_missing_live_tools(self):
+        live = dict(self.live)
+        live["mcp_tools"] = []
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "does not advertise"):
+            self.build(live=live)
+
+    def test_rejects_unknown_types_instead_of_guessing_from_description(self):
+        live = {
+            **self.live,
+            "native_command_catalog": {
+                "commands": [{
+                    "id": "only_unknown",
+                    "label": "Unknown",
+                    "params": [{"name": "value", "type": "custom-unknown"}],
+                }]
+            },
+        }
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "no native commands"):
+            self.build(live=live)
+
+    def test_rejects_a_prose_only_command_catalogue(self):
+        live = {**self.live, "native_command_catalog": {
+            "commands": [{
+                "id": "documented_only",
+                "label": "Documented",
+                "params_doc": "width: dimension in mm",
+            }]
+        }}
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "no native commands"):
+            self.build(live=live)
+
+    def test_requires_explicit_privacy_and_training_permission(self):
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "permission"):
+            self.build(privacy={**self.privacy, "permission_status": "pending"})
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "absent of personal data"):
+            self.build(privacy={**self.privacy, "contains_personal_data": True, "redaction_status": "pending"})
+
+    def test_rejects_a_command_catalogue_without_server_or_protocol_identity(self):
+        live = {**self.live, "protocol_version": ""}
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "serverInfo version"):
+            self.build(live=live)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
