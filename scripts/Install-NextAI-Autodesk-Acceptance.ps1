@@ -52,7 +52,7 @@ if ($AutodeskHost -eq "AutoCAD") {
     exit 0
 }
 
-$sourceAddins = Join-Path $PackageRoot "Revit/$Year/$Runtime"
+$sourceAddins = Join-Path $PackageRoot "Revit/$Year/$Runtime/Addins"
 $sourcePayload = Join-Path $sourceAddins "NextAI-$Runtime"
 $sourceManifest = Join-Path $sourceAddins "NextAI-$Runtime.addin"
 $sourceAssembly = Join-Path $sourcePayload "NextAI.Revit.dll"
