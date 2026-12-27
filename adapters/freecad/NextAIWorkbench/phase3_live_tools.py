@@ -78,12 +78,16 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
                 continue
             if action.get("visible") is not True or action.get("enabled") is not True:
                 continue
-            command = str(action.get("object_name") or action.get("command_data") or "").strip()
-            if not command:
+            command_ids = {
+                str(action.get("object_name") or "").strip(),
+                str(action.get("command_data") or "").strip(),
+            } - {""}
+            if not command_ids:
                 continue
             record = dict(action)
             record["_toolbar_title"] = toolbar_title
-            result.setdefault(command, []).append(record)
+            for command in command_ids:
+                result.setdefault(command, []).append(record)
     return result
 
 
@@ -150,11 +154,10 @@ def build_freecad_phase3_session_manifest(
         object_name = str(action.get("object_name") or "").strip()
         action_text = str(action.get("text") or "").strip()
         tooltip = str(action.get("tooltip") or action.get("status_tip") or "").strip()
-        locator = (
-            {"automation_id": object_name, "control_type": "Button"}
-            if object_name
-            else {"name": action_text, "control_type": "Button"}
-        )
+        # Qt QAction objectName and Windows UIA AutomationId are not
+        # guaranteed to be identical. Use the exact visible label; duplicate
+        # buttons are rejected by the capture utility rather than guessed.
+        locator = {"name": action_text, "control_type": "Button"}
         _require(bool(object_name or action_text),
                  f"Live FreeCAD action {command_id!r} has no exact UI Automation locator.")
         surface_bindings.append({
