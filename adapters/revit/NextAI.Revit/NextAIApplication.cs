@@ -126,6 +126,24 @@ public sealed class NextAIApplication : IExternalApplication
         acceptanceButton.ToolTip =
             "Run an isolated native two-storey Revit test with hosted doors/windows and verify the saved project by reopening it.";
         panel.AddItem(acceptanceButton);
+
+        var editUndoButton = new PushButtonData(
+            "NextAIEditUndoAcceptance",
+            "Edit + Undo",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitEditUndoAcceptanceCommand).FullName!);
+        editUndoButton.ToolTip =
+            "Move a wall in the isolated NextAI acceptance RVT, invoke Revit's native Undo, then save, close, reopen and verify.";
+        panel.AddItem(editUndoButton);
+
+        var verifyReopenButton = new PushButtonData(
+            "NextAIVerifyReopenAcceptance",
+            "Verify Reopen",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitVerifyReopenAcceptanceCommand).FullName!);
+        verifyReopenButton.ToolTip =
+            "Verify the isolated NextAI acceptance RVT after a real close and reopen.";
+        panel.AddItem(verifyReopenButton);
     }
 
     public Result OnShutdown(UIControlledApplication application)
