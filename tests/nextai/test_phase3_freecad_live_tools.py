@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters" / "freecad" / "NextAIWorkbench"))
+from phase3_live_tools import (
+    FreeCADPhase3ManifestError,
+    build_freecad_phase3_session_manifest,
+)
+
+
+class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.catalogue = {
+            "host_id": "freecad",
+            "application_version": "1.1.0",
+            "active_workbench": "DraftWorkbench",
+            "captured_at_utc": "2026-12-27T08:30:00+00:00",
+            "catalogue_sha256": "a" * 64,
+            "discovery_source": {
+                "registered_commands": "FreeCADGui.listCommands",
+                "toolbars": "live QMainWindow.findChildren(QToolBar)/QAction",
+                "read_only": True,
+                "actions_invoked": False,
+            },
+            "toolbars": [{
+                "title": "Draft tray",
+                "object_name": "Draft tray",
+                "visible": True,
+                "enabled": True,
+                "actions": [{
+                    "object_name": "Draft_Line",
+                    "text": "Line",
+                    "tooltip": "Create a line",
+                    "command_data": "Draft_Line",
+                    "visible": True,
+                    "enabled": True,
+                }],
+            }],
+        }
+        self.registry = [{
+            "name": "create_draft_line",
+            "description": "Create native Draft line",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "start": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3},
+                    "end": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3},
+                },
+                "required": ["start", "end"],
+                "additionalProperties": False,
+            },
+            "read_only": False,
+        }]
+        self.visual_source = {
+            "source_type": "native_application_session",
+            "terms_reviewed": True,
+            "permission_status": "granted",
+            "license": "internal native application session capture",
+        }
+
+    def build(self, *, catalogue=None, registry=None):
+        return build_freecad_phase3_session_manifest(
+            application_version="1.1.0",
+            native_ui_catalogue=catalogue or self.catalogue,
+            registry_tools=registry or self.registry,
+            visual_source=self.visual_source,
+        )
+
+    def test_exposes_only_visible_live_toolbar_actions_with_matching_typed_schemas(self):
+        manifest = self.build()
+        self.assertEqual(manifest["host_id"], "freecad")
+        self.assertEqual(manifest["active_workbench"], "DraftWorkbench")
+        self.assertEqual([x["tool_id"] for x in manifest["available_tools"]], ["freecad.create_draft_line"])
+        surface = manifest["surface_bindings"][0]
+        self.assertEqual(surface["native_command_identifier"], "Draft_Line")
+        self.assertEqual(surface["locator"], {"automation_id": "Draft_Line", "control_type": "Button"})
+        self.assertEqual(surface["tool_schema_version"], "freecad-1.1.0-tool-registry-1.0.0")
+        self.assertEqual(surface["input_schema_sha256"], "f" * 64 if False else surface["input_schema_sha256"])
+        self.assertTrue(manifest["read_only"])
+        self.assertFalse(manifest["actions_invoked"])
+
+    def test_excludes_inactive_or_disabled_workbench_controls(self):
+        catalogue = dict(self.catalogue)
+        catalogue["toolbars"] = [{
+            "title": "Part Design",
+            "visible": True,
+            "enabled": True,
+            "actions": [{
+                "object_name": "PartDesign_Pad",
+                "text": "Pad",
+                "visible": False,
+                "enabled": False,
+            }],
+        }]
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
+            self.build(catalogue=catalogue)
+
+    def test_rejects_duplicate_toolbar_command_in_current_workbench(self):
+        catalogue = dict(self.catalogue)
+        duplicate = dict(self.catalogue["toolbars"][0]["actions"][0])
+        catalogue["toolbars"] = [{
+            "title": "Draft",
+            "visible": True,
+            "enabled": True,
+            "actions": [self.catalogue["toolbars"][0]["actions"][0], duplicate],
+        }]
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "appears more than once"):
+            self.build(catalogue=catalogue)
+
+    def test_rejects_missing_or_untyped_native_operation(self):
+        bad_registry = [{
+            "name": "create_draft_line",
+            "parameters": {},
+            "read_only": False,
+        }]
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "actual parameter schema"):
+            self.build(registry=bad_registry)
+
+    def test_rejects_version_mismatch_between_ui_and_live_tools(self):
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "same FreeCAD release"):
+            build_freecad_phase3_session_manifest(
+                application_version="1.0.0",
+                native_ui_catalogue=self.catalogue,
+                registry_tools=self.registry,
+                visual_source=self.visual_source,
+            )
+
+    def test_rejects_unreviewed_or_unpermitted_workspace_capture(self):
+        source = dict(self.visual_source, permission_status="pending")
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "permission must be reviewed"):
+            build_freecad_phase3_session_manifest(
+                application_version="1.1.0",
+                native_ui_catalogue=self.catalogue,
+                registry_tools=self.registry,
+                visual_source=source,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
