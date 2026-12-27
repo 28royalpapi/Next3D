@@ -41,6 +41,7 @@ class NativeUICatalogRegistryTests(unittest.TestCase):
             "schema_version": "1.0.0",
             "host_id": "autocad",
             "read_only": True,
+            "actions_invoked": False,
             "discovery_source": {"read_only": True, "actions_invoked": False},
             "tabs": [{"title": "Home", "panels": [{"title": "Draw", "items": [{"text": "Line"}]}]}],
         }

@@ -47,6 +47,105 @@ def _qt_widgets():
                 return None, None
 
 
+def _qt_core():
+    # QPoint is needed to express the button rectangle relative to the
+    # captured main-window image (not global screen coordinates).
+    try:
+        from PySide import QtCore
+        return QtCore
+    except ImportError:
+        try:
+            from PySide2 import QtCore
+            return QtCore
+        except ImportError:
+            try:
+                from PySide6 import QtCore
+                return QtCore
+            except ImportError:
+                return None
+
+
+def _control_geometry(
+    toolbar: Any,
+    action: Any,
+    main_window: Any,
+    qt_core: Any,
+    capture_bounds: dict[str, int] | None,
+) -> dict[str, Any]:
+    """Return screenshot-relative widget geometry; fail closed without proof."""
+    result: dict[str, Any] = {
+        "widget_available": False,
+        "widget_object_name": "",
+        "widget_class": "",
+        "widget_text": "",
+        "widget_default_action_id": "",
+        "control_type": "Button",
+        "screen_rect": None,
+        "control_fully_visible": False,
+    }
+    getter = getattr(toolbar, "widgetForAction", None)
+    if not callable(getter) or main_window is None or qt_core is None:
+        return result
+    try:
+        widget = getter(action)
+    except Exception:
+        widget = None
+    if widget is None:
+        return result
+
+    result["widget_available"] = True
+    result["widget_object_name"] = _string(_read(widget, "objectName", ""), 180)
+    result["widget_class"] = _string(type(widget).__name__, 120)
+    result["widget_text"] = _string(_read(widget, "text", ""), 180)
+    default_action = _read(widget, "defaultAction", None)
+    if default_action is not None:
+        result["widget_default_action_id"] = _string(
+            _read(default_action, "objectName", ""), 180
+        )
+
+    try:
+        point = qt_core.QPoint(0, 0)
+        origin = widget.mapTo(main_window, point)
+        rect = widget.rect()
+        x, y = int(origin.x()), int(origin.y())
+        width, height = int(rect.width()), int(rect.height())
+    except Exception:
+        return result
+
+    screen_rect = {"x": x, "y": y, "width": width, "height": height}
+    result["screen_rect"] = screen_rect
+    in_capture = bool(
+        capture_bounds
+        and x >= 0 and y >= 0 and width > 0 and height > 0
+        and x + width <= capture_bounds["width"]
+        and y + height <= capture_bounds["height"]
+    )
+    try:
+        visible_region = widget.visibleRegion()
+        fully_clipped_visible = bool(visible_region.contains(rect))
+    except Exception:
+        try:
+            visible_rect = widget.visibleRegion().boundingRect()
+            fully_clipped_visible = bool(
+                visible_rect.x() <= rect.x()
+                and visible_rect.y() <= rect.y()
+                and visible_rect.x() + visible_rect.width() >= rect.x() + rect.width()
+                and visible_rect.y() + visible_rect.height() >= rect.y() + rect.height()
+            )
+        except Exception:
+            fully_clipped_visible = False
+
+    result["control_fully_visible"] = bool(
+        in_capture
+        and fully_clipped_visible
+        and _read(widget, "isVisible", False) is True
+        and _read(widget, "isEnabled", False) is True
+        and _read(action, "isVisible", False) is True
+        and _read(action, "isEnabled", False) is True
+    )
+    return result
+
+
 def _action_data(action: Any) -> str:
     value = _read(action, "data", None)
     if value is None:
@@ -57,7 +156,14 @@ def _action_data(action: Any) -> str:
     return _string(value, 180)
 
 
-def _toolbar_entry(toolbar: Any, index: int) -> dict[str, Any]:
+def _toolbar_entry(
+    toolbar: Any,
+    index: int,
+    *,
+    main_window: Any = None,
+    qt_core: Any = None,
+    capture_bounds: dict[str, int] | None = None,
+) -> dict[str, Any]:
     title = _string(_read(toolbar, "windowTitle", ""), 160)
     object_name = _string(_read(toolbar, "objectName", ""), 160)
     actions = _read(toolbar, "actions", []) or []
@@ -91,6 +197,13 @@ def _toolbar_entry(toolbar: Any, index: int) -> dict[str, Any]:
             "checked": bool(_read(action, "isChecked", False)),
             "icon_is_null": icon_empty,
         }
+        item.update(_control_geometry(
+            toolbar,
+            action,
+            main_window,
+            qt_core,
+            capture_bounds,
+        ))
         if item["text"] or item["object_name"] or item["command_data"]:
             entries.append(item)
     return {
@@ -111,6 +224,7 @@ def capture_freecad_ui_catalog(
     app: Any,
     *,
     qt_widgets: Any = None,
+    qt_core: Any = None,
 ) -> dict[str, Any]:
     """Capture registered commands and real Qt toolbars from the active process."""
     version = _read(app, "Version", "unknown")
@@ -150,16 +264,38 @@ def capture_freecad_ui_catalog(
 
     if qt_widgets is None:
         qt_widgets, _qt_gui = _qt_widgets()
+    if qt_core is None:
+        qt_core = _qt_core()
     toolbar_api_available = False
     toolbars = []
+    capture_bounds: dict[str, int] | None = None
     try:
         getter = getattr(gui, "getMainWindow", None)
         main_window = getter() if callable(getter) else None
         toolbar_type = getattr(qt_widgets, "QToolBar", None) if qt_widgets else None
         if main_window is not None and toolbar_type is not None:
             toolbar_api_available = True
+            try:
+                size = main_window.size()
+                capture_bounds = {
+                    "x": 0,
+                    "y": 0,
+                    "width": int(size.width()),
+                    "height": int(size.height()),
+                }
+            except Exception:
+                capture_bounds = None
             found = main_window.findChildren(toolbar_type)
-            toolbars = [_toolbar_entry(toolbar, index) for index, toolbar in enumerate(found or [])]
+            toolbars = [
+                _toolbar_entry(
+                    toolbar,
+                    index,
+                    main_window=main_window,
+                    qt_core=qt_core,
+                    capture_bounds=capture_bounds,
+                )
+                for index, toolbar in enumerate(found or [])
+            ]
     except Exception:
         toolbars = []
 
@@ -187,10 +323,15 @@ def capture_freecad_ui_catalog(
         "product": "FreeCAD",
         "application_version": version or "unknown",
         "active_workbench": active_workbench,
+        # The shared HostSessionRegistry validates these top-level declarations;
+        # nested discovery_source metadata is retained as the detailed provenance.
+        "read_only": True,
+        "actions_invoked": False,
         "discovery_source": {
             "registered_commands": "FreeCADGui.listCommands" if command_api_available else "unavailable",
             "workbenches": "FreeCADGui.listWorkbenches" if workbench_api_available else "unavailable",
             "toolbars": "live QMainWindow.findChildren(QToolBar)/QAction" if toolbar_api_available else "unavailable",
+            "control_geometry": "QToolBar.widgetForAction/mapTo(main_window)/visibleRegion" if toolbar_api_available and qt_core is not None else "unavailable",
             "read_only": True,
             "actions_invoked": False,
         },
@@ -201,6 +342,8 @@ def capture_freecad_ui_catalog(
         "toolbars": toolbars,
         "toolbar_count": len(toolbars),
         "toolbar_action_count": sum(item["action_count"] for item in toolbars),
+        "capture_bounds": capture_bounds,
+        "capture_coordinate_space": "active_main_window_capture",
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
     }
     fingerprint_payload = dict(payload)

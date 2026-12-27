@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -20,9 +21,11 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
             "active_workbench": "DraftWorkbench",
             "captured_at_utc": "2026-12-27T08:30:00+00:00",
             "catalogue_sha256": "a" * 64,
+            "capture_bounds": {"x": 0, "y": 0, "width": 1000, "height": 700},
             "discovery_source": {
                 "registered_commands": "FreeCADGui.listCommands",
                 "toolbars": "live QMainWindow.findChildren(QToolBar)/QAction",
+                "control_geometry": "QToolBar.widgetForAction/mapTo(main_window)/visibleRegion",
                 "read_only": True,
                 "actions_invoked": False,
             },
@@ -38,6 +41,8 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
                     "command_data": "Draft_Line",
                     "visible": True,
                     "enabled": True,
+                    "control_fully_visible": True,
+                    "screen_rect": {"x": 20, "y": 30, "width": 40, "height": 30},
                 }],
             }],
         }
@@ -77,7 +82,12 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
         self.assertEqual([x["tool_id"] for x in manifest["available_tools"]], ["freecad.create_draft_line"])
         surface = manifest["surface_bindings"][0]
         self.assertEqual(surface["native_command_identifier"], "Draft_Line")
-        self.assertEqual(surface["locator"], {"name": "Line", "control_type": "Button"})
+        self.assertEqual(surface["locator"], {
+            "name": "Line", "control_type": "Button",
+            "screen_rect": {"x": 20, "y": 30, "width": 40, "height": 30},
+        })
+        self.assertEqual(surface["screen_rect"], {"x": 20, "y": 30, "width": 40, "height": 30})
+        self.assertEqual(surface["coordinate_space"], "active_main_window_capture")
         self.assertEqual(surface["tool_schema_version"], "freecad-1.1.0-tool-registry-1.0.0")
         self.assertEqual(len(surface["input_schema_sha256"]), 64)
         self.assertTrue(manifest["read_only"])
@@ -98,6 +108,48 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
         }]
         with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
             self.build(catalogue=catalogue)
+
+    def test_excludes_qt_visible_but_offscreen_toolbar_button(self):
+        catalogue = json.loads(json.dumps(self.catalogue))
+        action = catalogue["toolbars"][0]["actions"][0]
+        action["control_fully_visible"] = False
+        action["screen_rect"] = {"x": 1379, "y": 61, "width": 33, "height": 33}
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
+            self.build(catalogue=catalogue)
+
+    def test_excludes_control_rect_that_exceeds_capture_bounds_even_when_flagged_visible(self):
+        catalogue = json.loads(json.dumps(self.catalogue))
+        catalogue["toolbars"][0]["actions"][0]["screen_rect"] = {
+            "x": 980, "y": 680, "width": 40, "height": 30,
+        }
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
+            self.build(catalogue=catalogue)
+
+    def test_excludes_distinct_commands_sharing_one_toolbar_button_rectangle(self):
+        catalogue = json.loads(json.dumps(self.catalogue))
+        rectangle = dict(catalogue["toolbars"][0]["actions"][0])
+        rectangle.update({
+            "object_name": "Draft_Rectangle",
+            "text": "Rectangle",
+            "command_data": "Draft_Rectangle",
+        })
+        catalogue["toolbars"][0]["actions"].append(rectangle)
+        rectangle_tool = {
+            "name": "create_draft_rectangle",
+            "description": "Create native Draft rectangle",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "length": {"type": "number"},
+                    "width": {"type": "number"},
+                },
+                "required": ["length", "width"],
+                "additionalProperties": False,
+            },
+            "read_only": False,
+        }
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
+            self.build(catalogue=catalogue, registry=self.registry + [rectangle_tool])
 
     def test_rejects_duplicate_toolbar_command_in_current_workbench(self):
         catalogue = dict(self.catalogue)

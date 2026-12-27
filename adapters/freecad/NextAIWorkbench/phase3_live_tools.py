@@ -66,7 +66,19 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
     discovery = native_ui_catalogue.get("discovery_source") or {}
     _require(discovery.get("read_only") is True and discovery.get("actions_invoked") is False,
              "FreeCAD command discovery must be read-only.")
-    result: dict[str, list[dict[str, Any]]] = {}
+    _require(discovery.get("control_geometry") == "QToolBar.widgetForAction/mapTo(main_window)/visibleRegion",
+             "FreeCAD live UI capture must include screenshot-relative widget geometry.")
+    bounds = native_ui_catalogue.get("capture_bounds")
+    _require(isinstance(bounds, Mapping), "FreeCAD main-window screenshot bounds are missing.")
+    try:
+        capture_width = int(bounds.get("width"))
+        capture_height = int(bounds.get("height"))
+    except (TypeError, ValueError):
+        raise FreeCADPhase3ManifestError("FreeCAD main-window screenshot bounds are invalid.")
+    _require(capture_width > 0 and capture_height > 0,
+             "FreeCAD main-window screenshot bounds must be positive.")
+    candidates: list[tuple[str, dict[str, Any], tuple[int, int, int, int]]] = []
+    rect_owners: dict[tuple[int, int, int, int], set[str]] = {}
     for toolbar in native_ui_catalogue.get("toolbars", []):
         if not isinstance(toolbar, Mapping):
             continue
@@ -78,16 +90,44 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
                 continue
             if action.get("visible") is not True or action.get("enabled") is not True:
                 continue
-            command_ids = {
-                str(action.get("object_name") or "").strip(),
-                str(action.get("command_data") or "").strip(),
-            } - {""}
-            if not command_ids:
+            if action.get("control_fully_visible") is not True:
                 continue
+            rect = action.get("screen_rect")
+            if not isinstance(rect, Mapping):
+                continue
+            try:
+                x, y = int(rect.get("x")), int(rect.get("y"))
+                width, height = int(rect.get("width")), int(rect.get("height"))
+            except (TypeError, ValueError):
+                continue
+            if (x < 0 or y < 0 or width <= 0 or height <= 0
+                    or x + width > capture_width or y + height > capture_height):
+                continue
+
+            # QAction.objectName is the command identity when present. Only
+            # fall back to command_data when the action has no objectName;
+            # never treat two differing strings on one button as two commands.
+            command_id = str(action.get("object_name") or action.get("command_data") or "").strip()
+            if not command_id:
+                continue
+            rect_key = (x, y, width, height)
             record = dict(action)
             record["_toolbar_title"] = toolbar_title
-            for command in command_ids:
-                result.setdefault(command, []).append(record)
+            candidates.append((command_id, record, rect_key))
+            rect_owners.setdefault(rect_key, set()).add(command_id)
+
+    # A split/dropdown button can expose more than one QAction over the same
+    # pixels. Without a verified default-action distinction, that rectangle
+    # is ambiguous and none of its commands is admitted as a visual target.
+    ambiguous_rects = {
+        rect for rect, command_ids in rect_owners.items()
+        if len(command_ids) > 1
+    }
+    result: dict[str, list[dict[str, Any]]] = {}
+    for command_id, record, rect_key in candidates:
+        if rect_key in ambiguous_rects:
+            continue
+        result.setdefault(command_id, []).append(record)
     return result
 
 
@@ -159,10 +199,14 @@ def build_freecad_phase3_session_manifest(
         # Qt QAction objectName and Windows UIA AutomationId are not
         # guaranteed to be identical. Use the exact visible label; duplicate
         # buttons are rejected by the capture utility rather than guessed.
+        screen_rect = {
+            key: int(action["screen_rect"][key])
+            for key in ("x", "y", "width", "height")
+        }
         locator = (
-            {"name": action_text, "control_type": "Button"}
+            {"name": action_text, "control_type": "Button", "screen_rect": screen_rect}
             if action_text
-            else {"automation_id": object_name, "control_type": "Button"}
+            else {"automation_id": object_name, "control_type": "Button", "screen_rect": screen_rect}
         )
         _require(bool(object_name or action_text),
                  f"Live FreeCAD action {command_id!r} has no exact UI Automation locator.")
@@ -176,6 +220,8 @@ def build_freecad_phase3_session_manifest(
             "native_tool_id": tool_id,
             "tool_schema_version": schema_version,
             "input_schema_sha256": _sha256(parameters),
+            "screen_rect": screen_rect,
+            "coordinate_space": "active_main_window_capture",
             "locator": locator,
         })
 
