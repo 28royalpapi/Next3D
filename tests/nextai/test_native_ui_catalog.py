@@ -196,6 +196,8 @@ class NativeUiCatalogTests(unittest.TestCase):
                          {"x": 20, "y": 30, "width": 40, "height": 30})
         self.assertEqual(result["capture_bounds"], {"x": 0, "y": 0, "width": 1000, "height": 700})
         self.assertEqual(result["registered_command_metadata"]["PartDesign_Pad"]["menu_text"], "Pad")
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["actions_invoked"])
         self.assertEqual(result["discovery_source"]["actions_invoked"], False)
         self.assertEqual(len(result["catalogue_sha256"]), 64)
         self.assertFalse(action_open.invoked)
