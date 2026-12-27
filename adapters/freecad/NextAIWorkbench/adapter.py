@@ -102,6 +102,7 @@ def write_phase3_capture_manifest(
         native_ui_catalogue=ui_catalogue,
         registry_tools=FREECAD_NATIVE_TOOLS,
         visual_source=visual_source,
+        tool_registry_schema_version=TOOL_SCHEMA_VERSION,
     )
     manifest["privacy"] = dict(privacy_review)
     manifest["tool_registry_schema_version"] = TOOL_SCHEMA_VERSION
