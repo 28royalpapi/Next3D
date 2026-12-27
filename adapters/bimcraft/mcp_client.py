@@ -21,6 +21,8 @@ _UNIVERSAL_HOST = Path(__file__).resolve().parents[1] / "universal-host"
 if str(_UNIVERSAL_HOST) not in sys.path:
     sys.path.insert(0, str(_UNIVERSAL_HOST))
 from host_version_support import HostVersionError, resolve_bimcraft
+from nextai_host_core import _schema_error
+from phase3_live_tools import build_bimcraft_phase3_session_manifest
 
 
 class BIMCraftMCPError(RuntimeError):
@@ -312,6 +314,90 @@ class BIMCraftMCPClient:
             "mcp_tools": tools,
             "native_command_catalog": self.list_commands(),
             "project_snapshot": self.inspect_model(),
+        }
+
+    def build_phase3_session_manifest(
+        self,
+        *,
+        privacy_review: Mapping[str, Any],
+        expected_process_names: tuple[str, ...] = ("BIMCraft.exe", "bimcraft.exe"),
+    ) -> dict[str, Any]:
+        """Build a strict Phase 3 manifest from the active live BIMCraft session."""
+        live_surface = self.capture_live_surface()
+        return build_bimcraft_phase3_session_manifest(
+            live_surface=live_surface,
+            privacy_review=privacy_review,
+            expected_process_names=expected_process_names,
+        )
+
+    def execute_phase3_native_tool(
+        self,
+        *,
+        tool_id: str,
+        tool_schema_version: str,
+        arguments: Mapping[str, Any],
+        approved: bool,
+        session_manifest: Mapping[str, Any],
+    ) -> Any:
+        """Execute one exact live BIMCraft native command via the atomic MCP path.
+
+        A fresh list_commands/tools/list snapshot is taken immediately before
+        execution. If the command catalogue, server version or typed parameter
+        schema changed since the model saw it, the operation is rejected.
+        """
+        if not approved:
+            return {
+                "status": "awaiting_user_approval",
+                "native_tool_id": tool_id,
+                "tool_schema_version": tool_schema_version,
+                "changes_made": False,
+            }
+        if self.read_only:
+            raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
+
+        privacy = session_manifest.get("privacy")
+        if not isinstance(privacy, Mapping):
+            raise BIMCraftMCPError("The Phase 3 BIMCraft session manifest has no privacy review.")
+        current = self.build_phase3_session_manifest(privacy_review=privacy)
+        if current.get("application_version") != session_manifest.get("application_version") or (
+            current.get("protocol_version") != session_manifest.get("protocol_version") or
+            current.get("native_command_catalogue_sha256") != session_manifest.get("native_command_catalogue_sha256")
+        ):
+            raise BIMCraftMCPError("BIMCraft server or native command catalogue changed; refresh the tool list before execution.")
+
+        entries = {
+            str(item.get("tool_id") or ""): item
+            for item in current.get("available_tools", [])
+        }
+        tool = entries.get(tool_id)
+        if tool is None:
+            raise BIMCraftMCPError(f"The active BIMCraft session does not expose native tool {tool_id!r}.")
+        if str(tool.get("schema_version") or "") != tool_schema_version:
+            raise BIMCraftMCPError("The BIMCraft native command schema version changed; replan the operation.")
+        if not isinstance(arguments, Mapping):
+            raise BIMCraftMCPError("BIMCraft native command arguments must be an object.")
+        schema_error = _schema_error(dict(arguments), tool["schema"])
+        if schema_error:
+            raise BIMCraftMCPError(f"Invalid arguments for {tool_id}: {schema_error}")
+
+        command_id = str(tool.get("native_command_identifier") or "")
+        before = self.inspect_model()
+        result = self.execute_atomic(
+            [{"command": command_id, "params": dict(arguments)}],
+            approved=True,
+        )
+        after = self.inspect_model()
+        return {
+            "status": "succeeded",
+            "native_tool_id": tool_id,
+            "tool_schema_version": tool_schema_version,
+            "native_command_identifier": command_id,
+            "execution_id": hashlib.sha256(
+                (tool_id + tool_schema_version + json.dumps(dict(arguments), sort_keys=True)).encode("utf-8")
+            ).hexdigest()[:32],
+            "native_execution_result": result,
+            "before_state": before,
+            "after_state": after,
         }
 
     def execute_atomic(
