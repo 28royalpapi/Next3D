@@ -129,6 +129,52 @@ class Phase3LiveUICaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(Phase3UICaptureError, "did not provide live native tool schemas"):
             self.capture(manifest=manifest)
 
+
+    def test_supports_bimcraft_live_mcp_tool_without_fabricating_a_toolbar_button(self):
+        manifest = {
+            "host_id": "bimcraft",
+            "application_version": "BIMCraft 1.0.0-pre.1",
+            "expected_process_names": ["bimcraft.exe"],
+            "available_tools": [{
+                "host": "bimcraft",
+                "tool_id": "bimcraft.execute",
+                "schema_version": "mcp-0.12.0",
+                "schema": {
+                    "type": "object",
+                    "properties": {"command": {"type": "string"}, "parameters": {"type": "object"}},
+                    "required": ["command", "parameters"],
+                },
+            }],
+            "surface_bindings": [{
+                "surface_id": "bimcraft.mcp.execute",
+                "surface_type": "mcp_tool",
+                "label": "execute",
+                "panel_path": ["MCP tools"],
+                "native_command_identifier": "execute",
+                "native_tool_id": "bimcraft.execute",
+                "tool_schema_version": "mcp-0.12.0",
+                "visible": True,
+                "enabled": True,
+            }],
+        }
+        catalogue = normalise_live_catalogue(
+            host_manifest=manifest,
+            process_id=9876,
+            process_name="bimcraft.exe",
+            window_title="BIMCraft - Project1",
+            window_rect=(100, 200, 1100, 900),
+            screenshot_path=self.screenshot,
+            screenshot_width=1000,
+            screenshot_height=700,
+            controls=[],
+            captured_at_utc="2026-12-27T08:00:00+00:00",
+        )
+        surface = catalogue["surface_items"][0]
+        self.assertEqual(surface["surface_type"], "mcp_tool")
+        self.assertEqual(surface["native_tool_id"], "bimcraft.execute")
+        self.assertNotIn("screen_rect", surface)
+        self.assertFalse(catalogue["actions_invoked"])
+
     def test_rejects_fuzzy_only_locator(self):
         manifest = json.loads(json.dumps(self.manifest))
         manifest["surface_bindings"][0]["locator"] = {"name": "Lin"}
