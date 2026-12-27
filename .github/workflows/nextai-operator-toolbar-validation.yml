@@ -5,6 +5,7 @@ on:
     branches:
       - nextai-operator-toolbar-host-hardening-20261224
       - nextai-phase3-native-reconstruction-operator-20261224
+      - nextai-autodesk-native-undo-acceptance-20261227
     paths:
       - "adapters/dotnet-workspace/**"
       - "adapters/autocad/**"
