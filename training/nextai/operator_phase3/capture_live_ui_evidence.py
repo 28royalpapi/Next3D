@@ -154,14 +154,26 @@ def normalise_live_catalogue(
         _require(surface_id and surface_id not in used_surface_ids,
                  "Surface IDs must be present and unique within a capture.")
         used_surface_ids.add(surface_id)
-        locator = binding.get("locator")
-        _require(isinstance(locator, Mapping), f"{surface_id}: exact UIA locator is missing.")
-        matches = [item for item in controls if _matches_locator(item, locator)]
-        _require(len(matches) == 1,
-                 f"{surface_id}: expected exactly one live UIA control; found {len(matches)}.")
-        control = matches[0]
-        _require(control.get("visible") is True and control.get("enabled") is True,
-                 f"{surface_id}: hidden or disabled controls cannot ground a positive action.")
+        surface_type = str(binding.get("surface_type") or "")
+        _require(surface_type in {"ribbon_button", "toolbar_action", "menu_item", "mcp_tool", "mcp_command"},
+                 f"{surface_id}: unsupported live surface type {surface_type!r}.")
+        control: Mapping[str, Any] = {}
+        rect_value = None
+        if surface_type in {"ribbon_button", "toolbar_action", "menu_item"}:
+            locator = binding.get("locator")
+            _require(isinstance(locator, Mapping), f"{surface_id}: exact UIA locator is missing.")
+            matches = [item for item in controls if _matches_locator(item, locator)]
+            _require(len(matches) == 1,
+                     f"{surface_id}: expected exactly one live UIA control; found {len(matches)}.")
+            control = matches[0]
+            _require(control.get("visible") is True and control.get("enabled") is True,
+                     f"{surface_id}: hidden or disabled controls cannot ground a positive action.")
+            rect_value = _control_rect(control, window_rect)
+        else:
+            # MCP tools/commands are live callable surfaces, not necessarily visible
+            # ribbon buttons. Their availability is proven by tools/list/list_commands.
+            _require(binding.get("visible") is True and binding.get("enabled") is True,
+                     f"{surface_id}: live MCP surface must be explicitly advertised and callable.")
         tool_key = (
             str(binding.get("native_tool_id") or ""),
             str(binding.get("tool_schema_version") or ""),
@@ -174,9 +186,6 @@ def normalise_live_catalogue(
                  f"{surface_id}: binding schema hash differs from the live host schema.")
         label = str(binding.get("label") or "")
         _require(label.strip(), f"{surface_id}: the observed control label is missing.")
-        surface_type = str(binding.get("surface_type") or "")
-        _require(surface_type in {"ribbon_button", "toolbar_action", "menu_item", "mcp_tool", "mcp_command"},
-                 f"{surface_id}: unsupported live surface type {surface_type!r}.")
         surface = {
             "surface_id": surface_id,
             "surface_type": surface_type,
@@ -189,9 +198,11 @@ def normalise_live_catalogue(
             "visible": True,
             "enabled": True,
             "automation_id": str(control.get("automation_id") or ""),
-            "control_type": str(control.get("control_type") or ""),
+            "control_type": str(control.get("control_type") or
+                                 ("MCP Tool" if surface_type == "mcp_tool" else
+                                  "MCP Command" if surface_type == "mcp_command" else "")),
             "screenshot_sha256": screenshot_hash,
-            "screen_rect": _control_rect(control, window_rect),
+            **({"screen_rect": rect_value} if rect_value is not None else {}),
         }
         surfaces.append(surface)
 
