@@ -1,0 +1,140 @@
+{
+  "schema_version": "nextai.phase3.host-acceptance-status.v1",
+  "as_of": "2026-12-27",
+  "repository": "28royalpapi/Next3D",
+  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "accepted_implementation": {
+    "pull_request": 19,
+    "url": "https://github.com/28royalpapi/Next3D/pull/19",
+    "merged": true,
+    "merge_commit": "32e53f93e0d8ba20c951b7f74858dec7bc3e6046",
+    "checks": [
+      {
+        "name": "Validate read-only UI capture contract / ubuntu-24.04",
+        "status": "success"
+      },
+      {
+        "name": "Validate read-only UI capture contract / windows-2025",
+        "status": "success"
+      }
+    ],
+    "unit_tests": {
+      "bimcraft_freecad_linux_persistence": {
+        "passed": 22,
+        "failed": 0
+      },
+      "common_ui_capture_and_toolbar_validator": {
+        "passed": 19,
+        "failed": 0
+      }
+    }
+  },
+  "hosts": {
+    "freecad": {
+      "status": "PASS_CONTROLLED_NATIVE_UI_TO_TYPED_TOOL_EVIDENCE",
+      "version": "26.3.0.20261203 (Git shallow)",
+      "workbench": "DraftWorkbench",
+      "screenshot_sha256": "d1856a80e45f59664854fe55177656096dec99fbb51047cbc44efd01f23c6c00",
+      "catalogue_sha256": "402ae8253d0027ceb79beff59bdd98adc0b49647984dcdb158efc904c454480b",
+      "visible_surface_count": 6,
+      "exercised_surface": "freecad:Draft Creation:Draft_Rectangle",
+      "native_command_id": "Draft_Rectangle",
+      "native_tool_id": "freecad.create_draft_rectangle",
+      "tool_schema_version": "1.0.0",
+      "input_schema_sha256": "6068f5588998a4a9b9dfb06d708e5129181014f25e5ad6d74239878a899dd35f",
+      "action": {
+        "arguments": {
+          "length_mm": 4000,
+          "width_mm": 3000,
+          "origin_mm": [
+            0,
+            0,
+            0
+          ]
+        },
+        "geometry": {
+          "valid": true,
+          "edges": 4,
+          "x_length_mm": 4000,
+          "y_length_mm": 3000,
+          "perimeter_mm": 14000
+        }
+      },
+      "actual_undo": "PASS",
+      "save_close_reopen": "PASS_PERSISTENT_NATIVE_STATE_HASH_MATCH",
+      "native_project_sha256": "0c90e2e70c860aab080f196ec76116ffd5e784308adb9a9b02ca2520b750ddf9",
+      "repository_toolbar_action_validator": "PASS",
+      "evidence_file_in_vercel_session": "/vercel/nextai-hosts/phase3-freecad-evidence/typed-execution/phase3-ui-to-native-tool-execution-evidence.v1.json"
+    },
+    "bimcraft": {
+      "status": "PASS_CONTROLLED_NATIVE_UI_TO_COMMAND_EVIDENCE",
+      "desktop_version": "1.0.0-pre.1",
+      "mcp_server_version": "1.0.0-pre.1",
+      "mcp_protocol_version": "2025-03-26",
+      "screenshot_sha256": "17544f98b19a8a279ccc477e94525b609c17642122aef874fac67ec9f046909b",
+      "catalogue_sha256": "4c55bef26a75e68a7eed08be7e061c7436e7067e17c30e17948d4f3ade166281",
+      "visible_surface_count": 3,
+      "exercised_surface": "bimcraft:Tools:Architecture:door",
+      "native_command_id": "door",
+      "native_tool_id": "bimcraft.execute",
+      "tool_schema_version": "2025-03-26",
+      "input_schema_sha256": "d2102569dc357d22ae036ca2875dd196757fd5482895e5feff40166818a9a184",
+      "action": {
+        "arguments": {
+          "command": "door",
+          "params": {
+            "at": [
+              2000,
+              0
+            ]
+          }
+        },
+        "geometry": {
+          "door_count": 1,
+          "width_mm": 900,
+          "height_mm": 2100,
+          "offset_mm": 2000,
+          "host_wall_guid": "aae65232-92dd-4077-add3-eecb424a8aa8"
+        }
+      },
+      "actual_undo": "PASS_EXACT_DOOR_QUERY_HASH_RESTORED",
+      "save_close_reopen": "PASS_SAME_DOOR_GUID_HOST_GUID_AND_FILE_HASH",
+      "native_project_sha256": "2898447e3eca45dab8907890ec7219fa06cf5e3eb6e4f74a0d2f0bf820bdc312",
+      "repository_toolbar_action_validator": "PASS",
+      "evidence_file_in_vercel_session": "/vercel/nextai-hosts/phase3-bimcraft-evidence/bimcraft-ui-to-native-tool-execution-evidence.v1.json",
+      "scope_note": "The file also contains four native walls created and verified after a fresh-process reopen; the accepted screenshot/control example in this record is the Door command."
+    }
+  },
+  "training_gate": {
+    "phase3_steps_target": 6000,
+    "kaggle_submission": "NOT_SUBMITTED",
+    "phase3_dataset_attached_to_kaggle": false,
+    "phase2_final_adapter_attached_to_kaggle": false,
+    "complete_phase3_training_record_count": 0,
+    "reason": [
+      "The two host examples are controlled acceptance/smoke examples, not allocated train/validation/test records.",
+      "The captured workspace screenshots are not reference-image engineering tasks.",
+      "No completed four-host source/requirement pairing and split-isolation corpus exists.",
+      "Full quota remains unmet: 3500 train, 350 validation and 350 test native sessions/groups across the agreed four-host coverage."
+    ]
+  },
+  "remaining_hosts": {
+    "autocad": {
+      "status": "NOT_RUN",
+      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+    },
+    "revit": {
+      "status": "NOT_RUN",
+      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+    }
+  },
+  "next_required_work": [
+    "Provision an eligible licensed interactive Windows VM for AutoCAD and Revit; do not use cracked installers.",
+    "Capture actual in-app ribbon/menu controls, pixel bounds, command IDs, API parameter schemas and process/window screenshots for AutoCAD and Revit.",
+    "Execute native drawing operations in those hosts and verify edits, real undo, save, close, reopen and persistent model state.",
+    "Complete architecture, coordinated same-building MEP, mechanical, and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
+    "Build and validate the agreed train/validation/test datasets and paired source/requirement hashes across all required hosts.",
+    "Attach verified Phase 2 final adapter and Phase 3 dataset inputs to Kaggle; perform preflight and only then submit the single 6000-step run."
+  ],
+  "claims_boundary": "Passing these two host acceptance examples proves the live UI-to-native-command evidence path for these specific examples only. It does not prove the trained NextAI model has learned to independently reconstruct engineering drawings, and it does not satisfy the full Phase 3 dataset or training gate."
+}
