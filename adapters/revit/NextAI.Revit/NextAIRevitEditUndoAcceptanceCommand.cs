@@ -167,23 +167,13 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
             string path = _projectPath ?? throw new InvalidOperationException("Acceptance project path was lost.");
             string receiptPath = _receiptPath ?? throw new InvalidOperationException("Receipt path was lost.");
 
+            // Save now. The tester performs a visible close/reopen in Revit;
+            // verification is a separate external command, not an
+            // OpenAndActivateDocument call inside this Idling event.
             doc.Save();
-            doc.Close(false);
-            UIDocument reopenedUi = uiapp.OpenAndActivateDocument(path);
-            Document reopened = reopenedUi.Document;
-            Wall? reopenedWall = _wallUniqueId is null ? null : reopened.GetElement(_wallUniqueId) as Wall;
-            if (reopenedWall?.Location is not LocationCurve reopenedLocation ||
-                reopenedLocation.Curve is not Line reopenedLine)
-                throw new InvalidOperationException("The wall was not found after closing and reopening the RVT.");
-
-            XYZ reopenedStart = reopenedLine.GetEndPoint(0);
-            XYZ reopenedEnd = reopenedLine.GetEndPoint(1);
-            if (!Near(reopenedStart, _originalStart!) || !Near(reopenedEnd, _originalEnd!))
-                throw new InvalidOperationException("The reopened RVT does not preserve the post-UNDO wall geometry.");
-
             WriteReceipt(new Dictionary<string, object?>
             {
-                ["status"] = "PASS",
+                ["status"] = "UNDO_AND_SAVE_PASS_CLOSE_REOPEN_PENDING",
                 ["host"] = "revit",
                 ["host_version"] = uiapp.Application.VersionNumber,
                 ["project_path"] = path,
@@ -192,16 +182,15 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
                 ["undo_status"] = "PASS",
                 ["undo_command"] = "UIApplication.PostCommand(PostableCommand.Undo)",
                 ["save_status"] = "PASS",
-                ["close_reopen_status"] = "PASS",
+                ["close_reopen_status"] = "PENDING_USER_CLOSE_REOPEN",
                 ["original_start_internal"] = Point(_originalStart!),
                 ["original_end_internal"] = Point(_originalEnd!),
-                ["reopened_start_internal"] = Point(reopenedStart),
-                ["reopened_end_internal"] = Point(reopenedEnd),
                 ["completed_utc"] = DateTimeOffset.UtcNow
             });
             TaskDialog.Show("NextAI Revit edit/undo",
-                "Native Revit edit: PASS\nNative Revit Undo: PASS\nSave: PASS\nClose and reopen: PASS\n\nReceipt: " +
-                receiptPath);
+                "Native Revit edit: PASS\\nNative Revit Undo: PASS\\nSave: PASS\\n\\n" +
+                "Close this acceptance RVT, reopen the same file, and click NextAI > Engineering Assistant > Verify Reopen. " +
+                "That final command checks the wall after a real close/reopen.\\n\\nReceipt: " + receiptPath);
             ClearPending();
         }
         catch (Exception ex)
@@ -249,4 +238,89 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
         _editedStart = null;
         _editedEnd = null;
     }
+}
+
+/// <summary>
+/// Final check after a tester closes and reopens the isolated acceptance RVT.
+/// Reads the persisted receipt, finds the same wall UniqueId, and compares its
+/// endpoints with the pre-edit baseline.
+/// </summary>
+[Transaction(TransactionMode.Manual)]
+public sealed class NextAIRevitVerifyReopenAcceptanceCommand : IExternalCommand
+{
+    public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+    {
+        Document? doc = commandData.Application.ActiveUIDocument?.Document;
+        string root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NextAI", "acceptance");
+        string expectedPath = Path.Combine(root, "nextai-revit-native-acceptance.rvt");
+        string receiptPath = Path.Combine(root, "nextai-revit-edit-undo-acceptance.json");
+
+        try
+        {
+            if (doc is null || doc.IsFamilyDocument ||
+                !string.Equals(Path.GetFullPath(doc.PathName), Path.GetFullPath(expectedPath),
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    "Open the exact NextAI acceptance RVT after closing it. This command will not verify an arbitrary project.");
+
+            if (!File.Exists(receiptPath))
+                throw new FileNotFoundException("The saved edit/undo receipt is missing.", receiptPath);
+
+            using JsonDocument receipt = JsonDocument.Parse(File.ReadAllText(receiptPath));
+            JsonElement rootElement = receipt.RootElement;
+            if (rootElement.GetProperty("status").GetString() != "UNDO_AND_SAVE_PASS_CLOSE_REOPEN_PENDING" ||
+                rootElement.GetProperty("undo_status").GetString() != "PASS" ||
+                rootElement.GetProperty("save_status").GetString() != "PASS")
+                throw new InvalidOperationException("The saved receipt does not show a completed edit, native Undo and save.");
+
+            string uniqueId = rootElement.GetProperty("wall_unique_id").GetString()
+                ?? throw new InvalidDataException("The receipt has no wall UniqueId.");
+            Wall? wall = doc.GetElement(uniqueId) as Wall;
+            if (wall?.Location is not LocationCurve location || location.Curve is not Line line)
+                throw new InvalidOperationException("The test wall was not found in the reopened project.");
+
+            XYZ start = line.GetEndPoint(0);
+            XYZ end = line.GetEndPoint(1);
+            XYZ expectedStart = ReadPoint(rootElement.GetProperty("original_start_internal"));
+            XYZ expectedEnd = ReadPoint(rootElement.GetProperty("original_end_internal"));
+            if (start.DistanceTo(expectedStart) > 1e-6 || end.DistanceTo(expectedEnd) > 1e-6)
+                throw new InvalidOperationException("The reopened wall does not match the pre-edit baseline.");
+
+            var finalReceipt = new Dictionary<string, object?>
+            {
+                ["status"] = "PASS",
+                ["host"] = "revit",
+                ["host_version"] = commandData.Application.Application.VersionNumber,
+                ["project_path"] = expectedPath,
+                ["wall_unique_id"] = uniqueId,
+                ["edit_status"] = "PASS",
+                ["undo_status"] = "PASS",
+                ["save_status"] = "PASS",
+                ["close_reopen_status"] = "PASS",
+                ["original_start_internal"] = Point(expectedStart),
+                ["original_end_internal"] = Point(expectedEnd),
+                ["reopened_start_internal"] = Point(start),
+                ["reopened_end_internal"] = Point(end),
+                ["completed_utc"] = DateTimeOffset.UtcNow
+            };
+            File.WriteAllText(receiptPath, JsonSerializer.Serialize(finalReceipt,
+                new JsonSerializerOptions { WriteIndented = true }));
+            TaskDialog.Show("NextAI Revit verification",
+                "Native edit: PASS\\nNative Undo: PASS\\nSave: PASS\\nActual close/reopen: PASS\\n\\nReceipt: " + receiptPath);
+            return Result.Succeeded;
+        }
+        catch (Exception ex)
+        {
+            message = ex.Message;
+            TaskDialog.Show("NextAI Revit reopen verification failed", ex.Message);
+            return Result.Failed;
+        }
+    }
+
+    private static XYZ ReadPoint(JsonElement value) =>
+        new(value[0].GetDouble(), value[1].GetDouble(), value[2].GetDouble());
+
+    private static double[] Point(XYZ value) => new[] { value.X, value.Y, value.Z };
 }
