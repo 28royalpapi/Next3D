@@ -113,5 +113,11 @@ class AutodeskAcceptancePackageInstallerTests(unittest.TestCase):
         self.assertIn('SelectSingleNode("/RevitAddIns/AddIn/Assembly")', self.installer)
         self.assertIn("[System.IO.Path]::GetFullPath($installedAssembly)", self.installer)
 
+    def test_runtime_switch_replaces_only_nextai_variant_for_same_year(self):
+        self.assertIn('Get-ChildItem -LiteralPath $targetRoot -Directory -Filter "NextAI-$Year-*.bundle"', self.installer)
+        self.assertIn('$otherRuntimes = @("net48", "net8", "net10")', self.installer)
+        self.assertIn('$stalePayload = Join-Path $targetRoot "NextAI-$otherRuntime"', self.installer)
+        self.assertIn('Join-Path $appData "Autodesk/Revit/Addins/$Year"', self.installer)
+
 if __name__ == "__main__":
     unittest.main()
