@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
+import json
 import sys
 import unittest
 
@@ -94,6 +96,42 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             privacy_review=privacy or self.privacy,
         )
 
+    def normalized_ui_catalogue(self, manifest):
+        surfaces = []
+        for binding in manifest["surface_bindings"]:
+            surfaces.append({
+                **binding,
+                "screenshot_sha256": "c" * 64,
+            })
+        catalogue = {
+            "schema_version": "nextai.native-ui-action-surface.v1",
+            "host_id": "bimcraft",
+            "application_version": manifest["application_version"],
+            "captured_at_utc": "2026-12-27T08:30:00+00:00",
+            "read_only": True,
+            "actions_invoked": False,
+            "discovery_source": {
+                "live_runtime": True,
+                "source": "BIMCraft live MCP tools/list and list_commands",
+            },
+            "ui_capture": {
+                "capture_source": "active_application_window",
+                "process_id": 4321,
+                "process_name": "BIMCraft.exe",
+                "window_title": "BIMCraft - Test Project",
+                "image_width": 1280,
+                "image_height": 720,
+                "screenshot_sha256": "c" * 64,
+                "visual_input_sheet_id": "workspace_snapshot",
+            },
+            "surface_items": surfaces,
+        }
+        catalogue["catalogue_sha256"] = hashlib.sha256(
+            json.dumps(catalogue, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+        return catalogue
+
     def test_admits_only_live_native_commands_with_explicit_parameter_types(self):
         result = self.build()
         self.assertEqual(result["host_id"], "bimcraft")
@@ -172,6 +210,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
             approved=False,
             session_manifest=manifest,
+            native_ui_catalogue=self.normalized_ui_catalogue(manifest),
         )
         self.assertEqual(pending["status"], "awaiting_user_approval")
         self.assertEqual(calls, [])
@@ -182,6 +221,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
             approved=True,
             session_manifest=manifest,
+            native_ui_catalogue=self.normalized_ui_catalogue(manifest),
         )
         self.assertEqual(result["status"], "succeeded")
         self.assertTrue(result["observable_model_change"])
@@ -206,6 +246,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                 arguments={"start": [0, 0], "end": [1, 1], "height": 3},
                 approved=True,
                 session_manifest=manifest,
+                native_ui_catalogue=self.normalized_ui_catalogue(manifest),
             )
         with self.assertRaisesRegex(BIMCraftMCPError, "Invalid arguments"):
             client.execute_phase3_native_tool(
