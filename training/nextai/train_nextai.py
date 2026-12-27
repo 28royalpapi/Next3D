@@ -37,6 +37,7 @@ PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shap
 PHASE3_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json"
 PHASE3_TRAINING_PROFILE = json.loads(PHASE3_PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE3_OPERATOR_STEPS = int(PHASE3_TRAINING_PROFILE["optimizer_steps"]["planned_additional_steps"])
+PHASE3_STAGE_ORDER = tuple(str(stage["name"]) for stage in PHASE3_TRAINING_PROFILE["stages"])
 PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_for_full_6000_step_run"]
 PHASE3_MINIMUM_PAIRED_GROUPS = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_per_split"]
 PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_by_family_per_split"]
@@ -226,7 +227,10 @@ def validate_operator_phase3_manifest(
     data_dir: Path,
     max_steps: int,
 ) -> dict[str, Any]:
-    """Fail closed unless Phase 3 contains real, versioned native execution traces."""
+    """Validate one explicit Phase 3 evidence mode without conflating virtual and native results."""
+    if manifest.get("schema_version") == "nextai.phase3.virtual-cad-bim-dataset.v1":
+        from operator_phase3.build_virtual_phase3_dataset import validate_virtual_dataset
+        return validate_virtual_dataset(manifest, data_dir, max_steps=max_steps, require_full=True)
     if max_steps != PHASE3_OPERATOR_STEPS:
         raise ValueError(
             f"Phase 3 requires exactly {PHASE3_OPERATOR_STEPS} additional optimizer steps; "
@@ -725,12 +729,19 @@ LEGACY_CURRICULUM_STAGES = (
     "engineering_disciplines",
     "integrated_projects",
 )
-CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
+CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + PHASE3_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
 
 
 def curriculum_stage_for_record(row: dict[str, Any]) -> str:
     """Map a record to the progressive engineering learning stage."""
     explicit = str(row.get("curriculum_stage") or "").strip()
+    if row.get("phase") == "operator_phase3":
+        if explicit not in PHASE3_STAGE_ORDER:
+            raise ValueError(
+                "Phase 3 operator record is missing an explicit Phase 3 curriculum stage: "
+                + str(row.get("record_id") or "<unknown>")
+            )
+        return explicit
     if explicit in CURRICULUM_STAGE_ORDER:
         return explicit
     if row.get("phase") == "operator_phase2":
@@ -1499,6 +1510,7 @@ def main() -> int:
         "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
+        "phase3_execution_mode": phase3_manifest.get("execution_mode", "native_execution") if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
@@ -1651,6 +1663,7 @@ def main() -> int:
         "phase3_optimizer_steps_completed": int(trainer.state.global_step) if args.phase3 else None,
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
+        "phase3_execution_mode": phase3_manifest.get("execution_mode", "native_execution") if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
