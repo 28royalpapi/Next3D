@@ -224,14 +224,16 @@ def build_bimcraft_phase3_session_manifest(
         _require(tool_id not in seen_tool_ids,
                  f"Two live BIMCraft commands normalize to the same tool ID: {tool_id}")
         seen_tool_ids.add(tool_id)
+        schema_sha256 = _sha256(schema)
         available_tools.append({
             "host": "bimcraft",
             "tool_id": tool_id,
             "schema_version": schema_version,
             "schema": schema,
+            "schema_sha256": schema_sha256,
             "read_only": False,
             "native_command_identifier": command_id,
-            "executor": "BIMCraftMCPClient.execute_atomic",
+            "executor": "BIMCraftMCPClient.execute_phase3_native_tool",
             "mcp_mutation_tool": "script",
         })
         label = str(command.get("label") or command.get("title") or command_id).strip()
@@ -243,7 +245,7 @@ def build_bimcraft_phase3_session_manifest(
             "native_command_identifier": command_id,
             "native_tool_id": tool_id,
             "tool_schema_version": schema_version,
-            "input_schema_sha256": _sha256(schema),
+            "input_schema_sha256": schema_sha256,
             "visible": True,
             "enabled": True,
         })
