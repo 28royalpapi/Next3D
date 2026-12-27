@@ -60,18 +60,24 @@ def _window_for_process(process_id: int, expected_title: str) -> tuple[int, str]
     return matches[0]
 
 
-def _action_index(raw_catalogue: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    output: dict[str, dict[str, Any]] = {}
+def _action_index(raw_catalogue: Mapping[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    # FreeCAD legitimately repeats commands across toolbars (for example snap
+    # controls). The surface binding includes its exact toolbar path, so index
+    # by (toolbar title, command ID) rather than guessing which duplicate wins.
+    output: dict[tuple[str, str], dict[str, Any]] = {}
     for toolbar in raw_catalogue.get("toolbars", []):
         if not isinstance(toolbar, Mapping):
             continue
+        toolbar_title = str(toolbar.get("title") or "Toolbar")
         for action in toolbar.get("actions", []):
             if not isinstance(action, Mapping):
                 continue
             command = str(action.get("object_name") or action.get("command_data") or "").strip()
+            key = (toolbar_title, command)
             if command:
-                _require(command not in output, f"Duplicate live FreeCAD command identifier: {command}")
-                output[command] = dict(action, _toolbar_title=str(toolbar.get("title") or "Toolbar"))
+                _require(key not in output,
+                         f"Duplicate live FreeCAD command {command!r} within toolbar {toolbar_title!r}.")
+                output[key] = dict(action, _toolbar_title=toolbar_title)
     return output
 
 
@@ -134,8 +140,11 @@ def capture_linux_ui_bundle(
     for binding in manifest.get("surface_bindings", []):
         locator = binding.get("locator") or {}
         command = str(binding.get("native_command_identifier") or "").strip()
-        action = action_index.get(command)
-        _require(action is not None, f"{binding.get('surface_id')}: native command {command!r} is absent from the live Qt catalogue.")
+        panel_path = binding.get("panel_path") or []
+        toolbar_title = str(panel_path[-1]) if panel_path else "Toolbar"
+        action = action_index.get((toolbar_title, command))
+        _require(action is not None,
+                 f"{binding.get('surface_id')}: native command {command!r} is absent from live toolbar {toolbar_title!r}.")
         rect = action.get("screen_rect")
         _require(isinstance(rect, Mapping), f"{command}: live Qt button rectangle is missing.")
         _require(action.get("visible") is True and action.get("enabled") is True
