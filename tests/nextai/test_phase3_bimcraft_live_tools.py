@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "adapters" / "bimcraft"))
-from phase3_live_tools import (
-    BIMCraftPhase3ManifestError,
-    build_bimcraft_phase3_session_manifest,
-)
+sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
+MODULE_PATH = ROOT / "adapters" / "bimcraft" / "phase3_live_tools.py"
+MODULE_SPEC = importlib.util.spec_from_file_location("nextai_bimcraft_phase3_live_tools", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(MODULE_SPEC)
+assert MODULE_SPEC and MODULE_SPEC.loader
+MODULE_SPEC.loader.exec_module(MODULE)
+BIMCraftPhase3ManifestError = MODULE.BIMCraftPhase3ManifestError
+build_bimcraft_phase3_session_manifest = MODULE.build_bimcraft_phase3_session_manifest
 
 
 class BIMCraftPhase3LiveToolsTests(unittest.TestCase):
