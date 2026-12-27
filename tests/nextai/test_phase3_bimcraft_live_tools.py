@@ -216,6 +216,24 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                 session_manifest=manifest,
             )
 
+    def test_native_dispatch_rejects_live_mcp_script_schema_drift(self):
+        manifest = self.build()
+        wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
+        current = dict(manifest, script_mcp_schema_sha256="0" * 64)
+        client = object.__new__(BIMCraftMCPClient)
+        client.read_only = False
+        client.build_phase3_session_manifest = lambda **kwargs: current
+        client.inspect_model = lambda: self.fail("Should reject before inspection.")
+        client.execute_atomic = lambda *args, **kwargs: self.fail("Should reject before execution.")
+        with self.assertRaisesRegex(BIMCraftMCPError, "command catalogue changed"):
+            client.execute_phase3_native_tool(
+                tool_id=wall["tool_id"],
+                tool_schema_version=wall["schema_version"],
+                arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
+                approved=True,
+                session_manifest=manifest,
+            )
+
     def test_native_dispatch_does_not_issue_positive_receipt_without_observable_change(self):
         manifest = self.build()
         wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
