@@ -157,9 +157,44 @@ public sealed class NextAINativeAcceptanceCommand : IExternalCommand
 
             var nativeReceipt = FloorPlanBuilder.BuildMultiStorey(uiapp, specification, userApproved: true);
             Document created = uiapp.ActiveUIDocument.Document;
+
+            // Add a dedicated, unhosted native wall outside the floor plate.
+            // Edit/Undo acceptance must never select a customer's wall or one
+            // hosting a generated door/window.
+            Level undoFixtureLevel = new FilteredElementCollector(created)
+                .OfClass(typeof(Level)).Cast<Level>()
+                .First(level => string.Equals(level.Name,
+                    "NextAI Acceptance Ground", StringComparison.OrdinalIgnoreCase));
+            WallType undoFixtureWallType = new FilteredElementCollector(created)
+                .OfClass(typeof(WallType)).Cast<WallType>()
+                .First(type => type.Kind == WallKind.Basic);
+            double fixtureX = UnitUtils.ConvertToInternalUnits(18000, UnitTypeId.Millimeters);
+            double fixtureY = UnitUtils.ConvertToInternalUnits(-6000, UnitTypeId.Millimeters);
+            double fixtureLength = UnitUtils.ConvertToInternalUnits(4000, UnitTypeId.Millimeters);
+            double fixtureHeight = UnitUtils.ConvertToInternalUnits(3000, UnitTypeId.Millimeters);
+            Wall undoFixtureWall;
+            using (Transaction fixtureTransaction = new(created, "NextAI: create isolated Undo acceptance wall"))
+            {
+                fixtureTransaction.Start();
+                Line fixtureLine = Line.CreateBound(
+                    new XYZ(fixtureX, fixtureY, undoFixtureLevel.Elevation),
+                    new XYZ(fixtureX + fixtureLength, fixtureY, undoFixtureLevel.Elevation));
+                undoFixtureWall = Wall.Create(
+                    created, fixtureLine, undoFixtureWallType.Id, undoFixtureLevel.Id,
+                    fixtureHeight, 0, false, false);
+                Parameter fixtureComments = undoFixtureWall.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+                    ?? throw new InvalidOperationException("The Revit Undo fixture wall has no writable Comments parameter.");
+                if (fixtureComments.IsReadOnly)
+                    throw new InvalidOperationException("The Revit Undo fixture wall Comments parameter is read-only.");
+                fixtureComments.Set("NextAI native edit undo acceptance fixture");
+                fixtureTransaction.Commit();
+            }
             created.Regenerate();
             created.Save();
             report["native_receipt"] = nativeReceipt;
+            report["undo_fixture_wall_unique_id"] = undoFixtureWall.UniqueId;
+            report["undo_fixture_wall_length_mm"] = 4000;
+            report["undo_fixture_wall_height_mm"] = 3000;
 
             File.Copy(projectPath, reopenPath, overwrite: true);
             ModelPath reopenModelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(reopenPath);
