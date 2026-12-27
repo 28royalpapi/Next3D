@@ -1,0 +1,71 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class AutoCADNativeUndoAcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAINativeUndoAcceptanceCommands.cs").read_text()
+        cls.registration = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAINativeUndoAcceptanceRegistration.cs").read_text()
+
+    def test_three_explicit_native_acceptance_commands_exist(self):
+        for command in ("NEXTAIEDITUNDO", "NEXTAIVERIFYUNDO", "NEXTAIVERIFYREOPEN"):
+            with self.subTest(command=command):
+                self.assertIn(f'CommandMethod("{command}"', self.source)
+
+    def test_edit_is_confined_to_the_isolated_acceptance_drawing(self):
+        self.assertIn("nextai-autocad-native-acceptance.dwg", self.source)
+        self.assertIn("Safety stop", self.source)
+        self.assertIn("Path.GetFullPath(doc.Name)", self.source)
+
+    def test_real_geometry_edit_and_native_save_are_checked(self):
+        self.assertIn("entity.TransformBy(Matrix3d.Displacement", self.source)
+        self.assertIn('doc.Editor.Command("_.QSAVE")', self.source)
+        self.assertIn("ExtentsSnapshot.Equal(current, _baseline)", self.source)
+
+    def test_close_reopen_uses_persisted_handle_and_geometry_baseline(self):
+        self.assertIn("Database.GetObjectId", self.source)
+        self.assertIn("receipt.EntityHandle", self.source)
+        self.assertIn("receipt.ReopenedExtents = reopened", self.source)
+
+    def test_command_class_is_registered(self):
+        self.assertIn("CommandClass(typeof(NextAI.AutoCAD.NextAINativeUndoAcceptanceCommands))", self.registration)
+
+
+class RevitNativeUndoAcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (ROOT / "adapters/revit/NextAI.Revit/NextAIRevitEditUndoAcceptanceCommand.cs").read_text()
+        cls.application = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text()
+
+    def test_uses_revit_native_undo_command(self):
+        self.assertIn("PostableCommand.Undo", self.source)
+        self.assertIn("uiapp.PostCommand(undo)", self.source)
+        self.assertIn("uiapp.CanPostCommand(undo)", self.source)
+
+    def test_real_wall_edit_is_measured_and_reverted(self):
+        self.assertIn('new(document, "NextAI native wall edit', self.source)
+        self.assertIn("locationCurve.Curve = translated", self.source)
+        self.assertIn("Near(currentStart, _originalStart!)", self.source)
+        self.assertIn("Near(currentEnd, _originalEnd!)", self.source)
+
+    def test_save_close_reopen_and_persistence_are_explicit(self):
+        self.assertIn("doc.Save()", self.source)
+        self.assertIn("doc.Close(false)", self.source)
+        self.assertIn("uiapp.OpenAndActivateDocument(path)", self.source)
+        self.assertIn("close_reopen_status", self.source)
+
+    def test_only_runs_against_the_isolated_acceptance_project(self):
+        self.assertIn("nextai-revit-native-acceptance.rvt", self.source)
+
+    def test_revit_ribbon_exposes_the_edit_undo_check(self):
+        self.assertIn('"NextAIEditUndoAcceptance"', self.application)
+        self.assertIn('"Edit + Undo"', self.application)
+        self.assertIn("NextAIRevitEditUndoAcceptanceCommand", self.application)
+
+
+if __name__ == "__main__":
+    unittest.main()
