@@ -396,12 +396,12 @@ class BIMCraftMCPClient:
             native_ui_catalogue["discovery_source"].get("live_runtime") is not True
         ):
             raise BIMCraftMCPError("The normalized BIMCraft UI catalogue is stale, untrusted or from a different host version.")
-        surface_id = "bimcraft.command." + command_id.casefold()
         surface_binding = next(
             (item for item in session_manifest.get("surface_bindings", [])
              if item.get("native_tool_id") == tool_id),
             None,
         )
+        surface_id = str(surface_binding.get("surface_id") or "") if isinstance(surface_binding, Mapping) else ""
         _require_binding = (
             isinstance(surface_binding, Mapping) and
             surface_binding.get("surface_id") == surface_id and
@@ -410,6 +410,16 @@ class BIMCraftMCPClient:
         )
         if not _require_binding:
             raise BIMCraftMCPError("The native tool does not match the command surface in the approved BIMCraft session manifest.")
+        catalogue_payload = {
+            key: value for key, value in native_ui_catalogue.items()
+            if key != "catalogue_sha256"
+        }
+        expected_catalogue_sha256 = hashlib.sha256(
+            json.dumps(catalogue_payload, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+        if native_ui_catalogue.get("catalogue_sha256") != expected_catalogue_sha256:
+            raise BIMCraftMCPError("The normalized BIMCraft UI catalogue fingerprint does not match its content.")
         live_surfaces = {
             str(item.get("surface_id") or ""): item
             for item in native_ui_catalogue.get("surface_items", [])
