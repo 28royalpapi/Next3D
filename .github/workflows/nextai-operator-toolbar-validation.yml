@@ -217,9 +217,8 @@ jobs:
           $hostSlug = $hostName.ToLowerInvariant()
           $year = "${{ matrix.year }}"
           $runtime = "${{ matrix.runtime }}"
-          $assembly = Join-Path $env:GITHUB_WORKSPACE "build/nextai-acceptance/$hostName/$year/$runtime/$(
-            if ($hostName -eq "AutoCAD") { "NextAI.AutoCAD.dll" } else { "NextAI.Revit.dll" }
-          )"
+          $assemblyName = if ($hostName -eq "AutoCAD") { "NextAI.AutoCAD.dll" } else { "NextAI.Revit.dll" }
+          $assembly = Join-Path $env:GITHUB_WORKSPACE "build/nextai-acceptance/$hostName/$year/$runtime/$assemblyName"
           python scripts/package_nextai_autodesk_addins.py --host $hostSlug --year $year --runtime $runtime --assembly $assembly --destination-root "dist/NextAI-Autodesk"
           if ($LASTEXITCODE -ne 0) { throw "Could not package $hostName $year $runtime." }
 
