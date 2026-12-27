@@ -13,7 +13,7 @@ namespace NextAI.Revit;
 /// <summary>
 /// Moves a wall in the isolated NextAI acceptance RVT, invokes Revit's native
 /// Undo through PostCommand, verifies the original geometry, then saves.
-— The tester closes/reopens the RVT and runs the separate verification command.
+/// The tester closes/reopens the RVT and runs the separate verification command.
 /// </summary>
 [Transaction(TransactionMode.Manual)]
 public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
