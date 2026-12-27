@@ -45,6 +45,18 @@ The AutoCAD adapter already registers the command **NEXTAIACCEPTANCE** in NextAI
 
 The current acceptance verifies four native 2D room layouts, wall/partition layers, room labels, dimensions, one door and two window representations, plus DWG save/reopen and the reopened entity/layer inventory.
 
+### AutoCAD edit, native Undo and actual close/reopen
+
+After `NEXTAIACCEPTANCE` writes the acceptance drawing, open the resulting `%LOCALAPPDATA%/NextAI/acceptance/nextai-autocad-native-acceptance.dwg` as the active drawing. The additional commands are registered in the same plug-in:
+
+1. Run `NEXTAIEDITUNDO` and select one of the generated native curves. The command records its geometry, then commits a 500-unit move.
+2. Use AutoCAD's own Undo (Ctrl+Z or `U`) once.
+3. Run `NEXTAIVERIFYUNDO`. It checks that the original geometry is restored and saves with `QSAVE`.
+4. Close the acceptance DWG in AutoCAD, reopen that exact DWG, and run `NEXTAIVERIFYREOPEN`.
+5. Inspect `%LOCALAPPDATA%/NextAI/acceptance/nextai-autocad-edit-undo-acceptance.json`. It reports PASS only when the entity handle still resolves and its geometry matches the pre-edit baseline after reopening.
+
+These commands refuse to operate on drawings other than the isolated NextAI acceptance file. The real Undo and close/reopen are intentionally performed in the AutoCAD desktop UI, not simulated by a database-only test.
+
 **Known AutoCAD limitation:** this acceptance is a native 2D plan workflow. Its receipt explicitly says that the current AutoCAD builder does not generate a 3D roof or combined elevations. Passing this test does not mean AutoCAD has passed full multi-storey BIM, roof or elevation acceptance, and it does not test the LLM's independent brief reasoning.
 
 ## 3. Run the installed Revit 2025 test
@@ -57,6 +69,8 @@ The Revit add-in registers a ribbon button named **Native Test** backed by NextA
 4. Inspect the new acceptance RVT and receipt under %LOCALAPPDATA%/NextAI/acceptance/.
 
 The command leaves the original fixture untouched. It saves a separate copy, creates two independent levels/floor plans with different floor-plate sizes and a shifted first floor, creates native Revit Walls and bounded Rooms, creates wall-hosted door/window FamilyInstances, adds a stair plan detail, saves, reopens the project and verifies the native objects.
+
+The NextAI ribbon also exposes **Edit + Undo**. Run it while the generated `nextai-revit-native-acceptance.rvt` is active. It moves one native wall in a named Revit transaction, posts Revit's own Undo command, checks that the wall returns to its recorded baseline, saves the acceptance project, closes it, reopens it, and checks the wall again. Its receipt is `%LOCALAPPDATA%/NextAI/acceptance/nextai-revit-edit-undo-acceptance.json`.
 
 **Known Revit limitation:** the current stair is represented by 2D Revit DetailCurve objects, not a native 3D Revit Stair. The test does not generate structural floor slabs, a native roof or four whole-building elevations. The receipt records these limitations explicitly. Passing this test is not full Revit engineering acceptance.
 
