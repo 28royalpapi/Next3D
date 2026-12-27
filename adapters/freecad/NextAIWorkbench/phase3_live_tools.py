@@ -66,6 +66,17 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
     discovery = native_ui_catalogue.get("discovery_source") or {}
     _require(discovery.get("read_only") is True and discovery.get("actions_invoked") is False,
              "FreeCAD command discovery must be read-only.")
+    _require(discovery.get("control_geometry") == "QToolBar.widgetForAction/mapTo(main_window)/visibleRegion",
+             "FreeCAD live UI capture must include screenshot-relative widget geometry.")
+    bounds = native_ui_catalogue.get("capture_bounds")
+    _require(isinstance(bounds, Mapping), "FreeCAD main-window screenshot bounds are missing.")
+    try:
+        capture_width = int(bounds.get("width"))
+        capture_height = int(bounds.get("height"))
+    except (TypeError, ValueError):
+        raise FreeCADPhase3ManifestError("FreeCAD main-window screenshot bounds are invalid.")
+    _require(capture_width > 0 and capture_height > 0,
+             "FreeCAD main-window screenshot bounds must be positive.")
     result: dict[str, list[dict[str, Any]]] = {}
     for toolbar in native_ui_catalogue.get("toolbars", []):
         if not isinstance(toolbar, Mapping):
@@ -77,6 +88,22 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
             if not isinstance(action, Mapping):
                 continue
             if action.get("visible") is not True or action.get("enabled") is not True:
+                continue
+            # A QAction may be logically visible while its QToolButton is clipped
+            # or beyond the screenshot edge. Such a control is not a real visual
+            # target for the shipped operator and must never enter training.
+            if action.get("control_fully_visible") is not True:
+                continue
+            rect = action.get("screen_rect")
+            if not isinstance(rect, Mapping):
+                continue
+            try:
+                x, y = int(rect.get("x")), int(rect.get("y"))
+                width, height = int(rect.get("width")), int(rect.get("height"))
+            except (TypeError, ValueError):
+                continue
+            if (x < 0 or y < 0 or width <= 0 or height <= 0
+                    or x + width > capture_width or y + height > capture_height):
                 continue
             command_ids = {
                 str(action.get("object_name") or "").strip(),
@@ -159,10 +186,14 @@ def build_freecad_phase3_session_manifest(
         # Qt QAction objectName and Windows UIA AutomationId are not
         # guaranteed to be identical. Use the exact visible label; duplicate
         # buttons are rejected by the capture utility rather than guessed.
+        screen_rect = {
+            key: int(action["screen_rect"][key])
+            for key in ("x", "y", "width", "height")
+        }
         locator = (
-            {"name": action_text, "control_type": "Button"}
+            {"name": action_text, "control_type": "Button", "screen_rect": screen_rect}
             if action_text
-            else {"automation_id": object_name, "control_type": "Button"}
+            else {"automation_id": object_name, "control_type": "Button", "screen_rect": screen_rect}
         )
         _require(bool(object_name or action_text),
                  f"Live FreeCAD action {command_id!r} has no exact UI Automation locator.")
@@ -176,6 +207,8 @@ def build_freecad_phase3_session_manifest(
             "native_tool_id": tool_id,
             "tool_schema_version": schema_version,
             "input_schema_sha256": _sha256(parameters),
+            "screen_rect": screen_rect,
+            "coordinate_space": "active_main_window_capture",
             "locator": locator,
         })
 
