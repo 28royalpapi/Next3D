@@ -59,11 +59,24 @@ Required Revit receipt:
 
 The receipt must show `status=PASS`, `undo_status=PASS`, `save_status=PASS` and `close_reopen_status=PASS`.
 
-## 5. Evidence to return
+## 5. Capture evidence
+
+The kit includes `Capture-NextAI-Autodesk-Acceptance-Screen.ps1`. It captures the full Windows virtual desktop and appends a SHA-256 entry to a screenshot manifest. Close unrelated/private windows before capturing because the helper records the entire visible desktop.
+
+Run it once at each stage. For AutoCAD 2027, for example:
+
+```powershell
+.\Capture-NextAI-Autodesk-Acceptance-Screen.ps1 -AutodeskHost AutoCAD -Year 2027 -Runtime net10 -Stage addin-loaded
+.\Capture-NextAI-Autodesk-Acceptance-Screen.ps1 -AutodeskHost AutoCAD -Year 2027 -Runtime net10 -Stage native-execution
+.\Capture-NextAI-Autodesk-Acceptance-Screen.ps1 -AutodeskHost AutoCAD -Year 2027 -Runtime net10 -Stage undo-restored
+.\Capture-NextAI-Autodesk-Acceptance-Screen.ps1 -AutodeskHost AutoCAD -Year 2027 -Runtime net10 -Stage reopened
+```
+
+Use the same four stages for Revit, substituting `-AutodeskHost Revit` and the installed year/runtime. The captures and `screenshot-evidence.v1.json` are stored under `%LOCALAPPDATA%/NextAI/acceptance/evidence/[host]/[year]/[runtime]/`.
 
 For each host/version/runtime, retain:
-- the complete JSON receipt (do not edit its contents);
-- screenshots showing the add-in loaded, the native object after creation, the restored object after Undo, and the reopened document;
+- the complete JSON acceptance receipt (do not edit its contents);
+- all four PNG screenshots and the generated screenshot manifest;
 - the host product/version and exact runtime variant;
 - any error/dialog text if a step fails.
 
