@@ -6,6 +6,7 @@ BIMCraft's live command catalogue, are dry-run first, and require explicit appro
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
