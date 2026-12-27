@@ -10,6 +10,8 @@ from phase3_live_tools import (
     BIMCraftPhase3ManifestError,
     build_bimcraft_phase3_session_manifest,
 )
+sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
+from mcp_client import BIMCraftMCPClient, BIMCraftMCPError
 
 
 class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
@@ -152,6 +154,86 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             self.build(privacy={**self.privacy, "permission_status": "pending"})
         with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "absent of personal data"):
             self.build(privacy={**self.privacy, "contains_personal_data": True, "redaction_status": "pending"})
+
+    def test_native_dispatch_requires_user_approval_and_exact_live_tool_schema(self):
+        manifest = self.build()
+        wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
+        calls = []
+        states = iter([{"elements": 1}, {"elements": 2}])
+        client = object.__new__(BIMCraftMCPClient)
+        client.read_only = False
+        client.build_phase3_session_manifest = lambda **kwargs: manifest
+        client.inspect_model = lambda: next(states)
+        client.execute_atomic = lambda steps, approved=False: calls.append((steps, approved)) or {"status": "dry_run_and_execute_passed"}
+
+        pending = client.execute_phase3_native_tool(
+            tool_id=wall["tool_id"],
+            tool_schema_version=wall["schema_version"],
+            arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
+            approved=False,
+            session_manifest=manifest,
+        )
+        self.assertEqual(pending["status"], "awaiting_user_approval")
+        self.assertEqual(calls, [])
+
+        result = client.execute_phase3_native_tool(
+            tool_id=wall["tool_id"],
+            tool_schema_version=wall["schema_version"],
+            arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
+            approved=True,
+            session_manifest=manifest,
+        )
+        self.assertEqual(result["status"], "succeeded")
+        self.assertTrue(result["observable_model_change"])
+        self.assertEqual(calls[0][0], [{
+            "command": "wall",
+            "params": {"start": [0, 0], "end": [1000, 0], "height": 3000},
+        }])
+        self.assertTrue(calls[0][1])
+
+    def test_native_dispatch_rejects_stale_schema_or_invalid_arguments(self):
+        manifest = self.build()
+        wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
+        client = object.__new__(BIMCraftMCPClient)
+        client.read_only = False
+        client.build_phase3_session_manifest = lambda **kwargs: manifest
+        client.inspect_model = lambda: {"elements": 1}
+        client.execute_atomic = lambda *args, **kwargs: self.fail("Must reject before execution.")
+        with self.assertRaisesRegex(BIMCraftMCPError, "schema version changed"):
+            client.execute_phase3_native_tool(
+                tool_id=wall["tool_id"],
+                tool_schema_version="stale-version",
+                arguments={"start": [0, 0], "end": [1, 1], "height": 3},
+                approved=True,
+                session_manifest=manifest,
+            )
+        with self.assertRaisesRegex(BIMCraftMCPError, "Invalid arguments"):
+            client.execute_phase3_native_tool(
+                tool_id=wall["tool_id"],
+                tool_schema_version=wall["schema_version"],
+                arguments={"start": [0, 0], "height": 3},
+                approved=True,
+                session_manifest=manifest,
+            )
+
+    def test_native_dispatch_does_not_issue_positive_receipt_without_observable_change(self):
+        manifest = self.build()
+        wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
+        states = iter([{"elements": 1}, {"elements": 1}])
+        client = object.__new__(BIMCraftMCPClient)
+        client.read_only = False
+        client.build_phase3_session_manifest = lambda **kwargs: manifest
+        client.inspect_model = lambda: next(states)
+        client.execute_atomic = lambda *args, **kwargs: {"result": "returned"}
+        result = client.execute_phase3_native_tool(
+            tool_id=wall["tool_id"],
+            tool_schema_version=wall["schema_version"],
+            arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
+            approved=True,
+            session_manifest=manifest,
+        )
+        self.assertEqual(result["status"], "execution_unverified_no_observable_change")
+        self.assertFalse(result["observable_model_change"])
 
     def test_rejects_a_command_catalogue_without_server_or_protocol_identity(self):
         live = {**self.live, "protocol_version": ""}
