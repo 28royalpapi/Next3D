@@ -283,7 +283,7 @@ jobs:
               $manifest = Join-Path $root "$hostName/$year/$runtime/NextAI.bundle/PackageContents.xml"
               if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { throw "AutoCAD $year/$runtime package is missing." }
             } else {
-              $addinRoot = Join-Path $root "$hostName/$year/$runtime"
+              $addinRoot = Join-Path $root "$hostName/$year/$runtime/Addins"
               $manifest = Join-Path $addinRoot "NextAI-$runtime.addin"
               $assembly = Join-Path $addinRoot "NextAI-$runtime/NextAI.Revit.dll"
               if (!(Test-Path -LiteralPath $manifest -PathType Leaf) -or
