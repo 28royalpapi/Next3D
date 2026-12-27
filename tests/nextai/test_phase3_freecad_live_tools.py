@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "adapters" / "freecad" / "NextAIWorkbench"))
-from phase3_live_tools import (
-    FreeCADPhase3ManifestError,
-    build_freecad_phase3_session_manifest,
-)
+MODULE_PATH = ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "phase3_live_tools.py"
+MODULE_SPEC = importlib.util.spec_from_file_location("nextai_freecad_phase3_live_tools", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(MODULE_SPEC)
+assert MODULE_SPEC and MODULE_SPEC.loader
+MODULE_SPEC.loader.exec_module(MODULE)
+FreeCADPhase3ManifestError = MODULE.FreeCADPhase3ManifestError
+build_freecad_phase3_session_manifest = MODULE.build_freecad_phase3_session_manifest
 
 
 class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
