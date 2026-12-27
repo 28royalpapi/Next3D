@@ -1,0 +1,91 @@
+name: NextAI Phase 3 virtual CAD-BIM dataset
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Phase 3 virtual training branch
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-phase3-virtual-cad-bim-training-20261227
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CPU dataset dependencies
+        run: python -m pip install --upgrade pillow ezdxf
+
+      - name: Compile virtual simulator and tests
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/build_virtual_phase3_dataset.py \
+            tests/nextai/test_virtual_phase3_dataset.py
+          python -m unittest discover -s tests/nextai -p "test_virtual_phase3_dataset.py" -v
+
+      - name: Build full Phase 3 virtual dataset on CPU
+        run: |
+          python training/nextai/operator_phase3/build_virtual_phase3_dataset.py \
+            --inventory training/nextai/operator_phase2/native_ui_surface_inventory.v1.json \
+            --operation-catalogue training/nextai/operator_phase2/native_operation_reference_catalog.v1.json \
+            --output-dir "$RUNNER_TEMP/nextai-phase3-virtual-dataset" \
+            --profile full
+
+      - name: Validate full 6,000-step admission dataset
+        env:
+          PHASE3_DATA_DIR: ${{ runner.temp }}/nextai-phase3-virtual-dataset
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          repo = Path.cwd()
+          data = Path(os.environ["PHASE3_DATA_DIR"])
+          sys.path.insert(0, str(repo / "training/nextai/operator_phase3"))
+          from build_virtual_phase3_dataset import validate_virtual_dataset
+
+          manifest_path = data / "dataset_manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          result = validate_virtual_dataset(manifest, data, max_steps=6000, require_full=True)
+          assert result["status"] == "PASS", result
+          assert result["execution_mode"] == "virtual_simulation"
+          assert result["native_execution_evidence"] is False
+          assert manifest["split_counts"] == {
+              "train": 3500, "validation": 350, "test": 350
+          }
+          assert manifest["toolbar_surface_counts_by_host"] == {
+              "autocad": 55, "revit": 59, "freecad": 63, "bimcraft": 67
+          }
+          print("PHASE3_VIRTUAL_DATASET_VALIDATION=PASS")
+          print(json.dumps(result, indent=2))
+          PY
+
+      - name: Package validated Phase 3 dataset
+        run: |
+          cd "$RUNNER_TEMP"
+          zip -qr nextai-phase3-virtual-cad-bim-dataset.zip nextai-phase3-virtual-dataset
+          sha256sum nextai-phase3-virtual-cad-bim-dataset.zip \
+            > nextai-phase3-virtual-cad-bim-dataset.zip.sha256
+          ls -lh nextai-phase3-virtual-cad-bim-dataset.zip*
+
+      - name: Upload validated dataset artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-virtual-cad-bim-dataset
+          path: |
+            ${{ runner.temp }}/nextai-phase3-virtual-cad-bim-dataset.zip
+            ${{ runner.temp }}/nextai-phase3-virtual-cad-bim-dataset.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
