@@ -97,6 +97,7 @@ def build_freecad_phase3_session_manifest(
     native_ui_catalogue: Mapping[str, Any],
     registry_tools: Sequence[Mapping[str, Any]],
     visual_source: Mapping[str, Any],
+    tool_registry_schema_version: str = "1.0.0",
 ) -> dict[str, Any]:
     """Return the live tool schemas and exact visible surface bindings for capture.
 
@@ -129,7 +130,8 @@ def build_freecad_phase3_session_manifest(
     live_actions = _action_index(native_ui_catalogue)
     available_tools: dict[str, dict[str, Any]] = {}
     surface_bindings: list[dict[str, Any]] = []
-    schema_version = f"freecad-{version}-tool-registry-1.0.0"
+    _require(str(tool_registry_schema_version).strip(), "The exact FreeCAD native tool-registry schema version is required.")
+    schema_version = f"freecad-{version}-tool-registry-{tool_registry_schema_version}"
 
     for command_id, tool_name in FREECAD_ACTION_TOOL_BINDINGS.items():
         matches = live_actions.get(command_id, [])
@@ -157,7 +159,11 @@ def build_freecad_phase3_session_manifest(
         # Qt QAction objectName and Windows UIA AutomationId are not
         # guaranteed to be identical. Use the exact visible label; duplicate
         # buttons are rejected by the capture utility rather than guessed.
-        locator = {"name": action_text, "control_type": "Button"}
+        locator = (
+            {"name": action_text, "control_type": "Button"}
+            if action_text
+            else {"automation_id": object_name, "control_type": "Button"}
+        )
         _require(bool(object_name or action_text),
                  f"Live FreeCAD action {command_id!r} has no exact UI Automation locator.")
         surface_bindings.append({
@@ -166,7 +172,7 @@ def build_freecad_phase3_session_manifest(
             "label": action_text or tooltip or command_id,
             "panel_path": [str(native_ui_catalogue.get("active_workbench") or "FreeCAD"),
                            str(action.get("_toolbar_title") or "Toolbar")],
-            "native_command_identifier": command_id,
+            "native_command_identifier": str(action.get("command_data") or command_id),
             "native_tool_id": tool_id,
             "tool_schema_version": schema_version,
             "input_schema_sha256": _sha256(parameters),
