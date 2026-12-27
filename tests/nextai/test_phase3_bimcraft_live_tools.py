@@ -225,6 +225,11 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "succeeded")
         self.assertTrue(result["observable_model_change"])
+        self.assertEqual(result["ui_surface_ref"]["surface_id"], "bimcraft.command.wall")
+        self.assertEqual(
+            result["ui_surface_ref"]["catalogue_sha256"],
+            self.normalized_ui_catalogue(manifest)["catalogue_sha256"],
+        )
         self.assertEqual(calls[0][0], [{
             "command": "wall",
             "params": {"start": [0, 0], "end": [1000, 0], "height": 3000},
@@ -255,6 +260,31 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                 arguments={"start": [0, 0], "height": 3},
                 approved=True,
                 session_manifest=manifest,
+            )
+
+    def test_native_dispatch_rejects_unobserved_or_disabled_mcp_command_surface(self):
+        manifest = self.build()
+        wall = next(item for item in manifest["available_tools"] if item["native_command_identifier"] == "wall")
+        catalogue = self.normalized_ui_catalogue(manifest)
+        catalogue["surface_items"][0]["enabled"] = False
+        payload = {key: value for key, value in catalogue.items() if key != "catalogue_sha256"}
+        catalogue["catalogue_sha256"] = hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+        client = object.__new__(BIMCraftMCPClient)
+        client.read_only = False
+        client.build_phase3_session_manifest = lambda **kwargs: manifest
+        client.inspect_model = lambda: self.fail("Must reject before inspection.")
+        client.execute_atomic = lambda *args, **kwargs: self.fail("Must reject before execution.")
+        with self.assertRaisesRegex(BIMCraftMCPError, "not present as an enabled surface"):
+            client.execute_phase3_native_tool(
+                tool_id=wall["tool_id"],
+                tool_schema_version=wall["schema_version"],
+                arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
+                approved=True,
+                session_manifest=manifest,
+                native_ui_catalogue=catalogue,
             )
 
     def test_native_dispatch_rejects_live_mcp_script_schema_drift(self):
