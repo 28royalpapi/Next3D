@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import sys
 from typing import Any, Mapping, Sequence
 
 
@@ -230,7 +232,7 @@ def build_freecad_phase3_session_manifest(
     return {
         "host_id": "freecad",
         "application_version": version,
-        "expected_process_names": ["FreeCAD.exe"],
+        "expected_process_names": (["FreeCAD.exe"] if os.name == "nt" else (["FreeCAD"] if sys.platform == "darwin" else ["freecad"])),
         "available_tools": list(available_tools.values()),
         "surface_bindings": surface_bindings,
         "visual_source": dict(visual_source),
