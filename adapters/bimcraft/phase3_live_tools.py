@@ -81,16 +81,31 @@ def _normalise_type(value: Any) -> str | None:
     return mapping.get(raw)
 
 
+def _schema_is_fully_typed(schema: Any) -> bool:
+    """Require a concrete type at every parameter leaf; do not infer from prose."""
+    if not isinstance(schema, Mapping):
+        return False
+    kind = schema.get("type")
+    if kind == "object":
+        properties = schema.get("properties")
+        if not isinstance(properties, Mapping):
+            return False
+        return all(_schema_is_fully_typed(item) for item in properties.values())
+    if kind == "array":
+        return _schema_is_fully_typed(schema.get("items"))
+    return kind in {"string", "boolean", "integer", "number"}
+
+
 def _parameter_schema(command: Mapping[str, Any]) -> dict[str, Any] | None:
     """Return a trusted object schema only when the live command describes types."""
     for key in ("inputSchema", "input_schema", "schema", "parameters"):
         candidate = command.get(key)
         if isinstance(candidate, Mapping) and candidate.get("type") == "object":
-            return dict(candidate)
+            return dict(candidate) if _schema_is_fully_typed(candidate) else None
 
     params = command.get("params")
     if isinstance(params, Mapping) and params.get("type") == "object":
-        return dict(params)
+        return dict(params) if _schema_is_fully_typed(params) else None
 
     properties: dict[str, Any] = {}
     required: list[str] = []
@@ -103,6 +118,22 @@ def _parameter_schema(command: Mapping[str, Any]) -> dict[str, Any] | None:
             if not name or not kind or name in properties:
                 return None
             prop: dict[str, Any] = {"type": kind}
+            if kind == "array":
+                item_definition = entry.get("items") or entry.get("item_type")
+                if isinstance(item_definition, str):
+                    item_type = _normalise_type(item_definition)
+                    if item_type:
+                        prop["items"] = {"type": item_type}
+                elif isinstance(item_definition, Mapping):
+                    prop["items"] = dict(item_definition)
+                if not _schema_is_fully_typed(prop.get("items")):
+                    return None
+            elif kind == "object":
+                object_schema = entry.get("schema")
+                if isinstance(object_schema, Mapping) and object_schema.get("type") == "object":
+                    prop = dict(object_schema)
+                else:
+                    return None
             description = entry.get("description") or entry.get("doc")
             if isinstance(description, str) and description.strip():
                 prop["description"] = description.strip()[:500]
