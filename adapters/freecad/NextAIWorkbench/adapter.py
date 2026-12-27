@@ -44,7 +44,7 @@ def _app_modules():
 def host_identity() -> HostIdentity:
     App, _Gui, _Part = _app_modules()
     version_parts = App.Version()
-    version = ".".join(str(part) for part in version_parts[:3])
+    # Keep the same four-part release identity emitted by native_ui_catalog.py.\n    version = ".".join(str(part) for part in version_parts[:4])
     embedded_python = ".".join(str(part) for part in sys.version_info[:3])
     compatibility = resolve_freecad(version, embedded_python)
     if not compatibility.compatible:
