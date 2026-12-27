@@ -273,6 +273,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                 arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
                 approved=True,
                 session_manifest=manifest,
+                native_ui_catalogue=self.normalized_ui_catalogue(manifest),
             )
 
     def test_native_dispatch_does_not_issue_positive_receipt_without_observable_change(self):
@@ -290,6 +291,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             arguments={"start": [0, 0], "end": [1000, 0], "height": 3000},
             approved=True,
             session_manifest=manifest,
+            native_ui_catalogue=self.normalized_ui_catalogue(manifest),
         )
         self.assertEqual(result["status"], "execution_unverified_no_observable_change")
         self.assertFalse(result["observable_model_change"])
