@@ -25,6 +25,8 @@ UI_CATALOG_PATH = HERE.parents[1] / "nextcad-ai" / "NextAI" / "next_ai"
 if UI_CATALOG_PATH.is_dir() and str(UI_CATALOG_PATH) not in sys.path:
     sys.path.insert(0, str(UI_CATALOG_PATH))
 from native_ui_catalog import capture_freecad_ui_catalog  # noqa: E402
+from tool_registry import TOOLS as FREECAD_NATIVE_TOOLS, TOOL_SCHEMA_VERSION  # noqa: E402
+from phase3_live_tools import build_freecad_phase3_session_manifest  # noqa: E402
 
 BROKER = "http://127.0.0.1:8020"
 
@@ -66,6 +68,64 @@ CAPABILITIES = [
     {"id": "freecad.create_box", "access": "create", "status": "implemented"},
     {"id": "freecad.create_line", "access": "create", "status": "implemented"},
 ]
+
+
+def write_phase3_capture_manifest(
+    *,
+    privacy_review: dict,
+    output_path: str | Path | None = None,
+) -> dict:
+    """Export a Phase 3 session manifest from the active FreeCAD process.
+
+    Run from FreeCAD's embedded Python console after activating the workbench
+    whose toolbar actions are being captured. The function is read-only: it
+    inventories live QAction controls and exact typed tools but executes none.
+    """
+    identity = host_identity()
+    App, Gui, _Part = _app_modules()
+    ui_catalogue = capture_freecad_ui_catalog(Gui, App)
+    visual_source = {
+        "source_type": "native_application_session",
+        "terms_reviewed": True,
+        "permission_status": "granted",
+        "license": "User-authorized internal NextAI Phase 3 native application session capture",
+    }
+    if not isinstance(privacy_review, dict):
+        raise ValueError("A privacy review is required before capturing the application workspace.")
+    contains_personal = privacy_review.get("contains_personal_data")
+    redaction_status = privacy_review.get("redaction_status")
+    if contains_personal is not False and redaction_status != "complete":
+        raise ValueError("Review the active project/window for personal data or complete redaction first.")
+
+    manifest = build_freecad_phase3_session_manifest(
+        application_version=identity.application_version,
+        native_ui_catalogue=ui_catalogue,
+        registry_tools=FREECAD_NATIVE_TOOLS,
+        visual_source=visual_source,
+    )
+    manifest["privacy"] = dict(privacy_review)
+    manifest["tool_registry_schema_version"] = TOOL_SCHEMA_VERSION
+    if output_path is None:
+        local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        output = local / "NextAI" / "phase3" / "freecad" / (
+            identity.application_version.replace(".", "_") + "-" +
+            str(ui_catalogue.get("active_workbench") or "workbench").replace(" ", "_") +
+            "-session-manifest.json"
+        )
+    else:
+        output = Path(output_path).expanduser()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    return {
+        "status": "ready_for_read_only_desktop_capture",
+        "host": "freecad",
+        "application_version": identity.application_version,
+        "active_workbench": manifest["active_workbench"],
+        "surface_count": manifest["captured_action_count"],
+        "available_native_tool_count": len(manifest["available_tools"]),
+        "manifest_path": str(output.resolve()),
+        "actions_invoked": False,
+    }
 
 
 def register_with_broker() -> dict:
