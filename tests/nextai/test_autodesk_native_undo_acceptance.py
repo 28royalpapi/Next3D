@@ -109,9 +109,15 @@ class AutodeskAcceptancePackageInstallerTests(unittest.TestCase):
 
     def test_installs_revit_addin_and_rewrites_assembly_to_local_path(self):
         self.assertIn("Autodesk/Revit/Addins/$Year", self.installer)
+        self.assertIn('Revit/$Year/$Runtime/Addins', self.installer)
         self.assertIn("NextAI-$Runtime.addin", self.installer)
         self.assertIn('SelectSingleNode("/RevitAddIns/AddIn/Assembly")', self.installer)
         self.assertIn("[System.IO.Path]::GetFullPath($installedAssembly)", self.installer)
+
+    def test_revit_kit_inventory_uses_packager_addins_subfolder(self):
+        self.assertIn('Join-Path $root "$hostName/$year/$runtime/Addins"', self.workflow)
+        self.assertIn('Join-Path $addinRoot "NextAI-$runtime.addin"', self.workflow)
+        self.assertIn('Join-Path $addinRoot "NextAI-$runtime/NextAI.Revit.dll"', self.workflow)
 
     def test_runtime_switch_replaces_only_nextai_variant_for_same_year(self):
         self.assertIn('Get-ChildItem -LiteralPath $targetRoot -Directory -Filter "NextAI-$Year-*.bundle"', self.installer)
