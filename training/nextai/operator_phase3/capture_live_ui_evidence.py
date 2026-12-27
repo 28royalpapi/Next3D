@@ -248,6 +248,8 @@ def normalise_live_catalogue(
 
 
 def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
+    # Validate consent/privacy before obtaining any pixels from the active window.
+    privacy_review = _validate_privacy_review(host_manifest.get("privacy"))
     if __import__("os").name != "nt":
         raise Phase3UICaptureError("Live desktop capture requires Windows with the native CAD/BIM application open.")
     try:
@@ -324,7 +326,6 @@ def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> d
     visual_source = host_manifest.get("visual_source")
     _require(isinstance(visual_source, Mapping),
              "The session manifest must include source-permission and privacy metadata for the workspace image.")
-    privacy_review = _validate_privacy_review(host_manifest.get("privacy"))
     visual_input = {
         "sheet_id": "workspace_snapshot",
         "kind": "workspace_snapshot",
