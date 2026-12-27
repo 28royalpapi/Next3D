@@ -135,6 +135,15 @@ public sealed class NextAIApplication : IExternalApplication
         editUndoButton.ToolTip =
             "Move a wall in the isolated NextAI acceptance RVT, invoke Revit's native Undo, then save, close, reopen and verify.";
         panel.AddItem(editUndoButton);
+
+        var verifyReopenButton = new PushButtonData(
+            "NextAIVerifyReopenAcceptance",
+            "Verify Reopen",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitVerifyReopenAcceptanceCommand).FullName!);
+        verifyReopenButton.ToolTip =
+            "Verify the isolated NextAI acceptance RVT after a real close and reopen.";
+        panel.AddItem(verifyReopenButton);
     }
 
     public Result OnShutdown(UIControlledApplication application)
