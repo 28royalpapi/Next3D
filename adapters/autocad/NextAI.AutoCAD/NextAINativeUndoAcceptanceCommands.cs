@@ -196,7 +196,7 @@ public sealed class NextAINativeUndoAcceptanceCommands
         File.WriteAllText(ReceiptPath,
             JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }));
 
-    private sealed class EditUndoReceipt
+    public sealed class EditUndoReceipt
     {
         public string Status { get; set; } = "FAIL";
         public string Host { get; set; } = "autocad";
