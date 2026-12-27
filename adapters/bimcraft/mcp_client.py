@@ -363,7 +363,8 @@ class BIMCraftMCPClient:
         current = self.build_phase3_session_manifest(privacy_review=privacy)
         if current.get("application_version") != session_manifest.get("application_version") or (
             current.get("protocol_version") != session_manifest.get("protocol_version") or
-            current.get("native_command_catalogue_sha256") != session_manifest.get("native_command_catalogue_sha256")
+            current.get("native_command_catalogue_sha256") != session_manifest.get("native_command_catalogue_sha256") or
+            current.get("script_mcp_schema_sha256") != session_manifest.get("script_mcp_schema_sha256")
         ):
             raise BIMCraftMCPError("BIMCraft server or native command catalogue changed; refresh the tool list before execution.")
 
