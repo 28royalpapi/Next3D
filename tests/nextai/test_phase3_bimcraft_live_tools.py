@@ -121,7 +121,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
     def test_rejects_untrusted_script_schema_or_missing_live_tools(self):
         live = dict(self.live)
         live["mcp_tools"] = []
-        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "does not advertise"):
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "tools/list result is missing"):
             self.build(live=live)
 
     def test_rejects_unknown_types_instead_of_guessing_from_description(self):
@@ -150,7 +150,7 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
             self.build(live=live)
 
     def test_requires_explicit_privacy_and_training_permission(self):
-        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "permission"):
+        with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "Permission to use the active BIMCraft workspace"):
             self.build(privacy={**self.privacy, "permission_status": "pending"})
         with self.assertRaisesRegex(BIMCraftPhase3ManifestError, "absent of personal data"):
             self.build(privacy={**self.privacy, "contains_personal_data": True, "redaction_status": "pending"})
