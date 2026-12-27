@@ -77,7 +77,8 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
         raise FreeCADPhase3ManifestError("FreeCAD main-window screenshot bounds are invalid.")
     _require(capture_width > 0 and capture_height > 0,
              "FreeCAD main-window screenshot bounds must be positive.")
-    result: dict[str, list[dict[str, Any]]] = {}
+    candidates: list[tuple[str, dict[str, Any], tuple[int, int, int, int]]] = []
+    rect_owners: dict[tuple[int, int, int, int], set[str]] = {}
     for toolbar in native_ui_catalogue.get("toolbars", []):
         if not isinstance(toolbar, Mapping):
             continue
@@ -89,9 +90,6 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
                 continue
             if action.get("visible") is not True or action.get("enabled") is not True:
                 continue
-            # A QAction may be logically visible while its QToolButton is clipped
-            # or beyond the screenshot edge. Such a control is not a real visual
-            # target for the shipped operator and must never enter training.
             if action.get("control_fully_visible") is not True:
                 continue
             rect = action.get("screen_rect")
@@ -105,16 +103,31 @@ def _action_index(native_ui_catalogue: Mapping[str, Any]) -> dict[str, list[dict
             if (x < 0 or y < 0 or width <= 0 or height <= 0
                     or x + width > capture_width or y + height > capture_height):
                 continue
-            command_ids = {
-                str(action.get("object_name") or "").strip(),
-                str(action.get("command_data") or "").strip(),
-            } - {""}
-            if not command_ids:
+
+            # QAction.objectName is the command identity when present. Only
+            # fall back to command_data when the action has no objectName;
+            # never treat two differing strings on one button as two commands.
+            command_id = str(action.get("object_name") or action.get("command_data") or "").strip()
+            if not command_id:
                 continue
+            rect_key = (x, y, width, height)
             record = dict(action)
             record["_toolbar_title"] = toolbar_title
-            for command in command_ids:
-                result.setdefault(command, []).append(record)
+            candidates.append((command_id, record, rect_key))
+            rect_owners.setdefault(rect_key, set()).add(command_id)
+
+    # A split/dropdown button can expose more than one QAction over the same
+    # pixels. Without a verified default-action distinction, that rectangle
+    # is ambiguous and none of its commands is admitted as a visual target.
+    ambiguous_rects = {
+        rect for rect, command_ids in rect_owners.items()
+        if len(command_ids) > 1
+    }
+    result: dict[str, list[dict[str, Any]]] = {}
+    for command_id, record, rect_key in candidates:
+        if rect_key in ambiguous_rects:
+            continue
+        result.setdefault(command_id, []).append(record)
     return result
 
 
