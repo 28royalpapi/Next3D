@@ -102,6 +102,142 @@ class HostCapability:
         return capability
 
 
+def _schema_error(value: Any, schema: Mapping[str, Any], path: str = "$") -> str | None:
+    """Validate the JSON Schema subset used by live native CAD/BIM tool inputs.
+
+    The broker intentionally supports a bounded, deterministic subset rather than
+    evaluating arbitrary schema code or remote references.
+    """
+    if not isinstance(schema, Mapping):
+        return f"{path}: input schema must be an object."
+    expected = schema.get("type")
+    if expected is not None:
+        allowed_types = expected if isinstance(expected, list) else [expected]
+        def matches(kind: str) -> bool:
+            if kind == "object":
+                return isinstance(value, Mapping)
+            if kind == "array":
+                return isinstance(value, list)
+            if kind == "string":
+                return isinstance(value, str)
+            if kind == "boolean":
+                return isinstance(value, bool)
+            if kind == "integer":
+                return isinstance(value, int) and not isinstance(value, bool)
+            if kind == "number":
+                return isinstance(value, (int, float)) and not isinstance(value, bool)
+            if kind == "null":
+                return value is None
+            return False
+        if not any(matches(str(kind)) for kind in allowed_types):
+            return f"{path}: expected JSON type {allowed_types}, received {type(value).__name__}."
+
+    if "enum" in schema and value not in schema["enum"]:
+        return f"{path}: value is not one of the allowed enum values."
+
+    if isinstance(value, Mapping):
+        properties = schema.get("properties") or {}
+        required = schema.get("required") or []
+        if not isinstance(properties, Mapping) or not isinstance(required, list):
+            return f"{path}: object schema properties/required are malformed."
+        missing = [key for key in required if key not in value]
+        if missing:
+            return f"{path}: missing required properties {missing}."
+        for key, item in value.items():
+            child_schema = properties.get(key)
+            if child_schema is None:
+                additional = schema.get("additionalProperties", True)
+                if additional is False:
+                    return f"{path}.{key}: additional property is not allowed."
+                if isinstance(additional, Mapping):
+                    error = _schema_error(item, additional, f"{path}.{key}")
+                    if error:
+                        return error
+                continue
+            error = _schema_error(item, child_schema, f"{path}.{key}")
+            if error:
+                return error
+        if len(value) < int(schema.get("minProperties", 0)):
+            return f"{path}: object has fewer than minProperties."
+        if "maxProperties" in schema and len(value) > int(schema["maxProperties"]):
+            return f"{path}: object has more than maxProperties."
+
+    if isinstance(value, list):
+        if len(value) < int(schema.get("minItems", 0)):
+            return f"{path}: array has fewer than minItems."
+        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
+            return f"{path}: array has more than maxItems."
+        if schema.get("uniqueItems") is True:
+            canonical = [json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False) for item in value]
+            if len(canonical) != len(set(canonical)):
+                return f"{path}: array items must be unique."
+        item_schema = schema.get("items")
+        if item_schema is not None:
+            for index, item in enumerate(value):
+                error = _schema_error(item, item_schema, f"{path}[{index}]")
+                if error:
+                    return error
+
+    if isinstance(value, str):
+        if len(value) < int(schema.get("minLength", 0)):
+            return f"{path}: string is shorter than minLength."
+        if "maxLength" in schema and len(value) > int(schema["maxLength"]):
+            return f"{path}: string is longer than maxLength."
+        pattern = schema.get("pattern")
+        if pattern is not None and re.search(str(pattern), value) is None:
+            return f"{path}: string does not match the required pattern."
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            return f"{path}: value is below minimum."
+        if "maximum" in schema and value > schema["maximum"]:
+            return f"{path}: value is above maximum."
+        if isinstance(schema.get("exclusiveMinimum"), (int, float)) and value <= schema["exclusiveMinimum"]:
+            return f"{path}: value is not above exclusiveMinimum."
+        if isinstance(schema.get("exclusiveMaximum"), (int, float)) and value >= schema["exclusiveMaximum"]:
+            return f"{path}: value is not below exclusiveMaximum."
+        if schema.get("exclusiveMinimum") is True and "minimum" in schema and value <= schema["minimum"]:
+            return f"{path}: value is not above exclusive minimum."
+        if schema.get("exclusiveMaximum") is True and "maximum" in schema and value >= schema["maximum"]:
+            return f"{path}: value is not below exclusive maximum."
+
+    return None
+
+
+def _validate_native_tool_catalogue(host_id: str, tools_raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(tools_raw, list) or not tools_raw:
+        raise HostContractError("A Phase 3 host must publish its live executable native tool schemas.")
+    tools: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    forbidden_fragments = ("run_shell", "shell.", "execute_code", "execute_python", "python.exec", "arbitrary_code")
+    for item in tools_raw:
+        if not isinstance(item, Mapping):
+            raise HostContractError("Every native tool definition must be an object.")
+        tool_id = str(item.get("tool_id") or "")
+        schema_version = str(item.get("schema_version") or "")
+        schema = item.get("schema")
+        if not tool_id.startswith(host_id + ".") or not schema_version:
+            raise HostContractError("Native tools require a host-prefixed tool_id and exact schema_version.")
+        if any(fragment in tool_id.casefold() for fragment in forbidden_fragments):
+            raise HostContractError(f"Unsafe arbitrary-code tool is not allowed: {tool_id}")
+        if item.get("host") != host_id or not isinstance(schema, Mapping) or not schema:
+            raise HostContractError(f"Native tool {tool_id!r} has no valid live host input schema.")
+        if tool_id in seen:
+            raise HostContractError(f"Duplicate native tool identifier: {tool_id}")
+        seen.add(tool_id)
+        if schema.get("type") not in ("object", None):
+            raise HostContractError(f"Native tool {tool_id!r} arguments must use an object schema.")
+        if not isinstance(schema.get("properties", {}), Mapping) or not isinstance(schema.get("required", []), list):
+            raise HostContractError(f"Native tool {tool_id!r} schema properties/required are malformed.")
+        entry = dict(item)
+        entry["schema_sha256"] = __import__("hashlib").sha256(
+            json.dumps(schema, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+        tools.append(entry)
+    return tools
+
+
 class HostSessionRegistry:
     """In-memory registry for currently connected, native application sessions."""
 
@@ -126,13 +262,77 @@ class HostSessionRegistry:
             if str(native_ui_catalog.get("host_id", "")) != identity.host_id:
                 raise HostContractError("native_ui_catalog host_id must match the active host.")
             discovery = native_ui_catalog.get("discovery_source")
-            if not isinstance(discovery, Mapping) or discovery.get("read_only") is not True:
+            # Autodesk's raw NativeRibbonCatalog places read_only/actions_invoked
+            # at the catalogue root; the FreeCAD/Phase 3 normalized form nests
+            # the live-runtime source metadata under discovery_source.
+            if native_ui_catalog.get("read_only") is not True:
                 raise HostContractError("native_ui_catalog must declare read-only discovery.")
-            if discovery.get("actions_invoked") is not False:
+            if native_ui_catalog.get("actions_invoked") is not False:
                 raise HostContractError("UI discovery must not invoke toolbar or menu actions.")
+            if isinstance(discovery, Mapping):
+                if discovery.get("read_only") is not True or discovery.get("actions_invoked") is not False:
+                    raise HostContractError("Nested UI discovery metadata must be read-only.")
+            elif not str(discovery or "").strip():
+                raise HostContractError("native_ui_catalog must identify its live discovery source.")
         native_command_catalog = hello.get("native_command_catalog")
         if native_command_catalog is not None and not isinstance(native_command_catalog, (dict, list)):
             raise HostContractError("native_command_catalog must be an object or list.")
+
+        available_native_tools_raw = hello.get("available_native_tools")
+        available_native_tools = (
+            _validate_native_tool_catalogue(identity.host_id, available_native_tools_raw)
+            if available_native_tools_raw is not None else []
+        )
+        phase3_capture_mode = hello.get("phase3_capture_mode") is True
+        phase3_native_ui_catalogue = hello.get("phase3_native_ui_catalogue")
+        if phase3_capture_mode:
+            if not available_native_tools:
+                raise HostContractError("Phase 3 capture mode requires live executable native tool schemas.")
+            if not isinstance(phase3_native_ui_catalogue, Mapping):
+                raise HostContractError("Phase 3 capture mode requires the normalized live UI-to-tool catalogue.")
+            catalogue = dict(phase3_native_ui_catalogue)
+            if catalogue.get("schema_version") != "nextai.native-ui-action-surface.v1":
+                raise HostContractError("Unsupported Phase 3 native UI catalogue schema.")
+            if catalogue.get("host_id") != identity.host_id:
+                raise HostContractError("Phase 3 UI catalogue host does not match the registered application.")
+            if str(catalogue.get("application_version") or "") != identity.application_version:
+                raise HostContractError("Phase 3 UI catalogue version does not match the registered application.")
+            if catalogue.get("read_only") is not True or catalogue.get("actions_invoked") is not False:
+                raise HostContractError("Phase 3 UI discovery must be read-only.")
+            discovery = catalogue.get("discovery_source")
+            if not isinstance(discovery, Mapping) or discovery.get("live_runtime") is not True:
+                raise HostContractError("Phase 3 UI catalogue must prove live runtime discovery.")
+            surfaces = catalogue.get("surface_items")
+            if not isinstance(surfaces, list) or not surfaces:
+                raise HostContractError("Phase 3 UI catalogue must contain actual observed control/tool surfaces.")
+            tools_by_key = {
+                (item["tool_id"], item["schema_version"]): item
+                for item in available_native_tools
+            }
+            seen_surfaces: set[str] = set()
+            for surface in surfaces:
+                if not isinstance(surface, Mapping):
+                    raise HostContractError("Every Phase 3 UI surface must be an object.")
+                surface_id = str(surface.get("surface_id") or "")
+                key = (str(surface.get("native_tool_id") or ""),
+                       str(surface.get("tool_schema_version") or ""))
+                if not surface_id or surface_id in seen_surfaces:
+                    raise HostContractError("Phase 3 UI surface IDs must be present and unique.")
+                seen_surfaces.add(surface_id)
+                if surface.get("visible") is not True or surface.get("enabled") is not True:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} is not visible and enabled.")
+                tool = tools_by_key.get(key)
+                if tool is None:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} is not bound to an advertised live tool.")
+                if surface.get("input_schema_sha256") != tool["schema_sha256"]:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} schema hash does not match the live native tool.")
+            expected_catalogue_hash = __import__("hashlib").sha256(
+                json.dumps({key: value for key, value in catalogue.items() if key != "catalogue_sha256"},
+                           ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+            ).hexdigest()
+            if catalogue.get("catalogue_sha256") != expected_catalogue_hash:
+                raise HostContractError("Phase 3 UI catalogue fingerprint does not match its contents.")
+            phase3_native_ui_catalogue = catalogue
         session_id = uuid.uuid4().hex
         session = {
             "session_id": session_id,
@@ -140,6 +340,9 @@ class HostSessionRegistry:
             "capabilities": [item.__dict__ for item in capabilities],
             "native_ui_catalog": dict(native_ui_catalog) if isinstance(native_ui_catalog, Mapping) else None,
             "native_command_catalog": native_command_catalog,
+            "available_native_tools": available_native_tools,
+            "phase3_capture_mode": phase3_capture_mode,
+            "phase3_native_ui_catalogue": phase3_native_ui_catalogue,
             "connected_at": time.time(),
             "last_seen": time.time(),
         }
@@ -172,6 +375,9 @@ class HostSessionRegistry:
             "capabilities": [dict(item) for item in session["capabilities"]],
             "native_ui_catalog": session.get("native_ui_catalog"),
             "native_command_catalog": session.get("native_command_catalog"),
+            "available_native_tools": [dict(item) for item in session.get("available_native_tools", [])],
+            "phase3_capture_mode": session.get("phase3_capture_mode", False),
+            "phase3_native_ui_catalogue": session.get("phase3_native_ui_catalogue"),
             "connected_at": session["connected_at"],
             "last_seen": session["last_seen"],
         }
@@ -206,6 +412,13 @@ def validate_action_plan(plan: Mapping[str, Any], session: Mapping[str, Any]) ->
     if not isinstance(steps, list) or not steps:
         raise HostContractError("Action plan must contain at least one step.")
     capabilities = {str(item["id"]): item for item in session.get("capabilities", [])}
+    native_tools = {
+        str(item["tool_id"]): item
+        for item in session.get("available_native_tools", [])
+    }
+    phase3_mode = session.get("phase3_capture_mode") is True
+    if phase3_mode and not native_tools:
+        raise HostContractError("The active Phase 3 host session has no live native tool schemas.")
     for step in steps:
         tool = str(step.get("tool", ""))
         if tool in {"execute_code", "execute_python", "run_shell", "shell", "python.exec"} or "code" in tool:
@@ -217,6 +430,16 @@ def validate_action_plan(plan: Mapping[str, Any], session: Mapping[str, Any]) ->
             raise HostContractError(f"Capability is not executable: {tool}")
         if not isinstance(step.get("arguments"), dict):
             raise HostContractError(f"Tool arguments must be an object: {tool}")
+        native_tool = native_tools.get(tool)
+        if phase3_mode and native_tool is None:
+            raise HostContractError(f"Phase 3 tool is not in the active live tool catalogue: {tool}")
+        if native_tool is not None:
+            supplied_schema_version = str(step.get("tool_schema_version") or "")
+            if supplied_schema_version != native_tool["schema_version"]:
+                raise HostContractError(f"Native tool schema version does not match the active {tool} implementation.")
+            error = _schema_error(step["arguments"], native_tool["schema"])
+            if error:
+                raise HostContractError(f"Invalid arguments for {tool}: {error}")
         risk = step.get("risk")
         if risk not in VALID_RISK:
             raise HostContractError(f"Invalid risk class for {tool}: {risk}")

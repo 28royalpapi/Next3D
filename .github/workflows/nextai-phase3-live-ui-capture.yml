@@ -10,6 +10,8 @@ on:
       - "adapters/freecad/NextAIWorkbench/phase3_live_tools.py"
       - "adapters/freecad/NextAIWorkbench/adapter.py"
       - "tests/nextai/test_phase3_freecad_live_tools.py"
+      - "adapters/universal-host/nextai_host_core.py"
+      - "tests/universal-host/test_phase3_native_tool_schema_broker.py"
       - ".github/workflows/nextai-phase3-live-ui-capture.yml"
   pull_request:
     paths:
@@ -34,9 +36,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile Phase 3 capture and FreeCAD adapter modules
-        run: python -m py_compile training/nextai/operator_phase3/capture_live_ui_evidence.py adapters/freecad/NextAIWorkbench/phase3_live_tools.py adapters/freecad/NextAIWorkbench/adapter.py
+      - name: Compile Phase 3 capture, FreeCAD adapter and native broker modules
+        run: python -m py_compile training/nextai/operator_phase3/capture_live_ui_evidence.py adapters/freecad/NextAIWorkbench/phase3_live_tools.py adapters/freecad/NextAIWorkbench/adapter.py adapters/universal-host/nextai_host_core.py
       - name: Run exact UI-to-tool mapping tests
         run: python -m unittest discover -s tests/nextai -p test_phase3_live_ui_capture.py -v
       - name: Run live FreeCAD toolbar-to-native-schema tests
         run: python -m unittest discover -s tests/nextai -p test_phase3_freecad_live_tools.py -v
+      - name: Run strict Phase 3 broker schema tests
+        run: python -m unittest discover -s tests/universal-host -p test_phase3_native_tool_schema_broker.py -v
