@@ -30,6 +30,8 @@ class AutoCADNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn("Database.GetObjectId", self.source)
         self.assertIn("receipt.EntityHandle", self.source)
         self.assertIn("receipt.ReopenedExtents = reopened", self.source)
+        self.assertIn('receipt.Status != "UNDO_AND_SAVE_PASS_CLOSE_REOPEN_PENDING"', self.source)
+        self.assertIn('receipt.UndoStatus != "PASS" || receipt.SaveStatus != "PASS"', self.source)
 
     def test_command_class_is_registered(self):
         self.assertIn("CommandClass(typeof(NextAI.AutoCAD.NextAINativeUndoAcceptanceCommands))", self.registration)
