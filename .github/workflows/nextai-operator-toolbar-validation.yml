@@ -70,6 +70,8 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
       - name: Run four-host real desktop create-edit-undo-save-reopen matrix tests
         run: python -m unittest discover -s tests/nextai -p 'test_native_desktop_operator_acceptance_matrix.py' -v
+      - name: Test AutoCAD and Revit native edit-undo-reopen acceptance commands
+        run: python -m unittest tests.nextai.test_autodesk_native_undo_acceptance -v
       - name: Test strict Phase 3 trace-to-training data preparation
         run: |
           python -m py_compile training/nextai/operator_phase3/build_toolbar_action_dataset.py
