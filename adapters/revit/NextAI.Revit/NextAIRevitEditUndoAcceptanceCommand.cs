@@ -32,12 +32,15 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
     {
         UIApplication uiapp = commandData.Application;
         Document? doc = uiapp.ActiveUIDocument?.Document;
+        string expectedAcceptancePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NextAI", "acceptance", "nextai-revit-native-acceptance.rvt");
         if (doc is null || doc.IsFamilyDocument ||
-            !string.Equals(Path.GetFileName(doc.PathName),
-                "nextai-revit-native-acceptance.rvt", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(Path.GetFullPath(doc.PathName), Path.GetFullPath(expectedAcceptancePath),
+                StringComparison.OrdinalIgnoreCase))
         {
             TaskDialog.Show("NextAI Revit edit/undo",
-                "Run the Native Test first. This command only edits the isolated nextai-revit-native-acceptance.rvt copy.");
+                "Run the Native Test first and keep the exact isolated acceptance RVT active. This command will not edit another project.");
             return Result.Cancelled;
         }
         if (_pendingApplication is not null)
@@ -49,10 +52,14 @@ public sealed class NextAIRevitEditUndoAcceptanceCommand : IExternalCommand
         Wall? wall = new FilteredElementCollector(doc)
             .OfClass(typeof(Wall)).Cast<Wall>()
             .FirstOrDefault(candidate =>
-                candidate.Location is LocationCurve location && location.Curve is Line);
-        if (wall is null)
+                string.Equals(
+                    candidate.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.AsString(),
+                    "NextAI native edit undo acceptance fixture",
+                    StringComparison.Ordinal));
+        if (wall?.Location is not LocationCurve { Curve: Line })
         {
-            TaskDialog.Show("NextAI Revit edit/undo", "No straight native Revit Wall was found in the acceptance copy.");
+            TaskDialog.Show("NextAI Revit edit/undo",
+                "The dedicated NextAI Undo acceptance wall is missing. Rerun Native Test to recreate the isolated fixture.");
             return Result.Failed;
         }
 
