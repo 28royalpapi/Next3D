@@ -2,6 +2,14 @@ name: NextAI Phase 3 virtual CAD-BIM dataset
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - nextai-phase3-virtual-cad-bim-training-20261227
+    paths:
+      - .github/workflows/nextai-phase3-virtual-dataset.yml
+      - training/nextai/operator_phase3/virtual-phase3-source-bundle.tar.gz
+      - training/nextai/operator_phase2/native_ui_surface_inventory.v1.json
+      - training/nextai/operator_phase2/native_operation_reference_catalog.v1.json
 
 permissions:
   contents: read
