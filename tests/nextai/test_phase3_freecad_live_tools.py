@@ -125,6 +125,32 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
             self.build(catalogue=catalogue)
 
+    def test_excludes_distinct_commands_sharing_one_toolbar_button_rectangle(self):
+        catalogue = json.loads(json.dumps(self.catalogue))
+        rectangle = dict(catalogue["toolbars"][0]["actions"][0])
+        rectangle.update({
+            "object_name": "Draft_Rectangle",
+            "text": "Rectangle",
+            "command_data": "Draft_Rectangle",
+        })
+        catalogue["toolbars"][0]["actions"].append(rectangle)
+        rectangle_tool = {
+            "name": "create_draft_rectangle",
+            "description": "Create native Draft rectangle",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "length": {"type": "number"},
+                    "width": {"type": "number"},
+                },
+                "required": ["length", "width"],
+                "additionalProperties": False,
+            },
+            "read_only": False,
+        }
+        with self.assertRaisesRegex(FreeCADPhase3ManifestError, "no visible, enabled toolbar actions"):
+            self.build(catalogue=catalogue, registry=self.registry + [rectangle_tool])
+
     def test_rejects_duplicate_toolbar_command_in_current_workbench(self):
         catalogue = dict(self.catalogue)
         duplicate = dict(self.catalogue["toolbars"][0]["actions"][0])
