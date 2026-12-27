@@ -64,7 +64,26 @@
       "save_close_reopen": "PASS_PERSISTENT_NATIVE_STATE_HASH_MATCH",
       "native_project_sha256": "0c90e2e70c860aab080f196ec76116ffd5e784308adb9a9b02ca2520b750ddf9",
       "repository_toolbar_action_validator": "PASS",
-      "evidence_file_in_vercel_session": "/vercel/nextai-hosts/phase3-freecad-evidence/typed-execution/phase3-ui-to-native-tool-execution-evidence.v1.json"
+      "evidence_file_in_vercel_session": "/vercel/nextai-hosts/phase3-freecad-evidence/typed-execution/phase3-ui-to-native-tool-execution-evidence.v1.json",
+      "direct_ui_activation": {
+        "status": "PASS",
+        "surface_id": "freecad:Draft Creation:Draft_Rectangle",
+        "native_command_id": "Draft_Rectangle",
+        "screen_rect_relative_to_capture": {
+          "x": 615,
+          "y": 85,
+          "width": 33,
+          "height": 33
+        },
+        "clicked_at_screen_xy": [
+          631,
+          128
+        ],
+        "observed_mode": "Rectangle task panel with point-entry and size controls",
+        "cancelled_before_point_placement": true,
+        "active_screenshot_sha256": "39897483c34d9f7f1f1e2c15fb3790c6daf50b5cf3c52f534fafbc6daba88d01",
+        "cancelled_screenshot_sha256": "011841f3032e8d70e6e201ae64d824f75671e91d74a41e4dd28b61771771cf20"
+      }
     },
     "bimcraft": {
       "status": "PASS_CONTROLLED_NATIVE_UI_TO_COMMAND_EVIDENCE",
@@ -102,7 +121,65 @@
       "native_project_sha256": "2898447e3eca45dab8907890ec7219fa06cf5e3eb6e4f74a0d2f0bf820bdc312",
       "repository_toolbar_action_validator": "PASS",
       "evidence_file_in_vercel_session": "/vercel/nextai-hosts/phase3-bimcraft-evidence/bimcraft-ui-to-native-tool-execution-evidence.v1.json",
-      "scope_note": "The file also contains four native walls created and verified after a fresh-process reopen; the accepted screenshot/control example in this record is the Door command."
+      "scope_note": "The file also contains four native walls created and verified after a fresh-process reopen; the accepted screenshot/control example in this record is the Door command.",
+      "direct_ui_activation": {
+        "status": "PASS",
+        "controls": [
+          {
+            "label": "Wall",
+            "command_id": "wall",
+            "screen_rect_relative_to_capture": {
+              "x": 48,
+              "y": 215,
+              "width": 173,
+              "height": 30
+            },
+            "clicked_at_screen_xy": [
+              128,
+              269
+            ],
+            "observed_mode": "Modify / Place Wall",
+            "cancelled_before_point_placement": true,
+            "screenshot_sha256": "9903092355b64de02dc3b2e7764f47ef62f12b84ac980cb6fd833ce0b95de857"
+          },
+          {
+            "label": "Door",
+            "command_id": "door",
+            "screen_rect_relative_to_capture": {
+              "x": 48,
+              "y": 276,
+              "width": 173,
+              "height": 30
+            },
+            "clicked_at_screen_xy": [
+              130,
+              330
+            ],
+            "observed_mode": "Modify / Place Door; New Doors; Single Door 900 x 2100",
+            "cancelled_before_placement": true,
+            "screenshot_sha256": "2a7e8213cb82fd9d77e41c0791223784c75d8fe2ad60dc77c8a1a8679dbfca7f"
+          },
+          {
+            "label": "Window",
+            "command_id": "window",
+            "screen_rect_relative_to_capture": {
+              "x": 48,
+              "y": 306,
+              "width": 173,
+              "height": 30
+            },
+            "clicked_at_screen_xy": [
+              128,
+              360
+            ],
+            "observed_mode": "Modify / Place Window; New Windows; Fixed Window 1200 x 1500",
+            "cancelled_before_placement": true,
+            "screenshot_sha256": "63bff4b45a3acf435abc4200ccfba8eb4501c354cf135156e5efd5299bba9b28"
+          }
+        ],
+        "screenshot_coordinate_space": "active BIMCraft window image; window origin at full desktop (26,40)",
+        "all_modes_cancelled_without_model_mutation": true
+      }
     }
   },
   "training_gate": {
@@ -136,5 +213,5 @@
     "Build and validate the agreed train/validation/test datasets and paired source/requirement hashes across all required hosts.",
     "Attach verified Phase 2 final adapter and Phase 3 dataset inputs to Kaggle; perform preflight and only then submit the single 6000-step run."
   ],
-  "claims_boundary": "Passing these two host acceptance examples proves the live UI-to-native-command evidence path for these specific examples only. It does not prove the trained NextAI model has learned to independently reconstruct engineering drawings, and it does not satisfy the full Phase 3 dataset or training gate."
+  "claims_boundary": "Passing these two host acceptance examples proves the live visible-control-to-native-command/tool mapping, typed execution and persistence for the exact examples only. It does not prove the trained NextAI model has learned to independently reconstruct engineering drawings, and it does not satisfy the full Phase 3 dataset or training gate."
 }
