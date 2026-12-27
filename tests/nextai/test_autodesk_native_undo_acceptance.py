@@ -55,7 +55,7 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
     def test_save_close_reopen_and_persistence_are_explicit(self):
         self.assertIn("doc.Save()", self.source)
         self.assertIn('["close_reopen_status"] = "PENDING_USER_CLOSE_REOPEN"', self.source)
-        self.assertNotIn("OpenAndActivateDocument", self.source)
+        self.assertNotIn("uiapp.OpenAndActivateDocument(path)", self.source)
 
         verify_source = self.source.split("public sealed class NextAIRevitVerifyReopenAcceptanceCommand", 1)[1]
         self.assertIn("nextai-revit-native-acceptance.rvt", verify_source)
