@@ -43,7 +43,7 @@ $screenshotPath = Join-Path $evidenceRoot $fileName
 $bitmap = $null
 $graphics = $null
 try {
-    $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+    $bitmap = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
     $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
