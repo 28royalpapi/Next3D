@@ -47,8 +47,8 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn("uiapp.CanPostCommand(undo)", self.source)
 
     def test_real_wall_edit_is_measured_and_reverted(self):
-        self.assertIn('new(document, "NextAI native wall edit', self.source)
-        self.assertIn("locationCurve.Curve = translated", self.source)
+        self.assertIn('new(doc, "NextAI native wall edit', self.source)
+        self.assertIn("((LocationCurve)editable.Location).Curve = translated", self.source)
         self.assertIn("Near(currentStart, _originalStart!)", self.source)
         self.assertIn("Near(currentEnd, _originalEnd!)", self.source)
 
