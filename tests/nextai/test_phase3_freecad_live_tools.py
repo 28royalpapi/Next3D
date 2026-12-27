@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "adapters" / "freecad" / "NextAIWorkbench"))
-from phase3_live_tools import (
-    FreeCADPhase3ManifestError,
-    build_freecad_phase3_session_manifest,
-)
+MODULE_PATH = ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "phase3_live_tools.py"
+MODULE_SPEC = importlib.util.spec_from_file_location("nextai_freecad_phase3_live_tools", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(MODULE_SPEC)
+assert MODULE_SPEC and MODULE_SPEC.loader
+MODULE_SPEC.loader.exec_module(MODULE)
+FreeCADPhase3ManifestError = MODULE.FreeCADPhase3ManifestError
+build_freecad_phase3_session_manifest = MODULE.build_freecad_phase3_session_manifest
 
 
 class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
@@ -67,12 +70,13 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
             "license": "internal native application session capture",
         }
 
-    def build(self, *, catalogue=None, registry=None):
+    def build(self, *, catalogue=None, registry=None, tool_registry_schema_version="1.0.0"):
         return build_freecad_phase3_session_manifest(
             application_version="1.1.0",
             native_ui_catalogue=catalogue or self.catalogue,
             registry_tools=registry or self.registry,
             visual_source=self.visual_source,
+            tool_registry_schema_version=tool_registry_schema_version,
         )
 
     def test_exposes_only_visible_live_toolbar_actions_with_matching_typed_schemas(self):
@@ -88,10 +92,15 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
         })
         self.assertEqual(surface["screen_rect"], {"x": 20, "y": 30, "width": 40, "height": 30})
         self.assertEqual(surface["coordinate_space"], "active_main_window_capture")
-        self.assertEqual(surface["tool_schema_version"], "freecad-1.1.0-tool-registry-1.0.0")
+        self.assertEqual(surface["tool_schema_version"], "1.0.0")
         self.assertEqual(len(surface["input_schema_sha256"]), 64)
         self.assertTrue(manifest["read_only"])
         self.assertFalse(manifest["actions_invoked"])
+
+    def test_tool_schema_version_matches_the_execution_registry_version(self):
+        manifest = self.build(tool_registry_schema_version="2.4.1")
+        self.assertEqual(manifest["available_tools"][0]["schema_version"], "2.4.1")
+        self.assertEqual(manifest["surface_bindings"][0]["tool_schema_version"], "2.4.1")
 
     def test_excludes_inactive_or_disabled_workbench_controls(self):
         catalogue = dict(self.catalogue)

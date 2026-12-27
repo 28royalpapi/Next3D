@@ -247,7 +247,13 @@ def normalise_live_catalogue(
     return catalogue
 
 
-def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
+def _capture_foreground(
+    host_manifest: Mapping[str, Any],
+    output_dir: Path,
+    *,
+    evidence_root: Path | None = None,
+    visual_discipline: str = "coordination",
+) -> dict[str, Any]:
     # Validate consent/privacy before obtaining any pixels from the active window.
     privacy_review = _validate_privacy_review(host_manifest.get("privacy"))
     if __import__("os").name != "nt":
@@ -326,13 +332,25 @@ def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> d
     visual_source = host_manifest.get("visual_source")
     _require(isinstance(visual_source, Mapping),
              "The session manifest must include source-permission and privacy metadata for the workspace image.")
+    _require(visual_discipline in {"architecture", "electrical", "mechanical", "plumbing", "coordination"},
+             "Workspace snapshots must be assigned to an engineering discipline.")
+    evidence_root_resolved = (evidence_root or output_dir.parent).expanduser().resolve()
+    try:
+        relative_screenshot = screenshot_path.relative_to(evidence_root_resolved).as_posix()
+    except ValueError as exc:
+        raise Phase3UICaptureError(
+            "The screenshot must be stored beneath --evidence-root so its artifact can be hashed offline."
+        ) from exc
+    screenshot_hash = catalogue["ui_capture"]["screenshot_sha256"]
     visual_input = {
         "sheet_id": "workspace_snapshot",
         "kind": "workspace_snapshot",
-        "discipline": "host_ui",
+        "discipline": visual_discipline,
         "title": title,
+        "scale": "not_to_scale_workspace_snapshot",
         "image_path": str(screenshot_path),
-        "image_sha256": catalogue["ui_capture"]["screenshot_sha256"],
+        "image_sha256": screenshot_hash,
+        "artifact": {"path": relative_screenshot, "sha256": screenshot_hash},
         "source": dict(visual_source),
     }
     bundle = {
@@ -346,6 +364,8 @@ def _capture_foreground(host_manifest: Mapping[str, Any], output_dir: Path) -> d
         "available_tools": host_manifest["available_tools"],
         "visual_inputs": [visual_input],
         "privacy": privacy_review,
+        "provenance": {"application_process_observed": True},
+        "evidence_root": str(evidence_root_resolved),
         "screenshot_path": str(screenshot_path),
         "screenshot_sha256": catalogue["ui_capture"]["screenshot_sha256"],
         "captured_at_utc": catalogue["captured_at_utc"],
@@ -365,9 +385,17 @@ def main() -> int:
     parser.add_argument("--session-manifest", required=True, type=Path,
                         help="Host-generated JSON with live schemas and exact UI bindings.")
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--evidence-root", type=Path, default=None,
+                        help="Root under which the screenshot artifact path must remain relative. Defaults to output-dir's parent.")
+    parser.add_argument("--discipline", choices=["architecture", "electrical", "mechanical", "plumbing", "coordination"],
+                        default="coordination", help="Engineering discipline represented by the active workspace snapshot.")
     args = parser.parse_args()
     manifest = json.loads(args.session_manifest.read_text(encoding="utf-8"))
-    bundle = _capture_foreground(manifest, args.output_dir)
+    bundle = _capture_foreground(
+        manifest, args.output_dir,
+        evidence_root=args.evidence_root,
+        visual_discipline=args.discipline,
+    )
     print(json.dumps({
         "status": bundle["status"],
         "host_id": bundle["host_id"],

@@ -1717,8 +1717,16 @@ def _partdesign_step(doc, tool, args):
 
 
 def _native_document_state_hash(doc):
-    """Hash a deterministic, privacy-conscious summary of the live native document."""
+    """Hash persistent native model state, excluding FreeCAD's volatile session document name.
+
+    FreeCAD can derive a different in-memory doc.Name when a saved FCStd
+    document is reopened (for example, from the original session name to the
+    file-stem-derived name). That identifier is not model content. Keep the
+    stable file path, document label, object parameters and native geometry in
+    the hash so save/close/reopen acceptance compares the actual saved model.
+    """
     summary = _doc_summary(doc)
+    summary.pop("name", None)
     encoded = json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
