@@ -1,0 +1,102 @@
+{
+  "schema_version": "nextai.phase3.windows-host-environment-plan.v1",
+  "created_at": "2026-12-27",
+  "status": "ENVIRONMENT_SELECTED_DEPLOYMENT_BLOCKED_ON_ACCOUNT_LICENSE_AND_QUOTA_AUTHORIZATION",
+  "objective": "Provide a real Windows desktop session for AutoCAD and Revit live UI/native execution acceptance. The Linux Vercel desktop is not a substitute.",
+  "preferred_environment": {
+    "provider": "Microsoft Azure",
+    "service": "Azure Virtual Desktop",
+    "session_host_os": "Windows 11 Enterprise single-session or multi-session image, deployed only through a correctly licensed AVD host pool",
+    "vm_size": "Standard_NV12ads_A10_v5",
+    "vm_resources": {
+      "vcpus": 12,
+      "memory_gib": 110,
+      "gpu": "NVIDIA A10 fractional GPU",
+      "gpu_frame_buffer_gib": 8
+    },
+    "why_this_size": [
+      "Exceeds AutoCAD 2027 basic published requirement of 8 logical CPU cores, 16 GB RAM and 2 GB GPU.",
+      "Exceeds Revit 2027 minimum 16 GB RAM and provides 8 GB GPU memory.",
+      "Microsoft lists NVadsA10 v5 as supporting GPU-accelerated application rendering and remote-frame encoding in Azure Virtual Desktop.",
+      "One host pool and one assigned user can test both desktop applications without duplicating VM runtime charges."
+    ],
+    "region_selection": "Do not hard-code a region until the authenticated Azure subscription is checked for NV12ads_A10_v5 quota and regional SKU availability. Prefer a region with suitable latency to Lagos and confirmed quota; North Europe/UK South or East US are candidates, not yet confirmed.",
+    "billing_guardrails": [
+      "No VM is to be created until the user is shown the actual Azure portal quote and approves the projected spend.",
+      "Use pay-as-you-go, not Spot, because an interrupted session can invalidate UI capture and native execution evidence.",
+      "Create one VM only, start it only for test sessions, deallocate it after use, and delete temporary disks/resources when no longer needed.",
+      "Budget compute separately from OS disk, snapshots, storage transactions and outbound bandwidth.",
+      "Do not use a new recurring subscription or long-term reserved commitment for this short acceptance task."
+    ]
+  },
+  "licensing_gates": {
+    "windows_avd": {
+      "required": "An eligible per-user Windows/AVD entitlement for the Windows 11 session host, or another expressly compliant Windows licensing path.",
+      "eligible_internal_license_examples": [
+        "Microsoft 365 Business Premium",
+        "Microsoft 365 E3/E5",
+        "Windows Enterprise E3/E5",
+        "Windows VDA per user"
+      ],
+      "note": "Azure per-user access pricing is for external commercial purposes and is not a workaround for internal use of the user's own engineering workstation."
+    },
+    "autodesk": {
+      "required": "A valid single-user subscription, Flex entitlement where permitted, or applicable enterprise agreement for the user accessing the virtual workstation.",
+      "not_acceptable": [
+        "cracked or repacked installers",
+        "shared named-user credentials",
+        "student/education access for commercial product development"
+      ],
+      "revit": "Autodesk's current support article confirms Revit works in Azure Virtual Desktop when the VM meets Revit system requirements and Autodesk virtualization terms are met.",
+      "autocad": "Autodesk's current virtualization troubleshooting article says AutoCAD is not a supported product under virtualization. The general Autodesk policy can permit virtualization under eligible single-user access plans, but this is distinct from vendor support. Any AutoCAD VM evidence must therefore be labelled controlled lab evidence, not a vendor-supported deployment configuration."
+    }
+  },
+  "published_hardware_baselines": {
+    "autocad_2027": {
+      "os": "64-bit Windows 11",
+      "cpu": "8 logical cores minimum",
+      "ram_gib": 16,
+      "gpu_vram_gib": 2,
+      "source": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-AutoCAD-2027-including-Specialized-Toolsets.html"
+    },
+    "revit_2027": {
+      "os": "64-bit Windows 11",
+      "ram_gib": 16,
+      "source": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-Revit-2027-products.html"
+    },
+    "azure_gpu_avd": {
+      "supported_series": "NVadsA10_v5",
+      "source": "https://learn.microsoft.com/en-us/azure/virtual-desktop/enable-gpu-acceleration"
+    }
+  },
+  "provisioning_sequence": [
+    "Authenticate to the user's Azure tenant using device-code sign-in; never ask the user to send a password or MFA code in chat.",
+    "Enumerate active subscription, billing scope, eligible AVD entitlement, regional Standard_NV12ads_A10_v5 availability and family vCPU quota.",
+    "Display actual region/VM quote and obtain explicit approval for the estimated one-session spend before deployment.",
+    "Create a single-user AVD host pool/workspace and Windows 11 session host using Standard_NV12ads_A10_v5; configure GPU drivers and secure inbound access.",
+    "User signs into Autodesk using their own eligible named-user account; install current AutoCAD and Revit from Autodesk's official installer channel.",
+    "Verify each app's exact version, UI screenshot, ribbon/panel control rectangles, live native command IDs, tool IDs, schemas and schema hashes.",
+    "Run clean-project native operations from approved reference drawings, perform a real edit and native undo, save, close, reopen and independently verify DWG/RVT output hashes.",
+    "Archive evidence and deallocate the VM when finished; never run Kaggle Phase 3 until all four-host paired dataset and model-regression gates pass."
+  ],
+  "current_blockers": [
+    "No Azure account/subscription has yet been authenticated in the current session.",
+    "No eligible Windows AVD per-user entitlement has been confirmed.",
+    "No AutoCAD/Revit commercial single-user entitlement has been confirmed.",
+    "NV12ads_A10_v5 regional availability and quota are subscription-specific and have not been queried.",
+    "AutoCAD virtualized operation is not vendor-supported according to Autodesk's published troubleshooting guidance."
+  ],
+  "phase3_gpu_policy": {
+    "target_steps": 6000,
+    "kaggle_submission": "NOT_SUBMITTED",
+    "launch_rule": "Do not submit until reference-image/native-execution paired traces, train/validation/test isolation, four-host coverage, Phase 1/2 retention tests, and Kaggle input manifests all pass."
+  },
+  "official_sources": [
+    "https://learn.microsoft.com/en-us/azure/virtual-machines/nva10v5-series",
+    "https://learn.microsoft.com/en-us/azure/virtual-desktop/enable-gpu-acceleration",
+    "https://learn.microsoft.com/en-us/azure/virtual-desktop/licensing",
+    "https://www.autodesk.com/support/account/admin/manage/virtualization",
+    "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Does-Revit-work-on-Azure-Virtual-Desktops.html",
+    "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/AutoCAD-on-Citrix-slow-mouse-performance.html"
+  ]
+}
