@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import threading
 import time
+import uuid
 from typing import Any, Mapping
 import sys
 
@@ -388,17 +389,19 @@ class BIMCraftMCPClient:
             approved=True,
         )
         after = self.inspect_model()
+        changed = json.dumps(before, ensure_ascii=False, sort_keys=True) != json.dumps(
+            after, ensure_ascii=False, sort_keys=True
+        )
         return {
-            "status": "succeeded",
+            "status": "succeeded" if changed else "execution_unverified_no_observable_change",
             "native_tool_id": tool_id,
             "tool_schema_version": tool_schema_version,
             "native_command_identifier": command_id,
-            "execution_id": hashlib.sha256(
-                (tool_id + tool_schema_version + json.dumps(dict(arguments), sort_keys=True)).encode("utf-8")
-            ).hexdigest()[:32],
+            "execution_id": uuid.uuid4().hex,
             "native_execution_result": result,
             "before_state": before,
             "after_state": after,
+            "observable_model_change": changed,
         }
 
     def execute_atomic(
