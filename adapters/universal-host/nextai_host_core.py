@@ -269,6 +269,62 @@ class HostSessionRegistry:
         native_command_catalog = hello.get("native_command_catalog")
         if native_command_catalog is not None and not isinstance(native_command_catalog, (dict, list)):
             raise HostContractError("native_command_catalog must be an object or list.")
+
+        available_native_tools_raw = hello.get("available_native_tools")
+        available_native_tools = (
+            _validate_native_tool_catalogue(identity.host_id, available_native_tools_raw)
+            if available_native_tools_raw is not None else []
+        )
+        phase3_capture_mode = hello.get("phase3_capture_mode") is True
+        phase3_native_ui_catalogue = hello.get("phase3_native_ui_catalogue")
+        if phase3_capture_mode:
+            if not available_native_tools:
+                raise HostContractError("Phase 3 capture mode requires live executable native tool schemas.")
+            if not isinstance(phase3_native_ui_catalogue, Mapping):
+                raise HostContractError("Phase 3 capture mode requires the normalized live UI-to-tool catalogue.")
+            catalogue = dict(phase3_native_ui_catalogue)
+            if catalogue.get("schema_version") != "nextai.native-ui-action-surface.v1":
+                raise HostContractError("Unsupported Phase 3 native UI catalogue schema.")
+            if catalogue.get("host_id") != identity.host_id:
+                raise HostContractError("Phase 3 UI catalogue host does not match the registered application.")
+            if str(catalogue.get("application_version") or "") != identity.application_version:
+                raise HostContractError("Phase 3 UI catalogue version does not match the registered application.")
+            if catalogue.get("read_only") is not True or catalogue.get("actions_invoked") is not False:
+                raise HostContractError("Phase 3 UI discovery must be read-only.")
+            discovery = catalogue.get("discovery_source")
+            if not isinstance(discovery, Mapping) or discovery.get("live_runtime") is not True:
+                raise HostContractError("Phase 3 UI catalogue must prove live runtime discovery.")
+            surfaces = catalogue.get("surface_items")
+            if not isinstance(surfaces, list) or not surfaces:
+                raise HostContractError("Phase 3 UI catalogue must contain actual observed control/tool surfaces.")
+            tools_by_key = {
+                (item["tool_id"], item["schema_version"]): item
+                for item in available_native_tools
+            }
+            seen_surfaces: set[str] = set()
+            for surface in surfaces:
+                if not isinstance(surface, Mapping):
+                    raise HostContractError("Every Phase 3 UI surface must be an object.")
+                surface_id = str(surface.get("surface_id") or "")
+                key = (str(surface.get("native_tool_id") or ""),
+                       str(surface.get("tool_schema_version") or ""))
+                if not surface_id or surface_id in seen_surfaces:
+                    raise HostContractError("Phase 3 UI surface IDs must be present and unique.")
+                seen_surfaces.add(surface_id)
+                if surface.get("visible") is not True or surface.get("enabled") is not True:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} is not visible and enabled.")
+                tool = tools_by_key.get(key)
+                if tool is None:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} is not bound to an advertised live tool.")
+                if surface.get("input_schema_sha256") != tool["schema_sha256"]:
+                    raise HostContractError(f"Phase 3 surface {surface_id!r} schema hash does not match the live native tool.")
+            expected_catalogue_hash = __import__("hashlib").sha256(
+                json.dumps({key: value for key, value in catalogue.items() if key != "catalogue_sha256"},
+                           ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+            ).hexdigest()
+            if catalogue.get("catalogue_sha256") != expected_catalogue_hash:
+                raise HostContractError("Phase 3 UI catalogue fingerprint does not match its contents.")
+            phase3_native_ui_catalogue = catalogue
         session_id = uuid.uuid4().hex
         session = {
             "session_id": session_id,
@@ -276,6 +332,9 @@ class HostSessionRegistry:
             "capabilities": [item.__dict__ for item in capabilities],
             "native_ui_catalog": dict(native_ui_catalog) if isinstance(native_ui_catalog, Mapping) else None,
             "native_command_catalog": native_command_catalog,
+            "available_native_tools": available_native_tools,
+            "phase3_capture_mode": phase3_capture_mode,
+            "phase3_native_ui_catalogue": phase3_native_ui_catalogue,
             "connected_at": time.time(),
             "last_seen": time.time(),
         }
@@ -308,6 +367,9 @@ class HostSessionRegistry:
             "capabilities": [dict(item) for item in session["capabilities"]],
             "native_ui_catalog": session.get("native_ui_catalog"),
             "native_command_catalog": session.get("native_command_catalog"),
+            "available_native_tools": [dict(item) for item in session.get("available_native_tools", [])],
+            "phase3_capture_mode": session.get("phase3_capture_mode", False),
+            "phase3_native_ui_catalogue": session.get("phase3_native_ui_catalogue"),
             "connected_at": session["connected_at"],
             "last_seen": session["last_seen"],
         }
@@ -342,6 +404,13 @@ def validate_action_plan(plan: Mapping[str, Any], session: Mapping[str, Any]) ->
     if not isinstance(steps, list) or not steps:
         raise HostContractError("Action plan must contain at least one step.")
     capabilities = {str(item["id"]): item for item in session.get("capabilities", [])}
+    native_tools = {
+        str(item["tool_id"]): item
+        for item in session.get("available_native_tools", [])
+    }
+    phase3_mode = session.get("phase3_capture_mode") is True
+    if phase3_mode and not native_tools:
+        raise HostContractError("The active Phase 3 host session has no live native tool schemas.")
     for step in steps:
         tool = str(step.get("tool", ""))
         if tool in {"execute_code", "execute_python", "run_shell", "shell", "python.exec"} or "code" in tool:
@@ -353,6 +422,16 @@ def validate_action_plan(plan: Mapping[str, Any], session: Mapping[str, Any]) ->
             raise HostContractError(f"Capability is not executable: {tool}")
         if not isinstance(step.get("arguments"), dict):
             raise HostContractError(f"Tool arguments must be an object: {tool}")
+        native_tool = native_tools.get(tool)
+        if phase3_mode and native_tool is None:
+            raise HostContractError(f"Phase 3 tool is not in the active live tool catalogue: {tool}")
+        if native_tool is not None:
+            supplied_schema_version = str(step.get("tool_schema_version") or "")
+            if supplied_schema_version != native_tool["schema_version"]:
+                raise HostContractError(f"Native tool schema version does not match the active {tool} implementation.")
+            error = _schema_error(step["arguments"], native_tool["schema"])
+            if error:
+                raise HostContractError(f"Invalid arguments for {tool}: {error}")
         risk = step.get("risk")
         if risk not in VALID_RISK:
             raise HostContractError(f"Invalid risk class for {tool}: {risk}")
