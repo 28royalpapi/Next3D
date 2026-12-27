@@ -77,7 +77,7 @@ class FreeCADPhase3LiveToolManifestTests(unittest.TestCase):
         self.assertEqual([x["tool_id"] for x in manifest["available_tools"]], ["freecad.create_draft_line"])
         surface = manifest["surface_bindings"][0]
         self.assertEqual(surface["native_command_identifier"], "Draft_Line")
-        self.assertEqual(surface["locator"], {"automation_id": "Draft_Line", "control_type": "Button"})
+        self.assertEqual(surface["locator"], {"name": "Line", "control_type": "Button"})
         self.assertEqual(surface["tool_schema_version"], "freecad-1.1.0-tool-registry-1.0.0")
         self.assertEqual(len(surface["input_schema_sha256"]), 64)
         self.assertTrue(manifest["read_only"])
