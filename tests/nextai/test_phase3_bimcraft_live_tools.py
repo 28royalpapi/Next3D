@@ -47,8 +47,8 @@ class BIMCraftPhase3LiveManifestTests(unittest.TestCase):
                         "id": "wall",
                         "label": "Wall",
                         "params": [
-                            {"name": "start", "type": "array", "required": True},
-                            {"name": "end", "type": "array", "required": True},
+                            {"name": "start", "type": "array", "items": {"type": "number"}, "required": True},
+                            {"name": "end", "type": "array", "items": {"type": "number"}, "required": True},
                             {"name": "height", "type": "number", "required": True},
                         ],
                     },
