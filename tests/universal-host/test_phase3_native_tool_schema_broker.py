@@ -159,7 +159,7 @@ class NativeToolSchemaValidationTests(unittest.TestCase):
         session = registry.register(self.hello())
         from nextai_host_core import validate_action_plan
         bad = self.plan(tool="autocad.execute_python")
-        with self.assertRaisesRegex(HostContractError, "not in the active live tool catalogue"):
+        with self.assertRaisesRegex(HostContractError, "does not advertise capability"):
             validate_action_plan(bad, session)
 
     def test_phase3_registration_rejects_catalogue_schema_hash_drift(self):
