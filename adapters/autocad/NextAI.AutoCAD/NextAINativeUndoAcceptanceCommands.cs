@@ -152,6 +152,10 @@ public sealed class NextAINativeUndoAcceptanceCommands
         try
         {
             var receipt = ReadReceipt();
+            if (receipt.Status != "UNDO_AND_SAVE_PASS_CLOSE_REOPEN_PENDING" ||
+                receipt.UndoStatus != "PASS" || receipt.SaveStatus != "PASS")
+                throw new InvalidOperationException(
+                    "The saved receipt does not prove a completed native Undo and QSAVE. Run NEXTAIVERIFYUNDO before closing the drawing.");
             if (!string.Equals(Path.GetFullPath(doc.Name), Path.GetFullPath(receipt.DrawingPath),
                     StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Reopened DWG path does not match the acceptance drawing.");
