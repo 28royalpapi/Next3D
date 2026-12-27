@@ -52,6 +52,14 @@ class RevitNativeUndoAcceptanceTests(unittest.TestCase):
         self.assertIn("Near(currentStart, _originalStart!)", self.source)
         self.assertIn("Near(currentEnd, _originalEnd!)", self.source)
 
+    def test_revit_uses_an_isolated_fixture_wall_and_exact_acceptance_path(self):
+        acceptance = (ROOT / "adapters/revit/NextAI.Revit/NextAINativeAcceptanceCommand.cs").read_text()
+        self.assertIn("NextAI native edit undo acceptance fixture", acceptance)
+        self.assertIn("NextAI: create isolated Undo acceptance wall", acceptance)
+        self.assertIn("undo_fixture_wall_unique_id", acceptance)
+        self.assertIn("Path.GetFullPath(doc.PathName)", self.source)
+        self.assertIn("NextAI native edit undo acceptance fixture", self.source)
+
     def test_save_close_reopen_and_persistence_are_explicit(self):
         self.assertIn("doc.Save()", self.source)
         self.assertIn('["close_reopen_status"] = "PENDING_USER_CLOSE_REOPEN"', self.source)
