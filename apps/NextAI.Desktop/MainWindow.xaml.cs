@@ -109,6 +109,47 @@ public partial class MainWindow : Window
 
     private string? SelectedHostId() => (HostSelector.SelectedItem as HostOption)?.Id;
 
+    private async Task MonitorNativeActionReceiptAsync(string requestId, NextAIDesignerControl control, string hostName)
+    {
+        // Poll only the local per-user receipt file. A timeout is reported as pending,
+        // never as success or failure, because the desktop host may still be processing.
+        for (int attempt = 0; attempt < 240; attempt++)
+        {
+            await Task.Delay(500);
+            using JsonDocument? receipt = HostHandoffStore.ReadNativeActionResult(requestId);
+            if (receipt is null) continue;
+            if (!receipt.RootElement.TryGetProperty("result", out JsonElement result))
+            {
+                control.ReportProgress(hostName + " returned a malformed native action receipt. Check the local NextAI handoff log.");
+                return;
+            }
+            string status = ReadString(result, "status", "unknown");
+            string toolId = ReadString(result, "tool_id", "native tool");
+            string operation = ReadString(result, "native_operation", "");
+            if (status == "succeeded" && result.TryGetProperty("verified", out JsonElement verified) &&
+                verified.ValueKind == JsonValueKind.True)
+            {
+                string[] ids = result.TryGetProperty("native_object_ids", out JsonElement objectIds) &&
+                    objectIds.ValueKind == JsonValueKind.Array
+                    ? objectIds.EnumerateArray().Select(item => item.ToString()).ToArray()
+                    : Array.Empty<string>();
+                control.ReportProgress(hostName + " executed and verified " + toolId +
+                    ". Native object IDs: " + (ids.Length == 0 ? "(read-only operation)" : string.Join(", ", ids)) +
+                    ". " + operation);
+                HostState.Text = hostName + " · native action verified";
+            }
+            else
+            {
+                string error = ReadString(result, "error", "The host did not verify the requested operation.");
+                control.ReportProgress(hostName + " did not complete a verified native operation: " + error);
+                HostState.Text = hostName + " · native action failed";
+            }
+            RefreshHost();
+            return;
+        }
+        control.ReportProgress(hostName + " has not returned a native execution receipt yet. The action remains pending; no completion is being claimed.");
+    }
+
     private void BuildAssistant()
     {
         if (HostSelector.SelectedItem is not HostOption host) return;
@@ -149,6 +190,7 @@ public partial class MainWindow : Window
                 control.ReportProgress("Approved native operation queued for " + host.Name +
                     " (request " + id[..8] + "). Waiting for the application's execution and verification receipt.");
                 HostState.Text = "Queued · native operation";
+                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
             }
             catch (Exception ex)
             {
