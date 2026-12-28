@@ -206,7 +206,7 @@ def main() -> int:
         "source_url": SOURCE_URL,
         "source_license": LICENSE,
         "attribution": "benikm91, synthetic-floorplans-with-furnitures-for-transcription, CC BY 4.0. https://huggingface.co/datasets/benikm91/synthetic-floorplans-with-furnitures-for-transcription",
-        "changes": "563 selected structured records were independently rendered as 512x512 PNG images with simplified room labels and furniture bounding boxes.",
+        "changes": "563 selected structured records were independently rendered as 512x512 PNG images with unlabelled furniture bounding boxes; room and furniture semantics remain in JSON.",
         "counts": {split: len(rows) for split, rows in splits.items()},
         "total_samples": len(manifest_rows),
         "unique_seed_count": len(seen_seeds),
@@ -228,7 +228,7 @@ def main() -> int:
         "Source: [benikm91/synthetic-floorplans-with-furnitures-for-transcription]("
         + SOURCE_URL + ").\n\n"
         "License: CC BY 4.0. Attribution: benikm91. Changes: selected structured records were independently rendered "
-        "to 512x512 PNGs, with simplified room labels and furniture bounding boxes. The original generator code was not copied.\n\n"
+        "to 512x512 PNGs, with unlabelled furniture bounding boxes; room and furniture semantics remain in JSON. The original generator code was not copied.\n\n"
         "These are synthetic visual references only. They are not dimensioned construction drawings and are not native host action traces.\n",
         encoding="utf-8",
     )
