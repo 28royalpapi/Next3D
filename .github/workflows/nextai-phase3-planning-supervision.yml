@@ -46,3 +46,11 @@ jobs:
             -s tests/nextai \
             -p "test_phase3_action_plan_dataset.py" \
             -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_nextai_phase3_notebook_syntax.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_multimodal_smoke_gate.py" \
+            -v
