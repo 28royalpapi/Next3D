@@ -105,6 +105,11 @@ class FreeCADMechanicalNativeToolTests(unittest.TestCase):
         self.assertIn("BooleanOperationType.BoolUnite", source)
         self.assertIn("BooleanOperationType.BoolSubtract", source)
         self.assertIn("GeometricExtents", source)
+        self.assertIn("MassProperties.Volume", source)
+        self.assertIn("Point3d centerPoint", source)
+        self.assertIn("new Point3d(cx, webT / 2, holeZ)", source)
+        self.assertIn("new Point3d(cx - spacing / 2, slotY, baseT / 2)", source)
+        self.assertIn("new Point3d(cursor + length / 2, 0, 0)", source)
         self.assertIn('"autocad.create_mechanical_part")', source)
 
 
