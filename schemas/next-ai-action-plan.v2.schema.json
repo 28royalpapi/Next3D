@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.dev/schemas/next-ai-action-plan.v2.schema.json",
+  "title": "NextAI Host-Neutral Native Action Plan",
+  "description": "A host-neutral plan executed only by the explicitly registered native connector for the selected CAD/BIM application. Version 1 remains available for NextCAD and Next BIM compatibility.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "host",
+    "document",
+    "request",
+    "summary",
+    "assumptions",
+    "open_questions",
+    "steps",
+    "validation_requirements",
+    "state"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host_id",
+        "product_name",
+        "application_version",
+        "adapter_id",
+        "adapter_version",
+        "operating_system"
+      ],
+      "properties": {
+        "host_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,63}$"
+        },
+        "product_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapter_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,63}$"
+        },
+        "adapter_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "api_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operating_system": {
+          "enum": [
+            "windows",
+            "macos",
+            "linux"
+          ]
+        },
+        "capability_profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document_id",
+        "native_format",
+        "state_hash"
+      ],
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "units": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "active_discipline_or_workspace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "purpose",
+          "tool",
+          "tool_schema_version",
+          "arguments",
+          "risk",
+          "confirmation",
+          "preconditions",
+          "postconditions",
+          "undoable",
+          "failure_policy"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{1,127}$"
+          },
+          "tool_schema_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object"
+          },
+          "risk": {
+            "enum": [
+              "read_only",
+              "reversible_change",
+              "project_change",
+              "external_effect",
+              "engineering_analysis"
+            ]
+          },
+          "confirmation": {
+            "enum": [
+              "none",
+              "before_step",
+              "before_plan_execution"
+            ]
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "postconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "undoable": {
+            "type": "boolean"
+          },
+          "failure_policy": {
+            "enum": [
+              "rollback_and_stop",
+              "stop_without_mutation",
+              "continue_with_warning"
+            ]
+          },
+          "expected_result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_runtime_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "validation_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "state": {
+      "enum": [
+        "draft",
+        "needs_clarification",
+        "awaiting_confirmation",
+        "approved",
+        "executing",
+        "completed",
+        "rejected",
+        "failed"
+      ]
+    },
+    "approved_by_user": {
+      "type": "boolean"
+    },
+    "approval_timestamp": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

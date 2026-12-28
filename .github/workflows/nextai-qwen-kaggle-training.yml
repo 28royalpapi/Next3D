@@ -3,6 +3,7 @@ name: NextAI Qwen3.5-0.8B Kaggle GPU training
 on:
   push:
     branches:
+      - main
       - nextai-deep-training
     paths:
       - "training/nextai/kaggle/nextai_kaggle_training.ipynb"
@@ -16,10 +17,11 @@ permissions:
 
 jobs:
   submit-train-and-collect:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-qwen-training]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 220
+    timeout-minutes: 45
     steps:
-      - name: Check out Next3D Qwen training branch
+      - name: Check out approved NextAI training branch
         uses: actions/checkout@v4
         with:
           ref: nextai-deep-training
@@ -31,118 +33,183 @@ jobs:
       - name: Install Kaggle CLI
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-        run: |
-          python -m pip install --disable-pip-version-check --upgrade kaggle six
-      - name: Validate notebook and submit the 1000-step Qwen training run
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Validate exact 6000 plus 8000 equals 14000 training contract and ten-hour Kaggle runtime
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p kaggle-qwen-output
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_API_TOKEN secret is missing."
+            exit 1
+          fi
           python - <<'PY'
-          import ast, json, os, subprocess
+          import ast, json
           from pathlib import Path
-          if not os.environ.get("KAGGLE_API_TOKEN"):
-              raise SystemExit("KAGGLE_API_TOKEN secret is missing.")
-          root=Path("training/nextai/kaggle")
-          notebook=json.loads((root/"nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
-          cell4=notebook["cells"][4]["source"]
-          cell4="".join(cell4) if isinstance(cell4,list) else cell4
-          assert "MAX_STEPS = 1000" in cell4
-          assert "--data-dir" in cell4 and "--data-archive" not in cell4
-          metadata={
-            "id":"habeeblateef/nextai-qwen3-5-engineering-pilot",
-            "title":"NextAI Qwen3.5 Engineering Pilot",
-            "code_file":"nextai_kaggle_training.ipynb",
-            "language":"python",
-            "kernel_type":"notebook",
-            "is_private":"true",
-            "enable_gpu":"true",
-            "enable_internet":"true",
-            "machine_shape":"NvidiaTeslaT4",
-            "dataset_sources":["habeeblateef/nextai-audited-training-corpus"],
-            "competition_sources":[],
-            "kernel_sources":[],
-            "model_sources":[]
-          }
-          (root/"kernel-metadata.json").write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
-          print("QWEN_NOTEBOOK_VALIDATION=PASS")
-          print("QWEN_DATASET_SOURCE=habeeblateef/nextai-audited-training-corpus")
-          print("QWEN_MAX_STEPS=1000")
-          print("QWEN_PER_DEVICE_BATCH=1")
-          print("QWEN_GRADIENT_ACCUMULATION=8")
-          print("QWEN_NEXT3D_COMMIT="+subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+          root = Path("training/nextai/kaggle")
+          notebook = json.loads((root / "nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4 and len(notebook.get("cells", [])) == 7
+          executable = 0
+          for index, cell in enumerate(notebook["cells"]):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", "")
+              source = "".join(source) if isinstance(source, list) else source
+              if source.lstrip().startswith("%"):
+                  continue
+              ast.parse(source, filename=f"notebook-cell-{index}")
+              executable += 1
+          assert executable == 4, f"Expected four executable code cells, got {executable}"
+          cell3 = notebook["cells"][3]["source"]
+          cell3 = "".join(cell3) if isinstance(cell3, list) else cell3
+          cell4 = notebook["cells"][4]["source"]
+          cell4 = "".join(cell4) if isinstance(cell4, list) else cell4
+          cell5 = notebook["cells"][5]["source"]
+          cell5 = "".join(cell5) if isinstance(cell5, list) else cell5
+          required = [
+              "RESUME_DATASET_SLUG = 'nextai-qwen-priority-resume-6000-20261216'",
+              "RESUME_FROM_STEP = 6000",
+              "MAX_STEPS = 14000",
+              "ADDITIONAL_STEPS = MAX_STEPS - RESUME_FROM_STEP",
+              "if ADDITIONAL_STEPS != 8000:",
+              "checkpoint-6000",
+          ]
+          missing = [item for item in required if item not in cell4]
+          if missing:
+              raise SystemExit("TRAINING_CONTRACT_MISMATCH: " + repr(missing))
+          if "actual_steps != MAX_STEPS" not in cell5:
+              raise SystemExit("Notebook lacks exact final global-step gate.")
+          if "CORPUS_IMAGE_REFERENCES_VERIFIED" not in cell3:
+              raise SystemExit("Notebook lost multimodal training image checks.")
+          trainer = Path("training/nextai/train_nextai.py").read_text(encoding="utf-8")
+          assert "dataset = Dataset.from_dict" in trainer
+          assert "def __new__(cls, rows, indices=None)" in trainer
+          print("NEXTAI_APPROVED_RESUME_STEP=6000")
+          print("NEXTAI_ADDITIONAL_OPTIMIZER_STEPS=8000")
+          print("NEXTAI_FINAL_GLOBAL_STEP=14000")
+          print("NEXTAI_STEP_CONTRACT=PASS")
           PY
-          kaggle kernels status habeeblateef/nextai-qwen3-5-engineering-pilot > kaggle-qwen-output/previous-status.txt 2>&1 || true
-          kaggle quota > kaggle-qwen-output/quota-before-submit.txt 2>&1 || true
-          kaggle kernels push -p training/nextai/kaggle --accelerator NvidiaTeslaT4 --timeout 14400 2>&1 | tee kaggle-qwen-output/push.txt
-          echo "habeeblateef/nextai-qwen3-5-engineering-pilot" > kaggle-qwen-output/kernel-ref.txt
-      - name: Monitor Kaggle GPU allocation and training for up to three hours
+      - name: Download and verify the already-preserved private step-6000 optimizer checkpoint
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          mkdir -p kaggle-qwen-output/step6000-dataset
+          echo "===== EXISTING PRIVATE RESUME DATASET ====="
+          kaggle datasets status "$DATASET"
+          kaggle datasets files "$DATASET" | tee kaggle-qwen-output/step6000-dataset-files.txt
+          kaggle datasets download "$DATASET" -p kaggle-qwen-output/step6000-dataset --force 2>&1 | tee kaggle-qwen-output/step6000-dataset-download.txt
           python - <<'PY'
-          import json, subprocess, time
+          import json, zipfile
           from pathlib import Path
-          ref="habeeblateef/nextai-qwen3-5-engineering-pilot"
-          out=Path("kaggle-qwen-output")
-          state="UNKNOWN"
-          for attempt in range(1,181):
-              result=subprocess.run(["kaggle","kernels","status",ref],text=True,capture_output=True)
-              body=(result.stdout or "")+(result.stderr or "")
-              (out/"status-latest.txt").write_text(body,encoding="utf-8")
-              upper=body.upper()
-              if "KERNELWORKERSTATUS.ERROR" in upper or "KERNELWORKERSTATUS.CANCEL" in upper:
-                  state="ERROR"
-              elif "KERNELWORKERSTATUS.COMPLETE" in upper or "KERNELWORKERSTATUS.SUCCESS" in upper:
-                  state="COMPLETE"
-              elif "KERNELWORKERSTATUS.RUNNING" in upper:
-                  state="RUNNING"
-              elif "KERNELWORKERSTATUS.QUEUED" in upper:
-                  state="QUEUED"
-              elif result.returncode:
-                  state="STATUS_API_ERROR"
-              else:
-                  state="UNKNOWN"
-              print(f"[Kaggle Qwen poll {attempt}/180] state={state}; {body.strip()}",flush=True)
-              (out/"monitor-state.json").write_text(json.dumps({
-                  "poll":attempt,"state":state,"status_text":body
-              },indent=2)+"\n",encoding="utf-8")
-              if state in {"ERROR","COMPLETE","STATUS_API_ERROR"}:
-                  break
-              time.sleep(60)
-          (out/"final-state.txt").write_text(state+"\n",encoding="utf-8")
-          print("QWEN_KAGGLE_FINAL_STATE="+state,flush=True)
-          for name,cmd in [
-              ("kernel-logs.txt",["kaggle","kernels","logs",ref]),
-              ("quota-after-run.txt",["kaggle","quota"]),
-          ]:
-              result=subprocess.run(cmd,text=True,capture_output=True)
-              body=(result.stdout or "")+(result.stderr or "")
-              (out/name).write_text(body,encoding="utf-8")
-              print(f"===== {name} (exit={result.returncode}) =====",flush=True)
-              print(body[-30000:] if body else "(empty)",flush=True)
-          if state=="COMPLETE":
-              target=out/"downloaded-output"
-              target.mkdir(exist_ok=True)
-              result=subprocess.run(["kaggle","kernels","output",ref,"-p",str(target)],text=True,capture_output=True)
-              body=(result.stdout or "")+(result.stderr or "")
-              (out/"output-download.txt").write_text(body,encoding="utf-8")
-              print("===== KAGGLE OUTPUT DOWNLOAD =====",flush=True)
-              print(body[-15000:] if body else "(empty)",flush=True)
-              receipts=list(target.rglob("kaggle_execution_receipt.json"))
-              bundles=list(target.rglob("nextai-training-output.tar.gz"))
-              print("QWEN_RECEIPTS_FOUND",len(receipts),flush=True)
-              print("QWEN_CHECKPOINT_BUNDLES_FOUND",len(bundles),flush=True)
-              if receipts:
-                  receipt=json.loads(receipts[0].read_text(encoding="utf-8"))
-                  print("QWEN_EXECUTION_RECEIPT="+json.dumps(receipt,sort_keys=True),flush=True)
+          root = Path("kaggle-qwen-output/step6000-dataset")
+          archives = list(root.glob("*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"EXPECTED_ONE_STEP6000_DATASET_ARCHIVE: {archives}")
+          with zipfile.ZipFile(archives[0]) as archive:
+              names = archive.namelist()
+              states = [name for name in names if name.endswith("/checkpoint-6000/trainer_state.json")]
+              configs = [name for name in names if name.endswith("training_config.json")]
+              if len(states) != 1 or len(configs) != 1:
+                  raise SystemExit(f"STEP6000_DATASET_LAYOUT_INVALID: states={states}; configs={configs}")
+              state = json.loads(archive.read(states[0]))
+              config = json.loads(archive.read(configs[0]))
+              if int(state.get("global_step", 0)) != 6000:
+                  raise SystemExit(f"STEP6000_GLOBAL_STEP_INVALID: {state.get('global_step')}")
+              if int(config.get("max_steps", 0)) != 6000:
+                  raise SystemExit(f"STEP6000_CONFIG_MAX_STEPS_INVALID: {config.get('max_steps')}")
+              if config.get("base_model") != "Qwen/Qwen3.5-0.8B":
+                  raise SystemExit(f"STEP6000_BASE_MODEL_INVALID: {config.get('base_model')}")
+              prefix = states[0].rsplit("trainer_state.json", 1)[0]
+              required = ("adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth", "trainer_state.json")
+              missing = [name for name in required if prefix + name not in names]
+              if missing:
+                  raise SystemExit(f"STEP6000_RESUME_FILES_MISSING: {missing}")
+              print("NEXTAI_6000_RESUME_CHECKPOINT=PASS")
+              print("NEXTAI_6000_RESUME_GLOBAL_STEP=6000")
+              print("NEXTAI_6000_BASE_MODEL=Qwen/Qwen3.5-0.8B")
+              print("NEXTAI_6000_ADAPTER_BYTES=" + str(archive.getinfo(prefix + "adapter_model.safetensors").file_size))
+              print("NEXTAI_6000_OPTIMIZER_BYTES=" + str(archive.getinfo(prefix + "optimizer.pt").file_size))
           PY
-      - name: Upload Kaggle Qwen training logs, receipt and checkpoint bundle
+      - name: Publish exact Kaggle kernel metadata and submit 8000-step continuation
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          ROOT="training/nextai/kaggle"
+          TARGET_KERNEL="habeeblateef/nextai-qwen3-5-engineering-operator-8000-step"
+          RESUME_DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("training/nextai/kaggle")
+          metadata = {
+              "id": "habeeblateef/nextai-qwen3-5-engineering-operator-8000-step",
+              "title": "NextAI Qwen3 5 Engineering Operator 8000 Step",
+              "code_file": "nextai_kaggle_training.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": "true",
+              "enable_gpu": "true",
+              "enable_internet": "true",
+              "machine_shape": "NvidiaTeslaT4",
+              "dataset_sources": [
+                  "habeeblateef/nextai-audited-training-corpus",
+                  "habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+              ],
+              "competition_sources": [],
+              "kernel_sources": [],
+              "model_sources": []
+          }
+          (root / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          print("KAGGLE_KERNEL_METADATA=READY")
+          print("KAGGLE_RESUME_PARENT_STEP=6000")
+          print("KAGGLE_TARGET_CUMULATIVE_STEP=14000")
+          PY
+          echo "===== GPU QUOTA BEFORE SUBMISSION =====" | tee kaggle-qwen-output/quota-before-submit.txt
+          kaggle quota 2>&1 | tee -a kaggle-qwen-output/quota-before-submit.txt
+          echo "===== PUSH EXACT 8000-STEP CONTINUATION =====" | tee kaggle-qwen-output/kernel-push.txt
+          kaggle kernels push -p "$ROOT" --accelerator NvidiaTeslaT4 --timeout 36000 2>&1 | tee -a kaggle-qwen-output/kernel-push.txt
+          set +e
+          TARGET_STATUS="$(kaggle kernels status "$TARGET_KERNEL" 2>&1)"
+          STATUS_RC=$?
+          set -e
+          echo "$TARGET_STATUS" | tee kaggle-qwen-output/target-kernel-status.txt
+          if echo "$TARGET_STATUS" | grep -Eqi "KernelWorkerStatus\.(ERROR|CANCEL)|FAILED"; then
+            echo "KAGGLE_KERNEL_SUBMISSION_ACCEPTED_BUT_EXECUTION_ERROR" | tee kaggle-qwen-output/submission-state.txt
+            exit 1
+          fi
+          if echo "$TARGET_STATUS" | grep -Eqi "KernelWorkerStatus\.(QUEUED|RUNNING|COMPLETE)"; then
+            echo "KAGGLE_SUBMISSION_ACCEPTED=YES" | tee kaggle-qwen-output/submission-state.txt
+          else
+            echo "KAGGLE_PUSH_COMMAND_COMPLETED; STATUS_CHECK_RC=$STATUS_RC" | tee kaggle-qwen-output/submission-state.txt
+          fi
+          python - "$TARGET_KERNEL" "$RESUME_DATASET" "$TARGET_STATUS" <<'PY'
+          import json, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          receipt = {
+              "submitted_at_utc": datetime.now(timezone.utc).isoformat(),
+              "source_training_checkpoint": "verified step 6000",
+              "resume_dataset": sys.argv[2],
+              "resume_from_global_step": 6000,
+              "additional_optimizer_steps_requested": 8000,
+              "target_cumulative_optimizer_steps": 14000,
+              "target_kernel": sys.argv[1],
+              "immediate_kaggle_status": sys.argv[3],
+              "training_completed": False
+          }
+          Path("kaggle-qwen-output/submission-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+          print("NEXTAI_8000_STEP_SUBMISSION_RECEIPT=" + json.dumps(receipt, sort_keys=True))
+          PY
+          echo "===== GPU QUOTA AFTER SUBMISSION =====" | tee kaggle-qwen-output/quota-after-submit.txt
+          kaggle quota 2>&1 | tee -a kaggle-qwen-output/quota-after-submit.txt
+      - name: Upload Kaggle submission receipt and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-qwen3-5-kaggle-1000-step-run
+          name: nextai-qwen-8000-step-kaggle-submission
           path: kaggle-qwen-output/
           if-no-files-found: warn
           retention-days: 30

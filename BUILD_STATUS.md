@@ -1,6 +1,69 @@
 # Build and verification status
 
-## Live checkpoint — 2026-11-26
+## Live checkpoint — 2026-12-15
+
+Evidence is from GitHub Actions on `nextai-deep-training`. Keep prototype status separate from native host acceptance.
+
+### NextAI model and downloadable packages
+
+- The 6,000-step Qwen3.5-0.8B multimodal candidate has a clean model-only export containing a Q4_K_M language model and Q8_0 vision projector.
+- The two model assets total **663,231,456 bytes** (663.2 MB decimal; about 632.5 MiB). The model-only GitHub Actions ZIP is **637,657,393 bytes** (artifact ID 16859924906; run [49504486407](https://github.com/28royalpapi/Next3D/actions/runs/49504486407)).
+- The compact candidate archive ZIP is **639,802,580 bytes** (artifact ID 16861337978; same run). Both model artifacts exclude the training checkpoint and training corpus.
+- The clean model-only artifact ZIP SHA-256 is `7617b609f110471cd05ac96b7ec424acd856077fea7b2260ebc09a899ab69c83`.
+- The separate standalone Windows assistant ZIP is **711,162,570 bytes**, 539 files, artifact ID 16862190516 from run [49505030373](https://github.com/28royalpapi/Next3D/actions/runs/49505030373). Its Windows desktop publish and four-host connector-contract jobs passed.
+- These are GitHub Actions artifacts with 30-day retention, not permanent GitHub Release assets. The connected private Hugging Face model repo still has no model weights uploaded.
+
+### Model quality and native application integration
+
+- The held-out diagnostic checked 256 records out of 24,625; it is partial diagnostic evidence, not full evaluation or proof of engineering accuracy.
+- The four host choices and connector source packages exist for AutoCAD, Revit, FreeCAD and BIMCraft. The shared host contract tests passed.
+- The four-host matrix still marks each connector as a prototype. Queueing an approved proposal is not proof that the host executed it. Autodesk requires locally installed product/API assemblies; BIMCraft requires a running project and live MCP command discovery.
+- Native in-host tool execution, image prompting, rollback/undo, validation and save/reopen acceptance have not been established across all four hosts. Do not market the connectors as fully operational yet.
+- The repeat FreeCAD GUI/model-execution job in `.github/workflows/nextai-posttraining-evaluation.yml` has been disabled for this delivery cycle at the user's request. A previous run passed the FreeCAD baseline save/reopen, but the actual model-driven bedroom operation failed and the five-operation suite was skipped. The existing in-flight run cannot be retroactively changed by a branch edit.
+
+### Release decision
+
+The compact model export and Windows assistant package are real downloadable build artifacts. The model is **not yet a fully accepted engineering operator**, and the four native host integrations are **not yet production-accepted**. GitHub Actions artifacts expire after 30 days; durable release hosting and permanent model publishing remain outstanding.
+
+---
+
+
+## Live release checkpoint — 2026-12-11
+
+This section supersedes the historical 2026-11-26 checkpoint below. Evidence is from the current `nextai-deep-training` branch and its GitHub Actions runs; a green build step is not treated as a complete application acceptance pass.
+
+### NextCAD and Next BIM native builds
+
+Latest native matrix: [Actions run 48607839986](https://github.com/28royalpapi/Next3D/actions/runs/48607839986), source commit `f7d418d4132c85f028cb5e27a74cfb0bd7a8ff33`.
+
+| Application / OS | Native build | Real model save/reopen | Additional evidence | Current result |
+|---|---|---|---|---|
+| NextCAD / Linux | Pass | Pass | 2,216-test FreeCAD suite, runtime capability census and GUI capture passed | Pass |
+| NextCAD / Windows | Pass | Pass | Native NextAI typed-operation acceptance, launch, capability census and desktop capture passed | 11 of 26 separate FreeCAD test executables failed to load with Windows status `0xc0000135`; overall job remains failed |
+| NextCAD / macOS | In progress on rerun | Pending | Original matrix job was cancelled before starting | Pending |
+| Next BIM / Linux | Pass | Pass | Clippy, build, native trace split and GUI capture passed | 26 UI-suite tests failed; overall job remains failed |
+| Next BIM / Windows | Pass | Pass | Clippy, native round-trip, app launch and desktop capture passed | 26 UI-suite tests failed; overall job remains failed |
+| Next BIM / macOS | Pass | Pass | Clippy, native round-trip and application launch passed | 26 UI-suite tests failed; overall job remains failed |
+
+The 26 Next BIM test failures repeat on all three OS runs: Assistant UI settings/interaction tests, two Co-Work tests and updater UI tests. They have not been hidden or removed from the CI gate. The core native create/edit/save/reopen checks passed on all three platforms; that is not the same as the full UI test suite passing.
+
+### NextAI model and local runtime
+
+- [Held-out evaluation and compact export](https://github.com/28royalpapi/Next3D/actions/runs/48474751612) produced the current 3,000-optimizer-step candidate.
+- The release candidate uses a Q4_K_M language GGUF plus a Q8_0 vision projector; the two GGUF files total **663,231,456 bytes**. The evaluation receipt says `PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE`; this is a diagnostic candidate, not a claim of production-grade engineering accuracy.
+- [Runtime packaging and inference acceptance](https://github.com/28royalpapi/Next3D/actions/runs/48607839779) builds a platform-matched static `llama-server` and stages the model under `runtime/NextAI`. Linux and Windows packages are available from that run. The macOS package was also produced from the same candidate artifact in [run 48604489451](https://github.com/28royalpapi/Next3D/actions/runs/48604489451); a later repeat was cancelled while downloading the 2.8 GB source artifact, so the earlier successful macOS package remains the usable one.
+- The runtime is integrated with the Next3D launcher. When `runtime/NextAI` is beside the launcher, it validates the 3,000-step manifest, GGUF sizes and SHA-256 hashes, then starts the local model at `127.0.0.1:8001` with alias `next3d-nextai`. No API key or cloud fallback is used. NextCAD and Next BIM still open if the optional model package is missing or starting.
+- Automated model inference acceptance has **not** passed yet. The NextCAD smoke set returned empty/malformed responses, and the Next BIM smoke did not complete the expected typed multi-step tool-call sequence. The candidate is packaged for local/manual inspection; it must not be described as an accepted autonomous engineering operator.
+- The private Hugging Face model repository is not the delivery location for these weights. The deployable candidate is held in the GitHub Actions runtime-package artifacts.
+
+### Current release decision
+
+The source integrations, application builds, native model round-trip checks and 3,000-step NextAI candidate are real. However, this is **not yet a fully green three-OS release**: NextCAD macOS is pending, NextCAD Windows has unresolved test-executable load failures, Next BIM has 26 repeated UI-suite failures, and NextAI's automated inference checks are not accepted. Keep PR [#3](https://github.com/28royalpapi/Next3D/pull/3) unmerged until those release gates are consciously resolved.
+
+The current artifact and CI links above are the source of truth. The 2026-11-26 text below is retained only as a historical checkpoint and is superseded by this section.
+
+---
+## Historical checkpoint — 2026-11-26 (superseded)
 
 - Working branch: `nextai-operator-foundation`; current checkpoint commit: `71789997dd303a67f4ca3e047130772cee06a605`.
 - Latest native matrix: [Actions run 45853989447](https://github.com/28royalpapi/Next3D/actions/runs/45853989447). At this checkpoint the six NextCAD/Next BIM OS jobs are still running; no full native acceptance claim is made.

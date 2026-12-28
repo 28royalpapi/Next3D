@@ -22,11 +22,23 @@ def main() -> int:
     time.sleep(1)
     root.update()
     x, y, w, h = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width(), root.winfo_height()
+    splash_screenshot = out / "next3d-splash.png"
+    ImageGrab.grab(bbox=(x, y, x+w, y+h)).save(splash_screenshot)
+
+    # The product flow intentionally starts on the suite identity, then opens
+    # the CAD/BIM chooser. Exercise that transition before testing both apps.
+    app._build()
+    root.update_idletasks()
+    root.update()
+    time.sleep(0.5)
+    root.update()
+    x, y, w, h = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width(), root.winfo_height()
     screenshot = out / "next3d-selector.png"
     ImageGrab.grab(bbox=(x, y, x+w, y+h)).save(screenshot)
     results = {
         "platform": sys.platform,
         "window_size": [w, h],
+        "splash_screenshot": str(splash_screenshot),
         "selector_screenshot": str(screenshot),
         "runtimes": {k: str(launcher.find_runtime(k)) if launcher.find_runtime(k) else None
                      for k in ("nextcad", "nextbim")},

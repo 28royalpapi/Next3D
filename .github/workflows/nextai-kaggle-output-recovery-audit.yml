@@ -1,0 +1,228 @@
+name: NextAI Kaggle resume from preserved step 6000
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - ".github/workflows/nextai-kaggle-output-recovery-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-qwen-kaggle-resume
+  cancel-in-progress: false
+
+jobs:
+  package-resume-and-launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the exact NextAI resume notebook
+        uses: actions/checkout@v4
+        with:
+          ref: nextai-deep-training
+      - name: Install Kaggle CLI
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pip install --disable-pip-version-check --upgrade kaggle six
+      - name: Recover and verify the saved step-6000 checkpoint
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          mkdir -p kaggle-resume-dataset kaggle-resume-download
+          echo "===== CURRENT KAGGLE GPU QUOTA ====="
+          kaggle quota
+          echo "===== REUSE THE ALREADY PUBLISHED PRIVATE STEP-6000 DATASET ====="
+          kaggle datasets status "$DATASET"
+          kaggle datasets download "$DATASET" -p kaggle-resume-download --force
+          python - <<'PY'
+          import hashlib, json, shutil, tarfile, zipfile
+          from pathlib import Path
+
+          downloads = list(Path("kaggle-resume-download").glob("*.zip"))
+          if len(downloads) != 1:
+              raise SystemExit(f"EXPECTED_ONE_PRIVATE_RESUME_DATASET_ZIP: {downloads}")
+          target = Path("kaggle-resume-dataset")
+          with zipfile.ZipFile(downloads[0]) as dataset:
+              members = dataset.namelist()
+              print("PRIVATE_RESUME_DATASET_ZIP_MEMBERS=" + json.dumps(members))
+              trainer_states = [name for name in members if name.endswith("/checkpoint-6000/trainer_state.json")]
+              if len(trainer_states) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_EXTRACTED_STEP_6000_TRAINER_STATE: {trainer_states}")
+              checkpoint_prefix = trainer_states[0].rsplit("trainer_state.json", 1)[0]
+              checkpoint_files = {
+                  "adapter_model.safetensors", "optimizer.pt", "scheduler.pt", "rng_state.pth",
+                  "trainer_state.json"
+              }
+              for filename in checkpoint_files:
+                  member = checkpoint_prefix + filename
+                  if member not in members:
+                      raise SystemExit(f"PRIVATE_RESUME_CHECKPOINT_MISSING={member}")
+              config_members = [name for name in members if Path(name).name == "training_config.json"]
+              if len(config_members) != 1:
+                  raise SystemExit(f"EXPECTED_ONE_TRAINING_CONFIG: {config_members}")
+              config_data = json.loads(dataset.read(config_members[0]))
+              checkpoint_root = target / "nextai-resume-checkpoint-6000" / "checkpoint-6000"
+              checkpoint_root.mkdir(parents=True, exist_ok=True)
+              for filename in checkpoint_files:
+                  destination = checkpoint_root / filename
+                  destination.write_bytes(dataset.read(checkpoint_prefix + filename))
+              (target / "training_config.json").write_bytes(dataset.read(config_members[0]))
+          state_path = checkpoint_root / "trainer_state.json"
+          state = json.loads(state_path.read_text(encoding="utf-8"))
+          if int(state.get("global_step", 0)) != 6000:
+              raise SystemExit(f"RESUME_STEP_MISMATCH: {state.get('global_step')}")
+          metadata = {
+              "title": "NextAI Qwen Priority Resume 6000",
+              "id": "habeeblateef/nextai-qwen-priority-resume-6000-20261216",
+              "description": "Private internal recovery bundle for resuming the NextAI CAD/BIM-priority Qwen training run from its verified optimizer checkpoint at step 6000. Not intended for public redistribution.",
+              "licenses": [{"name": "other"}]
+          }
+          (target / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+          print("NEXTAI_RESUME_CHECKPOINT_VERIFIED=PASS")
+          print("NEXTAI_RESUME_DATASET_SOURCE=EXISTING_PRIVATE_DATASET")
+          print("NEXTAI_RESUME_GLOBAL_STEP=6000")
+          print("NEXTAI_RESUME_CONFIG_KEYS=" + json.dumps(sorted(config_data.keys())))
+          print("NEXTAI_RESUME_CHECKPOINT_FILE_COUNT=" + str(len(list(checkpoint_root.iterdir()))))
+          print("NEXTAI_RESUME_OPTIMIZER_BYTES=" + str((checkpoint_root / "optimizer.pt").stat().st_size))
+          PY
+          echo "NEXTAI_REUSE_EXISTING_RESUME_DATASET=true" >> "$GITHUB_ENV"
+      - name: Read the original 6,000-step token audit without starting another GPU session
+        continue-on-error: true
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training/4"
+          mkdir -p kaggle-step6000-metrics
+          kaggle kernels output "$REF" -p kaggle-step6000-metrics --file-pattern '.*(training_result|corpus_audit|large_scale_run_report)\\.json'
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("kaggle-step6000-metrics")
+          files = sorted(root.rglob("*.json"))
+          for path in files:
+              print("STEP6000_METRIC_FILE=" + str(path.relative_to(root)))
+          audits = [p for p in files if p.name == "corpus_audit.json"]
+          results = [p for p in files if p.name == "training_result.json"]
+          if audits:
+              audit = json.loads(audits[0].read_text(encoding="utf-8"))
+              for key in ("status", "train_text_tokens", "validation_text_tokens", "held_out_test_text_tokens", "train_records", "validation_records", "test_records"):
+                  if key in audit:
+                      print("STEP6000_CORPUS_" + key.upper() + "=" + str(audit[key]))
+          else:
+              print("STEP6000_CORPUS_TOKEN_AUDIT=NOT_IN_VERSION_4_OUTPUT")
+          if results:
+              result = json.loads(results[0].read_text(encoding="utf-8"))
+              for key in ("global_step", "measured_unique_train_text_tokens", "training_record_count", "unique_training_records", "ordered_training_exposures", "spaced_replay_exposures", "max_steps_requested", "run_scope"):
+                  if key in result:
+                      print("STEP6000_TRAINING_" + key.upper() + "=" + str(result[key]))
+              metrics = result.get("training_metrics") or {}
+              for key in ("train_loss", "train_runtime", "train_samples_per_second", "train_steps_per_second"):
+                  if key in metrics:
+                      print("STEP6000_METRIC_" + key.upper() + "=" + str(metrics[key]))
+          else:
+              print("STEP6000_TRAINING_RESULT=NOT_IN_VERSION_4_OUTPUT")
+          PY
+
+      - name: Publish the checkpoint as a private Kaggle dataset
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          if [ "${NEXTAI_REUSE_EXISTING_RESUME_DATASET:-false}" = "true" ]; then
+            echo "NEXTAI_PRIVATE_RESUME_DATASET_REUSED=$DATASET"
+          elif kaggle datasets status "$DATASET" >/dev/null 2>&1; then
+            kaggle datasets version -p kaggle-resume-dataset -m "Refresh NextAI step-6000 resumable checkpoint" --dir-mode skip
+          else
+            kaggle datasets create -p kaggle-resume-dataset --dir-mode skip
+          fi
+          echo "NEXTAI_PRIVATE_RESUME_DATASET_READY=$DATASET"
+      - name: Verify the published private checkpoint files before attaching them
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          kaggle datasets files "$DATASET" | tee kaggle-resume-dataset-files.txt
+          grep -F "checkpoint-6000/trainer_state.json" kaggle-resume-dataset-files.txt
+          grep -F "optimizer.pt" kaggle-resume-dataset-files.txt
+          grep -F "training_config.json" kaggle-resume-dataset-files.txt
+          echo "NEXTAI_PRIVATE_RESUME_DATASET_FILE_VERIFICATION=PASS"
+      - name: Attach the private checkpoint and submit a 10-hour Kaggle GPU session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          DATASET="habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("training/nextai/kaggle")
+          metadata = {
+              "id": "habeeblateef/nextai-qwen3-5-cad-bim-priority-training",
+              "title": "NextAI Qwen3.5 CAD-BIM Priority Training",
+              "code_file": "nextai_kaggle_training.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": "true",
+              "enable_gpu": "true",
+              "enable_internet": "true",
+              "machine_shape": "NvidiaTeslaT4",
+              "dataset_sources": [
+                  "habeeblateef/nextai-audited-training-corpus",
+                  "habeeblateef/nextai-qwen-priority-resume-6000-20261216"
+              ],
+              "competition_sources": [],
+              "kernel_sources": [],
+              "model_sources": []
+          }
+          (root / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          notebook = json.loads((root / "nextai_kaggle_training.ipynb").read_text(encoding="utf-8"))
+          cell = notebook["cells"][4]["source"]
+          cell = "".join(cell) if isinstance(cell, list) else cell
+          compile(cell, "nextai-kaggle-cell-4", "exec")
+          assert "--resume-from-checkpoint" in cell
+          assert "MAX_STEPS = 12000" in cell
+          print("NEXTAI_RESUME_NOTEBOOK_SYNTAX=PASS")
+          print("NEXTAI_RESUME_STEP_TARGET=12000")
+          PY
+          echo "===== GPU QUOTA BEFORE RESUME ====="
+          kaggle quota
+          echo "===== SUBMITTING RESUME RUN ====="
+          kaggle kernels push -p training/nextai/kaggle --accelerator NvidiaTeslaT4 --timeout 36000
+          echo "NEXTAI_KAGGLE_RESUME_SUBMITTED=PASS"
+          echo "KAGGLE_KERNEL_URL=https://www.kaggle.com/code/habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+      - name: Confirm that Kaggle accepted the resumed GPU run
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set +e
+          REF="habeeblateef/nextai-qwen3-5-cad-bim-priority-training"
+          state="UNKNOWN"
+          for attempt in $(seq 1 10); do
+            body="$(kaggle kernels status "$REF" 2>&1)"
+            echo "[Kaggle resumed training status $attempt/10] $body"
+            upper="$(echo "$body" | tr '[:lower:]' '[:upper:]')"
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.ERROR"; then state="ERROR"; break; fi
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.RUNNING"; then state="RUNNING"; break; fi
+            if echo "$upper" | grep -q "KERNELWORKERSTATUS.QUEUED"; then state="QUEUED"; fi
+            sleep 30
+          done
+          echo "NEXTAI_KAGGLE_RESUME_STATE=$state"
+          echo "===== KAGGLE GPU QUOTA AFTER SUBMISSION ====="
+          kaggle quota
+          echo "===== LATEST KAGGLE LOGS ====="
+          kaggle kernels logs "$REF" 2>&1 | tail -n 100
+          if [ "$state" = "ERROR" ] || [ "$state" = "UNKNOWN" ]; then
+            exit 1
+          fi
+          if [ "$state" = "QUEUED" ]; then
+            echo "::warning::Kaggle accepted the resume but the GPU worker remains queued."
+          fi

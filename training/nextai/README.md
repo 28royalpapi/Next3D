@@ -219,6 +219,23 @@ A separate BIM execution curriculum adds eight command-discovery workflows for n
 
 The shared local knowledge pack, design/design-execution.md, teaches staged creation, viewport feedback, editable feature history, object labels, component schedules, inspection and in-place modification. NextCAD's execution layer now recomputes and refreshes the native viewport after each approved operation while keeping the multi-step edit in one undo/rollback transaction. Its edit_native_property operation changes a restricted set of existing native dimensions or labels and validates the recomputed object. BIMCraft's existing assistant is being taught to perform work in visible batches using inspect_model, list_commands, execute, query_elements, modify and todo_write. This changes its native assistant guidance; it does not mean the Qwen student is already connected as BIMCraft's live provider.
 
+## Four-host native operator Phase 2
+
+The operator-only Phase 2 dataset is separate from the broader engineering curriculum. It accepts only validated native operation records for **AutoCAD, Revit, FreeCAD and BIMcraft**. Each accepted record must carry an exact application/version, typed native operations, provenance and permission status, privacy review, before/after native-state hashes, passing recompute and save/reopen evidence, and a held-out split assignment.
+
+Prepare the Phase 2 package from the approved native-record JSONL:
+
+```bash
+python training/nextai/prepare_native_sft.py \\
+  --input /workspace/approved-four-host-native-records.jsonl \\
+  --output-dir /workspace/nextai-operator-phase2 \\
+  --operator-phase2
+```
+
+The command fails unless the training split contains exactly **7,600 distinct accepted records** allocated as AutoCAD 3,200, Revit 3,200, FreeCAD 600 and BIMcraft 600. Every host must also have non-empty validation and held-out test splits. It writes both `manifest.json` and `dataset_manifest.json` for the training runner. It does not manufacture native operation traces; the input records must come from actual host execution and verification.
+
+Phase 2 starts from the trained Qwen3.5-0.8B adapter with a fresh optimizer/scheduler, not from a fabricated resume state. The runner accepts `--initial-adapter` and `--initial-adapter-global-step`; the approved contract is 9,000 additional optimizer steps, with a 4,096-token minimum context. Supply the actual cumulative step represented by the adapter. The runner requires native execution evidence from all four hosts before model download or GPU training. Keep candidate-vs-base held-out evaluation enabled for promotion; training loss or a completed Kaggle kernel alone is not a release pass.
+
 ## Train
 
 The trainer follows the official Unsloth Qwen3.5-0.8B vision recipe. It uses BF16 when the GPU supports it; on non-BF16 GPUs such as the Tesla T4, it leaves precision under Unsloth/model control rather than forcing FP16, which the recorded Qwen3.5 runtime rejected. It applies rank-16 LoRA to both vision and language pathways while preserving the original base checkpoint weights; it does not use QLoRA. The curriculum covers 2D drafting and coordinate systems; sketch constraint diagnosis; parametric feature trees, booleans, surface operations, topology and mesh quality; assemblies, technical drawings, FEM and CAM preparation; BIM spatial/type/property/IFC relationships, room boundaries, georeferencing, phases, asset handover and change impact; plus structural, reinforced-concrete, geotechnical, water, surveying, site coordination, project controls, 4D scheduling, quantities, quality, safety and standards-aware workflows. The authored lessons also include worked, unit-checked examples for simply supported beam reactions, a two-node axial-bar FEM element, pipe continuity and concrete volume; each states its idealisations and what the calculation does not prove. These are original teaching examples and structured plans, not native application traces or certified engineering designs. The default notebook completes one full pass over the sampled training set; use `--max-steps 100` for a short memory/throughput smoke test before the full pass. It selects BF16 where the GPU supports it, otherwise FP16. The Unsloth guide reports about 3 GB VRAM for a basic 0.8B BF16 LoRA recipe; multi-view CAD and 4K context can need more headroom, so the notebook checks actual GPU memory and should be adjusted if it runs out.
@@ -274,3 +291,15 @@ corpus and not a native execution-trace dataset. The full corpus builder also in
 rows outside the mixed-source sampling caps. Rebuild the merged corpus and repeat the exact
 Qwen tokenizer/leakage audit after other sources, skills, capability lessons and native traces
 are merged before fine-tuning.
+
+## NextAI CAD/BIM Operator 500-step multimodal pilot
+
+The private Kaggle pilot is a separate candidate experiment; it does not overwrite the existing 6,000-step checkpoint. It starts from Qwen3.5-0.8B and requests exactly 500 optimizer steps with effective batch 2, LoRA rank 8, a T4 GPU, no Hugging Face upload and no GGUF export. It must be promoted only after the same held-out evaluation is run on the baseline and candidate.
+
+The v5 authored corpus has 21 operator topics (20 general topics × 18 examples, plus 50 dedicated two-bedroom bungalow cases): 315 training, 50 validation and 45 held-out test records before adding the one real multi-level visual reference. The two-bedroom set contains five distinct non-overlapping room-box layouts, 35 train / 10 validation / 5 test records, with plot-vs-footprint dimensions, stable room IDs, two bedrooms, master ensuite, shared bathroom, room area, five hosted door entries, four hosted window entries and five roof forms. Each of the 50 cases has a matching room-box plan image with geometry-derived room areas and a separate four-sided single-storey elevation sheet showing the corresponding roof form.
+
+The notebook additionally fetches two annotated floor-plan images from the same Swiss Dwellings building (ground at 0.0 m and an upper plan at 5.8 m), with distinct plan IDs, room geometry, room types, access relationships and elevation metadata. The dataset is published under CC BY 4.0; the notebook records source and attribution. This is a floor-plan visual reference, not a screenshot of the AutoCAD/Revit/FreeCAD/BIMCraft user interface. All original CAD-host UI diagrams are explicitly labelled synthetic schematics rather than commercial-application screenshots.
+
+The run preflight validates all image paths, train/validation/test counts and host coverage before calling Kaggle. It evaluates the full 45-record test split, including the dedicated two-bedroom held-out cases, then uploads the receipt and adapter/evaluation bundle as a GitHub Actions artifact. A completed kernel or low loss is not evidence of native CAD execution or engineering approval.
+
+The real-host test procedures and free official fixture/SDK links are in [NATIVE_AUTOCAD_REVIT_FREECAD_BIMCRAFT_TEST_FIXTURES.md](../../docs/next-ai/NATIVE_AUTOCAD_REVIT_FREECAD_BIMCRAFT_TEST_FIXTURES.md). AutoCAD 2025 and Revit 2025 sample data / SDKs are free to obtain where Autodesk provides them, but their desktop host applications remain licensed. FreeCAD 26.3 is tested with a pinned portable build; BIMCraft 0.12 has a separate headless CLI save/reopen acceptance. Each host's missing 3D BIM features are stated in its receipt and must not be treated as passed.

@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0.0",
+  "product": "NextAI",
+  "purpose": "Four native Windows CAD/BIM host connectors for one standalone local engineering assistant.",
+  "operating_system_strategy": {
+    "initial_release": [
+      "windows"
+    ],
+    "out_of_scope_until_after_initial_release": [
+      "macos",
+      "linux"
+    ],
+    "rule": "The initial standalone NextAI product targets Windows. Each host/version must pass its own native API, local model, approval, transaction, geometry, undo and save/reopen acceptance tests before it may be marked supported."
+  },
+  "external_targets": [
+    {
+      "host_id": "autocad",
+      "product_name": "AutoCAD",
+      "vendor": "Autodesk",
+      "family": "cad",
+      "discipline": "General-purpose 2D/3D drafting and design",
+      "cohort": "initial_external",
+      "support_status": "prototype",
+      "integration": {
+        "api_name": "AutoCAD Managed .NET API",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "dockable_palette_set",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Windows build matrix scans AutoCAD 2014–2027. Legacy .NET Framework projects serve 2014–2020; current shared WPF project serves 2021–2027. Build against the exact installed year/update API DLLs; no version is marked released before native acceptance."
+      },
+      "initial_capability_groups": [
+        "drawing_inspection",
+        "layers_and_properties",
+        "2d_geometry",
+        "dimensions_and_annotations",
+        "native_transaction_and_undo",
+        "save_reopen"
+      ]
+    },
+    {
+      "host_id": "revit",
+      "product_name": "Autodesk Revit",
+      "vendor": "Autodesk",
+      "family": "bim",
+      "discipline": "Architectural, structural and MEP building information modelling",
+      "cohort": "initial_external",
+      "support_status": "prototype",
+      "integration": {
+        "api_name": "Revit .NET API",
+        "primary_adapter_language": "csharp",
+        "supported_adapter_languages": [
+          "csharp",
+          "dotnet"
+        ],
+        "mechanism": "native_dotnet_addin",
+        "native_ui": "registered_wpf_dockable_pane",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Windows build matrix scans Revit 2014–2027. Legacy .NET Framework project serves 2014–2020; current shared WPF project serves 2021–2027. Build against the exact installed RevitAPI/RevitAPIUI assemblies; use ExternalEvent and native Transactions; no version is marked released before native acceptance."
+      },
+      "initial_capability_groups": [
+        "project_and_levels",
+        "native_walls_and_rooms",
+        "families_and_parameters",
+        "views_and_schedules",
+        "transaction_and_undo",
+        "save_reopen"
+      ]
+    },
+    {
+      "host_id": "freecad",
+      "product_name": "FreeCAD",
+      "vendor": "FreeCAD community",
+      "family": "cad",
+      "discipline": "Parametric 3D CAD, engineering design, technical drawings and architecture",
+      "cohort": "initial_external",
+      "support_status": "prototype",
+      "integration": {
+        "api_name": "FreeCAD Python API and Workbench/Add-on interface",
+        "primary_adapter_language": "python",
+        "supported_adapter_languages": [
+          "python",
+          "cpp"
+        ],
+        "mechanism": "native_python_addin",
+        "native_ui": "dockable_qt_workbench_panel",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Standalone FreeCAD is a separate host target from the internal NextCAD fork. Probe its embedded Python, Qt/PySide, Draft and Arch APIs. Current shared agent requires Python 3.10+."
+      },
+      "initial_capability_groups": [
+        "document_and_selection_inspection",
+        "sketcher_geometry_and_constraints",
+        "part_and_partdesign_features",
+        "draft_and_techdraw",
+        "arch_bim_objects",
+        "measurements_and_geometry_validation",
+        "native_save_reopen_and_undo"
+      ]
+    },
+    {
+      "host_id": "bimcraft",
+      "product_name": "BIMCraft",
+      "vendor": "BIMCraft project",
+      "family": "bim",
+      "discipline": "Native BIM building models and project coordination",
+      "cohort": "initial_external",
+      "support_status": "prototype",
+      "integration": {
+        "api_name": "BIMCraft Rust command engine through its live MCP interface",
+        "primary_adapter_language": "rust",
+        "supported_adapter_languages": [
+          "rust",
+          "python"
+        ],
+        "mechanism": "local_rpc_bridge",
+        "native_ui": "existing_native_assistant_palette",
+        "supported_operating_systems": [
+          "windows"
+        ],
+        "host_version_policy": "Connect to the already-open BIMCraft desktop. Inspect serverInfo and negotiate the supported MCP protocol; list_commands is authoritative for exact command IDs and argument schemas."
+      },
+      "initial_capability_groups": [
+        "project_and_model_inspection",
+        "live_command_discovery",
+        "native_element_creation",
+        "native_element_query_and_validation",
+        "native_save_and_reopen"
+      ]
+    }
+  ],
+  "existing_internal_hosts": [
+    {
+      "host_id": "nextcad",
+      "product_name": "NextCAD (FreeCAD-based)",
+      "family": "cad",
+      "support_status": "prototype",
+      "note": "Internal product; not required to use the standalone assistant with upstream FreeCAD."
+    },
+    {
+      "host_id": "nextbim",
+      "product_name": "Next BIM (BIMCraft-based)",
+      "family": "bim",
+      "support_status": "prototype",
+      "note": "Internal product; distinct from the external BIMCraft host connector."
+    }
+  ]
+}

@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081326">
+<meta name="description" content="NextAI is a local Windows-first AI engineering operator being built for AutoCAD, Revit, FreeCAD and BIMCraft. Work with native CAD and BIM documents, review proposals and approve edits.">
+<meta property="og:title" content="NextAI — AI for CAD and BIM">
+<meta property="og:description" content="One local engineering operator. Four native CAD/BIM host targets.">
+<title>NextAI — AI for CAD and BIM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#081326;--navy2:#0c1d37;--ink:#101c31;--paper:#f4f7fb;--white:#fff;--muted:#718098;--line:#dce4ef;--blue:#4569ff;--cyan:#55d7f4;--violet:#9868ff;--lime:#caff62;--orange:#ff945c;--pink:#fb7cc7;--mono:"DM Mono",monospace;--sans:"Manrope",sans-serif;--display:"Space Grotesk",sans-serif;--shadow:0 24px 80px rgba(4,18,43,.16)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);overflow-x:hidden}a{color:inherit;text-decoration:none}button{font:inherit}img{display:block;max-width:100%}.wrap{width:min(1320px,calc(100% - 52px));margin-inline:auto}.mono{font-family:var(--mono)}.eyebrow{font:10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--blue)}.serif{font-family:var(--display)}.topline{background:#061022;color:#b9c6d9;font:9px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:10px 0}.topline .wrap{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}.topline b{color:var(--lime);font-weight:400}.nav{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e0e6ef;background:rgba(244,247,251,.94);position:sticky;top:0;z-index:50;backdrop-filter:blur(18px)}.brand{display:flex;align-items:center;gap:10px;font:700 22px var(--display);letter-spacing:-.06em}.brand-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#4269ff,#38bde9);display:grid;place-items:center;color:#fff;font:700 19px var(--display);box-shadow:0 8px 22px rgba(69,105,255,.24)}.navlinks{display:flex;align-items:center;gap:27px;color:#52617a;font-size:11px;font-weight:700}.navlinks a:hover{color:var(--blue)}.nav-cta,.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:6px;background:var(--blue);color:white;padding:14px 18px;font-size:11px;font-weight:800;box-shadow:0 9px 24px rgba(69,105,255,.2);transition:.2s transform,.2s background}.nav-cta:hover,.btn:hover{transform:translateY(-2px);background:#3154eb}.btn-light{background:#fff;border:1px solid #dbe4f0;color:var(--ink);box-shadow:none}.btn-light:hover{background:#edf2fa;color:var(--blue)}.menu{display:none;background:none;border:0;color:var(--ink);font-size:24px}
+.hero{padding:78px 0 88px;display:grid;grid-template-columns:.78fr 1.22fr;gap:48px;align-items:center;min-height:700px;position:relative}.hero:before{content:"";position:absolute;z-index:0;top:8px;left:-200px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(69,105,255,.1),transparent 70%);pointer-events:none}.hero-copy{position:relative;z-index:1}.hero h1{font:700 clamp(48px,6.1vw,82px)/.99 var(--display);letter-spacing:-.075em;margin:20px 0 23px;max-width:600px}.hero h1 span{color:var(--blue)}.hero-desc{color:#53627a;font-size:14px;line-height:1.9;max-width:520px}.hero-actions{display:flex;gap:11px;flex-wrap:wrap;margin:30px 0 27px}.hero-note{display:flex;gap:12px;align-items:center;color:#66758b;font:9px var(--mono);letter-spacing:.07em;text-transform:uppercase}.hero-note:before{content:"";width:7px;height:7px;border-radius:50%;background:#23ba85;box-shadow:0 0 0 5px #ddf6eb}.hero-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:25px}.tag{border:1px solid #dce4ef;background:rgba(255,255,255,.72);border-radius:4px;padding:8px 10px;color:#52617a;font:9px var(--mono);letter-spacing:.04em}.tag strong{color:#15223a;font-weight:500}
+.product-shell{position:relative;z-index:2;border-radius:12px;overflow:hidden;background:#0b1527;border:1px solid #263a58;box-shadow:0 35px 100px rgba(10,29,62,.24);transform:perspective(1400px) rotateY(-3deg) rotateX(1deg);transform-origin:center}.product-top{height:46px;background:#0b1425;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid #23334d;color:#d8e2f3}.window-dots{display:flex;gap:5px}.window-dots i{height:7px;width:7px;border-radius:50%;background:#344761}.product-title{font:10px var(--mono);color:#aebbd0;letter-spacing:.06em}.product-title b{color:#fff;font-weight:500}.top-state{font:8px var(--mono);color:#71e4b2;letter-spacing:.05em}.product-menubar{height:34px;background:#111f35;display:flex;align-items:center;gap:19px;padding:0 15px;color:#8ea1bc;font:9px var(--mono);border-bottom:1px solid #253953}.product-menubar span:first-child{color:#fff}.product-ribbon{height:54px;display:flex;align-items:center;gap:8px;padding:0 13px;background:#142540;border-bottom:1px solid #283f5e}.tool{width:48px;height:39px;border:1px solid #2a4262;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#c3d2e8;font:7px var(--mono)}.tool i{font-style:normal;font-size:14px;color:#7bdcf4}.tool.selected{border-color:#577aff;background:#1f3761}.product-body{display:grid;grid-template-columns:148px minmax(0,1fr) 244px;min-height:390px}.project-tree{background:#101d31;border-right:1px solid #283c59;padding:13px 10px;color:#8fa3bf;font:8px var(--mono)}.tree-head{font:8px var(--mono);letter-spacing:.12em;color:#d5e1f1;margin-bottom:14px}.tree-row{padding:7px 5px;border-radius:3px;display:flex;gap:7px;align-items:center}.tree-row.active{background:#203a62;color:#fff}.tree-row small{color:#5ecded}.tree-sub{padding-left:15px;color:#8b9ab0}.viewport{position:relative;min-width:0;background:#0a172a;overflow:hidden;min-height:390px}.viewport-head{height:31px;position:absolute;top:0;left:0;right:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:0 12px;background:rgba(11,24,43,.77);border-bottom:1px solid rgba(144,168,200,.16);color:#95a8c3;font:8px var(--mono);letter-spacing:.09em}.viewport-head b{font-weight:400;color:#d5e6f8}.viewport canvas{width:100%;height:100%;min-height:390px;display:block;touch-action:none}.view-hint{position:absolute;bottom:11px;left:13px;color:#8fa4c1;font:8px var(--mono);z-index:3;pointer-events:none}.axes{position:absolute;right:13px;bottom:13px;color:#8ca8c7;font:8px var(--mono);z-index:3;pointer-events:none}.assistant-panel{background:#f8fbff;color:#17233b;border-left:1px solid #d8e2ef;padding:14px 12px;display:flex;flex-direction:column;min-width:0}.assistant-heading{display:flex;align-items:center;gap:8px;border-bottom:1px solid #e3eaf3;padding-bottom:11px}.ai-avatar{width:27px;height:27px;border-radius:8px;background:linear-gradient(145deg,#446bff,#25bddc);color:white;display:grid;place-items:center;font:700 13px var(--display)}.assistant-heading b{display:block;font:700 11px var(--display)}.assistant-heading small{font:7px var(--mono);color:#7b8ca5}.local-badge{margin-left:auto;background:#e5f7ef;color:#16875d;border-radius:20px;padding:5px 6px;font:7px var(--mono)}.chat-label{margin-top:15px;font:7px var(--mono);letter-spacing:.1em;color:#8492a8;text-transform:uppercase}.chat-user{background:#eaf0ff;color:#34446d;border-radius:7px;padding:10px;margin-top:8px;font-size:8px;line-height:1.65}.chat-ai{font-size:8px;line-height:1.7;color:#485972;padding:10px 0}.chat-ai b{color:#1d2a43}.process{border-top:1px solid #e2e9f2;padding-top:10px;margin-top:auto}.process-title{display:flex;justify-content:space-between;font:7px var(--mono);color:#7f8ea4;text-transform:uppercase;letter-spacing:.08em}.process-step{display:flex;gap:7px;align-items:center;padding:7px 0;font-size:8px;color:#53647d}.process-step i{height:14px;width:14px;border-radius:50%;background:#e6edf7;color:#71849e;display:grid;place-items:center;font:8px var(--mono);font-style:normal}.process-step.done i{background:#e2f7ee;color:#18956a}.process-step.wait i{background:#fff2e5;color:#d67b29}.approve-preview{margin-top:9px;background:#fff0df;border:1px solid #ffdfb5;color:#9b5c18;border-radius:4px;padding:8px;font:7px var(--mono);line-height:1.5}.product-bottom{height:30px;background:#0d1b30;border-top:1px solid #243954;display:flex;align-items:center;justify-content:space-between;padding:0 13px;color:#8298b6;font:7px var(--mono);letter-spacing:.06em}.product-disclaimer{font:8px var(--mono);color:#8491a5;line-height:1.6;margin-top:12px;text-align:right}.layer-controls{position:absolute;z-index:4;top:42px;right:11px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:180px}.layer-controls button{background:rgba(9,23,43,.84);border:1px solid #334967;color:#b3c6df;border-radius:3px;padding:6px 7px;font:7px var(--mono);cursor:pointer}.layer-controls button.active{color:#071426;background:#7bdcf4;border-color:#7bdcf4}
+.trust-strip{background:#09162b;color:#d5e2f3;padding:19px 0}.trust-items{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.trust-item{display:flex;gap:10px;align-items:center;border-right:1px solid #263a57;padding-right:14px}.trust-item:last-child{border:0}.trust-icon{height:30px;width:30px;border:1px solid #2c4568;border-radius:8px;display:grid;place-items:center;color:var(--cyan);font-size:14px}.trust-item b{display:block;font:600 10px var(--display);color:#fff}.trust-item small{font:7px var(--mono);color:#90a1ba}
+.section{padding:112px 0}.section-head{display:flex;justify-content:space-between;align-items:end;gap:35px;margin-bottom:44px}.section-head h2{font:700 clamp(38px,4.7vw,62px)/1.02 var(--display);letter-spacing:-.065em;margin:13px 0 0;max-width:800px}.section-head p{max-width:380px;font-size:12px;line-height:1.85;color:#687890;margin:0 0 3px}.hosts-section{background:#fff}.host-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}.host-card{border:1px solid #e0e7f0;border-radius:9px;overflow:hidden;background:#f8fafd;transition:.25s transform,.25s box-shadow}.host-card:hover{transform:translateY(-4px);box-shadow:0 18px 45px rgba(15,37,74,.11)}.host-shot{height:260px;background:#e5ebf4;position:relative;overflow:hidden}.host-shot img{width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .7s}.host-card:hover .host-shot img{transform:scale(1.025)}.shot-tag{position:absolute;top:13px;left:13px;background:rgba(6,17,35,.88);color:#c8e8ff;padding:7px 9px;border-radius:3px;font:8px var(--mono);letter-spacing:.08em}.host-content{padding:22px 23px 21px}.host-titleline{display:flex;align-items:center;justify-content:space-between;gap:10px}.host-titleline h3{font:700 24px var(--display);letter-spacing:-.05em;margin:0}.host-status{background:#fff1e3;color:#9a5c1d;padding:6px 8px;border-radius:3px;font:7px var(--mono);text-transform:uppercase;letter-spacing:.06em}.host-content p{font-size:11px;line-height:1.8;color:#617089;margin:11px 0 15px}.host-capabilities{display:flex;gap:6px;flex-wrap:wrap}.host-capabilities span{background:#eaf0f7;border-radius:3px;padding:6px 8px;color:#53647b;font:8px var(--mono)}.source-link{display:inline-flex;margin-top:14px;color:var(--blue);font:8px var(--mono);letter-spacing:.04em}.source-link:hover{text-decoration:underline}.host-footnote{margin-top:23px;padding:15px 17px;background:#f2f6fb;border-left:3px solid var(--blue);color:#65748b;font-size:10px;line-height:1.8}
+.tekla-band{margin-top:34px;background:#09172c;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;min-height:260px;color:#eaf3ff}.tekla-image{min-height:260px;overflow:hidden}.tekla-image img{width:100%;height:100%;object-fit:cover}.tekla-copy{padding:34px;display:flex;flex-direction:column;justify-content:center}.tekla-copy .eyebrow{color:#9eb6ff}.tekla-copy h3{font:700 30px var(--display);letter-spacing:-.06em;margin:13px 0 10px}.tekla-copy p{font-size:11px;line-height:1.8;color:#a5b4ca;max-width:490px}.roadmap-label{display:inline-flex;align-self:flex-start;background:#2c244e;color:#d4c2ff;padding:8px 10px;border:1px solid #574486;border-radius:3px;font:8px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.operator-section{background:#0a1830;color:white;position:relative;overflow:hidden}.operator-section:before{content:"";position:absolute;width:600px;height:600px;right:-220px;top:-200px;border-radius:50%;background:radial-gradient(circle,rgba(83,102,255,.19),transparent 68%);pointer-events:none}.operator-section .section-head p{color:#9aacc7}.operator-section .eyebrow{color:#81dff5}.operator-layout{display:grid;grid-template-columns:.75fr 1.25fr;gap:50px;align-items:center;position:relative}.operator-copy h2{font:700 clamp(40px,5vw,66px)/1 var(--display);letter-spacing:-.07em;margin:15px 0 23px}.operator-copy p{font-size:12px;line-height:1.95;color:#a8b8ce}.operator-points{display:grid;gap:12px;margin-top:24px}.operator-point{display:flex;gap:10px;color:#d9e6f5;font-size:10px;line-height:1.5}.operator-point i{font-style:normal;color:var(--lime)}.code-window{background:#101f38;border:1px solid #2b4265;border-radius:9px;overflow:hidden;box-shadow:0 26px 70px rgba(0,0,0,.22)}.code-window-head{height:44px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a3e5d;color:#b1c3dc;font:8px var(--mono);letter-spacing:.08em}.code-content{padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.code-card{background:#0b172b;border:1px solid #283d5e;border-radius:6px;padding:16px}.code-card h4{font:10px var(--mono);font-weight:400;color:#7de4f4;margin:0 0 16px}.code-line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #233650;color:#aab9cf;font:8px var(--mono)}.code-line:last-child{border:0}.code-line b{font-weight:400;color:#e0ebf8}.code-metric{font:700 29px var(--display);color:#fff;margin:5px 0}.code-caption{font:8px var(--mono);color:#8da1bd;line-height:1.65}.code-bottom{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.code-chip{border:1px solid #344c70;border-radius:3px;padding:7px 9px;font:7px var(--mono);color:#b7c9e2}.code-chip.blue{border-color:#5376ff;color:#bbcbff}.code-chip.green{border-color:#387c69;color:#a7f0d1}
+.workflow-section{background:#eef3fa}.workflow-grid{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid #d8e1ec;border-bottom:1px solid #d8e1ec}.workflow-step{padding:25px 20px 28px 0;border-right:1px solid #d8e1ec;min-height:240px}.workflow-step:not(:first-child){padding-left:20px}.workflow-step:last-child{border:0}.workflow-num{font:10px var(--mono);color:var(--blue)}.workflow-icon{height:39px;width:39px;border-radius:10px;background:#fff;border:1px solid #dbe4ef;display:grid;place-items:center;color:var(--blue);font-size:18px;margin-top:24px}.workflow-step h3{font:700 16px var(--display);margin:17px 0 9px;letter-spacing:-.03em}.workflow-step p{font-size:10px;line-height:1.8;color:#65748b;margin:0}
+.engineering-section{background:#fff}.discipline-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.discipline-card{background:#f6f8fc;border:1px solid #e2e8f1;border-radius:7px;padding:21px;min-height:188px}.discipline-id{font:8px var(--mono);color:var(--blue);letter-spacing:.12em}.discipline-card h3{font:700 19px var(--display);margin:22px 0 8px;letter-spacing:-.04em}.discipline-card p{color:#687890;font-size:10px;line-height:1.8;margin:0}.discipline-card .state{display:inline-block;margin-top:15px;color:#82602c;background:#fff0d9;border-radius:3px;padding:6px 8px;font:7px var(--mono)}
+.safety-strip{margin-top:28px;border-radius:8px;background:#e9f3ff;border:1px solid #d8e7f9;padding:20px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.safety-item{display:flex;gap:10px;align-items:flex-start}.safety-item i{font-style:normal;color:#2778c7;font-size:17px}.safety-item b{display:block;color:#1b3354;font:700 10px var(--display);margin-bottom:5px}.safety-item span{font-size:9px;line-height:1.7;color:#60748e}
+.status-section{background:#f3f6fb}.status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.status-card{background:#fff;border:1px solid #dfe7f1;border-radius:8px;padding:23px}.status-kicker{font:8px var(--mono);color:#70819a;text-transform:uppercase;letter-spacing:.1em}.status-card h3{font:700 22px var(--display);letter-spacing:-.04em;margin:12px 0}.status-card p{font-size:10px;color:#65748b;line-height:1.8;margin:0}.status-number{font:700 37px var(--display);letter-spacing:-.07em;color:var(--blue)}.status-warning{margin-top:22px;background:#fff3e6;border:1px solid #ffdfbb;border-radius:7px;padding:17px 19px;color:#87531f;font-size:10px;line-height:1.8}
+.download-section{background:#081326;color:#fff;padding:105px 0}.download-panel{background:linear-gradient(115deg,#142a50,#111d3c 58%,#25225b);border:1px solid #344e79;border-radius:12px;padding:48px;display:grid;grid-template-columns:1fr auto;gap:34px;align-items:center;position:relative;overflow:hidden}.download-panel:after{content:"";position:absolute;width:320px;height:320px;right:8%;top:-190px;border-radius:50%;background:radial-gradient(circle,rgba(101,131,255,.35),transparent 70%);pointer-events:none}.download-copy{position:relative;z-index:1}.download-copy .eyebrow{color:#8bdff2}.download-copy h2{font:700 clamp(38px,5vw,62px)/1 var(--display);letter-spacing:-.07em;margin:16px 0}.download-copy p{font-size:11px;line-height:1.85;color:#afc1dc;max-width:670px}.download-state{display:inline-flex;gap:9px;align-items:center;border:1px solid #e4a85e;color:#ffd29b;padding:9px 11px;border-radius:3px;font:8px var(--mono);letter-spacing:.08em;text-transform:uppercase}.download-state:before{content:"";width:6px;height:6px;border-radius:50%;background:#ffad5c}.download-actions{position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;min-width:205px}.btn-disabled{background:#69788f;color:#dce5f2;box-shadow:none;cursor:not-allowed;opacity:.85}.release-note{font:8px var(--mono);color:#93a8c5;text-align:center}.footer{background:#061022;color:#d7e3f4;padding:41px 0 28px}.footer-main{display:flex;justify-content:space-between;gap:32px;align-items:flex-start}.footer-description{font-size:10px;color:#8ea2bd;max-width:370px;line-height:1.8;margin-top:15px}.footer-links{display:flex;gap:22px;flex-wrap:wrap;color:#9fb1c9;font-size:10px}.footer-links a:hover{color:#fff}.footer-bottom{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid #20314c;margin-top:38px;padding-top:20px;color:#8195b1;font:8px var(--mono);letter-spacing:.06em}.credit{color:#d5ff79}.source-note{font:7px var(--mono);color:#8398b5;margin-top:18px;line-height:1.8}.source-note a{color:#b5c8e3;text-decoration:underline;text-underline-offset:3px}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .65s ease,transform .65s ease}.reveal.show{opacity:1;transform:none}
+@media(max-width:1100px){.hero{grid-template-columns:1fr;gap:36px;padding-top:64px}.hero-copy{max-width:800px}.product-shell{transform:none}.product-body{grid-template-columns:125px minmax(0,1fr) 225px}.operator-layout{grid-template-columns:1fr;gap:32px}.workflow-grid{grid-template-columns:repeat(3,1fr)}.workflow-step:nth-child(3){border-right:0}.workflow-step:nth-child(4),.workflow-step:nth-child(5){border-top:1px solid #d8e1ec}.workflow-step:nth-child(4){padding-left:0}.workflow-step:nth-child(5){border-right:0}}
+@media(max-width:760px){.wrap{width:min(100% - 32px,1320px)}.nav{height:70px}.navlinks{display:none;position:absolute;top:69px;left:0;right:0;background:#f5f8fc;border-bottom:1px solid var(--line);padding:22px;flex-direction:column;align-items:flex-start;gap:19px}.navlinks.open{display:flex}.menu{display:block}.nav-cta{padding:11px 13px;font-size:9px}.topline .wrap{font-size:8px}.hero{padding:55px 0 65px;min-height:auto}.hero h1{font-size:58px}.hero-desc{font-size:12px}.hero-actions{margin:24px 0}.product-shell{border-radius:8px}.product-top{height:40px}.product-menubar{gap:11px;font-size:8px}.product-ribbon{height:47px;gap:5px;padding:0 8px}.tool{width:42px;height:34px}.product-body{grid-template-columns:1fr;min-height:0}.project-tree{display:none}.assistant-panel{border-left:0;border-top:1px solid #d8e2ef;min-height:260px}.viewport,.viewport canvas{min-height:340px;height:340px}.product-disclaimer{text-align:left}.trust-items{grid-template-columns:repeat(2,1fr);row-gap:17px}.trust-item:nth-child(2){border:0}.section{padding:78px 0}.section-head{align-items:flex-start;flex-direction:column;gap:18px;margin-bottom:32px}.section-head h2{font-size:43px}.host-grid{grid-template-columns:1fr}.host-shot{height:220px}.tekla-band{grid-template-columns:1fr}.tekla-image{min-height:210px;height:210px}.tekla-copy{padding:24px}.code-content{grid-template-columns:1fr}.workflow-grid{grid-template-columns:1fr}.workflow-step,.workflow-step:not(:first-child){padding:22px 0;border-right:0;border-bottom:1px solid #d8e1ec;min-height:0}.workflow-step:nth-child(4){border-top:0}.workflow-step:nth-child(5){border-top:0}.workflow-step:last-child{border-bottom:0}.workflow-icon{margin-top:15px}.discipline-grid{grid-template-columns:1fr 1fr}.safety-strip{grid-template-columns:1fr}.status-grid{grid-template-columns:1fr}.download-section{padding:76px 0}.download-panel{grid-template-columns:1fr;padding:30px 23px}.download-actions{max-width:240px}.footer-main,.footer-bottom{flex-direction:column}.footer-links{gap:15px}.layer-controls{max-width:190px}}
+@media(max-width:420px){.hero h1{font-size:49px}.nav-cta{display:none}.top-state{font-size:7px}.product-title{font-size:8px}.product-menubar{gap:8px;padding:0 9px;font-size:7px}.product-ribbon{overflow:hidden}.viewport,.viewport canvas{min-height:300px;height:300px}.discipline-grid{grid-template-columns:1fr}.trust-items{grid-template-columns:1fr 1fr}.trust-item{padding-right:7px}.trust-item b{font-size:9px}.hero-tags{gap:6px}.tag{font-size:8px;padding:7px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="topline"><div class="wrap"><span><b>WINDOWS-FIRST DEVELOPMENT</b> &nbsp;·&nbsp; LOCAL MODEL &nbsp;·&nbsp; CAD / BIM OPERATOR</span><span>AI-ASSISTED DESIGN · NATIVE CAD · ENGINEERING WORKFLOWS</span></div></div>
+<header class="wrap nav">
+<a class="brand" href="#"><span class="brand-mark">↗</span><span>NextAI</span></a>
+<nav class="navlinks" id="navlinks"><a href="#hosts">Application hosts</a><a href="#operator">The operator</a><a href="#workflow">How it works</a><a href="#status">Development status</a><a href="#download">Download</a></nav>
+<div style="display:flex;align-items:center;gap:15px"><a class="nav-cta" href="#operator">See NextAI at work <span>↗</span></a><button class="menu" id="menu" aria-label="Open navigation">☰</button></div>
+</header>
+<main>
+<section class="wrap hero">
+<div class="hero-copy">
+<div class="eyebrow">A local AI operator for CAD & BIM</div>
+<h1>AI that works inside your <span>CAD</span> workflow.</h1>
+<p class="hero-desc">NextAI is a Windows-first engineering assistant being built to work with the native documents and tools inside AutoCAD, Revit, FreeCAD and BIMCraft. Describe the task. Review the proposal. Approve the change. Let the host application create and validate its own native objects.</p>
+<div class="hero-actions"><a class="btn" href="#hosts">Explore CAD integrations <span>↗</span></a><a class="btn btn-light" href="#operator">See the NextAI workspace <span>↓</span></a></div>
+<div class="hero-note">Local model architecture · No cloud model fallback</div>
+<div class="hero-tags"><span class="tag"><strong>CAD</strong> · DWG / parametric</span><span class="tag"><strong>BIM</strong> · native building objects</span><span class="tag"><strong>Human approval</strong> · before writes</span><span class="tag"><strong>Tekla Structures</strong> · integration target</span></div>
+</div>
+<div>
+<div class="product-shell" id="heroProduct">
+<div class="product-top"><div class="window-dots"><i></i><i></i><i></i></div><div class="product-title"><b>NextAI Desktop</b> &nbsp; / &nbsp; Engineering workspace preview</div><div class="top-state">● LOCAL-FIRST</div></div>
+<div class="product-menubar"><span>File</span><span>Project</span><span>Model</span><span>Analysis</span><span>View</span><span>Tools</span><span>Help</span></div>
+<div class="product-ribbon"><div class="tool selected"><i>⌖</i>SELECT</div><div class="tool"><i>▱</i>WALL</div><div class="tool"><i>⌗</i>GRID</div><div class="tool"><i>▦</i>ROOM</div><div class="tool"><i>⌁</i>MEP</div><div class="tool"><i>↔</i>DIM</div><div class="tool"><i>◫</i>VIEW</div><div style="margin-left:auto;font:8px var(--mono);color:#8ea5c4">MODEL SPACE</div></div>
+<div class="product-body">
+<aside class="project-tree"><div class="tree-head">PROJECT BROWSER</div><div class="tree-row active"><small>▾</small> Project 001</div><div class="tree-sub"><div class="tree-row">▾ Building</div><div class="tree-sub"><div class="tree-row">▾ Levels</div><div class="tree-row">L00 · Ground</div><div class="tree-row">L01 · Upper</div></div><div class="tree-row">▾ Objects</div><div class="tree-sub"><div class="tree-row">Walls</div><div class="tree-row">Rooms</div><div class="tree-row">Structure</div><div class="tree-row">MEP routes</div></div><div class="tree-row">Schedules</div><div class="tree-row">Views</div></div></aside>
+<div class="viewport" id="viewport">
+<div class="viewport-head"><span><b>3D CAD VIEWPORT</b> &nbsp; / &nbsp; PARAMETRIC MODEL / CAD VIEW</span><span>MM · GRID 1000</span></div>
+<canvas id="hero3d" aria-label="Interactive illustrative CAD/BIM model with architectural, structural and MEP layers"></canvas>
+<div class="layer-controls"><button class="active" data-layer="all">ALL</button><button data-layer="architecture">ARCH</button><button data-layer="structure">STRUCT</button><button data-layer="mep">MEP</button></div>
+<div class="view-hint">DRAG TO ORBIT &nbsp; · &nbsp; SCROLL TO ZOOM</div><div class="axes">X ↗ &nbsp; Y ↖ &nbsp; Z ↑</div>
+</div>
+<aside class="assistant-panel">
+<div class="assistant-heading"><div class="ai-avatar">N</div><div><b>NextAI Assistant</b><small>ENGINEERING OPERATOR · PREVIEW</small></div><span class="local-badge">LOCAL</span></div>
+<div class="chat-label">Sample request</div>
+<div class="chat-user">Prepare a 3-bedroom, 2-bath floor plan inside a 12,000 × 18,000 mm envelope.</div>
+<div class="chat-label">NextAI response</div>
+<div class="chat-ai"><b>First, I’ll inspect the active document.</b><br>Then I’ll prepare an editable proposal and show the assumptions before asking you to approve any native changes.</div>
+<div class="process"><div class="process-title"><span>Operator sequence</span><span>01 / 05</span></div>
+<div class="process-step done"><i>✓</i> Inspect host document</div><div class="process-step done"><i>✓</i> Collect design requirements</div><div class="process-step wait"><i>3</i> Prepare proposal preview</div><div class="process-step"><i>4</i> Wait for your approval</div><div class="process-step"><i>5</i> Create & validate native objects</div>
+<div class="approve-preview">PREVIEW ONLY · NO CAD DOCUMENT IS CONNECTED · NO NATIVE FILE HAS BEEN CHANGED</div></div>
+</aside>
+</div>
+<div class="product-bottom"><span>INTERACTIVE CAD MODEL STUDY · NOT A LIVE HOST SESSION</span><span>MODEL PREVIEW &nbsp; ◈ &nbsp; v0.1 CONCEPT</span></div>
+</div>
+<div class="product-disclaimer">This is a high-resolution interface visualisation built from the current NextAI desktop layout and host workflow contract. It is not a screenshot or a claim of completed live integration.</div>
+</div>
+</section>
+<div class="trust-strip"><div class="wrap trust-items">
+<div class="trust-item"><span class="trust-icon">⌘</span><div><b>One local assistant</b><small>Shared model across host targets</small></div></div>
+<div class="trust-item"><span class="trust-icon">▦</span><div><b>Native CAD / BIM</b><small>Works through host APIs</small></div></div>
+<div class="trust-item"><span class="trust-icon">✓</span><div><b>Approval before edits</b><small>Human-controlled operations</small></div></div>
+<div class="trust-item"><span class="trust-icon">↻</span><div><b>Validation receipts</b><small>Geometry, undo and save checks</small></div></div>
+</div></div>
+
+<section class="section workspace-showcase" id="freecad-workspace">
+<style>
+.workspace-showcase{background:#101a2b;color:#f4f7fc;overflow:hidden}
+.workspace-showcase .section-head p{color:#a8b6ca}
+.workspace-showcase .eyebrow{color:#7bdcf4}
+.workspace-frame{position:relative;border:1px solid #40516b;border-radius:12px;overflow:hidden;background:#111d30;box-shadow:0 35px 90px rgba(0,0,0,.3)}
+.workspace-bar{height:43px;background:#18263b;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:#d9e5f6;font:9px var(--mono);border-bottom:1px solid #33445e}
+.workspace-bar span:last-child{color:#91e2bf}
+.workspace-image{position:relative;min-height:460px;background:#0d1728;display:flex;align-items:center;justify-content:center;padding:20px}
+.workspace-image img{width:100%;height:100%;max-height:640px;object-fit:contain;filter:saturate(.88);border-radius:4px}
+.nextai-dock{position:absolute;right:32px;top:44px;width:min(320px,34%);min-width:240px;background:rgba(12,25,43,.97);border:1px solid #456184;border-radius:8px;box-shadow:0 20px 55px rgba(0,0,0,.45);overflow:hidden}
+.dock-head{padding:13px 14px;border-bottom:1px solid #30435e;display:flex;justify-content:space-between;align-items:center;font:10px var(--mono);color:#e7f1ff}
+.dock-head b{font-weight:500}.dock-local{color:#8ce3b9;font-size:8px}
+.dock-body{padding:14px}.dock-caption{font:8px var(--mono);letter-spacing:.1em;color:#87a4c8;margin-bottom:9px}
+.dock-request{background:#1c3150;border:1px solid #344f75;border-radius:5px;padding:10px;color:#dbe8f8;font-size:10px;line-height:1.6}
+.dock-response{font-size:9px;line-height:1.75;color:#b9c9dc;padding:13px 1px}
+.dock-response strong{color:#fff}
+.dock-step{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #2a3e5b;color:#a9bad0;font:8px var(--mono)}
+.dock-step em{font-style:normal;color:#8fe1bb}
+.dock-warning{margin-top:11px;padding:9px;border-radius:4px;background:#382d22;border:1px solid #775535;color:#f4c58c;font:7px/1.6 var(--mono)}
+.workspace-caption{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:13px 16px;color:#9eb0c8;font:8px var(--mono);border-top:1px solid #2b3c55}
+.workspace-note{font-size:10px;line-height:1.8;color:#a5b4ca;margin-top:17px;max-width:900px}
+@media(max-width:700px){.workspace-image{padding:10px;min-height:520px;align-items:flex-start}.workspace-image img{margin-top:150px}.nextai-dock{top:20px;right:18px;left:18px;width:auto;min-width:0}.workspace-bar{font-size:7px}}
+</style>
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">Inside the CAD application</div><h2>FreeCAD on screen. NextAI at your side.</h2></div><p>This is the product experience we are building towards: the native CAD workspace remains open, while NextAI appears as a dockable assistant that understands the active document and proposes controlled edits.</p></div>
+<div class="workspace-frame reveal">
+<div class="workspace-bar"><span>FREECAD · DOCUMENT WORKSPACE / NEXTAI DOCK CONCEPT</span><span>● LOCAL ASSISTANT DESIGN</span></div>
+<div class="workspace-image">
+<img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/9/98/FreeCAD_1.0_dev.png" alt="High-resolution FreeCAD 1.0 desktop CAD interface showing the model tree, workbench toolbar and 3D model viewport">
+<aside class="nextai-dock">
+<div class="dock-head"><b>✦ NextAI Assistant</b><span class="dock-local">LOCAL · PREVIEW</span></div>
+<div class="dock-body">
+<div class="dock-caption">ACTIVE DOCUMENT</div>
+<div class="dock-request">Create a ground-floor room layout and label each room with its area in m².</div>
+<div class="dock-caption" style="margin-top:14px">NEXTAI PROPOSAL</div>
+<div class="dock-response"><strong>Document inspected.</strong><br>NextAI prepares a structured proposal using the available FreeCAD workbench operations. You review the geometry and room schedule before approving any native edit.</div>
+<div class="dock-step"><span>Inspect active document</span><em>READY</em></div>
+<div class="dock-step"><span>Prepare editable proposal</span><em>PREVIEW</em></div>
+<div class="dock-step"><span>Native write operation</span><span>WAITING</span></div>
+<div class="dock-warning">CONCEPT VISUAL · NOT A LIVE FREECAD SESSION · NO DOCUMENT HAS BEEN MODIFIED</div>
+</div></aside>
+</div>
+<div class="workspace-caption"><span>FREECAD INTERFACE REFERENCE · HIGH-RESOLUTION SOURCE</span><span>NEXTAI DOCK IS A CODE-BASED PRODUCT CONCEPT</span></div>
+</div>
+<p class="workspace-note">The FreeCAD interface image is by Maxwxyz, licensed under CC BY 4.0 via Wikimedia Commons. The NextAI dock is an original, code-rendered visual based on the current connector workflow (document inspection → proposal → user approval → native operation). It is a product concept, not a screenshot of a running connector, and the page does not claim the integration is finished.</p>
+</div>
+</section>
+<section class="section hosts-section" id="hosts">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">CAD / BIM application integrations</div><h2>Meet the CAD and BIM applications NextAI is being built for.</h2></div><p>Explore the actual desktop environments NextAI is being built to assist: drawing, modelling, editing and coordinating inside engineering software. Product images show the applications; connector status is stated separately.</p></div>
+<div class="host-grid">
+<article class="host-card reveal"><div class="host-shot"><img loading="lazy" decoding="async" src="https://damassets.autodesk.net/content/dam/autodesk/draftr/29880/acad-fy25autodesk-assistant1.png" alt="Autodesk AutoCAD desktop interface with a CAD drawing workspace"><span class="shot-tag">01 / AUTODESK CAD</span></div><div class="host-content"><div class="host-titleline"><h3>AutoCAD</h3><span class="host-status">Connector prototype</span></div><p>NextAI's AutoCAD path uses the Managed .NET API and a dockable PaletteSet. The first floor-plan slice targets editable DWG geometry, room outlines, labels, dimensions and layers—not semantic BIM rooms or complete hosted 3D building assemblies.</p><div class="host-capabilities"><span>DWG document</span><span>2D geometry</span><span>Layers & dimensions</span><span>Transactions / undo</span></div><a class="source-link" href="https://www.autodesk.com/products/autocad/overview" target="_blank" rel="noopener">AUTOCAD PRODUCT REFERENCE ↗</a></div></article>
+<article class="host-card reveal"><div class="host-shot"><img loading="lazy" decoding="async" src="https://damassets.autodesk.net/content/dam/autodesk/draftr/23812/advanced-tools-and-features-1320x1000.jpg" alt="Autodesk Revit interface showing model views, project browser and properties palette"><span class="shot-tag">02 / AUTODESK BIM</span></div><div class="host-content"><div class="host-titleline"><h3>Revit</h3><span class="host-status">Connector prototype</span></div><p>NextAI's Revit path uses the Revit .NET API, a dockable WPF pane, ExternalEvent and native Transactions. The host contract covers levels, walls, rooms, families, parameters, views and schedules, subject to native acceptance.</p><div class="host-capabilities"><span>Native walls & rooms</span><span>Levels</span><span>Views / schedules</span><span>Transactions / undo</span></div><a class="source-link" href="https://www.autodesk.com/learn/ondemand/tutorial/revit-user-interface-tour" target="_blank" rel="noopener">REVIT INTERFACE REFERENCE ↗</a></div></article>
+<article class="host-card reveal"><div class="host-shot"><img loading="lazy" decoding="async" src="https://upload.wikimedia.org/wikipedia/commons/9/98/FreeCAD_1.0_dev.png" alt="FreeCAD 1.0 desktop CAD interface showing the application toolbar, project tree and 3D model viewport"><span class="shot-tag">03 / OPEN-SOURCE CAD</span></div><div class="host-content"><div class="host-titleline"><h3>FreeCAD</h3><span class="host-status">Workbench prototype</span></div><p>The standalone FreeCAD connector is a Python workbench with a dockable NextAI panel. Current builder code targets Arch Walls, Arch Spaces, a BuildingPart, and Draft labels and dimensions, with native geometry checks and saved-document verification still required.</p><div class="host-capabilities"><span>Python workbench</span><span>Arch / BIM objects</span><span>Draft / TechDraw</span><span>Native save / reopen</span></div><a class="source-link" href="https://wiki.freecad.org/Manual:The_FreeCAD_Interface" target="_blank" rel="noopener">FREECAD INTERFACE REFERENCE ↗</a></div></article>
+<article class="host-card reveal"><div class="host-shot"><img loading="lazy" decoding="async" src="https://github.com/IPedrax/BIMCraft/raw/main/docs/images/screenshots/looks.png" alt="BIMCraft desktop BIM application interface"><span class="shot-tag">04 / NATIVE BIM</span></div><div class="host-content"><div class="host-titleline"><h3>BIMCraft</h3><span class="host-status">Connector prototype</span></div><p>BIMCraft (the application previously branded NextBIM) has its own native BIM document and command engine. NextAI connects through its local MCP interface, discovers the commands available in the open project and uses only those live schemas.</p><div class="host-capabilities"><span>Native BIM model</span><span>Live command discovery</span><span>Local MCP bridge</span><span>Native save / reopen</span></div><a class="source-link" href="https://github.com/IPedrax/BIMCraft" target="_blank" rel="noopener">BIMCRAFT PROJECT & INTERFACE ↗</a></div></article>
+</div>
+<div class="host-footnote"><b>Compatibility is not being overstated:</b> a connector prototype or a successful API compile is not the same as a supported application release. Each exact host version must pass local-model connection, native UI, create, validation, undo/rollback, save and reopen tests before it can be described as supported.</div>
+<div class="tekla-band reveal">
+<div class="tekla-image"><img loading="lazy" decoding="async" src="https://www.tekla.com/assets/styles/2_1_644x322/s3/2026-03/Tekla%20Structures%202026_Product%20image_730x450px.png?h=ce6e5b2a" alt="Tekla Structures structural BIM software interface and model"></div>
+<div class="tekla-copy"><div class="eyebrow">Structural BIM tool in view</div><h3>Tekla Structures</h3><span class="roadmap-label">Additional integration target · validation pending</span><p>Tekla Structures is a key structural BIM environment for steel and concrete detailing. It is included as an important NextAI integration target, but no completed native Tekla connector or version acceptance is being claimed here.</p><a class="source-link" style="color:#9eb6ff" href="https://www.tekla.com/products/tekla-structures" target="_blank" rel="noopener">TEKLA STRUCTURES OFFICIAL PRODUCT PAGE ↗</a></div>
+</div>
+</div>
+</section>
+
+<section class="section model-architecture" id="model-architecture">
+<style>
+.model-architecture{background:#f1f5fb}
+.model-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:13px;align-items:stretch}
+.model-node{background:#fff;border:1px solid #dce5f0;border-radius:9px;padding:22px;min-height:190px;box-shadow:0 12px 35px rgba(16,38,73,.05)}
+.model-node.primary{background:#0d1b31;color:#fff;border-color:#30496b}
+.model-node .node-tag{font:8px var(--mono);letter-spacing:.12em;color:#5874a0}
+.model-node.primary .node-tag{color:#89dff3}
+.model-node h3{font:700 19px var(--display);letter-spacing:-.04em;margin:18px 0 9px}
+.model-node p{font-size:10px;line-height:1.8;color:#687890;margin:0}
+.model-node.primary p{color:#afc2db}
+.model-node .node-state{display:inline-block;margin-top:15px;font:8px var(--mono);padding:6px 8px;border-radius:3px;background:#edf3fa;color:#48617f}
+.model-node.primary .node-state{background:#203b60;color:#a9e6f5}
+.model-arrow{align-self:center;color:#5776b5;font:25px var(--display)}
+.model-hosts{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:20px}
+.model-host{background:#fff;border:1px solid #dce5f0;border-radius:5px;padding:12px;text-align:center;font:9px var(--mono);color:#40536e}
+.model-host b{display:block;font:700 13px var(--display);color:#172944;margin-bottom:5px}
+.model-foot{font:9px/1.8 var(--mono);color:#6c7d94;margin-top:17px}
+@media(max-width:760px){.model-flow{grid-template-columns:1fr}.model-arrow{transform:rotate(90deg);justify-self:center}.model-hosts{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">How the NextAI system is assembled</div><h2>A local model connected to real CAD commands.</h2></div><p>This is the system architecture—not a picture of a chatbot and not a claim that the training programme or every connector is finished.</p></div>
+<div class="model-flow reveal">
+<article class="model-node"><div class="node-tag">01 / USER + HOST CONTEXT</div><h3>CAD application</h3><p>The active drawing or BIM document, selected objects, project data and host version provide the working context.</p><span class="node-state">Native document remains authoritative</span></article>
+<div class="model-arrow">→</div>
+<article class="model-node primary"><div class="node-tag">02 / LOCAL INFERENCE</div><h3>NextAI · Qwen3.5-0.8B candidate</h3><p>Interprets the engineering instruction and proposes a structured operation using the local model and engineering context.</p><span class="node-state">6,000-step pilot · full training outstanding</span></article>
+<div class="model-arrow">→</div>
+<article class="model-node"><div class="node-tag">03 / CONTROLLED EXECUTION</div><h3>Tool registry + host adapter</h3><p>Schema-validated, allow-listed commands are presented for review. Approved operations are executed through the native application API.</p><span class="node-state">Approval + native verification gates</span></article>
+</div>
+<div class="model-hosts reveal">
+<div class="model-host"><b>AutoCAD</b>Managed .NET API</div>
+<div class="model-host"><b>Revit</b>Revit .NET API</div>
+<div class="model-host"><b>FreeCAD</b>Python workbench</div>
+<div class="model-host"><b>BIMCraft</b>Local MCP interface</div>
+<div class="model-host"><b>Tekla Structures</b>Integration target · pending</div>
+</div>
+<p class="model-foot">Model weights are not being distributed yet. Tekla is shown as an additional integration target, not as a completed native connector. Exact application-version support remains subject to acceptance testing.</p>
+</div>
+</section>
+<section class="section operator-section" id="operator">
+<div class="wrap">
+<div class="operator-layout">
+<div class="operator-copy reveal"><div class="eyebrow">The actual product idea</div><h2>Not another chatbot. An operator for engineering software.</h2><p>NextAI is designed to work alongside an open CAD or BIM document. The host application remains the source of truth. A local Qwen-based model interprets the task; the application adapter exposes only allow-listed native commands; NextAI prepares a structured proposal, waits for explicit approval and then hands the approved operation to the host connector.</p><div class="operator-points"><div class="operator-point"><i>✦</i><span>One local Qwen-based model candidate shared across the initial host connectors; full training remains in progress.</span></div><div class="operator-point"><i>✦</i><span>Allow-listed, schema-validated native operations—not model-generated shell commands or arbitrary macros.</span></div><div class="operator-point"><i>✦</i><span>Visible progress, host-side validation and a receipt describing what actually changed.</span></div></div></div>
+<div class="code-window reveal"><div class="code-window-head"><span>NEXTAI / NATIVE OPERATOR CONTRACT</span><span style="color:#8de7c0">● APPROVAL-GATED DESIGN</span></div><div class="code-content">
+<div class="code-card"><h4>01 — HOST CONTEXT</h4><div class="code-line"><span>Active document</span><b>Host-owned</b></div><div class="code-line"><span>Application version</span><b>Detected at runtime</b></div><div class="code-line"><span>Model connection</span><b>Local only</b></div><div class="code-line"><span>Command schema</span><b>Host-derived</b></div></div>
+<div class="code-card"><h4>02 — HUMAN APPROVAL</h4><div class="code-metric">01</div><div class="code-caption">Explicit approval required before native write operations.</div><div class="code-bottom"><span class="code-chip blue">Review proposal</span><span class="code-chip">Approve / decline</span></div></div>
+<div class="code-card"><h4>03 — NATIVE EXECUTION</h4><div class="code-line"><span>Geometry</span><b>Host API</b></div><div class="code-line"><span>Transaction</span><b>Host controlled</b></div><div class="code-line"><span>Undo / rollback</span><b>Acceptance gate</b></div><div class="code-line"><span>Save / reopen</span><b>Acceptance gate</b></div></div>
+<div class="code-card"><h4>04 — RESULT RECEIPT</h4><div class="code-metric">✓</div><div class="code-caption">Report verified object IDs, geometry checks, document state and failures. Never report success without a host receipt.</div><div class="code-bottom"><span class="code-chip green">Evidence-led output</span></div></div>
+</div></div>
+</div>
+</div>
+</section>
+<section class="section workflow-section" id="workflow">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">A controlled engineering workflow</div><h2>From your instruction to native, verified edits.</h2></div><p>This is the workflow defined by the current host contract. The website visual is a product explanation, not a claim that every step already passes in every host and version.</p></div>
+<div class="workflow-grid">
+<div class="workflow-step reveal"><div class="workflow-num">01 / INSPECT</div><div class="workflow-icon">⌕</div><h3>Inspect the open document</h3><p>Identify the host, version, active project, levels, selected objects and available native operations.</p></div>
+<div class="workflow-step reveal"><div class="workflow-num">02 / CLARIFY</div><div class="workflow-icon">◌</div><h3>Understand the brief</h3><p>Carry confirmed requirements forward and ask for the missing design information one question at a time.</p></div>
+<div class="workflow-step reveal"><div class="workflow-num">03 / PROPOSE</div><div class="workflow-icon">▧</div><h3>Show an editable proposal</h3><p>Prepare structured geometry, assumptions and a preview before any native document is changed.</p></div>
+<div class="workflow-step reveal"><div class="workflow-num">04 / APPROVE</div><div class="workflow-icon">✓</div><h3>You decide what happens</h3><p>Require explicit user approval. A declined proposal must leave the active document unchanged.</p></div>
+<div class="workflow-step reveal"><div class="workflow-num">05 / VERIFY</div><div class="workflow-icon">⌁</div><h3>Create, validate and report</h3><p>Use the host API, verify geometry and relationships, test save/reopen and return a receipt with any failures.</p></div>
+</div>
+</div>
+</section>
+<section class="section engineering-section" id="capabilities">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">Engineering use cases</div><h2>CAD, BIM and engineering workflows.</h2></div><p>Explore the real application workspaces NextAI is being built to assist. Available commands depend on the active host, connector implementation and tested version.</p></div>
+<div class="discipline-grid">
+<article class="discipline-card reveal"><div class="discipline-id">01 / DRAFTING</div><h3>Draw and edit CAD geometry</h3><p>Inspect existing drawings and documents, work with native geometry, layers, dimensions, constraints and editable objects where the host exposes them.</p><span class="state">Host-specific implementation</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">02 / BIM AUTHORING</div><h3>Create native building objects</h3><p>Develop room programmes, floor layouts and multi-storey building proposals with explicit dimensions, IDs and area schedules for validation.</p><span class="state">Geometry acceptance in progress</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">03 / MODEL AUTHORING</div><h3>Build and modify 3D models</h3><p>Build structured structural geometry and connect it to the host document. Professional engineering checks and design-code approval remain separate requirements.</p><span class="state">Further native validation required</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">04 / COORDINATION</div><h3>Work across model disciplines</h3><p>Develop mechanical, electrical and plumbing model/drawing operations through supported host tools, with discipline-specific validation before delivery.</p><span class="state">Host capability varies</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">05 / DOCUMENT DATA</div><h3>Read properties and schedules</h3><p>Use semantic walls, rooms, levels, parameters and schedules where the application provides those native BIM concepts and commands.</p><span class="state">Not identical across all hosts</span></article>
+<article class="discipline-card reveal"><div class="discipline-id">06 / QUALITY CONTROL</div><h3>Validate native edits</h3><p>Report what was created, what passed, what failed and whether the native document was saved and reopened successfully.</p><span class="state">Required release gate</span></article>
+</div>
+<div class="safety-strip reveal">
+<div class="safety-item"><i>◎</i><div><b>The native document stays authoritative</b><span>NextAI does not replace the CAD/BIM host's own object model.</span></div></div>
+<div class="safety-item"><i>⌑</i><div><b>No write before approval</b><span>Proposals are reviewed before approved operations are handed to a connector.</span></div></div>
+<div class="safety-item"><i>✓</i><div><b>Report evidence, not guesses</b><span>Validation outcomes and limitations must be included in the execution receipt.</span></div></div>
+</div>
+</div>
+</section>
+<section class="section status-section" id="status">
+<div class="wrap">
+<div class="section-head reveal"><div><div class="eyebrow">Release readiness — honest status</div><h2>What is built, and what is still unfinished.</h2></div><p>NextAI is not being presented as professionally release-ready. The outstanding work is stated here plainly rather than hidden behind polished product imagery.</p></div>
+<div class="status-grid">
+<article class="status-card reveal"><div class="status-kicker">Model training</div><div class="status-number">6,000</div><h3>Step pilot completed</h3><p>The Qwen3.5-0.8B engineering-student checkpoint has a 6,000-optimizer-step bounded pilot. It is not the completed full-corpus training programme.</p></article>
+<article class="status-card reveal"><div class="status-kicker">Application compatibility</div><div class="status-number">2014–2027</div><h3>Version range under validation</h3><p>Older API builds have passed some checks, but that does not establish support for every AutoCAD and Revit release/update across the full requested range. Exact native version tests remain outstanding.</p></article>
+<article class="status-card reveal"><div class="status-kicker">Native host acceptance</div><div class="status-number">4 hosts</div><h3>Windows-first prototypes</h3><p>AutoCAD, Revit, FreeCAD and BIMCraft are the initial host targets. A target or compiling connector is not supported until the native create, validate, undo, save and reopen gates pass.</p></article>
+</div>
+<div class="status-warning reveal"><b>Professional release gate:</b> complete the full training programme, finish the exact application-version matrix, and pass native end-to-end acceptance for each host/version that will be advertised. This site does not imply those gates have been completed.</div>
+</div>
+</section>
+<section class="download-section" id="download">
+<div class="wrap"><div class="download-panel reveal">
+<div class="download-copy"><div class="eyebrow">Public release</div><h2>Download NextAI.</h2><span class="download-state">Desktop release not yet published</span><p>The public installer and model files are deliberately not being distributed from this website yet. They will be published only after the outstanding full-training and application-version acceptance work is completed. The interface visualisations on this page are product concepts, not a downloadable build or proof of completed integrations.</p></div>
+<div class="download-actions"><button class="btn btn-disabled" type="button" disabled>Download unavailable</button><a class="btn btn-light" href="https://github.com/28royalpapi/Next3D/tree/nextai-deep-training" target="_blank" rel="noopener">Follow development on GitHub ↗</a><div class="release-note">NO MODEL OR INSTALLER UPLOADED HERE</div></div>
+</div></div>
+</section>
+</main>
+<footer class="footer"><div class="wrap">
+<div class="footer-main"><div><a class="brand" href="#" style="color:#fff"><span class="brand-mark">N</span><span>NextAI</span></a><p class="footer-description">A local AI engineering operator for CAD and BIM workflows. Built to work with native application documents while keeping the engineer in control.</p></div><div class="footer-links"><a href="#hosts">CAD applications</a><a href="#model-architecture">AI architecture</a><a href="#operator">The operator</a><a href="#workflow">Workflow</a><a href="#status">Readiness</a><a href="https://github.com/28royalpapi/Next3D" target="_blank" rel="noopener">GitHub ↗</a></div></div>
+<div class="source-note">Application interface references: <a href="https://www.autodesk.com/products/autocad/overview" target="_blank" rel="noopener">Autodesk AutoCAD</a> · <a href="https://www.autodesk.com/learn/ondemand/tutorial/revit-user-interface-tour" target="_blank" rel="noopener">Autodesk Revit</a> · <a href="https://wiki.freecad.org/Manual:The_FreeCAD_Interface" target="_blank" rel="noopener">FreeCAD Documentation</a> · <a href="https://github.com/IPedrax/BIMCraft" target="_blank" rel="noopener">BIMCraft project</a> · <a href="https://www.tekla.com/products/tekla-structures" target="_blank" rel="noopener">Tekla Structures</a>. These are references to the respective software interfaces, not endorsements or evidence of completed NextAI integration.</div>
+<div class="footer-bottom"><span>© 2026 NextAI · Windows-first development</span><span class="credit">Designed by Yakub Muhammed Olajuwon</span><span>CAD / BIM / LOCAL AI</span></div>
+</div></footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+
+const menu = document.getElementById('menu');
+const nav = document.getElementById('navlinks');
+menu?.addEventListener('click',()=>nav.classList.toggle('open'));
+nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>nav.classList.remove('open')));
+
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = document.getElementById('hero3d');
+const viewport = document.getElementById('viewport');
+
+function buildViewer(){
+  if(!canvas || !viewport) return;
+  let renderer;
+  try{
+    renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  }catch(e){
+    viewport.insertAdjacentHTML('beforeend','<div style="position:absolute;inset:48% 20px auto;text-align:center;color:#9fb5d1;font:10px monospace">Interactive 3D preview needs WebGL enabled.</div>');
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0x0a172a,1);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0a172a,22,44);
+  const camera = new THREE.PerspectiveCamera(38,1,.1,100);
+  camera.position.set(13,10.5,14);
+  camera.lookAt(0,3,0);
+  scene.add(new THREE.HemisphereLight(0xcce8ff,0x142039,2.1));
+  const key = new THREE.DirectionalLight(0xffffff,2.1); key.position.set(7,13,9); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x3d7cff,1.1); fill.position.set(-9,5,-8); scene.add(fill);
+  const grid = new THREE.GridHelper(28,28,0x38516f,0x233a57); grid.position.y=-.14; scene.add(grid);
+  const model = new THREE.Group(); scene.add(model);
+  const groups = {
+    architecture:new THREE.Group(),
+    structure:new THREE.Group(),
+    mep:new THREE.Group()
+  };
+  Object.values(groups).forEach(g=>model.add(g));
+
+  function box(group,x,y,z,sx,sy,sz,color,opacity){
+    const geo = new THREE.BoxGeometry(sx,sy,sz);
+    const mat = new THREE.MeshStandardMaterial({color,transparent:opacity<1,opacity,roughness:.65,metalness:.12,side:THREE.DoubleSide});
+    const mesh = new THREE.Mesh(geo,mat); mesh.position.set(x,y,z); group.add(mesh);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:color,transparent:true,opacity:Math.min(1,opacity+.2)}));
+    edge.position.copy(mesh.position); group.add(edge);
+    return mesh;
+  }
+  function line(group,a,b,color,width=1){
+    const points=[new THREE.Vector3(a[0],a[1],a[2]),new THREE.Vector3(b[0],b[1],b[2])];
+    const geo=new THREE.BufferGeometry().setFromPoints(points);
+    const obj=new THREE.Line(geo,new THREE.LineBasicMaterial({color,linewidth:width}));
+    group.add(obj); return obj;
+  }
+  const levels=[0,3.1,6.2];
+  levels.forEach((y,i)=>{
+    box(groups.architecture,0,y,0,9.2,.09,7.2,0x244a74,.2);
+    for(let x=-4;x<=4;x+=4) for(let z=-3;z<=3;z+=3){
+      box(groups.structure,x,y+.06,z,.17,.18,.17,0x6bb8ff,.88);
+      if(i<levels.length-1) box(groups.structure,x,y+1.55,z,.15,3.0,.15,0x8ecaff,.82);
+    }
+    if(i<levels.length-1){
+      for(let z=-3;z<=3;z+=3) box(groups.structure,0,y+3.05,z,8.15,.13,.13,0x6cb9ff,.88);
+      for(let x=-4;x<=4;x+=4) box(groups.structure,x,y+3.05,0,.13,.13,6.15,0x6cb9ff,.88);
+    }
+    line(groups.architecture,[-4.5,y+.13,-3.5],[4.5,y+.13,-3.5],0x5ba7ff);
+    line(groups.architecture,[-4.5,y+.13,3.5],[4.5,y+.13,3.5],0x5ba7ff);
+    line(groups.architecture,[-4.5,y+.13,-3.5],[-4.5,y+.13,3.5],0x5ba7ff);
+    line(groups.architecture,[4.5,y+.13,-3.5],[4.5,y+.13,3.5],0x5ba7ff);
+    line(groups.architecture,[-.6,y+.14,-3.5],[-.6,y+.14,3.5],0x5ba7ff);
+    line(groups.architecture,[-4.5,y+.14,.7],[4.5,y+.14,.7],0x5ba7ff);
+  });
+  // Schematic partitions and door openings: deliberately presented as model-study geometry.
+  [[-2.5,1.55,-1.1,1.5],[-.4,1.55,2.6,1.5],[2.1,1.55,-1.2,1.45]].forEach(p=>{
+    box(groups.architecture,p[0],p[1],p[2],.08,2.9,p[3],0x4d94ef,.35);
+  });
+  // MEP riser and branch routes: colour-coded, schematic only.
+  const mepMat=new THREE.MeshStandardMaterial({color:0xf47bc8,emissive:0x612b5b,roughness:.3,metalness:.2});
+  function pipe(points,r=.055){
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,48,r,8,false),mepMat); groups.mep.add(tube);
+  }
+  pipe([[-3.4,.45,-2.5],[-3.4,3.4,-2.5],[-3.4,3.4,2.4],[-1,3.4,2.4]]);
+  pipe([[2.9,.6,-2.2],[2.9,3.5,-2.2],[1.8,3.5,-2.2],[1.8,6.5,-2.2]]);
+  pipe([[-2.7,6.45,1.8],[.4,6.45,1.8],[.4,6.45,-1.8],[3.2,6.45,-1.8]]);
+  const nodes=new THREE.Group();
+  [[-3.4,.45,-2.5],[2.9,.6,-2.2],[.4,6.45,-1.8]].forEach(p=>{
+    const m=new THREE.Mesh(new THREE.SphereGeometry(.12,12,12),new THREE.MeshBasicMaterial({color:0xff9bd8}));
+    m.position.set(...p);nodes.add(m);
+  });
+  groups.mep.add(nodes);
+  // Light-blue vertical shafts make the floor and frame coordination readable.
+  for(let y=1.5;y<7;y+=3.1) box(groups.architecture,0,y,0,.9,2.8,.9,0x416f9d,.12);
+
+  let targetY=0, targetX=0, drag=false, lastX=0,lastY=0, autoAngle=0, zoom=1;
+  canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',e=>{if(!drag)return;targetY+=(e.clientX-lastX)*.009;targetX+=(e.clientY-lastY)*.006;targetX=Math.max(-.55,Math.min(.55,targetX));lastX=e.clientX;lastY=e.clientY;});
+  canvas.addEventListener('pointerup',()=>drag=false);
+  canvas.addEventListener('pointercancel',()=>drag=false);
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.72,Math.min(1.45,zoom+e.deltaY*.00065));},{passive:false});
+  document.querySelectorAll('[data-layer]').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-layer]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const selected=btn.dataset.layer;
+    groups.architecture.visible=selected==='all'||selected==='architecture';
+    groups.structure.visible=selected==='all'||selected==='structure';
+    groups.mep.visible=selected==='all'||selected==='mep';
+  }));
+  const resize=()=>{
+    const w=Math.max(1,viewport.clientWidth),h=Math.max(1,viewport.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  };
+  const ro=new ResizeObserver(resize);ro.observe(viewport);resize();
+  const animate=()=>{
+    requestAnimationFrame(animate);
+    if(!drag){if(!reduced)autoAngle+=.0014;model.rotation.y+=(autoAngle+targetY-model.rotation.y)*.045;model.rotation.x+=(-.07+targetX-model.rotation.x)*.045;}
+    camera.position.set(13*zoom,10.5*zoom,14*zoom);camera.lookAt(0,3.05,0);
+    renderer.render(scene,camera);
+  };
+  animate();
+}
+buildViewer();
+
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('show');observer.unobserve(entry.target);}});
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+</script>
+</body>
+</html>

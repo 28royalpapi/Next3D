@@ -1,0 +1,208 @@
+[CmdletBinding()]
+param(
+    [ValidateSet("net8","net10")][string]$AutoCAD2025Runtime,
+    [ValidateSet("net8","net10")][string]$AutoCAD2026Runtime,
+    [ValidateSet("net8","net10")][string]$Revit2025Runtime,
+    [ValidateSet("net8","net10")][string]$Revit2026Runtime
+)
+
+$ErrorActionPreference = "Stop"
+$sourceRoot = Join-Path $PSScriptRoot "connectors/source"
+if (!(Test-Path $sourceRoot)) { throw "The packaged native connector sources are missing: $sourceRoot" }
+$freecadMod = Join-Path $env:APPDATA "FreeCAD/Mod"
+$autodeskBuilder = Join-Path $sourceRoot "scripts/build-nextai-windows-addins.ps1"
+
+Write-Host "Installing NextAI native connectors for applications already installed on this Windows PC."
+Write-Host "The local model stays in the NextAI folder and is shared by all four host connectors."
+
+# Expose the packaged model at one stable per-user location so every in-host
+# connector can start the same local llama.cpp service without opening NextAI.exe.
+$packagedRuntime = Join-Path $PSScriptRoot "runtime/NextAI"
+$runtimeParent = Join-Path $env:LOCALAPPDATA "NextAI/runtime"
+$sharedRuntime = Join-Path $runtimeParent "NextAI"
+if (Test-Path (Join-Path $packagedRuntime "nextai-model-manifest.json")) {
+    New-Item -ItemType Directory -Force -Path $runtimeParent | Out-Null
+    if (!(Test-Path $sharedRuntime)) {
+        $null = & cmd.exe /c mklink /J "$sharedRuntime" "$packagedRuntime"
+        if ($LASTEXITCODE -ne 0) {
+            # A junction normally avoids a second 640 MB model copy. If Windows
+            # or the filesystem refuses it, fall back to a real per-user copy.
+            New-Item -ItemType Directory -Force -Path $sharedRuntime | Out-Null
+            Copy-Item -Path (Join-Path $packagedRuntime "*") -Destination $sharedRuntime -Recurse -Force
+            Write-Host "NEXTAI_RUNTIME_INSTALL=COPIED"
+        } else {
+            Write-Host "NEXTAI_RUNTIME_INSTALL=JUNCTION"
+        }
+    } else {
+        $existingManifest = Join-Path $sharedRuntime "nextai-model-manifest.json"
+        if (!(Test-Path $existingManifest)) {
+            throw "An existing NextAI runtime folder is incomplete: $sharedRuntime. Preserve it and repair it before installing a different runtime."
+        }
+        $sourceHash = (Get-FileHash (Join-Path $packagedRuntime "nextai-model-manifest.json") -Algorithm SHA256).Hash
+        $targetHash = (Get-FileHash $existingManifest -Algorithm SHA256).Hash
+        if ($sourceHash -ne $targetHash) {
+            $item = Get-Item $sharedRuntime -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "A different NextAI runtime junction already exists. Close NextAI and reinstall the complete standalone package."
+            }
+            throw "A different local NextAI model is already installed. Close all CAD/BIM hosts and replace the shared runtime using the official installer."
+        }
+        Write-Host "NEXTAI_RUNTIME_INSTALL=ALREADY_PRESENT"
+    }
+    if (!(Test-Path (Join-Path $sharedRuntime "runtime-package-receipt.json"))) {
+        throw "The shared NextAI runtime receipt is missing: $sharedRuntime"
+    }
+} else {
+    throw "The complete standalone NextAI package is required; runtime/NextAI is missing."
+}
+
+# Install FreeCAD without requiring Python or the user to locate its embedded interpreter.
+# The package files are copied into the normal per-user Mod folder and the genuine
+# FreeCAD AutoloadModule preference is updated while preserving the rest of user.cfg.
+$freecadSources = @(
+    @{ Source = "adapters/freecad/NextAIWorkbench"; Target = "NextAIWorkbench" },
+    @{ Source = "adapters/nextcad-ai/NextAI/next_ai"; Target = "NextAIWorkbench/next_ai" },
+    @{ Source = "adapters/nextcad-ai/NextAI/knowledge_packs"; Target = "NextAIWorkbench/knowledge_packs" },
+    @{ Source = "adapters/universal-host"; Target = "NextAIWorkbench/universal-host" }
+)
+foreach ($entry in $freecadSources) {
+    $from = Join-Path $sourceRoot $entry.Source
+    if (!(Test-Path $from)) { throw "FreeCAD connector component is missing: $($entry.Source)" }
+    $to = Join-Path $freecadMod $entry.Target
+    New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+    Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
+}
+$userCfg = Join-Path $env:APPDATA "FreeCAD/user.cfg"
+New-Item -ItemType Directory -Force -Path (Split-Path $userCfg) | Out-Null
+$xml = New-Object System.Xml.XmlDocument
+if (Test-Path $userCfg) {
+    $xml.PreserveWhitespace = $false
+    $xml.Load($userCfg)
+    $backup = "$userCfg.before-nextai"
+    if (!(Test-Path $backup)) { Copy-Item $userCfg $backup }
+} else {
+    $root = $xml.CreateElement("FCParameters")
+    [void]$xml.AppendChild($root)
+}
+function Get-OrCreateFreeCADGroup([System.Xml.XmlDocument]$document, [System.Xml.XmlNode]$parent, [string]$name) {
+    $node = $parent.SelectSingleNode("FCParamGroup[@Name='$name']")
+    if ($null -eq $node) {
+        $node = $document.CreateElement("FCParamGroup")
+        $node.SetAttribute("Name", $name)
+        [void]$parent.AppendChild($node)
+    }
+    return $node
+}
+$baseApp = Get-OrCreateFreeCADGroup $xml $xml.DocumentElement "BaseApp"
+$preferences = Get-OrCreateFreeCADGroup $xml $baseApp "Preferences"
+$general = Get-OrCreateFreeCADGroup $xml $preferences "General"
+$setting = $general.SelectSingleNode("FCText[@Name='AutoloadModule'] | FCString[@Name='AutoloadModule']")
+if ($null -eq $setting) {
+    $setting = $xml.CreateElement("FCText")
+    $setting.SetAttribute("Name", "AutoloadModule")
+    [void]$general.AppendChild($setting)
+}
+$setting.InnerText = "NextAIWorkbench"
+$xml.Save($userCfg)
+$verified = New-Object System.Xml.XmlDocument
+$verified.Load($userCfg)
+$loadedWorkbench = $verified.SelectSingleNode(
+    "/FCParameters/FCParamGroup[@Name='BaseApp']/FCParamGroup[@Name='Preferences']/FCParamGroup[@Name='General']/*[@Name='AutoloadModule']"
+)
+if ($null -eq $loadedWorkbench -or $loadedWorkbench.InnerText -ne "NextAIWorkbench") {
+    throw "FreeCAD's startup workbench preference could not be verified."
+}
+Write-Host "NEXTAI_FREECAD_WORKBENCH_INSTALL=PASS"
+Write-Host "NEXTAI_FREECAD_AUTOSTART=PASS"
+Write-Host "FREECAD_WORKBENCH_PATH=$(Join-Path $freecadMod 'NextAIWorkbench')"
+
+# AutoCAD and Revit use the exact API assemblies from the applications installed by the user.
+# Those Autodesk API binaries are proprietary and are deliberately not bundled with NextAI.
+$autodeskRoot = Join-Path $env:ProgramFiles "Autodesk"
+$foundAutodeskHost = $false
+foreach ($year in @("2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027")) {
+    if ((Test-Path (Join-Path $autodeskRoot "AutoCAD $year")) -or
+        (Test-Path (Join-Path $autodeskRoot "Revit $year"))) {
+        $foundAutodeskHost = $true
+    }
+}
+function Ensure-NextAIBuildTools {
+    $toolRoot = Join-Path $env:LOCALAPPDATA "NextAI/BuildTools"
+    New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
+
+    # A private .NET 10 SDK is installed under the user profile only when no
+    # compatible SDK is present. No machine-wide installer or administrator rights.
+    $dotnetCommand = Get-Command dotnet.exe -ErrorAction SilentlyContinue
+    $dotnetExe = $null
+    if ($dotnetCommand) {
+        $availableSdks = @(& $dotnetCommand.Source --list-sdks 2>$null)
+        if ($availableSdks | Where-Object { $_ -match '^10\.' }) {
+            $dotnetExe = $dotnetCommand.Source
+        }
+    }
+    if (-not $dotnetExe) {
+        $dotnetRoot = Join-Path $toolRoot "dotnet"
+        New-Item -ItemType Directory -Force -Path $dotnetRoot | Out-Null
+        $bootstrap = Join-Path $toolRoot "dotnet-install.ps1"
+        if (!(Test-Path $bootstrap)) {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $bootstrap
+        }
+        & $bootstrap -Channel "10.0" -InstallDir $dotnetRoot -NoPath
+        $dotnetExe = Join-Path $dotnetRoot "dotnet.exe"
+        if (!(Test-Path $dotnetExe)) { throw "The private .NET 10 SDK could not be installed." }
+    }
+    $env:DOTNET_ROOT = Split-Path -Parent $dotnetExe
+    $env:PATH = "$($env:DOTNET_ROOT);$env:PATH"
+
+    # The AppBundle/.addin packager uses Python's standard library only. If the
+    # customer has no Python, use the official embeddable build privately.
+    $pythonExe = $null
+    $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $pythonOutput = & $pythonCommand.Source --version 2>&1
+        if ($LASTEXITCODE -eq 0 -and "$pythonOutput" -match '^Python 3\.') {
+            $pythonExe = $pythonCommand.Source
+        }
+    }
+    if (-not $pythonExe) {
+        $pythonRoot = Join-Path $toolRoot "python-3.12.16"
+        $pythonExe = Join-Path $pythonRoot "python.exe"
+        if (!(Test-Path $pythonExe)) {
+            $archive = Join-Path $toolRoot "python-3.12.16-embed-amd64.zip"
+            Invoke-WebRequest -UseBasicParsing -Uri "https://www.python.org/ftp/python/3.12.16/python-3.12.16-embed-amd64.zip" -OutFile $archive
+            New-Item -ItemType Directory -Force -Path $pythonRoot | Out-Null
+            Expand-Archive -Path $archive -DestinationPath $pythonRoot -Force
+        }
+        if (!(Test-Path $pythonExe)) { throw "The private Python packager could not be installed." }
+    }
+    return @{ DotNet = $dotnetExe; Python = $pythonExe }
+}
+
+if ($foundAutodeskHost) {
+    $buildTools = Ensure-NextAIBuildTools
+    $packageRoot = Split-Path -Parent (Split-Path -Parent $sourceRoot)
+    $autodeskOutput = Join-Path $packageRoot "connectors/Autodesk"
+    $buildArgs = @("-AutoCADYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
+                   "-RevitYears","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027",
+                   "-OutputDirectory",$autodeskOutput,"-PythonExe",$buildTools.Python,"-Install")
+    if ($AutoCAD2025Runtime) { $buildArgs += @("-AutoCAD2025Runtime",$AutoCAD2025Runtime) }
+    if ($AutoCAD2026Runtime) { $buildArgs += @("-AutoCAD2026Runtime",$AutoCAD2026Runtime) }
+    if ($Revit2025Runtime) { $buildArgs += @("-Revit2025Runtime",$Revit2025Runtime) }
+    if ($Revit2026Runtime) { $buildArgs += @("-Revit2026Runtime",$Revit2026Runtime) }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $autodeskBuilder @buildArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "AutoCAD/Revit connector build or installation failed. Check the installed product version/update level and use the required Runtime parameter for 2025/2026."
+    }
+} else {
+    Write-Host "No supported AutoCAD/Revit installation was detected. Their native add-ins remain available in connectors/source for a later install."
+}
+
+Write-Host ""
+Write-Host "NEXTAI_CONNECTOR_INSTALL=PASS"
+Write-Host "FreeCAD: installed into $freecadMod"
+Write-Host "AutoCAD/Revit: built against locally installed proprietary API assemblies where detected"
+if ($foundAutodeskHost) {
+    Write-Host "NextAI provisioned private .NET/Python build tools under $env:LOCALAPPDATA\NextAI\BuildTools when required."
+}
+Write-Host "BIMCraft: NextAI is the built-in Assistant in the patched host; the standalone app detects the running BIMCraft process and searches standard install folders for its CLI."
+Write-Host "AutoCAD and Revit extensions are registered for host startup. FreeCAD uses NextAI as its startup workbench. BIMCraft activates NextAI in its native Assistant dock."

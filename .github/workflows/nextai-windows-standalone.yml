@@ -1,0 +1,204 @@
+name: NextAI standalone Windows assistant and host contracts
+
+on:
+  push:
+    branches: [nextai-deep-training]
+    paths:
+      - "apps/NextAI.Desktop/**"
+      - "adapters/dotnet-workspace/**"
+      - "adapters/universal-host/**"
+      - "adapters/autocad/**"
+      - "adapters/autocad-legacy/**"
+      - "adapters/revit/**"
+      - "adapters/revit-legacy/**"
+      - "adapters/freecad/**"
+      - "scripts/Install-NextAI-Connectors.ps1"
+      - "scripts/build-nextai-windows-addins.ps1"
+      - "scripts/package_nextai_autodesk_addins.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/**"
+      - "adapters/bimcraft/**"
+      - "tests/universal-host/**"
+      - "tests/next-ai/test_product_branding.py"
+      - "tests/next-ai/test_windows_setup_installer.py"
+      - "scripts/install_nextai_runtime.py"
+      - "scripts/apply-nextbim-assistant-workspace.py"
+      - "scripts/run_nextcad_ai_operation_acceptance.py"
+      - "packaging/windows/nextai-setup.iss"
+      - "training/nextai/nextcad_native_operation_acceptance.FCMacro"
+      - ".github/workflows/nextai-windows-standalone.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-standalone-windows
+  cancel-in-progress: true
+
+jobs:
+  host-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile every imported native Python connector
+        run: |
+          python -m py_compile adapters/universal-host/*.py adapters/freecad/NextAIWorkbench/*.py adapters/bimcraft/*.py
+      - name: Run four-host contracts and the approved local handoff tests
+        run: |
+          python -m unittest discover -s tests/universal-host -v
+      - name: Verify NextAI identity and designer credit in all four native host surfaces
+        run: python -m unittest discover -s tests/next-ai -p 'test_product_branding.py' -v
+      - name: Verify the one-click Windows setup wizard
+        run: python -m unittest discover -s tests/next-ai -p 'test_windows_setup_installer.py' -v
+      - name: Validate host registry, four-host release matrix and runtime references
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          matrix = json.loads(Path("adapters/universal-host/FOUR_HOST_WINDOWS_MATRIX.v1.json").read_text())
+          expected = {"autocad", "revit", "freecad", "bimcraft"}
+          actual = {item["host_id"] for item in matrix["hosts"]}
+          assert actual == expected, (actual, expected)
+          assert matrix["release_scope"]["release_status"] == "prototype"
+          handoff = Path("adapters/universal-host/host_handoff.py").read_text()
+          assert all(host in handoff for host in expected)
+          print("NEXTAI_FOUR_HOST_MATRIX=PASS")
+          print("NEXTAI_LOCAL_APPROVAL_HANDOFF=PASS")
+          PY
+
+  windows-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Compile the shared CAD/BIM designer control and strict floor-plan schema
+        run: dotnet build tests/next-ai/NextAI.DesignerContract.csproj --configuration Release
+      - name: Build the standalone NextAI Windows assistant
+        run: dotnet publish apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release -r win-x64 --self-contained true -o dist/NextAI-Windows
+      - name: Parse the customer-facing PowerShell installer and Autodesk builder
+        shell: pwsh
+        run: |
+          foreach ($path in @("scripts/Install-NextAI-Connectors.ps1", "scripts/build-nextai-windows-addins.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $path), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+            Write-Host "POWERSHELL_PARSE_PASS $path"
+          }
+      - name: Verify desktop executable and four native-host UI choices
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Resolve-Path "dist/NextAI-Windows") "NextAI.exe"
+          if (!(Test-Path $exe)) { throw "Standalone NextAI.exe was not published." }
+          $desktop = Get-Content "apps/NextAI.Desktop/MainWindow.xaml.cs" -Raw
+          foreach ($hostName in @("AutoCAD", "Revit", "FreeCAD", "BIMCraft")) {
+            if ($desktop -notmatch [regex]::Escape($hostName)) { throw "Missing host choice: $hostName" }
+          }
+          Write-Host "NEXTAI_WINDOWS_DESKTOP_BUILD=PASS"
+      - name: Download the already-built 6,000-step Windows model runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: nextai-runtime-Windows
+          run-id: 49487668466
+          github-token: ${{ github.token }}
+          path: runtime-artifact
+      - name: Assemble the standalone NextAI Windows folder
+        shell: pwsh
+        run: |
+          $manifest = Get-ChildItem "runtime-artifact" -Filter "nextai-model-manifest.json" -File -Recurse |
+            Select-Object -First 1
+          if (!$manifest) { throw "Verified NextAI runtime artifact is missing its model manifest." }
+          $runtime = $manifest.Directory
+          New-Item -ItemType Directory -Force -Path "dist/NextAI-Windows/runtime/NextAI" | Out-Null
+          Copy-Item -Path (Join-Path $runtime.FullName "*") -Destination "dist/NextAI-Windows/runtime/NextAI" -Recurse -Force
+          if (!(Test-Path "dist/NextAI-Windows/runtime/NextAI/bin/llama-server.exe")) {
+            throw "Windows local inference executable is missing."
+          }
+          if (!(Test-Path "dist/NextAI-Windows/runtime/NextAI/nextai-model-manifest.json")) {
+            throw "6,000-step NextAI model manifest is missing."
+          }
+          Copy-Item "apps/NextAI.Desktop/README.md" "dist/NextAI-Windows/README-NextAI.txt"
+          $sourceRoot = "dist/NextAI-Windows/connectors/source"
+          $directories = @(
+            "adapters/autocad/NextAI.AutoCAD",
+            "adapters/autocad-legacy",
+            "adapters/revit/NextAI.Revit",
+            "adapters/revit-legacy",
+            "adapters/freecad/NextAIWorkbench",
+            "adapters/universal-host",
+            "adapters/dotnet-workspace/NextAI.DotNetWorkspace",
+            "adapters/nextcad-ai/NextAI/next_ai",
+            "adapters/nextcad-ai/NextAI/knowledge_packs",
+            "adapters/host-registry",
+            "docs/next-ai",
+            "scripts"
+          )
+          foreach ($relative in $directories) {
+            $source = Join-Path $env:GITHUB_WORKSPACE $relative
+            if (!(Test-Path $source)) { throw "Connector source is missing: $relative" }
+            $destination = Join-Path $sourceRoot $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+            Copy-Item -Path $source -Destination $destination -Recurse -Force
+          }
+          foreach ($relative in @(
+            "scripts/build-nextai-windows-addins.ps1",
+            "scripts/package_nextai_autodesk_addins.py",
+            "scripts/install-nextai-freecad-workbench.py"
+          )) {
+            if (!(Test-Path (Join-Path $sourceRoot $relative))) { throw "Connector installer is missing: $relative" }
+          }
+          $installScript = Join-Path $env:GITHUB_WORKSPACE "scripts/Install-NextAI-Connectors.ps1"
+          Copy-Item $installScript "dist/NextAI-Windows/Install-NextAI-Connectors.ps1" -Force
+          Copy-Item "apps/NextAI.Desktop/connectors/README.md" "dist/NextAI-Windows/CONNECTORS-README.txt" -Force
+          Write-Host "NEXTAI_FOUR_NATIVE_CONNECTOR_KIT=PASS"
+          Write-Host "NEXTAI_STANDALONE_WINDOWS_PACKAGE=PASS"
+      - name: Upload standalone NextAI assistant with its local model runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Standalone-Windows
+          path: dist/NextAI-Windows/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $compiler = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$compiler) { throw "Inno Setup 6 compiler was not installed." }
+          "NEXTAI_INNO_SETUP_COMPILER=$compiler" >> $env:GITHUB_ENV
+      - name: Build the single-file NextAI Windows installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/NextAI-Windows/NextAI.exe")) { throw "Standalone NextAI desktop app is missing." }
+          if (!(Test-Path "dist/NextAI-Windows/Install-NextAI-Connectors.ps1")) { throw "Automatic connector installer is missing." }
+          $sourceDir = (Resolve-Path "dist/NextAI-Windows").Path
+          $outputDir = (Resolve-Path "dist").Path
+          & $env:NEXTAI_INNO_SETUP_COMPILER "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "packaging/windows/nextai-setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "NextAI Windows setup compilation failed." }
+          $setup = "dist/NextAI-Setup-Windows.exe"
+          if (!(Test-Path $setup)) { throw "NextAI-Setup-Windows.exe was not created." }
+          $bytes = (Get-Item $setup).Length
+          if ($bytes -lt 100000000) { throw "The single-file installer is unexpectedly small ($bytes bytes); the local model may be missing." }
+          Write-Host "NEXTAI_WINDOWS_SETUP_BUILD=PASS"
+          Write-Host "NEXTAI_WINDOWS_SETUP_BYTES=$bytes"
+      - name: Upload the one-click NextAI Windows setup executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NextAI-Setup-Windows
+          path: dist/NextAI-Setup-Windows.exe
+          if-no-files-found: error
+          retention-days: 30

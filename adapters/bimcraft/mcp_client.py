@@ -1,0 +1,361 @@
+"""NextAI connector for BIMCraft's documented loopback MCP bridge.
+
+This connects through the official BIMCraft CLI to the already-open desktop project.
+It never opens or replaces that project. Writes are restricted to command IDs found in
+BIMCraft's live command catalogue, are dry-run first, and require explicit approval.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from typing import Any, Mapping
+import sys
+
+_UNIVERSAL_HOST = Path(__file__).resolve().parents[1] / "universal-host"
+if str(_UNIVERSAL_HOST) not in sys.path:
+    sys.path.insert(0, str(_UNIVERSAL_HOST))
+from host_version_support import HostVersionError, resolve_bimcraft
+
+
+class BIMCraftMCPError(RuntimeError):
+    """The BIMCraft MCP connection or a validated operation failed."""
+
+
+READ_ONLY_TOOLS = {"desktop_context", "inspect_model", "list_commands", "query_elements", "schedule", "render"}
+MUTATING_TOOLS = {"execute", "script", "save"}
+FORBIDDEN_COMMANDS = {"new_model", "open", "save", "undo", "redo", "script", "pyaddin_save", "pyaddin_run", "pyaddin_button"}
+MCP_PROTOCOL_VERSION = "2025-06-18"
+
+
+def _structured_content(result: Mapping[str, Any]) -> Any:
+    if result.get("isError") is True:
+        raise BIMCraftMCPError(f"BIMCraft MCP tool failed: {result!r}")
+    if "structuredContent" in result:
+        return result["structuredContent"]
+    content = result.get("content")
+    if isinstance(content, list):
+        texts = [item.get("text", "") for item in content if isinstance(item, dict) and item.get("type") == "text"]
+        if len(texts) == 1:
+            try:
+                return json.loads(texts[0])
+            except json.JSONDecodeError:
+                return texts[0]
+        if texts:
+            return texts
+    return result
+
+
+def _command_ids(value: Any) -> set[str]:
+    """Extract only records that look like entries in list_commands' command catalogue."""
+    found: set[str] = set()
+    if isinstance(value, dict):
+        command_id = value.get("id")
+        if isinstance(command_id, str) and command_id and any(
+            key in value for key in ("params", "params_doc", "parameters", "label", "shortcut", "description")
+        ):
+            found.add(command_id)
+        for nested in value.values():
+            found.update(_command_ids(nested))
+    elif isinstance(value, list):
+        for nested in value:
+            found.update(_command_ids(nested))
+    return found
+
+
+def build_atomic_command_script(steps: list[Mapping[str, Any]], command_ids: set[str]) -> str:
+    if not steps:
+        raise BIMCraftMCPError("An atomic BIMCraft command batch cannot be empty.")
+    lines: list[str] = []
+    for step in steps:
+        command = step.get("command")
+        params = step.get("params", {})
+        if not isinstance(command, str) or not command or command not in command_ids:
+            raise BIMCraftMCPError(f"Command is not present in the live BIMCraft catalogue: {command!r}")
+        if command in FORBIDDEN_COMMANDS:
+            raise BIMCraftMCPError(f"Project lifecycle or script command is forbidden in a generated model batch: {command}")
+        if not isinstance(params, Mapping):
+            raise BIMCraftMCPError(f"Parameters for {command} must be a JSON object.")
+        try:
+            encoded = json.dumps(dict(params), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise BIMCraftMCPError(f"Parameters for {command} are not valid JSON: {exc}") from exc
+        lines.append(f"{command} {encoded}")
+    return "\n".join(lines)
+
+
+class BIMCraftMCPClient:
+    """Minimal MCP stdio client for the user's already-open BIMCraft window."""
+
+    def __init__(
+        self,
+        executable: str | Path | None = None,
+        *,
+        read_only: bool = False,
+        timeout: float = 20.0,
+        protocol_version: str = MCP_PROTOCOL_VERSION,
+    ) -> None:
+        candidate = str(executable or os.environ.get("BIMCRAFT_CLI", "")).strip()
+        if not candidate:
+            candidate = shutil.which("bimcraft-cli") or ""
+        if not candidate:
+            raise BIMCraftMCPError("Set BIMCRAFT_CLI to the installed bimcraft-cli executable.")
+        self.executable = candidate
+        self.read_only = read_only
+        self.timeout = timeout
+        self.protocol_version = protocol_version
+        self._process: subprocess.Popen[str] | None = None
+        self._lines: queue.Queue[str | None] = queue.Queue()
+        self._reader: threading.Thread | None = None
+        self._write_lock = threading.Lock()
+        self._request_id = 0
+        self._tools: dict[str, dict[str, Any]] = {}
+
+    def start(self) -> dict[str, Any]:
+        if self._process is not None:
+            raise BIMCraftMCPError("BIMCraft MCP client is already started.")
+        args = [self.executable, "mcp", "--connect"]
+        if self.read_only:
+            args.append("--read-only")
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        try:
+            self._process = subprocess.Popen(
+                args,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+                creationflags=creationflags,
+            )
+        except OSError as exc:
+            raise BIMCraftMCPError(f"Could not start BIMCraft's local MCP connector: {exc}") from exc
+        self._reader = threading.Thread(target=self._read_stdout, name="nextai-bimcraft-mcp", daemon=True)
+        self._reader.start()
+        initialized = self._request("initialize", {
+            "protocolVersion": self.protocol_version,
+            "capabilities": {},
+            "clientInfo": {"name": "NextAI", "version": "0.1.0"},
+        })
+        self._notify("notifications/initialized", {})
+        self._tools = self._load_tools()
+        server = initialized.get("serverInfo") or {}
+        self.server_info = dict(server)
+        server_version = str(server.get("version") or "").strip()
+        negotiated_protocol = str(initialized.get("protocolVersion") or "").strip()
+        if not server_version:
+            self.close()
+            raise BIMCraftMCPError("BIMCraft did not publish its native server version; compatibility cannot be verified.")
+        try:
+            self.compatibility = resolve_bimcraft(
+                server_version,
+                negotiated_protocol,
+                list(self._tools),
+            )
+        except HostVersionError as exc:
+            self.close()
+            raise BIMCraftMCPError(f"This BIMCraft release is not compatible with the current NextAI adapter: {exc}") from exc
+        return {
+            "status": "connected",
+            "server": server,
+            "protocol_version": negotiated_protocol,
+            "compatibility": self.compatibility.to_dict(),
+            "read_only": self.read_only,
+            "tools": sorted(self._tools),
+        }
+
+    def _read_stdout(self) -> None:
+        assert self._process is not None and self._process.stdout is not None
+        try:
+            for line in self._process.stdout:
+                self._lines.put(line.rstrip("\r\n"))
+        finally:
+            self._lines.put(None)
+
+    def _send(self, payload: Mapping[str, Any]) -> None:
+        if self._process is None or self._process.stdin is None or self._process.poll() is not None:
+            raise BIMCraftMCPError("BIMCraft MCP process is not running.")
+        raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        with self._write_lock:
+            self._process.stdin.write(raw + "\n")
+            self._process.stdin.flush()
+
+    def _request(self, method: str, params: Mapping[str, Any]) -> dict[str, Any]:
+        self._request_id += 1
+        request_id = self._request_id
+        self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": dict(params)})
+        deadline = time.monotonic() + self.timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.")
+            try:
+                line = self._lines.get(timeout=remaining)
+            except queue.Empty as exc:
+                raise BIMCraftMCPError(f"Timed out waiting for BIMCraft MCP method {method}.") from exc
+            if line is None:
+                code = self._process.poll() if self._process else "closed"
+                raise BIMCraftMCPError(f"BIMCraft MCP connection closed (exit={code}) during {method}.")
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise BIMCraftMCPError("BIMCraft MCP emitted a non-JSON stdout line; refusing to continue.") from exc
+            if not isinstance(message, dict):
+                continue
+            if message.get("id") != request_id:
+                if "method" in message and "id" in message:
+                    self._send({
+                        "jsonrpc": "2.0",
+                        "id": message["id"],
+                        "error": {"code": -32601, "message": "NextAI does not expose server-side methods."},
+                    })
+                continue
+            if "error" in message:
+                raise BIMCraftMCPError(f"BIMCraft MCP {method} error: {message['error']}")
+            result = message.get("result")
+            if not isinstance(result, dict):
+                raise BIMCraftMCPError(f"BIMCraft MCP {method} returned an invalid result.")
+            return result
+
+    def _notify(self, method: str, params: Mapping[str, Any]) -> None:
+        self._send({"jsonrpc": "2.0", "method": method, "params": dict(params)})
+
+    def _load_tools(self) -> dict[str, dict[str, Any]]:
+        result = self._request("tools/list", {})
+        tools = result.get("tools")
+        if not isinstance(tools, list):
+            raise BIMCraftMCPError("BIMCraft MCP did not publish a tools catalogue.")
+        mapped = {
+            item["name"]: item
+            for item in tools
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        }
+        if not mapped:
+            raise BIMCraftMCPError("BIMCraft MCP returned an empty tools catalogue.")
+        return mapped
+
+    def refresh_tools(self) -> list[dict[str, Any]]:
+        self._tools = self._load_tools()
+        return list(self._tools.values())
+
+    def call_tool(
+        self,
+        name: str,
+        arguments: Mapping[str, Any] | None = None,
+        *,
+        approved: bool = False,
+    ) -> Any:
+        if name in MUTATING_TOOLS:
+            raise BIMCraftMCPError(
+                "Direct mutation calls are disabled. Use execute_atomic to discover allowed commands, "
+                "review a dry-run and then execute the approved atomic batch."
+            )
+        if name not in self._tools:
+            raise BIMCraftMCPError(f"BIMCraft did not advertise MCP tool {name!r}.")
+        if self.read_only and name not in READ_ONLY_TOOLS:
+            raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
+        if name not in READ_ONLY_TOOLS:
+            raise BIMCraftMCPError(f"MCP tool {name!r} is not in NextAI's reviewed read allow-list.")
+        result = self._request("tools/call", {"name": name, "arguments": dict(arguments or {})})
+        return _structured_content(result)
+
+    def inspect_model(self) -> Any:
+        return self.call_tool("inspect_model")
+
+    def list_commands(self, filter_text: str | None = None) -> Any:
+        args = {"filter": filter_text} if filter_text else {}
+        return self.call_tool("list_commands", args)
+
+    def _call_mutating_tool(self, name: str, arguments: Mapping[str, Any]) -> Any:
+        if name not in self._tools or name not in MUTATING_TOOLS:
+            raise BIMCraftMCPError(f"BIMCraft did not advertise reviewed mutation tool {name!r}.")
+        if self.read_only:
+            raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
+        result = self._request("tools/call", {"name": name, "arguments": dict(arguments)})
+        return _structured_content(result)
+
+    def desktop_context(self) -> Any:
+        return self.call_tool("desktop_context")
+
+    def capture_live_surface(self) -> dict[str, Any]:
+        """Capture live MCP tools, native commands and project state without mutation."""
+        if self._process is None or self._process.poll() is not None:
+            raise BIMCraftMCPError("BIMCraft must be connected to its live desktop process.")
+        tools = [
+            {
+                "name": item.get("name"),
+                "description": item.get("description", ""),
+                "input_schema": item.get("inputSchema", {}),
+            }
+            for item in self._tools.values()
+        ]
+        return {
+            "schema_version": "1.0.0",
+            "host_id": "bimcraft",
+            "server": dict(getattr(self, "server_info", {}) or {}),
+            "protocol_version": self.protocol_version,
+            "read_only": True,
+            "actions_invoked": False,
+            "discovery_source": {
+                "mcp_tools": "live MCP tools/list",
+                "native_commands": "live BIMCraft list_commands",
+                "project_state": "live BIMCraft inspect_model",
+                "read_only": True,
+                "actions_invoked": False,
+            },
+            "mcp_tools": tools,
+            "native_command_catalog": self.list_commands(),
+            "project_snapshot": self.inspect_model(),
+        }
+
+    def execute_atomic(
+        self,
+        steps: list[Mapping[str, Any]],
+        *,
+        approved: bool = False,
+    ) -> Any:
+        catalogue = self.list_commands()
+        command_ids = _command_ids(catalogue)
+        if not command_ids:
+            raise BIMCraftMCPError(
+                "The live BIMCraft command catalogue could not be parsed into typed command IDs; no changes were made."
+            )
+        script = build_atomic_command_script(steps, command_ids)
+        preview = self._call_mutating_tool("script", {"text": script, "atomic": True, "dry_run": True})
+        if not approved:
+            return {"status": "awaiting_user_approval", "dry_run": preview, "atomic": True}
+        if self.read_only:
+            raise BIMCraftMCPError("This BIMCraft MCP connection is read-only.")
+        return self._call_mutating_tool("script", {"text": script, "atomic": True, "dry_run": False})
+
+    def close(self) -> None:
+        process = self._process
+        self._process = None
+        if process is None:
+            return
+        try:
+            if process.stdin:
+                process.stdin.close()
+        except OSError:
+            pass
+        try:
+            process.terminate()
+            process.wait(timeout=2)
+        except Exception:
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    def __enter__(self) -> "BIMCraftMCPClient":
+        self.start()
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()

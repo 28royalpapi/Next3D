@@ -1,0 +1,33 @@
+name: NextAI host connector contract
+
+on:
+  push:
+    branches:
+      - nextai-deep-training
+    paths:
+      - "adapters/host-registry/**"
+      - "schemas/next-ai-host-manifest.v1.schema.json"
+      - "schemas/next-ai-action-plan.v2.schema.json"
+      - "docs/next-ai/UNIVERSAL_HOST_INTEGRATION.md"
+      - "tests/next-ai/test_universal_host_registry.py"
+      - ".github/workflows/nextai-host-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate host registry and connector contracts
+        run: python -m unittest discover -s tests/next-ai -p 'test_universal_host_registry.py' -v
+      - name: Parse versioned JSON schemas and host registry
+        run: |
+          python -m json.tool schemas/next-ai-host-manifest.v1.schema.json > /dev/null
+          python -m json.tool schemas/next-ai-action-plan.v2.schema.json > /dev/null
+          python -m json.tool adapters/host-registry/targets.v1.json > /dev/null

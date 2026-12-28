@@ -257,12 +257,20 @@ def main() -> int:
     parser.add_argument("--test-jsonl", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--max-records", type=int, default=0)
-    parser.add_argument("--max-new-tokens", type=int, default=768)
+    parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--max-images-per-record", type=int, default=2,
+                        help="Bound image fan-in for a reproducible low-VRAM diagnostic.")
+    parser.add_argument("--max-image-side", type=int, default=384,
+                        help="Resize each evaluation image so its longest edge is at most this many pixels.")
     parser.add_argument("--seed", type=int, default=3407)
     args = parser.parse_args()
 
     if args.max_records < 0:
         parser.error("--max-records cannot be negative.")
+    if args.max_images_per_record < 0:
+        parser.error("--max-images-per-record cannot be negative.")
+    if args.max_image_side < 64:
+        parser.error("--max-image-side must be at least 64 pixels.")
     source_rows = load_jsonl(args.test_jsonl)
     if not source_rows:
         raise RuntimeError("The held-out test file is empty.")
@@ -280,9 +288,13 @@ def main() -> int:
     from unsloth import FastVisionModel
     from processor_inputs import encode_processor_prompt
 
+    # The T4 post-training diagnostic shares a 14.5 GiB device with
+    # Kaggle runtime overhead. Use the same 4-bit inference mode for the base
+    # and fine-tuned candidate so both receive an equal, bounded-memory test.
     model, tokenizer = FastVisionModel.from_pretrained(
         model_name=args.model,
-        load_in_4bit=False,
+        max_seq_length=2048,
+        load_in_4bit=True,
         use_gradient_checkpointing=False,
     )
     FastVisionModel.for_inference(model)
@@ -299,9 +311,11 @@ def main() -> int:
             )
         user_content = []
         images = []
-        for image_path in image_paths:
+        for image_path in image_paths[:args.max_images_per_record]:
             with Image.open(image_path) as source:
-                images.append(source.convert("RGB").copy())
+                image = source.convert("RGB").copy()
+            image.thumbnail((args.max_image_side, args.max_image_side), Image.Resampling.LANCZOS)
+            images.append(image)
             user_content.append({"type": "image"})
         user_content.append({"type": "text", "text": prompt})
         messages = []
@@ -339,6 +353,8 @@ def main() -> int:
             "record_id": row.get("record_id", f"record-{index}"),
             "domain": domain,
             "tool_schema_supplied": bool(template_kwargs.get("tools")),
+            "images_used": len(images),
+            "image_max_side_pixels": args.max_image_side,
             "predicted": output_text,
             "scores": scores,
         })

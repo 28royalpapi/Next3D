@@ -1,0 +1,19 @@
+{
+  "id": "habeeblateef/nextai-qwen3-5-engineering-continuation",
+  "title": "NextAI Qwen3.5 Engineering Continuation",
+  "code_file": "nextai_kaggle_training_continuation.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "habeeblateef/nextai-audited-training-corpus"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "habeeblateef/nextai-qwen3-5-engineering-pilot"
+  ],
+  "model_sources": []
+}

@@ -35,6 +35,14 @@ tool, tool_schema_version and arguments. Output JSON only."""
 
 NEXTCAD_SYSTEM_PROMPT = """You are NextAI, a local native CAD/BIM operator. Read the confirmed design specification and native document context. Return exactly one JSON object with a natural-language "message" and a "plan" array. Each plan step contains exactly "tool" and "args". Use only the exact typed tool names and argument shapes supplied in the current context. Preserve confirmed units and values. If a critical input is missing, ask a concise question in message and return an empty plan. Do not output Python, shell commands, hidden reasoning or claims that an operation has already been executed. The local native engine performs and validates the plan."""
 
+PHASE2_HOST_ALLOCATION = {
+    "autocad": 3200,
+    "revit": 3200,
+    "freecad": 600,
+    "bimcraft": 600,
+}
+PHASE2_STEPS = 9000
+
 
 def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
     try:
@@ -51,7 +59,7 @@ def _valid_record(record: dict[str, Any]) -> tuple[bool, str]:
         return False, f"missing required fields: {', '.join(missing)}"
     if record["schema_version"] != "1.0.0":
         return False, "unsupported training-record schema version"
-    if record["application"] not in {"nextcad", "nextbim"}:
+    if record["application"] not in {"autocad", "revit", "freecad", "bimcraft", "nextcad", "nextbim"}:
         return False, "unknown application"
     if record["split"] not in {"train", "validation", "test", "quarantine"}:
         return False, "unknown data split"
@@ -251,7 +259,7 @@ def _example(record: dict[str, Any]) -> dict[str, Any]:
     return example
 
 
-def prepare(input_path: Path, output_dir: Path) -> dict[str, Any]:
+def prepare(input_path: Path, output_dir: Path, *, operator_phase2: bool = False) -> dict[str, Any]:
     records: list[dict[str, Any]] = []
     rejected: list[dict[str, str]] = []
     seen_ids: set[str] = set()
@@ -299,6 +307,14 @@ def prepare(input_path: Path, output_dir: Path) -> dict[str, Any]:
             continue
         buckets[record["split"]].append(_example(record))
 
+    application_split_counts = {
+        application: {
+            split: sum(1 for item in examples if item.get("application") == application)
+            for split, examples in buckets.items()
+        }
+        for application in ("autocad", "revit", "freecad", "bimcraft", "nextcad", "nextbim")
+    }
+
     for split, examples in buckets.items():
         with (output_dir / f"{split}.jsonl").open("w", encoding="utf-8") as handle:
             for example in examples:
@@ -314,8 +330,54 @@ def prepare(input_path: Path, output_dir: Path) -> dict[str, Any]:
         "test": len(buckets["test"]),
         "quarantine": len(rejected),
         "source_groups_with_split_leakage": len(conflicted_groups),
+        "application_split_counts": application_split_counts,
         "test_split_is_not_added_to_training": True,
     }
+    if operator_phase2:
+        present_applications = {
+            str(item.get("application", ""))
+            for split_rows in buckets.values() for item in split_rows
+        }
+        unexpected = sorted(present_applications - set(PHASE2_HOST_ALLOCATION))
+        if unexpected:
+            raise ValueError("Operator Phase 2 accepts only AutoCAD, Revit, FreeCAD and BIMcraft records; found: " + ", ".join(unexpected))
+        train_allocation = {
+            application: application_split_counts[application]["train"]
+            for application in PHASE2_HOST_ALLOCATION
+        }
+        if train_allocation != PHASE2_HOST_ALLOCATION:
+            raise ValueError("Operator Phase 2 requires exactly 7,600 training records with allocation " + json.dumps(PHASE2_HOST_ALLOCATION, sort_keys=True) + "; observed " + json.dumps(train_allocation, sort_keys=True))
+        missing_splits = [
+            f"{application}.{split}"
+            for application in PHASE2_HOST_ALLOCATION
+            for split in ("train", "validation", "test")
+            if application_split_counts[application][split] <= 0
+        ]
+        if missing_splits:
+            raise ValueError("Operator Phase 2 requires native records in all twelve host/split combinations: " + ", ".join(missing_splits))
+        if len(conflicted_groups) or summary["quarantine"]:
+            raise ValueError("Operator Phase 2 package cannot contain split leakage or quarantined records.")
+        manifest = {
+            "schema_version": "nextai.operator-phase2-dataset.v1",
+            "status": "PASS",
+            "training_is_operator_only": True,
+            "native_trace_evidence_required": True,
+            "training_record_count": sum(train_allocation.values()),
+            "training_allocation_actual": train_allocation,
+            "training_allocation_target": PHASE2_HOST_ALLOCATION,
+            "cross_host_mep_allocation_confirmed": False,
+            "phase_two_optimizer_steps_target": PHASE2_STEPS,
+            "native_execution_trace_records": {
+                application: application_split_counts[application]
+                for application in PHASE2_HOST_ALLOCATION
+            },
+            "native_execution_traces_retained_outside_public_sampling_caps": True,
+            "validation_and_test_traces_held_out": True,
+            "test_split_is_not_added_to_training": True,
+        }
+        (output_dir / "dataset_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        summary["operator_phase2_manifest"] = str(output_dir / "dataset_manifest.json")
     (output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return summary
 
@@ -324,8 +386,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Native training records JSONL")
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--operator-phase2", action="store_true", help="Build a strict four-host/7,600-record/9,000-step native operator Phase 2 dataset manifest.")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.input, args.output_dir), indent=2))
+    print(json.dumps(prepare(args.input, args.output_dir, operator_phase2=args.operator_phase2), indent=2))
     return 0
 
 

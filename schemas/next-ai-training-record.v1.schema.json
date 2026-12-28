@@ -30,6 +30,10 @@
     },
     "application": {
       "enum": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft",
         "nextcad",
         "nextbim"
       ]

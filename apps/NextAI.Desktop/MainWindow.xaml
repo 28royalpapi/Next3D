@@ -1,0 +1,44 @@
+<Window x:Class="NextAI.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="NextAI" Width="440" Height="790" MinWidth="400" MinHeight="650"
+ WindowStartupLocation="CenterScreen" Background="#F4F8FB"
+ Loaded="Window_Loaded" Closing="Window_Closing">
+ <Grid Margin="16">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Border Grid.Row="0" Background="White" CornerRadius="14" Padding="14" BorderBrush="#D8E3EA" BorderThickness="1">
+   <DockPanel>
+    <Border Width="42" Height="42" Background="#087B9D" CornerRadius="10" DockPanel.Dock="Left" Margin="0,0,12,0">
+     <TextBlock Text="N" Foreground="White" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <StackPanel>
+     <TextBlock Text="NextAI" FontSize="23" FontWeight="Bold" Foreground="#10243A"/>
+     <TextBlock Text="Designed by Yakub Muhammed Olajuwon" FontSize="10" Foreground="#63798B"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12" Margin="0,12,0,12" BorderBrush="#D8E3EA" BorderThickness="1">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel>
+     <TextBlock Text="Connect to your existing application" FontWeight="SemiBold" Foreground="#10243A"/>
+     <ComboBox x:Name="HostSelector" Margin="0,7,8,0" Height="32" SelectionChanged="HostSelector_SelectionChanged"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" VerticalAlignment="Bottom" MinWidth="92">
+     <TextBlock x:Name="ModelState" Text="Checking local model…" FontSize="10" Foreground="#63798B" TextAlignment="Right" TextWrapping="Wrap"/>
+     <TextBlock x:Name="HostState" Text="Checking host…" FontSize="10" Foreground="#63798B" TextAlignment="Right" TextWrapping="Wrap" Margin="0,4,0,0"/>
+     <Button x:Name="InstallConnectorsButton" Content="Install connectors" Height="27" Margin="0,7,0,0"
+             Padding="8,2" Click="InstallConnectors_Click" ToolTip="Install native FreeCAD, AutoCAD and Revit adapters detected on this computer."/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Border Grid.Row="2" Background="White" CornerRadius="12" Padding="4" BorderBrush="#D8E3EA" BorderThickness="1">
+   <ContentControl x:Name="AssistantSurface"/>
+  </Border>
+  <TextBlock Grid.Row="3" Margin="4,10,4,0" TextWrapping="Wrap" FontSize="10" Foreground="#63798B"
+   Text="Local Windows model • No cloud fallback • Native edits are performed by the connected application."/>
+ </Grid>
+</Window>

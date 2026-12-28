@@ -1,0 +1,175 @@
+name: NextAI standalone FreeCAD 26.3 native Arch acceptance
+# Includes independent multi-storey architecture and per-storey E/M/P native sheet save/reopen gates.
+
+on:
+  push:
+    branches: [nextai-deep-training, nextai-building-intelligence-hardening]
+    paths:
+      - "adapters/freecad/NextAIWorkbench/**"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/building_level_stack.py"
+      - "adapters/universal-host/staircase_design.py"
+      - "adapters/universal-host/mep_auto_layout.py"
+      - "adapters/universal-host/multistorey_mep.py"
+      - "adapters/universal-host/mep_drawing_generator.py"
+      - "scripts/accept_nextai_freecad_arch.FCMacro"
+      - "scripts/accept_nextai_freecad_multistorey.FCMacro"
+      - "scripts/accept_nextai_freecad_mep.FCMacro"
+      - "scripts/accept_nextai_freecad_multistorey_mep.FCMacro"
+      - ".github/workflows/nextai-freecad-native-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-freecad-native-acceptance
+  cancel-in-progress: true
+
+jobs:
+  freecad-native-arch:
+    name: FreeCAD 26.3 real Arch build + FCStd save/reopen
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download official FreeCAD 26.3 Windows portable release
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          $url = "https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-x86_64.7z"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = "097f7bb05e43770583599ed9f079ae3a70649be23a776fa7c426cb33c3413a5a"
+          if ($actual -ne $expected) {
+            throw "FreeCAD 26.3 portable archive SHA-256 mismatch: $actual"
+          }
+          Write-Host "FREECAD_26_3_PORTABLE_SHA256=PASS"
+
+      - name: Extract FreeCAD portable distribution
+        shell: pwsh
+        run: |
+          $sevenZip = @(
+            "${env:ProgramFiles}\7-Zip\7z.exe",
+            "${env:ProgramFiles(x86)}\7-Zip\7z.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$sevenZip) {
+            choco install 7zip --yes --no-progress
+            $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+          }
+          if (!(Test-Path $sevenZip)) { throw "7-Zip extraction tool is not available." }
+          $archive = Join-Path $env:RUNNER_TEMP "FreeCAD_26.3-Windows-x86_64.7z"
+          $target = Join-Path $env:RUNNER_TEMP "FreeCAD-26.3"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          & $sevenZip x $archive "-o$target" -y
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD 26.3 portable extraction failed." }
+          $cmd = Get-ChildItem -Path $target -Filter "FreeCADCmd.exe" -File -Recurse |
+            Select-Object -First 1
+          if (!$cmd) { throw "FreeCADCmd.exe is missing from the verified 26.3 archive." }
+          "NEXTAI_FREECAD_CMD=$($cmd.FullName)" >> $env:GITHUB_ENV
+          $bin = Split-Path -Parent $cmd.FullName
+          "NEXTAI_FREECAD_BIN=$bin" >> $env:GITHUB_ENV
+          Write-Host "FREECAD_26_3_PORTABLE_EXTRACT=PASS"
+          Write-Host "FREECAD_CMD=$($cmd.FullName)"
+
+      - name: Execute native standalone FreeCAD Arch builder
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-arch"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_ARCH_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_PROJECT = Join-Path $reportDir "nextai-arch-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_arch.FCMacro"
+          if ($LASTEXITCODE -ne 0) {
+            throw "FreeCADCmd exited with code $LASTEXITCODE."
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_ARCH_REPORT)) {
+            throw "FreeCAD did not write its native acceptance receipt."
+          }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_ARCH_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") {
+            throw "FreeCAD native Arch acceptance failed: $($receipt.errors -join '; ')"
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_PROJECT)) {
+            throw "FreeCAD did not persist the expected FCStd project."
+          }
+          Write-Host "NEXTAI_STANDALONE_FREECAD_ARCH_NATIVE_ACCEPTANCE=PASS"
+
+      - name: Build and validate a two-storey building with a setback upper plate, open-to-below void and native dog-leg stair
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-multistorey"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MULTI_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MULTI_PROJECT = Join-Path $reportDir "nextai-multistorey-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_multistorey.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD multi-storey acceptance exited with code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_REPORT)) {
+            throw "The multi-storey native acceptance receipt was not written."
+          }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") {
+            throw "Native multi-storey FreeCAD acceptance failed: $($receipt.errors -join '; ')"
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_PROJECT)) {
+            throw "The multi-storey FCStd project was not saved."
+          }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_ACCEPTANCE=PASS"
+
+      - name: Create electrical, mechanical and plumbing schematic objects in native FreeCAD and verify save/reopen
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-mep"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MEP_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MEP_PROJECT = Join-Path $reportDir "nextai-mep-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_mep.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD native MEP acceptance exited with code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MEP_REPORT)) {
+            throw "Native FreeCAD MEP acceptance receipt was not written."
+          }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MEP_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") {
+            throw "Native FreeCAD MEP schematic acceptance failed: $($receipt.errors -join '; ')"
+          }
+          if ($receipt.engineering_validation -ne "not_performed" -or $receipt.construction_approved -ne $false) {
+            throw "MEP schematic acceptance must preserve the not-validated/not-approved guard."
+          }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MEP_PROJECT)) {
+            throw "Native FreeCAD MEP project was not saved."
+          }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MEP_SCHEMATIC_ACCEPTANCE=PASS"
+
+      - name: Create separate native electrical, mechanical and plumbing sheets for both storeys and verify save/reopen
+        shell: pwsh
+        run: |
+          $reportDir = Join-Path $env:GITHUB_WORKSPACE "artifacts/nextai-freecad-multistorey-mep"
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $env:NEXTAI_FREECAD_MULTI_MEP_REPORT = Join-Path $reportDir "acceptance.json"
+          $env:NEXTAI_FREECAD_MULTI_MEP_PROJECT = Join-Path $reportDir "nextai-multistorey-mep-acceptance.FCStd"
+          $env:PATH = "$env:NEXTAI_FREECAD_BIN;$env:PATH"
+          & $env:NEXTAI_FREECAD_CMD "scripts/accept_nextai_freecad_multistorey_mep.FCMacro"
+          if ($LASTEXITCODE -ne 0) { throw "FreeCAD multi-storey MEP acceptance exited with code $LASTEXITCODE." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_REPORT)) { throw "Multi-storey MEP native acceptance receipt was not written." }
+          $receipt = Get-Content $env:NEXTAI_FREECAD_MULTI_MEP_REPORT -Raw | ConvertFrom-Json
+          if ($receipt.status -ne "PASS") { throw "Native multi-storey MEP acceptance failed." }
+          if ($receipt.sheet_count -ne 6 -or $receipt.level_count -ne 2) { throw "Expected six distinct storey/discipline sheets across two levels." }
+          if ($receipt.engineering_validation -ne "not_performed" -or $receipt.construction_approved -ne $false) { throw "MEP package incorrectly claims engineering or construction approval." }
+          if (!(Test-Path $env:NEXTAI_FREECAD_MULTI_MEP_PROJECT)) { throw "Multi-storey MEP FCStd project was not saved." }
+          Write-Host "NEXTAI_FREECAD_NATIVE_MULTISTOREY_MEP_ACCEPTANCE=PASS"
+      - name: Upload native FreeCAD models and acceptance receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-freecad-26.3-native-arch-and-multistorey
+          path: |
+            artifacts/nextai-freecad-arch/
+            artifacts/nextai-freecad-multistorey/
+            artifacts/nextai-freecad-mep/
+            artifacts/nextai-freecad-multistorey-mep/
+          if-no-files-found: warn
+          retention-days: 30

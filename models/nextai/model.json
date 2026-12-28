@@ -1,36 +1,96 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "product": "Next3D NextAI",
-  "status": "selected_for_runtime_validation",
+  "status": "COMPACT_6000_STEP_MODEL_EXPORT_VERIFIED_PARTIAL_HELDOUT_DIAGNOSTIC_ONLY",
   "base_model": "Qwen/Qwen3.5-0.8B",
   "base_parameters": 873400000,
-  "quantized_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-  "quantized_file": "Qwen3.5-0.8B-Artemis-Q4_K_M.gguf",
-  "quantized_file_size_decimal_bytes": 532402496,
+  "fine_tuning": {
+    "method": "Multimodal LoRA supervised fine-tuning",
+    "optimizer_steps_completed": 6000,
+    "vision_encoder_lora_adapted": true,
+    "language_layers_trainable": true,
+    "kaggle_gpu": "Tesla T4",
+    "execution_receipt_status": "TRAINED_6000_STEPS",
+    "heldout_evaluation": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
+    "native_engineering_benchmark": "PENDING"
+  },
+  "evaluation": {
+    "status": "PARTIAL_HELDOUT_DIAGNOSTIC_COMPLETE",
+    "records_evaluated": 256,
+    "total_heldout_records": 24625,
+    "completeness": "PARTIAL_DIAGNOSTIC_ONLY",
+    "note": "Only 256 of 24,625 held-out records were sampled. This is not full held-out evaluation or proof of engineering accuracy."
+  },
   "quantization": "Q4_K_M",
   "format": "GGUF",
-  "ollama_model_id": "hf.co/turintech/Qwen3.5-0.8B-Artemis-GGUF:Q4_K_M",
-  "minimum_ollama_version_for_vision": "0.40.11",
-  "input_mode": "text_and_image",
   "vision": {
     "enabled": true,
-    "projector_repository": "turintech/Qwen3.5-0.8B-Artemis-GGUF",
-    "projector_file": "mmproj-F16.gguf",
-    "projector_file_size_decimal_bytes": 204986976,
+    "projector_quantization": "Q8_0",
     "projector_required": true,
     "supports_image_input": true,
-    "notes": "The model weights and vision projector are separate. The Ollama Hugging Face route should install both; a real image prompt must pass before drawing comprehension is advertised."
+    "image_input_validation": "NOT_ACCEPTED_IN_NATIVE_HOST",
+    "notes": "A Q8_0 vision projector is included in the compact multimodal export. Image prompting through all four native hosts remains unaccepted."
   },
-  "shared_endpoint": "http://127.0.0.1:11434/v1/chat/completions",
-  "license": "Apache-2.0",
-  "runtime_validation": "pending",
-  "tool_call_benchmark_validation": "pending",
-  "engineering_benchmark_validation": "pending",
-  "fine_tuning_validation": "pending",
-  "release_size_validation": "pending",
-  "sha256": {
-    "model": null,
-    "vision_projector": null
+  "runtime": {
+    "server": "llama.cpp",
+    "llama_cpp_commit": "f7c9e791ea1695e3c3ae5912e387d707d37284d3",
+    "endpoint": "http://127.0.0.1:8001/v1/chat/completions",
+    "health_endpoint": "http://127.0.0.1:8001/health",
+    "model_alias": "next3d-nextai",
+    "binding": "loopback-only",
+    "cloud_fallback": false,
+    "api_key_required": false,
+    "minimum_features": [
+      "OpenAI-compatible chat completions",
+      "tool calls",
+      "multimodal image input"
+    ]
   },
-  "notes": "Q4_K_M selected as the first compact multimodal baseline because the publisher reports stronger BFCL live_simple tool-call results than its Q5_K_M variant at a smaller file size. These vendor-reported general tool-use results are not NextCAD/Next BIM validation. This is not a fine-tuned NextAI model."
+  "release_size_limit_decimal_bytes": 1500000000,
+  "compact_model_artifact_bytes": 663231456,
+  "runtime_validation": "WINDOWS_STANDALONE_PACKAGE_BUILT; NATIVE_HOST_INFERENCE_NOT_ACCEPTED",
+  "tool_call_benchmark_validation": "PENDING_NATIVE_HOST_ACCEPTANCE",
+  "engineering_benchmark_validation": "PENDING_FULL_HELDOUT_AND_NATIVE_TASK_ACCEPTANCE",
+  "fine_tuning_validation": "6000_step_candidate_export_verified; partial held-out diagnostic only",
+  "release_size_validation": "PASS_663231456_MODEL_ASSET_BYTES",
+  "notes": "The 6,000-step candidate was exported as exactly two GGUF components: a Q4_K_M language model and Q8_0 vision projector. Their combined uncompressed asset size is 663,231,456 bytes (663.2 MB decimal; approximately 632.5 MiB). The clean model-only GitHub Actions artifact ZIP is 637,657,393 bytes and excludes the training checkpoint, training corpus and inference runtime. The ZIP is retained for 30 days. The held-out diagnostic sampled 256 of 24,625 records only. Native engineering accuracy, image prompting, typed tool-call execution and all four host integrations have not been accepted. The standalone Windows assistant package is a separate 711,162,570-byte artifact.",
+  "model_components": [
+    {
+      "kind": "language_model",
+      "quantization": "Q4_K_M"
+    },
+    {
+      "kind": "vision_projector",
+      "quantization": "Q8_0"
+    }
+  ],
+  "compact_model_assets_bytes": 663231456,
+  "compact_model_assets_decimal_mb": 663.231456,
+  "compact_model_assets_mib": 632.523,
+  "model_only_artifact": {
+    "name": "NextAI-Model-6000-Step-Q4-K-M-Q8-0",
+    "github_actions_run_id": 49506856913,
+    "artifact_id": 16862777256,
+    "zip_size_bytes": 637657393,
+    "zip_sha256": "a42af11a48e9350e3f7dab94328da9d0b23fbd0ce8ed2b6a0305f879823c2f75",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862777256",
+    "retention_days": 30
+  },
+  "compact_archive_artifact": {
+    "name": "nextai-step6000-evaluated-compact-candidate",
+    "github_actions_run_id": 49506856913,
+    "artifact_id": 16862742572,
+    "zip_size_bytes": 639802580,
+    "zip_sha256": "b98a20170bd69895aa1808b23fbfb9b7c09c6dc857a9ffee80bb0a76a297a7eb",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49506856913/artifacts/16862742572",
+    "retention_days": 30
+  },
+  "windows_assistant_artifact": {
+    "github_actions_run_id": 49507105625,
+    "artifact_id": 16862052951,
+    "zip_size_bytes": 711167056,
+    "zip_sha256": "7c69f6f32e7f6ff2ff4042b371896a5aa89a661ddbf5f7d9fbe3c8dacf619cea",
+    "url": "https://github.com/28royalpapi/Next3D/actions/runs/49507105625/artifacts/16862052951",
+    "files": 539
+  }
 }

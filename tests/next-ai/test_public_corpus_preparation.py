@@ -805,10 +805,11 @@ class PublicCorpusPreparationTests(unittest.TestCase):
         self.assertIn("num_train_epochs=args.num_train_epochs", source)
         self.assertIn("max_steps=args.max_steps", source)
         self.assertIn("bf16=use_bf16", source)
-        self.assertIn("fp16=False", source)
+        self.assertIn("fp16=use_fp16", source)
+        self.assertNotIn("fp16=False", source)
         self.assertNotIn("fp16=not use_bf16", source)
         self.assertIn('"bf16_enabled": use_bf16', source)
-        self.assertIn('"fp16_enabled": False', source)
+        self.assertIn('"fp16_enabled": use_fp16', source)
         self.assertIn("held_out_test_metrics_by_domain", source)
         self.assertIn("test_set_used_for_training", source)
 

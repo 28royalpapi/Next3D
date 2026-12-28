@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>NextAI</AssemblyName>
+    <RootNamespace>NextAI.Desktop</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>NextAI — Designed by Yakub Muhammed Olajuwon</Product>
+    <Description>Standalone local-first Windows engineering assistant for AutoCAD, Revit, FreeCAD and BIMCraft.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\adapters\dotnet-workspace\NextAI.DotNetWorkspace\NextAI.DotNetWorkspace.csproj" />
+  </ItemGroup>
+</Project>
