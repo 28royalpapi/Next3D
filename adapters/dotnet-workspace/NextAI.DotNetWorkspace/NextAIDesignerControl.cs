@@ -30,7 +30,12 @@ namespace NextAI.DotNetWorkspace;
 public sealed class FloorPlanApprovedEventArgs : EventArgs
 {
     public string FloorPlanJson { get; }
-    public FloorPlanApprovedEventArgs(string floorPlanJson) => FloorPlanJson = floorPlanJson;
+    public string IdempotencyKey { get; }
+    public FloorPlanApprovedEventArgs(string floorPlanJson, string idempotencyKey)
+    {
+        FloorPlanJson = floorPlanJson;
+        IdempotencyKey = idempotencyKey;
+    }
 }
 
 public sealed class NativeActionApprovedEventArgs : EventArgs
@@ -38,12 +43,14 @@ public sealed class NativeActionApprovedEventArgs : EventArgs
     public string ToolId { get; }
     public string SchemaHash { get; }
     public string ArgumentsJson { get; }
+    public string IdempotencyKey { get; }
 
-    public NativeActionApprovedEventArgs(string toolId, string schemaHash, string argumentsJson)
+    public NativeActionApprovedEventArgs(string toolId, string schemaHash, string argumentsJson, string idempotencyKey)
     {
         ToolId = toolId;
         SchemaHash = schemaHash;
         ArgumentsJson = argumentsJson;
+        IdempotencyKey = idempotencyKey;
     }
 }
 
@@ -122,6 +129,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
     private string? _pendingNativeAction;
+    private string? _pendingFloorPlanIdempotencyKey;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
@@ -450,6 +458,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
         _pendingNativeAction = null;
+        _pendingFloorPlanIdempotencyKey = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -473,6 +482,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             else if (turn.FloorPlanJson != null)
             {
                 _pendingFloorPlan = turn.FloorPlanJson;
+                _pendingFloorPlanIdempotencyKey = Guid.NewGuid().ToString("N");
                 _preview.Visibility = Visibility.Visible;
                 RenderFloorPlanPreview(_pendingFloorPlan);
                 _approve.IsEnabled = true;
@@ -1366,7 +1376,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             string nativeSummary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
                 ? summaryNode.GetString() ?? "Native operation ready for approval."
                 : "Native operation ready for approval.";
-            return new AgentTurn(message, null, nativeSummary, nativeAction.GetRawText());
+            string nativeActionIdempotencyKey = Guid.NewGuid().ToString("N");
+            string nativeActionEnvelope = JsonSerializer.Serialize(new
+            {
+                tool_id = ReadJsonString(nativeAction, "tool_id"),
+                schema_hash = ReadJsonString(nativeAction, "schema_hash"),
+                arguments = nativeAction.GetProperty("arguments"),
+                summary = nativeSummary,
+                idempotency_key = nativeActionIdempotencyKey
+            });
+            return new AgentTurn(message, null, nativeSummary, nativeActionEnvelope);
         }
 
         if (!string.IsNullOrWhiteSpace(requiredClarification))
@@ -3411,7 +3430,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             _approve.IsEnabled = false;
             SetBusy(true);
             ReportProgress("Approved. Sending the typed native action to the connected " + _hostId + " adapter…");
-            NativeActionApproved?.Invoke(this, new NativeActionApprovedEventArgs(toolId, schemaHash, argumentsJson));
+            string idempotencyKey = action.GetProperty("idempotency_key").GetString() ?? "";
+            NativeActionApproved?.Invoke(this, new NativeActionApprovedEventArgs(
+                toolId, schemaHash, argumentsJson, idempotencyKey));
             return;
         }
 
@@ -3429,11 +3450,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return;
         }
         string approved = _pendingFloorPlan;
+        string floorPlanIdempotencyKey = _pendingFloorPlanIdempotencyKey ?? Guid.NewGuid().ToString("N");
         _pendingFloorPlan = null;
+        _pendingFloorPlanIdempotencyKey = null;
         _approve.IsEnabled = false;
         SetBusy(true);
         ReportProgress("Approved. Queuing native " + _hostId + " objects in the active project…");
-        PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved));
+        PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved, floorPlanIdempotencyKey));
     }
 
     private void Append(string role, string message)
