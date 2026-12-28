@@ -162,15 +162,42 @@ public partial class MainWindow : Window
         {
             try
             {
-                string id = HostHandoffStore.PublishApprovedFloorPlan(host.Id, args.FloorPlanJson);
-                control.ReportProgress("Approved proposal queued for " + host.Name + " (request " + id[..8] +
-                    "). Waiting for native creation and validation receipt.");
-                HostState.Text = "Queued · awaiting host";
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                if (liveStatus is null)
+                    throw new InvalidOperationException("The selected native host is not connected or its heartbeat is stale.");
+                JsonElement status = liveStatus.RootElement;
+                string version = ReadString(status, "application_version", "");
+                string documentId = ReadString(status, "document_id", "");
+                if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
+                    throw new InvalidOperationException("The active native project/document is not available. Open it and refresh the host context.");
+                if (!status.TryGetProperty("available_native_tools", out JsonElement tools) ||
+                    tools.ValueKind != JsonValueKind.Array)
+                    throw new InvalidOperationException("The connected host did not publish its live executable tool registry.");
+                string toolId = host.Id + ".create_floor_plan";
+                JsonElement selectedTool = default;
+                foreach (JsonElement tool in tools.EnumerateArray())
+                    if (ReadString(tool, "tool_id", "") == toolId)
+                    {
+                        selectedTool = tool;
+                        break;
+                    }
+                if (selectedTool.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException(
+                        host.Name + " has not advertised the typed floor-plan builder in its live capabilities. " +
+                        "The plan was not sent through an untyped fallback queue.");
+                string schemaHash = ReadString(selectedTool, "schema_sha256", "");
+                string argumentsJson = JsonSerializer.Serialize(new { floor_plan_json = args.FloorPlanJson });
+                string id = HostHandoffStore.PublishApprovedNativeAction(
+                    host.Id, version, documentId, toolId, schemaHash, argumentsJson);
+                control.ReportProgress("Approved native floor plan queued for " + host.Name +
+                    " (request " + id[..8] + "). Waiting for its native object receipt and verification.");
+                HostState.Text = "Queued · native floor plan";
+                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
             }
             catch (Exception ex)
             {
-                control.ReportProgress("Could not queue approved proposal: " + ex.Message);
-                MessageBox.Show(this, ex.Message, "NextAI handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                control.ReportProgress("Could not queue native floor plan: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "NextAI native handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         control.NativeActionApproved += (_, args) =>
