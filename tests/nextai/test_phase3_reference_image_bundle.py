@@ -41,6 +41,10 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertIn("REJECTED", self.inventory["draft_disposition"]["status"])
         self.assertFalse(self.inventory["draft_disposition"]["positive_training_eligibility"])
         self.assertEqual(self.inventory["phase3_action_trace_assets"]["status"], "NOT_CAPTURED")
+        gaps = " ".join(self.inventory["key_gaps"])
+        self.assertIn("user-approved CC0 preview PNGs", gaps)
+        self.assertIn("original DXF/PDF/SVG source files are not yet materialized", gaps)
+        self.assertNotIn("no user approval is recorded", gaps)
 
     def test_old_synthetic_geometry_and_image_manifests_are_absent(self):
         forbidden = (
