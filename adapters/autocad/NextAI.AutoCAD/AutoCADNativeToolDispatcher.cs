@@ -39,6 +39,15 @@ internal static class AutoCADNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument modifyLineSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "object_handle":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9A-Fa-f]+$"},
+          "start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "units":{"type":"string","enum":["mm","cm","m","in","ft"]},
+          "coordinate_system":{"type":"string","enum":["world"]}
+        },"required":["object_handle","start","end","units","coordinate_system"],"additionalProperties":false}
+        """);
         using JsonDocument floorPlanSchema = JsonDocument.Parse("""
         {"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},
          "required":["floor_plan_json"],"additionalProperties":false}
@@ -53,6 +62,7 @@ internal static class AutoCADNativeToolDispatcher
         return new object[]
         {
             DescribeTool("autocad.create_line", lineSchema.RootElement, false),
+            DescribeTool("autocad.modify_line", modifyLineSchema.RootElement, false),
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
@@ -85,11 +95,75 @@ internal static class AutoCADNativeToolDispatcher
         return toolId switch
         {
             "autocad.create_line" => CreateLine(document, requestId, operationId, arguments),
+            "autocad.modify_line" => ModifyLine(document, requestId, operationId, arguments),
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
+    }
+
+    private static string ModifyLine(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        Database database = document.Database;
+        string handleText = ReadString(arguments, "object_handle");
+        if (!long.TryParse(handleText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rawHandle))
+            throw new InvalidDataException("AutoCAD object_handle must be a hexadecimal DWG handle.");
+        string units = ReadString(arguments, "units");
+        if (ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidOperationException("AutoCAD line modification accepts only world coordinate system coordinates.");
+        double inputToMillimetres = units switch
+        {
+            "mm" => 1.0, "cm" => 10.0, "m" => 1000.0, "in" => 25.4, "ft" => 304.8,
+            _ => throw new InvalidOperationException("Unsupported line input unit: " + units)
+        };
+        double drawingUnitToMillimetres = database.Insunits switch
+        {
+            UnitsValue.Millimeters => 1.0, UnitsValue.Centimeters => 10.0, UnitsValue.Meters => 1000.0,
+            UnitsValue.Inches => 25.4, UnitsValue.Feet => 304.8,
+            _ => throw new InvalidOperationException("The active DWG has unitless or unsupported INSUNITS.")
+        };
+        double scale = inputToMillimetres / drawingUnitToMillimetres;
+        Point3d start = ReadPoint(arguments.GetProperty("start"), scale);
+        Point3d end = ReadPoint(arguments.GetProperty("end"), scale);
+        if (start.DistanceTo(end) <= 1e-9)
+            throw new InvalidOperationException("A native AutoCAD line must have non-zero length.");
+
+        ObjectId objectId = database.GetObjectId(false, new Handle(rawHandle), 0);
+        string layer;
+        using (document.LockDocument())
+        using (Transaction transaction = database.TransactionManager.StartTransaction())
+        {
+            if (transaction.GetObject(objectId, OpenMode.ForWrite, false) is not Line line)
+                throw new InvalidOperationException("AutoCAD object handle does not identify a native LINE entity.");
+            line.StartPoint = start;
+            line.EndPoint = end;
+            layer = line.Layer;
+            transaction.Commit();
+        }
+
+        double measured;
+        using (Transaction verification = database.TransactionManager.StartTransaction())
+        {
+            if (verification.GetObject(objectId, OpenMode.ForRead, false) is not Line updated)
+                throw new InvalidOperationException("AutoCAD could not read back the modified native LINE.");
+            measured = updated.Length * drawingUnitToMillimetres;
+            if (updated.StartPoint.DistanceTo(start) > 1e-8 || updated.EndPoint.DistanceTo(end) > 1e-8)
+                throw new InvalidOperationException("AutoCAD modified LINE endpoints do not match the requested coordinates.");
+            verification.Commit();
+        }
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId,
+            host_id = "autocad", host_version = HostInfo.Version(), document_id = document.Name,
+            tool_id = "autocad.modify_line", status = "succeeded", verified = true,
+            native_operation = "Autodesk.AutoCAD.DatabaseServices.Line endpoint edit in committed DWG transaction",
+            native_object_ids = new[] { objectId.Handle.ToString() },
+            geometry = new { start_drawing_units = new[] { start.X, start.Y, start.Z },
+                end_drawing_units = new[] { end.X, end.Y, end.Z }, length_mm = measured, layer },
+            verification = new { object_read_back = true, endpoints_match = true },
+            saved = false, save_reopen = "not_performed"
+        });
     }
 
     private static string CreateMepSchematic(Document document, string requestId, string operationId, JsonElement arguments)
