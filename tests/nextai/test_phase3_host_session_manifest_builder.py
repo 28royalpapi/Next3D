@@ -88,6 +88,18 @@ class Phase3HostSessionManifestBuilderTests(unittest.TestCase):
             },
         }
 
+    def test_candidate_export_preserves_exact_live_controls_without_fabricating_bindings(self):
+        report = BUILDER.list_autodesk_surface_candidates(self.status, "autocad", 30)
+        self.assertEqual(report["status"], "REVIEW_REQUIRED_NOT_AN_EXECUTABLE_HOST_MANIFEST")
+        self.assertEqual(report["candidate_count"], 1)
+        item = report["observed_ribbon_items"][0]
+        self.assertEqual(item["tab_title"], "Home")
+        self.assertEqual(item["panel_title"], "Draw")
+        self.assertEqual(item["command_parameter"], "LINE")
+        self.assertTrue(item["admissible_for_reviewed_binding"])
+        self.assertFalse(report["actions_invoked"])
+        self.assertNotIn("surface_bindings", report)
+
     def test_exact_active_autocad_ribbon_item_binds_to_live_tool_schema(self):
         result = BUILDER.build_autodesk_manifest(self.status, self.review, "autocad", 30)
         self.assertEqual(result["host_id"], "autocad")

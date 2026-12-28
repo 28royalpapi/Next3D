@@ -134,6 +134,64 @@ def _validate_locator(locator: Any, label: str) -> dict[str, Any]:
     return value
 
 
+def list_autodesk_surface_candidates(
+    status: Mapping[str, Any],
+    host_id: str,
+    max_age_seconds: int = 30,
+) -> dict[str, Any]:
+    """Export observed ribbon controls for human review; this is not an executable manifest."""
+    _fresh_connector(status, host_id, max_age_seconds)
+    catalogue = status.get("native_ui_catalog")
+    _require(isinstance(catalogue, Mapping), "The connector has not captured its active Autodesk ribbon catalogue.")
+    _require(catalogue.get("host_id") == host_id
+             and catalogue.get("application_version") == status.get("application_version"),
+             "Live ribbon catalogue host/version does not match connector heartbeat.")
+    _require(catalogue.get("read_only") is True and catalogue.get("actions_invoked") is False,
+             "Ribbon candidate discovery must remain read-only.")
+    _require(catalogue.get("available") is True
+             and catalogue.get("capture_status") == "captured_from_active_autodesk_ribbon",
+             "Active Autodesk ribbon was not successfully captured.")
+    tools = _tool_index(status, host_id)
+    items = []
+    for tab_title, panel_title, item in _iter_autodesk_items(catalogue):
+        item_id = str(item.get("id") or "")
+        command_parameter = str(item.get("command_parameter") or "")
+        label = str(item.get("text") or "")
+        if not (item_id or command_parameter or label):
+            continue
+        items.append({
+            "tab_title": tab_title,
+            "panel_title": panel_title,
+            "id": item_id,
+            "command_parameter": command_parameter,
+            "label": label,
+            "tooltip": str(item.get("tooltip") or ""),
+            "runtime_type": str(item.get("runtime_type") or ""),
+            "is_visible": item.get("is_visible") is True,
+            "is_enabled": item.get("is_enabled") is True,
+            "children": item.get("children", []),
+            "admissible_for_reviewed_binding": (
+                item.get("is_visible") is True and item.get("is_enabled") is True
+                and bool(label) and bool(item_id or command_parameter)
+            ),
+        })
+    return {
+        "schema_version": "nextai.phase3.autodesk-ribbon-surface-candidates.v1",
+        "status": "REVIEW_REQUIRED_NOT_AN_EXECUTABLE_HOST_MANIFEST",
+        "host_id": host_id,
+        "application_version": str(status.get("application_version") or ""),
+        "connector_session_id": str(status.get("session_id") or ""),
+        "source_heartbeat_utc": str(status.get("last_seen_utc") or ""),
+        "available_native_tools": list(tools.values()),
+        "observed_ribbon_items": items,
+        "candidate_count": len(items),
+        "admissible_candidate_count": sum(1 for item in items if item["admissible_for_reviewed_binding"]),
+        "rule": "No tool mapping is guessed. Copy exact tab/panel/item identity into a reviewed bindings file and provide an exact UI Automation locator before building a host manifest.",
+        "read_only": True,
+        "actions_invoked": False,
+    }
+
+
 def build_autodesk_manifest(
     status: Mapping[str, Any],
     bindings_doc: Mapping[str, Any],
@@ -392,12 +450,28 @@ def main() -> int:
                         help="Required privacy/visual-source review JSON for BIMCraft.")
     parser.add_argument("--process-name", action="append", default=[],
                         help="BIMCraft executable process name; repeat when multiple exact signed names are used.")
+    parser.add_argument("--list-surfaces", action="store_true",
+                        help="For AutoCAD/Revit, export exact observed ribbon items for review; does not create an executable manifest.")
     parser.add_argument("--max-age-seconds", type=int, default=30)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     status_path = args.connector_status or (DEFAULT_ROOT / (args.host + ".json"))
     status = load_object(status_path)
+    if args.host in {"autocad", "revit"} and args.list_surfaces:
+        report = list_autodesk_surface_candidates(status, args.host, args.max_age_seconds)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        print(json.dumps({
+            "status": report["status"],
+            "host_id": args.host,
+            "application_version": report["application_version"],
+            "candidate_count": report["candidate_count"],
+            "admissible_candidate_count": report["admissible_candidate_count"],
+            "output": str(args.output.resolve()),
+            "actions_invoked": False,
+        }, indent=2))
+        return 0
     if args.host in {"autocad", "revit"}:
         if not args.bindings:
             raise SystemExit("--bindings is required for exact AutoCAD/Revit ribbon-to-tool review.")
