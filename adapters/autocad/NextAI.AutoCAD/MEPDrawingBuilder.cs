@@ -257,6 +257,7 @@ public static class MEPDrawingBuilder
         {
             ["status"] = "committed",
             ["created_object_count"] = created.Count,
+            ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["device_count"] = spec.Devices.Count,
             ["route_count"] = spec.Routes.Count,
             ["services"] = spec.Services,
