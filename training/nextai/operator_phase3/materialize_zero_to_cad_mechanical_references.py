@@ -8,6 +8,8 @@ import hashlib
 import json
 import shutil
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -51,13 +53,43 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download_file(url: str, destination: Path) -> None:
+def download_file(url: str, destination: Path, *, attempts: int = 5) -> dict:
+    """Download a source Parquet shard with bounded retries and strict file-signature checks."""
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "NextAI-Phase3-Mechanical-Reference-Pack/1.0"},
+        headers={
+            "User-Agent": "NextAI-Phase3-Mechanical-Reference-Pack/1.0",
+            "Accept": "application/octet-stream",
+        },
     )
-    with urllib.request.urlopen(request, timeout=300) as response, destination.open("wb") as output:
-        shutil.copyfileobj(response, output)
+    last_error = None
+    transient_statuses = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response, destination.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            size = destination.stat().st_size
+            if size < 8:
+                raise RuntimeError(f"Downloaded Parquet shard is too small: {size} bytes.")
+            with destination.open("rb") as source:
+                if source.read(4) != b"PAR1":
+                    raise RuntimeError("Downloaded source does not begin with the Parquet PAR1 signature.")
+                source.seek(-4, 2)
+                if source.read(4) != b"PAR1":
+                    raise RuntimeError("Downloaded source does not end with the Parquet PAR1 signature.")
+            return {"bytes": size, "sha256": sha256_file(destination)}
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code not in transient_statuses or attempt + 1 >= attempts:
+                raise RuntimeError(
+                    f"Parquet source download failed with HTTP {exc.code}: {url}"
+                ) from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            last_error = exc
+            if attempt + 1 >= attempts:
+                break
+        time.sleep(min(30, 3 * (2 ** attempt)))
+    raise RuntimeError(f"Parquet source download failed after {attempts} attempts: {url}: {last_error}")
 
 
 def sample_indices(row_count: int, count: int) -> list[int]:
@@ -87,12 +119,23 @@ def process_shard(
     temp_dir: Path,
     seen_uuids: set[str],
     manifest_samples: list[dict],
+    source_shards: list[dict],
 ) -> None:
     parquet_path = temp_dir / f"{split}-{shard_name}"
     print(f"Downloading {split}/{shard_name}", flush=True)
-    download_file(url, parquet_path)
-    parquet_sha = sha256_file(parquet_path)
+    download_receipt = download_file(url, parquet_path)
+    parquet_sha = download_receipt["sha256"]
     table = pq.read_table(parquet_path, columns=COLUMNS)
+    source_shards.append({
+        "split": split,
+        "filename": shard_name,
+        "url": url,
+        "bytes": download_receipt["bytes"],
+        "sha256": parquet_sha,
+        "source_row_count": int(table.num_rows),
+        "selected_row_count": int(count),
+        "parquet_signature_verified": True,
+    })
     indices = sample_indices(table.num_rows, count)
     selected = table.take(pa.array(indices))
     records = selected.to_pylist()
@@ -198,11 +241,15 @@ def main() -> int:
 
     seen_uuids: set[str] = set()
     manifest_samples: list[dict] = []
+    source_shards: list[dict] = []
     with tempfile.TemporaryDirectory(prefix="nextai-zero-to-cad-") as temp:
         temp_dir = Path(temp)
         for split, shards in SHARDS.items():
             for shard_name, url, count in shards:
-                process_shard(split, shard_name, url, count, output, temp_dir, seen_uuids, manifest_samples)
+                process_shard(
+                    split, shard_name, url, count, output, temp_dir,
+                    seen_uuids, manifest_samples, source_shards
+                )
 
     counts = {
         split: sum(1 for item in manifest_samples if item["split"] == split)
@@ -217,6 +264,8 @@ def main() -> int:
         "counts": counts,
         "total_samples": len(manifest_samples),
         "unique_uuid_count": len(seen_uuids),
+        "source_parquet_shards": source_shards,
+        "source_parquet_shard_count": len(source_shards),
         "reference_only": True,
         "native_session_count": 0,
         "positive_training_eligible": False,
