@@ -455,16 +455,23 @@ def validate_operator_phase3_planning_manifest(
     data_dir: Path,
     source_data_dir: Path,
     max_steps: int,
+    enforce_full_training_coverage: bool = True,
 ) -> dict[str, Any]:
-    """Validate reviewed drawing-to-action-plan SFT separately from execution traces."""
+    """Validate paired, multi-sheet planning SFT apart from execution traces.
+
+    The default path always enforces the full 6,000-step planning corpus budget.
+    The optional false setting exists only so unit tests can exercise the
+    converter/trainer interface with small synthetic fixtures; it is not exposed
+    by the training CLI or Kaggle notebook.
+    """
     if max_steps != PHASE3_OPERATOR_STEPS:
         raise ValueError(
             f"Phase 3 planning requires exactly {PHASE3_OPERATOR_STEPS} additional optimizer steps; "
             f"received {max_steps}."
         )
     expected = {
-        "schema_version": "nextai.phase3.action-plan-sft.v1",
-        "record_schema_version": "nextai.phase3.action-plan-sft-record.v1",
+        "schema_version": "nextai.phase3.action-plan-sft.v2",
+        "record_schema_version": "nextai.phase3.action-plan-sft-record.v2",
         "status": "PASS",
         "phase": "operator_phase3_planning",
         "source_evidence_class": "planning_supervision",
@@ -472,7 +479,9 @@ def validate_operator_phase3_planning_manifest(
         "native_execution_receipts_required_for_training": False,
         "native_connector_acceptance_remains_separate_release_gate": True,
         "training_rows_are_multimodal": True,
+        "supporting_sheet_images_preserved": True,
         "tool_catalogues_embedded_in_user_context": True,
+        "full_training_coverage": bool(enforce_full_training_coverage),
     }
     mismatches = {
         key: {"expected": value, "actual": manifest.get(key)}
@@ -494,9 +503,12 @@ def validate_operator_phase3_planning_manifest(
     source_manifest_sha = hashlib.sha256(source_manifest_path.read_bytes()).hexdigest()
     if source_manifest_sha != str(manifest.get("source_dataset_manifest_sha256") or ""):
         raise ValueError("The source planning dataset manifest SHA-256 changed after SFT preparation.")
-    source_validation = validate_dataset(source_root)
+    source_validation = validate_dataset(
+        source_root,
+        require_full_training_coverage=enforce_full_training_coverage,
+    )
     if manifest.get("source_validation") != source_validation:
-        raise ValueError("Prepared SFT manifest does not match the revalidated source planning corpus.")
+        raise ValueError("Prepared SFT manifest does not match the revalidated paired source planning corpus.")
     source_split_hashes = manifest.get("source_split_sha256") or {}
     for split in ("train", "validation", "test"):
         source_path = source_root / f"{split}.jsonl"
@@ -509,8 +521,17 @@ def validate_operator_phase3_planning_manifest(
     expected_hosts = {"autocad", "revit", "freecad", "bimcraft"}
     split_counts = manifest.get("split_counts") or {}
     host_split_counts = manifest.get("host_split_counts") or {}
+    if manifest.get("group_counts") != source_validation["group_counts"]:
+        raise ValueError("Prepared SFT group counts do not match the paired source corpus.")
+    if manifest.get("family_group_counts") != source_validation["family_group_counts"]:
+        raise ValueError("Prepared SFT family/group counts do not match the paired source corpus.")
+    if host_split_counts != source_validation["host_split_counts"]:
+        raise ValueError("Prepared SFT host/split counts do not match the paired source corpus.")
     artifacts = manifest.get("artifacts") or {}
     verified_artifacts: dict[str, str] = {}
+    seen_records: set[str] = set()
+    group_split: dict[str, str] = {}
+    image_split: dict[str, str] = {}
     for split in ("train", "validation", "test"):
         source_count = int(source_validation["split_counts"].get(split, 0))
         if int(split_counts.get(split, -1)) != source_count or source_count <= 0:
@@ -539,9 +560,69 @@ def validate_operator_phase3_planning_manifest(
         actual_sha = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
         if actual_sha != str(entry.get("sha256") or ""):
             raise ValueError(f"Prepared Phase 3 planning {split} SFT SHA-256 mismatch.")
+        row_count = 0
         with artifact_path.open("r", encoding="utf-8") as handle:
-            count = sum(1 for line in handle if line.strip())
-        if count != source_count or int(entry.get("records", -1)) != source_count:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                rid = str(row.get("record_id") or "")
+                if not rid or rid in seen_records:
+                    raise ValueError(f"Prepared Phase 3 planning {split}:{line_number} has a duplicate/missing record ID.")
+                seen_records.add(rid)
+                if row.get("schema_version") != "nextai.phase3.action-plan-sft-record.v2":
+                    raise ValueError(f"{rid}: unsupported prepared SFT row schema.")
+                if row.get("phase") != "operator_phase3_planning" or row.get("split") != split:
+                    raise ValueError(f"{rid}: prepared SFT phase/split mismatch.")
+                scope = row.get("host_scope")
+                if not isinstance(scope, list) or len(scope) != 1 or scope[0] not in expected_hosts:
+                    raise ValueError(f"{rid}: prepared SFT row must target exactly one native host.")
+                images = row.get("images")
+                metadata = row.get("image_metadata")
+                if not isinstance(images, list) or not images or not isinstance(metadata, list) or len(images) != len(metadata):
+                    raise ValueError(f"{rid}: prepared SFT row lost one or more source images.")
+                user_messages = [m for m in row.get("messages", []) if m.get("role") == "user"]
+                assistant_messages = [m for m in row.get("messages", []) if m.get("role") == "assistant"]
+                if len(user_messages) != 1 or len(assistant_messages) != 1:
+                    raise ValueError(f"{rid}: prepared SFT row must have one user and one assistant message.")
+                user_content = user_messages[0].get("content")
+                if not isinstance(user_content, list):
+                    raise ValueError(f"{rid}: image-conditioned user content is not a list.")
+                placeholders = sum(
+                    1 for item in user_content
+                    if isinstance(item, dict) and item.get("type") == "image"
+                )
+                if placeholders != len(images):
+                    raise ValueError(f"{rid}: image placeholder count does not match reference bundle.")
+                assistant_content = assistant_messages[0].get("content")
+                try:
+                    target = json.loads(assistant_content)
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise ValueError(f"{rid}: assistant target is not valid JSON.") from exc
+                if target.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
+                    raise ValueError(f"{rid}: prepared target falsely claims native execution.")
+                source_group_id = str(row.get("source_reference_group_id") or "")
+                if not source_group_id:
+                    raise ValueError(f"{rid}: prepared target lost its paired reference-group ID.")
+                prior_group_split = group_split.setdefault(source_group_id, split)
+                if prior_group_split != split:
+                    raise ValueError(f"Prepared SFT reference group leaks across splits: {source_group_id}")
+                for image_ref, image_data in zip(images, metadata):
+                    image_path = (data_dir / str(image_ref)).resolve()
+                    try:
+                        image_path.relative_to(data_dir.resolve())
+                    except ValueError as exc:
+                        raise ValueError(f"{rid}: prepared image path escapes SFT data root.") from exc
+                    if not image_path.is_file():
+                        raise FileNotFoundError(f"{rid}: prepared reference image is missing: {image_ref}")
+                    image_hash = hashlib.sha256(image_path.read_bytes()).hexdigest()
+                    if image_hash != str(image_data.get("sha256") or ""):
+                        raise ValueError(f"{rid}: prepared reference image hash mismatch.")
+                    prior_image_split = image_split.setdefault(image_hash, split)
+                    if prior_image_split != split:
+                        raise ValueError(f"Prepared SFT image leaks across splits: {image_hash}")
+                row_count += 1
+        if row_count != source_count or int(entry.get("records", -1)) != source_count:
             raise ValueError(f"Prepared Phase 3 planning {split} SFT record count mismatch.")
         verified_artifacts[split] = actual_sha
 
@@ -560,10 +641,13 @@ def validate_operator_phase3_planning_manifest(
         "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
         "split_counts": {split: int(split_counts[split]) for split in ("train", "validation", "test")},
         "host_split_counts": host_split_counts,
+        "group_counts": manifest.get("group_counts"),
+        "family_group_counts": manifest.get("family_group_counts"),
         "source_dataset_manifest_sha256": source_manifest_sha,
         "data_fingerprint": fingerprint,
         "verified_artifacts": verified_artifacts,
         "native_execution_claimed": False,
+        "full_training_coverage": bool(enforce_full_training_coverage),
         "held_out_test_used_for_gradient_updates": False,
     }
 
