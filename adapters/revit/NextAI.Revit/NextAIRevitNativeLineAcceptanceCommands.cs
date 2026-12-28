@@ -325,6 +325,7 @@ public sealed class NextAIRevitVerifyNativeReopenCommand : IExternalCommand
                 undo_of_request_id = state.GetProperty("undo_of_request_id").GetString(),
                 created_geometry_mm = new { length = 5000.0 },
                 edited_geometry_mm = new { length = 6000.0 },
+                restored_geometry = state.GetProperty("restored_geometry").Clone(),
                 native_object_type = "Autodesk.Revit.DB.ModelCurve",
                 geometry_after_reopen = new { length_mm = reopened.LengthMm },
                 native_undo = "PASS_REAL_REVIT_POSTABLECOMMAND_UNDO",
