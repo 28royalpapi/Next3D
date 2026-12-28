@@ -1174,7 +1174,7 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
 
         # Delegate backward to Accelerate so the smoke test uses the same
         # mixed-precision loss-scaling path as Trainer (notably on NVIDIA T4).
-        # This call does not create an optimizer or call optimizer.step().
+        # This backward pass creates no optimizer and performs no parameter update.
         trainer.accelerator.backward(loss)
         trainable_lora = [
             (name, parameter)
