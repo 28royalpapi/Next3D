@@ -132,7 +132,9 @@ public sealed class NextAIHostAcceptanceCommands
 
             Directory.CreateDirectory(AcceptanceDirectory);
             string drawingPath = Path.Combine(AcceptanceDirectory, "nextai-autocad-native-line-acceptance.dwg");
-            if (File.Exists(drawingPath)) File.Delete(drawingPath);
+            if (File.Exists(drawingPath))
+                throw new InvalidOperationException(
+                    "The previous AutoCAD acceptance DWG already exists. Archive it before running this test again: " + drawingPath);
             document.Database.Insunits = UnitsValue.Millimeters;
 
             const string start = "[0,0,0]";
