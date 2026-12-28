@@ -291,7 +291,6 @@ def validate_dataset(root: Path, *, require_full_training_coverage: bool = False
                         f"reference image leakage across splits: {digest}")
             host_split_counts[split][result["host"]] += 1
             host_stage_counts[split][result["curriculum_stage"]][result["host"]] += 1
-            group_family_counts[split][result["group_family"]] += 1
             group_members[result["group_id"]].append(result)
             records.append(result)
 
@@ -309,6 +308,7 @@ def validate_dataset(root: Path, *, require_full_training_coverage: bool = False
                           "source_bundle_sha256", "image_sha256s", "expected_hosts"):
                 require(member[field] == first[field],
                         f"reference group {group_id} has inconsistent paired-host {field}")
+        group_family_counts[first["split"]][first["group_family"]] += 1
 
     counts = {split: sum(record["split"] == split for record in records) for split in sorted(SPLITS)}
     group_counts = {split: sum(1 for group_id in group_members if group_split[group_id] == split)
