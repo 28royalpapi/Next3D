@@ -157,6 +157,7 @@ public static class HostHandoffStore
         {
             schema_version = "nextai.native-action.v1",
             request_id = requestId,
+            operation_id = Guid.NewGuid().ToString("N"),
             session_id = liveSession,
             host_id = host,
             host_version = liveVersion,
@@ -268,11 +269,13 @@ public static class HostHandoffStore
         using JsonDocument result = JsonDocument.Parse(resultJson);
         JsonElement action = envelope.RootElement;
         JsonElement body = result.RootElement;
+        string operationId = action.GetProperty("operation_id").GetString() ?? "";
         if (action.GetProperty("request_id").GetString() != requestId ||
             action.GetProperty("host_id").GetString() != host ||
             body.GetProperty("request_id").GetString() != requestId ||
-            body.GetProperty("host_id").GetString() != host)
-            throw new InvalidDataException("Native execution receipt identity does not match the queued action.");
+            body.GetProperty("host_id").GetString() != host ||
+            body.GetProperty("operation_id").GetString() != operationId)
+            throw new InvalidDataException("Native execution receipt identity does not match the queued action/operation.");
         string state = body.GetProperty("status").GetString() ?? "";
         if (state is not ("succeeded" or "failed" or "rejected"))
             throw new InvalidDataException("Native execution receipt status must be succeeded, failed or rejected.");
