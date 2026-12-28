@@ -819,7 +819,11 @@
         "ground_floor_plumbing_plan",
         "upper_floor_plumbing_plan"
       ],
-      "mechanical_component_assembly_requires_dimensioned_orthographic_reference": true
+      "mechanical_component_assembly_requires_dimensioned_orthographic_reference": true,
+      "required_architecture_sheets": [
+        "ground_floor_architectural_plan",
+        "upper_floor_architectural_plan"
+      ]
     },
     "capability_catalogue_rules": {
       "exact_host_application_and_version_required": true,
