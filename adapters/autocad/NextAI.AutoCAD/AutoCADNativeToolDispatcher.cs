@@ -56,6 +56,10 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},
          "required":["mep_drawing_json"],"additionalProperties":false}
         """);
+        using JsonDocument undoSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},
+         "required":["target_request_id"],"additionalProperties":false}
+        """);
         using JsonDocument inspectSchema = JsonDocument.Parse("""
         {"type":"object","properties":{},"additionalProperties":false}
         """);
@@ -65,6 +69,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.modify_line", modifyLineSchema.RootElement, false),
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
+            DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
         };
     }
@@ -98,9 +103,95 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.modify_line" => ModifyLine(document, requestId, operationId, arguments),
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
+            "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
+    }
+
+    private static string UndoNativeAction(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string targetRequestId = ReadString(arguments, "target_request_id");
+        using JsonDocument target = HostHandoffStore.ReadNativeActionResult(targetRequestId)
+            ?? throw new InvalidOperationException("The target AutoCAD native action receipt was not found.");
+        JsonElement envelope = target.RootElement.GetProperty("request");
+        JsonElement result = target.RootElement.GetProperty("result");
+        if (ReadString(envelope, "host_id") != "autocad" ||
+            ReadString(result, "host_id") != "autocad" ||
+            ReadString(result, "document_id") != document.Name ||
+            ReadString(result, "status") != "succeeded" ||
+            result.GetProperty("verified").ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("Only a verified successful action in the active AutoCAD drawing can be undone.");
+        string targetTool = ReadString(result, "tool_id");
+        string[] handles = result.GetProperty("native_object_ids").EnumerateArray()
+            .Select(item => item.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (handles.Length == 0)
+            throw new InvalidOperationException("The target receipt contains no native AutoCAD object handles.");
+
+        if (targetTool == "autocad.modify_line")
+        {
+            if (handles.Length != 1 || !result.TryGetProperty("previous_geometry", out JsonElement previous))
+                throw new InvalidOperationException("The target AutoCAD edit receipt has no reversible previous geometry.");
+            string handleText = handles[0];
+            if (!long.TryParse(handleText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rawHandle))
+                throw new InvalidDataException("The target AutoCAD object handle is invalid.");
+            ObjectId objectId = document.Database.GetObjectId(false, new Handle(rawHandle), 0);
+            Point3d start = ReadPoint(previous.GetProperty("start_drawing_units"), 1.0);
+            Point3d end = ReadPoint(previous.GetProperty("end_drawing_units"), 1.0);
+            using (document.LockDocument())
+            using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
+            {
+                if (transaction.GetObject(objectId, OpenMode.ForWrite, false) is not Line line)
+                    throw new InvalidOperationException("The target AutoCAD LINE no longer exists.");
+                line.StartPoint = start;
+                line.EndPoint = end;
+                transaction.Commit();
+            }
+            using Transaction verify = document.Database.TransactionManager.StartTransaction();
+            if (verify.GetObject(objectId, OpenMode.ForRead, false) is not Line restored ||
+                restored.StartPoint.DistanceTo(start) > 1e-8 || restored.EndPoint.DistanceTo(end) > 1e-8)
+                throw new InvalidOperationException("AutoCAD could not verify restoration of the original LINE geometry.");
+            verify.Commit();
+        }
+        else if (targetTool is "autocad.create_line" or "autocad.create_floor_plan" or "autocad.create_mep_schematic")
+        {
+            var ids = new List<ObjectId>();
+            foreach (string handleText in handles)
+            {
+                if (!long.TryParse(handleText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rawHandle))
+                    throw new InvalidDataException("The target AutoCAD object handle is invalid: " + handleText);
+                ids.Add(document.Database.GetObjectId(false, new Handle(rawHandle), 0));
+            }
+            using (document.LockDocument())
+            using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
+            {
+                foreach (ObjectId id in ids)
+                {
+                    if (id.IsErased) continue;
+                    if (transaction.GetObject(id, OpenMode.ForWrite, false) is not Entity entity)
+                        throw new InvalidOperationException("An object from the target action is no longer present in the drawing.");
+                    entity.Erase();
+                }
+                transaction.Commit();
+            }
+            if (ids.Any(id => !id.IsErased))
+                throw new InvalidOperationException("AutoCAD did not erase every object created by the target action.");
+        }
+        else
+        {
+            throw new InvalidOperationException("Undo is not implemented for target AutoCAD action type " + targetTool + ".");
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name,
+            tool_id = "autocad.undo_native_action", status = "succeeded", verified = true,
+            native_operation = "AutoCAD native transaction reversing a previously verified NextAI action",
+            native_object_ids = handles, undo_of_request_id = targetRequestId,
+            verification = new { target_action_reversed = true, affected_native_handles = handles.Length },
+            saved = false, save_reopen = "not_performed"
+        });
     }
 
     private static string ModifyLine(Document document, string requestId, string operationId, JsonElement arguments)
