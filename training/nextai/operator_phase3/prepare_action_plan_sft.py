@@ -18,8 +18,8 @@ from validate_action_plan_dataset import validate_dataset
 
 HERE = Path(__file__).resolve().parent
 BUDGET_PATH = HERE / "phase3_training_budget.v1.json"
-OUTPUT_SCHEMA = "nextai.phase3.action-plan-sft.v2"
-RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v2"
+OUTPUT_SCHEMA = "nextai.phase3.action-plan-sft.v3"
+RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v3"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 NESTED_CONTRACTS_PATH = HERE / "nested_native_tool_contracts.v1.json"
