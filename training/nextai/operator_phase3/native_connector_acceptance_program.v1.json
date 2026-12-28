@@ -1,0 +1,147 @@
+{
+  "schema_version": "nextai.native-connector-acceptance-program.v1",
+  "as_of": "2026-12-28",
+  "repository": "28royalpapi/Next3D",
+  "implementation": {
+    "branch": "nextai-native-connectors-20261228",
+    "pull_request": 23,
+    "url": "https://github.com/28royalpapi/Next3D/pull/23",
+    "state": "OPEN_DRAFT",
+    "purpose": "Prepare a reproducible native-application acceptance programme for the new typed NextAI execution gateway. This manifest reports implementation and prior controlled evidence separately from tests that must run in installed applications."
+  },
+  "universal_acceptance_sequence": [
+    "connect_to_installed_application",
+    "discover_live_host_version_document_and_native_tool_schema",
+    "create_native_object_through_typed_gateway",
+    "verify_native_identifier_and_geometry_or_bim_relationships",
+    "edit_the_same_native_object_through_typed_gateway",
+    "invoke_the_application_real_undo_mechanism",
+    "verify_exact_pre_edit_state_restored",
+    "save_a_separate_acceptance_project",
+    "close_the_acceptance_project",
+    "reopen_the_same_project_in_the_same_native_application",
+    "verify_native_identity_geometry_and_persisted_file_hash",
+    "write_machine_readable_receipt"
+  ],
+  "hosts": {
+    "autocad": {
+      "prior_controlled_native_ui_acceptance": "NOT_RECORDED",
+      "new_connector_compiled": true,
+      "ci_api_target": "AutoCAD 2027 .NET API",
+      "new_acceptance_runner": {
+        "source": "adapters/autocad/NextAI.AutoCAD/NextAIHostAcceptanceCommands.cs",
+        "initial_command": "NEXTAINATIVELINEACCEPTANCE",
+        "reopen_verification_command": "NEXTAIACCEPTANCEVERIFY",
+        "acceptance_project": "nextai-autocad-native-line-acceptance.dwg",
+        "receipt": "%LOCALAPPDATA%\\NextAI\\acceptance\\nextai-autocad-native-line-acceptance.json",
+        "scenario": "Create a native 5,000 mm LINE through the typed gateway; edit it to 6,000 mm through the typed gateway; invoke AutoCAD Editor.Command _.UNDO; verify the original 5,000 mm geometry; save a separate DWG. The user must close and reopen that exact DWG and run NEXTAIACCEPTANCEVERIFY."
+      },
+      "new_gateway_desktop_execution": "NOT_RUN",
+      "real_undo": "NOT_RUN",
+      "save_close_reopen": "NOT_RUN",
+      "current_status": "RUNNER_IMPLEMENTED_AWAITING_INSTALLED_AUTOCAD"
+    },
+    "revit": {
+      "prior_controlled_native_ui_acceptance": "NOT_RECORDED",
+      "new_connector_compiled": true,
+      "ci_api_target": "Revit 2027 API",
+      "new_acceptance_runner": {
+        "source": "adapters/revit/NextAI.Revit/NextAIRevitNativeLineAcceptanceCommands.cs",
+        "ribbon_buttons": [
+          "Line Test",
+          "Verify Undo",
+          "Verify Reopen"
+        ],
+        "acceptance_project": "nextai-revit-native-line-acceptance.rvt",
+        "receipt": "%LOCALAPPDATA%\\NextAI\\acceptance\\nextai-revit-native-line-acceptance.json",
+        "scenario": "Create a native Revit ModelCurve from 0 to 5,000 mm through the typed gateway; edit it to 6,000 mm; post Revit PostableCommand.Undo; click Verify Undo and confirm 5,000 mm restoration; save. Close and reopen the exact RVT and click Verify Reopen to validate the same ElementId and geometry."
+      },
+      "new_gateway_desktop_execution": "NOT_RUN",
+      "real_undo": "NOT_RUN",
+      "save_close_reopen": "NOT_RUN",
+      "current_status": "RUNNER_IMPLEMENTED_AWAITING_INSTALLED_REVIT"
+    },
+    "freecad": {
+      "prior_controlled_native_ui_acceptance": {
+        "status": "PASS",
+        "evidence_file": "training/nextai/operator_phase3/phase3_host_acceptance_status.v1.json",
+        "scope": "A prior Draft rectangle tool operation passed controlled visible-surface mapping, native geometry verification, actual FreeCAD undo and FCStd save/close/reopen hash verification. This is not evidence that the newly added typed line/edit dispatcher has been run."
+      },
+      "new_connector_syntax_checked_in_ci": true,
+      "new_acceptance_runner": {
+        "source": "scripts/accept_nextai_freecad_native_line.FCMacro",
+        "execution": "Run inside the installed FreeCAD GUI using Macro > Macros > Execute.",
+        "acceptance_project": "nextai-freecad-native-line-acceptance.FCStd",
+        "receipt": "%LOCALAPPDATA%\\NextAI\\acceptance\\nextai-freecad-native-line-acceptance.json",
+        "scenario": "Create a native Draft line from 0 to 5,000 mm through the shared typed gateway; edit it to 6,000 mm; invoke Gui.runCommand('Std_Undo'); verify 5,000 mm is restored; save FCStd; close the acceptance document; reopen the saved FCStd and verify the object name, properties, geometry and file hash."
+      },
+      "new_gateway_desktop_execution": "NOT_RUN",
+      "real_undo": "NOT_RUN_FOR_NEW_TYPED_LINE_CONNECTOR",
+      "save_close_reopen": "NOT_RUN_FOR_NEW_TYPED_LINE_CONNECTOR",
+      "current_status": "RUNNER_IMPLEMENTED_AWAITING_INSTALLED_FREECAD"
+    },
+    "bimcraft": {
+      "prior_controlled_native_ui_acceptance": {
+        "status": "PASS",
+        "evidence_file": "training/nextai/operator_phase3/phase3_host_acceptance_status.v1.json",
+        "scope": "A prior live BIMCraft execute operation created/edited a native hosted Door in a verified wall; actual undo restored the exact door query hash; save/close/reopen preserved door GUID, host GUID and BIMC file hash. This is prior direct MCP/UI evidence, not a new typed-gateway acceptance receipt."
+      },
+      "new_connector": {
+        "live_execute_tool": "Published only when tools/list exposes execute with the expected command:string and params:object schema, and the command is present in the current list_commands catalogue with a machine-readable parameter schema.",
+        "native_undo_tool": "bimcraft.undo_native_action is published only when the current list_commands catalogue exposes a parameterless undo command and the execute MCP schema is live.",
+        "undo_safety": "Requires a verified target action receipt for the same active project, checks the current model fingerprint equals the target post-operation fingerprint, invokes the native BIMCraft execute command=undo, then verifies the exact pre-operation model fingerprint is restored.",
+        "receipt": "%LOCALAPPDATA%\\NextAI\\acceptance\\nextai-bimcraft-native-acceptance.json"
+      },
+      "new_typed_gateway_execution": "NOT_RUN",
+      "new_gateway_native_undo": "NOT_RUN",
+      "save_close_reopen_for_new_gateway_receipt": "NOT_RUN",
+      "current_status": "LIVE_CONNECTOR_IMPLEMENTED_AWAITING_INSTALLED_BIMCRAFT"
+    }
+  },
+  "acceptance_validator": {
+    "source": "scripts/validate_nextai_native_connector_acceptance.py",
+    "run_from_repository_root": "python scripts/validate_nextai_native_connector_acceptance.py",
+    "default_receipt_directory": "%LOCALAPPDATA%\\NextAI\\acceptance",
+    "required_receipts": [
+      "nextai-autocad-native-line-acceptance.json",
+      "nextai-revit-native-line-acceptance.json",
+      "nextai-freecad-native-line-acceptance.json",
+      "nextai-bimcraft-native-acceptance.json"
+    ],
+    "pass_rule": "All four final receipts must independently prove native create, edit, actual host undo, save, close/reopen, post-reopen object identity/geometry and saved-file SHA-256. A missing or incomplete receipt returns BLOCKED."
+  },
+  "automated_checks": {
+    "latest_completed_full_ci_commit_before_this_manifest": "b68c693d84f2fc8b83c96b75a9530c89e3ff9641",
+    "latest_completed_full_ci_status": "PASS",
+    "checks": [
+      "Python native handoff/idempotency tests",
+      "FreeCAD adapter and GUI macro syntax",
+      "Native acceptance validator syntax",
+      "NextAI desktop and shared gateway Windows build",
+      "AutoCAD 2027 adapter build",
+      "Revit 2027 adapter build"
+    ],
+    "latest_head_ci_status": "IN_PROGRESS"
+  },
+  "phase3_gpu_gate": {
+    "target_steps": 6000,
+    "submitted": false,
+    "cpu_training_run": false,
+    "gpu_quota_consumed": false,
+    "native_acceptance_complete": false,
+    "training_data_gate": "BLOCKED_BY_REPOSITORY_EVIDENCE_AS_OF_2026_12_27",
+    "training_data_gate_details": {
+      "phase3_dataset_attached_in_committed_kernel_metadata": false,
+      "phase2_final_adapter_attached_in_committed_kernel_metadata": false,
+      "complete_phase3_training_record_count_in_status_manifest": 0,
+      "required_native_record_allocation": {
+        "train": 3500,
+        "validation": 350,
+        "test": 350
+      },
+      "note": "These are repository-recorded values from the existing Phase 3 status and kernel metadata. The user's live Kaggle UI attachments are not observable from this repository audit and must be checked separately before any submission."
+    },
+    "authorization": "DO_NOT_SUBMIT_UNTIL_ALL_FOUR_NATIVE_ACCEPTANCE_RECEIPTS_AND_PHASE3_DATASET/PHASE2_ADAPTER_INPUTS_ARE_VERIFIED"
+  },
+  "claims_boundary": "CI proves source compilation, schema/handoff contracts and syntax. It does not prove that a licensed desktop application executed an operation. Prior FreeCAD and BIMCraft smoke evidence remains valid for its recorded examples, but the new typed connector acceptance flows have not yet been executed in the installed applications."
+}
