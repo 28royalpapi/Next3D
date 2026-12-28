@@ -270,6 +270,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         LastKnownDocumentId = RevitNativeToolDispatcher.ActiveDocumentId(doc);
         LastContextRefreshUtc = DateTime.UtcNow;
         string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
+        string operationId = handoffEnvelope?.RootElement.GetProperty("operation_id").GetString() ?? "";
         if (request == RequestKind.RefreshContext) return;
         if (doc is null)
         {
@@ -278,7 +279,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
                 if (nativeAction)
                 {
                     HostHandoffStore.CompleteNativeAction(requestId, "revit", processingPath,
-                        JsonSerializer.Serialize(new { request_id = requestId, host_id = "revit", status = "failed",
+                        JsonSerializer.Serialize(new { request_id = requestId, operation_id = operationId, host_id = "revit", status = "failed",
                             verified = false, native_operation = "not_completed", native_object_ids = Array.Empty<string>(),
                             error = "No active Revit document was open.", saved = false, save_reopen = "not_performed" }));
                 }
@@ -306,7 +307,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             {
                 string failed = JsonSerializer.Serialize(new
                 {
-                    request_id = requestId, host_id = "revit", status = "failed",
+                    request_id = requestId, operation_id = operationId, host_id = "revit", status = "failed",
                     verified = false, native_operation = "not_completed",
                     native_object_ids = Array.Empty<string>(), error = ex.Message,
                     saved = false, save_reopen = "not_performed"
