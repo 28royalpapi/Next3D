@@ -150,6 +150,33 @@ public sealed class NextAIApplication : IExternalApplication
         acceptanceButton.ToolTip =
             "Run an isolated native two-storey Revit test with hosted doors/windows and verify the saved project by reopening it.";
         panel.AddItem(acceptanceButton);
+
+        var lineAcceptance = new PushButtonData(
+            "NextAINativeLineAcceptance",
+            "Line Test",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitNativeLineAcceptanceCommand).FullName!);
+        lineAcceptance.ToolTip =
+            "Run a native ModelCurve create/edit test through the typed gateway, then exercise Revit's actual Undo command.";
+        panel.AddItem(lineAcceptance);
+
+        var undoVerification = new PushButtonData(
+            "NextAIRevitVerifyUndo",
+            "Verify Undo",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitVerifyNativeUndoCommand).FullName!);
+        undoVerification.ToolTip =
+            "Verify that Revit's native Undo restored the original ModelCurve geometry and save the acceptance project.";
+        panel.AddItem(undoVerification);
+
+        var reopenVerification = new PushButtonData(
+            "NextAIRevitVerifyReopen",
+            "Verify Reopen",
+            Assembly.GetExecutingAssembly().Location,
+            typeof(NextAIRevitVerifyNativeReopenCommand).FullName!);
+        reopenVerification.ToolTip =
+            "Verify the native ElementId and geometry after closing and reopening the saved RVT acceptance copy.";
+        panel.AddItem(reopenVerification);
     }
 
     public Result OnShutdown(UIControlledApplication application)
