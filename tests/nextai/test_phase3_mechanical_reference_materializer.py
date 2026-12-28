@@ -1,7 +1,6 @@
-import base64
 import importlib.util
-import tempfile
 from pathlib import Path
+import tempfile
 import unittest
 
 
@@ -13,27 +12,33 @@ SPEC.loader.exec_module(MATERIALIZER)
 
 
 class Phase3MechanicalReferenceMaterializerTests(unittest.TestCase):
-    def test_base64_binary_decode_and_sha256(self):
-        payload = b"ISO-10303-21;\nEND-ISO-10303-21;"
-        encoded = base64.b64encode(payload).decode("ascii")
-        self.assertEqual(MATERIALIZER.decode_base64(encoded), payload)
-        self.assertEqual(len(MATERIALIZER.sha256_bytes(payload)), 64)
+    def test_even_sampling_selects_unique_rows_across_each_parquet_shard(self):
+        indices = MATERIALIZER.sample_indices(3000, 84)
+        self.assertEqual(len(indices), 84)
+        self.assertEqual(len(set(indices)), 84)
+        self.assertEqual(indices[0], 0)
+        self.assertEqual(indices[-1], 2999)
 
-    def test_write_bytes_uses_pack_relative_manifest_paths(self):
+    def test_save_file_uses_pack_relative_paths_and_hashes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             target = root / "train" / "sample" / "part.step"
-            result = MATERIALIZER.write_bytes(target, b"ISO-10303-21;", root)
+            result = MATERIALIZER.save_file(target, b"ISO-10303-21;", root)
             self.assertEqual(result["path"], "train/sample/part.step")
             self.assertEqual(target.read_bytes(), b"ISO-10303-21;")
             self.assertEqual(result["sha256"], MATERIALIZER.sha256_bytes(b"ISO-10303-21;"))
 
-    def test_materializer_requires_all_eight_views_and_step_source(self):
-        source = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("IMAGE_FIELDS = [f\"image_{index}\" for index in range(8)]", source)
-        self.assertIn("ISO-10303-21", source)
-        self.assertIn("cadquery_ops_json", source)
-        self.assertIn("stl_file", source)
+    def test_curated_parquet_shards_cover_train_validation_and_test(self):
+        self.assertEqual([x[0] for x in MATERIALIZER.SHARDS["train"]], ["0000.parquet", "0013.parquet", "0025.parquet"])
+        self.assertEqual([x[2] for x in MATERIALIZER.SHARDS["train"]], [84, 83, 83])
+        self.assertEqual(MATERIALIZER.SHARDS["validation"][0][0], "0000.parquet")
+        self.assertEqual(MATERIALIZER.SHARDS["test"][0][0], "0000.parquet")
+
+    def test_parquet_schema_selection_includes_views_code_operations_and_geometry(self):
+        for column in ("uuid", "cadquery_file", "cadquery_ops_json", "step_file", "stl_file"):
+            self.assertIn(column, MATERIALIZER.COLUMNS)
+        for index in range(8):
+            self.assertIn(f"image_{index}", MATERIALIZER.COLUMNS)
 
     def test_mechanical_pack_is_reference_only_not_native_session_evidence(self):
         source = SCRIPT.read_text(encoding="utf-8")
@@ -44,10 +49,8 @@ class Phase3MechanicalReferenceMaterializerTests(unittest.TestCase):
 
     def test_sample_counts_match_phase3_mechanical_budget(self):
         source = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("default=250", source)
-        self.assertIn("default=25", source)
-        self.assertIn('fetch_rows("train", offset, 5)', source)
-        self.assertIn("train_offsets = [int(index * 81015 / 50) for index in range(50)]", source)
+        self.assertIn("fixed at 250/25/25", source)
+        self.assertIn("train": MATERIALIZER.SHARDS["train"][0][2], source)
 
 
 if __name__ == "__main__":
