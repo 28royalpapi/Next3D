@@ -348,6 +348,7 @@ def publish_approved_native_action(host_id: str, application_version: str, docum
     envelope = {
         "schema_version": "nextai.native-action.v1",
         "request_id": request_id,
+        "operation_id": uuid.uuid4().hex,
         "session_id": status.get("session_id", ""),
         "host_id": host,
         "host_version": application_version,
@@ -421,8 +422,9 @@ def complete_native_action(envelope: Mapping[str, Any], processing_path: Path,
     host = _host(str(envelope.get("host_id", "")))
     if len(request_id) != 32 or any(c not in "0123456789abcdef" for c in request_id):
         raise HandoffError("Invalid native action request id.")
-    if result.get("request_id") != request_id or result.get("host_id") != host:
-        raise HandoffError("Native execution receipt identity does not match the queued request.")
+    if (result.get("request_id") != request_id or result.get("host_id") != host
+            or result.get("operation_id") != envelope.get("operation_id")):
+        raise HandoffError("Native execution receipt identity does not match the queued request/operation.")
     status = result.get("status")
     if status not in {"succeeded", "failed", "rejected"}:
         raise HandoffError("Native execution receipt status must be succeeded, failed or rejected.")
