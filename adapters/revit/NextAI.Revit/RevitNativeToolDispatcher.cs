@@ -36,11 +36,14 @@ internal static class RevitNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument floorPlanSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{},"additionalProperties":false}""");
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
+            DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
         };
     }
@@ -70,9 +73,56 @@ internal static class RevitNativeToolDispatcher
         return toolId switch
         {
             "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, operationId, arguments),
+            "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
         };
+    }
+
+    private static string CreateFloorPlan(UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string json = ReadString(arguments, "floor_plan_json");
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("The approved Revit floor-plan contract is empty.");
+        using JsonDocument parsed = JsonDocument.Parse(json);
+        IReadOnlyDictionary<string, object> receipt;
+        if (parsed.RootElement.TryGetProperty("levels", out JsonElement levels) &&
+            levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1)
+            receipt = FloorPlanBuilder.BuildMultiStorey(uiapp, json, userApproved: true);
+        else
+            receipt = FloorPlanBuilder.Build(uiapp, FloorPlanBuilder.FromContractJson(json), userApproved: true);
+        string[] nativeIds = CollectElementIds(JsonSerializer.Serialize(receipt));
+        if (nativeIds.Length == 0)
+            throw new InvalidOperationException("Revit floor-plan builder returned no native ElementIds.");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "revit",
+            host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_floor_plan", status = "succeeded", verified = true,
+            native_operation = "NextAI.Revit.FloorPlanBuilder native Revit Transaction/TransactionGroup",
+            native_object_ids = nativeIds, builder_receipt = receipt,
+            verification = new { element_ids_returned = nativeIds.Length, builder_transaction_committed = true },
+            saved = document.IsModified == false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string[] CollectElementIds(string json)
+    {
+        using JsonDocument receipt = JsonDocument.Parse(json);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(JsonElement value, string key)
+        {
+            if (value.ValueKind == JsonValueKind.Object)
+                foreach (JsonProperty property in value.EnumerateObject()) Visit(property.Value, property.Name);
+            else if (value.ValueKind == JsonValueKind.Array &&
+                     key.EndsWith("_ids", StringComparison.OrdinalIgnoreCase))
+                foreach (JsonElement item in value.EnumerateArray())
+                    if (item.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(item.ToString());
+            else if (value.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement item in value.EnumerateArray()) Visit(item, key);
+        }
+        Visit(receipt.RootElement, "");
+        return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
     }
 
     private static string CreateModelCurve(UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
