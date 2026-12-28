@@ -117,6 +117,8 @@ def validate_dataset(root: Path) -> dict[str, Any]:
             "manifest must identify planning supervision, not execution traces")
     records = []
     seen = set()
+    image_split = {}
+    host_split_counts = {split: {host: 0 for host in HOSTS} for split in SPLITS}
     for split in sorted(SPLITS):
         path = root / f"{split}.jsonl"
         require(path.is_file(), f"missing {split}.jsonl")
@@ -129,14 +131,24 @@ def validate_dataset(root: Path) -> dict[str, Any]:
             key = (result["record_id"], split)
             require(key not in seen, f"duplicate record {key}")
             seen.add(key)
+            prior_split = image_split.setdefault(result["image_sha256"], split)
+            require(prior_split == split,
+                    f"reference image leakage across splits: {result['image_sha256']}")
+            host_split_counts[split][result["host"]] += 1
             records.append(result)
     counts = {split: sum(r["split"] == split for r in records) for split in SPLITS}
     require(records, "planning dataset is empty")
+    require(all(counts[split] > 0 for split in SPLITS),
+            "train, validation and test must all contain reviewed planning records")
+    for split in SPLITS:
+        require(all(host_split_counts[split][host] > 0 for host in HOSTS),
+                f"{split} must contain records for all four native hosts")
     declared = manifest.get("split_counts")
     require(declared == counts, f"manifest split_counts mismatch: {declared} != {counts}")
     return {"status": "PASS", "evidence_class": "planning_supervision",
             "record_count": len(records), "split_counts": counts,
             "host_counts": {host: sum(r["host"] == host for r in records) for host in HOSTS},
+            "host_split_counts": host_split_counts,
             "native_execution_claimed": False}
 
 
