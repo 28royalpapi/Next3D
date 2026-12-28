@@ -1,0 +1,477 @@
+{
+  "schema_version": "nextai.phase3.supplemental-dataset-registry.v1",
+  "audit_date": "2026-12-28",
+  "purpose": "Track additional public/open-license reference sources that can expand architecture, MEP and mechanical coverage. These are candidate references, not native host action traces. None is admitted to the Phase 3 training corpus until user approval, file-level integrity checks, license attribution and host-action pairing are complete.",
+  "candidates": [
+    {
+      "id": "benikm91-synthetic-floorplans-with-furnitures",
+      "source": "https://huggingface.co/datasets/benikm91/synthetic-floorplans-with-furnitures-for-transcription",
+      "license": "CC-BY-4.0",
+      "license_evidence": "Hugging Face dataset card",
+      "sample_counts": {
+        "train": 512436,
+        "validation": 5000,
+        "test": 5000
+      },
+      "formats": [
+        "structured JSON rows",
+        "walls",
+        "doors",
+        "windows",
+        "room labels",
+        "furniture labels and bounding boxes"
+      ],
+      "resolution": "256x256 source coordinate space; an independent 512x512 renderer can preserve 2x geometry",
+      "scope": "Synthetic single-storey architectural floor plans with room and furniture semantics.",
+      "commercial_use": "Permitted with attribution and indication of changes under CC-BY-4.0.",
+      "limitations": [
+        "Synthetic geometry, not surveyed or construction-certified plans.",
+        "Pixel-relative coordinates; no per-plan real-world dimensions.",
+        "No door swing arcs in the source rendering.",
+        "No native AutoCAD/Revit/FreeCAD/BIMCraft action traces."
+      ],
+      "proposed_use": "Candidate architecture visual/geometry pretraining and source-reference groups; pair with genuine native host execution before counting as operator sessions.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "benikm91-synthetic-floorplans-512",
+      "source": "https://huggingface.co/datasets/benikm91/synthetic-floorplans-for-transcription",
+      "license": "CC-BY-4.0",
+      "license_evidence": "Hugging Face dataset card",
+      "sample_counts": {
+        "train": 450000,
+        "validation": 5000,
+        "test": 5000
+      },
+      "formats": [
+        "structured JSON rows",
+        "walls",
+        "doors",
+        "windows"
+      ],
+      "resolution": "512x512",
+      "scope": "Synthetic higher-resolution floor plans with wall/opening geometry.",
+      "commercial_use": "Permitted with attribution and indication of changes under CC-BY-4.0.",
+      "limitations": [
+        "Synthetic, Manhattan-only plan geometry.",
+        "No room labels or furniture in this variant.",
+        "Pixel-relative coordinates; not dimensioned CAD.",
+        "No native host action traces."
+      ],
+      "proposed_use": "Supplementary architecture geometry pretraining; do not count as completed host-operation sessions.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "adskai-zero-to-cad-100k",
+      "source": "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k",
+      "license": "Apache-2.0",
+      "license_evidence": "Hugging Face dataset card",
+      "sample_counts": {
+        "train": 81015,
+        "validation": 9734,
+        "test": 9767
+      },
+      "formats": [
+        "CadQuery Python source",
+        "CAD operation JSON",
+        "8 rendered 256x256 views",
+        "STEP",
+        "STL"
+      ],
+      "scope": "Synthetic parametric mechanical CAD construction sequences with sketch, extrude, cut, revolve, loft, sweep, fillet, chamfer, shell, pattern and boolean operations.",
+      "commercial_use": "Permitted under Apache-2.0 with required license/notice retention.",
+      "limitations": [
+        "Synthetic 3D mechanical parts, not architectural or MEP drawings.",
+        "CadQuery operation sequences are not native AutoCAD/FreeCAD toolbar receipts.",
+        "Must translate and execute operations in target hosts before counting as native sessions."
+      ],
+      "proposed_use": "Mechanical geometry/operation pretraining and reference pairs; source STEP/STL can support geometry verification.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "ihnf-mep-plant-room-pipe-routing",
+      "source": "https://huggingface.co/datasets/IHNF/mep-plant-room-pipe-routing",
+      "license": "CC-BY-4.0",
+      "license_evidence": "Hugging Face dataset card",
+      "sample_counts": {
+        "cases": 7,
+        "revit_visualization_models": 7
+      },
+      "formats": [
+        "input_case.json",
+        "output_layout.json",
+        "output_cost.json",
+        "visualizationModel.rvt"
+      ],
+      "scope": "Plant-room multi-pipe routing with equipment terminals, room boundaries, obstacles, pipe materials/diameters and route layers.",
+      "commercial_use": "Permitted with attribution and indication of changes under CC-BY-4.0.",
+      "limitations": [
+        "Only seven cases.",
+        "Coordinate and height units are not explicitly stated in the inspected README/JSON; do not convert to Revit geometry until verified.",
+        "Visualization RVT files are not native action traces.",
+        "Plant-room routing does not replace building-wide electrical/HVAC/plumbing plans."
+      ],
+      "proposed_use": "MEP routing research/reference seeds and possible Revit pipe-builder test cases after unit and project-type verification.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "hfrun-floorplan-sketch-to-dxf-samples",
+      "source": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples",
+      "license": "CC-BY-4.0",
+      "license_evidence": "Hugging Face dataset card",
+      "sample_counts": {
+        "total": 5,
+        "architecture": 4,
+        "mechanical": 1
+      },
+      "formats": [
+        "input PNG",
+        "generated DXF",
+        "generated DWG",
+        "preview PNG",
+        "metadata JSONL"
+      ],
+      "scope": "Small image-to-CAD benchmark with four architectural plans and one CNC mechanical bracket.",
+      "commercial_use": "Permitted with attribution and indication of changes under CC-BY-4.0.",
+      "limitations": [
+        "Only five samples.",
+        "DXF/DWG outputs were generated by PixCAD; they are not manual native toolbar traces.",
+        "No MEP examples."
+      ],
+      "proposed_use": "Small image-to-DXF evaluation benchmark, not a training quota substitute.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "gnucleus-cad-gen-freecad",
+      "source": "https://huggingface.co/datasets/gnucleus-ai/cad-gen-freecad",
+      "license": "Apache-2.0",
+      "license_evidence": "Hugging Face dataset metadata",
+      "sample_counts": {
+        "models": 100
+      },
+      "formats": [
+        "FreeCAD FCStd",
+        "GLB",
+        "edge JSON",
+        "preview imagery"
+      ],
+      "scope": "Parametric FreeCAD mechanical part examples.",
+      "commercial_use": "Permitted under Apache-2.0 with license/notice retention.",
+      "limitations": [
+        "One hundred models only.",
+        "No native toolbar/action traces.",
+        "Mechanical parts, not architecture or MEP."
+      ],
+      "proposed_use": "FreeCAD native model reference/evaluation set; can support source-to-model action capture.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    },
+    {
+      "id": "cadsy-cad-technical-drawings",
+      "source": "https://huggingface.co/datasets/cadsy/cad-technical-drawings",
+      "license": "Apache-2.0",
+      "license_evidence": "Hugging Face dataset metadata",
+      "sample_counts": {
+        "parts": 65,
+        "technical_drawings": 130
+      },
+      "formats": [
+        "STEP",
+        "PNG technical drawings",
+        "labels/metadata"
+      ],
+      "scope": "Mechanical part models paired with ASME/ISO-style technical drawings.",
+      "commercial_use": "Permitted under Apache-2.0 with license/notice retention.",
+      "limitations": [
+        "Sixty-five part groups only.",
+        "No native toolbar/action traces.",
+        "Mechanical-only coverage."
+      ],
+      "proposed_use": "Mechanical drawing-to-geometry references and evaluation; pair with actual AutoCAD/FreeCAD sessions.",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED"
+    }
+  ],
+  "innerscene_mep_cc0_sources": [
+    {
+      "id": "hvac-plant-room-ahu-ductwork",
+      "title": "HVAC plant room, AHU ductwork plan and section",
+      "url": "https://www.innerscene.com/tools/library/drawings/hvac-plant-room-ahu-ductwork-plan-and-section-0b737b84",
+      "size_kb": 241,
+      "dimensions": "7.4 x 5.4 x 3.6 m",
+      "scope": "AHU, supply/return ducts, dampers, CHW connections, condensate, section and schedules.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "single-storey-combined-electrical",
+      "title": "Single-storey house combined electrical floor plan",
+      "url": "https://www.innerscene.com/tools/library/drawings/single-storey-house-combined-electrical-floor-plan-plano-ele-c42ab0c2",
+      "size_kb": 141,
+      "dimensions": "10 x 15 m house",
+      "scope": "Lighting, switching, sockets, circuit tags, TV/data and panel.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "hvac-open-office-fcus",
+      "title": "HVAC layout plan, open-plan office 30 x 20 m, FCUs",
+      "url": "https://www.innerscene.com/tools/library/drawings/hvac-layout-plan-open-plan-office-30-x-20-m-fcus-72900efc",
+      "size_kb": 297,
+      "dimensions": "30 x 20 m office",
+      "scope": "FCUs, supply/return ducts, diffuser branches, fresh air, condensate and CHW routes.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "water-supply-plan-blocks",
+      "title": "Water supply plan blocks 1:20",
+      "url": "https://www.innerscene.com/tools/library/drawings/water-supply-plan-blocks-1-20-a8efe0ee",
+      "size_kb": 63,
+      "dimensions": "2.4 x 2 x 2.4 m",
+      "scope": "Hot/cold water plan, fixtures, risers, valves, manifold and legend.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "kitchen-bathroom-plumbing-plans",
+      "title": "Kitchen and bathroom enlarged plumbing plans 1:25",
+      "url": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
+      "size_kb": 58,
+      "dimensions": "Kitchen 3 x 3.5 m; bathroom 2.5 x 2 m",
+      "scope": "Fixtures, hot/cold connections, drains, sizes, slope and dimensions.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "pump-house-plan-section",
+      "title": "Pump house plan and section",
+      "url": "https://www.innerscene.com/tools/library/drawings/pump-house-plan-and-section-abe0da16",
+      "size_kb": 171,
+      "dimensions": "6 x 4 m external footprint",
+      "scope": "Pump plinths, central clearance, equipment doors, water branches and section.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "two-storey-house-power",
+      "title": "Two-storey house power plans per floor 1:100",
+      "url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+      "size_kb": 115,
+      "dimensions": "8 x 12 m two-storey house",
+      "scope": "Ground/first-floor sockets, kitchen circuits, cooker, shaver socket and distribution board.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "electrical-single-line",
+      "title": "Electrical single-line diagram",
+      "url": "https://www.innerscene.com/tools/library/drawings/electrical-single-line-diagram-diagrama-unifilar-8481e884",
+      "size_kb": 79,
+      "dimensions": "A3 schematic",
+      "scope": "Utility, meter, fuse, switch, SPD, RCD groups, feeders and earthing.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "hvac-duct-fittings-round",
+      "title": "HVAC duct fittings symbol library, round and terminals",
+      "url": "https://www.innerscene.com/tools/library/drawings/hvac-duct-fittings-symbol-library-round-and-terminals-172cd6e7",
+      "size_kb": 131,
+      "dimensions": "A3 symbol library",
+      "scope": "Round duct elbows, tees, dampers, flexible duct, diffusers, grilles and louvres.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "sample-electrical-apartment",
+      "title": "Sample electrical layout, apartment 1:50",
+      "url": "https://www.innerscene.com/tools/library/drawings/sample-electrical-layout-apartment-1-50-b795a7e1",
+      "size_kb": 213,
+      "dimensions": "10 x 8 m two-bedroom apartment",
+      "scope": "Sockets, switches, lights, emergency lighting, alarms, fan, consumer unit and data outlets.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "single-storey-power-receptacle",
+      "title": "Single-storey house power/receptacle plan",
+      "url": "https://www.innerscene.com/tools/library/drawings/single-storey-house-power-receptacle-plan-plano-de-contactos-7813db61",
+      "size_kb": 113,
+      "dimensions": "10 x 15 m house",
+      "scope": "Sockets, appliance isolators, numbered circuits, supply cable and panel.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "two-storey-house-lighting",
+      "title": "Two-storey house lighting plans per floor 1:100",
+      "url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-lighting-plans-per-floor-1-100-ec302769",
+      "size_kb": 112,
+      "dimensions": "8 x 12 m two-storey house",
+      "scope": "Ground/first-floor lighting, stair switching, bathroom fans, detectors and circuits.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "bath-plan-plumbing-hvac-symbol",
+      "title": "Bath plan - Plumbing and HVAC CAD Symbol",
+      "url": "https://www.innerscene.com/tools/library/drawings/bath-plan-plumbing-and-hvac-cad-symbol-a5b3fd44",
+      "size_kb": 25,
+      "dimensions": "1700 x 750 mm graphic envelope",
+      "scope": "Bathroom plan and plumbing/HVAC symbols.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "close-coupled-wc-plumbing-hvac",
+      "title": "Close coupled WC plan - Plumbing and HVAC CAD Symbol",
+      "url": "https://www.innerscene.com/tools/library/drawings/close-coupled-wc-plan-plumbing-and-hvac-cad-symbol-ec340edd",
+      "size_kb": 22,
+      "dimensions": "430 x 675 mm graphic envelope",
+      "scope": "WC plan symbol.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "single-storey-sanitary-drainage",
+      "title": "Single-storey house sanitary drainage plan",
+      "url": "https://www.innerscene.com/tools/library/drawings/single-storey-house-sanitary-drainage-plan-plano-sanitario-1-d45aeab7",
+      "size_kb": 63,
+      "dimensions": "10 x 15 m house",
+      "scope": "110 mm collector at 2%, inspection chambers, 110/50 mm branches, flow arrows and vent stacks.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "office-power-data-floor-boxes",
+      "title": "Office power and data plan with floor boxes",
+      "url": "https://www.innerscene.com/tools/library/drawings/office-power-and-data-plan-with-floor-boxes-1-100-0c502fed",
+      "size_kb": 104,
+      "dimensions": "20 x 12 m office",
+      "scope": "Floor boxes, power poles, trunking, ceiling tray, rack, sockets and data outlets.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "toilet-rough-in-drain-vent",
+      "title": "Toilet rough-in section drawing, drain and vent 1:10",
+      "url": "https://www.innerscene.com/tools/library/drawings/toilet-rough-in-section-drawing-drain-and-vent-1-10-4071bfeb",
+      "size_kb": 115,
+      "dimensions": "A3 detail sheet",
+      "scope": "Toilet drain/vent section, 3-inch drain at 2%, vent and plan clearances.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    },
+    {
+      "id": "hvac-duct-fittings-rectangular",
+      "title": "HVAC duct fittings symbol library, rectangular",
+      "url": "https://www.innerscene.com/tools/library/drawings/hvac-duct-fittings-symbol-library-rectangular-9945e39f",
+      "size_kb": 124,
+      "dimensions": "A3 symbol library",
+      "scope": "Rectangular duct elbows, reducers, offsets, tees, wyes and plenums.",
+      "license": "CC0-1.0",
+      "license_evidence": "Innerscene source page explicitly states public domain CC0, commercial use allowed.",
+      "download_status": "INDIVIDUAL_DOWNLOAD_REQUIRED_BULK_ENDPOINT_GUARD",
+      "user_approval_status": "AWAITING_USER_REVIEW",
+      "training_admission_status": "NOT_ADMITTED",
+      "positive_native_trace": false
+    }
+  ],
+  "excluded_or_deferred": [
+    {
+      "id": "Voxel51-FloorPlanCAD",
+      "source": "https://huggingface.co/datasets/Voxel51/FloorPlanCAD",
+      "license": "CC-BY-SA-4.0",
+      "sample_count": 5309,
+      "reason": "Share-alike obligations create additional licensing risk for a commercial model; excluded from the proposed corpus pending legal review."
+    },
+    {
+      "id": "markov-ai-cad-1000-hours",
+      "source": "https://huggingface.co/datasets/markov-ai/cad-1000-hours",
+      "license": "CC-BY-NC-4.0",
+      "reason": "Non-commercial license; not suitable for the intended commercial NextAI product."
+    }
+  ],
+  "global_admission_rules": [
+    "Public/open license does not equal verified native action evidence.",
+    "All sources remain candidate-only until user approval and file-level integrity checks.",
+    "CC-BY sources require attribution and change notices; Apache-2.0 sources require license and notice retention.",
+    "Innerscene bulk-download guard DXFs must be rejected. Only permitted individual downloads can be admitted.",
+    "Synthetic reference groups may be used for visual/geometry pretraining only; they do not count as real native host sessions.",
+    "A reference group counts toward Phase 3 native-session quotas only after real host create/edit/undo/save/close/reopen evidence is captured and validated."
+  ]
+}
