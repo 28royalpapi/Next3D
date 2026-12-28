@@ -84,10 +84,34 @@ public sealed class NextAIApplication : IExternalApplication
     {
         try
         {
-            HostHandoffStore.WriteConnectorStatus(
-                "revit", "Autodesk Revit", version, "revit-dotnet", "0.1.0",
-                nativeUiCatalog: _nativeUiCatalog);
             if (_handoffQueued || _handler is null || _externalEvent is null) return;
+
+            // Revit's active UIDocument is available only in a valid Revit API context.
+            // Ask the ExternalEvent handler to refresh it before publishing executable
+            // tool availability; never infer a project identity from the desktop process.
+            if (DateTime.UtcNow - NextAIEventHandler.LastContextRefreshUtc > TimeSpan.FromSeconds(3))
+            {
+                _handler.QueueContextRefresh();
+                _externalEvent.Raise();
+                return;
+            }
+
+            HostHandoffStore.WriteConnectorStatus(
+                "revit", "Autodesk Revit", version, "revit-dotnet", "0.2.0",
+                nativeUiCatalog: _nativeUiCatalog,
+                availableNativeTools: RevitNativeToolDispatcher.BuildLiveTools(),
+                documentId: NextAIEventHandler.LastKnownDocumentId,
+                sessionId: RevitNativeToolDispatcher.SessionId);
+
+            var nativeAction = HostHandoffStore.TryClaimNextNativeAction("revit");
+            if (nativeAction is not null)
+            {
+                _handler.QueueNativeActionFromHandoff(nativeAction.Value.Envelope, nativeAction.Value.ProcessingPath);
+                _handoffQueued = true;
+                _externalEvent.Raise();
+                return;
+            }
+
             var claimed = HostHandoffStore.TryClaimNext("revit");
             if (claimed is null) return;
             var value = claimed.Value;
@@ -164,7 +188,7 @@ internal sealed class NextAIPaneProvider : IDockablePaneProvider
     }
 }
 
-internal enum RequestKind { None, InspectProject, CreateSampleWall, CreateFloorPlan }
+internal enum RequestKind { None, RefreshContext, InspectProject, CreateSampleWall, CreateFloorPlan, ExecuteNativeAction }
 
 internal sealed class NextAIEventHandler : IExternalEventHandler
 {
@@ -173,6 +197,26 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
     private string? _pendingFloorPlanJson;
     private JsonDocument? _pendingEnvelope;
     private string? _processingPath;
+    private bool _pendingNativeAction;
+    internal static readonly string SessionId = Guid.NewGuid().ToString("N");
+    internal static string LastKnownDocumentId { get; private set; } = string.Empty;
+    internal static DateTime LastContextRefreshUtc { get; private set; } = DateTime.MinValue;
+
+    internal void QueueContextRefresh()
+    {
+        lock (_gate) _request = RequestKind.RefreshContext;
+    }
+
+    internal void QueueNativeActionFromHandoff(JsonDocument envelope, string processingPath)
+    {
+        lock (_gate)
+        {
+            _pendingEnvelope = envelope;
+            _processingPath = processingPath;
+            _pendingNativeAction = true;
+            _request = RequestKind.ExecuteNativeAction;
+        }
+    }
 
     internal void QueueFloorPlanFromHandoff(JsonDocument envelope, string processingPath)
     {
@@ -208,6 +252,7 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         string? floorPlanJson;
         JsonDocument? handoffEnvelope;
         string? processingPath;
+        bool nativeAction;
         lock (_gate)
         {
             request = _request;
@@ -218,19 +263,75 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             _pendingEnvelope = null;
             processingPath = _processingPath;
             _processingPath = null;
+            nativeAction = _pendingNativeAction;
+            _pendingNativeAction = false;
         }
-        string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         var doc = uiapp.ActiveUIDocument?.Document;
+        LastKnownDocumentId = RevitNativeToolDispatcher.ActiveDocumentId(doc);
+        LastContextRefreshUtc = DateTime.UtcNow;
+        try
+        {
+            HostHandoffStore.WriteConnectorStatus(
+                "revit", "Autodesk Revit", uiapp.Application.VersionNumber,
+                "revit-dotnet", "0.2.0",
+                nativeUiCatalog: null,
+                availableNativeTools: RevitNativeToolDispatcher.BuildLiveTools(),
+                documentId: LastKnownDocumentId,
+                sessionId: RevitNativeToolDispatcher.SessionId);
+        }
+        catch { /* The Revit API transaction path remains usable without standalone handoff files. */ }
+
+        string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
+        if (request == RequestKind.RefreshContext) return;
         if (doc is null)
         {
             if (handoffEnvelope is not null && processingPath is not null)
             {
-                HostHandoffStore.Complete(requestId, "revit", processingPath,
-                    JsonSerializer.Serialize(new { status = "failed", error = "No active Revit document was open." }));
+                if (nativeAction)
+                {
+                    HostHandoffStore.CompleteNativeAction(requestId, "revit", processingPath,
+                        JsonSerializer.Serialize(new { request_id = requestId, host_id = "revit", status = "failed",
+                            verified = false, native_operation = "not_completed", native_object_ids = Array.Empty<string>(),
+                            error = "No active Revit document was open.", saved = false, save_reopen = "not_performed" }));
+                }
+                else
+                {
+                    HostHandoffStore.Complete(requestId, "revit", processingPath,
+                        JsonSerializer.Serialize(new { status = "failed", error = "No active Revit document was open." }));
+                }
                 handoffEnvelope.Dispose();
                 NextAIApplication.HandoffFinished();
             }
             TaskDialog.Show("NextAI", "Open a Revit project first.");
+            return;
+        }
+
+        if (request == RequestKind.ExecuteNativeAction && handoffEnvelope is not null && processingPath is not null)
+        {
+            try
+            {
+                string result = RevitNativeToolDispatcher.Execute(uiapp, handoffEnvelope.RootElement);
+                HostHandoffStore.CompleteNativeAction(requestId, "revit", processingPath, result);
+                NextAIPage.ReportProgress("Revit verified the native model operation. Element receipt recorded.");
+            }
+            catch (Exception ex)
+            {
+                string failed = JsonSerializer.Serialize(new
+                {
+                    request_id = requestId, host_id = "revit", status = "failed",
+                    verified = false, native_operation = "not_completed",
+                    native_object_ids = Array.Empty<string>(), error = ex.Message,
+                    saved = false, save_reopen = "not_performed"
+                });
+                HostHandoffStore.CompleteNativeAction(requestId, "revit", processingPath, failed);
+                NextAIPage.ReportProgress("Revit native action failed: " + ex.Message);
+                TaskDialog.Show("NextAI native action failed", ex.Message);
+            }
+            finally
+            {
+                handoffEnvelope.Dispose();
+                NextAIApplication.HandoffFinished();
+            }
             return;
         }
 
