@@ -356,7 +356,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
             target["proposed_actions"][0]["arguments"]["start"] = [123, 456]
             rows[0]["messages"][-1]["content"] = json.dumps(target, ensure_ascii=False, indent=2)
             train_path.write_text(
-                "".join(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\\n"
+                "".join(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
                         for row in rows),
                 encoding="utf-8",
             )
