@@ -50,9 +50,13 @@ class NativeDesktopOperatorAcceptanceMatrixTests(unittest.TestCase):
     def test_version_acceptance_is_per_host_year_not_inferred_from_a_modern_build(self):
         for host in ("autocad", "revit"):
             target = self.matrix["hosts"][host]["version_targets"]
-            expected_range = "2015-2027" if host == "autocad" else "2014-2027"
+            expected_range = "2014-2027"
             self.assertIn(expected_range, target)
             self.assertIn("independently", target)
+        autocad_2014 = next(item for item in self.matrix["hosts"]["autocad"]["version_acceptance_cases"] if item["application_year"] == "2014")
+        self.assertEqual(autocad_2014["variant"], "local_autodesk_19_1_net40")
+        self.assertEqual(autocad_2014["api_compile_status"], "LOCAL_EXACT_19_1_SDK_COMPILE_REQUIRED")
+        self.assertEqual(autocad_2014["actual_desktop_status"], "NOT_RUN")
         self.assertTrue(self.matrix["release_policy"]["host_years_must_be_reported_separately"])
 
 
