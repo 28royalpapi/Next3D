@@ -19,7 +19,7 @@ class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
         self.assertEqual(MATERIALIZER.classify_file(b"%PDF-1.7\\n"), "pdf")
         self.assertEqual(MATERIALIZER.classify_file(b"<?xml version='1.0'?><svg></svg>"), "svg")
         self.assertEqual(MATERIALIZER.classify_file(b"0\\nSECTION\\n2\\nENTITIES\\n0\\nEOF\\n"), "dxf")
-        self.assertEqual(MATERIALIZER.classify_file(b"PK\\x03\\x04"), "zip")
+        self.assertEqual(MATERIALIZER.classify_file(bytes.fromhex("504b0304")), "zip")
 
     def test_innerscene_bulk_download_guard_dxf_is_rejected_not_materialized(self):
         payload = (
