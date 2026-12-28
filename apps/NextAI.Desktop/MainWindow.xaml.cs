@@ -354,6 +354,9 @@ public partial class MainWindow : Window
             application_version = version,
             adapter,
             connection = "connected",
+            document_id = documentId,
+            session_id = sessionId,
+            available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
             native_ui_catalog = compactCatalog
         });
     }
