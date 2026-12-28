@@ -139,6 +139,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
 
     return {
         "request_id": request_id,
+        "operation_id": operation_id,
         "host_id": "freecad",
         "host_version": ".".join(str(part) for part in App.Version()),
         "document_id": doc.Name,
