@@ -331,7 +331,7 @@ internal static class RevitNativeToolDispatcher
             if (!long.TryParse(ids[0], System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out long value))
                 throw new InvalidDataException("The target Revit ElementId is invalid.");
-            ElementId id = new ElementId(value);
+            ElementId id = CreateElementId(value);
             XYZ start = ToInternal(ReadPoint(previous.GetProperty("start_mm")));
             XYZ end = ToInternal(ReadPoint(previous.GetProperty("end_mm")));
             if (document.GetElement(id) is not ModelCurve existing ||
