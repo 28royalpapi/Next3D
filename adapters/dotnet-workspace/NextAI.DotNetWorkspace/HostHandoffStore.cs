@@ -102,7 +102,7 @@ public static class HostHandoffStore
     /// This queues a request; it is not evidence that the host executed it.
     /// </summary>
     public static string PublishApprovedNativeAction(string hostId, string applicationVersion,
-        string documentId, string toolId, string schemaHash, string argumentsJson)
+        string documentId, string toolId, string schemaHash, string argumentsJson, string? requestedIdempotencyKey = null)
     {
         string host = ValidateHost(hostId);
         using JsonDocument status = ReadConnectorStatus(host, maxAgeSeconds: 30)
@@ -151,8 +151,24 @@ public static class HostHandoffStore
 
         bool readOnly = selected.TryGetProperty("read_only", out JsonElement readOnlyNode) &&
             readOnlyNode.ValueKind == JsonValueKind.True;
+        string idempotencyKey = string.IsNullOrWhiteSpace(requestedIdempotencyKey)
+            ? Guid.NewGuid().ToString("N")
+            : requestedIdempotencyKey.Trim().ToLowerInvariant();
+        if (idempotencyKey.Length != 32 || idempotencyKey.Any(c => !Uri.IsHexDigit(c)))
+            throw new InvalidDataException("Native action idempotency_key must be a 32-character hexadecimal token.");
+
+        string fingerprintPayload = JsonSerializer.Serialize(new
+        {
+            host, liveVersion, liveSession, liveDocument, toolId, schemaHash = currentHash,
+            arguments = arguments.RootElement
+        });
+        using JsonDocument fingerprintDocument = JsonDocument.Parse(fingerprintPayload);
+        string payloadHash = ComputeSchemaHash(fingerprintDocument.RootElement);
+        string idempotencyDirectory = Path.Combine(RootDirectory, "native-actions", "idempotency", host);
+        Directory.CreateDirectory(idempotencyDirectory);
+        string idempotencyPath = Path.Combine(idempotencyDirectory, idempotencyKey + ".json");
+
         string requestId = Guid.NewGuid().ToString("N");
-        string idempotencyKey = Guid.NewGuid().ToString("N");
         var envelope = new
         {
             schema_version = "nextai.native-action.v1",
@@ -168,11 +184,41 @@ public static class HostHandoffStore
             approval_required = !readOnly,
             approval_status = readOnly ? "not_required" : "approved",
             idempotency_key = idempotencyKey,
+            payload_hash = payloadHash,
             created_at = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             state = "queued"
         };
+        string envelopeJson = JsonSerializer.Serialize(envelope, new JsonSerializerOptions { WriteIndented = true });
+
+        // CreateNew is the cross-process atomic reservation. Repeated submissions
+        // with the same logical key resolve to the original request; a key reused
+        // for different arguments is rejected rather than silently dropping work.
+        try
+        {
+            using var reservation = new FileStream(idempotencyPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            byte[] bytes = Encoding.UTF8.GetBytes(envelopeJson);
+            reservation.Write(bytes, 0, bytes.Length);
+            reservation.Flush(true);
+        }
+        catch (IOException) when (File.Exists(idempotencyPath))
+        {
+            using JsonDocument existing = JsonDocument.Parse(File.ReadAllText(idempotencyPath, Encoding.UTF8));
+            JsonElement old = existing.RootElement;
+            if (!string.Equals(old.GetProperty("payload_hash").GetString(), payloadHash, StringComparison.Ordinal))
+                throw new InvalidOperationException("This idempotency key was already used for a different native action. Create a new action approval to perform a distinct operation.");
+            string originalRequestId = old.GetProperty("request_id").GetString() ?? "";
+            if (originalRequestId.Length != 32 || originalRequestId.Any(c => !Uri.IsHexDigit(c)))
+                throw new InvalidDataException("The persisted idempotency record contains an invalid request ID.");
+            string resultPath = Path.Combine(RootDirectory, "native-actions", "results", originalRequestId + ".json");
+            string processingPath = Path.Combine(RootDirectory, "native-actions", "processing", host, originalRequestId + ".json");
+            string pendingPath = Path.Combine(RootDirectory, "native-actions", "pending", host, originalRequestId + ".json");
+            if (!File.Exists(resultPath) && !File.Exists(processingPath) && !File.Exists(pendingPath))
+                AtomicWrite(pendingPath, old.GetRawText());
+            return originalRequestId;
+        }
+
         string pending = Path.Combine(RootDirectory, "native-actions", "pending", host, requestId + ".json");
-        AtomicWrite(pending, JsonSerializer.Serialize(envelope, new JsonSerializerOptions { WriteIndented = true }));
+        AtomicWrite(pending, envelopeJson);
         return requestId;
     }
 
