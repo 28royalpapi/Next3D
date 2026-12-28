@@ -220,14 +220,14 @@
     }
   ],
   "key_gaps": [
-    "No source-authentic full-sheet engineering reference drawings are currently admitted in the Phase 3 branch after the rejected assistant-generated sheets were removed.",
+    "No original-source engineering drawing files are currently admitted into the Phase 3 source package. Four CC0 full-sheet preview PNGs are committed and user-approved, but they are not positive native-training records until original files, source identity and native reconstruction evidence are verified.",
     "The CC0 Innerscene four-bedroom duplex source family has a first-floor/roof/elevation/section set, but its exact matching ground-floor sheet still needs to be found and verified before it is a complete multi-storey bundle.",
     "The CC0 Innerscene 3BHK G+1 ground-floor plan and two-storey power-sheet candidates are separate source groups and must not be combined as one building without geometry/source identity proof.",
     "The Autodesk Snowdon Towers sample contains coordinated architecture, electrical, HVAC, plumbing, site and structural Revit models, but training/redistribution rights for exported images have not been confirmed.",
     "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
     "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
     "A CC0 same-building 17 x 9 m source family is identified (12/14 sheets); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
-    "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded.",
+    "The four user-approved CC0 preview PNGs (A-201, A-202, E-101 and PL-DETAIL) are committed and hash-tracked. Their original DXF/PDF/SVG source files are not yet materialized, and the previews are not positive native-training records.",
     "The M-101 source page is now identified as a same-17 x 9 m HVAC candidate (CC0), but it is not materialized or admitted and cannot satisfy both required building levels."
   ],
   "package_gate": {
