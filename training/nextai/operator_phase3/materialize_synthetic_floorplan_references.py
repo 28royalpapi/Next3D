@@ -118,13 +118,19 @@ def render_plan(row: dict) -> Image.Image:
         first, second = int(pair[0]), int(pair[1])
         if first < 0 or first >= len(nodes) or second < 0 or second >= len(nodes):
             continue
-        boundary = nodes[first]
-        room = nodes[second]
-        if str(room.get("class", "")).lower() in {"wall", "inside wall", "outside wall", "door", "window"}:
-            boundary, room = room, boundary
+        boundary_kinds = {"inside wall", "outside wall", "door", "outside door", "window"}
+        first_kind = str(nodes[first].get("class", "")).lower()
+        second_kind = str(nodes[second].get("class", "")).lower()
+        if first_kind in boundary_kinds and second_kind not in boundary_kinds:
+            boundary_index, room_index = first, second
+        elif second_kind in boundary_kinds and first_kind not in boundary_kinds:
+            boundary_index, room_index = second, first
+        else:
+            continue
+        boundary = nodes[boundary_index]
         if "points" not in boundary or not isinstance(boundary.get("points"), list):
             continue
-        border_points.setdefault(second, []).extend(
+        border_points.setdefault(room_index, []).extend(
             (float(p[0]), float(p[1])) for p in boundary["points"] if len(p) >= 2
         )
 
