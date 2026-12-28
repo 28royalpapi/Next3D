@@ -96,10 +96,90 @@ jobs:
                       verified.append(str(path))
               report[name] = {"expected_sha256": digest, "matching_paths": verified, "candidate_count": len(matches)}
           (Path("kaggle-qwen-input-diagnosis") / "phase2-output-fingerprint-report.json").write_text(
-              json.dumps(report, indent=2) + "\\n", encoding="utf-8"
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
           )
           for name, value in report.items():
-              print(name, "PASS" if len(value["matching_paths"]) == 1 else "PENDING", value)
+              passed = len(value["matching_paths"]) == 1
+              print(name, "PASS" if passed else "PENDING", value)
+              if not passed:
+                  raise SystemExit("PHASE2_FINAL_ARTIFACT_HASH_GATE_FAILED: " + name)
+          result = json.loads((root / "nextai-four-host-operator-resume-5200/training-output/training_result.json").read_text())
+          config = json.loads((root / "nextai-four-host-operator-resume-5200/training-output/training_config.json").read_text())
+          adapter = json.loads((root / "nextai-four-host-operator-resume-5200/training-output/adapter/adapter_config.json").read_text())
+          if result.get("phase") != "operator_phase2" or int(result.get("global_step", 0)) != 10000:
+              raise SystemExit("PHASE2_TRAINING_RESULT_STEP_GATE_FAILED")
+          if config.get("phase") != "operator_phase2" or int(config.get("max_steps", 0)) != 10000:
+              raise SystemExit("PHASE2_TRAINING_CONFIG_STEP_GATE_FAILED")
+          if adapter.get("base_model_name_or_path") != "Qwen/Qwen3.5-0.8B":
+              raise SystemExit("PHASE2_ADAPTER_BASE_MODEL_GATE_FAILED")
+          PY
+      - name: Create private hash-verified Phase 2 adapter dataset
+        if: success()
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import csv, hashlib, json, shutil, subprocess
+          from pathlib import Path
+          source = Path("kaggle-qwen-input-diagnosis/phase2-final-output/nextai-four-host-operator-resume-5200/training-output")
+          destination = Path("nextai-phase2-final-adapter-dataset")
+          adapter_source = source / "adapter"
+          adapter_target = destination / "phase2-final" / "adapter"
+          adapter_target.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(adapter_source / "adapter_config.json", adapter_target / "adapter_config.json")
+          shutil.copy2(adapter_source / "adapter_model.safetensors", adapter_target / "adapter_model.safetensors")
+          shutil.copy2(source / "training_result.json", destination / "phase2-final" / "training_result.json")
+          shutil.copy2(source / "training_config.json", destination / "phase2-final" / "training_config.json")
+          provenance = Path("training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json")
+          shutil.copy2(provenance, destination / "phase2-final" / "phase2_final_adapter_provenance.v1.json")
+          def sha(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          receipt = {
+              "schema_version": "nextai.phase2.final-adapter-input-verification.v1",
+              "artifact_type": "verified_recovery_from_final_adapter_provenance",
+              "status": "PASS",
+              "phase1_steps_completed": 6000,
+              "phase2_steps_completed": 10000,
+              "cumulative_steps_completed": 16000,
+              "final_adapter_fingerprint": {
+                  "adapter_config_sha256": sha(adapter_target / "adapter_config.json"),
+                  "adapter_weights_sha256": sha(adapter_target / "adapter_model.safetensors"),
+                  "base_model_name_or_path": "Qwen/Qwen3.5-0.8B"
+              },
+              "training_result_sha256": sha(destination / "phase2-final" / "training_result.json"),
+              "training_config_sha256": sha(destination / "phase2-final" / "training_config.json"),
+              "phase2_provenance_sha256": sha(destination / "phase2-final" / "phase2_final_adapter_provenance.v1.json"),
+              "recovery_note": "Exact SHA-256 matches against committed Phase 2 provenance. The original Kaggle kernel ended in ERROR after training during its post-training report cell; this package does not claim that cell passed or that domain evaluation is complete."
+          }
+          (destination / "phase2-final" / "phase2_final_adapter_input_verification_receipt.json").write_text(
+              json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+          )
+          (destination / "README.md").write_text(
+              "# NextAI Phase 2 final adapter input\\n\\n"
+              "Private internal dataset containing only the hash-verified Phase 2 10,000-step final adapter, its exact training result/configuration and provenance.\\n"
+              "The original Phase 2 Kaggle kernel status was ERROR after training during the post-training report cell. The adapter and result/configuration files were independently hash-verified; post-training domain evaluations remain pending.\\n",
+              encoding="utf-8"
+          )
+          metadata = {
+              "title": "NextAI Phase 2 Final Adapter — Hash Verified",
+              "id": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+              "licenses": [{"name": "Other"}]
+          }
+          (destination / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          listing = subprocess.run(["kaggle", "datasets", "list", "--mine", "--csv"], text=True, capture_output=True, check=True)
+          rows = list(csv.DictReader(listing.stdout.splitlines()))
+          slug = metadata["id"]
+          if any(row.get("ref") == slug for row in rows):
+              command = ["kaggle", "datasets", "version", "-p", str(destination), "-m",
+                         "Refresh hash-verified Phase 2 final adapter input", "--dir-mode", "zip"]
+          else:
+              command = ["kaggle", "datasets", "create", "-p", str(destination), "--dir-mode", "zip"]
+          result = subprocess.run(command, text=True, capture_output=True)
+          print(result.stdout)
+          print(result.stderr)
+          if result.returncode:
+              raise SystemExit("KAGGLE_PHASE2_ADAPTER_DATASET_UPLOAD_FAILED")
+          print("PHASE2_ADAPTER_DATASET_UPLOAD=PASS", slug)
           PY
       - name: Upload Qwen input diagnosis
         if: always()
