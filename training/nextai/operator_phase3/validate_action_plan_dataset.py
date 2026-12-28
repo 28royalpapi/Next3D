@@ -87,6 +87,12 @@ def _validate_visual_inputs(record: dict[str, Any], root: Path) -> tuple[list[di
         for field in ("path", "sha256", "drawing_id", "sheet_id", "sheet_type",
                       "discipline", "level", "source_type"):
             require(item.get(field) not in (None, ""), f"{rid}: reference_images[{index}] missing {field}")
+        require(item["source_type"] in {
+            "approved_reference_drawing",
+            "engineering_document_scan",
+            "native_application_state_snapshot",
+            "host_tool_inventory_ui_capture",
+        }, f"{rid}: unsupported reference image source_type")
         image_path = (root / str(item["path"])).resolve()
         require(image_path.is_relative_to(root.resolve()) and image_path.is_file(),
                 f"{rid}: reference image is missing or escapes dataset root")
@@ -181,9 +187,13 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
             f"{rid}: reference source-bundle SHA-256 mismatch")
     require(group.get("id"), f"{rid}: immutable reference_group.id is required")
 
+    sheet_types = {str(image["sheet_type"]) for image in images}
+    if group_family == "architectural_building":
+        required_architecture_sheets = set(budget["image_bundle_rules"]["required_architecture_sheets"])
+        require(required_architecture_sheets.issubset(sheet_types),
+                f"{rid}: architecture group must include ground and upper-floor plans")
     if group_family == "coordinated_mep_building":
-        sheet_types = {str(image["sheet_type"]) for image in images}
-        require(sheet_types == MEP_SHEETS,
+        require(MEP_SHEETS.issubset(sheet_types),
                 f"{rid}: coordinated MEP group must contain all eight same-building sheets; got {sorted(sheet_types)}")
     if group_family == "mechanical_component_assembly":
         sheet_types = {str(image["sheet_type"]) for image in images}
