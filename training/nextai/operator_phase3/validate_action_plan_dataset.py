@@ -84,14 +84,25 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
         aid = str(action.get("action_id") or "")
         tid = str(action.get("tool_id") or "")
         require(aid and aid not in action_ids, f"{rid}: duplicate/missing action_id at {index}")
-        action_ids.add(aid)
         require(tid in tool_index, f"{rid}: action references unknown host tool {tid}")
-        require(isinstance(action.get("arguments"), dict), f"{rid}: action arguments must be an object")
+        arguments = action.get("arguments")
+        require(isinstance(arguments, dict), f"{rid}: action arguments must be an object")
+        try:
+            from jsonschema import Draft202012Validator
+            tool_schema = tool_index[tid]["input_schema"]
+            Draft202012Validator.check_schema(tool_schema)
+            errors = sorted(Draft202012Validator(tool_schema).iter_errors(arguments),
+                            key=lambda error: list(error.path))
+        except ImportError as exc:
+            raise ValueError("jsonschema is required to validate native action arguments") from exc
+        require(not errors, f"{rid}: action {aid} arguments fail {tid} schema: " +
+                "; ".join(error.message for error in errors[:3]))
         require(action.get("expected_postconditions"), f"{rid}: action postconditions missing")
         require(action.get("verification_method"), f"{rid}: verification method missing")
         deps = action.get("depends_on", [])
         require(isinstance(deps, list) and all(dep in action_ids for dep in deps),
                 f"{rid}: dependencies must refer to earlier actions only")
+        action_ids.add(aid)
     require(record.get("review") and record["review"].get("status") == "approved",
             f"{rid}: record is not human-reviewed")
     return {"record_id": rid, "host": host, "split": record["split"],
