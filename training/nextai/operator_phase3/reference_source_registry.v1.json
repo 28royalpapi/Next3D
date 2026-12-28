@@ -161,14 +161,18 @@
           "title": "Cover sheet and sheet index (combined PDF noted)",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-g-001-cover-sheet-and-sheet-index-with-co-b1a1de95",
           "viewer_url": "https://www.innerscene.com/v/6j2y8qVaaxmQnU6DENan8r",
-          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-101",
           "discipline": "architecture",
           "title": "Site plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-101-site-plan-a12ea46b",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-201",
@@ -176,7 +180,9 @@
           "title": "Ground floor plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2",
           "viewer_url": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
-          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-202",
@@ -184,49 +190,63 @@
           "title": "Upper floor plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe",
           "viewer_url": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
-          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER"
+          "status": "LOCATED_SOURCE_PAGE_AND_VIEWER",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-203",
           "discipline": "architecture",
           "title": "Roof plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-203-roof-plan-077e4180",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-301",
           "discipline": "architecture",
           "title": "Front and rear elevations",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-301-front-and-rear-elevations-85d3a034",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-401",
           "discipline": "architecture",
           "title": "Building sections",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-401-building-sections-ee45738c",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-501",
           "discipline": "architecture",
           "title": "Wall section and details",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-501-wall-section-and-details-f720bdff",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "A-601",
           "discipline": "architecture",
           "title": "Door, window and room-finish schedules",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-601-door-window-and-room-finish-schedul-85a1f9de",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "S-101",
           "discipline": "structure",
           "title": "Foundation and framing plans",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-s-101-foundation-and-framing-plans-7da53b94",
-          "status": "LOCATED_SOURCE_PAGE"
+          "status": "LOCATED_SOURCE_PAGE",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "E-101",
@@ -234,7 +254,9 @@
           "title": "Electrical and lighting plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
           "status": "LOCATED_SOURCE_PAGE",
-          "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T"
+          "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T",
+          "materialization_status": "NOT_MATERIALIZED_BULK_DOWNLOAD_GUARD_DECOY_REJECTED",
+          "download_attempt_status": "HTTP_200_BUT_PAYLOAD_CONTAINS_BULK_DOWNLOADS_ARE_NOT_ALLOWED"
         },
         {
           "sheet": "M-101",
@@ -249,9 +271,10 @@
           "format": "DXF, PDF, SVG",
           "license": "CC0-1.0 public domain explicitly stated on source page",
           "source_description": "HVAC plan: furnace in mud room, supply trunk and branch ducts to registers, return grille and outdoor condensing unit; 17 x 9 m source family.",
-          "materialization_status": "NOT_MATERIALIZED",
+          "materialization_status": "BLOCKED_AUTOMATED_DOWNLOAD_HTTP_429",
           "positive_training_eligible": false,
-          "limitation": "This was already one of the indexed source pages. Its exact floor level, original DXF/PDF/SVG bytes and geometry alignment have not been verified. Do not count it as ground-floor and upper-floor HVAC."
+          "limitation": "This was already one of the indexed source pages. Its exact floor level, original DXF/PDF/SVG bytes and geometry alignment have not been verified. Do not count it as ground-floor and upper-floor HVAC.",
+          "download_attempt_status": "HTTP_429_TOO_MANY_REQUESTS"
         }
       ],
       "missing_sheets": [
@@ -280,10 +303,10 @@
         "Separate CC0 generic plumbing sheets exist and are linked on the review page, but they are not evidence of same-building plumbing for this house.",
         "Original DXF/PDF/SVG bytes and the combined PDF have not been downloaded into the repository."
       ],
-      "materialization_status": "NOT_MATERIALIZED_SOURCE_DOWNLOAD_ENDPOINT_NOT_ACCESSIBLE_IN_THIS_TOOL_SESSION",
+      "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
       "user_approval_status": "APPROVED_FOR_REFERENCE_PREVIEW_USE_NOT_POSITIVE_TRAINING_EVIDENCE",
-      "training_status": "HOLD_PENDING_FULL_INDEX_RECONCILIATION_ORIGINAL_SOURCE_DOWNLOAD_HASH_INSPECTION_AND_MEP_GAPS",
-      "caveat": "The source page describes this as a generic example with no real address and not for construction. It is suitable only as a CC0 drafting reconstruction reference, not a certified construction package.",
+      "training_status": "HOLD_PENDING_INDIVIDUAL_AUTHORIZED_SOURCE_DOWNLOADS_FULL_INDEX_RECONCILIATION_HASH_INSPECTION_AND_MEP_GAPS",
+      "caveat": "The source page describes this as a generic example with no real address and not for construction. It is suitable only as a CC0 drafting reconstruction reference, not a certified construction package. Automated API attempts returned bulk-download guard decoys for 11 sheets and HTTP 429 for M-101. The guard payloads are rejected and are not admitted as source files.",
       "viewer_access": {
         "ground_floor": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
         "upper_floor": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
@@ -309,7 +332,18 @@
         }
       ],
       "source_index_note": "The existing 12/14 source index includes G-001, A-101, A-201, A-202, A-203, A-301, A-401, A-501, A-601, S-101, E-101 and M-101. M-101 is one HVAC sheet only; exact level, original file bytes and same-building geometry alignment remain unverified. The two unindexed sheets and missing upper-floor electrical, upper-floor HVAC, and ground/upper plumbing sheets remain unresolved.",
-      "approval_note": "The user has approved the four committed reference preview PNGs (A-201, A-202, E-101 and PL-DETAIL) for reference use. This approval does not admit original DXF/PDF/SVG files, establish the M-101 floor level, resolve the two missing index sheets, or satisfy the same-building MEP gap."
+      "approval_note": "The user has approved the four committed reference preview PNGs (A-201, A-202, E-101 and PL-DETAIL) for reference use. This approval does not admit original DXF/PDF/SVG files, establish the M-101 floor level, resolve the two missing index sheets, or satisfy the same-building MEP gap.",
+      "download_audit": {
+        "workflow_run_id": 52309737807,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52309737807",
+        "attempted_sheet_count": 12,
+        "http_200_guard_decoys": 11,
+        "http_429_rate_limited": 1,
+        "accepted_original_source_file_count": 0,
+        "artifact_size_bytes": 23641,
+        "audit_result": "NO_ORIGINAL_SOURCE_FILES_ACCEPTED",
+        "note": "The Innerscene API returned small R11/R12 DXFs whose sole TEXT entity states 'BULK DOWNLOADS ARE NOT ALLOWED'. These are guard decoys, not source drawings. The materializer now rejects them. M-101 returned HTTP 429. Do not use the decoy files for training or native reconstruction."
+      }
     },
     {
       "id": "habs-pa-6775-margaret-esherick-house-sheet-1",
