@@ -82,12 +82,13 @@ class NativeActionHandoffTests(unittest.TestCase):
             "coordinate_system": "document_world",
         }
 
-    def publish(self, *, arguments=None, tool_id=None, schema_hash=None):
+    def publish(self, *, arguments=None, tool_id=None, schema_hash=None, idempotency_key=None):
         return publish_approved_native_action(
             self.host, self.version, self.document_id,
             tool_id or self.tool["tool_id"],
             schema_hash or self.tool["schema_sha256"],
             self.arguments() if arguments is None else arguments,
+            idempotency_key=idempotency_key,
         )
 
     def test_approved_native_action_round_trips_with_live_receipt(self):
@@ -134,6 +135,43 @@ class NativeActionHandoffTests(unittest.TestCase):
             / "results" / f"{queued['request_id']}.json"
         )
         self.assertTrue(result_path.is_file())
+
+    def test_duplicate_approval_with_same_idempotency_key_returns_original_request(self):
+        key = "a" * 32
+        first = self.publish(idempotency_key=key)
+        second = self.publish(idempotency_key=key)
+        self.assertEqual(first["request_id"], second["request_id"])
+        self.assertEqual(first["status"], "queued")
+        self.assertEqual(second["status"], "deduplicated")
+        pending_files = list(
+            (Path(self.temp.name) / "NextAI" / "handoff" / "native-actions"
+             / "pending" / self.host).glob("*.json")
+        )
+        self.assertEqual(len(pending_files), 1)
+
+    def test_reusing_idempotency_key_for_different_arguments_is_rejected(self):
+        key = "b" * 32
+        self.publish(idempotency_key=key)
+        changed = self.arguments()
+        changed["end"] = [6000, 0, 0]
+        with self.assertRaisesRegex(HandoffError, "different native action"):
+            self.publish(arguments=changed, idempotency_key=key)
+
+    def test_distinct_approval_keys_allow_intentional_identical_operations(self):
+        first = self.publish(idempotency_key="c" * 32)
+        second = self.publish(idempotency_key="d" * 32)
+        self.assertNotEqual(first["request_id"], second["request_id"])
+        self.assertEqual(first["status"], "queued")
+        self.assertEqual(second["status"], "queued")
+
+    def test_idempotency_key_recovery_requeues_orphaned_pending_action(self):
+        key = "e" * 32
+        first = self.publish(idempotency_key=key)
+        pending = Path(first["path"])
+        pending.unlink()
+        second = self.publish(idempotency_key=key)
+        self.assertEqual(first["request_id"], second["request_id"])
+        self.assertTrue(Path(second["path"]).is_file())
 
     def test_live_schema_rejects_invalid_arguments_before_queueing(self):
         with self.assertRaisesRegex(HandoffError, "schema validation"):
