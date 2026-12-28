@@ -64,10 +64,10 @@ def fetch_rows(split: str, offset: int, length: int, retries: int = 5) -> list[d
     raise RuntimeError(f"Could not retrieve {split}@{offset} after {retries} attempts.")
 
 
-def write_bytes(path: Path, data: bytes) -> dict:
+def write_bytes(path: Path, data: bytes, root: Path) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    return {"path": str(path), "bytes": len(data), "sha256": sha256_bytes(data)}
+    return {"path": str(path.relative_to(root)), "bytes": len(data), "sha256": sha256_bytes(data)}
 
 
 def main() -> int:
@@ -118,7 +118,7 @@ def main() -> int:
                     raise RuntimeError(f"{sample_id} STEP file failed ISO-10303-21 signature check.")
                 if field == "stl_file" and not payload.startswith(b"solid") and len(payload) < 84:
                     raise RuntimeError(f"{sample_id} STL payload is too small to be valid.")
-                info = write_bytes(sample_dir / filename, payload)
+                info = write_bytes(sample_dir / filename, payload, output)
                 info["sha256"] = sha256_bytes(payload)
                 files[field] = info
 
@@ -129,10 +129,10 @@ def main() -> int:
                 payload = decode_base64(encoded)
                 if not payload.startswith(b"\x89PNG\r\n\x1a\n"):
                     raise RuntimeError(f"{sample_id} {field} failed PNG signature check.")
-                files[field] = write_bytes(sample_dir / f"{field}.png", payload)
+                files[field] = write_bytes(sample_dir / f"{field}.png", payload, output)
 
             operations = row.get("cadquery_ops_json", "[]")
-            parsed_operations = json.loads(operations)
+            parsed_operations = json.loads(operations) if isinstance(operations, str) else operations
             ops_path = sample_dir / "operations.json"
             ops_path.write_text(json.dumps(parsed_operations, indent=2) + "\n", encoding="utf-8")
             files["cadquery_ops_json"] = {
