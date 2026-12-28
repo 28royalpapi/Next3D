@@ -41,6 +41,17 @@ APPROVED_SHEETS = (
             "visible_features": ["external perimeter", "internal partitions", "door swings", "window openings", "grid references", "dimensions", "central dog-leg / half-turn stair"],
             "coordination": ["preserve the stair position for upper-floor alignment", "preserve room adjacency and circulation", "do not create a wall through a door or window opening"],
         },
+        "source_reading_targets": {
+            "dimension_status": "visually_read_from_existing_dimension_strings; verify again against raster and source requirements before native mutation",
+            "dimension_schedule": [
+                {"id": "A-201-overall-width", "value": 17000, "unit": "mm", "direction": "x", "status": "visually_measured", "evidence": "overall dimension string along the lower edge of the plan"},
+                {"id": "A-201-overall-depth", "value": 9000, "unit": "mm", "direction": "y", "status": "visually_measured", "evidence": "overall vertical dimension string at the right side of the plan"},
+            ],
+            "grid_axes": {"x": ["1", "2", "3", "4", "5"], "y": ["A", "B", "C", "D", "E"]},
+            "room_labels": ["FAMILY", "POWDER", "KITCHEN", "PANTRY", "MUD/LAUNDRY", "LIVING", "FOYER", "DINING", "GARAGE", "PORCH"],
+            "observed_relationships": ["garage is attached to the right side of the ground floor", "central dog-leg/half-turn stair is between the main room zones", "door swing arcs and window wall interruptions are visible"],
+            "unknowns_not_to_invent": ["wall thickness unless dimensioned separately", "individual room dimensions where text is not legible", "wall/door/window heights", "stair riser and tread dimensions"],
+        },
     },
     {
         "sheet_id": "A-202",
@@ -59,6 +70,17 @@ APPROVED_SHEETS = (
             "visible_features": ["stair and landing", "room partitions", "door swings", "window openings", "grid references", "dimensions", "garage roof below"],
             "coordination": ["align stair and stairwell with A-201", "keep the upper floor distinct from the ground floor", "preserve room adjacency, circulation and openings"],
         },
+        "source_reading_targets": {
+            "dimension_status": "visually_read_from_existing_dimension_strings; validate exact readings against the source raster before mutation",
+            "dimension_schedule": [
+                {"id": "A-202-upper-plate-width", "value": 10000, "unit": "mm", "direction": "x", "status": "visually_measured", "evidence": "overall dimension string along the lower edge of the upper-floor plan"},
+                {"id": "A-202-upper-plate-depth", "value": 9000, "unit": "mm", "direction": "y", "status": "visually_measured", "evidence": "overall vertical dimension string at the right side of the upper-floor plan"},
+            ],
+            "grid_axes": {"x": ["1", "2", "3", "4"], "y": ["A", "B", "C", "D"]},
+            "room_labels": ["PRIMARY BED", "ENSUITE", "WIC", "STUDY", "HALL BATH", "BED 2", "BED 3", "LANDING"],
+            "observed_relationships": ["upper-floor footprint is distinct from the 17 m ground-floor overall envelope", "garage roof is shown below to the right and is not an upper-floor room", "stair/landing aligns vertically with A-201"],
+            "unknowns_not_to_invent": ["individual room sizes not legible from the preview", "floor-to-floor height", "slab thickness", "clear ceiling height", "stair riser/tread geometry"],
+        },
     },
     {
         "sheet_id": "E-101",
@@ -76,6 +98,17 @@ APPROVED_SHEETS = (
             "visible_features": ["lighting symbols", "switch symbols", "receptacle / outlet symbols", "room layout", "electrical legend"],
             "coordination": ["relate devices to the architectural rooms", "preserve symbol types from the legend", "do not invent voltage, load, circuit capacity or cable sizing"],
         },
+        "source_reading_targets": {
+            "dimension_status": "visually_read_from_the_existing_sheet_dimension_strings",
+            "dimension_schedule": [
+                {"id": "E-101-plan-width", "value": 10000, "unit": "mm", "direction": "x", "status": "visually_measured", "evidence": "overall dimension string below the electrical floor plan"},
+                {"id": "E-101-plan-depth", "value": 8000, "unit": "mm", "direction": "y", "status": "visually_measured", "evidence": "overall vertical dimension string at the left of the electrical floor plan"},
+            ],
+            "visible_rooms": ["FAMILY", "POWDER", "KITCHEN", "LIVING", "STAIR", "FOYER", "PANTRY", "MUD/LAUNDRY", "DINING"],
+            "visible_symbols": ["ceiling-light symbol", "outlet/receptacle symbol", "switch symbol", "legend table"],
+            "legend_policy": "Read the actual legend rows and map each drawn symbol by its source label; do not infer an unreadable legend row from icon appearance alone.",
+            "unknowns_not_to_invent": ["voltage", "connected load", "circuit rating", "wire gauge", "breaker size", "unshown conduit routes"],
+        },
     },
     {
         "sheet_id": "PL-DETAIL",
@@ -92,6 +125,19 @@ APPROVED_SHEETS = (
             "units": "mm",
             "visible_features": ["kitchen fixture layout", "bathroom fixtures", "hot/cold water routes", "waste/drain routes", "fixture connections", "detail dimensions"],
             "coordination": ["keep kitchen and bathroom as separate details", "preserve only dimensions and labels legible on the source", "do not invent pipe diameter, pressure, fall, code compliance or unseen riser routing"],
+        },
+        "source_reading_targets": {
+            "dimension_status": "visually_read_from_the_existing_detail_dimension_strings",
+            "dimension_schedule": [
+                {"id": "PL-DETAIL-kitchen-width", "value": 3000, "unit": "mm", "direction": "x", "status": "visually_measured", "evidence": "dimension string below the kitchen enlarged plan"},
+                {"id": "PL-DETAIL-kitchen-depth", "value": 3500, "unit": "mm", "direction": "y", "status": "visually_measured", "evidence": "vertical dimension string at the right side of the kitchen plan"},
+                {"id": "PL-DETAIL-bathroom-width", "value": 2500, "unit": "mm", "direction": "x", "status": "visually_measured", "evidence": "dimension string below the bathroom enlarged plan"},
+                {"id": "PL-DETAIL-bathroom-depth", "value": 2000, "unit": "mm", "direction": "y", "status": "visually_measured", "evidence": "vertical dimension string at the right side of the bathroom plan"},
+            ],
+            "separate_detail_views": ["KITCHEN / COCINA 1:25", "BATHROOM / BAÑO 1:25"],
+            "visible_route_families": ["hot/cold supply linework", "waste/drain linework", "fixture connection linework", "direction arrows"],
+            "legend_policy": "Use only the actual line labels/notes visible on the sheet to classify supply and waste routes; do not infer route size or pressure from colour.",
+            "unknowns_not_to_invent": ["pipe diameter unless explicitly legible in a leader", "pressure", "fixture flow rate", "waste gradient unless explicitly labelled", "vent/soil stack connection outside the detail", "code compliance"],
         },
     },
 )
@@ -390,7 +436,7 @@ def _host_system_prompt(host: str, principles: str) -> str:
 def _image_message_context(sheet: dict[str, Any], host: str, operations: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "task": "interpret_drawing_and_prepare_native_action_plan",
-        "drawing": {key: sheet[key] for key in ("sheet_id", "discipline", "level", "title", "license", "observations")},
+        "drawing": {key: sheet[key] for key in ("sheet_id", "discipline", "level", "title", "license", "observations", "source_reading_targets")},
         "target_application": host,
         "runtime_adapter_tools": RUNTIME_TOOLS[host],
         "drawing_interpretation_output_contract": DRAWING_INTERPRETATION_OUTPUT_CONTRACT,
@@ -471,6 +517,7 @@ def _sheet_target(sheet: dict[str, Any], host: str, source_kind: str) -> dict[st
         "source_discipline": sheet["discipline"],
         "source_sheet_id": sheet["sheet_id"],
         "visible_or_source_confirmed_facts": sheet.get("observations", {}),
+        "source_reading_targets": sheet.get("source_reading_targets", {}),
         "interpretation": (
             "Extract the actual rooms, wall boundaries, doors/windows/stair or discipline symbols/routes that are visibly "
             "present. Preserve source labels, scale and dimensions only where legible or source-confirmed."
@@ -1327,6 +1374,7 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
         "phase2_source_fingerprint": "unchanged-and-not-imported",
         "approved_user_reference_sheet_ids": [sheet["sheet_id"] for sheet in APPROVED_SHEETS],
         "approved_user_reference_count": len(APPROVED_SHEETS),
+        "approved_drawing_reading_targets": {sheet["sheet_id"]: sheet.get("source_reading_targets", {}) for sheet in APPROVED_SHEETS},
         "approved_reference_image_hashes": {
             sheet["sheet_id"]: sha256_file(output_dir / "images" / "approved" / Path(sheet["path"]).name)
             for sheet in APPROVED_SHEETS
