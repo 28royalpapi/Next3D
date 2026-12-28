@@ -308,7 +308,7 @@
           "same_building_relationship": "NOT_ESTABLISHED_DO_NOT_MERGE_WITH_17X9M_HOUSE"
         }
       ],
-      "source_index_note": "The existing 12/14 source index includes G-001, A-101, A-201, A-202, A-203, A-301, A-401, A-501, A-601, S-101, E-101 and M-101. M-101 is one HVAC sheet only; exact level, original file bytes and same-building geometry alignment remain unverified. The two unindexed sheets and matching upper-floor electrical/HVAC and ground/upper plumbing sheets remain unresolved."
+      "source_index_note": "The existing 12/14 source index includes G-001, A-101, A-201, A-202, A-203, A-301, A-401, A-501, A-601, S-101, E-101 and M-101. M-101 is one HVAC sheet only; exact level, original file bytes and same-building geometry alignment remain unverified. The two unindexed sheets and missing upper-floor electrical, upper-floor HVAC, and ground/upper plumbing sheets remain unresolved."
     },
     {
       "id": "habs-pa-6775-margaret-esherick-house-sheet-1",
