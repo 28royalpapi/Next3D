@@ -2,6 +2,7 @@ import importlib.util
 import io
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -19,6 +20,26 @@ class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
         self.assertEqual(MATERIALIZER.classify_file(b"<?xml version='1.0'?><svg></svg>"), "svg")
         self.assertEqual(MATERIALIZER.classify_file(b"0\\nSECTION\\n2\\nENTITIES\\n0\\nEOF\\n"), "dxf")
         self.assertEqual(MATERIALIZER.classify_file(b"PK\\x03\\x04"), "zip")
+
+    def test_innerscene_bulk_download_guard_dxf_is_rejected_not_materialized(self):
+        payload = (
+            b"0\\nSECTION\\n2\\nENTITIES\\n0\\nTEXT\\n1\\n"
+            b"BULK DOWNLOADS ARE NOT ALLOWED. INNERSCENE.COM/TOOLS/LIBRARY. REF TEST"
+        )
+        self.assertTrue(MATERIALIZER.is_bulk_download_guard(payload))
+
+        class FakeResponse(io.BytesIO):
+            status = 200
+            headers = {"Content-Type": "application/octet-stream"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with patch.object(MATERIALIZER.urllib.request, "urlopen", return_value=FakeResponse(payload)):
+            data, metadata = MATERIALIZER.download("https://www.innerscene.com/api/library/test/download")
+        self.assertIsNone(data)
+        self.assertEqual(metadata["status"], "REJECTED_BULK_DOWNLOAD_GUARD_DECOY")
 
     def test_safe_zip_extraction_preserves_valid_source_file(self):
         buffer = io.BytesIO()
@@ -44,6 +65,7 @@ class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
         self.assertIn('"positive_training_eligible": False', source)
         self.assertIn('"materialization_complete": False', source)
         self.assertIn("not native host action traces", source)
+        self.assertIn("REJECTED_BULK_DOWNLOAD_GUARD_DECOY", source)
         self.assertIn("derived_from_observed_innerscene_api_pattern_unverified_until_http_success", source)
 
     def test_all_source_downloads_are_hash_recorded(self):
