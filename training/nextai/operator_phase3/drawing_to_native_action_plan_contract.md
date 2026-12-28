@@ -45,6 +45,10 @@ One reference group represents one exact drawing/image bundle and one confirmed-
 
 Every group member must use the identical ordered image bundle and requirements hash, while retaining its own host-specific capability catalogue and independently authored action plan. Every group stays in one train, validation or test split. Cross-host export/import is not a valid reconstruction plan.
 
+## Current MEP capability boundary
+
+The coordinated MEP source package in this planning dataset represents **drawing-level MEP sheet reconstruction**. The current Revit MEP adapter creates editable native 2D detail-curve/text-note overlays, not connected Pipe/Duct/CableTray/Conduit systems; AutoCAD and FreeCAD MEP builders likewise create editable schematics and do not perform engineering sizing, code compliance or clash validation. BIMCraft MEP support must be discovered from its installed live MCP/command catalogue and is not assumed. A record must state this scope and include the exact limitations in its host catalogue. Do not label these plans as connected MEP system modelling or engineering design. If connected MEP system creation becomes a required task, the native adapters must first expose and validate those native operations.
+
 ## Drawing interpretation rules
 
 - Read dimension text where legible and record the exact string and its position. State units and do not silently scale or convert.
