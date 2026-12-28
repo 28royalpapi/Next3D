@@ -730,7 +730,44 @@ public sealed class BIMCraftMcpService : IDisposable
                 read_only = readOnly.Contains(name)
             });
         }
+        if (CanBuildNativeFloorPlan())
+        {
+            using JsonDocument floorPlanSchema = JsonDocument.Parse(
+                """{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}""");
+            tools.Add(new
+            {
+                host = "bimcraft",
+                tool_id = "bimcraft.create_floor_plan",
+                schema_version = "bimcraft-live-command-builder-" + _serverVersion,
+                schema = JsonSerializer.Deserialize<object>(floorPlanSchema.RootElement.GetRawText()),
+                schema_sha256 = HostHandoffStore.ComputeSchemaHash(floorPlanSchema.RootElement),
+                read_only = false
+            });
+        }
         return tools;
+    }
+
+    private bool CanBuildNativeFloorPlan()
+    {
+        if (!_mcpTools.ContainsKey("script") || !_mcpTools.ContainsKey("list_commands") ||
+            _nativeCommandCatalog.ValueKind == JsonValueKind.Undefined)
+            return false;
+        try
+        {
+            var records = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            CollectCommandRecords(_nativeCommandCatalog, records);
+            foreach (string id in new[] { "level", "type", "wall", "floor", "room" })
+                RequireCommand(records, id, id switch
+                {
+                    "level" => new[] { "elevation", "name" },
+                    "type" => new[] { "category", "name", "thickness" },
+                    "wall" => new[] { "points", "height", "type", "level" },
+                    "floor" => new[] { "boundary", "type", "level" },
+                    _ => new[] { "point", "level", "name" }
+                });
+            return true;
+        }
+        catch { return false; }
     }
 
     private string ResolveActiveDocumentId()
@@ -787,9 +824,11 @@ public sealed class BIMCraftMcpService : IDisposable
         if (!toolId.StartsWith("bimcraft.", StringComparison.Ordinal))
             throw new InvalidOperationException("The action is not addressed to the BIMCraft native connector.");
         string mcpName = toolId.Substring("bimcraft.".Length);
+        JsonElement arguments = action.GetProperty("arguments");
+        if (mcpName == "create_floor_plan")
+            return ExecuteFloorPlanNativeAction(requestId, operationId, activeDocument, arguments);
         if (!_mcpTools.ContainsKey(mcpName))
             throw new InvalidOperationException("BIMCraft no longer advertises MCP tool " + mcpName + ".");
-        JsonElement arguments = action.GetProperty("arguments");
 
         // Read-only tools use the exact live input schema and return their actual
         // MCP result. The only generic write tool exposed is BIMCraft's live script
@@ -844,6 +883,47 @@ public sealed class BIMCraftMcpService : IDisposable
             post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
             saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private string ExecuteFloorPlanNativeAction(string requestId, string operationId,
+        string activeDocument, JsonElement arguments)
+    {
+        if (!CanBuildNativeFloorPlan())
+            throw new InvalidOperationException("The live BIMCraft command catalogue no longer advertises the native level/type/wall/floor/room operations required for a floor plan.");
+        string json = arguments.GetProperty("floor_plan_json").GetString() ?? "";
+        using JsonDocument parsed = JsonDocument.Parse(json);
+        Dictionary<string, JsonElement> records = LoadCommandRecords();
+        string script = BuildScript(parsed.RootElement, records, requestId);
+        ValidateLiveBimCraftScript(script);
+
+        JsonElement before = CallTool("inspect_model", new { });
+        JsonElement preview = CallTool("script", new { text = script, atomic = true, dry_run = true });
+        if (IndicatesFailure(preview))
+            throw new InvalidOperationException("BIMCraft floor-plan dry-run failed: " + preview.GetRawText());
+        JsonElement execution = CallTool("script", new { text = script, atomic = true, dry_run = false });
+        if (IndicatesFailure(execution))
+            throw new InvalidOperationException("BIMCraft atomic floor-plan execution failed: " + execution.GetRawText());
+        JsonElement after = CallTool("inspect_model", new { });
+        if (string.Equals(before.GetRawText(), after.GetRawText(), StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft did not show a changed model after the floor-plan script.");
+        List<string> ids = CollectModelObjectIds(after);
+        if (ids.Count == 0)
+            throw new InvalidOperationException("BIMCraft post-execution inspection returned no native model object IDs; the floor plan cannot be marked verified.");
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId,
+            host_id = "bimcraft", host_version = _serverVersion,
+            document_id = activeDocument, tool_id = "bimcraft.create_floor_plan",
+            status = "succeeded", verified = true,
+            native_operation = "BIMCraft live MCP script atomic floor-plan command batch",
+            native_object_ids = ids, native_command_ids = script.Split('\n')
+                .Select(line => line.Split(' ')[0]).ToArray(),
+            dry_run = preview, execution, post_execution_inspection = after,
+            verification = new { model_snapshot_changed = true, native_object_ids_observed = ids.Count },
+            saved = false, save_reopen = "not_performed",
+            limitations = new[] { "The current BIMCraft floor-plan command builder rejects door/window openings until the live command catalogue provides and the adapter implements suitable native opening commands." }
         });
     }
 
