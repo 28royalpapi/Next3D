@@ -63,6 +63,49 @@ def make_fake_msd_pack(root: Path) -> Path:
     return root
 
 
+def make_fake_mechanical_pack(root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    source_image = root / "drawing.png"
+    source_image.write_bytes(TINY_PNG)
+    records = []
+    counts = {"train": 1342, "validation": 335, "test": 212}
+    family_offsets = {"train": 0, "validation": 8, "test": 12}
+    family_counts = {"train": 8, "validation": 4, "test": 5}
+    for split, count in counts.items():
+        for index in range(count):
+            family = f"assembly-family-{family_offsets[split] + (index % family_counts[split]):02d}"
+            records.append({
+                "record_id": f"mechanical-{split}-{index:04d}",
+                "split": split,
+                "base_assembly_id": family,
+                "variant_id": f"variant-{index % 20:02d}",
+                "task": "interpret_mechanical_drawing",
+                "unit_system": "mm",
+                "template": "orthographic-plus-isometric",
+                "image_path": "drawing.png",
+                "image_sha256": action_plans.sha256_file(source_image),
+                "license": "MIT",
+                "attribution": "MIT test fixture",
+                "generated_parametric_reference": True,
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+            })
+    manifest = {
+        "schema_version": "nextai.mechanical-reference-pack.v1",
+        "status": "PASS",
+        "dataset_id": "Rokala/as9100d-asme-y145-vlm-dataset",
+        "dataset_revision": "aae6781d732c4d53383ed7e56213f61a5184e288",
+        "license": "MIT",
+        "native_execution_evidence": False,
+        "source_assembly_family_count": 17,
+        "source_description": "Parametric drawing test fixture",
+        "split_counts": counts,
+        "records": records,
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return root
+
+
 class Phase3ActionPlanDatasetTests(unittest.TestCase):
     def test_builds_full_four_host_action_plan_data_from_approved_images_and_pinned_references(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -79,6 +122,10 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(manifest["native_trace_quota_contribution"], 0)
             self.assertFalse(manifest["desktop_acceptance_required_before_training"])
             self.assertTrue(manifest["desktop_acceptance_required_before_native_operator_release"])
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["autocad"], 1342)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["freecad"], 1342)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["revit"], 0)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["bimcraft"], 0)
 
             for split, per_host in (("train", 200), ("validation", 40), ("test", 50)):
                 for host in action_plans.HOSTS:
