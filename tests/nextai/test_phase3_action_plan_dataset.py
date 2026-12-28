@@ -111,13 +111,20 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             temp_root = Path(temp)
             msd = make_fake_msd_pack(temp_root / "msd")
+            mechanical = make_fake_mechanical_pack(temp_root / "mechanical")
             output = temp_root / "action-plans"
-            report = action_plans.build_action_plan_dataset(ROOT, output, msd)
+            report = action_plans.build_action_plan_dataset(ROOT, output, msd, mechanical)
 
             manifest = json.loads((output / "dataset_manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(manifest["schema_version"], action_plans.ACTION_PLAN_SCHEMA)
             self.assertEqual(manifest["approved_user_reference_sheet_ids"], ["A-201", "A-202", "E-101", "PL-DETAIL"])
+            self.assertEqual(manifest["supplemental_architecture_source"]["dataset_id"], "philippds/modified-swiss-dwellings-enriched")
+            self.assertEqual(manifest["supplemental_mechanical_source"]["dataset_id"], "Rokala/as9100d-asme-y145-vlm-dataset")
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["autocad"], 1342)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["freecad"], 1342)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["revit"], 0)
+            self.assertEqual(manifest["mechanical_plan_counts"]["train"]["bimcraft"], 0)
             self.assertEqual(manifest["native_execution_records"], 0)
             self.assertEqual(manifest["native_trace_quota_contribution"], 0)
             self.assertFalse(manifest["desktop_acceptance_required_before_training"])
@@ -142,6 +149,15 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual({row["application"] for row in a201}, set(action_plans.HOSTS))
             self.assertEqual(len({row["source_image_sha256"] for row in a201}), 1)
             self.assertEqual(len({row["images"][0] for row in a201}), 1)
+            self.assertEqual(
+                a201[0]["messages"][-1]["role"],
+                "assistant",
+            )
+            plan = json.loads(a201[0]["messages"][-1]["content"])
+            self.assertEqual(plan["native_builder_contract_reference"]["schema_version"], "1.0.0")
+            self.assertIn("host_builder_capabilities_and_limits", plan)
+            self.assertIn("multi_storey_contract_reference", plan)
+            self.assertEqual(plan["execution_status"], "NOT_EXECUTED_PLAN_ONLY")
 
             validated = validate_phase3_action_plan_manifest(
                 manifest, data_dir=output, max_steps=6000
