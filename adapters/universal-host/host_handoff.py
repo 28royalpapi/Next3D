@@ -390,6 +390,7 @@ def claim_next_native_action(host_id: str, application_version: str,
             os.replace(path, target)
         except OSError:
             continue
+        value: dict[str, Any] | None = None
         try:
             value = json.loads(target.read_text(encoding="utf-8"))
             if (value.get("schema_version") != "nextai.native-action.v1"
@@ -410,7 +411,31 @@ def claim_next_native_action(host_id: str, application_version: str,
             if error:
                 raise HandoffError("Native action arguments failed live schema validation: " + error)
             return value, target
-        except Exception:
+        except Exception as exc:
+            # Return a rejection result for valid envelopes so the assistant can
+            # explain why a request was not executed instead of timing out silently.
+            if isinstance(value, dict):
+                request_id = str(value.get("request_id") or "")
+                operation_id = str(value.get("operation_id") or "")
+                if (len(request_id) == 32 and all(c in "0123456789abcdef" for c in request_id)
+                        and operation_id):
+                    _write_json(root_dir() / "native-actions" / "results" / f"{request_id}.json", {
+                        "schema_version": "nextai.native-action-receipt.v1",
+                        "request": value,
+                        "result": {
+                            "request_id": request_id,
+                            "operation_id": operation_id,
+                            "host_id": host,
+                            "status": "rejected",
+                            "verified": False,
+                            "native_operation": "not_executed",
+                            "native_object_ids": [],
+                            "error": str(exc),
+                            "saved": False,
+                            "save_reopen": "not_performed",
+                        },
+                        "completed_at": datetime.now(timezone.utc).isoformat(),
+                    })
             target.unlink(missing_ok=True)
             raise
     return None
