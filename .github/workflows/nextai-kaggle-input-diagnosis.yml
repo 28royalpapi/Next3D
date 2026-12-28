@@ -31,13 +31,16 @@ jobs:
             kaggle datasets files --help
             echo "===== PHASE 2 FINAL KERNEL STATUS ====="
             kaggle kernels status habeeblateef/nextai-four-host-native-operator-resume-5200 || true
-            kaggle kernels logs habeeblateef/nextai-four-host-native-operator-resume-5200 || true
             echo "===== PHASE 3 6000-STEP KERNEL STATUS ====="
             kaggle kernels status habeeblateef/nextai-phase3-native-operator-6000 || true
-            kaggle kernels logs habeeblateef/nextai-phase3-native-operator-6000 || true
+            echo "===== PHASE 2 KERNEL METADATA PULL ====="
+            mkdir -p kaggle-qwen-input-diagnosis/phase2-kernel-metadata
+            kaggle kernels pull habeeblateef/nextai-four-host-native-operator-resume-5200 -p kaggle-qwen-input-diagnosis/phase2-kernel-metadata --metadata || true
             echo "===== PHASE 3 KERNEL METADATA PULL ====="
             mkdir -p kaggle-qwen-input-diagnosis/phase3-kernel-metadata
             kaggle kernels pull habeeblateef/nextai-phase3-native-operator-6000 -p kaggle-qwen-input-diagnosis/phase3-kernel-metadata --metadata || true
+            echo "===== KERNEL OUTPUT COMMAND HELP ====="
+            kaggle kernels output --help || true
             echo "===== USER DATASET INVENTORY ====="
             kaggle datasets list --mine --csv || true
             echo "===== GPU QUOTA ====="
