@@ -6,6 +6,7 @@ on:
       - nextai-native-connectors-20261228
     paths:
       - "training/nextai/operator_phase3/materialize_zero_to_cad_mechanical_references.py"
+      - "tests/nextai/test_phase3_mechanical_reference_materializer.py"
       - ".github/workflows/nextai-phase3-synthetic-mechanical-pack.yml"
   workflow_dispatch:
 
