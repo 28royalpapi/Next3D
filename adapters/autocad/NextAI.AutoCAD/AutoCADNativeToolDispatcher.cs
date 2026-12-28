@@ -8,6 +8,8 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
+using NextAI.DotNetWorkspace;
+using Exception = System.Exception;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace NextAI.AutoCAD;
@@ -122,10 +124,10 @@ internal static class AutoCADNativeToolDispatcher
             else if (value.ValueKind == JsonValueKind.Array &&
                      (key.EndsWith("_ids", StringComparison.OrdinalIgnoreCase) ||
                       key.EndsWith("_object_ids", StringComparison.OrdinalIgnoreCase)))
-                foreach (JsonElement item in value.EnumerateArray())
-                    if (item.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(item.ToString());
+                foreach (JsonElement idItem in value.EnumerateArray())
+                    if (idItem.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(idItem.ToString());
             else if (value.ValueKind == JsonValueKind.Array)
-                foreach (JsonElement item in value.EnumerateArray()) Visit(item, key);
+                foreach (JsonElement childItem in value.EnumerateArray()) Visit(childItem, key);
         }
         Visit(receipt.RootElement, "");
         return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
