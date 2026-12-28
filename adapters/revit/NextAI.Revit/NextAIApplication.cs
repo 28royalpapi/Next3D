@@ -269,18 +269,6 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         var doc = uiapp.ActiveUIDocument?.Document;
         LastKnownDocumentId = RevitNativeToolDispatcher.ActiveDocumentId(doc);
         LastContextRefreshUtc = DateTime.UtcNow;
-        try
-        {
-            HostHandoffStore.WriteConnectorStatus(
-                "revit", "Autodesk Revit", uiapp.Application.VersionNumber,
-                "revit-dotnet", "0.2.0",
-                nativeUiCatalog: null,
-                availableNativeTools: RevitNativeToolDispatcher.BuildLiveTools(),
-                documentId: LastKnownDocumentId,
-                sessionId: RevitNativeToolDispatcher.SessionId);
-        }
-        catch { /* The Revit API transaction path remains usable without standalone handoff files. */ }
-
         string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         if (request == RequestKind.RefreshContext) return;
         if (doc is null)
