@@ -441,52 +441,102 @@ internal static class AutoCADNativeToolDispatcher
         double scale = UnitScaleToDrawing(document.Database, "mm");
         Solid3d solid = BuildControlledMechanicalSeed(spec.RootElement, scale,
             out double[] expected, out string label, out string? threadNote, out double expectedVolumeMm3);
-        ObjectId id;
+        ObjectId id = ObjectId.Null;
+        bool appended = false;
         try
         {
+            // Validate the in-memory solid before committing it to model space.
+            Extents3d sourceExtents = solid.GeometricExtents;
+            double sourceVolumeMm3 = solid.MassProperties.Volume / Math.Pow(scale, 3);
+            double sourceUnitToMm = 1.0 / scale;
+            double[] sourceActual =
+            {
+                (sourceExtents.MaxPoint.X - sourceExtents.MinPoint.X) * sourceUnitToMm,
+                (sourceExtents.MaxPoint.Y - sourceExtents.MinPoint.Y) * sourceUnitToMm,
+                (sourceExtents.MaxPoint.Z - sourceExtents.MinPoint.Z) * sourceUnitToMm
+            };
+            if (sourceActual.Where((value, index) =>
+                Math.Abs(value - expected[index]) > Math.Max(1e-5, expected[index] * 1e-8)).Any())
+                throw new InvalidOperationException("AutoCAD in-memory 3DSOLID extents do not match the controlled part specification: " +
+                    JsonSerializer.Serialize(new { expected_mm = expected, actual_mm = sourceActual }));
+            if (Math.Abs(sourceVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                throw new InvalidOperationException("AutoCAD in-memory 3DSOLID volume does not match the controlled feature specification: " +
+                    JsonSerializer.Serialize(new { expected_mm3 = expectedVolumeMm3, actual_mm3 = sourceVolumeMm3 }));
+
             id = AppendNativeEntity(document, solid, "NEXTAI-MECHANICAL");
-        }
-        catch { solid.Dispose(); throw; }
+            appended = true;
 
-        double unitToMm = 1.0 / scale;
-        Extents3d extents;
-        using (Transaction verify = document.Database.TransactionManager.StartTransaction())
-        {
-            if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d created)
-                throw new InvalidOperationException("AutoCAD could not read back its native 3DSOLID object.");
-            extents = created.GeometricExtents;
-            double actualVolumeMm3 = created.MassProperties.Volume / Math.Pow(scale, 3);
-            verify.Commit();
+            double actualVolumeMm3;
+            Extents3d extents;
+            using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+            {
+                if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d created)
+                    throw new InvalidOperationException("AutoCAD could not read back its native 3DSOLID object.");
+                extents = created.GeometricExtents;
+                actualVolumeMm3 = created.MassProperties.Volume / Math.Pow(scale, 3);
+                verify.Commit();
+            }
             if (Math.Abs(actualVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
-                throw new InvalidOperationException("AutoCAD 3DSOLID volume does not match the controlled feature specification: " +
+                throw new InvalidOperationException("AutoCAD persisted 3DSOLID volume does not match the controlled feature specification: " +
                     JsonSerializer.Serialize(new { expected_mm3 = expectedVolumeMm3, actual_mm3 = actualVolumeMm3 }));
-        }
-        double[] actual = {
-            (extents.MaxPoint.X - extents.MinPoint.X) * unitToMm,
-            (extents.MaxPoint.Y - extents.MinPoint.Y) * unitToMm,
-            (extents.MaxPoint.Z - extents.MinPoint.Z) * unitToMm
-        };
-        if (actual.Where((value, index) => Math.Abs(value - expected[index]) > Math.Max(1e-5, expected[index] * 1e-8)).Any())
-            throw new InvalidOperationException("AutoCAD 3DSOLID bounding extents do not match the controlled part specification: " +
-                JsonSerializer.Serialize(new { expected_mm = expected, actual_mm = actual }));
 
-        return JsonSerializer.Serialize(new
+            double unitToMm = 1.0 / scale;
+            double[] actual =
+            {
+                (extents.MaxPoint.X - extents.MinPoint.X) * unitToMm,
+                (extents.MaxPoint.Y - extents.MinPoint.Y) * unitToMm,
+                (extents.MaxPoint.Z - extents.MinPoint.Z) * unitToMm
+            };
+            if (actual.Where((value, index) =>
+                Math.Abs(value - expected[index]) > Math.Max(1e-5, expected[index] * 1e-8)).Any())
+                throw new InvalidOperationException("AutoCAD persisted 3DSOLID bounding extents do not match the controlled part specification: " +
+                    JsonSerializer.Serialize(new { expected_mm = expected, actual_mm = actual }));
+
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, operation_id = operationId, host_id = "autocad",
+                host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_mechanical_part",
+                status = "succeeded", verified = true,
+                native_operation = "AutoCAD DatabaseServices.Solid3d creation, Boolean unite/subtract and committed DWG transaction",
+                native_object_ids = new[] { id.Handle.ToString() },
+                geometry = new { drawing_id = ReadString(spec.RootElement, "drawing_id"), units = "mm",
+                    bounding_box_mm = new { x = actual[0], y = actual[1], z = actual[2] },
+                    volume_mm3 = actualVolumeMm3,
+                    thread_designation = threadNote, thread_geometry = threadNote is null ? "not_applicable" : "not_generated" },
+                verification = new { native_solid_read_back = true, bounding_extents_match_spec = true,
+                    volume_matches_feature_specification = true, precommit_geometry_validated = true },
+                limitations = new[] { "Controlled seed geometry only; not load-rated or release-for-manufacture.",
+                    "Material, fits, tolerances, finish and manufacturing process are not inferred.",
+                    "Thread designation is metadata; helical thread geometry is not generated." },
+                saved = false, save_reopen = "not_performed"
+            });
+        }
+        catch
         {
-            request_id = requestId, operation_id = operationId, host_id = "autocad",
-            host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_mechanical_part",
-            status = "succeeded", verified = true,
-            native_operation = "AutoCAD DatabaseServices.Solid3d creation, Boolean unite/subtract and committed DWG transaction",
-            native_object_ids = new[] { id.Handle.ToString() },
-            geometry = new { drawing_id = ReadString(spec.RootElement, "drawing_id"), units = "mm",
-                bounding_box_mm = new { x = actual[0], y = actual[1], z = actual[2] },
-                volume_mm3 = expectedVolumeMm3,
-                thread_designation = threadNote, thread_geometry = threadNote is null ? "not_applicable" : "not_generated" },
-            verification = new { native_solid_read_back = true, bounding_extents_match_spec = true, volume_matches_feature_specification = true },
-            limitations = new[] { "Controlled seed geometry only; not load-rated or release-for-manufacture.",
-                "Material, fits, tolerances, finish and manufacturing process are not inferred.",
-                "Thread designation is metadata; helical thread geometry is not generated." },
-            saved = false, save_reopen = "not_performed"
-        });
+            if (appended)
+            {
+                // A failed post-append read-back must not leave an unreceipted native solid behind.
+                try
+                {
+                    using (document.LockDocument())
+                    using (Transaction cleanup = document.Database.TransactionManager.StartTransaction())
+                    {
+                        if (cleanup.GetObject(id, OpenMode.ForWrite, false) is Entity entity && !entity.IsErased)
+                            entity.Erase();
+                        cleanup.Commit();
+                    }
+                }
+                catch
+                {
+                    // Preserve the original failure; the connector acceptance test must detect any residue.
+                }
+            }
+            else
+            {
+                solid.Dispose();
+            }
+            throw;
+        }
     }
 
     // .NET Framework 4.8 (AutoCAD 2021–2024) does not expose double.IsFinite.
