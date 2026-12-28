@@ -555,6 +555,131 @@ def _msd_rows(msd_pack_dir: Path, output_dir: Path, principles: str, operations:
     return rows
 
 
+def _mechanical_rows(pack_dir: Path, output_dir: Path, principles: str, operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Expand MIT mechanical drawing references into AutoCAD/FreeCAD plans only."""
+    manifest_path = pack_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError("Mechanical reference pack manifest missing.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected = {"train": 1342, "validation": 335, "test": 212}
+    counts = Counter(item.get("split") for item in manifest.get("records", []))
+    if (
+        manifest.get("schema_version") != "nextai.mechanical-reference-pack.v1"
+        or manifest.get("status") != "PASS"
+        or manifest.get("dataset_id") != "Rokala/as9100d-asme-y145-vlm-dataset"
+        or manifest.get("dataset_revision") != "aae6781d732c4d53383ed7e56213f61a5184e288"
+        or manifest.get("license") != "MIT"
+        or manifest.get("native_execution_evidence") is not False
+        or any(counts[split] != n for split, n in expected.items())
+    ):
+        raise ActionPlanDatasetError("Mechanical reference pack is not the pinned 1,889-record MIT interpretation-only corpus.")
+    family_splits: dict[str, str] = {}
+    rows: list[dict[str, Any]] = []
+    for item in manifest["records"]:
+        split = str(item.get("split") or "")
+        family = str(item.get("base_assembly_id") or "")
+        record_id = str(item.get("record_id") or "")
+        if split not in SPLITS or not family or not record_id:
+            raise ActionPlanDatasetError("Mechanical reference is missing a split, assembly family or record ID.")
+        if family_splits.setdefault(family, split) != split:
+            raise ActionPlanDatasetError("Mechanical assembly family leaked across data splits.")
+        source = (pack_dir / str(item.get("image_path") or "")).resolve()
+        try:
+            source.relative_to(pack_dir.resolve())
+        except ValueError as exc:
+            raise ActionPlanDatasetError("Mechanical image path escapes pack root.") from exc
+        if not source.is_file() or sha256_file(source) != str(item.get("image_sha256") or "").lower():
+            raise ActionPlanDatasetError("Mechanical source drawing is missing or hash-mismatched.")
+        relative = Path("images") / "mechanical" / split / f"{record_id}.png"
+        target_path = output_dir / relative
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target_path)
+        digest = sha256_file(target_path)
+        family_hash = canonical_sha({"dataset": manifest["dataset_id"], "revision": manifest["dataset_revision"], "family": family})
+        for host in ("autocad", "freecad"):
+            tool_refs = [
+                {key: op.get(key) for key in ("id", "label", "native_identifier", "parameters", "source_ids")}
+                for op in operations if op.get("host") == host and any(
+                    token in str(op.get("id", "")).lower()
+                    for token in ("extrude", "revolve", "sweep", "union", "subtract", "intersect", "sketch", "pad", "pocket", "hole", "fillet", "chamfer", "partdesign")
+                )
+            ]
+            limitations = (
+                "Current NextAI AutoCAD dispatcher exposes 2D line/polyline/arc/circle creation and limited line modification; documented 3D solid operations are not yet directly callable through this adapter."
+                if host == "autocad" else
+                "Current NextAI FreeCAD dispatcher exposes Draft primitives and limited editing; documented Sketcher/Part/PartDesign feature operations are not yet directly callable through this adapter."
+            )
+            target = {
+                "plan_type": "proposed_native_action_plan",
+                "target_host": host,
+                "discipline": "mechanical_component_or_assembly",
+                "source_dataset": manifest["dataset_id"],
+                "source_revision": manifest["dataset_revision"],
+                "source_record_id": record_id,
+                "base_assembly_family": family,
+                "variant_id": item.get("variant_id"),
+                "source_license": "MIT",
+                "source_attribution": item.get("attribution"),
+                "generated_parametric_reference": True,
+                "task_family": item.get("task"),
+                "unit_system": item.get("unit_system"),
+                "drawing_template": item.get("template"),
+                "documented_native_operation_references": tool_refs,
+                "available_nextai_tools": RUNTIME_TOOLS[host],
+                "host_adapter_limitation": limitations,
+                "ordered_steps": [
+                    {"order": 1, "intent": "inspect active host, version, document units, workbench and selection", "mutation": False},
+                    {"order": 2, "intent": "interpret all source views and read dimensions, holes, slots, radii, datums and tolerances only where visible", "mutation": False},
+                    {"order": 3, "intent": "build a dependency-ordered sketch/profile, feature and assembly plan using host-native operations", "mutation": False},
+                    {"order": 4, "intent": "check whether each needed feature has an exact callable live NextAI tool; identify missing adapter bindings rather than pretending the operation can run", "mutation": False},
+                    {"order": 5, "intent": "after exact tool schemas and connector support exist, request approval and execute only supported operations in the native host", "mutation": True},
+                    {"order": 6, "intent": "verify dimensions, feature dependencies, valid solid/shape and drawing views; report unsupported checks", "mutation": False},
+                ],
+                "arguments_policy": "Never invent dimensions, tolerances, units or feature arguments. A static catalogue is not a live JSON schema.",
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+                "training_evidence_class": "proposed_native_action_plan",
+                "not_a_receipt": True,
+            }
+            user_context = {
+                "task": "interpret_mechanical_drawing_and_prepare_host_native_action_plan",
+                "target_application": host,
+                "source_record": {
+                    "record_id": record_id, "base_assembly_id": family,
+                    "variant_id": item.get("variant_id"), "task": item.get("task"),
+                    "unit_system": item.get("unit_system"), "template": item.get("template"),
+                    "source_license": "MIT", "generated_parametric_reference": True,
+                },
+                "documented_operation_references": tool_refs,
+                "available_nextai_tools": RUNTIME_TOOLS[host],
+                "instruction": "Use AutoCAD or FreeCAD only. Distinguish documented application operations from actually callable NextAI adapter tools. Do not claim a part was created.",
+            }
+            rows.append(_append_message_row(
+                record_id=f"mechanical-{record_id}-{host}",
+                split=split,
+                split_group=f"mechanical-assembly-family:{family}",
+                source_group_sha256=family_hash,
+                host=host,
+                domain="mechanical_drawing_action_plan",
+                stage="cad_bim_fluency",
+                system=_host_system_prompt(host, principles),
+                user_text="Prepare a proposed plan only; do not claim native execution.\n" + json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=[relative.as_posix()],
+                extra={
+                    "source_sheet_id": record_id,
+                    "source_image_sha256": digest,
+                    "source_dataset": manifest["dataset_id"],
+                    "source_revision": manifest["dataset_revision"],
+                    "source_license": "MIT",
+                    "generated_parametric_reference": True,
+                    "base_assembly_id": family,
+                },
+            ))
+    return rows
+
+
 def _operation_lesson_rows(operations: list[dict[str, Any]], principles: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for host in HOSTS:
@@ -722,7 +847,7 @@ def validate_action_plan_records(rows_by_split: dict[str, list[dict[str, Any]]])
     }
 
 
-def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: Path | None = None) -> dict[str, Any]:
+def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: Path | None = None, mechanical_pack_dir: Path | None = None) -> dict[str, Any]:
     repo_root = repo_root.resolve()
     output_dir = output_dir.resolve()
     if output_dir.exists():
@@ -755,11 +880,30 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
         msd_rows = _msd_rows(msd_pack_dir.resolve(), output_dir, principles, operations)
         for row in msd_rows:
             rows_by_split[row["split"]].append(row)
+    if mechanical_pack_dir is not None:
+        for row in _mechanical_rows(mechanical_pack_dir.resolve(), output_dir, principles, operations):
+            rows_by_split[row["split"]].append(row)
     for row in _operation_lesson_rows(operations, principles):
         rows_by_split[row["split"]].append(row)
     for row in _runtime_tool_lesson_rows(principles):
         rows_by_split[row["split"]].append(row)
 
+    if mechanical_pack_dir is None:
+        raise ActionPlanDatasetError("Full Phase 3 action-plan training requires the pinned MIT mechanical reference pack for AutoCAD and FreeCAD.")
+    mechanical_manifest_path = mechanical_pack_dir.resolve() / "manifest.json"
+    mechanical_manifest = json.loads(mechanical_manifest_path.read_text(encoding="utf-8"))
+    mechanical_plan_counts = {
+        split: {host: sum(1 for row in rows_by_split[split] if row.get("generated_parametric_reference") is True and row.get("application") == host) for host in HOSTS}
+        for split in SPLITS
+    }
+    required_mechanical = {"train": 1342, "validation": 335, "test": 212}
+    for split, count in required_mechanical.items():
+        for host in ("autocad", "freecad"):
+            if mechanical_plan_counts[split][host] < count:
+                raise ActionPlanDatasetError(f"Mechanical {split} {host} plans are below the pinned source count.")
+        for host in ("revit", "bimcraft"):
+            if mechanical_plan_counts[split][host] != 0:
+                raise ActionPlanDatasetError("Mechanical component reconstruction must not be allocated to Revit or BIMCraft.")
     quality = validate_action_plan_records(rows_by_split)
     if msd_pack_dir is None:
         raise ActionPlanDatasetError("A full Phase 3 action-plan run requires the pinned 200/40/50 MSD architectural reference pack. The approved four-sheet seed alone is not broad enough for 6,000 steps.")
@@ -824,6 +968,22 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
         "approved_reference_image_hashes": {
             sheet["sheet_id"]: sha256_file(output_dir / "images" / "approved" / Path(sheet["path"]).name)
             for sheet in APPROVED_SHEETS
+        },
+        "mechanical_plan_counts": {split: dict(mechanical_plan_counts[split]) for split in SPLITS},
+        "supplemental_mechanical_source": {
+            "dataset_id": mechanical_manifest["dataset_id"],
+            "revision": mechanical_manifest["dataset_revision"],
+            "license": mechanical_manifest["license"],
+            "source_pack_manifest_sha256": sha256_file(mechanical_manifest_path),
+            "source_record_split_counts": mechanical_manifest.get("split_counts"),
+            "source_assembly_family_count": mechanical_manifest.get("source_assembly_family_count"),
+            "source_description": mechanical_manifest.get("source_description"),
+            "limitations": [
+                "programmatically generated/parametric drawing variants from 17 base STEP assembly families",
+                "interpretation and proposed action-plan supervision only, not production-certified manufacturing data",
+                "current adapter tool registries do not directly expose every documented 3D/PartDesign feature operation",
+                "mechanical-part tasks are allocated to AutoCAD and FreeCAD only",
+            ],
         },
         "supplemental_architecture_source": {
             "dataset_id": msd_manifest["dataset_id"],
@@ -950,7 +1110,7 @@ def main() -> int:
     parser.add_argument("--msd-pack-dir", type=Path, required=True,
                         help="Path to the pinned 200/40/50 Modified Swiss Dwellings reference pack built by build_architectural_reference_corpus.py.")
     args = parser.parse_args()
-    result = build_action_plan_dataset(args.repo_root, args.output_dir, args.msd_pack_dir)
+    result = build_action_plan_dataset(args.repo_root, args.output_dir, args.msd_pack_dir, args.mechanical_pack_dir)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
 
