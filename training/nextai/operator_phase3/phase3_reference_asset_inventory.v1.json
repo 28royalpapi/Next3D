@@ -226,9 +226,9 @@
     "The Autodesk Snowdon Towers sample contains coordinated architecture, electrical, HVAC, plumbing, site and structural Revit models, but training/redistribution rights for exported images have not been confirmed.",
     "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
     "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
-    "A CC0 same-building 17 x 9 m source family is identified (13/14 source pages now indexed, including M-101); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
+    "A CC0 same-building 17 x 9 m source family is identified (12/14 source pages indexed, including the already-listed M-101 HVAC sheet); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
     "The four user-approved CC0 preview PNGs (A-201, A-202, E-101 and PL-DETAIL) are committed and hash-tracked. Their original DXF/PDF/SVG source files are not yet materialized, and the previews are not positive native-training records.",
-    "The M-101 source page is now identified as a same-17 x 9 m HVAC candidate (CC0), but it is not materialized or admitted and cannot satisfy both required building levels."
+    "The M-101 HVAC source page is already one of the 12 indexed 17 x 9 m source sheets. Its exact floor level, original DXF/PDF/SVG bytes and geometry alignment remain unverified; it cannot satisfy both required building levels."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
@@ -236,7 +236,7 @@
       "The user has visually approved the A-201/A-202 reference previews; this does not waive original source materialization, reconciliation of all indexed sheets or the complete same-building MEP requirement.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
       "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
-      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels. M-101 is one newly identified HVAC candidate only; verify its level and original bytes, then find the missing upper-floor HVAC sheet and both plumbing sheets.",
+      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels. M-101 is one indexed HVAC candidate only; verify its level and original bytes, then find the missing upper-floor HVAC sheet and both plumbing sheets.",
       "Pass the door/window/room/stair visual quality gate before a drawing image is approved.",
       "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
       "Pass native edit/undo/save/close/reopen and geometry/semantic verification in every required host.",
@@ -250,7 +250,7 @@
       "that native tool action traces exist",
       "that all four desktop hosts pass reconstruction acceptance",
       "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
-      "that matching upper-floor electrical, upper-floor HVAC and ground/upper plumbing drawings exist for the 17 x 9 m source family; one M-101 HVAC source page has been located but its level and bytes are not verified",
+      "that matching upper-floor electrical, upper-floor HVAC and ground/upper plumbing drawings exist for the 17 x 9 m source family; one M-101 HVAC source page is indexed but its level and original bytes are not verified",
       "that the original DXF/PDF/SVG bytes for the four user-approved previews have been materialized in the Phase 3 working package",
       "that the complete eight-sheet same-building architecture/electrical/HVAC/plumbing package has been assembled",
       "that the four user-approved preview images have successful native reconstructions in every required host"
@@ -356,5 +356,5 @@
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
   },
-  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. A CC0 M-101 HVAC source page has also been identified, bringing the indexed 17 x 9 m source family to 13/14 pages. The original DXF/PDF/SVG bytes are not yet materialized; M-101's floor level remains unverified; this is source discovery only, not native training evidence."
+  "source_update_note": "2026-12-28 audit correction: M-101 was already present in the 12/14 source registry; its metadata is now normalized and the duplicate entry introduced during this audit has been removed. No new source page or source-count increase is claimed. Four user-approved preview PNGs remain committed and hash-tracked; original DXF/PDF/SVG bytes are still not materialized."
 }
