@@ -1439,11 +1439,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--phase3", action="store_true",
-                        help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
+                        help="Run the separate 6,000-step Phase 3 drawing-to-native-action-plan fine-tune.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
+    parser.add_argument("--phase3-mode", choices=("action_plan", "verified_native_trace"), default="action_plan",
+                        help="action_plan trains from drawing-conditioned proposed plans and capability supervision; verified_native_trace retains the strict real-desktop evidence gate.")
     parser.add_argument("--native-acceptance-gate", type=Path,
-                        help="Four-host real-desktop PASS report from validate_nextai_native_connector_acceptance.py; mandatory for Phase 3 runs.")
+                        help="Four-host real-desktop PASS report required only by --phase3-mode verified_native_trace; deferred to native-operator release in action_plan mode.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
