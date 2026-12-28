@@ -34,10 +34,14 @@ from host_handoff import (
     write_connector_status,
 )
 
-OUTPUT_DIR = Path(os.environ.get(
-    "NEXTAI_FREECAD_ACCEPTANCE_DIR",
-    Path.home() / ".local" / "share" / "NextAI" / "acceptance",
-))
+if os.environ.get("NEXTAI_FREECAD_ACCEPTANCE_DIR"):
+    _default_acceptance_dir = Path(os.environ["NEXTAI_FREECAD_ACCEPTANCE_DIR"])
+elif os.name == "nt":
+    _local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    _default_acceptance_dir = _local_app_data / "NextAI" / "acceptance"
+else:
+    _default_acceptance_dir = Path.home() / ".local" / "share" / "NextAI" / "acceptance"
+OUTPUT_DIR = _default_acceptance_dir
 PROJECT_PATH = OUTPUT_DIR / "nextai-freecad-native-line-acceptance.FCStd"
 RECEIPT_PATH = OUTPUT_DIR / "nextai-freecad-native-line-acceptance.json"
 
