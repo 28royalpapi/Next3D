@@ -276,6 +276,7 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
             nested_schema = nested_contract.get("spec_json_schema")
             require(isinstance(nested_schema, dict),
                     f"{rid}: controlled mechanical-part nested JSON Schema is missing")
+            Draft202012Validator.check_schema(nested_schema)
             raw_spec = arguments.get("part_spec_json")
             require(isinstance(raw_spec, str),
                     f"{rid}: mechanical part_spec_json must be a JSON string")
@@ -292,6 +293,11 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
                     "; ".join(error.message for error in nested_errors[:4]))
             require(host in part_spec.get("required_hosts", []),
                     f"{rid}: mechanical part specification does not declare the target host {host}")
+            require(str(part_spec.get("reference_group_id") or "") == str(group.get("id") or ""),
+                    f"{rid}: mechanical part specification reference_group_id differs from its drawing reference group")
+            require(any(str(image.get("drawing_id") or "") == str(part_spec.get("drawing_id") or "")
+                        for image in images),
+                    f"{rid}: mechanical part specification drawing_id is absent from the reference image bundle")
             mechanical_part_action_count += 1
         require(action.get("expected_postconditions"), f"{rid}: action postconditions missing")
         require(action.get("verification_method"), f"{rid}: verification method missing")
