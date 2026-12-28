@@ -21,49 +21,49 @@ internal static class RevitMEPDrawingBuilder
 
     private sealed class PointSpec
     {
-        public double XMm { get; init; }
-        public double YMm { get; init; }
+        public double XMm { get; set; }
+        public double YMm { get; set; }
     }
 
     private sealed class RoomSpec
     {
-        public string Id { get; init; } = "";
-        public string Name { get; init; } = "";
-        public double XMm { get; init; }
-        public double YMm { get; init; }
-        public double WidthMm { get; init; }
-        public double DepthMm { get; init; }
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public double XMm { get; set; }
+        public double YMm { get; set; }
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
     }
 
     private sealed class DeviceSpec
     {
-        public string Id { get; init; } = "";
-        public string Discipline { get; init; } = "";
-        public string Kind { get; init; } = "";
-        public string RoomId { get; init; } = "";
-        public string Label { get; init; } = "";
-        public double XMm { get; init; }
-        public double YMm { get; init; }
+        public string Id { get; set; } = "";
+        public string Discipline { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string RoomId { get; set; } = "";
+        public string Label { get; set; } = "";
+        public double XMm { get; set; }
+        public double YMm { get; set; }
     }
 
     private sealed class RouteSpec
     {
-        public string Id { get; init; } = "";
-        public string Discipline { get; init; } = "";
-        public string Kind { get; init; } = "";
-        public string Label { get; init; } = "";
-        public string? FromDeviceId { get; init; }
-        public string? ToDeviceId { get; init; }
+        public string Id { get; set; } = "";
+        public string Discipline { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string Label { get; set; } = "";
+        public string? FromDeviceId { get; set; }
+        public string? ToDeviceId { get; set; }
         public List<PointSpec> Points { get; } = new();
     }
 
     private sealed class DrawingSpec
     {
-        public string BuildingName { get; init; } = "";
-        public string StoreyName { get; init; } = "";
-        public string Jurisdiction { get; init; } = "";
-        public double WidthMm { get; init; }
-        public double DepthMm { get; init; }
+        public string BuildingName { get; set; } = "";
+        public string StoreyName { get; set; } = "";
+        public string Jurisdiction { get; set; } = "";
+        public double WidthMm { get; set; }
+        public double DepthMm { get; set; }
         public List<string> Services { get; } = new();
         public List<RoomSpec> Rooms { get; } = new();
         public List<DeviceSpec> Devices { get; } = new();
@@ -183,7 +183,7 @@ internal static class RevitMEPDrawingBuilder
             }
             catch
             {
-                if (transaction.HasStarted() && transaction.GetStatus() == TransactionStatus.Started)
+                if (transaction.GetStatus() == TransactionStatus.Started)
                     transaction.RollBack();
                 throw;
             }
@@ -322,9 +322,15 @@ internal static class RevitMEPDrawingBuilder
         var deviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (DeviceSpec device in spec.Devices)
         {
+            RoomSpec? room = spec.Rooms.FirstOrDefault(item =>
+                string.Equals(item.Id, device.RoomId, StringComparison.OrdinalIgnoreCase));
             if (string.IsNullOrWhiteSpace(device.Id) || !deviceIds.Add(device.Id) ||
-                !Inside(device.XMm, device.YMm, spec) || !roomIds.Contains(device.RoomId))
-                throw new InvalidDataException("The MEP device contains a duplicate ID, invalid room reference or out-of-envelope point.");
+                !Inside(device.XMm, device.YMm, spec) || room is null ||
+                device.XMm < room.XMm || device.YMm < room.YMm ||
+                device.XMm > room.XMm + room.WidthMm || device.YMm > room.YMm + room.DepthMm)
+                throw new InvalidDataException("The MEP device contains a duplicate ID, invalid room reference or point outside its assigned room.");
+            if (!spec.Services.Contains(device.Discipline, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException("The MEP device discipline is not listed in the approved services array.");
             HashSet<string> allowed = device.Discipline switch
             {
                 "electrical" => ElectricalDevices,
@@ -350,6 +356,8 @@ internal static class RevitMEPDrawingBuilder
             };
             if (!allowed.Contains(route.Kind))
                 throw new InvalidDataException("Unsupported " + route.Discipline + " route kind: " + route.Kind);
+            if (!spec.Services.Contains(route.Discipline, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException("The MEP route discipline is not listed in the approved services array.");
             if (route.Points.Any(point => !Inside(point.XMm, point.YMm, spec)))
                 throw new InvalidDataException("MEP route " + route.Id + " leaves the approved building envelope.");
             if (!string.IsNullOrWhiteSpace(route.FromDeviceId) && !deviceIds.Contains(route.FromDeviceId))
@@ -391,7 +399,6 @@ internal static class RevitMEPDrawingBuilder
             ids.Add(detail.Id);
             uniqueIds.Add(detail.UniqueId);
         }
-        double cross = DeviceCrossHalfMm / MillimetresPerFoot;
         AddLine(document, view, device.XMm - DeviceCrossHalfMm, device.YMm,
             device.XMm + DeviceCrossHalfMm, device.YMm, z, ids, uniqueIds);
         AddLine(document, view, device.XMm, device.YMm - DeviceCrossHalfMm,
