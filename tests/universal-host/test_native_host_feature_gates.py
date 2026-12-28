@@ -143,12 +143,28 @@ class NativeHostFeatureGateTests(unittest.TestCase):
         self.assertIn("shape.isValid()", source)
         self.assertIn("shape.Volume <= 0", source)
 
-    def test_bimcraft_rejects_openings_before_any_mcp_dry_run(self):
+    def test_bimcraft_places_only_verified_native_opening_presets_before_atomic_mcp_dry_run(self):
         source = (ROOT / "apps/NextAI.Desktop/BIMCraftMcpService.cs").read_text(encoding="utf-8")
-        self.assertIn('unsupportedOpenings.GetArrayLength() > 0', source)
-        self.assertIn("before MCP dry-run or execution", source)
-        self.assertLess(source.index("before MCP dry-run or execution"),
-                        source.index('CallTool("script", new { text = script, atomic = true, dry_run = true })'))
+        helper_start = source.index("private static void AddOpeningSteps(")
+        helper_end = source.index("private static string BuildScript(", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn('RequireCommand(records, "type", "category", "name", "width", "height")', helper)
+        self.assertIn('RequireCommand(records, "door", "at", "type", "level")', helper)
+        self.assertIn('RequireCommand(records, "window", "at", "type", "level", "sill")', helper)
+        self.assertIn('preset != "Simple door"', helper)
+        self.assertIn('preset != "Fixed"', helper)
+        self.assertIn("Select a matching live family/type", helper)
+        self.assertIn("AddOpeningSteps(openings, rooms, records, levelName, 0, 0, wallHeight, suffix, steps)", source)
+        self.assertIn("AddOpeningSteps(openings, rooms, records, nativeLevelName, offsetX, offsetY, wallHeight, suffix, steps)", source)
+
+        execution_start = source.index("private string ExecuteFloorPlanNativeAction(")
+        execution_end = source.index("private void ValidateLiveBimCraftScript(", execution_start)
+        execution = source[execution_start:execution_end]
+        self.assertLess(execution.index("BuildScript(parsed.RootElement, records, requestId)"),
+                        execution.index('CallTool("script", new { text = script, atomic = true, dry_run = true })'))
+        self.assertLess(execution.index("ValidateLiveBimCraftScript(script)"),
+                        execution.index('CallTool("script", new { text = script, atomic = true, dry_run = true })'))
+        self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = false })', execution)
 
 
     def test_autocad_and_revit_have_native_multi_storey_orchestrators(self):
