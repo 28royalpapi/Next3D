@@ -180,6 +180,20 @@ jobs:
           if result.returncode:
               raise SystemExit("KAGGLE_PHASE2_ADAPTER_DATASET_UPLOAD_FAILED")
           print("PHASE2_ADAPTER_DATASET_UPLOAD=PASS", slug)
+          import time
+          expected_files = {"README.md", "phase2-final.zip"}
+          for attempt in range(6):
+              listing = subprocess.run(["kaggle", "datasets", "files", slug, "--csv"],
+                                       text=True, capture_output=True)
+              if listing.returncode == 0:
+                  names = {row.get("name") for row in csv.DictReader(listing.stdout.splitlines())}
+                  if expected_files.issubset(names):
+                      print("PHASE2_ADAPTER_DATASET_FILES=PASS", sorted(names))
+                      break
+              if attempt == 5:
+                  raise SystemExit("PHASE2_ADAPTER_DATASET_POST_UPLOAD_VERIFICATION_FAILED: " +
+                                   ((listing.stdout or "") + (listing.stderr or "")))
+              time.sleep(10)
           PY
       - name: Upload Qwen input diagnosis
         if: always()
