@@ -1,6 +1,6 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
-  "audit_date": "2026-12-26",
+  "audit_date": "2026-12-28",
   "status": "USER_APPROVED_CC0_REFERENCE_IMAGES_COMMITTED_PARTIAL_SAME_BUILDING_MEP",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
@@ -243,6 +243,20 @@
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
           "status": "LOCATED_SOURCE_PAGE",
           "viewer_url": "https://www.innerscene.com/v/7j6CMT0kX18jTuVFxJWYcZ"
+        },
+        {
+          "discipline": "hvac",
+          "sheet_id": "M-101",
+          "level": "NOT_YET_VERIFIED_FROM_SOURCE_SHEET",
+          "url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
+          "download_url": "https://www.innerscene.com/api/library/house-drafting-set-m-101-hvac-plan-52ca880f/download",
+          "format": "DXF, PDF, SVG",
+          "license": "CC0-1.0 public domain explicitly stated on source page",
+          "source_description": "HVAC plan: furnace in mud room, supply trunk and branch ducts to registers, return grille and outdoor condensing unit; 17 x 9 m source family.",
+          "materialization_status": "NOT_MATERIALIZED",
+          "positive_training_eligible": false,
+          "limitation": "One HVAC sheet located. Do not infer floor level or treat it as both ground and upper floor. Original DXF/PDF/SVG bytes and hashes have not been materialized or verified."
         }
       ],
       "missing_sheets": [
@@ -298,7 +312,8 @@
           "source_scope": "Generic bathroom hot/cold supply plan blocks and valve/fixture legend.",
           "same_building_relationship": "NOT_ESTABLISHED_DO_NOT_MERGE_WITH_17X9M_HOUSE"
         }
-      ]
+      ],
+      "source_index_note": "A-201, A-202, E-101 and M-101 source pages are now individually identified. M-101 is one HVAC sheet only; exact level, source file bytes, and same-building geometry alignment must be verified after download. No upper-floor electrical, upper-floor HVAC or ground/upper plumbing sheets are yet verified."
     },
     {
       "id": "habs-pa-6775-margaret-esherick-house-sheet-1",
