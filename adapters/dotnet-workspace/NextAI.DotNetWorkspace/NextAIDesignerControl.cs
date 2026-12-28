@@ -63,6 +63,7 @@ public sealed class NextAIDesignerControl : UserControl
 {
     private const string Endpoint = "http://127.0.0.1:8001/v1/chat/completions";
     private const string Model = "next3d-nextai";
+    private const int MaxDrawingSheetsPerRequest = 8;
     private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
     {
         Timeout = TimeSpan.FromSeconds(900)
@@ -439,9 +440,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             CheckFileExists = true
         };
         if (dialog.ShowDialog() != true) return;
-        if (dialog.FileNames.Length > 3)
+        if (dialog.FileNames.Length > MaxDrawingSheetsPerRequest)
         {
-            MessageBox.Show("Attach no more than three drawing sheets in one request.",
+            MessageBox.Show("Attach no more than eight drawing sheets in one request.",
                 "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
