@@ -836,7 +836,7 @@ public sealed class BIMCraftMcpService : IDisposable
             .ToArray();
         return JsonSerializer.Serialize(new
         {
-            request_id = requestId, host_id = "bimcraft", host_version = _serverVersion,
+            request_id = requestId, operation_id = operationId, host_id = "bimcraft", host_version = _serverVersion,
             document_id = activeDocument, tool_id = toolId, status = "succeeded", verified = true,
             native_operation = "BIMCraft MCP script atomic execution; live commands: " + string.Join(", ", commands),
             native_object_ids = objectIds, dry_run = preview, execution,
