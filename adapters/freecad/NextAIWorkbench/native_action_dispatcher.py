@@ -67,6 +67,7 @@ def _point(vector_type, values: Any):
 def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
     """Execute one approved, schema-validated action in FreeCAD's embedded GUI process."""
     request_id = str(envelope.get("request_id") or "")
+    operation_id = str(envelope.get("operation_id") or "")
     document_id = str(envelope.get("document_id") or "")
     tool_id = str(envelope.get("tool_id") or "")
     doc = App.ActiveDocument
@@ -85,6 +86,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         ]
         return {
             "request_id": request_id,
+            "operation_id": operation_id,
             "host_id": "freecad",
             "host_version": ".".join(str(part) for part in App.Version()),
             "document_id": doc.Name,
