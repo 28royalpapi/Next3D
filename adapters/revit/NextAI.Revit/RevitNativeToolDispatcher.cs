@@ -171,6 +171,7 @@ internal static class RevitNativeToolDispatcher
         return JsonSerializer.Serialize(new
         {
             request_id = requestId,
+            operation_id = operationId,
             host_id = "revit",
             host_version = uiapp.Application.VersionNumber,
             document_id = ActiveDocumentId(document),
