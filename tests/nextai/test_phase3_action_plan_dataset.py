@@ -23,7 +23,12 @@ from validate_action_plan_dataset import (
     validate_record,
 )
 from prepare_action_plan_sft import prepare_dataset
-from train_nextai import validate_operator_phase3_planning_manifest
+from train_nextai import (
+    validate_operator_phase3_planning_manifest,
+    build_progressive_curriculum_order,
+    curriculum_stage_for_record,
+    PHASE3_STAGE_ORDER,
+)
 
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
@@ -271,6 +276,11 @@ class ActionPlanDatasetTests(unittest.TestCase):
             ]
             row = prepared_rows[0]
             self.assertEqual(row["phase"], "operator_phase3_planning")
+            self.assertEqual(
+                curriculum_stage_for_record(row),
+                "architectural_image_to_native_reconstruction",
+            )
+            self.assertIn("architectural_image_to_native_reconstruction", PHASE3_STAGE_ORDER)
             self.assertEqual(row["host_scope"], ["autocad"])
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
@@ -283,6 +293,21 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 8,
             )
             self.assertTrue(all((output / image_path).is_file() for image_path in mep_row["images"]))
+            ordered_indices, curriculum_report = build_progressive_curriculum_order(
+                prepared_rows,
+                seed=3407,
+                replay_fraction=0.10,
+                replay_chunk_size=32,
+            )
+            self.assertEqual(len(ordered_indices), 16)
+            self.assertEqual(
+                curriculum_report["stages"]["architectural_image_to_native_reconstruction"]["unique_records"],
+                4,
+            )
+            self.assertEqual(
+                curriculum_report["stages"]["same_building_coordinated_mep_reconstruction"]["unique_records"],
+                4,
+            )
             validation = validate_operator_phase3_planning_manifest(
                 manifest,
                 data_dir=output,
