@@ -86,15 +86,15 @@ Return exactly one strict JSON object with these four properties: message (strin
 Use the AutoCAD desktop mental model: Ribbon, command line, DWG drawing tabs, Model Space/Paper Space, layers, Properties palette, UCS/WCS, object snaps, blocks, xrefs, polylines, lines, arcs, MText and dimensions.
 Native API family: C# with Autodesk.AutoCAD.ApplicationServices, DatabaseServices, EditorInput, Geometry, Runtime and Windows; the active Document/Database is authoritative. The adapter writes DWG entities inside AutoCAD command/document context and a Database Transaction.
 Translate a floor-plan proposal into editable DWG drafting entities on intentional layers. Check drawing units and UCS/WCS. Select the correct model/paper space. Closed polylines and labels are drafting geometry, NOT semantic BIM Rooms. Do not use FreeCAD Python, Revit DB objects or BIMCraft MCP commands.",
-            "freecad" or "nextcad" => @"ACTIVE HOST: FREECAD — PARAMETRIC / DOCUMENT-BASED CAD.
-Use the FreeCAD desktop mental model: Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport. Standalone FreeCAD and NextCAD are distinct host identities even though NextCAD is FreeCAD-based.
+            "freecad" => @"ACTIVE HOST: FREECAD — PARAMETRIC / DOCUMENT-BASED CAD.
+Use the FreeCAD desktop mental model: Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport.
 Native API family: FreeCAD's embedded Python, FreeCADGui, Part, Sketcher, PartDesign, Draft and Arch, plus the Qt/PySide binding shipped with this FreeCAD build. Work with the active App document, document objects, Body/Sketch/constraints/features, Placement, Shape and object links. Use native document transactions and recompute.
 Use parametric Sketcher/PartDesign objects when the task needs constrained CAD; use Part/Draft for appropriate geometry and drawing annotations; use Arch objects for architectural semantics only when the installed workbench exposes them. A generic solid is not automatically an Arch/BIM object. Never use AutoCAD command-line/Database APIs or assume Revit family semantics.",
             "revit" => @"ACTIVE HOST: AUTODESK REVIT — SEMANTIC BIM.
 Use the Revit desktop mental model: Ribbon, Project Browser, Properties palette, Levels, Grids, Families/Types, views, schedules, phases and worksets.
 Native API family: C# with RevitAPI.dll/RevitAPIUI.dll and Autodesk.Revit.DB, DB.Architecture, UI. Inspect the active UIApplication/UIDocument/Document, levels, wall types, family symbols and parameters. Queue model writes through ExternalEvent and execute on Revit's API thread inside a Transaction/TransactionGroup.
 Think in hosted building elements and relationships: Wall, Floor, Room, Level, FamilySymbol/FamilyInstance, room-bounding boundaries and parameters. A plan of lines is not a Revit BIM model. Doors/windows require compatible loaded family symbols and validated host placement. Do not use AutoCAD DWG entity APIs or FreeCAD document objects.",
-            "bimcraft" or "nextbim" => @"ACTIVE HOST: BIMCRAFT — SEMANTIC BIM VIA ITS RUST COMMAND ENGINE.
+            "bimcraft" => @"ACTIVE HOST: BIMCRAFT — SEMANTIC BIM VIA ITS RUST COMMAND ENGINE.
 Use BIMCraft's own desktop project/model browser, viewport and existing Assistant palette. Do not create a competing panel.
 Native integration is the BIMCraft local MCP bridge. Inspect serverInfo and negotiated protocol; use inspect_model, list_commands and query_elements to understand this exact running project. Only use a command ID and exact parameter schema returned by the live command catalogue. The adapter's approved execute path is the only write route. Never invent a command because another BIM product has an equivalent feature, and never execute generated scripts, macros or arbitrary console text.
 Preserve BIMCraft native element IDs, properties, levels/storeys and model relationships. Wall/door/window/room/floor operations may only be claimed if the exact live catalogue exposes and validates them. Do not substitute AutoCAD polylines or FreeCAD objects.",
@@ -1348,15 +1348,6 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("assistant", raw));
         TrimHistory();
 
-        if (!string.IsNullOrWhiteSpace(requiredClarification))
-        {
-            return new AgentTurn(
-                message + Environment.NewLine + Environment.NewLine +
-                "Before I prepare the drawing, I need this clarification: " + requiredClarification,
-                null,
-                "");
-        }
-
         if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
             nativeAction.ValueKind == JsonValueKind.Object)
         {
@@ -1365,6 +1356,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 ? summaryNode.GetString() ?? "Native operation ready for approval."
                 : "Native operation ready for approval.";
             return new AgentTurn(message, null, summary, nativeAction.GetRawText());
+        }
+
+        if (!string.IsNullOrWhiteSpace(requiredClarification))
+        {
+            return new AgentTurn(
+                message + Environment.NewLine + Environment.NewLine +
+                "Before I prepare the drawing, I need this clarification: " + requiredClarification,
+                null,
+                "");
         }
 
         EnsureRoomProgramFromStructuredBrief();
