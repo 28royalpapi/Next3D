@@ -281,7 +281,7 @@ def _build_plumbing(
         elif kind == "kitchen":
             defaults = ["kitchen_sink"]
         elif kind == "utility":
-            defaults = ["floor_drain", "cold_water_point"]
+            defaults = ["floor_drain"]
         else:
             defaults = []
         fixture_names = fixtures_override.get(str(room["id"]), defaults)
@@ -304,14 +304,15 @@ def _build_plumbing(
                 kind=route_kind, start_id=fixture_id, end_id=drain_stack_id,
                 start=point, end=drain_point,
             )
-            cold_id = f"pl-cold-{_slug(str(room['id']))}-{index}"
-            _new_device(devices, device_id=cold_id, kind="cold_water_point", room=room, point=point,
-                        label=f"Cold water to {fixture.replace('_', ' ')}")
-            _new_route(
-                routes, route_id=f"pl-cold-water-{_slug(str(room['id']))}-{index}",
-                kind="cold_water", start_id=tank_id, end_id=cold_id,
-                start=tank_point, end=point,
-            )
+            if fixture != "floor_drain":
+                cold_id = f"pl-cold-{_slug(str(room['id']))}-{index}"
+                _new_device(devices, device_id=cold_id, kind="cold_water_point", room=room, point=point,
+                            label=f"Cold water to {fixture.replace('_', ' ')}")
+                _new_route(
+                    routes, route_id=f"pl-cold-water-{_slug(str(room['id']))}-{index}",
+                    kind="cold_water", start_id=tank_id, end_id=cold_id,
+                    start=tank_point, end=point,
+                )
             if fixture in {"wash_basin", "shower", "bath", "kitchen_sink"}:
                 hot_id = f"pl-hot-{_slug(str(room['id']))}-{index}"
                 _new_device(devices, device_id=hot_id, kind="hot_water_point", room=room, point=point,
