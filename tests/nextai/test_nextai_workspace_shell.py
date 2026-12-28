@@ -59,6 +59,14 @@ class NextAIWorkspaceShellTests(unittest.TestCase):
         self.assertIn("bool workspaceMode = false", self.designer)
         self.assertIn("workspaceMode ? double.NaN : 356", self.designer)
         self.assertIn("Color.FromRgb(14, 22, 31)", self.designer)
+
+    def test_drawing_input_accepts_complete_coordinated_mep_sheet_bundle(self):
+        self.assertIn("MaxDrawingSheetsPerRequest = 8", self.designer)
+        self.assertIn("no more than eight drawing sheets", self.designer)
+        self.assertIn("electrical devices and circuits", self.designer)
+        self.assertIn("HVAC equipment and routes", self.designer)
+        self.assertIn("plumbing fixtures and pipe routes", self.designer)
+        self.assertIn("not connected Pipe, Duct, CableTray or Conduit systems", self.designer)
         self.assertIn("workspaceMode ? double.NaN : 356", self.designer)
 
 
