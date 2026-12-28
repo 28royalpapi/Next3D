@@ -352,6 +352,41 @@ public static class HostHandoffStore
         catch (JsonException) { return null; }
     }
 
+    public static IReadOnlyList<JsonElement> ReadRecentNativeActionReceipts(
+        string hostId, string documentId, int maxCount = 8)
+    {
+        string host = ValidateHost(hostId);
+        if (string.IsNullOrWhiteSpace(documentId) || maxCount < 1) return Array.Empty<JsonElement>();
+        string folder = Path.Combine(RootDirectory, "native-actions", "results");
+        if (!Directory.Exists(folder)) return Array.Empty<JsonElement>();
+        var receipts = new List<(DateTime Timestamp, JsonElement Value)>();
+        foreach (string path in Directory.GetFiles(folder, "*.json")
+            .OrderByDescending(File.GetLastWriteTimeUtc).Take(Math.Max(24, maxCount * 4)))
+        {
+            try
+            {
+                using JsonDocument receipt = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+                JsonElement root = receipt.RootElement;
+                if (!root.TryGetProperty("request", out JsonElement request) ||
+                    !root.TryGetProperty("result", out JsonElement result) ||
+                    request.GetProperty("host_id").GetString() != host ||
+                    request.GetProperty("document_id").GetString() != documentId ||
+                    result.GetProperty("status").GetString() != "succeeded" ||
+                    !result.TryGetProperty("verified", out JsonElement verified) ||
+                    verified.ValueKind != JsonValueKind.True)
+                    continue;
+                DateTime timestamp = File.GetLastWriteTimeUtc(path);
+                receipts.Add((timestamp, root.Clone()));
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or KeyNotFoundException)
+            {
+                // Ignore corrupt/incomplete receipts; they are never model execution permissions.
+            }
+        }
+        return receipts.OrderByDescending(item => item.Timestamp)
+            .Take(maxCount).Select(item => item.Value).ToArray();
+    }
+
     public static string ComputeSchemaHash(JsonElement schema)
     {
         using var stream = new MemoryStream();
