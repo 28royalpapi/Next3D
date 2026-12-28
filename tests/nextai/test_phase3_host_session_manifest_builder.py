@@ -196,17 +196,25 @@ class Phase3HostSessionManifestBuilderTests(unittest.TestCase):
             "native_ui_catalog": {
                 "host_id": "bimcraft", "capture_status": "captured_from_live_bimcraft_mcp",
                 "read_only": True, "actions_invoked": False,
-                "mcp_tools": [{"name": "execute", "inputSchema": {"type": "object"}}],
+                "mcp_tools": [{"name": "execute", "inputSchema": {
+                    "type": "object",
+                    "properties": {"command": {"type": "string"}, "params": {"type": "object"}},
+                }}],
                 "native_command_catalog": [],
             },
-            "available_native_tools": [],
+            "available_native_tools": [{
+                "host": "bimcraft", "tool_id": "bimcraft.execute",
+                "schema_version": "mcp-2025-03-26-0.12.0",
+                "schema": {"type": "object", "properties": {"command": {"type": "string"}, "params": {"type": "object"}}},
+                "read_only": False,
+            }],
         }
         review = {
             "privacy": {"contains_personal_data": False, "redaction_status": "not_needed"},
             "visual_source": {"source_type": "native_application_session", "terms_reviewed": True,
                               "permission_status": "granted", "license": "User-authorized"},
         }
-        with self.assertRaisesRegex(BUILDER.ManifestBuildError, "native-command catalog"):
+        with self.assertRaisesRegex(BUILDER.ManifestBuildError, "live list_commands catalogue"):
             BUILDER.build_bimcraft_manifest(status, review, ["BIMCraft.exe"], 30)
 
 
