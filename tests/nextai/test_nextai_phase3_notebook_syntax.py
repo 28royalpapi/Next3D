@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTEBOOK = (
+    ROOT
+    / "training"
+    / "nextai"
+    / "kaggle-operator-phase3-6000"
+    / "nextai_phase3_native_operator_6000.ipynb"
+)
+EXPECTED_SOURCE_BRANCH = "nextai-native-connectors-20261228"
+
+
+class Phase3NotebookSyntaxTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+
+    def test_notebook_is_valid_v4_document(self):
+        self.assertEqual(4, self.notebook.get("nbformat"))
+        self.assertIsInstance(self.notebook.get("cells"), list)
+        self.assertGreaterEqual(len(self.notebook["cells"]), 8)
+
+    def test_all_python_cells_compile_after_notebook_magics(self):
+        compiled = 0
+        for index, cell in enumerate(self.notebook["cells"]):
+            if cell.get("cell_type") != "code":
+                continue
+            source = cell.get("source", "")
+            if isinstance(source, list):
+                source = "".join(source)
+            source = source.replace("\r\n", "\n")
+            first_line = next((line.strip() for line in source.splitlines() if line.strip()), "")
+            # The first code cell is intentionally a Kaggle %pip magic cell,
+            # not Python source. All ordinary Python cells must compile.
+            if first_line.startswith("%") or first_line.startswith("!"):
+                continue
+            compile(source, f"{NOTEBOOK.name}:cell-{index}", "exec")
+            compiled += 1
+        self.assertGreaterEqual(compiled, 7)
+
+    def test_preflight_cell_clones_current_native_connector_branch(self):
+        cell = self.notebook["cells"][3]
+        source = cell.get("source", "")
+        if isinstance(source, list):
+            source = "".join(source)
+        self.assertGreater(source.count("\n"), 10, "preflight cell must retain real line breaks")
+        self.assertIn(
+            f'SOURCE_BRANCH = "{EXPECTED_SOURCE_BRANCH}"',
+            source,
+        )
+        self.assertIn("test_native_connector_acceptance_receipt_contract.py", source)
+        self.assertNotIn("first.REPO_DIR", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
