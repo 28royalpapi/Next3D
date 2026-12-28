@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Autodesk.Revit.DB;
+
+namespace NextAI.Revit;
+
+/// <summary>Live Revit API tools for the active document; no UI catalogue entry is treated as executable.</summary>
+internal static class RevitNativeToolDispatcher
+{
+    internal const string SchemaVersion = "revit-native-api-1.0.0";
+    internal static readonly string SessionId = Guid.NewGuid().ToString("N");
+
+    internal static string ActiveDocumentId(Document? document)
+    {
+        if (document is null) return string.Empty;
+        return string.IsNullOrWhiteSpace(document.PathName)
+            ? document.Title + "|unsaved"
+            : Path.GetFullPath(document.PathName);
+    }
+
+    internal static IReadOnlyList<object> BuildLiveTools()
+    {
+        using JsonDocument curveSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["project_internal_origin"]}
+          },
+          "required":["start","end","units","coordinate_system"],
+          "additionalProperties":false
+        }
+        """);
+        using JsonDocument inspectSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{},"additionalProperties":false}""");
+        return new object[]
+        {
+            DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
+            DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
+        };
+    }
+
+    private static object DescribeTool(string id, JsonElement schema, bool readOnly) => new
+    {
+        host = "revit",
+        tool_id = id,
+        schema_version = SchemaVersion,
+        schema = JsonSerializer.Deserialize<object>(schema.GetRawText()),
+        schema_sha256 = HostHandoffStore.ComputeSchemaHash(schema),
+        read_only = readOnly
+    };
+
+    internal static string Execute(UIApplication uiapp, JsonElement action)
+    {
+        Document document = uiapp.ActiveUIDocument?.Document
+            ?? throw new InvalidOperationException("Open a Revit project before executing a native action.");
+        string documentId = ReadString(action, "document_id");
+        if (!string.Equals(ActiveDocumentId(document), documentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active Revit project changed after this action was approved. Refresh the host context.");
+        string requestId = ReadString(action, "request_id");
+        JsonElement arguments = action.GetProperty("arguments");
+        string toolId = ReadString(action, "tool_id");
+
+        return toolId switch
+        {
+            "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, arguments),
+            "revit.inspect_project" => InspectProject(uiapp, document, requestId),
+            _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
+        };
+    }
+
+    private static string CreateModelCurve(UIApplication uiapp, Document document, string requestId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidOperationException("Revit model-curve coordinates must be millimetres from the project internal origin.");
+
+        XYZ start = ReadPoint(arguments.GetProperty("start"));
+        XYZ end = ReadPoint(arguments.GetProperty("end"));
+        if (start.DistanceTo(end) <= 1e-6)
+            throw new InvalidOperationException("A native Revit model curve must have non-zero length.");
+
+        XYZ startFeet = ToInternal(start);
+        XYZ endFeet = ToInternal(end);
+        XYZ direction = (endFeet - startFeet).Normalize();
+        XYZ reference = Math.Abs(direction.DotProduct(XYZ.BasisZ)) < 0.95 ? XYZ.BasisZ : XYZ.BasisX;
+        XYZ normal = direction.CrossProduct(reference).Normalize();
+        Plane plane = Plane.CreateByNormalAndOrigin(normal, startFeet);
+
+        ElementId sketchPlaneId;
+        ElementId curveId;
+        using (Transaction transaction = new Transaction(document, "NextAI: create native model curve"))
+        {
+            transaction.Start();
+            try
+            {
+                SketchPlane sketchPlane = SketchPlane.Create(document, plane);
+                Autodesk.Revit.DB.Line line = Autodesk.Revit.DB.Line.CreateBound(startFeet, endFeet);
+                ModelCurve modelCurve = document.Create.NewModelCurve(line, sketchPlane);
+                document.Regenerate();
+
+                if (document.GetElement(modelCurve.Id) is not ModelCurve created ||
+                    created.Location is not LocationCurve location)
+                    throw new InvalidOperationException("Revit did not retain the newly created ModelCurve.");
+                Curve actual = location.Curve;
+                if (actual.GetEndPoint(0).DistanceTo(startFeet) > 1e-7 ||
+                    actual.GetEndPoint(1).DistanceTo(endFeet) > 1e-7)
+                    throw new InvalidOperationException("The Revit model curve geometry differs from the requested endpoints.");
+
+                sketchPlaneId = sketchPlane.Id;
+                curveId = modelCurve.Id;
+                transaction.Commit();
+            }
+            catch
+            {
+                if (transaction.GetStatus() == TransactionStatus.Started)
+                    transaction.RollBack();
+                throw;
+            }
+        }
+
+        if (document.GetElement(curveId) is not ModelCurve persisted ||
+            persisted.Location is not LocationCurve persistedLocation)
+            throw new InvalidOperationException("Revit committed the operation but its native ModelCurve cannot be read back.");
+        double measuredMm = UnitUtils.ConvertFromInternalUnits(
+            persistedLocation.Curve.Length, UnitTypeId.Millimeters);
+        double expectedMm = start.DistanceTo(end);
+        if (Math.Abs(measuredMm - expectedMm) > Math.Max(1e-5, expectedMm * 1e-8))
+            throw new InvalidOperationException("Revit model-curve length verification failed.");
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_model_curve",
+            status = "succeeded",
+            verified = true,
+            native_operation = "Autodesk.Revit.DB.Document.Create.NewModelCurve inside a committed Revit Transaction",
+            native_object_ids = new[] { curveId.ToString(), sketchPlaneId.ToString() },
+            native_unique_ids = new[] { persisted.UniqueId, document.GetElement(sketchPlaneId)?.UniqueId ?? string.Empty },
+            transaction = new { committed = true, transaction_name = "NextAI: create native model curve" },
+            geometry = new
+            {
+                start_mm = new[] { start.X, start.Y, start.Z },
+                end_mm = new[] { end.X, end.Y, end.Z },
+                length_mm = measuredMm,
+                element_type = persisted.GetType().FullName
+            },
+            verification = new { curve_read_back = true, endpoints_match = true, measured_length_matches = true },
+            saved = false,
+            save_reopen = "not_performed"
+        });
+    }
+
+    private static string InspectProject(UIApplication uiapp, Document document, string requestId)
+    {
+        int elements = new FilteredElementCollector(document)
+            .WhereElementIsNotElementType().GetElementCount();
+        string[] levels = new FilteredElementCollector(document)
+            .OfClass(typeof(Level)).Cast<Level>()
+            .OrderBy(level => level.Elevation).Select(level => level.Name).ToArray();
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            tool_id = "revit.inspect_project",
+            status = "succeeded",
+            verified = true,
+            native_operation = "Autodesk.Revit.DB FilteredElementCollector project inspection",
+            native_object_ids = Array.Empty<string>(),
+            document = new { title = document.Title, model_element_count = elements, levels },
+            saved = document.IsModified == false,
+            save_reopen = "not_performed"
+        });
+    }
+
+    private static XYZ ReadPoint(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+            throw new InvalidDataException("Revit points must contain exactly three coordinates in millimetres.");
+        double[] values = value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        if (values.Any(item => double.IsNaN(item) || double.IsInfinity(item)))
+            throw new InvalidDataException("Revit coordinates must be finite numbers.");
+        return new XYZ(values[0], values[1], values[2]);
+    }
+
+    private static XYZ ToInternal(XYZ millimetres) => new(
+        UnitUtils.ConvertToInternalUnits(millimetres.X, UnitTypeId.Millimeters),
+        UnitUtils.ConvertToInternalUnits(millimetres.Y, UnitTypeId.Millimeters),
+        UnitUtils.ConvertToInternalUnits(millimetres.Z, UnitTypeId.Millimeters));
+
+    private static string ReadString(JsonElement value, string property) =>
+        value.TryGetProperty(property, out JsonElement item) && item.ValueKind == JsonValueKind.String
+            ? item.GetString() ?? string.Empty : string.Empty;
+}
