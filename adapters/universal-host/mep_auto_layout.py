@@ -332,6 +332,7 @@ def generate_mep_auto_layout(
     architectural_plan_approved: bool,
     requested_services: Sequence[str],
     brief: Mapping[str, Any],
+    synthetic_reference_mode: bool = False,
 ) -> dict[str, Any]:
     """Create a preliminary room-aware MEP device/route schedule and SVG-ready drawing.
 
@@ -339,8 +340,16 @@ def generate_mep_auto_layout(
     counts or fixture lists. Other device locations and orthogonal schematics
     are proposed deterministically from the approved architectural room plan.
     """
-    if architectural_plan_approved is not True:
+    if not isinstance(synthetic_reference_mode, bool):
+        raise MEPAutoLayoutError("synthetic_reference_mode must be boolean.")
+    synthetic_plan = (
+        architectural_plan.get("synthetic_reference") is True
+        and architectural_plan.get("training_only") is True
+    )
+    if architectural_plan_approved is not True and not (synthetic_reference_mode and synthetic_plan):
         raise MEPAutoLayoutError("Approve the architectural floor plan before generating MEP drawings.")
+    if synthetic_reference_mode and not synthetic_plan:
+        raise MEPAutoLayoutError("Synthetic reference mode requires an explicitly flagged synthetic training-only architectural plan.")
     try:
         plan = validate_floor_plan(architectural_plan)
     except FloorPlanError as exc:
@@ -376,20 +385,23 @@ def generate_mep_auto_layout(
     try:
         drawing = generate_mep_drawing(
             plan,
-            architectural_plan_approved=True,
+            architectural_plan_approved=architectural_plan_approved,
             requested_services=services,
             brief={
                 "jurisdiction": jurisdiction,
                 "standards": standards,
                 **generated,
             },
+            synthetic_reference_mode=synthetic_reference_mode,
         )
     except MEPDrawingError as exc:
         raise MEPAutoLayoutError("Automatic MEP schematic validation failed: " + str(exc)) from exc
 
     drawing["layout_generation"] = {
-        "status": "proposed_schematic",
+        "status": "synthetic_schematic_not_for_construction" if synthetic_reference_mode else "proposed_schematic",
         "method": "deterministic_room_type_rules_and_orthogonal_route_proposals",
+        "synthetic_reference_mode": synthetic_reference_mode,
+        "architectural_plan_approval": "synthetic_input_not_human_approved" if synthetic_reference_mode else "human_approved",
         "counts_by_discipline": counts,
         "default_spacing_is_not_a_code_rule": True,
         "human_review_required": True,
