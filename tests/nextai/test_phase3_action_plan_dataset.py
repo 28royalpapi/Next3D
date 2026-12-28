@@ -168,13 +168,21 @@ class ActionPlanDatasetTests(unittest.TestCase):
             }
             for split in SPLITS
         }
+        split_hashes = {
+            split: hashlib.sha256((root / f"{split}.jsonl").read_bytes()).hexdigest()
+            for split in SPLITS
+        }
         (root / "dataset_manifest.json").write_text(
             json.dumps({
                 "schema_version": SCHEMA,
+                "status": "PASS",
                 "evidence_class": "planning_supervision",
+                "native_execution_claimed": False,
+                "full_training_coverage": False,
                 "split_counts": {split: len(records) for split, records in records_by_split.items()},
                 "group_counts": {split: 1 for split in SPLITS},
                 "family_group_counts": family_counts,
+                "source_split_sha256": split_hashes,
             }),
             encoding="utf-8",
         )
