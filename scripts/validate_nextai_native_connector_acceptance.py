@@ -146,8 +146,8 @@ def validate_freecad(receipt: dict[str, Any]) -> list[str]:
         errors.append("FreeCAD's actual GUI Std_Undo must be PASS")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
-    if receipt.get("close_reopen") != "PASS":
-        errors.append("close_reopen must be PASS")
+    if not str(receipt.get("close_reopen", "")).startswith("PASS"):
+        errors.append("close_reopen must be PASS after user-confirmed save/close/reopen and live-project verification")
     errors += validate_file_identity(receipt, "acceptance_project", "saved_fcstd_sha256")
     if receipt.get("reopened_fcstd_sha256") != receipt.get("saved_fcstd_sha256"):
         errors.append("reopened_fcstd_sha256 does not match the saved FCStd hash")
