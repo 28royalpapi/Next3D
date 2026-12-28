@@ -347,10 +347,10 @@ def generate_mep_auto_layout(
         architectural_plan.get("synthetic_reference") is True
         and architectural_plan.get("training_only") is True
     )
-    if architectural_plan_approved is not True and not (synthetic_reference_mode and synthetic_plan):
-        raise MEPAutoLayoutError("Approve the architectural floor plan before generating MEP drawings.")
     if synthetic_reference_mode and not synthetic_plan:
         raise MEPAutoLayoutError("Synthetic reference mode requires an explicitly flagged synthetic training-only architectural plan.")
+    if architectural_plan_approved is not True and not (synthetic_reference_mode and synthetic_plan):
+        raise MEPAutoLayoutError("Approve the architectural floor plan before generating MEP drawings.")
     try:
         plan = validate_floor_plan(architectural_plan)
     except FloorPlanError as exc:
