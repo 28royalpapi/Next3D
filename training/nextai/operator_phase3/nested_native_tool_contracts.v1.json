@@ -441,6 +441,172 @@
           "no MEP tool may be claimed until returned by the installed runtime"
         ]
       }
+    },
+    "controlled_mechanical_part_seed": {
+      "contract_id": "nextai.controlled-mechanical-part-seed.v1",
+      "source": [
+        "training/nextai/operator_phase3/mechanical/MCH-001_geometry_spec.json",
+        "training/nextai/operator_phase3/mechanical/MCH-002_geometry_spec.json",
+        "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs",
+        "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      ],
+      "schema_version": "1.0.0",
+      "units": "mm",
+      "host_tools": {
+        "autocad": {
+          "tool_id": "autocad.create_mechanical_part",
+          "schema_version": "autocad-native-api-1.1.0",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "part_spec_json": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "part_spec_json"
+            ],
+            "additionalProperties": false
+          },
+          "native_representation": "AutoCAD DatabaseServices Solid3d in model space"
+        },
+        "freecad": {
+          "tool_id": "freecad.create_mechanical_part",
+          "schema_version": "freecad-draft-api-1.1.0",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "part_spec_json": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "part_spec_json"
+            ],
+            "additionalProperties": false
+          },
+          "native_representation": "FreeCAD Part::Feature B-rep solid"
+        }
+      },
+      "supported_seed_ids": [
+        "MCH-001",
+        "MCH-002"
+      ],
+      "shared_spec_requirements": [
+        "reference_group_id",
+        "drawing_id",
+        "units",
+        "geometry",
+        "datums",
+        "notes",
+        "expected_native_checks",
+        "required_hosts"
+      ],
+      "MCH_001": {
+        "name": "L-shaped mounting bracket",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "overall_mm": {
+          "x": 100,
+          "y": 60,
+          "z": 70
+        },
+        "base_thickness_mm": 10,
+        "web_thickness_mm": 10,
+        "web_height_above_base_mm": 60,
+        "web_holes": {
+          "count": 2,
+          "type": "through",
+          "diameter_mm": 12,
+          "axis": "Y",
+          "centres_x_from_left_mm": [
+            25,
+            75
+          ],
+          "centre_z_from_underside_mm": 40
+        },
+        "base_slots": {
+          "count": 2,
+          "type": "obround_through",
+          "overall_length_mm": 24,
+          "width_mm": 14,
+          "axis": "Z",
+          "orientation": "X",
+          "centres_x_from_left_mm": [
+            25,
+            75
+          ],
+          "centre_y_from_front_mm": 25
+        },
+        "validation": [
+          "one valid native solid",
+          "bounding extents 100 x 60 x 70 mm",
+          "two Ø12 web through-holes",
+          "two 24 x 14 mm obround base through-slots"
+        ]
+      },
+      "MCH_002": {
+        "name": "Stepped shaft with keyway",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "overall_length_mm": 120,
+        "segments_from_left_mm": [
+          {
+            "length": 20,
+            "diameter": 20,
+            "feature": "journal"
+          },
+          {
+            "length": 55,
+            "diameter": 30,
+            "feature": "central_body_with_keyway"
+          },
+          {
+            "length": 30,
+            "diameter": 24,
+            "feature": "journal"
+          },
+          {
+            "length": 15,
+            "diameter": 20,
+            "feature": "external_thread_M20x1_5"
+          }
+        ],
+        "keyway": {
+          "width_mm": 8,
+          "length_mm": 40,
+          "depth_mm": 3.3,
+          "position": "centred on Ø30 segment",
+          "axis": "parallel to shaft axis"
+        },
+        "thread": {
+          "designation": "M20 x 1.5",
+          "length_mm": 15,
+          "representation": "nominal cylindrical segment plus annotation; no helical thread geometry"
+        },
+        "validation": [
+          "one valid native solid",
+          "bounding extents 120 x 30 x 30 mm",
+          "four coaxial shaft sections",
+          "one centered 8 x 40 x 3.3 mm keyway"
+        ]
+      },
+      "limitations": [
+        "Only controlled MCH-001 and MCH-002 seed schemas are accepted by these adapters; this is not a general-purpose parametric mechanical CAD API.",
+        "Thread representation is nominal-cylinder geometry and metadata only; no helical thread is generated.",
+        "Material, fits, tolerances, surface finish, heat treatment and manufacturing process are not inferred.",
+        "No load rating or manufacturing release is implied.",
+        "A valid native operation receipt does not constitute save-close-reopen acceptance; that remains a separate connector gate."
+      ],
+      "training_policy": "These specifications are controlled smoke-test seeds only. They remain excluded from positive training until the drawings are approved and independently reconstructed in AutoCAD and FreeCAD with geometry checks, real undo and save-close-reopen evidence."
     }
   },
   "task_family_contract_map": {
