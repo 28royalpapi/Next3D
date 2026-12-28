@@ -393,6 +393,7 @@ def _image_message_context(sheet: dict[str, Any], host: str, operations: list[di
         "drawing": {key: sheet[key] for key in ("sheet_id", "discipline", "level", "title", "license", "observations")},
         "target_application": host,
         "runtime_adapter_tools": RUNTIME_TOOLS[host],
+        "drawing_interpretation_output_contract": DRAWING_INTERPRETATION_OUTPUT_CONTRACT,
         "documented_operation_references": operations,
         "runtime_policy": {
             "refresh_live_host_version_and_tool_schemas_before_mutation": True,
@@ -474,6 +475,8 @@ def _sheet_target(sheet: dict[str, Any], host: str, source_kind: str) -> dict[st
             "Extract the actual rooms, wall boundaries, doors/windows/stair or discipline symbols/routes that are visibly "
             "present. Preserve source labels, scale and dimensions only where legible or source-confirmed."
         ),
+        "drawing_interpretation_output_contract": DRAWING_INTERPRETATION_OUTPUT_CONTRACT,
+        "interpretation_contract_is_schema_not_preextracted_measurements": True,
         "ordered_steps": stage_steps,
         "native_builder_contract_reference": FLOOR_PLAN_CONTRACT_REFERENCE if sheet["discipline"] == "architecture" else MEP_CONTRACT_REFERENCE,
         "multi_storey_contract_reference": MULTISTOREY_CONTRACT_REFERENCE if sheet["discipline"] == "architecture" else None,
@@ -926,6 +929,73 @@ def _operation_lesson_rows(operations: list[dict[str, Any]], principles: str) ->
     return rows
 
 
+DRAWING_INTERPRETATION_OUTPUT_CONTRACT = {
+    "status_values": ["source_confirmed", "visually_measured", "user_confirmed", "proposed", "unknown", "not_applicable"],
+    "source_evidence": {
+        "sheet_id": "exact input sheet identity",
+        "page_or_view": "plan/detail/section/elevation or named view",
+        "bbox_normalized": {"x": "0..1 left", "y": "0..1 top", "width": "0..1", "height": "0..1"},
+        "dimension_text": "verbatim readable source dimension or annotation when present",
+        "confidence": "0..1 confidence for this extracted fact",
+    },
+    "drawing_identity": {
+        "discipline": "architecture/electrical/mechanical-services/plumbing/mechanical-part",
+        "level": "explicit source level or unknown",
+        "scale": "verbatim scale or unknown",
+        "units": "explicit source units or unknown",
+        "orientation": "north or drawing orientation only when indicated",
+        "title_block": "drawing number/title/revision if readable",
+    },
+    "dimension_schedule": [
+        {"id": "stable dimension ID", "value": "number or unknown", "unit": "source unit or unknown", "direction": "x/y/vertical/diameter/radius/angle/other", "status": "source_confirmed/visually_measured/unknown", "source_evidence": "evidence object"}
+    ],
+    "floor_plate": {
+        "width": "value or unknown", "depth": "value or unknown", "unit": "source unit or unknown",
+        "origin_reference": "dimension/grid/corner/unknown", "status": "source_confirmed/visually_measured/unknown",
+    },
+    "rooms": [
+        {"id": "stable room ID", "name": "visible label", "space_type": "classified type or unknown",
+         "rect_or_polygon": "measured source geometry only; unknown when not recoverable",
+         "area": "read or derived from confirmed dimensions only", "adjacent_room_ids": ["IDs"],
+         "access_opening_ids": ["IDs"], "level": "source level", "status": "source_confirmed/visually_measured/unknown",
+         "source_evidence": "evidence object"}
+    ],
+    "wall_topology": [
+        {"id": "stable wall segment ID", "start": "measured coordinate or unknown", "end": "measured coordinate or unknown",
+         "thickness": "source value or unknown", "role": "external/internal/partition/retaining/other/unknown",
+         "separates_room_ids": ["IDs"], "continuity_refs": ["connected segment IDs"],
+         "status": "source_confirmed/visually_measured/proposed/unknown", "source_evidence": "evidence object"}
+    ],
+    "openings": [
+        {"id": "stable opening ID", "kind": "door/window/other", "host_wall_id": "wall ID or unknown",
+         "room_side_a": "room ID or unknown", "room_side_b": "room ID or exterior",
+         "offset_along_wall": "measured or unknown", "width": "measured or unknown", "height": "measured or unknown",
+         "sill_height": "measured or unknown", "leaf_count": "read or unknown",
+         "hinge_side": "read or unknown", "swing_direction": "read or unknown",
+         "status": "source_confirmed/visually_measured/unknown", "source_evidence": "evidence object"}
+    ],
+    "circulation_and_stairs": [
+        {"id": "stable stair ID", "type": "straight/dog_leg/half_turn/other/unknown",
+         "lower_level": "level ID", "upper_level": "level ID", "flights": "visible/measured summary",
+         "landing": "visible/measured summary", "stairwell_or_void": "measured geometry or unknown",
+         "travel_direction": "source indication or unknown", "status": "source_confirmed/visually_measured/unknown",
+         "source_evidence": "evidence object"}
+    ],
+    "mep_schedule": [
+        {"id": "stable device/route ID", "discipline": "electrical/mechanical-services/plumbing",
+         "symbol_or_kind": "legend-matched symbol or unknown", "room_or_level": "room/level or unknown",
+         "position": "visually measured source coordinate or unknown",
+         "route_points": "only where visible", "connected_to": ["device IDs"],
+         "annotation": "verbatim readable note", "status": "source_confirmed/visually_measured/unknown",
+         "source_evidence": "evidence object"}
+    ],
+    "uncertainties": [
+        {"field": "unknown field", "reason": "not dimensioned/not legible/no scale/not in source/needs user decision",
+         "question_before_native_mutation": "specific missing information, or null when no question needed"}
+    ],
+    "native_planning_rule": "Create floor_plan_json or mep_drawing_json arguments only after mapping the measured values to the exact shared/host schema. Do not fill unknowns with guessed coordinates or default dimensions.",
+    "critical_distinction": "This is the required output shape for the model to derive from the provided image, not pre-extracted geometry values or a claim that the builder has executed.",
+}
 ARCHITECTURAL_PRINCIPLE_LESSONS = (
     {
         "id": "wall-topology-once",
@@ -1029,7 +1099,7 @@ def _architectural_principle_lesson_rows() -> list[dict[str, Any]]:
                 user_text=json.dumps(user_context, ensure_ascii=False, sort_keys=True),
                 assistant_target=target,
                 images=None,
-                extra={"principle_id": principle["id"]},
+                extra={"principle_id": principle["id"], "record_type": "architectural_principle_lesson"},
             ))
     return rows
 
