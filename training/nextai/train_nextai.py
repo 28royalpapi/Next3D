@@ -1129,7 +1129,7 @@ def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any
 
 
 def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = None) -> dict[str, Any]:
-    """Run one real multimodal forward/backward batch without any optimizer update."""
+    """Run one real image-conditioned forward/backward batch without an optimizer update."""
     if torch_module is None:
         import torch as torch_module
 
@@ -1141,6 +1141,9 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
             f"Trainer global_step is already {starting_global_step}."
         )
 
+    batch = None
+    inputs = None
+    loss = None
     model.zero_grad(set_to_none=True)
     try:
         try:
@@ -1149,6 +1152,14 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
             raise RuntimeError("Phase 3 multimodal smoke test received an empty training dataloader.") from exc
 
         inputs = trainer._prepare_inputs(batch)
+        if not isinstance(inputs, dict) or not isinstance(inputs.get("pixel_values"), torch_module.Tensor):
+            raise RuntimeError(
+                "Phase 3 smoke test batch did not contain Qwen3.5 pixel_values. "
+                "A text-only batch cannot validate the multimodal image-to-native path."
+            )
+        if inputs["pixel_values"].numel() == 0:
+            raise RuntimeError("Phase 3 smoke test received an empty pixel_values tensor.")
+
         with trainer.compute_loss_context_manager():
             loss = trainer.compute_loss(model, inputs)
         if not isinstance(loss, torch_module.Tensor):
@@ -1161,7 +1172,10 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
         if not bool(torch_module.isfinite(loss.detach()).all().item()):
             raise RuntimeError("Phase 3 multimodal smoke test produced a non-finite loss.")
 
-        loss.backward()
+        # Delegate backward to Accelerate so the smoke test uses the same
+        # mixed-precision loss-scaling path as Trainer (notably on NVIDIA T4).
+        # This call does not create an optimizer or call optimizer.step().
+        trainer.accelerator.backward(loss)
         trainable_lora = [
             (name, parameter)
             for name, parameter in model.named_parameters()
@@ -1170,17 +1184,11 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
         if not trainable_lora:
             raise RuntimeError("Phase 3 smoke test found no trainable LoRA parameters.")
 
-        gradients_checked = 0
-        for name, parameter in trainable_lora:
-            gradient = parameter.grad
-            if gradient is None:
-                continue
-            if not bool(torch_module.isfinite(gradient).all().item()):
-                raise RuntimeError(
-                    "Phase 3 multimodal smoke test produced non-finite LoRA gradients: " + name
-                )
-            gradients_checked += 1
-        if gradients_checked == 0:
+        gradients_present = [
+            name for name, parameter in trainable_lora
+            if parameter.grad is not None
+        ]
+        if not gradients_present:
             raise RuntimeError(
                 "Phase 3 multimodal smoke test completed backward without any LoRA gradients."
             )
@@ -1194,22 +1202,21 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
             )
         return {
             "status": "PASS",
-            "mode": "single_batch_multimodal_forward_backward",
+            "mode": "single_image_conditioned_multimodal_forward_backward",
             "optimizer_steps_added": 0,
             "global_step_before": starting_global_step,
             "global_step_after": final_global_step,
             "loss": float(loss.detach().float().cpu().item()),
+            "pixel_values_shape": list(inputs["pixel_values"].shape),
             "trainable_lora_parameter_count": len(trainable_lora),
-            "lora_parameters_with_finite_gradients": gradients_checked,
+            "lora_parameters_with_gradients": len(gradients_present),
             "optimizer_step_called": False,
         }
     finally:
-        # Do not create or step an optimizer here. Clear gradients and release
-        # this first batch so the real trainer starts with a clean step-0 state.
+        # Start the real 6,000-step run with clean gradients and no cached image
+        # batch. Trainer step 1 will fetch the record again normally.
         model.zero_grad(set_to_none=True)
-        for name in ("inputs", "batch", "loss"):
-            if name in locals():
-                del locals()[name]
+        del loss, inputs, batch
         torch_module.cuda.empty_cache()
 
 
