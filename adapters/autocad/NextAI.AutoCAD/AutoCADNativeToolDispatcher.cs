@@ -20,7 +20,7 @@ namespace NextAI.AutoCAD;
 /// </summary>
 internal static class AutoCADNativeToolDispatcher
 {
-    internal const string SchemaVersion = "autocad-native-api-1.0.0";
+    internal const string SchemaVersion = "autocad-native-api-1.1.0";
     internal static readonly string SessionId = Guid.NewGuid().ToString("N");
 
     internal static IReadOnlyList<object> BuildLiveTools()
