@@ -1,0 +1,48 @@
+name: NextAI Phase 3 planning-supervision validation
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
+      - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - ".github/workflows/nextai-phase3-planning-supervision.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
+      - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - ".github/workflows/nextai-phase3-planning-supervision.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  planning-supervision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install validator dependency
+        run: python -m pip install --disable-pip-version-check jsonschema
+      - name: Compile trainer and planning utilities
+        run: |
+          python -m py_compile \
+            training/nextai/train_nextai.py \
+            training/nextai/operator_phase3/validate_action_plan_dataset.py \
+            training/nextai/operator_phase3/prepare_action_plan_sft.py
+      - name: Test planning dataset, conversion and trainer integration
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_action_plan_dataset.py" \
+            -v
