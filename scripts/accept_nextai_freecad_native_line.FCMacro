@@ -194,6 +194,7 @@ def main():
         # This is FreeCAD GUI's actual Undo command, not doc.abortTransaction()
         # or a programmatic restoration. The edit transaction must be the latest action.
         Gui.runCommand("Std_Undo")
+        undo_operation_id = uuid.uuid4().hex
         doc.recompute()
         line = doc.getObject(object_name)
         if line is None or (line.Start - App.Vector(0, 0, 0)).Length > 1e-7 or \
@@ -201,6 +202,8 @@ def main():
            abs(line.Shape.Length - 5000) > 1e-5:
             raise RuntimeError("FreeCAD's real Std_Undo did not restore the original 5,000 mm Draft line.")
         report["real_gui_undo"] = "PASS"
+        report["undo_operation_id"] = undo_operation_id
+        report["undo_of_request_id"] = edited["request"]["request_id"]
         report["undo_mechanism"] = "FreeCADGui.runCommand('Std_Undo')"
         report["undo_verified_geometry_mm"] = {
             "start": [line.Start.x, line.Start.y, line.Start.z],
