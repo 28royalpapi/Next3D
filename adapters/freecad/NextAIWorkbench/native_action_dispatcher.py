@@ -44,6 +44,18 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["start", "end", "units", "coordinate_system"],
         "additionalProperties": False,
     }
+    modify_line_schema = {
+        "type": "object",
+        "properties": {
+            "object_name": {"type": "string", "minLength": 1, "maxLength": 120},
+            "start": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "end": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+        },
+        "required": ["object_name", "start", "end", "units", "coordinate_system"],
+        "additionalProperties": False,
+    }
     floor_plan_schema = {
         "type": "object",
         "properties": {
@@ -68,6 +80,7 @@ def build_live_tools() -> list[dict[str, Any]]:
     }
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
+        _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
@@ -97,6 +110,61 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
     arguments = envelope.get("arguments")
     if not isinstance(arguments, Mapping):
         raise ValueError("FreeCAD native action arguments must be an object.")
+
+    if tool_id == "freecad.modify_draft_line":
+        object_name = str(arguments.get("object_name") or "")
+        obj = doc.getObject(object_name)
+        if obj is None:
+            raise ValueError("The requested FreeCAD object does not exist in the active document.")
+        if not all(name in getattr(obj, "PropertiesList", []) for name in ("Start", "End")):
+            raise ValueError("The target object is not a native Draft line with editable Start/End properties.")
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD Draft line coordinates must be millimetres in document world coordinates.")
+        start = _point(App.Vector, arguments.get("start"))
+        end = _point(App.Vector, arguments.get("end"))
+        if (end - start).Length <= 1e-9:
+            raise ValueError("A FreeCAD Draft line must have non-zero length.")
+        previous_start = obj.Start
+        previous_end = obj.End
+        doc.openTransaction("NextAI: modify native Draft line")
+        try:
+            obj.Start = start
+            obj.End = end
+            doc.recompute()
+            if obj.Shape.isNull() or not obj.Shape.isValid() or len(obj.Shape.Edges) != 1:
+                raise RuntimeError("FreeCAD modified Draft line failed native geometry validation.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+        persisted = doc.getObject(object_name)
+        if persisted is None or persisted.Start.distanceToPoint(start) > 1e-7 or persisted.End.distanceToPoint(end) > 1e-7:
+            raise RuntimeError("FreeCAD could not verify the modified Draft line endpoints.")
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": "FreeCAD native Draft line Start/End property modification in committed document transaction",
+            "native_object_ids": [persisted.Name],
+            "previous_geometry_mm": {
+                "start": [previous_start.x, previous_start.y, previous_start.z],
+                "end": [previous_end.x, previous_end.y, previous_end.z],
+            },
+            "geometry": {
+                "start_mm": [persisted.Start.x, persisted.Start.y, persisted.Start.z],
+                "end_mm": [persisted.End.x, persisted.End.y, persisted.End.z],
+                "length_mm": float(persisted.Shape.Length),
+            },
+            "verification": {"object_read_back": True, "shape_valid": True, "endpoints_match": True},
+            "saved": False,
+            "save_reopen": "not_performed",
+        }
 
     if tool_id == "freecad.create_floor_plan":
         floor_plan_json = arguments.get("floor_plan_json")
