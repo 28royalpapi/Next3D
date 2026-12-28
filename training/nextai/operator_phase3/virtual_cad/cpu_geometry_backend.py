@@ -15,10 +15,20 @@ import json
 import math
 from pathlib import Path
 from typing import Any, Mapping
+import sys
 
 import ezdxf
 from ezdxf import units
 from shapely.geometry import Polygon
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+UNIVERSAL_HOST_DIR = REPOSITORY_ROOT / "adapters" / "universal-host"
+sys.path.insert(0, str(UNIVERSAL_HOST_DIR))
+from floorplan_contract import (  # noqa: E402
+    FloorPlanError,
+    validate_floor_plan,
+    wall_segments as build_floor_plan_wall_segments,
+)
 
 SCHEMA_VERSION = "nextai.virtual-cad-action-plan.v1"
 RECEIPT_SCHEMA = "nextai.virtual-cad-execution-receipt.v1"
@@ -62,6 +72,101 @@ def _point(value: Any, field: str) -> tuple[float, float]:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise VirtualCADPlanError(f"{field} must be a two-coordinate [x, y] point.")
     return _number(value[0], field + "[0]"), _number(value[1], field + "[1]")
+
+
+def _wall_segments_with_openings(floor_plan: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Create unique wall segments with each validated door/window interval cut out."""
+    normalized = validate_floor_plan(floor_plan)
+    base_segments = build_floor_plan_wall_segments(normalized)
+    rooms = {room["id"]: room for room in normalized["rooms"]}
+    cuts_by_segment: dict[int, list[tuple[float, float, str, str]]] = {
+        index: [] for index in range(len(base_segments))
+    }
+
+    for opening in normalized["openings"]:
+        room = rooms[opening["room_id"]]
+        rect = room["rect"]
+        wall = opening["wall"]
+        if wall in {"north", "south"}:
+            coordinate = rect["y_mm"] + (rect["depth_mm"] if wall == "north" else 0.0)
+            start = rect["x_mm"] + opening["offset_mm"]
+            end = start + opening["width_mm"]
+            orientation = "horizontal"
+        else:
+            coordinate = rect["x_mm"] + (rect["width_mm"] if wall == "east" else 0.0)
+            start = rect["y_mm"] + opening["offset_mm"]
+            end = start + opening["width_mm"]
+            orientation = "vertical"
+
+        matches = []
+        for index, segment in enumerate(base_segments):
+            a = segment["start_mm"]
+            b = segment["end_mm"]
+            if abs(a[0] - b[0]) <= 1e-6:
+                segment_orientation = "vertical"
+                fixed = a[0]
+                low, high = sorted((a[1], b[1]))
+            elif abs(a[1] - b[1]) <= 1e-6:
+                segment_orientation = "horizontal"
+                fixed = a[1]
+                low, high = sorted((a[0], b[0]))
+            else:
+                continue
+            if (
+                segment_orientation == orientation
+                and abs(fixed - coordinate) <= 1e-3
+                and start >= low - 1e-3
+                and end <= high + 1e-3
+            ):
+                matches.append(index)
+        if len(matches) != 1:
+            raise VirtualCADPlanError(
+                f"Opening {opening['id']!r} does not resolve to exactly one generated wall "
+                f"segment (matched {len(matches)}). Check its room, wall side and offset."
+            )
+        cuts_by_segment[matches[0]].append((start, end, opening["id"], opening["kind"]))
+
+    result: list[dict[str, Any]] = []
+    for index, segment in enumerate(base_segments):
+        a = segment["start_mm"]
+        b = segment["end_mm"]
+        if abs(a[0] - b[0]) <= 1e-6:
+            orientation = "vertical"
+            fixed = a[0]
+            low, high = sorted((a[1], b[1]))
+        else:
+            orientation = "horizontal"
+            fixed = a[1]
+            low, high = sorted((a[0], b[0]))
+        cursor = low
+        cuts = sorted(cuts_by_segment[index], key=lambda item: (item[0], item[1]))
+        for cut_start, cut_end, opening_id, opening_kind in cuts:
+            cut_start = max(low, cut_start)
+            cut_end = min(high, cut_end)
+            if cut_start > cursor + 1e-6:
+                start_point, end_point = (
+                    ([fixed, cursor], [fixed, cut_start])
+                    if orientation == "vertical"
+                    else ([cursor, fixed], [cut_start, fixed])
+                )
+                result.append({
+                    "start_mm": start_point,
+                    "end_mm": end_point,
+                    "kind": segment["kind"],
+                })
+            cursor = max(cursor, cut_end)
+        if high > cursor + 1e-6:
+            start_point, end_point = (
+                ([fixed, cursor], [fixed, high])
+                if orientation == "vertical"
+                else ([cursor, fixed], [high, fixed])
+            )
+            result.append({
+                "start_mm": start_point,
+                "end_mm": end_point,
+                "kind": segment["kind"],
+            })
+    return result
 
 
 def validate_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
@@ -165,13 +270,20 @@ def validate_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
 
         validated.append(normalized)
 
-    return {
+    normalized_plan = {
         "schema_version": SCHEMA_VERSION,
         "drawing_id": drawing_id,
         "target_host": target_host,
         "units": "mm",
         "actions": validated,
     }
+    floor_plan = plan.get("floor_plan")
+    if floor_plan is not None:
+        try:
+            normalized_plan["floor_plan"] = validate_floor_plan(floor_plan)
+        except FloorPlanError as exc:
+            raise VirtualCADPlanError(f"floor_plan is invalid: {exc}") from exc
+    return normalized_plan
 
 
 def execute_plan(plan: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
@@ -232,6 +344,41 @@ def execute_plan(plan: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
                 "status": "PASS",
             })
 
+    floor_plan_report = None
+    if normalized.get("floor_plan") is not None:
+        floor_plan = normalized["floor_plan"]
+        wall_geometry = _wall_segments_with_openings(floor_plan)
+        for segment in wall_geometry:
+            layer = "A-WALL-EXT" if segment["kind"] == "exterior" else "A-WALL-PART"
+            modelspace.add_line(
+                segment["start_mm"], segment["end_mm"],
+                dxfattribs={"layer": layer},
+            )
+            entity_counts["LINE"] += 1
+        floor_plan_report = {
+            "status": "PASS_VIRTUAL_FLOORPLAN_GEOMETRY_ONLY",
+            "room_count": len(floor_plan["rooms"]),
+            "opening_count": len(floor_plan["openings"]),
+            "wall_segment_count_after_opening_cuts": len(wall_geometry),
+            "wall_segments_after_opening_cuts": wall_geometry,
+            "openings": [
+                {
+                    "id": opening["id"],
+                    "kind": opening["kind"],
+                    "room_id": opening["room_id"],
+                    "host_wall": opening["wall"],
+                    "offset_mm": opening["offset_mm"],
+                    "width_mm": opening["width_mm"],
+                    "sill_height_mm": opening["sill_height_mm"],
+                    "height_mm": opening["height_mm"],
+                    "wall_gap_created": True,
+                }
+                for opening in floor_plan["openings"]
+            ],
+            "door_leaf_hinge_swing_clearance": "NOT_EVALUATED_BY_THIS_2D_CPU_BACKEND",
+            "native_host_relationships": "NOT_EVALUATED_VIRTUAL_ONLY",
+        }
+
     document.saveas(dxf_path)
     reopened = ezdxf.readfile(dxf_path)
     auditor = reopened.audit()
@@ -284,6 +431,7 @@ def execute_plan(plan: Mapping[str, Any], output_dir: Path) -> dict[str, Any]:
             "entity_counts": dict(sorted(reopened_counts.items())),
             "dimensional_checks": dimensional_checks,
             "dxf_audit_errors": 0,
+            "floor_plan": floor_plan_report,
         },
         "limitations": [
             "This backend does not launch or control any target CAD/BIM application.",
