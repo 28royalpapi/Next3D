@@ -1,0 +1,37 @@
+name: NextAI Phase 3 synthetic mechanical reference pack
+
+on:
+  push:
+    branches:
+      - nextai-native-connectors-20261228
+    paths:
+      - "training/nextai/operator_phase3/materialize_zero_to_cad_mechanical_references.py"
+      - ".github/workflows/nextai-phase3-synthetic-mechanical-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-reference-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch 300 Apache-2.0 Zero-to-CAD mechanical references
+        run: |
+          python training/nextai/operator_phase3/materialize_zero_to_cad_mechanical_references.py \
+            --output-dir phase3-synthetic-mechanical-reference-pack \
+            --train-count 250 \
+            --validation-count 25 \
+            --test-count 25
+      - name: Upload candidate mechanical reference pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-synthetic-mechanical-300-candidate
+          path: phase3-synthetic-mechanical-reference-pack/
+          if-no-files-found: error
+          retention-days: 30
