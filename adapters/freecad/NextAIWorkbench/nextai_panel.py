@@ -114,6 +114,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 except Exception as native_exc:
                     complete_native_action(native_envelope, native_processing_path, {
                         "request_id": native_envelope.get("request_id"),
+                        "operation_id": native_envelope.get("operation_id"),
                         "host_id": "freecad",
                         "status": "failed",
                         "verified": False,
