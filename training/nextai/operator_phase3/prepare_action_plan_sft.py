@@ -40,10 +40,21 @@ def canonical_json(value: Any) -> str:
 def nested_contracts_for_record(record: dict[str, Any]) -> dict[str, Any]:
     registry = json.loads(NESTED_CONTRACTS_PATH.read_text(encoding="utf-8"))
     contract_ids = registry["task_family_contract_map"].get(record["task_family"], [])
-    return {
-        contract_id: registry["contracts"][contract_id]
-        for contract_id in contract_ids
-    }
+    host = str(record["host"])
+    selected: dict[str, Any] = {}
+    for contract_id in contract_ids:
+        contract = json.loads(json.dumps(registry["contracts"][contract_id]))
+        contract.pop("source", None)
+        if isinstance(contract.get("host_representation"), dict):
+            contract["host_representation"] = {
+                host: contract["host_representation"].get(host, "No static host support asserted; inspect live runtime catalogue.")
+            }
+        for key in ("autocad", "revit", "freecad", "bimcraft"):
+            if key in contract and isinstance(contract[key], dict):
+                contract[key] = contract[key] if key == host else None
+        contract["target_host"] = host
+        selected[contract_id] = contract
+    return selected
 
 
 def build_prompt(record: dict[str, Any]) -> str:
