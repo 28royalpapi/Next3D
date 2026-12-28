@@ -107,12 +107,14 @@ class NativeActionHandoffTests(unittest.TestCase):
         self.assertIsNotNone(claimed)
         envelope, processing = claimed
         self.assertEqual(envelope["request_id"], queued["request_id"])
+        self.assertTrue(envelope["operation_id"])
         self.assertIsNone(claim_next_native_action(
             self.host, self.version, self.document_id, self.session_id
         ))
 
         result = {
             "request_id": envelope["request_id"],
+            "operation_id": envelope["operation_id"],
             "host_id": self.host,
             "host_version": self.version,
             "document_id": self.document_id,
@@ -178,6 +180,7 @@ class NativeActionHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "object identifiers"):
             complete_native_action(envelope, processing, {
                 "request_id": queued["request_id"],
+                "operation_id": envelope["operation_id"],
                 "host_id": self.host,
                 "status": "succeeded",
                 "verified": True,
@@ -193,6 +196,7 @@ class NativeActionHandoffTests(unittest.TestCase):
         )
         receipt = complete_native_action(envelope, processing, {
             "request_id": queued["request_id"],
+            "operation_id": envelope["operation_id"],
             "host_id": self.host,
             "status": "failed",
             "verified": False,
