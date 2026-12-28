@@ -1,0 +1,69 @@
+name: NextAI native connector contract
+
+on:
+  push:
+    branches:
+      - nextai-native-connectors-20261228
+    paths:
+      - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/nextai_host_core.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "apps/NextAI.Desktop/**"
+      - "tests/universal-host/test_native_action_handoff.py"
+      - ".github/workflows/nextai-native-connector-contract.yml"
+  pull_request:
+    paths:
+      - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/nextai_host_core.py"
+      - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
+      - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
+      - "adapters/autocad/NextAI.AutoCAD/**"
+      - "adapters/revit/NextAI.Revit/**"
+      - "apps/NextAI.Desktop/**"
+      - "tests/universal-host/test_native_action_handoff.py"
+      - ".github/workflows/nextai-native-connector-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-contract:
+    name: Typed host action handoff + FreeCAD adapter syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run native action handoff and existing host contract tests
+        run: |
+          python -m unittest tests.universal_host.test_native_action_handoff -v
+          python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
+      - name: Compile Python connector modules
+        run: |
+          python -m py_compile \
+            adapters/universal-host/host_handoff.py \
+            adapters/universal-host/nextai_host_core.py \
+            adapters/freecad/NextAIWorkbench/nextai_panel.py \
+            adapters/freecad/NextAIWorkbench/native_action_dispatcher.py
+
+  windows-dotnet:
+    name: Windows NextAI desktop + AutoCAD/Revit adapter compilation
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build standalone NextAI desktop and shared gateway
+        run: dotnet build apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release
+      - name: Compile AutoCAD 2027 native adapter against pinned API package
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Compile Revit 2027 native adapter against pinned API packages
+        run: dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -c Release -p:RevitYear=2027 -p:RevitRuntime=net10 -p:RevitUseNuGetSdk=true
