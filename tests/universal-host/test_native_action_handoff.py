@@ -150,6 +150,18 @@ class NativeActionHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "does not advertise"):
             self.publish(tool_id="autocad.create_line")
 
+    def _assert_rejected_receipt(self, request_id):
+        result_path = (
+            Path(self.temp.name) / "NextAI" / "handoff" / "native-actions"
+            / "results" / f"{request_id}.json"
+        )
+        self.assertTrue(result_path.is_file())
+        receipt = json.loads(result_path.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["result"]["status"], "rejected")
+        self.assertFalse(receipt["result"]["verified"])
+        self.assertEqual(receipt["result"]["native_object_ids"], [])
+        self.assertTrue(receipt["result"]["operation_id"])
+
     def test_claim_rejects_action_when_active_document_changes(self):
         queued = self.publish()
         self.publish_status(document_id="OtherDrawing")
@@ -162,6 +174,7 @@ class NativeActionHandoffTests(unittest.TestCase):
             / "processing" / self.host / f"{queued['request_id']}.json"
         )
         self.assertFalse(processing.exists())
+        self._assert_rejected_receipt(queued["request_id"])
 
     def test_claim_rejects_action_when_host_session_changes(self):
         queued = self.publish()
@@ -171,6 +184,7 @@ class NativeActionHandoffTests(unittest.TestCase):
                 self.host, self.version, self.document_id, "restarted-freecad-session"
             )
         self.assertFalse(Path(queued["path"]).exists())
+        self._assert_rejected_receipt(queued["request_id"])
 
     def test_success_receipt_requires_verified_native_object_ids(self):
         queued = self.publish()
