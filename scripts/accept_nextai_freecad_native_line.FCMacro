@@ -115,12 +115,6 @@ def run_gateway_action(doc, tool_id: str, arguments: dict) -> dict:
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     # Never close or overwrite an unrelated user project.
-    if PROJECT_PATH.exists():
-        raise RuntimeError(
-            "The previous FreeCAD acceptance file already exists. Move it to an archive location before running a new test: "
-            + str(PROJECT_PATH)
-        )
-
     report = {
         "schema_version": "nextai.freecad.native-line-acceptance.v1",
         "status": "FAIL",
@@ -136,6 +130,11 @@ def main():
     }
 
     try:
+        if PROJECT_PATH.exists():
+            raise RuntimeError(
+                "The previous FreeCAD acceptance file already exists. Move it to an archive location before running a new test: "
+                + str(PROJECT_PATH)
+            )
         doc = App.newDocument("NextAINativeLineAcceptance")
         Gui.activateWorkbench("DraftWorkbench")
         Gui.activeDocument().activeView().viewAxonometric()
