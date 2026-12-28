@@ -1,4 +1,4 @@
-name: NextAI Phase 3 planning-supervision validation
+name: NextAI Phase 3 planning-supervision and trainer curriculum validation
 
 on:
   pull_request:
