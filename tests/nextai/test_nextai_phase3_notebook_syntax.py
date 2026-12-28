@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 import unittest
 
 
@@ -108,7 +107,7 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         cell3 = cell_source(self.notebook, 3)
         self.assertGreater(cell3.count("\n"), 10, "preflight cell must retain real line breaks")
         self.assertIn(f'SOURCE_COMMIT = "{EXPECTED_SOURCE_COMMIT}"', cell3)
-        self.assertRegex(cell3, r"git.*fetch.*--depth.*1")
+        self.assertIn('"fetch", "--depth", "1"', cell3)
         self.assertIn('"checkout", "--detach", "FETCH_HEAD"', cell3)
         self.assertIn("PLANNING_MANIFEST_BUILDER", cell3)
         self.assertIn("test_phase3_action_plan_dataset.py", cell3)
