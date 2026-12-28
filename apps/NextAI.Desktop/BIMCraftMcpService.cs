@@ -1089,9 +1089,9 @@ public sealed class BIMCraftMcpService : IDisposable
             : Array.Empty<string>();
         if (affectedIds.Length == 0)
             throw new InvalidOperationException("The target BIMCraft action receipt contains no affected native object IDs; undo cannot return a truthful object receipt.");
-        WriteBimCraftNativeAcceptanceStage(
-            activeDocument, targetRequestId, targetRequest, targetResult,
-            expectedBefore, restoredHash, affectedIds);
+        TryWriteBimCraftNativeAcceptanceStage(
+            activeDocument, requestId, operationId, targetRequestId, targetRequest,
+            targetResult, expectedBefore, restoredHash, affectedIds);
 
         return JsonSerializer.Serialize(new
         {
@@ -1167,11 +1167,14 @@ public sealed class BIMCraftMcpService : IDisposable
         return string.Empty;
     }
 
-    private void WriteBimCraftNativeAcceptanceStage(
-        string activeDocument, string editRequestId, JsonElement editRequest,
+    private void TryWriteBimCraftNativeAcceptanceStage(
+        string activeDocument, string undoRequestId, string undoOperationId,
+        string editRequestId, JsonElement editRequest,
         JsonElement editResult, string expectedBefore, string restoredHash,
         string[] editObjectIds)
     {
+        try
+        {
         if (!string.Equals(expectedBefore, restoredHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft acceptance stage cannot be written because native undo did not restore the edit's exact pre-operation snapshot.");
 
@@ -1203,7 +1206,10 @@ public sealed class BIMCraftMcpService : IDisposable
             break;
         }
         if (string.IsNullOrWhiteSpace(createRequestId))
-            throw new InvalidOperationException("BIMCraft undo succeeded, but no earlier create receipt was found whose post-operation model fingerprint equals the edit's pre-operation fingerprint. The combined acceptance cannot be staged.");
+        {
+            Message = "BIMCraft native undo succeeded, but no matching create receipt was found to stage the complete acceptance sequence.";
+            return;
+        }
 
         JsonElement context = CallTool(_mcpTools.ContainsKey("desktop_context") ? "desktop_context" : "inspect_model", new { });
         string projectPath = FindDocumentFilePath(context);
@@ -1235,7 +1241,8 @@ public sealed class BIMCraftMcpService : IDisposable
                 }
             },
             native_undo = "PASS",
-            undo_request_id = Guid.NewGuid().ToString("N"),
+            undo_request_id = undoRequestId,
+            undo_operation_id = undoOperationId,
             undo_target_request_id = editRequestId,
             pre_edit_model_sha256 = expectedBefore,
             restored_model_sha256 = restoredHash,
@@ -1243,6 +1250,13 @@ public sealed class BIMCraftMcpService : IDisposable
         };
         File.WriteAllText(BimCraftAcceptancePendingPath,
             JsonSerializer.Serialize(stage, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex)
+        {
+            // The native undo already completed and was verified. Acceptance staging
+            // must not turn that successful host operation into a false failure receipt.
+            Message = "BIMCraft native undo verified. Acceptance staging was unavailable: " + ex.Message;
+        }
     }
 
     public string VerifyNativeUndoAfterReopen()
