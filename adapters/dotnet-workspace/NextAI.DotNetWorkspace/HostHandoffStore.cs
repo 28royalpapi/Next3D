@@ -312,6 +312,15 @@ public static class HostHandoffStore
         writer.Flush();
     }
 
+    public static void ValidateNativeToolArguments(JsonElement arguments, JsonElement schema)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object || schema.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Native tool arguments and schema must both be JSON objects.");
+        string? error = ValidateJsonSchema(arguments, schema, "$");
+        if (error is not null)
+            throw new InvalidDataException("Native action arguments failed live schema validation: " + error);
+    }
+
     private static string? ValidateJsonSchema(JsonElement value, JsonElement schema, string path)
     {
         if (schema.TryGetProperty("type", out JsonElement type))
