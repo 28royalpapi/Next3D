@@ -17,6 +17,8 @@ on:
       - "apps/NextAI.Desktop/**"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
+      - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
+      - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - ".github/workflows/nextai-native-connector-contract.yml"
   pull_request:
     paths:
@@ -30,6 +32,8 @@ on:
       - "apps/NextAI.Desktop/**"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
+      - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
+      - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - ".github/workflows/nextai-native-connector-contract.yml"
 
 permissions:
@@ -50,6 +54,7 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_nextai_phase3_notebook_syntax.py' -v
       - name: Compile Python connector modules
         run: |
           python -m py_compile \
