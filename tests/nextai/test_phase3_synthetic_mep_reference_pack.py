@@ -58,6 +58,31 @@ class Phase3SyntheticMepReferencePackTests(unittest.TestCase):
             self.assertLessEqual(item["x_mm"], rect["x_mm"] + rect["width_mm"])
             self.assertLessEqual(item["y_mm"], rect["y_mm"] + rect["depth_mm"])
 
+    def test_generated_utility_room_has_only_a_floor_drain_without_cold_water_feed(self):
+        plan, selected = PACK.build_architectural_plan(20261228, "train", 0)
+        result = generate_mep_auto_layout(
+            plan,
+            architectural_plan_approved=False,
+            requested_services=["plumbing"],
+            brief=PACK.build_brief(20261228, selected),
+            synthetic_reference_mode=True,
+        )
+        utility_rooms = {
+            room["id"] for room in plan["rooms"]
+            if room["id"].startswith("utility_")
+        }
+        self.assertEqual(len(utility_rooms), 1)
+        utility_devices = [
+            item for item in result["elements"] if item["room_id"] in utility_rooms
+        ]
+        self.assertTrue(utility_devices)
+        self.assertTrue(all(item["kind"] == "floor_drain" for item in utility_devices))
+        self.assertFalse(any(
+            route["kind"] == "cold_water"
+            and any(room_id in route["id"] for room_id in utility_rooms)
+            for route in result["routes"]
+        ))
+
     def test_preview_is_svg_and_keeps_construction_approval_gate(self):
         plan, selected = PACK.build_architectural_plan(777, "test", 0)
         result = generate_mep_auto_layout(
