@@ -314,8 +314,9 @@ def _schema_sha256(schema: Mapping[str, Any]) -> str:
 
 def publish_approved_native_action(host_id: str, application_version: str, document_id: str,
                                    tool_id: str, schema_hash: str,
-                                   arguments: Mapping[str, Any]) -> dict:
-    """Queue a single user-approved action against the active host's live schema."""
+                                   arguments: Mapping[str, Any],
+                                   idempotency_key: str | None = None) -> dict:
+    """Queue an approved action with durable, cross-process duplicate protection."""
     host = _host(host_id)
     status = connector_status(host, max_age_seconds=30)
     if status is None:
@@ -343,7 +344,22 @@ def publish_approved_native_action(host_id: str, application_version: str, docum
     error = _schema_error(dict(arguments), schema)
     if error:
         raise HandoffError("Native action arguments failed live schema validation: " + error)
+
     read_only = tool.get("read_only") is True
+    key = (idempotency_key or uuid.uuid4().hex).strip().lower()
+    if len(key) != 32 or any(char not in "0123456789abcdef" for char in key):
+        raise HandoffError("Native action idempotency_key must be a 32-character hexadecimal token.")
+
+    fingerprint_payload = {
+        "host": host,
+        "host_version": application_version,
+        "session_id": status.get("session_id", ""),
+        "document_id": document_id,
+        "tool_id": tool_id,
+        "schema_hash": actual_hash,
+        "arguments": dict(arguments),
+    }
+    payload_hash = hashlib.sha256(_canonical(fingerprint_payload)).hexdigest()
     request_id = uuid.uuid4().hex
     envelope = {
         "schema_version": "nextai.native-action.v1",
@@ -358,15 +374,54 @@ def publish_approved_native_action(host_id: str, application_version: str, docum
         "arguments": dict(arguments),
         "approval_required": not read_only,
         "approval_status": "not_required" if read_only else "approved",
-        "idempotency_key": uuid.uuid4().hex,
+        "idempotency_key": key,
+        "payload_hash": payload_hash,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "state": "queued",
     }
-    path = root_dir() / "native-actions" / "pending" / host / f"{request_id}.json"
-    _write_json(path, envelope)
-    return {"request_id": request_id, "host_id": host, "tool_id": tool_id,
-            "status": "queued", "path": str(path)}
 
+    native_root = root_dir() / "native-actions"
+    idempotency_dir = native_root / "idempotency" / host
+    idempotency_dir.mkdir(parents=True, exist_ok=True)
+    record_path = idempotency_dir / f"{key}.json"
+    envelope_json = json.dumps(envelope, ensure_ascii=False, indent=2, allow_nan=False)
+    try:
+        descriptor = os.open(str(record_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        try:
+            existing = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise HandoffError("The persisted idempotency record is unreadable; refusing an unsafe retry.") from exc
+        if existing.get("payload_hash") != payload_hash:
+            raise HandoffError(
+                "This idempotency key was already used for a different native action. "
+                "Create a new action approval for a distinct operation."
+            )
+        original_id = str(existing.get("request_id") or "")
+        if len(original_id) != 32 or any(char not in "0123456789abcdef" for char in original_id):
+            raise HandoffError("The persisted idempotency record contains an invalid request ID.")
+        result_path = native_root / "results" / f"{original_id}.json"
+        processing_path = native_root / "processing" / host / f"{original_id}.json"
+        pending_path = native_root / "pending" / host / f"{original_id}.json"
+        if not result_path.exists() and not processing_path.exists() and not pending_path.exists():
+            _write_json(pending_path, existing)
+        return {
+            "request_id": original_id, "host_id": host, "tool_id": tool_id,
+            "status": "deduplicated", "path": str(pending_path),
+            "idempotency_key": key,
+        }
+
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(envelope_json)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+    pending = native_root / "pending" / host / f"{request_id}.json"
+    _write_json(pending, envelope)
+    return {
+        "request_id": request_id, "host_id": host, "tool_id": tool_id,
+        "status": "queued", "path": str(pending), "idempotency_key": key,
+    }
 
 def claim_next_native_action(host_id: str, application_version: str,
                              document_id: str, session_id: str) -> tuple[dict, Path] | None:
