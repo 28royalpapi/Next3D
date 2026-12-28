@@ -1,6 +1,6 @@
 {
   "schema_version": "nextai.phase3.reference-asset-inventory.v1",
-  "audit_date": "2026-12-25",
+  "audit_date": "2026-12-28",
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "0c9fed2f41c24200de22a6859d7adf27c8eefecc",
@@ -227,7 +227,8 @@
     "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
     "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
     "A CC0 same-building 17 x 9 m source family is identified (12/14 sheets); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
-    "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded."
+    "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded.",
+    "The M-101 source page is now identified as a same-17 x 9 m HVAC candidate (CC0), but it is not materialized or admitted and cannot satisfy both required building levels."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
@@ -235,7 +236,7 @@
       "The user has visually approved the A-201/A-202 reference previews; this does not waive original source materialization, reconciliation of all indexed sheets or the complete same-building MEP requirement.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
       "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
-      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels, or mark the MEP source group incomplete.",
+      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels. M-101 is one newly identified HVAC candidate only; verify its level and original bytes, then find the missing upper-floor HVAC sheet and both plumbing sheets.",
       "Pass the door/window/room/stair visual quality gate before a drawing image is approved.",
       "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
       "Pass native edit/undo/save/close/reopen and geometry/semantic verification in every required host.",
@@ -249,7 +250,7 @@
       "that native tool action traces exist",
       "that all four desktop hosts pass reconstruction acceptance",
       "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
-      "that matching plumbing or per-floor electrical/HVAC drawings exist for the 17 x 9 m source family",
+      "that matching upper-floor electrical, upper-floor HVAC and ground/upper plumbing drawings exist for the 17 x 9 m source family; one M-101 HVAC source page has been located but its level and bytes are not verified",
       "that the original DXF/PDF/SVG bytes for the four user-approved previews have been materialized in the Phase 3 working package",
       "that the complete eight-sheet same-building architecture/electrical/HVAC/plumbing package has been assembled",
       "that the four user-approved preview images have successful native reconstructions in every required host"
@@ -354,5 +355,6 @@
     "complete_controlled_reference_group_count": 0,
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
-  }
+  },
+  "source_update_note": "2026-12-28: Added the CC0 M-101 HVAC source page to the registry. This is discovery only, not source materialization, geometry reconciliation, host execution or positive training evidence."
 }
