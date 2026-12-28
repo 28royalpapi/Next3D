@@ -1128,6 +1128,91 @@ def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any
     return gate, hashlib.sha256(gate_path.read_bytes()).hexdigest()
 
 
+def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = None) -> dict[str, Any]:
+    """Run one real multimodal forward/backward batch without any optimizer update."""
+    if torch_module is None:
+        import torch as torch_module
+
+    model = trainer.model
+    starting_global_step = int(getattr(trainer.state, "global_step", 0))
+    if starting_global_step != 0:
+        raise RuntimeError(
+            "The Phase 3 smoke test must run before optimizer step 1; "
+            f"Trainer global_step is already {starting_global_step}."
+        )
+
+    model.zero_grad(set_to_none=True)
+    try:
+        try:
+            batch = next(iter(trainer.get_train_dataloader()))
+        except StopIteration as exc:
+            raise RuntimeError("Phase 3 multimodal smoke test received an empty training dataloader.") from exc
+
+        inputs = trainer._prepare_inputs(batch)
+        with trainer.compute_loss_context_manager():
+            loss = trainer.compute_loss(model, inputs)
+        if not isinstance(loss, torch_module.Tensor):
+            raise RuntimeError(
+                "Phase 3 multimodal smoke test did not return a tensor loss; "
+                f"received {type(loss).__name__}."
+            )
+        if loss.numel() != 1:
+            loss = loss.mean()
+        if not bool(torch_module.isfinite(loss.detach()).all().item()):
+            raise RuntimeError("Phase 3 multimodal smoke test produced a non-finite loss.")
+
+        loss.backward()
+        trainable_lora = [
+            (name, parameter)
+            for name, parameter in model.named_parameters()
+            if parameter.requires_grad and "lora_" in name.lower()
+        ]
+        if not trainable_lora:
+            raise RuntimeError("Phase 3 smoke test found no trainable LoRA parameters.")
+
+        gradients_checked = 0
+        for name, parameter in trainable_lora:
+            gradient = parameter.grad
+            if gradient is None:
+                continue
+            if not bool(torch_module.isfinite(gradient).all().item()):
+                raise RuntimeError(
+                    "Phase 3 multimodal smoke test produced non-finite LoRA gradients: " + name
+                )
+            gradients_checked += 1
+        if gradients_checked == 0:
+            raise RuntimeError(
+                "Phase 3 multimodal smoke test completed backward without any LoRA gradients."
+            )
+
+        torch_module.cuda.synchronize()
+        final_global_step = int(getattr(trainer.state, "global_step", 0))
+        if final_global_step != starting_global_step:
+            raise RuntimeError(
+                "The Phase 3 smoke test unexpectedly changed Trainer global_step "
+                f"from {starting_global_step} to {final_global_step}."
+            )
+        return {
+            "status": "PASS",
+            "mode": "single_batch_multimodal_forward_backward",
+            "optimizer_steps_added": 0,
+            "global_step_before": starting_global_step,
+            "global_step_after": final_global_step,
+            "loss": float(loss.detach().float().cpu().item()),
+            "trainable_lora_parameter_count": len(trainable_lora),
+            "lora_parameters_with_finite_gradients": gradients_checked,
+            "optimizer_step_called": False,
+        }
+    finally:
+        # Do not create or step an optimizer here. Clear gradients and release
+        # this first batch so the real trainer starts with a clean step-0 state.
+        model.zero_grad(set_to_none=True)
+        for name in ("inputs", "batch", "loss"):
+            if name in locals():
+                del locals()[name]
+        torch_module.cuda.empty_cache()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
@@ -1563,6 +1648,8 @@ def main() -> int:
             native_connector_acceptance_gate.get("schema_version")
             if args.phase3 and native_connector_acceptance_gate else None
         ),
+        "phase3_multimodal_smoke_test_status": "PENDING" if args.phase3 else None,
+        "phase3_multimodal_smoke_test_optimizer_steps_added": 0 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
@@ -1662,6 +1749,23 @@ def main() -> int:
         eval_dataset=ConversationDataset(validation_rows),
         args=config,
     )
+    phase3_multimodal_smoke_test = None
+    if args.phase3:
+        # Use the actual Phase 3 image/tool dataset and multimodal collator.
+        # This performs forward/backward only: no optimizer is created or stepped,
+        # and Trainer global_step must remain zero before the exact 6,000 updates.
+        phase3_multimodal_smoke_test = run_phase3_multimodal_smoke_test(trainer, torch)
+        run_config["phase3_multimodal_smoke_test_status"] = "PASS"
+        run_config["phase3_multimodal_smoke_test"] = phase3_multimodal_smoke_test
+        (output / "training_config.json").write_text(
+            json.dumps(run_config, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
+        print(
+            "PHASE3_MULTIMODAL_SMOKE_TEST=PASS "
+            + json.dumps(phase3_multimodal_smoke_test, ensure_ascii=False)
+        )
+
     if args.resume_from_checkpoint is not None and not args.resume_from_checkpoint.is_dir():
         raise FileNotFoundError(
             f"Resume checkpoint directory does not exist: {args.resume_from_checkpoint}"
@@ -1719,6 +1823,11 @@ def main() -> int:
         "native_connector_acceptance_gate_schema_version": (
             native_connector_acceptance_gate.get("schema_version")
             if args.phase3 and native_connector_acceptance_gate else None
+        ),
+        "phase3_multimodal_smoke_test": phase3_multimodal_smoke_test,
+        "phase3_multimodal_smoke_test_status": (
+            phase3_multimodal_smoke_test.get("status")
+            if phase3_multimodal_smoke_test else None
         ),
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
