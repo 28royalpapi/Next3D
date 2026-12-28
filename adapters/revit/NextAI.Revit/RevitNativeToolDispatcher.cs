@@ -42,6 +42,8 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["element_id","start","end","units","coordinate_system"],"additionalProperties":false}""");
         using JsonDocument floorPlanSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}""");
+        using JsonDocument undoSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{},"additionalProperties":false}""");
         return new object[]
@@ -49,6 +51,7 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
+            DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
         };
     }
@@ -80,6 +83,7 @@ internal static class RevitNativeToolDispatcher
             "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
+            "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
         };
@@ -144,8 +148,10 @@ internal static class RevitNativeToolDispatcher
         if (document.GetElement(elementId) is not ModelCurve modelCurve ||
             modelCurve.Location is not LocationCurve location)
             throw new InvalidOperationException("The requested Revit ElementId is not a native ModelCurve.");
-        XYZ start = ToInternal(ReadPoint(arguments.GetProperty("start")));
-        XYZ end = ToInternal(ReadPoint(arguments.GetProperty("end")));
+        XYZ startInput = ReadPoint(arguments.GetProperty("start"));
+        XYZ endInput = ReadPoint(arguments.GetProperty("end"));
+        XYZ start = ToInternal(startInput);
+        XYZ end = ToInternal(endInput);
         if (start.DistanceTo(end) <= 1e-9)
             throw new InvalidOperationException("A native Revit ModelCurve must have non-zero length.");
 
@@ -156,6 +162,8 @@ internal static class RevitNativeToolDispatcher
         if (startDistance > 1e-7 || endDistance > 1e-7)
             throw new InvalidOperationException("The requested endpoints do not lie on the existing Revit ModelCurve sketch plane.");
 
+        XYZ previousStart = location.Curve.GetEndPoint(0);
+        XYZ previousEnd = location.Curve.GetEndPoint(1);
         using (Transaction transaction = new Transaction(document, "NextAI: modify native model curve"))
         {
             transaction.Start();
@@ -192,6 +200,13 @@ internal static class RevitNativeToolDispatcher
             native_operation = "Autodesk.Revit.DB.ModelCurve LocationCurve edit inside a committed Revit Transaction",
             native_object_ids = new[] { persisted.Id.ToString() },
             native_unique_ids = new[] { persisted.UniqueId },
+            previous_geometry = new {
+                start_mm = new[] { UnitUtils.ConvertFromInternalUnits(previousStart.X, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(previousStart.Y, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(previousStart.Z, UnitTypeId.Millimeters) },
+                end_mm = new[] { UnitUtils.ConvertFromInternalUnits(previousEnd.X, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(previousEnd.Y, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(previousEnd.Z, UnitTypeId.Millimeters) } },
             geometry = new { start_mm = new[] { arguments.GetProperty("start")[0].GetDouble(),
                 arguments.GetProperty("start")[1].GetDouble(), arguments.GetProperty("start")[2].GetDouble() },
                 end_mm = new[] { arguments.GetProperty("end")[0].GetDouble(),
@@ -201,6 +216,96 @@ internal static class RevitNativeToolDispatcher
                 existing_sketch_plane_preserved = true },
             saved = document.IsModified == false,
             save_reopen = "not_performed"
+        });
+    }
+
+    private static string UndoNativeAction(UIApplication uiapp, Document document, string requestId,
+        string operationId, JsonElement arguments)
+    {
+        string targetRequestId = ReadString(arguments, "target_request_id");
+        using JsonDocument target = HostHandoffStore.ReadNativeActionResult(targetRequestId)
+            ?? throw new InvalidOperationException("The target Revit native action receipt was not found.");
+        JsonElement envelope = target.RootElement.GetProperty("request");
+        JsonElement result = target.RootElement.GetProperty("result");
+        if (ReadString(envelope, "host_id") != "revit" ||
+            ReadString(result, "host_id") != "revit" ||
+            ReadString(result, "document_id") != ActiveDocumentId(document) ||
+            ReadString(result, "status") != "succeeded" ||
+            result.GetProperty("verified").ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("Only a verified successful action in the active Revit project can be undone.");
+        string targetTool = ReadString(result, "tool_id");
+        string[] ids = result.GetProperty("native_object_ids").EnumerateArray()
+            .Select(item => item.ToString()).Distinct(StringComparer.Ordinal).ToArray();
+        if (ids.Length == 0)
+            throw new InvalidOperationException("The target Revit receipt contains no native ElementIds.");
+
+        if (targetTool == "revit.modify_model_curve")
+        {
+            if (ids.Length != 1 || !result.TryGetProperty("previous_geometry", out JsonElement previous))
+                throw new InvalidOperationException("The target Revit edit receipt has no reversible previous geometry.");
+            if (!long.TryParse(ids[0], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out long value))
+                throw new InvalidDataException("The target Revit ElementId is invalid.");
+            ElementId id = new ElementId(value);
+            XYZ start = ToInternal(ReadPoint(previous.GetProperty("start_mm")));
+            XYZ end = ToInternal(ReadPoint(previous.GetProperty("end_mm")));
+            if (document.GetElement(id) is not ModelCurve existing ||
+                existing.Location is not LocationCurve existingLocation)
+                throw new InvalidOperationException("The target Revit ModelCurve no longer exists.");
+            Plane plane = existing.SketchPlane.GetPlane();
+            if (Math.Abs(plane.Normal.DotProduct(start - plane.Origin)) > 1e-7 ||
+                Math.Abs(plane.Normal.DotProduct(end - plane.Origin)) > 1e-7)
+                throw new InvalidOperationException("The original endpoints do not lie on the target Revit sketch plane.");
+            using (Transaction transaction = new Transaction(document, "NextAI: undo native ModelCurve edit"))
+            {
+                transaction.Start();
+                existingLocation.Curve = Autodesk.Revit.DB.Line.CreateBound(start, end);
+                document.Regenerate();
+                transaction.Commit();
+            }
+            if (document.GetElement(id) is not ModelCurve restored ||
+                restored.Location is not LocationCurve restoredLocation ||
+                restoredLocation.Curve.GetEndPoint(0).DistanceTo(start) > 1e-7 ||
+                restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
+                throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
+        }
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan")
+        {
+            var elementIds = new List<ElementId>();
+            foreach (string value in ids)
+            {
+                if (!long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long numeric))
+                    throw new InvalidDataException("The target Revit ElementId is invalid: " + value);
+                ElementId id = new ElementId(numeric);
+                if (document.GetElement(id) is not null) elementIds.Add(id);
+            }
+            if (elementIds.Count == 0)
+                throw new InvalidOperationException("None of the target native Revit elements still exist.");
+            using (Transaction transaction = new Transaction(document, "NextAI: undo native creation"))
+            {
+                transaction.Start();
+                document.Delete(elementIds);
+                document.Regenerate();
+                transaction.Commit();
+            }
+            if (elementIds.Any(id => document.GetElement(id) is not null))
+                throw new InvalidOperationException("Revit did not delete every native object from the target action.");
+        }
+        else
+        {
+            throw new InvalidOperationException("Undo is not implemented for target Revit action type " + targetTool + ".");
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "revit",
+            host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+            tool_id = "revit.undo_native_action", status = "succeeded", verified = true,
+            native_operation = "Revit native transaction reversing a previously verified NextAI action",
+            native_object_ids = ids, undo_of_request_id = targetRequestId,
+            verification = new { target_action_reversed = true, affected_element_ids = ids.Length },
+            saved = false, save_reopen = "not_performed"
         });
     }
 
