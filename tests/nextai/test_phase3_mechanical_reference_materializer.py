@@ -46,7 +46,8 @@ class Phase3MechanicalReferenceMaterializerTests(unittest.TestCase):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("default=250", source)
         self.assertIn("default=25", source)
-        self.assertIn("train_offsets = [0, 8000, 16000, 24000, 32000, 40000, 48000, 56000, 64000, 72000]", source)
+        self.assertIn('fetch_rows("train", offset, 5)', source)
+        self.assertIn("train_offsets = [int(index * 81015 / 50) for index in range(50)]", source)
 
 
 if __name__ == "__main__":
