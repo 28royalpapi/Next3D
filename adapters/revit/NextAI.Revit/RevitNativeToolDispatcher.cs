@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
+using NextAI.DotNetWorkspace;
 
 namespace NextAI.Revit;
 
