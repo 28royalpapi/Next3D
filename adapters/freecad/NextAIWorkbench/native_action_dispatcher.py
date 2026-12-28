@@ -139,7 +139,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             doc.recompute()
             raise
         persisted = doc.getObject(object_name)
-        if persisted is None or persisted.Start.distanceToPoint(start) > 1e-7 or persisted.End.distanceToPoint(end) > 1e-7:
+        if persisted is None or (persisted.Start - start).Length > 1e-7 or (persisted.End - end).Length > 1e-7:
             raise RuntimeError("FreeCAD could not verify the modified Draft line endpoints.")
         return {
             "request_id": request_id,
