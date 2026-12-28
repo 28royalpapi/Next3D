@@ -1091,6 +1091,306 @@ def conversation_batch_for_collator(
     }
 
 
+def validate_phase3_action_plan_manifest(
+    manifest: dict[str, Any],
+    *,
+    data_dir: Path,
+    max_steps: int,
+) -> dict[str, Any]:
+    """Validate drawing-to-native-action-plan supervision, not execution traces.
+
+    This path intentionally admits proposed action plans without requiring the
+    four installed desktop applications to have passed native round-trip tests.
+    It never counts these records as native execution evidence.
+    """
+    if max_steps != PHASE3_OPERATOR_STEPS:
+        raise ValueError(
+            f"Phase 3 requires exactly {PHASE3_OPERATOR_STEPS} additional optimizer steps; "
+            f"received {max_steps}."
+        )
+    required = {
+        "schema_version": "nextai.phase3.drawing-action-plan-dataset.v1",
+        "status": "PASS",
+        "phase": "operator_phase3",
+        "phase3_training_mode": "action_plan",
+        "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
+        "training_evidence_class": "proposed_native_action_plan_and_documented_capability_supervision",
+        "native_execution_evidence": False,
+        "native_execution_records": 0,
+        "native_trace_records": 0,
+        "native_trace_quota_contribution": 0,
+        "four_host_action_plan_coverage_status": "PASS",
+        "all_hosts_receive_independent_host_specific_plans": True,
+        "all_plans_are_proposals_not_execution_receipts": True,
+        "desktop_acceptance_required_before_training": False,
+        "desktop_acceptance_required_before_native_operator_release": True,
+        "phase2_dataset_modified": False,
+        "phase2_source_fingerprint": "unchanged-and-not-imported",
+    }
+    mismatches = {
+        key: {"expected": value, "actual": manifest.get(key)}
+        for key, value in required.items()
+        if manifest.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(
+            "Phase 3 action-plan data contract failed: "
+            + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+
+    required_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    if set(manifest.get("required_hosts") or []) != required_hosts:
+        raise ValueError("Phase 3 action-plan data must cover exactly AutoCAD, Revit, FreeCAD and BIMCraft.")
+    mechanical_source = manifest.get("supplemental_mechanical_source") or {}
+    if (
+        mechanical_source.get("dataset_id") != "Rokala/as9100d-asme-y145-vlm-dataset"
+        or mechanical_source.get("revision") != "aae6781d732c4d53383ed7e56213f61a5184e288"
+        or mechanical_source.get("license") != "MIT"
+    ):
+        raise ValueError("Phase 3 action-plan manifest is not pinned to the reviewed MIT mechanical reference source.")
+    mechanical_counts = manifest.get("mechanical_plan_counts") or {}
+    expected_mechanical_counts = {"train": 1342, "validation": 335, "test": 212}
+    for split, target in expected_mechanical_counts.items():
+        host_counts_for_split = mechanical_counts.get(split) or {}
+        if int(host_counts_for_split.get("autocad", 0)) != target or int(host_counts_for_split.get("freecad", 0)) != target:
+            raise ValueError(f"Phase 3 {split} mechanical plans must contain {target} AutoCAD and {target} FreeCAD examples.")
+        if int(host_counts_for_split.get("revit", 0)) != 0 or int(host_counts_for_split.get("bimcraft", 0)) != 0:
+            raise ValueError("Mechanical component/assembly plans are allocated to AutoCAD and FreeCAD only.")
+    mep_text = manifest.get("supplemental_mep_text_references") or {}
+    if (
+        mep_text.get("license") != "CC0-1.0"
+        or int(mep_text.get("source_record_count", 0)) != 9
+        or mep_text.get("source_images_materialized") is not False
+        or mep_text.get("source_dxfs_materialized") is not False
+        or int(mep_text.get("native_execution_records", -1)) != 0
+        or int(mep_text.get("native_trace_quota_contribution", -1)) != 0
+    ):
+        raise ValueError("Phase 3 MEP text-reference source must remain correctly labelled as nine CC0 description-only records with no image or native trace evidence.")
+    expected_mep_splits = {
+        split: {"hvac": 1, "electrical": 1, "plumbing": 1}
+        for split in ("train", "validation", "test")
+    }
+    if mep_text.get("source_splits") != expected_mep_splits:
+        raise ValueError("Phase 3 MEP text references must cover HVAC, electrical and plumbing in every split.")
+    if mep_text.get("host_plan_counts") != {
+        split: {host: 3 for host in required_hosts}
+        for split in ("train", "validation", "test")
+    }:
+        raise ValueError("Phase 3 MEP description-only plans must independently cover all four hosts in every split.")
+    expected_reading_sheets = {"A-201", "A-202", "E-101", "PL-DETAIL"}
+    reading_targets = manifest.get("approved_drawing_reading_targets") or {}
+    if set(reading_targets) != expected_reading_sheets:
+        raise ValueError("Phase 3 action-plan manifest must preserve source-reading targets for all four approved drawing sheets.")
+    expected_dimensions = {
+        "A-201": [(17000, "mm"), (9000, "mm")],
+        "A-202": [(10000, "mm"), (9000, "mm")],
+        "E-101": [(10000, "mm"), (8000, "mm")],
+        "PL-DETAIL": [(3000, "mm"), (3500, "mm"), (2500, "mm"), (2000, "mm")],
+    }
+    for sheet_id, expected_values in expected_dimensions.items():
+        target = reading_targets.get(sheet_id) or {}
+        dimensions = target.get("dimension_schedule") or []
+        actual_values = [
+            (int(item.get("value", 0)), str(item.get("unit") or ""))
+            for item in dimensions if isinstance(item, dict)
+        ]
+        if actual_values != expected_values:
+            raise ValueError(f"Phase 3 {sheet_id} source-measured dimensions are missing, reordered or changed.")
+        if any(
+            item.get("status") != "visually_measured"
+            or not str(item.get("evidence") or "").strip()
+            for item in dimensions
+        ):
+            raise ValueError(f"Phase 3 {sheet_id} dimension readings must retain their visual evidence status.")
+    expected_sheets_by_split = {
+        "train": {"A-201", "A-202", "E-101"},
+        "validation": {"PL-DETAIL"},
+        "test": set(),
+    }
+    for split in ("train", "validation", "test"):
+        split_path = data_dir / str((manifest.get("artifacts") or {}).get(split, {}).get("sft_path") or "")
+        if not split_path.is_file():
+            raise FileNotFoundError(f"Phase 3 {split} action-plan split is missing.")
+        required_sheet_ids = expected_sheets_by_split[split]
+        found_sheet_ids = set()
+        for line in split_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            sheet_id = row.get("source_sheet_id")
+            if sheet_id in required_sheet_ids:
+                found_sheet_ids.add(str(sheet_id))
+                target_content = next(
+                    (message.get("content") for message in reversed(row.get("messages") or [])
+                     if message.get("role") == "assistant"),
+                    "",
+                )
+                target_json = json.loads(target_content) if isinstance(target_content, str) else {}
+                if target_json.get("source_reading_targets") != reading_targets[sheet_id]:
+                    raise ValueError(f"Phase 3 {sheet_id} training row does not carry the manifest's drawing-reading targets.")
+        if found_sheet_ids != required_sheet_ids:
+            raise ValueError(f"Phase 3 {split} is missing one or more of its approved drawing references: {sorted(required_sheet_ids - found_sheet_ids)}")
+    artifacts = manifest.get("artifacts") or {}
+    host_counts = manifest.get("host_counts") or {}
+    split_counts = manifest.get("split_counts") or {}
+    quality = manifest.get("quality_validation") or {}
+    quality_plan_counts = quality.get("drawing_plan_counts") or {}
+    expected_plan_counts = {"train": 200, "validation": 40, "test": 50}
+    expected_image_counts = {"train": 200, "validation": 40, "test": 50}
+    source_groups_by_split: dict[str, set[str]] = {
+        split: set() for split in ("train", "validation", "test")
+    }
+    record_ids: set[str] = set()
+    image_asset_index = {
+        str(item.get("path")): str(item.get("sha256"))
+        for item in (manifest.get("image_assets") or [])
+        if isinstance(item, dict)
+    }
+    if not image_asset_index:
+        raise ValueError("Phase 3 action-plan manifest has no hash-indexed image assets.")
+
+    for split in ("train", "validation", "test"):
+        artifact = artifacts.get(split)
+        if not isinstance(artifact, dict):
+            raise ValueError(f"Phase 3 action-plan manifest is missing the {split} split.")
+        relative = Path(str(artifact.get("sft_path") or ""))
+        if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+            raise ValueError(f"Phase 3 {split} JSONL path is unsafe.")
+        sft_path = (data_dir / relative).resolve()
+        try:
+            sft_path.relative_to(data_dir.resolve())
+        except ValueError as exc:
+            raise ValueError(f"Phase 3 {split} JSONL path escapes the dataset directory.") from exc
+        if not sft_path.is_file():
+            raise FileNotFoundError(f"Phase 3 action-plan {split} JSONL is missing: {sft_path}")
+        actual_sha = hashlib.sha256(sft_path.read_bytes()).hexdigest()
+        if actual_sha != artifact.get("sft_sha256"):
+            raise ValueError(f"Phase 3 action-plan {split} JSONL SHA-256 mismatch.")
+        rows = [
+            json.loads(line)
+            for line in sft_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if len(rows) != int(split_counts.get(split, -1)) or len(rows) != int(artifact.get("records", -2)):
+            raise ValueError(f"Phase 3 action-plan {split} record count mismatch.")
+        counts = {host: 0 for host in required_hosts}
+        plan_counts = {host: 0 for host in required_hosts}
+        image_count = 0
+        mep_text_counts = {host: {discipline: 0 for discipline in ("hvac", "electrical", "plumbing")} for host in required_hosts}
+        for index, row in enumerate(rows):
+            record_id = str(row.get("record_id") or "")
+            if not record_id or record_id in record_ids:
+                raise ValueError(f"Missing or duplicate Phase 3 action-plan record ID: {record_id!r}.")
+            record_ids.add(record_id)
+            if (
+                row.get("split") != split
+                or row.get("application") not in required_hosts
+                or row.get("host_scope") != [row.get("application")]
+            ):
+                raise ValueError(f"Phase 3 {split} record {record_id!r} has invalid split/host binding.")
+            if (
+                row.get("native_execution_evidence") is not False
+                or row.get("native_trace_record") is not False
+                or row.get("counts_toward_native_trace_quota") is not False
+                or row.get("execution_status") != "NOT_EXECUTED_PLAN_ONLY"
+            ):
+                raise ValueError(f"Phase 3 planning row {record_id!r} is incorrectly labelled as executed.")
+            forbidden = {
+                "native_object_ids", "execution_receipt", "native_action_receipt",
+                "transaction_id", "native_result", "save_close_reopen_receipt",
+            }
+            if forbidden.intersection(row):
+                raise ValueError(f"Phase 3 planning row {record_id!r} contains a native execution receipt field.")
+            for key in ("split_group", "source_group_sha256"):
+                group = str(row.get(key) or "").strip()
+                if group:
+                    previous = source_groups_by_split[split]
+                    identity = key + ":" + group
+                    if any(identity in source_groups_by_split[other] for other in source_groups_by_split if other != split):
+                        raise ValueError(f"Phase 3 reference or capability group leaked across splits: {identity}")
+                    previous.add(identity)
+            host = row["application"]
+            counts[host] += 1
+            if row.get("record_type") == "mep_text_reference_action_plan":
+                discipline = str(row.get("source_discipline") or "")
+                if discipline not in ("hvac", "electrical", "plumbing"):
+                    raise ValueError(f"MEP text-reference row {record_id!r} has an invalid discipline.")
+                if (
+                    row.get("training_evidence_class") != "proposed_native_action_plan_from_source_description"
+                    or row.get("source_image_materialized") is not False
+                    or row.get("source_dxf_materialized") is not False
+                    or row.get("images") not in ([], None)
+                    or row.get("source_license") != "CC0-1.0"
+                ):
+                    raise ValueError(f"MEP text-reference row {record_id!r} is mislabelled as image-backed or executed.")
+                mep_text_counts[host][discipline] += 1
+            if row.get("record_type") == "drawing_to_native_action_plan":
+                plan_counts[host] += 1
+                if not row.get("images"):
+                    raise ValueError(f"Drawing action-plan record {record_id!r} is not image-conditioned.")
+            messages = row.get("messages")
+            if not isinstance(messages, list):
+                raise ValueError(f"Phase 3 action-plan record {record_id!r} has no messages list.")
+            roles = {message.get("role") for message in messages if isinstance(message, dict)}
+            if not {"user", "assistant"}.issubset(roles):
+                raise ValueError(f"Phase 3 action-plan record {record_id!r} needs user and assistant messages.")
+            for image in row.get("images") or []:
+                relative_image = Path(str(image))
+                if relative_image.is_absolute() or ".." in relative_image.parts:
+                    raise ValueError(f"Phase 3 image path is unsafe in record {record_id!r}.")
+                resolved_image = (data_dir / relative_image).resolve()
+                try:
+                    resolved_image.relative_to(data_dir.resolve())
+                except ValueError as exc:
+                    raise ValueError(f"Phase 3 image path escapes dataset directory in {record_id!r}.") from exc
+                if not resolved_image.is_file():
+                    raise FileNotFoundError(resolved_image)
+                expected_image_sha = image_asset_index.get(relative_image.as_posix())
+                if not expected_image_sha or hashlib.sha256(resolved_image.read_bytes()).hexdigest() != expected_image_sha:
+                    raise ValueError(f"Phase 3 image asset hash is missing or mismatched: {relative_image}")
+                image_count += 1
+
+        if mep_text_counts != {host: {"hvac": 1, "electrical": 1, "plumbing": 1} for host in required_hosts}:
+            raise ValueError(f"Phase 3 {split} must contain one honest text-only HVAC, electrical and plumbing action plan per host.")
+        if counts != {host: int((host_counts.get(split) or {}).get(host, 0)) for host in required_hosts}:
+            raise ValueError(f"Phase 3 {split} per-host record counts do not match the manifest.")
+        if plan_counts != {host: int((quality_plan_counts.get(split) or {}).get(host, 0)) for host in required_hosts}:
+            raise ValueError(f"Phase 3 {split} per-host drawing-plan counts do not match the manifest.")
+        if image_count != int(artifact.get("image_conditioned_records", -1)):
+            raise ValueError(f"Phase 3 {split} image-conditioned record count mismatch.")
+        for host in required_hosts:
+            target = expected_plan_counts[split]
+            if plan_counts[host] < target:
+                raise ValueError(
+                    f"Phase 3 {split} needs at least {target} source-derived drawing plans for {host}; "
+                    f"found {plan_counts[host]}."
+                )
+        if int(artifact.get("records", 0)) <= 0:
+            raise ValueError(f"Phase 3 {split} is empty.")
+
+    expected_fingerprint = hashlib.sha256(
+        json.dumps(
+            {split: artifacts[split]["sft_sha256"] for split in ("train", "validation", "test")},
+            sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    if manifest.get("data_fingerprint") != expected_fingerprint:
+        raise ValueError("Phase 3 action-plan data fingerprint mismatch.")
+    return {
+        "status": "PASS",
+        "phase3_training_mode": "action_plan",
+        "evidence_class": manifest["training_evidence_class"],
+        "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
+        "split_counts": split_counts,
+        "host_counts": host_counts,
+        "drawing_plan_counts": quality_plan_counts,
+        "native_execution_records": 0,
+        "native_trace_quota_contribution": 0,
+        "desktop_acceptance": "POST_TRAINING_NATIVE_OPERATOR_RELEASE_GATE",
+        "data_fingerprint": expected_fingerprint,
+    }
+
+
 def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any], str]:
     """Require a machine-readable PASS from the real four-host desktop receipt validator."""
     gate_path = path.resolve()
@@ -1229,11 +1529,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--phase3", action="store_true",
-                        help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
+                        help="Run the separate 6,000-step Phase 3 drawing-to-native-action-plan fine-tune.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
+    parser.add_argument("--phase3-mode", choices=("action_plan", "verified_native_trace"), default="action_plan",
+                        help="action_plan trains from drawing-conditioned proposed plans and capability supervision; verified_native_trace retains the strict real-desktop evidence gate.")
     parser.add_argument("--native-acceptance-gate", type=Path,
-                        help="Four-host real-desktop PASS report from validate_nextai_native_connector_acceptance.py; mandatory for Phase 3 runs.")
+                        help="Four-host real-desktop PASS report required only by --phase3-mode verified_native_trace; deferred to native-operator release in action_plan mode.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
@@ -1333,17 +1635,22 @@ def main() -> int:
         parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
     if args.phase3 and args.phase2_final_receipt is None and not is_phase3_resume:
         parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
-    if args.phase3 and args.native_acceptance_gate is None:
-        parser.error("Phase 3 requires the four-host native desktop acceptance PASS report.")
+    if not args.phase3 and args.phase3_mode != "action_plan":
+        parser.error("--phase3-mode is only valid with --phase3.")
+    if args.phase3_mode == "verified_native_trace" and args.native_acceptance_gate is None:
+        parser.error("Verified native-trace Phase 3 requires the four-host native desktop acceptance PASS report.")
+    if args.phase3_mode == "action_plan" and args.native_acceptance_gate is not None:
+        parser.error("Action-plan training does not consume the desktop release gate; omit --native-acceptance-gate.")
     if args.phase3:
-        try:
-            native_connector_acceptance_gate, native_connector_acceptance_gate_sha256 = (
-                validate_native_connector_acceptance_gate(args.native_acceptance_gate)
-            )
-        except ValueError as exc:
-            parser.error(str(exc))
+        if args.phase3_mode == "verified_native_trace":
+            try:
+                native_connector_acceptance_gate, native_connector_acceptance_gate_sha256 = (
+                    validate_native_connector_acceptance_gate(args.native_acceptance_gate)
+                )
+            except ValueError as exc:
+                parser.error(str(exc))
     elif args.native_acceptance_gate is not None:
-        parser.error("--native-acceptance-gate is only valid with --phase3.")
+        parser.error("--native-acceptance-gate is only valid with --phase3 --phase3-mode verified_native_trace.")
 
     if not args.phase3 and args.phase2_final_receipt is not None:
         parser.error("--phase2-final-receipt is only valid with --phase3.")
@@ -1359,11 +1666,18 @@ def main() -> int:
         phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         try:
-            validate_operator_phase3_manifest(
-                phase3_manifest,
-                data_dir=args.data_dir,
-                max_steps=args.max_steps,
-            )
+            if args.phase3_mode == "action_plan":
+                validate_phase3_action_plan_manifest(
+                    phase3_manifest,
+                    data_dir=args.data_dir,
+                    max_steps=args.max_steps,
+                )
+            else:
+                validate_operator_phase3_manifest(
+                    phase3_manifest,
+                    data_dir=args.data_dir,
+                    max_steps=args.max_steps,
+                )
             if is_phase3_resume:
                 previous_phase3_manifest = str(resume_previous_config.get("phase3_dataset_manifest_sha256") or "")
                 previous_profile = str(resume_previous_config.get("phase3_profile_sha256") or "")
@@ -1371,11 +1685,15 @@ def main() -> int:
                     raise ValueError("Phase 3 resume dataset fingerprint differs from the original run.")
                 if previous_profile != phase3_profile_sha256:
                     raise ValueError("Phase 3 resume training profile differs from the original run.")
-                previous_gate_sha256 = str(
-                    resume_previous_config.get("native_connector_acceptance_gate_sha256") or ""
-                )
-                if previous_gate_sha256 != native_connector_acceptance_gate_sha256:
-                    raise ValueError("Phase 3 resume native desktop acceptance gate differs from the original verified run.")
+                previous_phase3_mode = str(resume_previous_config.get("phase3_training_mode") or "verified_native_trace")
+                if previous_phase3_mode != args.phase3_mode:
+                    raise ValueError("Phase 3 resume mode differs from the original training run.")
+                if args.phase3_mode == "verified_native_trace":
+                    previous_gate_sha256 = str(
+                        resume_previous_config.get("native_connector_acceptance_gate_sha256") or ""
+                    )
+                    if previous_gate_sha256 != native_connector_acceptance_gate_sha256:
+                        raise ValueError("Phase 3 resume native desktop acceptance gate differs from the original verified run.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
                 phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
@@ -1653,6 +1971,9 @@ def main() -> int:
         "base_model": args.base_model,
         "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
+        "phase3_training_mode": args.phase3_mode if args.phase3 else None,
+        "phase3_training_evidence_class": (phase3_manifest.get("training_evidence_class") if args.phase3 and phase3_manifest else None),
+        "native_desktop_acceptance_status": ("REQUIRED_FOR_POST_TRAINING_RELEASE" if args.phase3 and args.phase3_mode == "action_plan" else ("PASS_PRETRAINING_TRACE_GATE" if args.phase3 and args.phase3_mode == "verified_native_trace" else None)),
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
@@ -1829,6 +2150,9 @@ def main() -> int:
         "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
         "phase3_optimizer_steps_completed": int(trainer.state.global_step) if args.phase3 else None,
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
+        "phase3_training_mode": args.phase3_mode if args.phase3 else None,
+        "phase3_training_evidence_class": (phase3_manifest.get("training_evidence_class") if args.phase3 and phase3_manifest else None),
+        "native_desktop_acceptance_status": ("REQUIRED_FOR_POST_TRAINING_RELEASE" if args.phase3 and args.phase3_mode == "action_plan" else ("PASS_PRETRAINING_TRACE_GATE" if args.phase3 and args.phase3_mode == "verified_native_trace" else None)),
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
