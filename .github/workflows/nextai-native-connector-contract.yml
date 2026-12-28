@@ -23,6 +23,7 @@ on:
       - "tests/nextai/test_revit_mep_schematic_builder.py"
       - "tests/nextai/test_bimcraft_mep_command_surface.py"
       - "tests/nextai/test_phase3_reference_source_materializer.py"
+      - "tests/nextai/test_phase3_supplemental_dataset_registry.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - "training/nextai/train_nextai.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
@@ -71,6 +72,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_revit_mep_schematic_builder.py' -v
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_surface.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_source_materializer.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_phase3_supplemental_dataset_registry.py' -v
       - name: Compile Python connector modules
         run: |
           python -m py_compile \
