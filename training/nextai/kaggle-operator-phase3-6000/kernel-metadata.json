@@ -8,5 +8,8 @@
   "enable_gpu": true,
   "enable_internet": true,
   "machine_shape": "NvidiaTeslaT4",
-  "dataset_sources": []
+  "dataset_sources": [
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+  ],
+  "phase3_input_note": "The Phase 2 final adapter is now attached as a private Kaggle dataset. The Phase 3 native trace dataset and four-host acceptance gate remain separate required inputs; do not push or execute this kernel until both are attached and preflight passes."
 }
