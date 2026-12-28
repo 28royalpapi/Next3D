@@ -54,6 +54,10 @@ def safe_extract_zip(data: bytes, destination: Path) -> list[Path]:
     return extracted
 
 
+def is_bulk_download_guard(data: bytes) -> bool:
+    return b"BULK DOWNLOADS ARE NOT ALLOWED" in data.upper()
+
+
 def classify_file(data: bytes, name: str = "") -> str:
     if data.startswith(b"%PDF-"):
         return "pdf"
@@ -91,6 +95,14 @@ def download(url: str) -> tuple[bytes | None, dict]:
                 return None, {"status": "REJECTED_TOO_LARGE", "http_status": status, "content_type": content_type, "bytes_read": len(data)}
             if data.lstrip().lower().startswith((b"<!doctype html", b"<html")):
                 return None, {"status": "REJECTED_HTML_NOT_SOURCE_FILE", "http_status": status, "content_type": content_type, "bytes_read": len(data)}
+            if is_bulk_download_guard(data):
+                return None, {
+                    "status": "REJECTED_BULK_DOWNLOAD_GUARD_DECOY",
+                    "http_status": status,
+                    "content_type": content_type,
+                    "bytes_read": len(data),
+                    "guard_message": "BULK DOWNLOADS ARE NOT ALLOWED",
+                }
             return data, {"status": "HTTP_200", "http_status": status, "content_type": content_type, "bytes_read": len(data)}
     except urllib.error.HTTPError as exc:
         return None, {"status": "HTTP_ERROR", "http_status": exc.code, "reason": str(exc.reason)}
@@ -196,6 +208,10 @@ def main() -> int:
     successes = [item for item in manifest["source_page_access_and_download_results"] if item["status"] == "DOWNLOADED_AND_FILE_SIGNATURES_VERIFIED"]
     manifest["downloaded_sheet_count"] = len(successes)
     manifest["failed_sheet_count"] = len(manifest["source_page_access_and_download_results"]) - len(successes)
+    manifest["bulk_download_guard_rejection_count"] = sum(
+        1 for item in manifest["source_page_access_and_download_results"]
+        if item.get("response", {}).get("status") == "REJECTED_BULK_DOWNLOAD_GUARD_DECOY"
+    )
     manifest["source_files_materialized"] = sum(len(item["files"]) for item in successes)
     manifest["materialization_complete"] = (
         manifest["downloaded_sheet_count"] == manifest["located_sheet_count"]
