@@ -1,40 +1,67 @@
 # Phase 3 drawing-to-native-action-plan contract
 
-**Purpose:** Train the Phase 2 student to interpret existing approved drawing images and produce valid, ordered native action plans for AutoCAD, Revit, FreeCAD and BIMCraft.
+**Schema:** `nextai.phase3.drawing-to-native-action-plan.v2`
+
+**Purpose:** Train the Phase 2 student to interpret existing approved multi-sheet engineering drawings, apply NextAI's documented engineering principles, understand complete host-native tool catalogues and produce correct, ordered native action plans for AutoCAD, Revit, FreeCAD and BIMCraft.
 
 ## No redrawing requirement
-The four committed, user-approved PNGs under `operator_phase3/reference_images/` are visual inputs. Do not redraw, regenerate, or replace them merely to create training records. Preserve their bytes and SHA-256. The model must interpret the dimensions, walls, rooms, openings, annotations and symbols visible in each source image. Any illegible or absent value is an uncertainty to resolve, not a value to invent.
+
+The approved PNGs already committed under `operator_phase3/reference_images/` are visual inputs. Do not redraw, regenerate or replace them merely to create training records. Preserve their bytes and SHA-256. The model must interpret dimensions, walls, rooms, openings, annotations and symbols actually visible in the source images. An illegible or absent value is an explicit uncertainty, never a guessed dimension or coordinate.
+
+A record may contain several ordered reference images. For coordinated building MEP, the package must contain all eight required sheets from the **same building**:
+- ground-floor architectural plan;
+- upper-floor architectural plan;
+- ground-floor electrical plan;
+- upper-floor electrical plan;
+- ground-floor HVAC/mechanical-services plan;
+- upper-floor HVAC/mechanical-services plan;
+- ground-floor plumbing plan;
+- upper-floor plumbing plan.
+
+An unrelated generic plumbing/HVAC detail cannot fill a missing same-building sheet. Dimensioned mechanical part/assembly tasks require the appropriate orthographic/section drawing and readable dimensions.
 
 ## Two separate evidence classes
-1. `planning_supervision`: a human-reviewed, drawing-grounded interpretation and proposed native action sequence. This is eligible for model training after the validator passes. It is **not** proof that an application executed the sequence.
-2. `native_execution_evidence`: a real application session, exact live tool/schema, receipt, native object identity and persistence/undo evidence. It is reserved for connector evaluation and release acceptance. It is not a precondition for starting planning training.
 
-Never relabel a plan as an executed trace. Never fabricate coordinates, dimensions, room names, object IDs, tool schemas, successful receipts or host capabilities.
+1. `planning_supervision`: a human-reviewed, drawing-grounded interpretation and proposed host-native action sequence. This is eligible for model training after the planning validator passes. It is **not** proof that an application executed the sequence.
+2. `native_execution_evidence`: a real installed application session, exact live tool/schema, native receipt, object identity and verified edit/undo/persistence evidence. This is reserved for connector evaluation and release acceptance. It is not a precondition for planning training.
 
-## Record contents
-Each JSONL record must contain:
-- immutable `record_id`, split and task family;
-- reference image path, SHA-256, drawing/sheet identity, discipline and level;
-- visual interpretation: observed geometry/features, dimension strings with source locations, room/space identities, wall/opening relationships, annotations, units and confidence;
-- explicit unknowns and questions/assumptions;
-- applicable principles from the Phase 3 architecture notes;
-- exactly one target host and its application/version capability catalogue;
-- per-tool ID, purpose, full parameter schema, schema version/hash, units, preconditions, side effects, limitations and verification method;
-- ordered proposed actions with arguments conforming to those exact schemas, dependencies and expected postconditions;
-- validation results and reviewer provenance.
+Never relabel a proposed plan as an executed trace. Never fabricate dimensions, coordinates, object IDs, tool schemas, runtime capabilities, native receipts or successful host actions.
 
-A record may use the same image bytes for all four hosts, but it must have four separately authored host-specific plans. Revit schemas must never be copied into BIMCraft, and AutoCAD/FreeCAD tools must not be treated as interchangeable.
+## Record schema
+
+Each JSONL record contains:
+- immutable `record_id`, `split`, `task_family`, discipline and level;
+- a `reference_group` with a shared group ID, family, confirmed-requirements SHA-256 and source-bundle SHA-256;
+- an ordered `reference_images` array; each image has its exact path, SHA-256, drawing/sheet identity, discipline, level and source type;
+- drawing-grounded interpretation: observed geometry, exact dimension strings and their locations, room/space identities, wall/opening relationships, annotations, units, confidence and explicit unknowns/questions/assumptions;
+- applicable principles from Phase 3 architecture/design notes;
+- exactly one target host and its exact application/version capability catalogue, including catalogue provenance, catalogue hash, tool IDs, full JSON parameter schemas, schema versions/hashes, purpose, units, preconditions, side effects, limitations and verification methods;
+- ordered proposed actions with arguments conforming to the exact target-host schemas, dependencies and expected postconditions;
+- a proposed verification plan and attributable human review status, reviewer and timestamp.
+
+## Same-reference, four-host pairing
+
+One reference group represents one exact drawing/image bundle and one confirmed-requirements hash. For architecture and coordinated MEP, the group must have four independently authored records: AutoCAD, Revit, FreeCAD and BIMCraft. A mechanical component/assembly group must have exactly two independently authored records: AutoCAD and FreeCAD. Tool-grounding, edit/recovery-planning and integrated task groups have four host records.
+
+Every group member must use the identical ordered image bundle and requirements hash, while retaining its own host-specific capability catalogue and independently authored action plan. Every group stays in one train, validation or test split. Cross-host export/import is not a valid reconstruction plan.
 
 ## Drawing interpretation rules
-- Read dimensions from the drawing where legible; record the exact string and its location. Do not silently convert units or infer scale.
-- Distinguish a wall centreline, wall face, room boundary and opening.
-- Model a shared partition once, not as two overlapping room boxes.
-- Doors/windows must be associated with their host wall and genuine opening; a symbol overlay alone is insufficient.
+
+- Read dimension text where legible and record the exact string and its position. State units and do not silently scale or convert.
+- Distinguish wall centreline, wall face, room boundary and opening.
+- Model shared partitions once; do not duplicate overlapping room boxes.
+- Associate doors/windows with genuine host walls/openings and record hinge/swing/host-side details only when visible or specified.
 - Preserve room adjacency, circulation, stair/landing/void and floor-to-floor relationships.
-- Distinguish existing drawing facts, user-confirmed requirements, inferred hypotheses and unresolved values.
-- If a value is ambiguous or missing, emit a clarification requirement and do not create a coordinate-dependent action that assumes it.
+- Distinguish drawing facts, confirmed requirements, inference and unresolved questions.
+- Do not propose coordinate-dependent actions that rely on unresolved critical geometry.
+- Apply each target host's exact tool IDs, schemas, valid parameter ranges and preconditions. A tool with a similar name in another host is not interchangeable.
 
-## Training and evaluation
-The 6,000-step target remains unchanged. Split by source-building/reference-family before generating variants to prevent image leakage. Validation and test images must not appear in training. The training set is a planning corpus; it does not need successful desktop receipts. Keep a separate held-out action-plan evaluation and a separate native connector acceptance report.
+## Planning-only curriculum and data volume
 
-Do not submit a 6,000-step run until the planning corpus contains enough reviewed, non-duplicated examples across all four hosts and the notebook/trainer explicitly consume this schema. The existing 3,500/350/350 *native-session* quotas and four-host desktop gate must not be silently repurposed as planning-data quotas.
+The 6,000-step target is unchanged. The dedicated `planning_supervision` budget in `phase3_training_budget.v1.json` defines 2,400 reviewed training records, 298 validation records and 298 held-out test records, grouped into the six task families. At effective batch size two, 6,000 updates expose 12,000 training examples (approximately five passes over 2,400 unique records).
+
+These are **planning task records and paired reference groups**, not native application sessions. The older 3,500/350/350 native-execution-session quota is not reused or silently treated as a planning quota. The planner validator enforces family/group counts, host pairing, image-bundle identity, split isolation and full-run coverage before the notebook can train.
+
+## Separate release gate
+
+The Kaggle notebook trains image-to-interpretation and image-to-host-action-plan behavior. It does not claim successful action execution, successful undo, saved native files or desktop acceptance. Actual application execution and the create/edit/undo/save/close/reopen tests remain a separate connector/release workstream and can continue in parallel.
