@@ -43,6 +43,10 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},
          "required":["floor_plan_json"],"additionalProperties":false}
         """);
+        using JsonDocument mepSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},
+         "required":["mep_drawing_json"],"additionalProperties":false}
+        """);
         using JsonDocument inspectSchema = JsonDocument.Parse("""
         {"type":"object","properties":{},"additionalProperties":false}
         """);
@@ -50,6 +54,7 @@ internal static class AutoCADNativeToolDispatcher
         {
             DescribeTool("autocad.create_line", lineSchema.RootElement, false),
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
+            DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
         };
     }
@@ -81,9 +86,34 @@ internal static class AutoCADNativeToolDispatcher
         {
             "autocad.create_line" => CreateLine(document, requestId, operationId, arguments),
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
+            "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
+    }
+
+    private static string CreateMepSchematic(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string json = ReadString(arguments, "mep_drawing_json");
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("The approved AutoCAD MEP drawing contract is empty.");
+        var spec = MEPDrawingBuilder.FromContractJson(json);
+        IReadOnlyDictionary<string, object> receipt = MEPDrawingBuilder.Build(document, spec, userApproved: true);
+        string[] nativeIds = CollectObjectIds(JsonSerializer.Serialize(receipt));
+        if (nativeIds.Length == 0)
+            throw new InvalidOperationException("AutoCAD MEP builder returned no native DWG entity handles.");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name,
+            tool_id = "autocad.create_mep_schematic", status = "succeeded", verified = true,
+            native_operation = "NextAI.AutoCAD.MEPDrawingBuilder native DWG transaction",
+            native_object_ids = nativeIds, builder_receipt = receipt,
+            verification = new { dwg_entity_handles_returned = nativeIds.Length, builder_committed = true,
+                engineering_validation = "not_performed" },
+            saved = false, save_reopen = "not_performed",
+            limitations = new[] { "This is an editable MEP schematic overlay; engineering sizing, coordination and code compliance are not performed by this builder." }
+        });
     }
 
     private static string CreateFloorPlan(Document document, string requestId, string operationId, JsonElement arguments)
