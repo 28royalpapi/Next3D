@@ -1,8 +1,28 @@
 # NextAI Phase 3 — User Review Package
 
-**Status:** Ready for scope review; **not** ready for GPU submission, native trace collection completion or model acceptance.  
+**Status:** Historical scope package, updated by the 2026-12-28 action-plan training decision below. It is not a Kaggle submission receipt or native-operator acceptance.  
 **Branch:** `nextai-phase3-native-reconstruction-operator-20261224`  
 **Audited commit before this review-pack update:** `3d6d5b0f90cbf02047ab140cf16446ee35ba887a`
+
+
+
+## 2026-12-28 decision: action-plan training is separate from native execution acceptance
+
+The immediate Phase 3 run is **6,000 steps of drawing-to-native-action-plan training**. The user-approved drawings already exist in the repository and will be reused; no further user drawing upload is required for this initial corpus. The model must learn what each sheet shows, read its dimensions/labels/symbols, understand the documented capability and limitations of each host's operations, and prepare an ordered host-specific plan that conforms to the real shared/host builder contracts.
+
+The four user-approved previews are:
+- A-201 ground-floor architecture (same 17 x 9 m house as A-202 and E-101).
+- A-202 upper-floor architecture (same house).
+- E-101 ground-floor electrical/lighting (same house).
+- PL-DETAIL generic enlarged kitchen/bath plumbing (separate reference, not the 17 x 9 m house).
+
+The initial action-plan dataset additionally uses the pinned 200/40/50 Swiss Dwellings architectural image pack and the pinned 1,889-record MIT mechanical image pack. The former supports room/access/topology interpretation, but its coordinate units are not established; no metric coordinates are invented. The latter is generated/parametric drawing material from 17 base assembly families and is allocated to AutoCAD and FreeCAD only; it is not native execution evidence or production-certified manufacturing data.
+
+Every plan example is explicitly labelled `NOT_EXECUTED_PLAN_ONLY` and contributes zero native execution sessions. The action-plan training gate checks the actual image assets, operation/tool references, shared schemas, exact source revisions, file hashes, split isolation, four-host coverage and multimodal preflight. It does **not** require four installed desktop applications to have passed first.
+
+The real native connector acceptance remains essential, but it is a separate parallel/release workstream: each of AutoCAD, Revit, FreeCAD and BIMCraft must independently create/edit/undo/save/close/reopen and verify its own native project before the system is accepted as a working operator.
+
+**MEP source limitation:** the present approved sheets do not form the complete eight-sheet same-building architecture + ground/upper electrical + ground/upper HVAC + ground/upper plumbing package. The action-plan training may interpret E-101 and PL-DETAIL separately; it must not claim coordinated whole-building MEP coverage or invent missing sheets.
 
 ## What this package is for
 
@@ -36,11 +56,11 @@ The toolbar screenshot is still required when it is evidence for a visible UI co
 
 ## Fixed Phase 3 training budget
 
-The agreed proposal is **6,000 additional optimizer steps** (not 6,000 commands or 6,000 drawings). The six stage windows and per-host allocation are in `phase3_training_budget.v1.json`. It retains equal four-host coverage for toolbar grounding, architecture, same-building MEP, editing/recovery and integrated tasks; mechanical parts are assigned to AutoCAD and FreeCAD.
+The target is **exactly 6,000 additional optimizer steps** (not 6,000 commands or 6,000 drawings). The six stage windows remain in `phase3_training_budget.v1.json`. The new action-plan dataset uses equal host-specific architecture plan coverage and host-specific tool/principle lessons; mechanical drawing plans are assigned only to AutoCAD and FreeCAD. The former native-session quotas apply to verified execution-trace mode/release, not this initial action-plan training mode.
 
 Phase 3 must start only from the receipt-verified Phase 2 final adapter at step 10,000 (16,000 cumulative). The planned Phase 3 end is 6,000 additional steps (22,000 cumulative). No Phase 3 Kaggle GPU run has been submitted.
 
-## Paired four-host data gate
+## Separate planning and execution evidence gates
 
 An architecture or coordinated-MEP group is one reference bundle rebuilt separately in all four applications. It produces four independent positive native sessions and four different saved native project hashes, while the sessions share the same source-image hashes and confirmed-requirements hash. A mechanical component/assembly group is rebuilt separately in AutoCAD and FreeCAD only, producing two distinct native sessions and projects.
 
@@ -52,7 +72,7 @@ The proposed minimum group quota for the full 6,000-step run is:
 | Validation | 47 | 28 | 25 | 100 | 350 |
 | Held-out test | 47 | 28 | 25 | 100 | 350 |
 
-These are **proposed data quotas in this approval package**, not captured records and not a claim that the images or native sessions already exist. They split the architectural/MEP pair groups in roughly the same 5:3 proportion as the 2,000/1,200 optimizer-step allocations. The 6,000-step trainer will refuse to start without them. Additional dimensioned mechanical-part examples target AutoCAD and FreeCAD. Edit/undo/recovery tasks carry state/action evidence and do not need a separate engineering reference image.
+These are **verified-native-trace quotas for the strict execution evidence path**. They are not required by the initial action-plan training mode and must not be confused with its image-conditioned plan rows. Actual native project outputs, edit/undo and persistence receipts are still required for native-operator release.
 
 For every pair group, the builder and trainer independently recompute:
 - the reference-bundle hash from the actual drawing-sheet IDs, kinds, disciplines, levels and image hashes;
@@ -78,14 +98,14 @@ The source register also lists CC0 standalone references for a two-storey house 
 - The Kaggle CPU preflight includes the new pairing tests. Kaggle is still only a training environment; actual app sessions must be recorded in Windows installations first.
 
 This is a data-integrity and training-admission gate. It does not itself operate AutoCAD, Revit, FreeCAD or BIMCraft and it does not substitute for real desktop tests.
-## Important source-material finding
+## Source-material audit and honest limitations
 
-The audited Git tree contains two image files, neither an engineering reference drawing. The repository does contain builders and source manifests:
+The Phase 3 repository contains four user-approved image previews and reference/source manifests. It also contains builders and pinned source packs:
 - Architectural plan images are materialised by a pinned Swiss Dwellings corpus builder.
 - Nine CC0 MEP DXF references are listed (three electrical, three HVAC, three plumbing) and rendered to PNG by a builder. They are **not** one coordinated same-building package.
 - Mechanical reference images are materialised from a pinned MIT dataset that the builder describes as programmatically generated/parametric variants from 17 STEP families.
 
-Therefore the image generators/manifests exist, but the actual drawing image packs are not stored in the current Git tree; the Phase 3 reference pack still needs materialisation, licence/hash validation and, crucially, a coherent same-building MEP package. See `phase3_reference_asset_inventory.v1.json`.
+The Kaggle notebook materialises the pinned architectural and mechanical image packs, and the action-plan builder copies and hash-verifies the four approved PNGs. The complete coordinated same-building MEP package remains missing; keep the individual sheets separate and do not claim the eight-sheet coverage gate is met. See `phase3_reference_asset_inventory.v1.json`.
 
 ## What approval would and would not mean
 
@@ -100,4 +120,4 @@ Approving this package means approving the **scope, four-host rule, fixed step a
 - `phase3_reference_asset_inventory.v1.json` — honest inventory of what source-image material is present and what still must be built.
 - `PHASE3_IMPLEMENTATION_AND_RECONSTRUCTION_PLAN.md` — implementation work packages and release criteria.
 
-**Do not submit to Kaggle until the required architecture/MEP four-host traces, mechanical AutoCAD/FreeCAD pairs, actual image assets, and full dataset checks pass.**
+**Do not submit the action-plan run until the new action-plan dataset builder and validator pass, the Phase 2 final adapter fingerprint is verified, and the Kaggle multimodal preflight succeeds. Do not require the four-host desktop release gate before this training run.**
