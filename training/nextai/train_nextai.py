@@ -1141,6 +1141,21 @@ def validate_phase3_action_plan_manifest(
     required_hosts = {"autocad", "revit", "freecad", "bimcraft"}
     if set(manifest.get("required_hosts") or []) != required_hosts:
         raise ValueError("Phase 3 action-plan data must cover exactly AutoCAD, Revit, FreeCAD and BIMCraft.")
+    mechanical_source = manifest.get("supplemental_mechanical_source") or {}
+    if (
+        mechanical_source.get("dataset_id") != "Rokala/as9100d-asme-y145-vlm-dataset"
+        or mechanical_source.get("revision") != "aae6781d732c4d53383ed7e56213f61a5184e288"
+        or mechanical_source.get("license") != "MIT"
+    ):
+        raise ValueError("Phase 3 action-plan manifest is not pinned to the reviewed MIT mechanical reference source.")
+    mechanical_counts = manifest.get("mechanical_plan_counts") or {}
+    expected_mechanical_counts = {"train": 1342, "validation": 335, "test": 212}
+    for split, target in expected_mechanical_counts.items():
+        host_counts_for_split = mechanical_counts.get(split) or {}
+        if int(host_counts_for_split.get("autocad", 0)) != target or int(host_counts_for_split.get("freecad", 0)) != target:
+            raise ValueError(f"Phase 3 {split} mechanical plans must contain {target} AutoCAD and {target} FreeCAD examples.")
+        if int(host_counts_for_split.get("revit", 0)) != 0 or int(host_counts_for_split.get("bimcraft", 0)) != 0:
+            raise ValueError("Mechanical component/assembly plans are allocated to AutoCAD and FreeCAD only.")
     artifacts = manifest.get("artifacts") or {}
     host_counts = manifest.get("host_counts") or {}
     split_counts = manifest.get("split_counts") or {}
