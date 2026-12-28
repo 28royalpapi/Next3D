@@ -100,6 +100,11 @@ def generate_mep_drawing(
     except FloorPlanError as exc:
         raise MEPDrawingError("Architectural plan is invalid: " + str(exc)) from exc
 
+    # Preserve only the two pre-validated synthetic-mode flags after schema normalization.
+    if synthetic_reference_mode:
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
+
     services = sorted({str(item).casefold() for item in requested_services})
     if not services or not set(services).issubset(SUPPORTED):
         raise MEPDrawingError("Choose one or more of electrical, mechanical or plumbing.")
