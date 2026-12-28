@@ -859,9 +859,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "floor_plan/building_spec approval flow and connected specialist native builders; do not replace that flow with " +
             "arbitrary line calls. All native_action mutations wait for explicit user approval. Do not claim an operation " +
             "is executed until a host receipt confirms its operation ID, native object IDs and post-execution verification. " +
-            "For BIMCraft, use only commands from the currently observed list_commands catalogue and its live MCP script " +
-            "tool; the adapter performs dry-run and command checks before atomic execution. Never return shell, Python, C#, " +
-            "macros or arbitrary source code as a native action.";
+            "For MEP requests, select a host-native create_mep_schematic tool only when it appears in the live schema. " +
+            "AutoCAD requires the coordinated MEP drawing contract as mep_drawing_json. FreeCAD requires both the " +
+            "architectural plan contract and the MEP drawing contract. Preserve engineering_validation=not_performed and " +
+            "construction_approved=false; these schematic builders are not hydraulic, electrical-load, HVAC-sizing or " +
+            "code-compliance solvers. If the active host does not advertise a native MEP tool, report the capability as " +
+            "unavailable rather than drawing a symbol-only substitute. For BIMCraft, use only commands from the currently " +
+            "observed list_commands catalogue and its live MCP script tool; the adapter performs dry-run and command checks " +
+            "before atomic execution. Never return shell, Python, C#, macros or arbitrary source code as a native action.";
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
