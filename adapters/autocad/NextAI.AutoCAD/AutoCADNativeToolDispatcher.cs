@@ -204,6 +204,7 @@ internal static class AutoCADNativeToolDispatcher
         return JsonSerializer.Serialize(new
         {
             request_id = requestId,
+            operation_id = operationId,
             host_id = "autocad",
             host_version = HostInfo.Version(),
             document_id = document.Name,
@@ -264,6 +265,7 @@ public sealed class NextAINativeActionCommands
             string failed = JsonSerializer.Serialize(new
             {
                 request_id = requestId,
+                operation_id = envelope.RootElement.GetProperty("operation_id").GetString() ?? "",
                 host_id = "autocad",
                 status = "failed",
                 verified = false,
