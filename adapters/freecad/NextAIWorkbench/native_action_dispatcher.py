@@ -215,7 +215,12 @@ def _build_controlled_mechanical_seed(App, Part, spec: Mapping[str, Any]):
                 radius, base_t + 2, App.Vector(right, slot_y, -1), App.Vector(0, 0, 1)
             ))
             shape = shape.cut(cutter)
-        return shape, (x, y, z), "MCH-001 L-shaped mounting bracket", None
+        expected_volume = (
+            x * y * base_t + x * web_t * web_h
+            - 2 * math.pi * (hole_d / 2) ** 2 * web_t
+            - 2 * (((slot_len - slot_w) * slot_w + math.pi * (slot_w / 2) ** 2) * base_t)
+        )
+        return shape, (x, y, z), "MCH-001 L-shaped mounting bracket", None, expected_volume
 
     if drawing_id == "MCH-002":
         total = positive(geometry.get("overall_length"), "overall_length")
@@ -250,9 +255,21 @@ def _build_controlled_mechanical_seed(App, Part, spec: Mapping[str, Any]):
         )
         shape = shape.cut(cutter)
         max_d = max(float(segment["diameter"]) for segment in segments)
+        shaft_volume = sum(
+            math.pi * (float(segment["diameter"]) / 2) ** 2 * float(segment["length"])
+            for segment in segments
+        )
+        half_width = kw / 2
+        radius = body_d / 2
+        key_removed_volume = kl * (
+            half_width * math.sqrt(radius * radius - half_width * half_width)
+            + radius * radius * math.asin(half_width / radius)
+            - kw * (radius - kd)
+        )
+        expected_volume = shaft_volume - key_removed_volume
         thread = geometry.get("thread")
         thread_note = thread.get("designation") if isinstance(thread, Mapping) else None
-        return shape, (total, max_d, max_d), "MCH-002 stepped shaft with keyway", thread_note
+        return shape, (total, max_d, max_d), "MCH-002 stepped shaft with keyway", thread_note, expected_volume
 
     raise ValueError("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.")
 
@@ -344,10 +361,13 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         import Part
         doc.openTransaction("NextAI: create native mechanical part")
         try:
-            shape, expected, label, thread_note = _build_controlled_mechanical_seed(App, Part, spec)
+            shape, expected, label, thread_note, expected_volume = _build_controlled_mechanical_seed(App, Part, spec)
             shape = shape.removeSplitter()
             if shape.isNull() or not shape.isValid() or len(shape.Solids) != 1 or shape.Volume <= 0:
                 raise RuntimeError("FreeCAD Boolean result is invalid or is not one positive-volume solid.")
+            if abs(float(shape.Volume) - expected_volume) > max(0.01, expected_volume * 1e-5):
+                raise RuntimeError("FreeCAD B-rep volume differs from the analytic feature specification: " +
+                                   json.dumps({"expected_mm3": expected_volume, "actual_mm3": float(shape.Volume)}))
             bound = shape.BoundBox
             actual = (float(bound.XLength), float(bound.YLength), float(bound.ZLength))
             if any(abs(a - e) > 1e-5 for a, e in zip(actual, expected)):
@@ -372,6 +392,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             measured = (float(bb.XLength), float(bb.YLength), float(bb.ZLength))
             if any(abs(a - e) > 1e-5 for a, e in zip(measured, expected)):
                 raise RuntimeError("Native Part::Feature dimensions changed after recompute.")
+            if abs(float(persisted.Shape.Volume) - expected_volume) > max(0.01, expected_volume * 1e-5):
+                raise RuntimeError("Native Part::Feature volume changed after recompute.")
             doc.commitTransaction()
         except Exception:
             doc.abortTransaction()
@@ -387,10 +409,12 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "geometry": {"drawing_id": spec.get("drawing_id"), "units": "mm",
                          "bounding_box_mm": {"x": measured[0], "y": measured[1], "z": measured[2]},
                          "solid_count": len(persisted.Shape.Solids), "volume_mm3": float(persisted.Shape.Volume),
+                         "expected_volume_mm3": expected_volume,
                          "shape_valid": bool(persisted.Shape.isValid()), "thread_designation": thread_note,
                          "thread_geometry": "not_generated" if thread_note else "not_applicable"},
             "verification": {"native_object_read_back": True, "single_valid_solid": True,
-                             "bounding_box_matches_spec": True, "dimensions_measured_after_recompute": True},
+                             "bounding_box_matches_spec": True, "dimensions_measured_after_recompute": True,
+                             "volume_matches_analytic_feature_spec": True},
             "limitations": ["Controlled seed geometry only; not load-rated or release-for-manufacture.",
                             "Material, fits, tolerances, finish and manufacturing process are not inferred.",
                             "Thread designation is metadata; helical thread geometry is not generated."],
