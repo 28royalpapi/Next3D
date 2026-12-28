@@ -1156,6 +1156,54 @@ def validate_phase3_action_plan_manifest(
             raise ValueError(f"Phase 3 {split} mechanical plans must contain {target} AutoCAD and {target} FreeCAD examples.")
         if int(host_counts_for_split.get("revit", 0)) != 0 or int(host_counts_for_split.get("bimcraft", 0)) != 0:
             raise ValueError("Mechanical component/assembly plans are allocated to AutoCAD and FreeCAD only.")
+    expected_reading_sheets = {"A-201", "A-202", "E-101", "PL-DETAIL"}
+    reading_targets = manifest.get("approved_drawing_reading_targets") or {}
+    if set(reading_targets) != expected_reading_sheets:
+        raise ValueError("Phase 3 action-plan manifest must preserve source-reading targets for all four approved drawing sheets.")
+    expected_dimensions = {
+        "A-201": [(17000, "mm"), (9000, "mm")],
+        "A-202": [(10000, "mm"), (9000, "mm")],
+        "E-101": [(10000, "mm"), (8000, "mm")],
+        "PL-DETAIL": [(3000, "mm"), (3500, "mm"), (2500, "mm"), (2000, "mm")],
+    }
+    for sheet_id, expected_values in expected_dimensions.items():
+        target = reading_targets.get(sheet_id) or {}
+        dimensions = target.get("dimension_schedule") or []
+        actual_values = [
+            (int(item.get("value", 0)), str(item.get("unit") or ""))
+            for item in dimensions if isinstance(item, dict)
+        ]
+        if actual_values != expected_values:
+            raise ValueError(f"Phase 3 {sheet_id} source-measured dimensions are missing, reordered or changed.")
+        if any(
+            item.get("status") != "visually_measured"
+            or not str(item.get("evidence") or "").strip()
+            for item in dimensions
+        ):
+            raise ValueError(f"Phase 3 {sheet_id} dimension readings must retain their visual evidence status.")
+    for split in ("train", "validation"):
+        split_path = data_dir / str((manifest.get("artifacts") or {}).get(split, {}).get("sft_path") or "")
+        if not split_path.is_file():
+            raise FileNotFoundError(f"Phase 3 {split} action-plan split is missing.")
+        required_sheet_ids = {"A-201", "A-202", "E-101", "PL-DETAIL"}
+        found_sheet_ids = set()
+        for line in split_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            sheet_id = row.get("source_sheet_id")
+            if sheet_id in required_sheet_ids:
+                found_sheet_ids.add(str(sheet_id))
+                target_content = next(
+                    (message.get("content") for message in reversed(row.get("messages") or [])
+                     if message.get("role") == "assistant"),
+                    "",
+                )
+                target_json = json.loads(target_content) if isinstance(target_content, str) else {}
+                if target_json.get("source_reading_targets") != reading_targets[sheet_id]:
+                    raise ValueError(f"Phase 3 {sheet_id} training row does not carry the manifest's drawing-reading targets.")
+        if found_sheet_ids != required_sheet_ids:
+            raise ValueError(f"Phase 3 {split} is missing one or more of the four approved drawing references.")
     artifacts = manifest.get("artifacts") or {}
     host_counts = manifest.get("host_counts") or {}
     split_counts = manifest.get("split_counts") or {}
