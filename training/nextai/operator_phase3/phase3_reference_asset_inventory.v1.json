@@ -229,7 +229,8 @@
     "A CC0 same-building 17 x 9 m source family is identified (12/14 source pages indexed, including the already-listed M-101 HVAC sheet); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
     "The four user-approved CC0 preview PNGs (A-201, A-202, E-101 and PL-DETAIL) are committed and hash-tracked. Their original DXF/PDF/SVG source files are not yet materialized, and the previews are not positive native-training records.",
     "The M-101 HVAC source page is already one of the 12 indexed 17 x 9 m source sheets. Its exact floor level and original DXF/PDF/SVG bytes remain unverified; its automated download attempt was rate-limited with HTTP 429; it cannot satisfy both required building levels.",
-    "Automated Innerscene source-download audit: 11 of 12 indexed sheet endpoints returned small DXF guard decoys containing 'BULK DOWNLOADS ARE NOT ALLOWED'; M-101 returned HTTP 429. Zero original DXF/PDF/SVG source files were accepted. The guard decoys are explicitly rejected and must never be used as source or training data."
+    "Automated Innerscene source-download audit: 11 of 12 indexed sheet endpoints returned small DXF guard decoys containing 'BULK DOWNLOADS ARE NOT ALLOWED'; M-101 returned HTTP 429. Zero original DXF/PDF/SVG source files were accepted. The guard decoys are explicitly rejected and must never be used as source or training data.",
+    "Supplemental source discovery has registered seven open-license dataset candidates and 18 CC0 Innerscene MEP source pages. They are candidate-only: no new source files have been admitted, none is attached to the Phase 3 kernel, and none counts as a native host action session until user review, file integrity checks and real host execution are complete."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
@@ -370,5 +371,11 @@
     "accepted_original_files": 0,
     "superseded_unfiltered_run_id": 52309737807,
     "superseded_run_caveat": "Its first-pass DXF signature check incorrectly accepted anti-bulk guard payloads. Manual ezdxf inspection identified the guard text; none of those files were admitted or used. The corrected materializer rejects them."
+  },
+  "supplemental_source_registry": {
+    "path": "training/nextai/operator_phase3/supplemental_dataset_registry.v1.json",
+    "open_dataset_candidates": 7,
+    "innerscene_cc0_mep_source_pages": 18,
+    "status": "CANDIDATES_REGISTERED_NOT_ADMITTED"
   }
 }
