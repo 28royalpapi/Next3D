@@ -52,6 +52,15 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["floor_plan_json"],
         "additionalProperties": False,
     }
+    mep_schema = {
+        "type": "object",
+        "properties": {
+            "architectural_plan_json": {"type": "string", "minLength": 10, "maxLength": 1_000_000},
+            "mep_drawing_json": {"type": "string", "minLength": 10, "maxLength": 1_000_000},
+        },
+        "required": ["architectural_plan_json", "mep_drawing_json"],
+        "additionalProperties": False,
+    }
     inspect_schema = {
         "type": "object",
         "properties": {},
@@ -60,6 +69,7 @@ def build_live_tools() -> list[dict[str, Any]]:
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
+        _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
     ]
 
@@ -160,6 +170,57 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             },
             "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
             "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.create_mep_schematic":
+        architectural_json = arguments.get("architectural_plan_json")
+        mep_json = arguments.get("mep_drawing_json")
+        if not isinstance(architectural_json, str) or not isinstance(mep_json, str):
+            raise ValueError("FreeCAD MEP action requires architectural_plan_json and mep_drawing_json strings.")
+        architectural_plan = json.loads(architectural_json)
+        mep_drawing = json.loads(mep_json)
+        from mep_native_builder import build_native_mep_schematic
+        mep_receipt = build_native_mep_schematic(
+            architectural_plan, mep_drawing, user_approved=True
+        )
+        doc.recompute()
+        native_objects = []
+        for name in mep_receipt.get("native_objects", []):
+            obj = doc.getObject(str(name))
+            if obj is None:
+                raise RuntimeError("FreeCAD did not retain native MEP object " + str(name))
+            shape = getattr(obj, "Shape", None)
+            if shape is None or shape.isNull() or not shape.isValid():
+                raise RuntimeError("FreeCAD native MEP object failed geometry verification: " + obj.Label)
+            native_objects.append({
+                "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                "shape_valid": True,
+            })
+        if not native_objects:
+            raise RuntimeError("FreeCAD MEP builder returned no verifiable native objects.")
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": "NextAI FreeCAD native editable MEP schematic builder transaction",
+            "native_object_ids": [item["name"] for item in native_objects],
+            "native_objects": native_objects,
+            "builder_receipt": mep_receipt,
+            "verification": {
+                "native_objects_read_back": len(native_objects),
+                "shapes_valid": True,
+                "engineering_validation": "not_performed",
+            },
+            "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
+            "save_reopen": "not_performed",
+            "limitations": [
+                "This is an editable schematic MEP model, not a calculated or code-compliant installation design."
+            ],
         }
 
     if tool_id == "freecad.inspect_document":
