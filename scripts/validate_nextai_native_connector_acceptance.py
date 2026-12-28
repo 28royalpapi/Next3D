@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -50,6 +51,51 @@ def nonempty(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def finite_mm(value: Any, expected: float, *, tolerance: float = 1e-5) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(float(value)) and math.isclose(
+        float(value), expected, rel_tol=0.0, abs_tol=tolerance
+    )
+
+
+def point_mm(value: Any, expected: tuple[float, float, float], *, tolerance: float = 1e-5) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 3
+        and all(finite_mm(actual, target, tolerance=tolerance)
+                for actual, target in zip(value, expected))
+    )
+
+
+def validate_schema_hashes(receipt: dict[str, Any], *keys: str) -> list[str]:
+    errors: list[str] = []
+    for key in keys:
+        if not valid_sha(receipt.get(key)):
+            errors.append(f"{key} must be a SHA-256 live native tool schema fingerprint")
+    return errors
+
+
+def validate_phase_schema_hashes(by_phase: dict[str, dict[str, Any]], phases: tuple[str, ...]) -> list[str]:
+    errors: list[str] = []
+    for phase in phases:
+        item = by_phase.get(phase)
+        if not isinstance(item, dict) or not valid_sha(item.get("schema_hash")):
+            errors.append(f"{phase}.schema_hash must be a SHA-256 live native tool schema fingerprint")
+    return errors
+
+
+def native_ids_overlap(by_phase: dict[str, dict[str, Any]], phases: tuple[str, str]) -> bool:
+    left = by_phase.get(phases[0], {}).get("native_object_ids")
+    right = by_phase.get(phases[1], {}).get("native_object_ids")
+    return (
+        isinstance(left, list)
+        and isinstance(right, list)
+        and bool({str(value) for value in left if nonempty(value)}
+                 & {str(value) for value in right if nonempty(value)})
+    )
+
+
 def validate_common(host: str, receipt: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     if receipt.get("status") != "PASS":
@@ -87,9 +133,12 @@ def validate_file_identity(receipt: dict[str, Any], path_key: str, hash_key: str
 def validate_autocad(receipt: dict[str, Any]) -> list[str]:
     errors = validate_common("autocad", receipt)
     for key in ("native_object_handle", "create_request_id", "create_operation_id",
-                "edit_request_id", "edit_operation_id"):
+                "edit_request_id", "edit_operation_id", "edit_native_object_handle"):
         if not nonempty(receipt.get(key)):
             errors.append(f"{key} is missing")
+    errors += validate_schema_hashes(receipt, "create_schema_hash", "edit_schema_hash")
+    if receipt.get("edit_native_object_handle") != receipt.get("native_object_handle"):
+        errors.append("AutoCAD edit must target the exact native LINE handle created by the create action")
     if receipt.get("native_create") != "PASS":
         errors.append("native_create must be PASS")
     if receipt.get("native_edit") != "PASS":
@@ -102,6 +151,16 @@ def validate_autocad(receipt: dict[str, Any]) -> list[str]:
         errors.append("save must be PASS")
     if not str(receipt.get("close_reopen", "")).startswith("PASS_"):
         errors.append("close_reopen must be PASS after the DWG was closed and reopened in AutoCAD")
+    geometry = receipt.get("geometry_verified_after_reopen")
+    if not isinstance(geometry, dict):
+        errors.append("geometry_verified_after_reopen is missing")
+    else:
+        if not point_mm(geometry.get("start_mm"), (0.0, 0.0, 0.0)):
+            errors.append("reopened AutoCAD LINE start point must be [0,0,0] mm")
+        if not point_mm(geometry.get("end_mm"), (5000.0, 0.0, 0.0)):
+            errors.append("reopened AutoCAD LINE end point must be [5000,0,0] mm after real UNDO")
+        if not finite_mm(geometry.get("length_mm"), 5000.0):
+            errors.append("reopened AutoCAD LINE length must be 5,000 mm after real UNDO")
     errors += validate_file_identity(receipt, "reopened_document", "saved_dwg_sha256")
     return errors
 
@@ -109,9 +168,12 @@ def validate_autocad(receipt: dict[str, Any]) -> list[str]:
 def validate_revit(receipt: dict[str, Any]) -> list[str]:
     errors = validate_common("revit", receipt)
     for key in ("native_element_id", "create_request_id", "create_operation_id",
-                "edit_request_id", "edit_operation_id"):
+                "edit_request_id", "edit_operation_id", "edit_native_element_id"):
         if not nonempty(receipt.get(key)):
             errors.append(f"{key} is missing")
+    errors += validate_schema_hashes(receipt, "create_schema_hash", "edit_schema_hash")
+    if receipt.get("edit_native_element_id") != receipt.get("native_element_id"):
+        errors.append("Revit edit must target the exact native ModelCurve ElementId created by the create action")
     if receipt.get("native_object_type") != "Autodesk.Revit.DB.ModelCurve":
         errors.append("native_object_type must be Autodesk.Revit.DB.ModelCurve")
     if not str(receipt.get("native_undo", "")).startswith("PASS_REAL_REVIT"):
@@ -122,6 +184,16 @@ def validate_revit(receipt: dict[str, Any]) -> list[str]:
         errors.append("save must be PASS")
     if not str(receipt.get("close_reopen", "")).startswith("PASS_"):
         errors.append("close_reopen must be PASS after the RVT was closed and reopened in Revit")
+    restored = receipt.get("restored_geometry")
+    reopened = receipt.get("geometry_after_reopen")
+    if not isinstance(restored, dict) or not finite_mm(restored.get("length_mm"), 5000.0):
+        errors.append("Revit restored_geometry must prove the 5,000 mm pre-edit curve after native undo")
+    if not isinstance(reopened, dict) or not finite_mm(reopened.get("length_mm"), 5000.0):
+        errors.append("Revit geometry_after_reopen must prove the 5,000 mm curve persisted after reopen")
+    if not finite_mm((receipt.get("created_geometry_mm") or {}).get("length"), 5000.0):
+        errors.append("Revit created geometry must record the original 5,000 mm line")
+    if not finite_mm((receipt.get("edited_geometry_mm") or {}).get("length"), 6000.0):
+        errors.append("Revit edited geometry must record the 6,000 mm edited line")
     errors += validate_file_identity(receipt, "reopened_project", "saved_rvt_sha256")
     return errors
 
@@ -141,11 +213,15 @@ def validate_freecad(receipt: dict[str, Any]) -> list[str]:
         for key in ("request_id", "operation_id", "tool_id"):
             if not nonempty(item.get(key)):
                 errors.append(f"{phase}.{key} is missing")
+        if not valid_sha(item.get("schema_hash")):
+            errors.append(f"{phase}.schema_hash must be a SHA-256 live native tool schema fingerprint")
         ids = item.get("native_object_ids")
         if not isinstance(ids, list) or not ids or not all(nonempty(value) for value in ids):
             errors.append(f"{phase}.native_object_ids must contain real FreeCAD object names")
         if item.get("status") != "PASS":
             errors.append(f"{phase}.status must be PASS")
+    if not native_ids_overlap(by_phase, ("create", "edit")):
+        errors.append("FreeCAD edit must target the same native Draft object returned by create")
     if receipt.get("real_gui_undo") != "PASS":
         errors.append("FreeCAD's actual GUI Std_Undo must be PASS")
     if not nonempty(receipt.get("undo_operation_id")) or receipt.get("undo_of_request_id") != by_phase.get("edit", {}).get("request_id"):
@@ -157,6 +233,16 @@ def validate_freecad(receipt: dict[str, Any]) -> list[str]:
     errors += validate_file_identity(receipt, "acceptance_project", "saved_fcstd_sha256")
     if receipt.get("reopened_fcstd_sha256") != receipt.get("saved_fcstd_sha256"):
         errors.append("reopened_fcstd_sha256 does not match the saved FCStd hash")
+    reopened = receipt.get("reopened_native_object")
+    if not isinstance(reopened, dict):
+        errors.append("reopened_native_object is missing")
+    else:
+        if not point_mm(reopened.get("start_mm"), (0.0, 0.0, 0.0)):
+            errors.append("reopened FreeCAD Draft line start point must be [0,0,0] mm")
+        if not point_mm(reopened.get("end_mm"), (5000.0, 0.0, 0.0)):
+            errors.append("reopened FreeCAD Draft line end point must be [5000,0,0] mm after real GUI undo")
+        if not finite_mm(reopened.get("length_mm"), 5000.0):
+            errors.append("reopened FreeCAD Draft line length must be 5,000 mm after real GUI undo")
     return errors
 
 
@@ -175,11 +261,15 @@ def validate_bimcraft(receipt: dict[str, Any]) -> list[str]:
         for key in ("request_id", "operation_id", "tool_id", "native_command_id"):
             if not nonempty(item.get(key)):
                 errors.append(f"{phase}.{key} is missing")
+        if not valid_sha(item.get("schema_hash")):
+            errors.append(f"{phase}.schema_hash must be a SHA-256 live MCP tool schema fingerprint")
         ids = item.get("native_object_ids")
         if not isinstance(ids, list) or not ids or not all(nonempty(value) for value in ids):
             errors.append(f"{phase}.native_object_ids must contain BIMCraft native GUIDs/IDs")
         if item.get("status") != "PASS":
             errors.append(f"{phase}.status must be PASS")
+    if not native_ids_overlap(by_phase, ("create", "edit")):
+        errors.append("BIMCraft edit must target at least one of the native object IDs returned by create")
     if receipt.get("native_undo") != "PASS":
         errors.append("BIMCraft live native undo and exact model-state restoration must be PASS")
     if not nonempty(receipt.get("undo_request_id")) or not nonempty(receipt.get("undo_operation_id")):
