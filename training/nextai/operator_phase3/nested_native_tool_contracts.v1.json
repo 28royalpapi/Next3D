@@ -625,7 +625,9 @@
       "mep_drawing_scope"
     ],
     "tool_capability_grounding": [],
-    "mechanical_part_assembly_interpretation": [],
+    "mechanical_part_assembly_interpretation": [
+      "controlled_mechanical_part_seed"
+    ],
     "edit_recovery_plan": []
   }
 }
