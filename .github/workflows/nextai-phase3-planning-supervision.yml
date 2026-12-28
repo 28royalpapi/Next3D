@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install validator dependency
-        run: python -m pip install --disable-pip-version-check jsonschema
+        run: python -m pip install --disable-pip-version-check jsonschema pillow
       - name: Compile trainer and planning utilities
         run: |
           python -m py_compile \
