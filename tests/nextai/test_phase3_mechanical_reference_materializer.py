@@ -50,7 +50,9 @@ class Phase3MechanicalReferenceMaterializerTests(unittest.TestCase):
     def test_sample_counts_match_phase3_mechanical_budget(self):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("fixed at 250/25/25", source)
-        self.assertIn("train": MATERIALIZER.SHARDS["train"][0][2], source)
+        self.assertEqual(sum(item[2] for item in MATERIALIZER.SHARDS["train"]), 250)
+        self.assertEqual(MATERIALIZER.SHARDS["validation"][0][2], 25)
+        self.assertEqual(MATERIALIZER.SHARDS["test"][0][2], 25)
 
 
 if __name__ == "__main__":
