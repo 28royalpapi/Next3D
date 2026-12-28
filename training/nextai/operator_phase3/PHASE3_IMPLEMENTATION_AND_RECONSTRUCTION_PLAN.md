@@ -1,12 +1,27 @@
 # NextAI Phase 3 — Native Reconstruction Operator Implementation
 
-**Status:** Implementation specification; not a training-completion receipt.  
+**Status:** Implementation specification; action-plan training mode is separated from the later native execution/release gate. Not a training-completion receipt.  
 **Branch:** `nextai-phase3-native-reconstruction-operator-20261224`  
 **Base:** toolbar/host hardening commit `dfbaeb83a6f1f564e86c2d0eed0110d408c6d7d7`  
 **Scope:** AutoCAD, Revit, FreeCAD and BIMCraft only.  
 **Release principle:** Phase 3 is complete only when NextAI has demonstrated real, repeatable native operation in all four hosts. A new phase must not be used to defer these basic operator requirements again.
 
 ---
+
+
+## 0. Training-mode decision adopted on 2026-12-28
+
+The Phase 3 programme now has two explicitly separate evidence paths:
+
+- **Action-plan training (the immediate 6,000-step run):** use the four already-approved Phase 3 preview drawings, the Phase 3 architectural principles/interactive-editing notes, the 114-entry documented native-operation catalogue, the source-implemented host adapter tools, and pinned architectural/mechanical reference packs. Teach image interpretation, tool capability/limitation reasoning and valid ordered host-specific plans. Every row is labelled `NOT_EXECUTED_PLAN_ONLY`; native execution evidence and native trace contribution are both zero.
+- **Native execution/release:** continue the four connectors in parallel. The release test must independently create/edit/undo/save/close/reopen a real project in AutoCAD, Revit, FreeCAD and BIMCraft, using each host's own live schemas and native file format. This gate does not block action-plan training.
+
+The approved image set is already present: A-201 and A-202 (same 17 x 9 m house), E-101 (ground-floor electrical sheet for that house), and PL-DETAIL (a separate generic kitchen/bath plumbing detail). No new user drawing upload is required for the initial action-plan dataset. The pinned Swiss Dwellings source supplements architectural room/access interpretation; the pinned MIT drawing pack supplements mechanical interpretation in AutoCAD/FreeCAD only. Neither creates native execution receipts.
+
+The full same-building eight-sheet MEP reference package is not yet present. The current admitted sheets must retain their provenance and may be used individually for interpretation, but must not be represented as a coordinated eight-sheet building package. Do not invent missing MEP drawings, measurements, routes, engineering sizes or code checks.
+
+The former 3,500/350/350 native-session and paired-reference quota remains the strict requirement for `verified_native_trace` training and native-operator release. It is not the launch gate for the new `action_plan` mode. The total Phase 3 target remains exactly 6,000 additional optimizer steps.
+
 
 ## 1. Product requirement — what "operator" means
 
@@ -43,7 +58,7 @@ This rule applies to architecture and the same-building electrical/HVAC/plumbing
 |---|---|---|
 | Phase 1 | Initial 6,000-step Qwen3.5-0.8B LoRA adapter | Initial model weights |
 | Phase 2 | 10,000 additional optimizer steps, targeting cumulative 16,000 | A recovered Phase 2 checkpoint at step 5,200 leaves 4,800 steps to the Phase 2 target |
-| Phase 3 | Fixed 6,000 additional operator-training optimizer steps, same-reference four-host reconstruction, live native action capture, runtime integration and real host acceptance | Target agreed; package/data gates must pass before submission |
+| Phase 3 | Fixed 6,000 additional drawing-to-native-action-plan optimizer steps, followed by parallel four-host connector execution, verification and release acceptance | Training admission uses image-conditioned plans and capability supervision; native execution remains a separate release evidence gate |
 
 The existing Phase 2 resume notebook describes 7,600 source-linked native-operation procedure records (AutoCAD 2,660; Revit 2,660; FreeCAD 1,140; BIMCraft 1,140). These are documentation-derived procedures, not verified desktop execution traces. The Phase 2 data contract explicitly sets native trace training records to zero and defers desktop acceptance. The 114-entry reference catalogue is based on 70 source references. Its runtime inventory metadata says `NOT_CAPTURED`; it has no populated toolbar/ribbon/menu-path fields.
 
@@ -53,7 +68,7 @@ Phase 2 also defines or prepares image-based architectural, apartment, mechanica
 
 ## 3. Phase 3 fixed 6,000-step operator-training budget
 
-The agreed Phase 3 target is **6,000 additional optimizer steps**, specified in `phase3_training_budget.v1.json`. This is targeted operator training from genuine successful native action traces: it teaches the system to observe the live host, select its real tools, reconstruct the supplied work independently in the required applications, inspect and correct native results, undo, and persist the project. It is not another broad engineering-knowledge course.
+The agreed Phase 3 target is **exactly 6,000 additional optimizer steps**, specified in `phase3_training_budget.v1.json`. The initial `action_plan` training mode teaches NextAI to interpret the existing approved drawings, understand documented capabilities and limitations for each host, and prepare ordered host-specific native action plans. These are proposed plans, not successful application executions. The strict `verified_native_trace` data contract remains available for later trace-based fine-tuning and native-operator release; it is no longer a pre-training requirement for action-plan mode.
 
 | Training stage | Step window | Steps |
 |---|---:|---:|
@@ -67,9 +82,9 @@ The agreed Phase 3 target is **6,000 additional optimizer steps**, specified in 
 
 The 6,000 steps are the agreed training target, not a current job. Phase 3 must start from the hash-verified Phase 2 final adapter after Phase 2 reaches its 10,000-step target. It must not start from the incomplete 5,200 checkpoint.
 
-The Phase 2 trainer already supports Qwen3.5 multimodal image inputs through its vision collator and adapts the vision and language pathways. Phase 3 should therefore not spend most of its budget re-teaching generic image recognition. It should bind drawing/workspace images and live toolbar/tool schemas to successful native action sequences and verified project outcomes.
+The Phase 2 trainer already supports Qwen3.5 multimodal image inputs through its vision collator and adapts the vision and language pathways. Phase 3 binds drawing images to structured interpretation, native builder contracts, documented operation references, source-implemented adapter capabilities, safe ordered plans and verification criteria. Exact installed-version schemas must still be refreshed from the live host before execution; documentation references are not live schemas.
 
-A 6,000-step target is not permission to train on weak or fabricated data. The run must be gated on real native execution traces, visual evidence, exact schema binding, edit/undo and save/close/reopen receipts, independent validation and train/validation/test lineage isolation. Evaluate held-out validation every 500 steps; never use the test split for gradient updates. See the dedicated budget JSON for exact gates and the per-stage host allocation.
+A 6,000-step target is not permission to train on weak or fabricated data. Action-plan mode is gated on actual approved image assets, pinned source-pack revisions/licences, host-specific tool capability references, native floor-plan/MEP contract definitions, image and JSONL hashes, split-family isolation, and a zero-optimizer image-conditioned smoke test. Plans count as zero native execution traces. The separate native release gate requires real desktop creation, editing, undo and save/close/reopen receipts in each host. Evaluate held-out validation every 500 steps; never use the test split for gradient updates.
 
 
 Phase 3 has two separable outputs:
@@ -83,7 +98,7 @@ The phase-3 model lineage should normally be sequential: use the accepted Phase 
 
 ## 4. Reference-image-to-native-project pipeline
 
-Each reconstruction task must carry its original visual input and its resulting host-native project. For architecture and coordinated same-building MEP, the exact same reference bundle and confirmed requirements must be replayed independently in all four hosts; no host may use another host's completed project as its starting output.
+Each reconstruction task carries its original visual input and a source/requirements identity. In the action-plan training mode, the target is an independent host-specific proposed native plan for each host; no host may reuse another host's command sequence as if it were native. For the later native execution gate, the exact same reference bundle and confirmed requirements must be replayed independently in all four hosts and each must save its own native project.
 
 Edit, undo, recovery, save, close and reopen are state/action tasks, not engineering-image lessons. They require native before/after state and execution receipts, not a separate drawing image. A live host screenshot may still be retained to ground visible controls.
 
@@ -97,7 +112,7 @@ Edit, undo, recovery, save, close and reopen are state/action tasks, not enginee
 
 ### 4.2 Visual and engineering interpretation
 
-The model/runtime must identify and preserve, as applicable:
+The model/runtime must identify and preserve, as applicable. In action-plan training, these are expected interpretation targets to be derived from the supplied raster evidence; they are not values to be fabricated or silently prefilled:
 
 - Drawing border/title block, drawing orientation, view names and scales.
 - Dimension strings, extension lines, grids, datums, levels and coordinate references.
