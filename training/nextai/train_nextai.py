@@ -919,8 +919,13 @@ def validate_training_splits(
 PHASE2_CURRICULUM_PATH = Path(__file__).with_name("operator_phase2") / "operator_step_curriculum.v1.json"
 PHASE2_CURRICULUM = json.loads(PHASE2_CURRICULUM_PATH.read_text(encoding="utf-8"))
 PHASE2_STAGE_ORDER = tuple(PHASE2_CURRICULUM["curriculum_stage_order"])
-# Retain legacy stages for non-Phase-2 callers; verified Phase 2 records must
-# carry one of the seven explicit operator stages and cannot fall back here.
+PHASE3_CURRICULUM_PATH = Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json"
+PHASE3_CURRICULUM = json.loads(PHASE3_CURRICULUM_PATH.read_text(encoding="utf-8"))
+PHASE3_STAGE_ORDER = tuple(stage["name"] for stage in PHASE3_CURRICULUM["stages"])
+# Phase 3 planning rows carry the six exact stages declared in the Phase 3
+# budget. Add them to the progressive order so these examples are never
+# silently routed into the generic engineering_disciplines fallback stage.
+# Legacy stages remain available to old non-Phase-2/Phase-3 callers.
 LEGACY_CURRICULUM_STAGES = (
     "cad_bim_fluency",
     "operator_methods",
@@ -928,7 +933,7 @@ LEGACY_CURRICULUM_STAGES = (
     "engineering_disciplines",
     "integrated_projects",
 )
-CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
+CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + PHASE3_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
 
 
 def curriculum_stage_for_record(row: dict[str, Any]) -> str:
