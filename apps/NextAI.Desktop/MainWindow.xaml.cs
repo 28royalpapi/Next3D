@@ -112,7 +112,8 @@ public partial class MainWindow : Window
 
     private async void VerifyBIMCraftReopen_Click(object sender, RoutedEventArgs e)
     {
-        if (SelectedHostId() != "bimcraft" || _bimCraft is not { IsConnected: true })
+        BIMCraftMcpService? service = _bimCraft;
+        if (SelectedHostId() != "bimcraft" || service is null || !service.IsConnected)
         {
             MessageBox.Show(this, "Connect NextAI to the active BIMCraft project first.",
                 "BIMCraft acceptance", MessageBoxButton.OK, MessageBoxImage.Information);
