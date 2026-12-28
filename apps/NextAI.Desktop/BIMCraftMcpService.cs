@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
@@ -601,11 +602,11 @@ public sealed class BIMCraftMcpService : IDisposable
             }
             catch (Exception ex)
             {
-                string requestId = nativeEnvelope.RootElement.GetProperty("request_id").GetString() ?? "";
-                HostHandoffStore.CompleteNativeAction(requestId, "bimcraft", nativeProcessingPath,
+                string failedRequestId = nativeEnvelope.RootElement.GetProperty("request_id").GetString() ?? "";
+                HostHandoffStore.CompleteNativeAction(failedRequestId, "bimcraft", nativeProcessingPath,
                     JsonSerializer.Serialize(new
                     {
-                        request_id = requestId,
+                        request_id = failedRequestId,
                         operation_id = nativeEnvelope.RootElement.GetProperty("operation_id").GetString() ?? "",
                         host_id = "bimcraft",
                         status = "failed",
