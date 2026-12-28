@@ -794,6 +794,12 @@
                   "web_holes",
                   "base_slots"
                 ]
+              },
+              "status": {
+                "const": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION"
+              },
+              "positive_training_eligible": {
+                "const": false
               }
             },
             "required": [
@@ -806,7 +812,9 @@
               "datums",
               "notes",
               "expected_native_checks",
-              "required_hosts"
+              "required_hosts",
+              "status",
+              "positive_training_eligible"
             ]
           },
           {
@@ -1014,6 +1022,12 @@
                   "keyway",
                   "thread"
                 ]
+              },
+              "status": {
+                "const": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION"
+              },
+              "positive_training_eligible": {
+                "const": false
               }
             },
             "required": [
@@ -1026,7 +1040,9 @@
               "datums",
               "notes",
               "expected_native_checks",
-              "required_hosts"
+              "required_hosts",
+              "status",
+              "positive_training_eligible"
             ]
           }
         ]
