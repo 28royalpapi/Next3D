@@ -20,7 +20,7 @@ internal static class RevitNativeToolDispatcher
     internal static ElementId CreateElementId(long value)
     {
 #if NET8_0_OR_GREATER
-        return CreateElementId(value);
+        return new ElementId(value);
 #else
         if (value < int.MinValue || value > int.MaxValue)
             throw new InvalidDataException("The Revit 2021–2024 ElementId value exceeds the 32-bit API range.");
