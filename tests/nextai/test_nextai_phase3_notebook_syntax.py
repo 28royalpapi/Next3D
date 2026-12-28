@@ -72,6 +72,30 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("native_connector_acceptance_gate_sha256", trainer)
         self.assertIn("PASS_LOCAL_FOUR_HOST_GATE_REPORT_VERIFIED_BEFORE_KAGGLE", cell7)
 
+    def test_phase2_final_adapter_dataset_zip_is_safely_extracted_before_hash_search(self):
+        cell2 = self.notebook["cells"][2].get("source", "")
+        if isinstance(cell2, list):
+            cell2 = "".join(cell2)
+        self.assertIn("safe_extract_zip", cell2)
+        self.assertIn("phase2-final.zip", cell2)
+        self.assertIn("UNSAFE_PHASE2_ZIP_MEMBER", cell2)
+        self.assertIn("archive.extractall(destination)", cell2)
+        self.assertIn("PHASE2_FINAL_ADAPTER_ZIP_EXTRACTED=PASS", cell2)
+        cell4 = self.notebook["cells"][4].get("source", "")
+        if isinstance(cell4, list):
+            cell4 = "".join(cell4)
+        self.assertIn("search_roots = (INPUT_ROOT, WORK_ROOT)", cell4)
+
+    def test_phase3_kernel_metadata_attaches_only_verified_phase2_adapter_input_so_far(self):
+        metadata_path = NOTEBOOK.with_name("kernel-metadata.json")
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            metadata["dataset_sources"],
+            ["habeeblateef/nextai-phase2-final-adapter-verified-20261228"],
+        )
+        self.assertEqual(metadata["enable_gpu"], True)
+        self.assertEqual(metadata["machine_shape"], "NvidiaTeslaT4")
+
     def test_preflight_cell_clones_current_native_connector_branch(self):
         cell = self.notebook["cells"][3]
         source = cell.get("source", "")
