@@ -56,6 +56,43 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["object_name", "start", "end", "units", "coordinate_system"],
         "additionalProperties": False,
     }
+    polyline_schema = {
+        "type": "object",
+        "properties": {
+            "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 2, "maxItems": 1000},
+            "closed": {"type": "boolean"},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "label": {"type": "string", "minLength": 1, "maxLength": 120},
+        },
+        "required": ["points", "closed", "units", "coordinate_system"],
+        "additionalProperties": False,
+    }
+    circle_schema = {
+        "type": "object",
+        "properties": {
+            "center": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "radius": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "label": {"type": "string", "minLength": 1, "maxLength": 120},
+        },
+        "required": ["center", "radius", "units", "coordinate_system"],
+        "additionalProperties": False,
+    }
+    dimension_schema = {
+        "type": "object",
+        "properties": {
+            "start": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "end": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "dimension_line_point": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "label": {"type": "string", "minLength": 1, "maxLength": 120},
+        },
+        "required": ["start", "end", "dimension_line_point", "units", "coordinate_system"],
+        "additionalProperties": False,
+    }
     floor_plan_schema = {
         "type": "object",
         "properties": {
@@ -88,6 +125,9 @@ def build_live_tools() -> list[dict[str, Any]]:
     }
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
+        _tool("freecad.create_draft_wire", polyline_schema, read_only=False),
+        _tool("freecad.create_draft_circle", circle_schema, read_only=False),
+        _tool("freecad.create_draft_dimension", dimension_schema, read_only=False),
         _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
@@ -346,7 +386,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             if restored is None or (restored.Start - previous_start).Length > 1e-7 or (restored.End - previous_end).Length > 1e-7:
                 raise RuntimeError("FreeCAD could not verify restoration of the previous Draft line geometry.")
         elif target_tool in {
-            "freecad.create_draft_line", "freecad.create_floor_plan", "freecad.create_mep_schematic"
+            "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
+            "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
             if not existing_names:
@@ -404,6 +445,111 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                          "object_count": len(objects)},
             "objects": objects,
             "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
+            "save_reopen": "not_performed",
+        }
+
+    if tool_id in {"freecad.create_draft_wire", "freecad.create_draft_circle", "freecad.create_draft_dimension"}:
+        import FreeCADGui  # noqa: F401 - confirms the action is running in the GUI process
+        import Draft
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD Draft geometry coordinates must be millimetres in document world coordinates.")
+        doc.openTransaction("NextAI: create native Draft geometry")
+        obj = None
+        try:
+            if tool_id == "freecad.create_draft_wire":
+                raw_points = arguments.get("points")
+                closed = arguments.get("closed")
+                if not isinstance(raw_points, list) or not isinstance(closed, bool):
+                    raise ValueError("Draft polyline requires a points array and boolean closed flag.")
+                if len(raw_points) < (3 if closed else 2) or len(raw_points) > 1000:
+                    raise ValueError("Draft polyline vertex count is outside the supported range.")
+                points = [_point(App.Vector, point) for point in raw_points]
+                if any((points[index] - points[index - 1]).Length <= 1e-7 for index in range(1, len(points))):
+                    raise ValueError("Draft polyline cannot contain consecutive duplicate vertices.")
+                obj = Draft.make_wire(points, closed=closed, face=False)
+                expected_edges = len(points) if closed else len(points) - 1
+                geometry = {
+                    "vertex_count": len(points),
+                    "closed": closed,
+                    "expected_edge_count": expected_edges,
+                }
+                expected_type = "Wire"
+            elif tool_id == "freecad.create_draft_circle":
+                center = _point(App.Vector, arguments.get("center"))
+                radius = float(arguments.get("radius"))
+                if not math.isfinite(radius) or radius <= 0:
+                    raise ValueError("Draft circle radius must be positive and finite.")
+                placement = App.Placement(center, App.Rotation())
+                obj = Draft.make_circle(radius, placement=placement, face=False)
+                geometry = {
+                    "center_mm": [center.x, center.y, center.z],
+                    "radius_mm": radius,
+                }
+                expected_edges = 1
+                expected_type = "Circle"
+            else:
+                start = _point(App.Vector, arguments.get("start"))
+                end = _point(App.Vector, arguments.get("end"))
+                position = _point(App.Vector, arguments.get("dimension_line_point"))
+                if (end - start).Length <= 1e-7:
+                    raise ValueError("Draft dimension requires two different measurement points.")
+                obj = Draft.make_dimension(start, end, position)
+                geometry = {
+                    "start_mm": [start.x, start.y, start.z],
+                    "end_mm": [end.x, end.y, end.z],
+                    "dimension_line_point_mm": [position.x, position.y, position.z],
+                    "measured_length_mm": (end - start).Length,
+                }
+                expected_edges = None
+                expected_type = "Dimension"
+
+            if obj is None or obj.Document != doc:
+                raise RuntimeError("FreeCAD did not create the requested native Draft object.")
+            if arguments.get("label"):
+                obj.Label = str(arguments["label"])[:120]
+            doc.recompute()
+            shape = getattr(obj, "Shape", None)
+            if tool_id != "freecad.create_draft_dimension":
+                if shape is None or shape.isNull() or not shape.isValid():
+                    raise RuntimeError("The native Draft object's resulting shape is invalid.")
+                if len(shape.Edges) != expected_edges:
+                    raise RuntimeError("The native Draft object's edge count does not match its requested geometry.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        persisted = doc.getObject(obj.Name)
+        if persisted is None:
+            raise RuntimeError("FreeCAD committed the Draft operation but could not read the native object back.")
+        shape = getattr(persisted, "Shape", None)
+        shape_valid = bool(shape is not None and not shape.isNull() and shape.isValid())
+        if tool_id != "freecad.create_draft_dimension" and not shape_valid:
+            raise RuntimeError("FreeCAD native Draft geometry failed post-commit read-back verification.")
+        geometry["measured_shape_length_mm"] = float(shape.Length) if shape_valid else None
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": {
+                "freecad.create_draft_wire": "Draft.make_wire native Draft Wire",
+                "freecad.create_draft_circle": "Draft.make_circle native Draft Circle",
+                "freecad.create_draft_dimension": "Draft.make_dimension native Draft Dimension",
+            }[tool_id],
+            "native_object_ids": [persisted.Name],
+            "native_objects": [{"name": persisted.Name, "label": persisted.Label, "type_id": persisted.TypeId}],
+            "transaction": {"committed": True, "transaction_name": "NextAI: create native Draft geometry"},
+            "geometry": geometry,
+            "verification": {"object_read_back": True, "shape_valid": shape_valid,
+                             "native_type_matches": expected_type.lower() in persisted.TypeId.lower()
+                             or tool_id == "freecad.create_draft_dimension"},
+            "saved": False,
             "save_reopen": "not_performed",
         }
 
