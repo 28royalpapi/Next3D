@@ -73,6 +73,14 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["architectural_plan_json", "mep_drawing_json"],
         "additionalProperties": False,
     }
+    undo_schema = {
+        "type": "object",
+        "properties": {
+            "target_request_id": {"type": "string", "minLength": 32, "maxLength": 32, "pattern": "^[0-9a-f]{32}$"},
+        },
+        "required": ["target_request_id"],
+        "additionalProperties": False,
+    }
     inspect_schema = {
         "type": "object",
         "properties": {},
@@ -83,6 +91,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
+        _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
     ]
 
@@ -289,6 +298,90 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "limitations": [
                 "This is an editable schematic MEP model, not a calculated or code-compliant installation design."
             ],
+        }
+
+    if tool_id == "freecad.undo_native_action":
+        from host_handoff import read_native_action_result
+        target_request_id = str(arguments.get("target_request_id") or "")
+        target = read_native_action_result(target_request_id)
+        if not isinstance(target, Mapping) or not isinstance(target.get("request"), Mapping) or not isinstance(target.get("result"), Mapping):
+            raise ValueError("The target FreeCAD action receipt was not found.")
+        target_request = target["request"]
+        target_result = target["result"]
+        if (target_request.get("host_id") != "freecad"
+                or target_result.get("host_id") != "freecad"
+                or target_result.get("document_id") != doc.Name
+                or target_result.get("status") != "succeeded"
+                or target_result.get("verified") is not True):
+            raise ValueError("Only a verified successful action in the active FreeCAD document can be undone.")
+        target_tool = str(target_result.get("tool_id") or "")
+        object_ids = [str(name) for name in target_result.get("native_object_ids", [])]
+        if not object_ids:
+            raise ValueError("The target FreeCAD receipt contains no native object names.")
+
+        if target_tool == "freecad.modify_draft_line":
+            if len(object_ids) != 1:
+                raise ValueError("The target FreeCAD edit receipt must identify exactly one native Draft line.")
+            obj = doc.getObject(object_ids[0])
+            previous = target_result.get("previous_geometry_mm")
+            if obj is None or not isinstance(previous, Mapping):
+                raise ValueError("The target FreeCAD Draft line or its previous geometry is unavailable.")
+            if not all(name in getattr(obj, "PropertiesList", []) for name in ("Start", "End")):
+                raise ValueError("The target object is no longer an editable native Draft line.")
+            previous_start = _point(App.Vector, previous.get("start"))
+            previous_end = _point(App.Vector, previous.get("end"))
+            doc.openTransaction("NextAI: undo native Draft line edit")
+            try:
+                obj.Start = previous_start
+                obj.End = previous_end
+                doc.recompute()
+                if obj.Shape.isNull() or not obj.Shape.isValid():
+                    raise RuntimeError("Restored FreeCAD Draft line geometry is invalid.")
+                doc.commitTransaction()
+            except Exception:
+                doc.abortTransaction()
+                doc.recompute()
+                raise
+            restored = doc.getObject(object_ids[0])
+            if restored is None or (restored.Start - previous_start).Length > 1e-7 or (restored.End - previous_end).Length > 1e-7:
+                raise RuntimeError("FreeCAD could not verify restoration of the previous Draft line geometry.")
+        elif target_tool in {
+            "freecad.create_draft_line", "freecad.create_floor_plan", "freecad.create_mep_schematic"
+        }:
+            existing_names = [name for name in object_ids if doc.getObject(name) is not None]
+            if not existing_names:
+                raise ValueError("The target FreeCAD native objects no longer exist in this document.")
+            doc.openTransaction("NextAI: undo native object creation")
+            try:
+                for name in reversed(existing_names):
+                    doc.removeObject(name)
+                doc.recompute()
+                doc.commitTransaction()
+            except Exception:
+                doc.abortTransaction()
+                doc.recompute()
+                raise
+            remaining = [name for name in existing_names if doc.getObject(name) is not None]
+            if remaining:
+                raise RuntimeError("FreeCAD did not remove all native objects from the target operation: " + ", ".join(remaining))
+        else:
+            raise ValueError("Undo is not implemented for target FreeCAD action type " + target_tool + ".")
+
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": "FreeCAD document transaction reversing a previously verified NextAI native action",
+            "native_object_ids": object_ids,
+            "undo_of_request_id": target_request_id,
+            "verification": {"target_action_reversed": True, "affected_native_objects": len(object_ids)},
+            "saved": False,
+            "save_reopen": "not_performed",
         }
 
     if tool_id == "freecad.inspect_document":
