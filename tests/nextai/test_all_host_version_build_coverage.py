@@ -62,7 +62,13 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
                     self.assertIn(marker, matrix, f"Missing update/runtime build: {host} {year} {runtime}")
 
     def test_legacy_workflow_runs_current_branch_and_has_individual_old_year_jobs(self):
-        self.assertIn("nextai-phase3-native-reconstruction-operator-20261224", self.legacy_workflow.split("  paths:", 1)[0])
+        legacy_push = self.legacy_workflow.split("  paths:", 1)[0]
+        modern_push = self.modern_workflow.split("  paths:", 1)[0]
+        self.assertIn("nextai-phase3-native-reconstruction-operator-20261224", legacy_push)
+        # The current native-connector branch must execute both SDK generations,
+        # not just the narrow 2027 connector contract workflow.
+        self.assertIn("nextai-native-connectors-20261228", legacy_push)
+        self.assertIn("nextai-native-connectors-20261228", modern_push)
         matrix = self.legacy_workflow.split("        include:", 1)[1].split("\n\n    steps:", 1)[0]
         for host, start, end in (("AutoCAD", 2015, 2020), ("Revit", 2014, 2020)):
             for year in range(start, end + 1):
