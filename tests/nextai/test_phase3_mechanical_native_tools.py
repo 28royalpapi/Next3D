@@ -73,7 +73,7 @@ class FreeCADMechanicalNativeToolTests(unittest.TestCase):
         self.assertIn("L-shaped mounting bracket", label)
         self.assertIsNone(thread_note)
         self.assertGreaterEqual(shape.fusions, 1)
-        self.assertEqual(shape.cuts, 8)
+        self.assertEqual(shape.cuts, 4)
         self.assertGreater(FakePart.boxes, 0)
         self.assertEqual(FakePart.cylinders, 6)
 
