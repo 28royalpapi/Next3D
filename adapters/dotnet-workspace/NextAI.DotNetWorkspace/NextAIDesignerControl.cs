@@ -33,6 +33,20 @@ public sealed class FloorPlanApprovedEventArgs : EventArgs
     public FloorPlanApprovedEventArgs(string floorPlanJson) => FloorPlanJson = floorPlanJson;
 }
 
+public sealed class NativeActionApprovedEventArgs : EventArgs
+{
+    public string ToolId { get; }
+    public string SchemaHash { get; }
+    public string ArgumentsJson { get; }
+
+    public NativeActionApprovedEventArgs(string toolId, string schemaHash, string argumentsJson)
+    {
+        ToolId = toolId;
+        SchemaHash = schemaHash;
+        ArgumentsJson = argumentsJson;
+    }
+}
+
 /// <summary>
 /// Local-only conversational design agent. It asks for one missing design requirement at a time,
 /// retains confirmed answers, validates a proposed floor plan, and waits for explicit approval.
@@ -107,8 +121,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly Canvas _preview;
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
+    private string? _pendingNativeAction;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
+    public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
 
     public NextAIDesignerControl(
         string hostId,
@@ -429,6 +445,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         SetBusy(true);
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
+        _pendingNativeAction = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -441,7 +458,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ReportProgress("Sending request to the local NextAI model…");
             AgentTurn turn = await AskLocalModelAsync(question);
             Append("NextAI", turn.Message);
-            if (turn.FloorPlanJson != null)
+            if (turn.NativeActionJson != null)
+            {
+                _pendingNativeAction = turn.NativeActionJson;
+                _approve.IsEnabled = true;
+                ReportProgress("A host-native operation has been prepared from the active application's live tool schema. Review and approve before execution.");
+                Append("Proposed native operation", turn.Summary + Environment.NewLine +
+                    "No native object has been created. The connected application will execute this only after your approval.");
+            }
+            else if (turn.FloorPlanJson != null)
             {
                 _pendingFloorPlan = turn.FloorPlanJson;
                 _preview.Visibility = Visibility.Visible;
@@ -820,6 +845,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "with its exact argument contract, user approval, native verification and a truthful execution receipt. " +
             "If the relevant UI/control is not present in the captured host version or the adapter has no matching native " +
             "operation, say so and ask for the missing capability rather than silently substituting another application.";
+        activeSystemPrompt += Environment.NewLine + Environment.NewLine +
+            "NATIVE ACTION PLANNING CONTRACT: host_context.project.available_native_tools contains the exact currently " +
+            "connected application's executable tool IDs, schema hashes and JSON input schemas. For a direct native edit " +
+            "(for example creating a line or inspecting the active model), select ONLY one matching tool from that array. " +
+            "Return native_action with its exact tool_id, exact schema_hash, arguments conforming to that tool's input schema, " +
+            "and a short summary. Do not invent IDs, commands, parameters, or copy another host's operation. The structured " +
+            "response schema contains the live tool choices; if no suitable tool is offered, return native_action=null. " +
+            "Architectural floor-plan requests must continue through the existing validated floor_plan/building_spec approval " +
+            "flow and the connected specialist native builder; do not replace that specialist flow with arbitrary line calls. " +
+            "All native_action mutations wait for the user to press Approve. Do not claim an operation is executed until a " +
+            "host receipt confirms native object IDs and post-execution verification. For BIMCraft, use only commands in " +
+            "the currently observed list_commands catalogue and the live BIMCraft MCP script tool; the adapter performs " +
+            "dry-run and schema/command checks before atomic execution. Never return shell, Python, C#, macros or arbitrary " +
+            "source code as a native action.");
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
@@ -1228,9 +1267,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         buildingSpecSchema,
                         new { type = "null" }
                     }
-                }
+                },
+                native_action = BuildNativeActionResponseSchema(projectContext, _hostId)
             },
-            required = new[] { "message", "brief_updates", "floor_plan", "building_spec" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
@@ -1315,6 +1355,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 "Before I prepare the drawing, I need this clarification: " + requiredClarification,
                 null,
                 "");
+        }
+
+        if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
+            nativeAction.ValueKind == JsonValueKind.Object)
+        {
+            ValidateNativeActionAgainstLiveTools(nativeAction, projectContext);
+            string summary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
+                ? summaryNode.GetString() ?? "Native operation ready for approval."
+                : "Native operation ready for approval.";
+            return new AgentTurn(message, null, summary, nativeAction.GetRawText());
         }
 
         EnsureRoomProgramFromStructuredBrief();
@@ -3327,6 +3377,33 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void ApprovePlan()
     {
+        if (_pendingNativeAction is not null)
+        {
+            using JsonDocument pending = JsonDocument.Parse(_pendingNativeAction);
+            JsonElement action = pending.RootElement;
+            string toolId = action.GetProperty("tool_id").GetString() ?? "";
+            string summary = action.GetProperty("summary").GetString() ?? "native operation";
+            MessageBoxResult nativeAnswer = MessageBox.Show(
+                "Approve this native operation in the active " + _hostId + " application?\\n\\n" +
+                summary + "\\n\\nTool: " + toolId + "\\nNo operation has been executed yet.",
+                "Approve NextAI native operation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (nativeAnswer != MessageBoxResult.Yes)
+            {
+                _pendingNativeAction = null;
+                _approve.IsEnabled = false;
+                ReportProgress("Native operation declined. No application changes were made.");
+                return;
+            }
+            string schemaHash = action.GetProperty("schema_hash").GetString() ?? "";
+            string argumentsJson = action.GetProperty("arguments").GetRawText();
+            _pendingNativeAction = null;
+            _approve.IsEnabled = false;
+            SetBusy(true);
+            ReportProgress("Approved. Sending the typed native action to the connected " + _hostId + " adapter…");
+            NativeActionApproved?.Invoke(this, new NativeActionApprovedEventArgs(toolId, schemaHash, argumentsJson));
+            return;
+        }
+
         if (_pendingFloorPlan == null) return;
         MessageBoxResult answer = MessageBox.Show(
             "Generate these native objects in the open " + _hostId + " project? This is a proposed layout, not planning approval.",
@@ -3359,16 +3436,90 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         while (_history.Count > 16) _history.RemoveAt(0);
     }
 
+    private static object BuildNativeActionResponseSchema(object projectContext, string hostId)
+    {
+        var choices = new List<object>();
+        if (projectContext is JsonElement project &&
+            project.TryGetProperty("available_native_tools", out JsonElement tools) &&
+            tools.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                if (ReadJsonString(tool, "host") != hostId ||
+                    !tool.TryGetProperty("tool_id", out JsonElement idNode) ||
+                    !tool.TryGetProperty("schema_sha256", out JsonElement hashNode) ||
+                    !tool.TryGetProperty("schema", out JsonElement inputSchema) ||
+                    idNode.ValueKind != JsonValueKind.String ||
+                    hashNode.ValueKind != JsonValueKind.String ||
+                    inputSchema.ValueKind != JsonValueKind.Object)
+                    continue;
+                string toolId = idNode.GetString() ?? "";
+                string schemaHash = hashNode.GetString() ?? "";
+                if (!toolId.StartsWith(hostId + ".", StringComparison.Ordinal) ||
+                    !Regex.IsMatch(schemaHash, "^[0-9a-f]{64}$"))
+                    continue;
+                choices.Add(new
+                {
+                    type = "object",
+                    properties = new Dictionary<string, object>
+                    {
+                        ["tool_id"] = new { type = "string", @enum = new[] { toolId } },
+                        ["schema_hash"] = new { type = "string", @enum = new[] { schemaHash } },
+                        ["arguments"] = JsonSerializer.Deserialize<object>(inputSchema.GetRawText())!,
+                        ["summary"] = new { type = "string", minLength = 1, maxLength = 500 }
+                    },
+                    required = new[] { "tool_id", "schema_hash", "arguments", "summary" },
+                    additionalProperties = false
+                });
+            }
+        }
+        choices.Add(new { type = "null" });
+        return new { anyOf = choices.ToArray() };
+    }
+
+    private static string ReadJsonString(JsonElement value, string property) =>
+        value.ValueKind == JsonValueKind.Object &&
+        value.TryGetProperty(property, out JsonElement node) &&
+        node.ValueKind == JsonValueKind.String
+            ? node.GetString() ?? string.Empty : string.Empty;
+
+    private void ValidateNativeActionAgainstLiveTools(JsonElement action, object projectContext)
+    {
+        if (projectContext is not JsonElement project ||
+            !project.TryGetProperty("available_native_tools", out JsonElement tools) ||
+            tools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The active host has not published live executable native tools. No action was queued.");
+
+        string toolId = ReadJsonString(action, "tool_id");
+        string schemaHash = ReadJsonString(action, "schema_hash");
+        if (!toolId.StartsWith(_hostId + ".", StringComparison.Ordinal))
+            throw new InvalidOperationException("NextAI selected a native tool belonging to another application.");
+        foreach (JsonElement tool in tools.EnumerateArray())
+        {
+            if (ReadJsonString(tool, "tool_id") != toolId) continue;
+            if (ReadJsonString(tool, "host") != _hostId ||
+                ReadJsonString(tool, "schema_sha256") != schemaHash ||
+                !tool.TryGetProperty("schema", out JsonElement schema))
+                throw new InvalidOperationException("NextAI's native tool identity or schema hash does not match the live host catalogue.");
+            JsonElement arguments = action.GetProperty("arguments");
+            HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+            return;
+        }
+        throw new InvalidOperationException("NextAI selected a tool that the active application does not currently advertise.");
+    }
+
     private sealed class AgentTurn
     {
         public string Message { get; }
         public string? FloorPlanJson { get; }
         public string Summary { get; }
-        public AgentTurn(string message, string? floorPlanJson, string summary)
+        public string? NativeActionJson { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary, string? nativeActionJson = null)
         {
             Message = message;
             FloorPlanJson = floorPlanJson;
             Summary = summary;
+            NativeActionJson = nativeActionJson;
         }
     }
 }
