@@ -470,8 +470,8 @@ def validate_operator_phase3_planning_manifest(
             f"received {max_steps}."
         )
     expected = {
-        "schema_version": "nextai.phase3.action-plan-sft.v2",
-        "record_schema_version": "nextai.phase3.action-plan-sft-record.v2",
+        "schema_version": "nextai.phase3.action-plan-sft.v3",
+        "record_schema_version": "nextai.phase3.action-plan-sft-record.v3",
         "status": "PASS",
         "phase": "operator_phase3_planning",
         "source_evidence_class": "planning_supervision",
@@ -532,7 +532,20 @@ def validate_operator_phase3_planning_manifest(
     seen_records: set[str] = set()
     group_split: dict[str, str] = {}
     image_split: dict[str, str] = {}
-    from operator_phase3.prepare_action_plan_sft import build_completion, build_prompt
+    from operator_phase3.prepare_action_plan_sft import (
+        NESTED_CONTRACTS_PATH,
+        build_completion,
+        build_prompt,
+        nested_contracts_for_record,
+    )
+
+    nested_contract_registry_sha256 = hashlib.sha256(
+        NESTED_CONTRACTS_PATH.read_bytes()
+    ).hexdigest()
+    if manifest.get("nested_contract_registry_sha256") != nested_contract_registry_sha256:
+        raise ValueError("Nested native-tool payload contract registry SHA-256 mismatch.")
+    if manifest.get("nested_contracts_embedded_in_user_context") is not True:
+        raise ValueError("Prepared SFT does not declare embedded nested native-tool contracts.")
 
     planning_budget = json.loads(
         (Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json").read_text(encoding="utf-8")
@@ -595,6 +608,11 @@ def validate_operator_phase3_planning_manifest(
                     raise ValueError(f"{rid}: prepared SFT row has no matching original reviewed source record.")
                 if row.get("source_planning_record_id") != rid:
                     raise ValueError(f"{rid}: prepared SFT source-record identity mismatch.")
+                expected_nested_contracts = nested_contracts_for_record(source_record)
+                if row.get("nested_contracts") != expected_nested_contracts:
+                    raise ValueError(f"{rid}: prepared nested native-tool payload contracts differ from the versioned registry.")
+                if row.get("nested_contract_registry_sha256") != nested_contract_registry_sha256:
+                    raise ValueError(f"{rid}: prepared nested native-tool contract registry hash mismatch.")
                 source_group = source_record.get("reference_group") or {}
                 if (
                     row.get("source_reference_group_id") != source_group.get("id")
