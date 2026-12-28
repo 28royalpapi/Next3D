@@ -519,7 +519,7 @@
     "approved_at": "2026-12-28"
   },
   "phase2_adapter_input": {
-    "status": "PRIVATE_KAGGLE_DATASET_CREATED_READBACK_VERIFICATION_IN_PROGRESS",
+    "status": "PRIVATE_KAGGLE_DATASET_CREATED_AND_READBACK_VERIFIED",
     "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
     "verified_files": [
       "adapter_config.json",
@@ -528,6 +528,11 @@
       "training_config.json"
     ],
     "verification": "All four retrieved Phase 2 output files match committed SHA-256 provenance.",
-    "attachment_status": "The dataset slug is in the local Phase 3 kernel metadata; the Phase 3 kernel has not been pushed, so the dataset is not yet attached to a published kernel."
+    "attachment_status": "Dataset slug is included in the local Phase 3 kernel metadata; it is not attached to a published Kaggle kernel because the Phase 3 kernel has not been pushed.",
+    "readback_verification": {
+      "status": "PASS",
+      "workflow_run_id": 52307448163,
+      "file_count": 7
+    }
   }
 }
