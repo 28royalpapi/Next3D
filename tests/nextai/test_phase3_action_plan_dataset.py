@@ -305,7 +305,8 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 replay_fraction=0.10,
                 replay_chunk_size=32,
             )
-            self.assertEqual(len(ordered_indices), 16)
+            self.assertEqual(len(ordered_indices), 9)
+            self.assertEqual(curriculum_report["spaced_replay_exposures"], 1)
             self.assertEqual(
                 curriculum_report["stages"]["architectural_image_to_native_reconstruction"]["unique_records"],
                 4,
