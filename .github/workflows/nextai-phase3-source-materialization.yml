@@ -1,0 +1,38 @@
+name: NextAI Phase 3 CC0 source materialization
+
+on:
+  push:
+    branches:
+      - nextai-native-connectors-20261228
+    paths:
+      - "training/nextai/operator_phase3/materialize_reference_sources.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - ".github/workflows/nextai-phase3-source-materialization.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  materialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download and verify indexed CC0 source files
+        run: |
+          python training/nextai/operator_phase3/materialize_reference_sources.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id innerscene-house-drafting-set-17x9m-14-sheet \
+            --output-dir phase3-reference-source-materialization
+      - name: Upload original source files and materialization manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-17x9m-cc0-source-materialization
+          path: phase3-reference-source-materialization/
+          if-no-files-found: warn
+          retention-days: 30
