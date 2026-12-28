@@ -582,5 +582,23 @@
     "next_action": "Obtain the original files through the site's permitted individual download workflow or an authorized source bundle, then validate file signatures, sheet identity, level and SHA-256 before training admission.",
     "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
     "superseded_unfiltered_run_id": 52309737807
+  },
+  "supplemental_dataset_candidates": {
+    "registry_path": "training/nextai/operator_phase3/supplemental_dataset_registry.v1.json",
+    "status": "CANDIDATES_REGISTERED_NOT_ADMITTED_PENDING_USER_REVIEW",
+    "open_dataset_candidates": 7,
+    "innerscene_cc0_mep_source_pages": 18,
+    "excluded_or_deferred_sources": 2,
+    "candidate_coverage": {
+      "architecture": "512,436-train synthetic furnished floorplans plus 450,000-train higher-resolution synthetic wall/opening plans; not yet downloaded or approved.",
+      "mep": "7 CC-BY-4.0 plant-room routing cases plus 18 CC0 electrical/HVAC/plumbing drawings; Innerscene pages require permitted individual downloads.",
+      "mechanical": "81,015-train Zero-To-CAD parametric sequences plus 100 FreeCAD models, 65 STEP/drawing groups and one image-to-DXF mechanical sample."
+    },
+    "admission_rules": [
+      "No candidate is attached to the Phase 3 Kaggle kernel yet.",
+      "CC-BY sources require attribution and change notices; Apache-2.0 sources require license/notice retention.",
+      "Synthetic reference assets do not count as native host sessions.",
+      "Every admitted reference group must be paired with real host action receipts before it counts toward the 3,500/350/350 native-session quotas."
+    ]
   }
 }
