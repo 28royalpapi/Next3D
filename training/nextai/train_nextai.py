@@ -532,8 +532,23 @@ def validate_operator_phase3_planning_manifest(
     seen_records: set[str] = set()
     group_split: dict[str, str] = {}
     image_split: dict[str, str] = {}
+    from operator_phase3.prepare_action_plan_sft import build_completion, build_prompt
+
     for split in ("train", "validation", "test"):
         source_count = int(source_validation["split_counts"].get(split, 0))
+        source_records: dict[str, dict[str, Any]] = {}
+        source_path = source_root / f"{split}.jsonl"
+        with source_path.open("r", encoding="utf-8") as source_handle:
+            for source_line_number, source_line in enumerate(source_handle, 1):
+                if not source_line.strip():
+                    continue
+                source_record = json.loads(source_line)
+                source_record_id = str(source_record.get("record_id") or "")
+                if not source_record_id or source_record_id in source_records:
+                    raise ValueError(
+                        f"Original planning source {split}:{source_line_number} has a duplicate/missing record ID."
+                    )
+                source_records[source_record_id] = source_record
         if int(split_counts.get(split, -1)) != source_count or source_count <= 0:
             raise ValueError(f"Prepared Phase 3 planning {split} count does not match the reviewed source.")
         counts = host_split_counts.get(split) or {}
@@ -570,6 +585,21 @@ def validate_operator_phase3_planning_manifest(
                 if not rid or rid in seen_records:
                     raise ValueError(f"Prepared Phase 3 planning {split}:{line_number} has a duplicate/missing record ID.")
                 seen_records.add(rid)
+                source_record = source_records.get(rid)
+                if source_record is None:
+                    raise ValueError(f"{rid}: prepared SFT row has no matching original reviewed source record.")
+                if row.get("source_planning_record_id") != rid:
+                    raise ValueError(f"{rid}: prepared SFT source-record identity mismatch.")
+                source_group = source_record.get("reference_group") or {}
+                if (
+                    row.get("source_reference_group_id") != source_group.get("id")
+                    or row.get("source_group_sha256") != source_group.get("source_bundle_sha256")
+                    or row.get("confirmed_requirements_sha256") != source_group.get("requirements_sha256")
+                    or row.get("reference_group_family") != source_group.get("family")
+                ):
+                    raise ValueError(f"{rid}: prepared SFT reference-group provenance differs from reviewed source.")
+                if row.get("domain") != f"phase3_action_plan_{source_record['host']}_{source_record['task_family']}":
+                    raise ValueError(f"{rid}: prepared SFT domain/host differs from reviewed source.")
                 if row.get("schema_version") != "nextai.phase3.action-plan-sft-record.v2":
                     raise ValueError(f"{rid}: unsupported prepared SFT row schema.")
                 if row.get("phase") != "operator_phase3_planning" or row.get("split") != split:
@@ -579,8 +609,15 @@ def validate_operator_phase3_planning_manifest(
                     raise ValueError(f"{rid}: prepared SFT row must target exactly one native host.")
                 images = row.get("images")
                 metadata = row.get("image_metadata")
+                source_images = source_record.get("reference_images") or []
                 if not isinstance(images, list) or not images or not isinstance(metadata, list) or len(images) != len(metadata):
                     raise ValueError(f"{rid}: prepared SFT row lost one or more source images.")
+                if len(images) != len(source_images):
+                    raise ValueError(f"{rid}: prepared SFT image count differs from the reviewed source bundle.")
+                for source_image, image_data in zip(source_images, metadata):
+                    for field in ("sha256", "drawing_id", "sheet_id", "sheet_type", "discipline", "level"):
+                        if image_data.get(field) != source_image.get(field):
+                            raise ValueError(f"{rid}: prepared SFT sheet metadata differs from source for {field}.")
                 user_messages = [m for m in row.get("messages", []) if m.get("role") == "user"]
                 assistant_messages = [m for m in row.get("messages", []) if m.get("role") == "assistant"]
                 if len(user_messages) != 1 or len(assistant_messages) != 1:
@@ -594,11 +631,21 @@ def validate_operator_phase3_planning_manifest(
                 )
                 if placeholders != len(images):
                     raise ValueError(f"{rid}: image placeholder count does not match reference bundle.")
+                user_text = [
+                    part.get("text", "")
+                    for part in user_content
+                    if isinstance(part, dict) and part.get("type") == "text"
+                ]
+                if len(user_text) != 1 or user_text[0] != build_prompt(source_record):
+                    raise ValueError(f"{rid}: prepared SFT prompt differs from the reviewed source interpretation/catalogue.")
                 assistant_content = assistant_messages[0].get("content")
                 try:
                     target = json.loads(assistant_content)
                 except (TypeError, json.JSONDecodeError) as exc:
                     raise ValueError(f"{rid}: assistant target is not valid JSON.") from exc
+                expected_target = json.loads(build_completion(source_record))
+                if target != expected_target:
+                    raise ValueError(f"{rid}: prepared SFT action-plan target differs from the reviewed source record.")
                 if target.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
                     raise ValueError(f"{rid}: prepared target falsely claims native execution.")
                 source_group_id = str(row.get("source_reference_group_id") or "")
