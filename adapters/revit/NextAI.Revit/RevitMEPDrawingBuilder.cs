@@ -371,6 +371,8 @@ internal static class RevitMEPDrawingBuilder
             }
             if (!string.IsNullOrWhiteSpace(route.FromDeviceId))
             {
+                if (!deviceIds.Contains(route.FromDeviceId))
+                    throw new InvalidDataException("MEP route " + route.Id + " references an unknown from_device_id.");
                 DeviceSpec from = spec.Devices.First(item =>
                     string.Equals(item.Id, route.FromDeviceId, StringComparison.OrdinalIgnoreCase));
                 if (DistanceMm(route.Points[0], from) > 100)
@@ -378,6 +380,8 @@ internal static class RevitMEPDrawingBuilder
             }
             if (!string.IsNullOrWhiteSpace(route.ToDeviceId))
             {
+                if (!deviceIds.Contains(route.ToDeviceId))
+                    throw new InvalidDataException("MEP route " + route.Id + " references an unknown to_device_id.");
                 DeviceSpec to = spec.Devices.First(item =>
                     string.Equals(item.Id, route.ToDeviceId, StringComparison.OrdinalIgnoreCase));
                 if (DistanceMm(route.Points[route.Points.Count - 1], to) > 100)
