@@ -14,6 +14,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 [assembly: ExtensionApplication(typeof(NextAI.AutoCAD.NextAIExtension))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.NextAICommands))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.NextAIHostAcceptanceCommands))]
+[assembly: CommandClass(typeof(NextAI.AutoCAD.NextAINativeActionCommands))]
 
 namespace NextAI.AutoCAD;
 
@@ -23,6 +24,7 @@ public sealed class NextAIExtension : IExtensionApplication
     private static bool _shownOnFirstDrawing;
     private static System.Windows.Forms.Timer? _handoffTimer;
     private static bool _handoffQueued;
+    private static bool _nativeActionQueued;
     private static object? _nativeUiCatalog;
 
     public void Initialize()
@@ -76,9 +78,28 @@ public sealed class NextAIExtension : IExtensionApplication
     {
         try
         {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
             HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
-                "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog);
-            if (_handoffQueued || AcApp.DocumentManager.MdiActiveDocument is not { } doc) return;
+                "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog,
+                availableNativeTools: AutoCADNativeToolDispatcher.BuildLiveTools(),
+                documentId: AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
+                sessionId: AutoCADNativeToolDispatcher.SessionId);
+            if (doc is null) return;
+
+            // Native typed actions have their own queue and receipt lifecycle. The
+            // existing floor-plan queue remains intact and is processed afterwards.
+            if (!_nativeActionQueued)
+            {
+                var nativeAction = HostHandoffStore.TryClaimNextNativeAction("autocad");
+                if (nativeAction is not null)
+                {
+                    NextAINativeActionCommands.PendingAction = nativeAction.Value;
+                    _nativeActionQueued = true;
+                    doc.SendStringToExecute("NEXTAIPROCESSNATIVEACTION ", true, false, false);
+                    return;
+                }
+            }
+            if (_handoffQueued || _nativeActionQueued) return;
             var claimed = HostHandoffStore.TryClaimNext("autocad");
             if (claimed is null) return;
             NextAICommands.PendingHandoff = claimed.Value;
@@ -92,6 +113,7 @@ public sealed class NextAIExtension : IExtensionApplication
     }
 
     internal static void HandoffFinished() => _handoffQueued = false;
+    internal static void NativeActionFinished() => _nativeActionQueued = false;
 
     [CommandMethod("NEXTAI", CommandFlags.Session)]
     public static void ShowWorkspace()
