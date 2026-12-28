@@ -497,6 +497,14 @@ def validate_operator_phase3_planning_manifest(
     source_validation = validate_dataset(source_root)
     if manifest.get("source_validation") != source_validation:
         raise ValueError("Prepared SFT manifest does not match the revalidated source planning corpus.")
+    source_split_hashes = manifest.get("source_split_sha256") or {}
+    for split in ("train", "validation", "test"):
+        source_path = source_root / f"{split}.jsonl"
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Original planning source {split}.jsonl is missing.")
+        actual_source_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        if source_split_hashes.get(split) != actual_source_hash:
+            raise ValueError(f"Original planning source {split}.jsonl SHA-256 changed after SFT preparation.")
 
     expected_hosts = {"autocad", "revit", "freecad", "bimcraft"}
     split_counts = manifest.get("split_counts") or {}
