@@ -926,6 +926,114 @@ def _operation_lesson_rows(operations: list[dict[str, Any]], principles: str) ->
     return rows
 
 
+ARCHITECTURAL_PRINCIPLE_LESSONS = (
+    {
+        "id": "wall-topology-once",
+        "split": "train",
+        "principle": "The building has one continuous external perimeter and every shared internal partition is created once. Room spaces are not independent boxes with duplicate walls.",
+        "must_check": ["closed exterior boundary", "shared partitions not duplicated", "wall thickness retained", "corners and T-junctions connected", "no room overlaps"],
+        "failure_modes": ["double walls on shared boundaries", "gaps in external perimeter", "rooms drawn as isolated nested rectangles", "walls crossing actual openings"],
+    },
+    {
+        "id": "space-adjacency-circulation",
+        "split": "train",
+        "principle": "Rooms form a connected spatial plan. Adjacency declarations must correspond to real shared boundaries or valid door connections; entrances, corridors and stairs must provide usable access.",
+        "must_check": ["room identity and area", "bedroom/bathroom adjacency", "entrance and corridor access", "privacy and circulation", "no trapped rooms"],
+        "failure_modes": ["label-only adjacency", "inaccessible room", "door connects the wrong spaces", "circulation blocked by a door swing or stair"],
+    },
+    {
+        "id": "door-host-and-swing",
+        "split": "train",
+        "principle": "A door is an opening in a real host wall, with a position, clear width, leaf arrangement, jamb/hinge side, handing and swing direction connected to the spaces on both sides.",
+        "must_check": ["correct host wall", "wall breaks at opening", "opening width and height", "connected spaces", "leaf count and hinge/swing where visible"],
+        "failure_modes": ["door symbol over continuous wall", "opening on an unshared internal boundary", "wrong swing side", "double door treated as two unrelated openings"],
+    },
+    {
+        "id": "window-host-and-opening",
+        "split": "validation",
+        "principle": "A window is a hosted wall opening, not a rectangle drawn on top of an unbroken wall. Its width, position, height, sill and nearby corners/pier constraints must be retained.",
+        "must_check": ["external/internal wall identity", "wall opening actually exists", "width and position", "sill/head heights where supplied", "corner and pier clearance"],
+        "failure_modes": ["window floats outside wall", "wall remains solid through window", "resizing symbol without resizing wall opening", "invented sill/head dimensions"],
+    },
+    {
+        "id": "stair-and-void-coordination",
+        "split": "train",
+        "principle": "A stair is a connected route between levels. Flights, risers, treads, landings, stairwell opening, direction and upper/lower floor alignment must agree.",
+        "must_check": ["source and destination levels", "stairwell footprint fits both plates", "flight/riser/tread and landing geometry", "upper slab opening or void", "dog-leg/half-turn orientation and headroom inputs"],
+        "failure_modes": ["stair that terminates at a wall", "misaligned upper landing", "missing slab opening", "stair symbol mistaken for a constructed 3D stair"],
+    },
+    {
+        "id": "multi-storey-building-stack",
+        "split": "test",
+        "principle": "Each storey has its own floor plate and floor-plan geometry. Floor-to-floor height, clear ceiling height, slab, service zone, vertical voids and level elevations must be consistent.",
+        "must_check": ["plot extent", "independent floor plate per level", "cumulative finished-floor elevations", "clear height plus slab plus service zone does not exceed floor-to-floor", "open-to-below void connects lower and upper levels"],
+        "failure_modes": ["copying the same storey without checking changes", "upper plate outside plot", "inconsistent elevations", "void crossing an upper room"],
+    },
+    {
+        "id": "interactive-revision-preserve",
+        "split": "validation",
+        "principle": "A conversational edit must target a selected or unambiguous existing native object and change only requested properties while preserving its identity and unrelated constraints.",
+        "must_check": ["stable object identity", "active level and host", "changed property", "preserved properties and dependent objects", "user approval", "real undo and state comparison"],
+        "failure_modes": ["editing the wrong floor's similarly named object", "moving an opening when only swing was requested", "changing unrelated walls", "claiming undo without the host operation"],
+    },
+    {
+        "id": "mep-legend-devices-routes",
+        "split": "train",
+        "principle": "Read the discipline legend and identify devices, room assignments, explicit coordinates, routes and endpoints. A route connects to the intended devices; a schematic is not an engineered calculation package.",
+        "must_check": ["discipline and symbol legend", "room/level assignment", "device identity and kind", "route points and endpoint linkage", "unresolved design standards and calculations"],
+        "failure_modes": ["misreading symbol legend", "route endpoint does not coincide with device", "mixing upper/ground floor systems", "inventing cable/duct/pipe sizes or declaring code compliance"],
+    },
+    {
+        "id": "source-facts-and-uncertainty",
+        "split": "test",
+        "principle": "Every plan separates visible/source-confirmed values, inferred relationships, approved proposals and unknowns. Do not turn a guess into a confirmed metric dimension.",
+        "must_check": ["source sheet and revision", "drawing units and scale", "dimension legibility", "confidence/uncertainty", "questions required before native mutation"],
+        "failure_modes": ["assuming unknown raster scale", "inventing wall thickness", "assuming unlabelled room dimension", "misrepresenting a generic MEP reference as same-building coordination"],
+    },
+)
+
+def _architectural_principle_lesson_rows() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for principle in ARCHITECTURAL_PRINCIPLE_LESSONS:
+        for host in HOSTS:
+            target = {
+                "lesson_type": "architectural_and_mep_operator_principle",
+                "host": host,
+                "principle_id": principle["id"],
+                "principle": principle["principle"],
+                "must_check": principle["must_check"],
+                "failure_modes": principle["failure_modes"],
+                "host_capability_limits": HOST_BUILDER_CAPABILITIES[host],
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+                "lesson_status": "reference_supervision_not_execution_evidence",
+            }
+            user_context = {
+                "task": "apply_architectural_or_mep_principle_when_interpreting_a_drawing",
+                "host": host,
+                "principle_id": principle["id"],
+                "host_tool_references": RUNTIME_TOOLS[host],
+                "instruction": "Explain how the principle changes the proposed host-native operation plan, which native objects and relationships must be checked, which capabilities are absent/limited, and which missing source values must be requested. Do not claim execution.",
+            }
+            source_hash = canonical_sha({"principle_id": principle["id"], "host": host})
+            rows.append(_append_message_row(
+                record_id=f"principle-{principle['id']}-{host}",
+                split=principle["split"],
+                split_group=f"phase3-principle:{principle['id']}",
+                source_group_sha256=source_hash,
+                host=host,
+                domain="architectural_floor_plan_principle",
+                stage="cad_bim_fluency",
+                system=_host_system_prompt(host, ""),
+                user_text=json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=None,
+                extra={"principle_id": principle["id"]},
+            ))
+    return rows
+
+
 def _runtime_tool_lesson_rows(principles: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for host in HOSTS:
@@ -1066,6 +1174,8 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
         for row in _mechanical_rows(mechanical_pack_dir.resolve(), output_dir, principles, operations):
             rows_by_split[row["split"]].append(row)
     for row in _operation_lesson_rows(operations, principles):
+        rows_by_split[row["split"]].append(row)
+    for row in _architectural_principle_lesson_rows():
         rows_by_split[row["split"]].append(row)
     for row in _runtime_tool_lesson_rows(principles):
         rows_by_split[row["split"]].append(row)
