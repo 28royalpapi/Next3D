@@ -1179,7 +1179,7 @@ def _mep_text_reference_rows(repo_root: Path, principles: str) -> tuple[list[dic
         "autocad": "autocad.create_mep_schematic",
         "revit": "revit.create_mep_schematic",
         "freecad": "freecad.create_mep_schematic",
-        "bimcraft": "bimcraft.list_commands",
+        "bimcraft": "bimcraft.execute",
     }
     for source in sources:
         source_id = str(source.get("id") or "")
@@ -1228,6 +1228,7 @@ def _mep_text_reference_rows(repo_root: Path, principles: str) -> tuple[list[dic
                 "source_dxf_materialized": False,
                 "image_conditioned": False,
                 "candidate_tool_id": tool_id,
+                "discovery_tool_id": "bimcraft.list_commands" if host == "bimcraft" else None,
                 "candidate_tool_status": tool_status,
                 "host_capability_limit": host_limit,
                 "planning_steps": [
