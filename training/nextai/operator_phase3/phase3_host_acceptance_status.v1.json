@@ -222,16 +222,18 @@
     "phase2_final_adapter_attached_to_kaggle": false,
     "complete_phase3_training_record_count": 0,
     "reason": [
-      "The Phase 2 final adapter private dataset is created and its seven-file inventory is read-back verified, but Phase 3 kernel is not published.",
-      "Synthetic architecture/MEP/mechanical candidate artifacts are reference-only; zero native sessions are supplied by those packs.",
-      "Four-host typed desktop receipts have not yet been captured from installed AutoCAD, Revit, FreeCAD and BIMCraft.",
+      "The Phase 2 final adapter private dataset is created and read-back verified; the local Phase 3 kernel metadata now declares it as an input, but the Phase 3 kernel has not been published.",
+      "Synthetic architecture, MEP and mechanical candidate artifacts are built and uploaded; all remain reference-only with zero native sessions.",
+      "AutoCAD and Revit actual desktop acceptance receipts remain NOT_RUN. FreeCAD and BIMCraft controlled acceptance receipts exist, but broader task coverage is still required.",
       "The full native session and paired source-reference quotas remain unmet: 3,500 train, 350 validation and 350 test native sessions/groups, with required family-specific cross-host reconstruction pairs.",
       "The original source package remains incomplete: 11 anti-bulk guard decoys rejected, M-101 HTTP 429, zero original CC0 source files materialized."
     ],
     "phase2_final_adapter_dataset_created": true,
     "phase2_final_adapter_dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
     "phase2_final_adapter_dataset_readback_verified": true,
-    "phase2_final_adapter_attached_to_published_kaggle_kernel": false
+    "phase2_final_adapter_attached_to_published_kaggle_kernel": false,
+    "phase2_final_adapter_declared_in_local_kernel_metadata": true,
+    "phase3_kernel_published": false
   },
   "remaining_hosts": {
     "autocad": {
@@ -256,41 +258,39 @@
   "pull_request": {
     "number": 23,
     "url": "https://github.com/28royalpapi/Next3D/pull/23",
-    "status": "OPEN_DRAFT_NOT_MERGED"
+    "status": "OPEN_DRAFT_NOT_MERGED",
+    "head_commit": "efb3cef4f1390ee361cb8479177993e9404a2956",
+    "mergeable_state": "clean"
   },
   "ci_build_verification": {
-    "status": "AUTOMATED_API_AND_CONNECTOR_BUILDS_PASS_TYPED_DESKTOP_RECEIPTS_AND_NATIVE_DATASET_STILL_PENDING",
-    "legacy_autodesk_api_matrix": {
-      "run_id": 52299935176,
-      "passed": 13,
-      "failed": 0,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
-    },
-    "modern_autodesk_api_matrix": {
-      "run_id": 52305716304,
+    "status": "AUTOMATED_HOST_AND_API_BUILD_MATRICES_PASS_TYPED_DESKTOP_RECEIPTS_AND_NATIVE_DATASET_STILL_PENDING",
+    "modern_host_version_matrix": {
+      "run_id": 52329850257,
       "passed": 20,
       "failed": 0,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+      "status": "PASS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329850257"
     },
     "windows_prebuilt_addin_matrix": {
-      "run_id": 52305354746,
+      "run_id": 52329850397,
       "passed": 30,
       "failed": 0,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305354746"
+      "status": "PASS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329850397"
     },
     "native_connector_contract": {
-      "run_id": 52324710618,
+      "run_id": 52329858101,
       "status": "PASS",
       "jobs": 2,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52324710618"
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329858101"
     },
     "phase3_live_ui_capture_contract": {
-      "run_id": 52324710558,
+      "run_id": 52329858086,
       "status": "PASS",
       "jobs": 2,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52324710558"
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329858086"
     },
-    "note": "Modern/legacy Autodesk API builds, connector builds and read-only capture contract pass. Exact-year desktop acceptance remains NOT_RUN. AutoCAD 2014 exact R19.1 local SDK compile is still required."
+    "note": "Current branch checks include Revit 2014-2027 prebuilt/API build coverage and AutoCAD 2015-2027 API/prebuilt build coverage. AutoCAD 2014 exact R19.1/net40 SDK compilation is still a local exact-SDK requirement. These are compile/contract results, not actual desktop CAD execution receipts."
   },
   "phase2_final_adapter_dataset": {
     "status": "PRIVATE_DATASET_CREATED_AND_READBACK_VERIFIED",
@@ -425,9 +425,10 @@
       "positive_training_eligible": false
     },
     "mep": {
-      "workflow_run_id": 52324703245,
-      "artifact_id": 18062556881,
+      "workflow_run_id": 52330407509,
+      "artifact_id": 18063674429,
       "name": "nextai-phase3-synthetic-mep-337-candidate",
+      "artifact_bytes": 48229953,
       "samples": 337,
       "split_counts": {
         "train": 281,
@@ -436,13 +437,14 @@
       },
       "native_session_count": 0,
       "positive_training_eligible": false,
-      "devices": 17762,
-      "routes": 15403
+      "workflow_status": "SUCCESS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52330407509"
     },
     "mechanical": {
-      "workflow_run_id": 52325211586,
-      "artifact_id": 18063061206,
+      "workflow_run_id": 52314186562,
+      "artifact_id": 18056749894,
       "name": "nextai-phase3-synthetic-mechanical-300-candidate",
+      "artifact_bytes": 59989383,
       "samples": 300,
       "split_counts": {
         "train": 250,
@@ -453,6 +455,6 @@
       "positive_training_eligible": false,
       "unique_uuid_count": 300
     },
-    "note": "Mechanical candidate artifact uploaded and verified by workflow; it contains synthetic CadQuery/STEP/STL reference assets, not native AutoCAD or FreeCAD action traces. None of the synthetic candidate packs are attached to the Phase 3 training kernel or admitted as positive Phase 3 native sessions."
+    "note": "These three candidate artifacts are built and retained for reference/review. They are not attached to the Phase 3 training kernel and do not count toward the required native-session quotas."
   }
 }
