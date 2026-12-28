@@ -8,9 +8,11 @@
     "target_global_step": 6000,
     "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
     "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
-    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned and attached as a private Kaggle input, the four-host desktop acceptance gate passes, the Phase 3 dataset passes all trace/image/schema/state/round-trip and 3,500/350/350 trace/group checks, and a multimodal training smoke test passes.",
+    "launch_gate": "See native_execution_trace_launch_gate and planning_supervision_launch_gate. The two evidence classes are separate and must never be relabelled or combined.",
     "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
-    "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
+    "no_fallback_policy": "For native_execution_trace training, never replace missing actual native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans. The separate planning_supervision mode is valid only for reviewed, drawing-grounded proposed plans and never claims execution.",
+    "native_execution_trace_launch_gate": "For the optional native-execution-trace training path only: require the four-host desktop acceptance gate, real versioned native execution traces, paired reconstruction groups and the old native-session coverage. This gate does not govern planning_supervision.",
+    "planning_supervision_launch_gate": "For the approved drawing-to-action-plan training path: require the separate planning_supervision corpus to pass schema v2 validation and its full planning budget (2,400 train, 298 validation, 298 test, all required paired task groups and host-stage records), pin exact source/prepared dataset and Phase 2 adapter hashes, and pass the image-conditioned no-optimizer GPU smoke test. Four-host desktop acceptance is a separate connector/release gate and is not a training precondition."
   },
   "model": {
     "base_model": "Qwen/Qwen3.5-0.8B",
