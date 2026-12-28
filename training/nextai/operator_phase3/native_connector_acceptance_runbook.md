@@ -59,7 +59,7 @@ The macro no longer closes an unrelated active FreeCAD document and will not ove
 7. In NextAI Desktop, select BIMCraft and click Verify BIMCraft Reopen. Confirm the prompt only after you have actually saved, closed and reopened the project. The verifier compares the active project identity and current model snapshot with the pre-edit/undo-restored state, and records the reopened BIMC file hash.
 8. The final receipt is %LOCALAPPDATA%\NextAI\acceptance\nextai-bimcraft-native-acceptance.json. It must say status PASS, include create/edit/undo identities, native object IDs, model-state hashes and the saved project hash.
 
-BIMCraft's floor-plan command currently does not create wall-hosted door/window openings through the new composite builder. Revit and BIMCraft MEP specialist builders are also not integrated. Do not count unsupported operations as passing tests.
+BIMCraft's floor-plan builder now places native wall-hosted openings for the evidenced `Simple door` and `Fixed` window presets. It derives the placement point from the referenced room wall and offset, creates a dimensioned native type, and requires the live `type`, `door` and `window` commands to advertise the exact parameters before dry-run. Other presets are rejected until a matching live family/type is selected and verified. Revit and BIMCraft MEP specialist builders are still not integrated. Do not count unsupported MEP operations or unverified opening presets as passing tests.
 
 ## 6. Run the four-host acceptance gate
 
