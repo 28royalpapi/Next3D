@@ -10,6 +10,7 @@ on:
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
       - "scripts/accept_nextai_freecad_native_line.FCMacro"
+      - "scripts/validate_nextai_native_connector_acceptance.py"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
       - "adapters/autocad/NextAI.AutoCAD/**"
       - "adapters/revit/NextAI.Revit/**"
@@ -54,6 +55,7 @@ jobs:
             adapters/freecad/NextAIWorkbench/nextai_panel.py \
             adapters/freecad/NextAIWorkbench/native_action_dispatcher.py
           python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_native_line.FCMacro', cfile='/tmp/nextai_freecad_acceptance.pyc', doraise=True)"
+          python -m py_compile scripts/validate_nextai_native_connector_acceptance.py
 
   windows-dotnet:
     name: Windows NextAI desktop + AutoCAD/Revit adapter compilation
