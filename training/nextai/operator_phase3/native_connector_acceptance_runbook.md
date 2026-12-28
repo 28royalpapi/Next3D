@@ -65,9 +65,11 @@ BIMCraft's floor-plan command currently does not create wall-hosted door/window 
 
 After all four final host receipts exist, from the repository root run:
 
-    python scripts/validate_nextai_native_connector_acceptance.py
+    python scripts/validate_nextai_native_connector_acceptance.py --json-out "%LOCALAPPDATA%\NextAI\acceptance\native_connector_acceptance_gate.json"
 
-It reads the four receipts under %LOCALAPPDATA%\NextAI\acceptance. Missing receipts, missing IDs, failed undo, missing save/reopen, geometry mismatch or file-hash mismatch produce BLOCKED and a nonzero exit. It must return PASS before the native connector gate is satisfied.
+It reads the four receipts under %LOCALAPPDATA%\NextAI\acceptance. Missing receipts, missing IDs, failed undo, missing save/reopen, geometry mismatch or file-hash mismatch produce BLOCKED and a nonzero exit. It must return PASS before the native connector gate is satisfied. The command also writes the machine-readable gate report to `native_connector_acceptance_gate.json`; do not hand-edit that report.
+
+For the Phase 3 Kaggle run, include that exact JSON file in a private Kaggle input dataset and attach it alongside the Phase 3 native trace dataset and the Phase 2 final-adapter output files. The notebook verifies that the gate report covers exactly AutoCAD, Revit, FreeCAD and BIMCraft and that all four statuses are PASS. Keep the four original host receipts and native acceptance project files as the underlying evidence; the summary is a launch-gate record, not a replacement for those files.
 
 ## Phase 3 is a separate gate
 
