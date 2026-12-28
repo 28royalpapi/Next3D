@@ -1019,7 +1019,7 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
             "BIMCraft schemas and command IDs must be rediscovered from the connected live instance before each action batch.",
             "Revit MEP schematic adapter is currently 2D DetailCurve/TextNote overlay only, not connected Pipe/Duct/CableTray/Conduit systems.",
             "No complete same-building eight-sheet MEP package is admitted; E-101 and PL-DETAIL remain separate task references as recorded.",
-            "Mechanical component training references are not included in this initial action-plan pack.",
+            "Mechanical interpretation references are generated/parametric examples, not production-certified manufacturing data or native execution traces.",
         ],
     }
     manifest_path = output_dir / "dataset_manifest.json"
@@ -1109,8 +1109,12 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--msd-pack-dir", type=Path, required=True,
                         help="Path to the pinned 200/40/50 Modified Swiss Dwellings reference pack built by build_architectural_reference_corpus.py.")
+    parser.add_argument("--mechanical-pack-dir", type=Path, required=True,
+                        help="Path to the pinned MIT 1,889-record mechanical reference pack built by build_mechanical_reference_corpus.py.")
     args = parser.parse_args()
-    result = build_action_plan_dataset(args.repo_root, args.output_dir, args.msd_pack_dir, args.mechanical_pack_dir)
+    result = build_action_plan_dataset(
+        args.repo_root, args.output_dir, args.msd_pack_dir, args.mechanical_pack_dir
+    )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
 
