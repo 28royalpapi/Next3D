@@ -63,6 +63,13 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("PHASE2_FINAL_ADAPTER_FINGERPRINT_MISMATCH", cell5)
         self.assertIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE=PASS", cell5)
         self.assertIn("native_connector_acceptance_gate_sha256", cell7)
+        command_cell = self.notebook["cells"][6].get("source", "")
+        if isinstance(command_cell, list):
+            command_cell = "".join(command_cell)
+        self.assertIn("'--native-acceptance-gate'", command_cell)
+        trainer = (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8")
+        self.assertIn("Phase 3 requires the four-host native desktop acceptance PASS report", trainer)
+        self.assertIn("native_connector_acceptance_gate_sha256", trainer)
         self.assertIn("PASS_LOCAL_FOUR_HOST_GATE_REPORT_VERIFIED_BEFORE_KAGGLE", cell7)
 
     def test_preflight_cell_clones_current_native_connector_branch(self):
