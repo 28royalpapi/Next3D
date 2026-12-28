@@ -70,7 +70,8 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
     )):
         image_path = root / f"{split}-{sheet_id}.png"
         if not image_path.exists():
-            Image.new("RGB", (32, 24), color=(30 + index, 40, 60)).save(image_path, format="PNG")
+            split_index = SPLITS.index(split)
+            Image.new("RGB", (32, 24), color=(30 + index + split_index * 40, 40, 60)).save(image_path, format="PNG")
         reference_images.append({
             "path": image_path.name,
             "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
@@ -172,7 +173,8 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
     for index, (sheet_id, sheet_type, discipline, level) in enumerate(sheet_definitions):
         image_path = root / f"{split}-mep-{sheet_id}.png"
         if not image_path.exists():
-            Image.new("RGB", (32, 24), color=(80, 30 + index, 90)).save(image_path, format="PNG")
+            split_index = SPLITS.index(split)
+            Image.new("RGB", (32, 24), color=(80, 30 + index + split_index * 20, 90)).save(image_path, format="PNG")
         images.append({
             "path": image_path.name,
             "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
