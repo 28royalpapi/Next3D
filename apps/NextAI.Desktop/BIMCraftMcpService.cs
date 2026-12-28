@@ -378,6 +378,138 @@ public sealed class BIMCraftMcpService : IDisposable
             throw new InvalidOperationException("BIMCraft command '" + id + "' is not registered as a native edit command.");
     }
 
+    private static void AddOpeningSteps(
+        JsonElement openings,
+        JsonElement rooms,
+        Dictionary<string, JsonElement> records,
+        string levelName,
+        double offsetX,
+        double offsetY,
+        double wallHeightMm,
+        string typeNameSuffix,
+        List<(string Command, object Parameters)> steps)
+    {
+        if (openings.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("BIMCraft openings must be a JSON array.");
+        if (openings.GetArrayLength() == 0) return;
+        if (string.IsNullOrWhiteSpace(levelName) || !double.IsFinite(wallHeightMm) || wallHeightMm <= 0)
+            throw new InvalidDataException("BIMCraft opening placement requires a valid native level and wall height.");
+
+        // Only use live commands whose current catalogue documents the exact fields
+        // that this builder will send. The script runner will repeat the live check
+        // immediately before dry-run and execution.
+        RequireCommand(records, "type", "category", "name", "width", "height");
+        RequireCommand(records, "door", "at", "type", "level");
+        RequireCommand(records, "window", "at", "type", "level", "sill");
+
+        var roomById = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            string roomId = room.TryGetProperty("id", out JsonElement idNode) && idNode.ValueKind == JsonValueKind.String
+                ? idNode.GetString() ?? string.Empty : string.Empty;
+            if (string.IsNullOrWhiteSpace(roomId) || !roomById.TryAdd(roomId, room))
+                throw new InvalidDataException("Every BIMCraft room containing an opening needs a unique, non-empty room id.");
+        }
+
+        var occupiedWallIntervals = new Dictionary<string, List<(double Start, double End)>>(StringComparer.Ordinal);
+        int index = 0;
+        foreach (JsonElement opening in openings.EnumerateArray())
+        {
+            index++;
+            if (opening.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every BIMCraft opening must be an object.");
+            string kind = opening.GetProperty("kind").GetString()?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (kind is not ("door" or "window"))
+                throw new InvalidDataException("BIMCraft opening kind must be door or window.");
+            string preset = opening.TryGetProperty("preset", out JsonElement presetNode) && presetNode.ValueKind == JsonValueKind.String
+                ? presetNode.GetString() ?? string.Empty
+                : (kind == "door" ? "Simple door" : "Fixed");
+            // The default BIMCraft family types have been evidenced in the controlled
+            // native session. Other presets need an explicitly selected live family/type;
+            // do not silently substitute a visually different opening.
+            if ((kind == "door" && preset != "Simple door") ||
+                (kind == "window" && preset != "Fixed"))
+                throw new InvalidOperationException(
+                    "BIMCraft currently accepts only the evidenced Simple door and Fixed window presets. " +
+                    "Select a matching live family/type before requesting another opening preset.");
+
+            string roomIdValue = opening.GetProperty("room_id").GetString() ?? string.Empty;
+            if (!roomById.TryGetValue(roomIdValue, out JsonElement room))
+                throw new InvalidDataException("BIMCraft opening references a missing room: " + roomIdValue);
+            JsonElement rect = room.GetProperty("rect");
+            double roomX = rect.GetProperty("x_mm").GetDouble();
+            double roomY = rect.GetProperty("y_mm").GetDouble();
+            double roomWidth = rect.GetProperty("width_mm").GetDouble();
+            double roomDepth = rect.GetProperty("depth_mm").GetDouble();
+            string wall = opening.GetProperty("wall").GetString()?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (wall is not ("north" or "south" or "east" or "west"))
+                throw new InvalidDataException("BIMCraft opening wall must be north, south, east or west.");
+            double width = opening.GetProperty("width_mm").GetDouble();
+            double height = opening.GetProperty("height_mm").GetDouble();
+            double sill = opening.TryGetProperty("sill_height_mm", out JsonElement sillNode) &&
+                sillNode.ValueKind == JsonValueKind.Number ? sillNode.GetDouble() : (kind == "door" ? 0.0 : double.NaN);
+            double offset = opening.GetProperty("offset_mm").GetDouble();
+            if (!double.IsFinite(roomX) || !double.IsFinite(roomY) ||
+                !double.IsFinite(roomWidth) || !double.IsFinite(roomDepth) ||
+                !double.IsFinite(width) || !double.IsFinite(height) ||
+                !double.IsFinite(offset) || !double.IsFinite(sill) ||
+                roomWidth <= 0 || roomDepth <= 0 || width < 300 || width > 4000 ||
+                height < 300 || height > wallHeightMm || offset < 0 || sill < 0 ||
+                sill + height > wallHeightMm + 1e-6)
+                throw new InvalidDataException("BIMCraft opening dimensions, offset or sill are outside the supported finite wall bounds.");
+            if (kind == "door" && Math.Abs(sill) > 1e-6)
+                throw new InvalidDataException("A BIMCraft door opening must have a zero sill.");
+
+            double edgeLength;
+            double wallCoordinate;
+            double intervalStart;
+            double pointX;
+            double pointY;
+            string intervalKey;
+            if (wall is "north" or "south")
+            {
+                edgeLength = roomWidth;
+                wallCoordinate = roomY + (wall == "north" ? roomDepth : 0.0);
+                intervalStart = roomX + offset;
+                pointX = intervalStart + width / 2.0;
+                pointY = wallCoordinate;
+                intervalKey = "H:" + wallCoordinate.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                edgeLength = roomDepth;
+                wallCoordinate = roomX + (wall == "east" ? roomWidth : 0.0);
+                intervalStart = roomY + offset;
+                pointX = wallCoordinate;
+                pointY = intervalStart + width / 2.0;
+                intervalKey = "V:" + wallCoordinate.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+            if (offset + width > edgeLength + 1e-6)
+                throw new InvalidDataException("BIMCraft opening extends beyond its referenced room wall.");
+            double intervalEnd = intervalStart + width;
+            if (!occupiedWallIntervals.TryGetValue(intervalKey, out List<(double Start, double End)>? occupied))
+            {
+                occupied = new List<(double Start, double End)>();
+                occupiedWallIntervals.Add(intervalKey, occupied);
+            }
+            if (occupied.Any(item => Math.Min(item.End, intervalEnd) - Math.Max(item.Start, intervalStart) > 1e-6))
+                throw new InvalidDataException("BIMCraft openings overlap on the same physical wall.");
+            occupied.Add((intervalStart, intervalEnd));
+
+            string dimension = width.ToString("0.###", CultureInfo.InvariantCulture) + "x" +
+                height.ToString("0.###", CultureInfo.InvariantCulture);
+            string typeName = "NextAI " + (kind == "door" ? "Door " : "Window ") +
+                dimension + " " + Regex.Replace(typeNameSuffix, "[^A-Za-z0-9_-]", "-") + "-" +
+                index.ToString("D3", CultureInfo.InvariantCulture);
+            steps.Add(("type", new { category = kind, name = typeName, width, height }));
+            double[] placement = { pointX + offsetX, pointY + offsetY };
+            if (kind == "door")
+                steps.Add(("door", new { at = placement, type = typeName, level = levelName }));
+            else
+                steps.Add(("window", new { at = placement, type = typeName, level = levelName, sill }));
+        }
+    }
+
     private static string BuildScript(JsonElement plan, Dictionary<string, JsonElement> records, string requestId)
     {
         if (plan.TryGetProperty("levels", out JsonElement requestedLevels) &&
@@ -392,11 +524,6 @@ public sealed class BIMCraftMcpService : IDisposable
         double depth = envelope.GetProperty("depth_mm").GetDouble();
         double wallHeight = plan.GetProperty("wall_height_mm").GetDouble();
         double wallThickness = plan.GetProperty("wall_thickness_mm").GetDouble();
-        if (plan.TryGetProperty("openings", out JsonElement unsupportedOpenings) &&
-            unsupportedOpenings.ValueKind == JsonValueKind.Array && unsupportedOpenings.GetArrayLength() > 0)
-            throw new InvalidOperationException(
-                "The current BIMCraft adapter does not yet create native door/window elements from NextAI openings. " +
-                "The plan was rejected before MCP dry-run or execution; no BIMCraft commands were sent.");
         JsonElement rooms = plan.GetProperty("rooms");
         if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0)
             throw new InvalidDataException("Approved BIMCraft floor plan has no rooms.");
@@ -468,6 +595,9 @@ public sealed class BIMCraftMcpService : IDisposable
             }));
         }
 
+        if (plan.TryGetProperty("openings", out JsonElement openings))
+            AddOpeningSteps(openings, rooms, records, levelName, 0, 0, wallHeight, suffix, steps);
+
         // The command IDs and parameter descriptors were just read from this running BIMCraft process.
         return string.Join("\n", steps.Select(step =>
             step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
@@ -497,8 +627,6 @@ public sealed class BIMCraftMcpService : IDisposable
                 throw new InvalidDataException("Every BIMCraft storey requires a unique level_id and level_name.");
             if (!level.TryGetProperty("floor_plan", out JsonElement plan) || plan.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("BIMCraft storey " + levelName + " requires its own floor_plan object.");
-            if (plan.TryGetProperty("openings", out JsonElement openings) && openings.ValueKind == JsonValueKind.Array && openings.GetArrayLength() > 0)
-                throw new InvalidOperationException("BIMCraft native door/window placement is not implemented yet. This multi-storey proposal was rejected before MCP dry-run or execution.");
             JsonElement envelope = plan.GetProperty("envelope");
             double width = envelope.GetProperty("width_mm").GetDouble();
             double depth = envelope.GetProperty("depth_mm").GetDouble();
@@ -562,6 +690,8 @@ public sealed class BIMCraftMcpService : IDisposable
                 string roomId = room.TryGetProperty("id", out JsonElement id) ? id.GetString() ?? (++roomIndex).ToString(CultureInfo.InvariantCulture) : (++roomIndex).ToString(CultureInfo.InvariantCulture);
                 steps.Add(("room", new { point = new[] { x + w / 2.0 + offsetX, y + h / 2.0 + offsetY }, level = nativeLevelName, name = roomName, number = levelId + "-" + roomId }));
             }
+            if (plan.TryGetProperty("openings", out JsonElement openings))
+                AddOpeningSteps(openings, rooms, records, nativeLevelName, offsetX, offsetY, wallHeight, suffix, steps);
         }
         return string.Join("\n", steps.Select(step => step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
     }
