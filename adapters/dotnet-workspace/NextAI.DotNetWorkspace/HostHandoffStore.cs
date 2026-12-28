@@ -223,7 +223,8 @@ public static class HostHandoffStore
     }
 
     /// <summary>Claims the next typed action for exactly one host process.</summary>
-    public static (JsonDocument Envelope, string ProcessingPath)? TryClaimNextNativeAction(string hostId)
+    public static (JsonDocument Envelope, string ProcessingPath)? TryClaimNextNativeAction(
+        string hostId, string? requiredRequestId = null)
     {
         string host = ValidateHost(hostId);
         using JsonDocument? status = ReadConnectorStatus(host, maxAgeSeconds: 30);
@@ -241,6 +242,9 @@ public static class HostHandoffStore
         Directory.CreateDirectory(processing);
         foreach (string path in Directory.GetFiles(pending, "*.json").OrderBy(x => x, StringComparer.Ordinal))
         {
+            if (!string.IsNullOrWhiteSpace(requiredRequestId) &&
+                !string.Equals(Path.GetFileNameWithoutExtension(path), requiredRequestId, StringComparison.OrdinalIgnoreCase))
+                continue;
             string target = Path.Combine(processing, Path.GetFileName(path));
             try { File.Move(path, target); } catch (IOException) { continue; }
             try
