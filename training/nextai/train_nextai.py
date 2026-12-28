@@ -1156,6 +1156,27 @@ def validate_phase3_action_plan_manifest(
             raise ValueError(f"Phase 3 {split} mechanical plans must contain {target} AutoCAD and {target} FreeCAD examples.")
         if int(host_counts_for_split.get("revit", 0)) != 0 or int(host_counts_for_split.get("bimcraft", 0)) != 0:
             raise ValueError("Mechanical component/assembly plans are allocated to AutoCAD and FreeCAD only.")
+    mep_text = manifest.get("supplemental_mep_text_references") or {}
+    if (
+        mep_text.get("license") != "CC0-1.0"
+        or int(mep_text.get("source_record_count", 0)) != 9
+        or mep_text.get("source_images_materialized") is not False
+        or mep_text.get("source_dxfs_materialized") is not False
+        or int(mep_text.get("native_execution_records", -1)) != 0
+        or int(mep_text.get("native_trace_quota_contribution", -1)) != 0
+    ):
+        raise ValueError("Phase 3 MEP text-reference source must remain correctly labelled as nine CC0 description-only records with no image or native trace evidence.")
+    expected_mep_splits = {
+        split: {"hvac": 1, "electrical": 1, "plumbing": 1}
+        for split in ("train", "validation", "test")
+    }
+    if mep_text.get("source_splits") != expected_mep_splits:
+        raise ValueError("Phase 3 MEP text references must cover HVAC, electrical and plumbing in every split.")
+    if mep_text.get("host_plan_counts") != {
+        split: {host: 3 for host in required_hosts}
+        for split in ("train", "validation", "test")
+    }:
+        raise ValueError("Phase 3 MEP description-only plans must independently cover all four hosts in every split.")
     expected_reading_sheets = {"A-201", "A-202", "E-101", "PL-DETAIL"}
     reading_targets = manifest.get("approved_drawing_reading_targets") or {}
     if set(reading_targets) != expected_reading_sheets:
@@ -1255,6 +1276,7 @@ def validate_phase3_action_plan_manifest(
         counts = {host: 0 for host in required_hosts}
         plan_counts = {host: 0 for host in required_hosts}
         image_count = 0
+        mep_text_counts = {host: {discipline: 0 for discipline in ("hvac", "electrical", "plumbing")} for host in required_hosts}
         for index, row in enumerate(rows):
             record_id = str(row.get("record_id") or "")
             if not record_id or record_id in record_ids:
@@ -1289,6 +1311,19 @@ def validate_phase3_action_plan_manifest(
                     previous.add(identity)
             host = row["application"]
             counts[host] += 1
+            if row.get("record_type") == "mep_text_reference_action_plan":
+                discipline = str(row.get("source_discipline") or "")
+                if discipline not in ("hvac", "electrical", "plumbing"):
+                    raise ValueError(f"MEP text-reference row {record_id!r} has an invalid discipline.")
+                if (
+                    row.get("training_evidence_class") != "proposed_native_action_plan_from_source_description"
+                    or row.get("source_image_materialized") is not False
+                    or row.get("source_dxf_materialized") is not False
+                    or row.get("images") not in ([], None)
+                    or row.get("source_license") != "CC0-1.0"
+                ):
+                    raise ValueError(f"MEP text-reference row {record_id!r} is mislabelled as image-backed or executed.")
+                mep_text_counts[host][discipline] += 1
             if row.get("record_type") == "drawing_to_native_action_plan":
                 plan_counts[host] += 1
                 if not row.get("images"):
@@ -1315,6 +1350,8 @@ def validate_phase3_action_plan_manifest(
                     raise ValueError(f"Phase 3 image asset hash is missing or mismatched: {relative_image}")
                 image_count += 1
 
+        if mep_text_counts != {host: {"hvac": 1, "electrical": 1, "plumbing": 1} for host in required_hosts}:
+            raise ValueError(f"Phase 3 {split} must contain one honest text-only HVAC, electrical and plumbing action plan per host.")
         if counts != {host: int((host_counts.get(split) or {}).get(host, 0)) for host in required_hosts}:
             raise ValueError(f"Phase 3 {split} per-host record counts do not match the manifest.")
         if plan_counts != {host: int((quality_plan_counts.get(split) or {}).get(host, 0)) for host in required_hosts}:
