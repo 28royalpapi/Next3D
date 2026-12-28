@@ -355,6 +355,11 @@ def generate_mep_auto_layout(
         plan = validate_floor_plan(architectural_plan)
     except FloorPlanError as exc:
         raise MEPAutoLayoutError("Architectural plan is invalid: " + str(exc)) from exc
+    # validate_floor_plan normalizes the schema and deliberately drops source-only
+    # annotations. Re-attach the two trusted flags only after raw input validation.
+    if synthetic_reference_mode:
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
     if not isinstance(brief, Mapping):
         raise MEPAutoLayoutError("An explicit MEP layout brief is required.")
     services = sorted({str(item).casefold() for item in requested_services})
