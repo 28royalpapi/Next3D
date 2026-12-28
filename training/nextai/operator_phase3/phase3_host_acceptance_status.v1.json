@@ -259,7 +259,7 @@
     "number": 23,
     "url": "https://github.com/28royalpapi/Next3D/pull/23",
     "status": "OPEN_DRAFT_NOT_MERGED",
-    "head_commit": "efb3cef4f1390ee361cb8479177993e9404a2956",
+    "head_commit": "809e6e786a3d3cd13d8dd4409c4381efa40daab0",
     "mergeable_state": "clean"
   },
   "ci_build_verification": {
@@ -441,10 +441,9 @@
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52330407509"
     },
     "mechanical": {
-      "workflow_run_id": 52314186562,
-      "artifact_id": 18056749894,
+      "workflow_run_id": 52325211586,
+      "artifact_id": 18063061206,
       "name": "nextai-phase3-synthetic-mechanical-300-candidate",
-      "artifact_bytes": 59989383,
       "samples": 300,
       "split_counts": {
         "train": 250,
