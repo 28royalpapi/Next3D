@@ -309,6 +309,9 @@ internal static class RevitMEPDrawingBuilder
             throw new InvalidDataException("The MEP contract must identify its building and storey.");
         if (spec.Services.Count == 0 || spec.Rooms.Count == 0 || spec.Devices.Count == 0 || spec.Routes.Count == 0)
             throw new InvalidDataException("The MEP contract must include services, room references, devices and routes.");
+        if (spec.Services.Distinct(StringComparer.OrdinalIgnoreCase).Count() != spec.Services.Count ||
+            spec.Services.Any(service => service is not ("electrical" or "mechanical" or "plumbing")))
+            throw new InvalidDataException("The MEP services array contains a duplicate or unsupported discipline.");
 
         var roomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (RoomSpec room in spec.Rooms)
@@ -361,11 +364,40 @@ internal static class RevitMEPDrawingBuilder
                 throw new InvalidDataException("The MEP route discipline is not listed in the approved services array.");
             if (route.Points.Any(point => !Inside(point.XMm, point.YMm, spec)))
                 throw new InvalidDataException("MEP route " + route.Id + " leaves the approved building envelope.");
-            if (!string.IsNullOrWhiteSpace(route.FromDeviceId) && !deviceIds.Contains(route.FromDeviceId))
-                throw new InvalidDataException("MEP route " + route.Id + " references an unknown from_device_id.");
-            if (!string.IsNullOrWhiteSpace(route.ToDeviceId) && !deviceIds.Contains(route.ToDeviceId))
-                throw new InvalidDataException("MEP route " + route.Id + " references an unknown to_device_id.");
+            for (int pointIndex = 1; pointIndex < route.Points.Count; pointIndex++)
+            {
+                if (DistanceMm(route.Points[pointIndex - 1], route.Points[pointIndex]) <= 0.01)
+                    throw new InvalidDataException("MEP route " + route.Id + " contains a zero-length segment.");
+            }
+            if (!string.IsNullOrWhiteSpace(route.FromDeviceId))
+            {
+                DeviceSpec from = spec.Devices.First(item =>
+                    string.Equals(item.Id, route.FromDeviceId, StringComparison.OrdinalIgnoreCase));
+                if (DistanceMm(route.Points[0], from) > 100)
+                    throw new InvalidDataException("MEP route " + route.Id + " does not start within 100 mm of its from_device_id.");
+            }
+            if (!string.IsNullOrWhiteSpace(route.ToDeviceId))
+            {
+                DeviceSpec to = spec.Devices.First(item =>
+                    string.Equals(item.Id, route.ToDeviceId, StringComparison.OrdinalIgnoreCase));
+                if (DistanceMm(route.Points[route.Points.Count - 1], to) > 100)
+                    throw new InvalidDataException("MEP route " + route.Id + " does not end within 100 mm of its to_device_id.");
+            }
         }
+    }
+
+    private static double DistanceMm(PointSpec point, DeviceSpec device)
+    {
+        double dx = point.XMm - device.XMm;
+        double dy = point.YMm - device.YMm;
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    private static double DistanceMm(PointSpec left, PointSpec right)
+    {
+        double dx = left.XMm - right.XMm;
+        double dy = left.YMm - right.YMm;
+        return Math.Sqrt(dx * dx + dy * dy);
     }
 
     private static bool Inside(double x, double y, DrawingSpec spec) =>
