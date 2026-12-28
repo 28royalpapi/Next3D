@@ -1355,10 +1355,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             nativeAction.ValueKind == JsonValueKind.Object)
         {
             ValidateNativeActionAgainstLiveTools(nativeAction, projectContext);
-            string summary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
+            string nativeSummary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
                 ? summaryNode.GetString() ?? "Native operation ready for approval."
                 : "Native operation ready for approval.";
-            return new AgentTurn(message, null, summary, nativeAction.GetRawText());
+            return new AgentTurn(message, null, nativeSummary, nativeAction.GetRawText());
         }
 
         if (!string.IsNullOrWhiteSpace(requiredClarification))
