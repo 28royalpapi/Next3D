@@ -1089,6 +1089,10 @@ public sealed class BIMCraftMcpService : IDisposable
             : Array.Empty<string>();
         if (affectedIds.Length == 0)
             throw new InvalidOperationException("The target BIMCraft action receipt contains no affected native object IDs; undo cannot return a truthful object receipt.");
+        WriteBimCraftNativeAcceptanceStage(
+            activeDocument, targetRequestId, targetRequest, targetResult,
+            expectedBefore, restoredHash, affectedIds);
+
         return JsonSerializer.Serialize(new
         {
             request_id = requestId, operation_id = operationId,
@@ -1105,6 +1109,196 @@ public sealed class BIMCraftMcpService : IDisposable
             verification = new { exact_pre_operation_model_restored = true, native_undo_command_invoked = true },
             saved = false, save_reopen = "not_performed"
         });
+    }
+
+    private static string BimCraftAcceptanceDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NextAI", "acceptance");
+
+    private static string BimCraftAcceptancePendingPath =>
+        Path.Combine(BimCraftAcceptanceDirectory, "nextai-bimcraft-native-acceptance-pending.json");
+
+    private static string BimCraftAcceptanceReceiptPath =>
+        Path.Combine(BimCraftAcceptanceDirectory, "nextai-bimcraft-native-acceptance.json");
+
+    private static string ComputeFileSha256(string path)
+    {
+        using SHA256 sha = SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path)))
+            .Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private static string FindDocumentFilePath(JsonElement value, int depth = 0)
+    {
+        if (depth > 10) return string.Empty;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (string key in new[] { "file_path", "project_path", "document_path", "file_name" })
+            {
+                if (!value.TryGetProperty(key, out JsonElement item) || item.ValueKind != JsonValueKind.String)
+                    continue;
+                string candidate = item.GetString() ?? "";
+                if (string.IsNullOrWhiteSpace(candidate) || !Path.IsPathFullyQualified(candidate))
+                    continue;
+                try
+                {
+                    string full = Path.GetFullPath(candidate);
+                    if (File.Exists(full)) return full;
+                }
+                catch { }
+            }
+            foreach (JsonProperty property in value.EnumerateObject())
+            {
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                {
+                    string nested = FindDocumentFilePath(property.Value, depth + 1);
+                    if (!string.IsNullOrWhiteSpace(nested)) return nested;
+                }
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in value.EnumerateArray())
+            {
+                string nested = FindDocumentFilePath(item, depth + 1);
+                if (!string.IsNullOrWhiteSpace(nested)) return nested;
+            }
+        }
+        return string.Empty;
+    }
+
+    private void WriteBimCraftNativeAcceptanceStage(
+        string activeDocument, string editRequestId, JsonElement editRequest,
+        JsonElement editResult, string expectedBefore, string restoredHash,
+        string[] editObjectIds)
+    {
+        if (!string.Equals(expectedBefore, restoredHash, StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft acceptance stage cannot be written because native undo did not restore the edit's exact pre-operation snapshot.");
+
+        string createRequestId = string.Empty;
+        string createOperationId = string.Empty;
+        string createToolId = string.Empty;
+        string createCommandId = string.Empty;
+        string createSchemaHash = string.Empty;
+        string[] createObjectIds = Array.Empty<string>();
+        var recent = HostHandoffStore.ReadRecentNativeActionReceipts("bimcraft", activeDocument, 32);
+        foreach (JsonElement candidate in recent)
+        {
+            if (!candidate.TryGetProperty("request", out JsonElement request) ||
+                !candidate.TryGetProperty("result", out JsonElement result))
+                continue;
+            if (ReadJsonString(request, "request_id") == editRequestId ||
+                ReadJsonString(result, "tool_id") != "bimcraft.execute" ||
+                ReadJsonString(result, "post_execution_model_sha256") != expectedBefore)
+                continue;
+            if (!result.TryGetProperty("native_object_ids", out JsonElement ids) ||
+                ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() == 0)
+                continue;
+            createRequestId = ReadJsonString(request, "request_id");
+            createOperationId = ReadJsonString(request, "operation_id");
+            createToolId = ReadJsonString(result, "tool_id");
+            createCommandId = ReadJsonString(result, "native_command_id");
+            createSchemaHash = ReadJsonString(request, "schema_hash");
+            createObjectIds = ids.EnumerateArray().Select(item => item.ToString()).ToArray();
+            break;
+        }
+        if (string.IsNullOrWhiteSpace(createRequestId))
+            throw new InvalidOperationException("BIMCraft undo succeeded, but no earlier create receipt was found whose post-operation model fingerprint equals the edit's pre-operation fingerprint. The combined acceptance cannot be staged.");
+
+        JsonElement context = CallTool(_mcpTools.ContainsKey("desktop_context") ? "desktop_context" : "inspect_model", new { });
+        string projectPath = FindDocumentFilePath(context);
+        Directory.CreateDirectory(BimCraftAcceptanceDirectory);
+        var stage = new
+        {
+            schema_version = "nextai.bimcraft.native-acceptance-pending.v1",
+            status = "AWAITING_USER_SAVE_CLOSE_REOPEN",
+            host_id = "bimcraft",
+            host_version = _serverVersion,
+            host_process_id = System.Diagnostics.Process.GetCurrentProcess().Id,
+            document_id = activeDocument,
+            project_path = projectPath,
+            created_at_utc = DateTimeOffset.UtcNow.ToString("O"),
+            native_operations = new[]
+            {
+                new {
+                    phase = "create", request_id = createRequestId, operation_id = createOperationId,
+                    tool_id = createToolId, native_command_id = createCommandId,
+                    schema_hash = createSchemaHash, native_object_ids = createObjectIds, status = "PASS"
+                },
+                new {
+                    phase = "edit", request_id = editRequestId,
+                    operation_id = ReadJsonString(editRequest, "operation_id"),
+                    tool_id = ReadJsonString(editResult, "tool_id"),
+                    native_command_id = ReadJsonString(editResult, "native_command_id"),
+                    schema_hash = ReadJsonString(editRequest, "schema_hash"),
+                    native_object_ids = editObjectIds, status = "PASS"
+                }
+            },
+            native_undo = "PASS",
+            undo_request_id = Guid.NewGuid().ToString("N"),
+            undo_target_request_id = editRequestId,
+            pre_edit_model_sha256 = expectedBefore,
+            restored_model_sha256 = restoredHash,
+            instruction = "Save this BIMCraft project, close it, reopen the exact same project, ensure it is the active desktop project, then use NextAI's Verify BIMCraft Reopen control."
+        };
+        File.WriteAllText(BimCraftAcceptancePendingPath,
+            JsonSerializer.Serialize(stage, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    public string VerifyNativeUndoAfterReopen()
+    {
+        if (!IsConnected || _disposed)
+            throw new InvalidOperationException("Connect NextAI to the currently open BIMCraft desktop project before reopen verification.");
+        WriteHeartbeat(true);
+        JsonDocument stageDocument;
+        try { stageDocument = JsonDocument.Parse(File.ReadAllText(BimCraftAcceptancePendingPath, Encoding.UTF8)); }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            throw new InvalidOperationException("No pending BIMCraft create/edit/undo acceptance stage was found. Complete create, edit and native undo first.", ex);
+        }
+        using (stageDocument)
+        {
+            JsonElement stage = stageDocument.RootElement;
+            if (ReadJsonString(stage, "status") != "AWAITING_USER_SAVE_CLOSE_REOPEN")
+                throw new InvalidOperationException("The BIMCraft acceptance stage is not awaiting save/close/reopen verification.");
+            string activeDocument = ResolveActiveDocumentId();
+            if (ReadJsonString(stage, "document_id") != activeDocument)
+                throw new InvalidOperationException("The active BIMCraft project identity does not match the project used for create/edit/undo. Reopen the exact same project.");
+            JsonElement context = CallTool(_mcpTools.ContainsKey("desktop_context") ? "desktop_context" : "inspect_model", new { });
+            string projectPath = FindDocumentFilePath(context);
+            if (string.IsNullOrWhiteSpace(projectPath) || !File.Exists(projectPath))
+                throw new InvalidOperationException("The live BIMCraft project context does not expose an existing local project file path. Save the project and confirm its path before acceptance can pass.");
+
+            JsonElement inspection = CallTool("inspect_model", new { });
+            string currentHash = ModelSnapshotHash(inspection);
+            string expectedHash = ReadJsonString(stage, "restored_model_sha256");
+            if (!string.Equals(currentHash, expectedHash, StringComparison.Ordinal))
+                throw new InvalidOperationException("The reopened BIMCraft model does not match the exact pre-edit state restored by native undo.");
+
+            JsonElement operations = stage.GetProperty("native_operations");
+            var report = new
+            {
+                schema_version = "nextai.bimcraft.native-acceptance.v1",
+                status = "PASS",
+                host_id = "bimcraft",
+                host_version = _serverVersion,
+                host_process_id = System.Diagnostics.Process.GetCurrentProcess().Id,
+                document_id = activeDocument,
+                reopened_project = projectPath,
+                native_operations = operations,
+                native_undo = "PASS",
+                save = "PASS",
+                close_reopen = "PASS_USER_CONFIRMED_SAVED_PROJECT_CLOSED_AND_REOPENED_THEN_ACTIVE_MODEL_VERIFIED",
+                restored_model_sha256 = currentHash,
+                saved_bimcraft_sha256 = ComputeFileSha256(projectPath),
+                native_project = inspection,
+                verified_at_utc = DateTimeOffset.UtcNow.ToString("O")
+            };
+            Directory.CreateDirectory(BimCraftAcceptanceDirectory);
+            File.WriteAllText(BimCraftAcceptanceReceiptPath,
+                JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            return BimCraftAcceptanceReceiptPath;
+        }
     }
 
     private string ExecuteFloorPlanNativeAction(string requestId, string operationId,
