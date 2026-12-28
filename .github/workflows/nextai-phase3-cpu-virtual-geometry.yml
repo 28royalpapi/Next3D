@@ -1,0 +1,42 @@
+name: NextAI Phase 3 CPU Virtual Geometry
+
+on:
+  push:
+    branches:
+      - nextai-phase3-cpu-geometry-preflight-20261228
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/virtual_cad/**"
+      - "tests/nextai/test_phase3_cpu_virtual_geometry.py"
+      - ".github/workflows/nextai-phase3-cpu-virtual-geometry.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-virtual-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU geometry dependencies
+        run: python -m pip install --upgrade pip ezdxf shapely
+      - name: Compile backend
+        run: python -m py_compile training/nextai/operator_phase3/virtual_cad/cpu_geometry_backend.py
+      - name: Run CPU-only virtual geometry tests
+        run: python -m unittest discover -s tests/nextai -p "test_phase3_cpu_virtual_geometry.py" -v
+      - name: Run floor-plan opening contract tests
+        run: python -m unittest discover -s tests/universal-host -p "test_floorplan_openings.py" -v
+      - name: Run floor-plan training injection tests
+        run: python -m unittest discover -s tests/nextai -p "test_phase3_floorplan_training_contract.py" -v
+      - name: Run four-host architecture and MEP evidence gate tests
+        run: python -m unittest discover -s tests/nextai -p "test_phase3_four_host_reference_pairing.py" -v
+      - name: Run CPU reconstruction smoke plan
+        run: |
+          python training/nextai/operator_phase3/virtual_cad/cpu_geometry_backend.py \
+            --plan training/nextai/operator_phase3/virtual_cad/smoke_plan.v1.json \
+            --output-dir "$RUNNER_TEMP/nextai-phase3-cpu"

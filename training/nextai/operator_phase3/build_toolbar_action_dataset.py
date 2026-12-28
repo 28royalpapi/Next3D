@@ -26,7 +26,7 @@ except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environ
     raise RuntimeError("The Phase 2 evidence validator must be importable for Phase 3 trace preparation.") from exc
 
 try:
-    from four_host_reference_pairing import validate_four_host_reference_groups
+    from four_host_reference_pairing import ARCHITECTURE_CHECKS, validate_four_host_reference_groups
 except ImportError as exc:  # pragma: no cover - exercised by the CLI/CI environment
     raise RuntimeError("The Phase 3 four-host reference pairing validator is missing.") from exc
 
@@ -34,6 +34,48 @@ HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 UI_SCHEMA = "nextai.native-ui-action-surface.v1"
 MINIMUM_RECORDS_PER_HOST_AND_SPLIT = {"train": 50, "validation": 10, "test": 10}
+
+FLOOR_PLAN_RECONSTRUCTION_RULES = (
+    "Treat the building as connected room spaces and wall/opening geometry, not isolated "
+    "room rectangles or symbols. Create one coherent external perimeter and each shared "
+    "partition once; preserve wall thickness, corners, junctions, room closure, non-overlap, "
+    "dimensions, adjacency, circulation, stairs, landings and upper-floor void alignment. "
+    "Never invent an opening where the source drawing or confirmed brief does not locate it. "
+    "Every door must occupy a real gap in its correct host wall, connect the intended pair of "
+    "spaces, and preserve its type, overall clear width, jamb, hinge/hand, leaf and swing "
+    "clearance. A double door is one coordinated opening with two leaves. Every window must "
+    "occupy the correct wall opening and interrupt the wall; preserve its width, position, "
+    "frame/glazing, sill and head heights where specified. Never put a door/window symbol in "
+    "the middle of a room, leave wall geometry through an opening, or stretch a symbol while "
+    "leaving the wall unchanged. Ask for clarification when wall, room, opening, swing, level "
+    "or dimension cannot be determined. Before mutation, show the room/area/adjacency and "
+    "door-window proposal for approval; after execution, verify wall topology, openings, "
+    "clearances, dimensions and unchanged objects against the actual host state."
+)
+
+
+def apply_floor_plan_reconstruction_training(
+    example: dict[str, Any],
+    context: dict[str, Any],
+    task_family: str | None,
+) -> dict[str, Any]:
+    """Attach mandatory architectural reasoning and acceptance checks to model inputs."""
+    if task_family not in {"architectural_building", "coordinated_mep_building"}:
+        return context
+    messages = example.get("messages")
+    _require(
+        isinstance(messages, list) and messages and isinstance(messages[0], Mapping),
+        "Phase 3 floor-plan training example is missing its system message.",
+    )
+    messages[0]["content"] += " PHASE 3 FLOOR-PLAN PRINCIPLES: " + FLOOR_PLAN_RECONSTRUCTION_RULES
+    context["floor_plan_reconstruction_contract"] = {
+        "required_rules": [FLOOR_PLAN_RECONSTRUCTION_RULES],
+        "required_native_validation_checks": sorted(ARCHITECTURE_CHECKS),
+        "critical_failure_policy": "Reject the host record if any required check is missing or not PASS.",
+        "clarification_policy": "Do not invent door/window locations, wall hosts, room adjacency or dimensions.",
+    }
+    return context
+
 
 
 class Phase3DatasetError(ValueError):
@@ -395,6 +437,8 @@ def prepare_phase3_dataset(
             _require(len(text_parts) == 1, f"{record_id}: expected exactly one serialized model input.")
             context = json.loads(text_parts[0]["text"])
             context["native_ui_catalogue"] = record["native_ui_catalogue"]
+            task_family = record.get("phase3_task_family")
+            context = apply_floor_plan_reconstruction_training(example, context, task_family)
             if record.get("reference_pairing") is not None:
                 context["reference_pairing"] = record["reference_pairing"]
                 context["phase3_task_family"] = record.get("phase3_task_family")

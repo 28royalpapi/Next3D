@@ -1,0 +1,11 @@
+{
+  "id": "habeeblateef/nextai-phase3-cpu-virtual-geometry-preflight",
+  "title": "NextAI Phase 3 — CPU Virtual Geometry Preflight",
+  "code_file": "nextai_phase3_cpu_virtual_geometry_preflight.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": []
+}
