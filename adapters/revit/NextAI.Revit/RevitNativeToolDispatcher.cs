@@ -57,6 +57,8 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["element_id","start","end","units","coordinate_system"],"additionalProperties":false}""");
         using JsonDocument floorPlanSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}""");
+        using JsonDocument mepSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}""");
         using JsonDocument undoSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
@@ -67,6 +69,7 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.create_detail_curve", detailCurveSchema.RootElement, false),
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
+            DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
         };
@@ -100,6 +103,7 @@ internal static class RevitNativeToolDispatcher
             "revit.create_detail_curve" => CreateDetailCurve(uiapp, document, requestId, operationId, arguments),
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
+            "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
@@ -130,6 +134,47 @@ internal static class RevitNativeToolDispatcher
             native_object_ids = nativeIds, builder_receipt = receipt,
             verification = new { element_ids_returned = nativeIds.Length, builder_transaction_committed = true },
             saved = document.IsModified == false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string CreateMepSchematic(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        string json = ReadString(arguments, "mep_drawing_json");
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("The approved Revit MEP schematic contract is empty.");
+        IReadOnlyDictionary<string, object> receipt =
+            RevitMEPDrawingBuilder.Build(uiapp, json, userApproved: true);
+        string[] nativeIds = CollectElementIds(JsonSerializer.Serialize(receipt));
+        if (nativeIds.Length == 0)
+            throw new InvalidOperationException("Revit MEP schematic builder returned no native ElementIds.");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_mep_schematic",
+            status = "succeeded",
+            verified = true,
+            native_operation = "NextAI.Revit.RevitMEPDrawingBuilder native Revit Transaction creating DetailCurve and TextNote elements",
+            native_object_ids = nativeIds,
+            builder_receipt = receipt,
+            verification = new
+            {
+                element_ids_returned = nativeIds.Length,
+                builder_transaction_committed = true,
+                active_view_and_level_verified = true,
+                engineering_validation = "not_performed"
+            },
+            saved = document.IsModified == false,
+            save_reopen = "not_performed",
+            limitations = new[]
+            {
+                "This is an editable native 2D Revit MEP schematic overlay, not connected Pipe/Duct/CableTray/Conduit systems.",
+                "Engineering sizing, calculations, code compliance and clash validation remain outside this tool."
+            }
         });
     }
 
@@ -354,7 +399,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)
