@@ -926,14 +926,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
-                "VISUAL DRAWING INPUT CONTRACT: The user attached one or more architectural drawing sheets as image pixels. " +
-                "Read the actual pixels; do not infer the drawing from its filename. Identify room labels, dimensions, walls, " +
-                "doors, windows, stairs, level identifiers, symbols, notes and relationships that are visibly present. " +
-                "Use the images as source evidence when preparing the native floor_plan or building_spec. Preserve explicit " +
-                "dimensions and labels. Mark uncertain or unreadable information as unknown and ask one concise clarification " +
-                "when it is essential. Do not silently invent obscured geometry, scale, room sizes or missing upper-floor details. " +
-                "This attached-image mode is for architectural floor-plan references; mechanical, electrical and plumbing " +
-                "drawing execution requires the separate native engineering action-plan path and must not be claimed here.";
+                "VISUAL DRAWING INPUT CONTRACT: The user attached one or more engineering drawing sheets as image pixels. " +
+                "Read the actual pixels; never infer content from a filename. Identify drawing discipline and sheet identity, " +
+                "dimensions and their locations, building levels, room/space labels, wall/opening relationships, stairs/landings/voids, " +
+                "electrical devices and circuits, HVAC equipment and routes, plumbing fixtures and pipe routes, mechanical part views, " +
+                "symbols, legends, schedules, annotations and cross-sheet relationships only where they are visibly supported. " +
+                "For coordinated building work, compare sheets from the same building and level; call out missing, mismatched or unreadable " +
+                "sheets rather than silently filling gaps. Preserve exact dimension strings and units. Mark uncertainty explicitly and ask " +
+                "one concise clarification when it affects geometry, host capability or a native action parameter. Never invent a scale, " +
+                "coordinate, size, circuit, pipe/duct connection, equipment specification or missing floor. " +
+                "Before proposing an action, use only the selected host's live typed native tools and exact input schemas. Respect the " +
+                "current adapter scope: AutoCAD and FreeCAD MEP builders create editable schematics; the current Revit MEP tool creates " +
+                "editable 2D detail-curve/text-note documentation, not connected Pipe, Duct, CableTray or Conduit systems; BIMCraft " +
+                "capabilities must be returned by its installed live MCP tools/list and command catalogue. Do not claim engineering sizing, " +
+                "code compliance, clash checking or connected MEP systems unless a verified host-native capability actually performs it.";
         }
         if (confirmedGridMode)
         {
