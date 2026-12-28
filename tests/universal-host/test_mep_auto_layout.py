@@ -188,6 +188,27 @@ class MEPAutoLayoutTests(unittest.TestCase):
                 requested_services=["plumbing"], brief=bad,
             )
 
+    def test_utility_floor_drain_has_no_cold_water_supply_route(self):
+        plan = self.plan()
+        plan["rooms"].extend([
+            {"id": "utility", "name": "Utility Room", "space_type": "utility",
+             "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 3000, "depth_mm": 3000}},
+            {"id": "plant", "name": "Plant Room", "space_type": "plant",
+             "rect": {"x_mm": 3000, "y_mm": 5000, "width_mm": 3000, "depth_mm": 3000}},
+        ])
+        brief = self.brief()
+        brief["plumbing"]["plumbing_stack_room_id"] = "bathroom"
+        brief["plumbing"]["water_source_room_id"] = "kitchen"
+        result = generate_mep_auto_layout(
+            plan,
+            architectural_plan_approved=True,
+            requested_services=["plumbing"],
+            brief=brief,
+        )
+        utility_devices = [item for item in result["elements"] if item["room_id"] == "utility"]
+        self.assertEqual([item["kind"] for item in utility_devices], ["floor_drain"])
+        self.assertFalse(any("utility" in route["id"] and route["kind"] == "cold_water" for route in result["routes"]))
+
     def test_rejects_invalid_count_and_fixture_override(self):
         bad = self.brief()
         bad["electrical"]["lighting_points_by_room"]["living"] = -1
