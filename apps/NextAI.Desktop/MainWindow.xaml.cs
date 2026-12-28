@@ -134,7 +134,9 @@ public partial class MainWindow : Window
                     ? objectIds.EnumerateArray().Select(item => item.ToString()).ToArray()
                     : Array.Empty<string>();
                 control.ReportProgress(hostName + " executed and verified " + toolId +
-                    ". Native object IDs: " + (ids.Length == 0 ? "(read-only operation)" : string.Join(", ", ids)) +
+                    " (request " + requestId + "). Native object IDs: " +
+                    (ids.Length == 0 ? "(read-only operation)" : string.Join(", ", ids)) +
+                    ". To undo this supported operation, refer to request ID " + requestId +
                     ". " + operation);
                 HostState.Text = hostName + " · native action verified";
             }
@@ -411,6 +413,7 @@ public partial class MainWindow : Window
             document_id = documentId,
             session_id = sessionId,
             available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
+            recent_native_action_receipts = HostHandoffStore.ReadRecentNativeActionReceipts(hostId, documentId),
             native_command_catalog = nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
                 ? (object?)null : nativeCommandCatalog,
             instruction = "This is a read-only observation of the actual live host UI. It is not an executable command permission. Match model changes to the host's exact typed API/tool schema and user-approval path."
@@ -426,6 +429,7 @@ public partial class MainWindow : Window
             document_id = documentId,
             session_id = sessionId,
             available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
+            recent_native_action_receipts = HostHandoffStore.ReadRecentNativeActionReceipts(hostId, documentId),
             native_ui_catalog = compactCatalog
         });
     }
