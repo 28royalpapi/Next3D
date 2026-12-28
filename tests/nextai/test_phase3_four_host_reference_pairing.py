@@ -11,6 +11,15 @@ sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
 from four_host_reference_pairing import validate_four_host_reference_groups, FourHostPairingError
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+ARCHITECTURE_CHECKS = (
+    "walls_and_room_topology_match_reference_without_walls_crossing_openings",
+    "doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces",
+    "door_hinge_leaf_and_swing_clearances_match_requirements",
+    "windows_are_hosted_in_correct_wall_openings",
+    "no_orphaned_or_mid_room_door_window_symbols",
+    "stair_landings_voids_and_upper_level_alignment_match_reference",
+    "dimensions_and_room_boundaries_match_source",
+)
 MEP_CHECKS = (
     "electrical_plan_is_separate_and_matches_same_building_levels",
     "hvac_mechanical_services_plan_is_separate_and_matches_same_building_levels",
@@ -77,7 +86,7 @@ def make_four_host_group(family="architectural_building"):
             "visual_inputs": visual_inputs,
             "task": task,
             "native_ui_catalogue": {"application_version": versions[host], "ui_capture": {"process_id": index + 1}},
-            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in (MEP_CHECKS if family == "coordinated_mep_building" else ())]},
+            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in (ARCHITECTURE_CHECKS + (MEP_CHECKS if family == "coordinated_mep_building" else ())) ]},
             "round_trip": {"saved_file": {"sha256": output_hash}},
             "reference_pairing": {
                 "task_family": family,
@@ -109,6 +118,15 @@ class FourHostPairingTests(unittest.TestCase):
         })
         self.assertEqual(summary["splits"]["train"]["paired_reference_group_count"], 1)
         self.assertEqual(summary["splits"]["train"]["paired_record_count"], 4)
+
+    def test_rejects_architecture_record_without_all_door_window_topology_checks(self):
+        records = make_four_host_group("architectural_building")
+        records[0]["validation"]["checks"] = [
+            item for item in records[0]["validation"]["checks"]
+            if item["check_id"] != "doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces"
+        ]
+        with self.assertRaisesRegex(FourHostPairingError, "architectural wall/opening checks did not pass"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
 
     def test_accepts_same_building_architecture_electrical_hvac_and_plumbing_bundle(self):
         summary = validate_four_host_reference_groups({
