@@ -1,0 +1,57 @@
+import importlib.util
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "training/nextai/operator_phase3/materialize_reference_sources.py"
+SPEC = importlib.util.spec_from_file_location("phase3_source_materializer", SCRIPT)
+MATERIALIZER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MATERIALIZER)
+
+
+class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
+    def test_classifies_pdf_svg_dxf_and_zip_signatures(self):
+        self.assertEqual(MATERIALIZER.classify_file(b"%PDF-1.7\\n"), "pdf")
+        self.assertEqual(MATERIALIZER.classify_file(b"<?xml version='1.0'?><svg></svg>"), "svg")
+        self.assertEqual(MATERIALIZER.classify_file(b"0\\nSECTION\\n2\\nENTITIES\\n0\\nEOF\\n"), "dxf")
+        self.assertEqual(MATERIALIZER.classify_file(b"PK\\x03\\x04"), "zip")
+
+    def test_safe_zip_extraction_preserves_valid_source_file(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("A-201/plan.pdf", b"%PDF-1.7\\n")
+        with tempfile.TemporaryDirectory() as temp:
+            extracted = MATERIALIZER.safe_extract_zip(buffer.getvalue(), Path(temp) / "out")
+            self.assertEqual(len(extracted), 1)
+            self.assertTrue(extracted[0].is_file())
+            self.assertEqual(extracted[0].read_bytes(), b"%PDF-1.7\\n")
+
+    def test_safe_zip_extraction_rejects_path_traversal(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("../escape.txt", "not allowed")
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(ValueError):
+                MATERIALIZER.safe_extract_zip(buffer.getvalue(), Path(temp) / "out")
+            self.assertFalse((Path(temp) / "escape.txt").exists())
+
+    def test_source_download_does_not_promote_files_to_positive_training_examples(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('"positive_training_eligible": False', source)
+        self.assertIn('"materialization_complete": False', source)
+        self.assertIn("not native host action traces", source)
+        self.assertIn("derived_from_observed_innerscene_api_pattern_unverified_until_http_success", source)
+
+    def test_all_source_downloads_are_hash_recorded(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('"sha256": sha256_bytes(data)', source)
+        self.assertIn('"sha256": sha256_bytes(payload)', source)
+        self.assertIn("downloaded_sheet_count", source)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
