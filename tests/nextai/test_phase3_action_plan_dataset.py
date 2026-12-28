@@ -26,6 +26,7 @@ def make_fake_msd_pack(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     records = []
     for split, count in (("train", 200), ("validation", 40), ("test", 50)):
+        split_offset = {"train": 0, "validation": 10000, "test": 20000}[split]
         for index in range(count):
             name = f"{split}-{index:04d}.png"
             image_path = root / name
@@ -33,9 +34,9 @@ def make_fake_msd_pack(root: Path) -> Path:
             records.append({
                 "sheet_id": f"fake-{split}-{index:04d}",
                 "split": split,
-                "site_id": index + 1,
-                "building_id": index + 1000,
-                "plan_id": index + 2000,
+                "site_id": split_offset + index + 1,
+                "building_id": split_offset + index + 1000,
+                "plan_id": split_offset + index + 2000,
                 "full_plan_image_path": name,
                 "full_plan_image_sha256": action_plans.sha256_file(image_path),
                 "source_coordinate_units": "not established; never convert to mm",
