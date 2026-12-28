@@ -39,6 +39,35 @@ internal static class AutoCADNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument polylineSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "vertices":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":1000},
+          "closed":{"type":"boolean"},"elevation":{"type":"number"},
+          "units":{"type":"string","enum":["mm","cm","m","in","ft"]},
+          "coordinate_system":{"type":"string","enum":["world"]},
+          "layer":{"type":"string","minLength":1,"maxLength":120}
+        },"required":["vertices","closed","elevation","units","coordinate_system"],"additionalProperties":false}
+        """);
+        using JsonDocument circleSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "center":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "radius":{"type":"number","exclusiveMinimum":0},
+          "units":{"type":"string","enum":["mm","cm","m","in","ft"]},
+          "coordinate_system":{"type":"string","enum":["world"]},
+          "layer":{"type":"string","minLength":1,"maxLength":120}
+        },"required":["center","radius","units","coordinate_system"],"additionalProperties":false}
+        """);
+        using JsonDocument arcSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "center":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "radius":{"type":"number","exclusiveMinimum":0},
+          "start_angle_degrees":{"type":"number","minimum":-360,"maximum":360},
+          "end_angle_degrees":{"type":"number","minimum":-360,"maximum":360},
+          "units":{"type":"string","enum":["mm","cm","m","in","ft"]},
+          "coordinate_system":{"type":"string","enum":["world"]},
+          "layer":{"type":"string","minLength":1,"maxLength":120}
+        },"required":["center","radius","start_angle_degrees","end_angle_degrees","units","coordinate_system"],"additionalProperties":false}
+        """);
         using JsonDocument modifyLineSchema = JsonDocument.Parse("""
         {"type":"object","properties":{
           "object_handle":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9A-Fa-f]+$"},
@@ -66,6 +95,9 @@ internal static class AutoCADNativeToolDispatcher
         return new object[]
         {
             DescribeTool("autocad.create_line", lineSchema.RootElement, false),
+            DescribeTool("autocad.create_polyline", polylineSchema.RootElement, false),
+            DescribeTool("autocad.create_circle", circleSchema.RootElement, false),
+            DescribeTool("autocad.create_arc", arcSchema.RootElement, false),
             DescribeTool("autocad.modify_line", modifyLineSchema.RootElement, false),
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
@@ -100,6 +132,9 @@ internal static class AutoCADNativeToolDispatcher
         return toolId switch
         {
             "autocad.create_line" => CreateLine(document, requestId, operationId, arguments),
+            "autocad.create_polyline" => CreatePolyline(document, requestId, operationId, arguments),
+            "autocad.create_circle" => CreateCircle(document, requestId, operationId, arguments),
+            "autocad.create_arc" => CreateArc(document, requestId, operationId, arguments),
             "autocad.modify_line" => ModifyLine(document, requestId, operationId, arguments),
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
@@ -153,7 +188,8 @@ internal static class AutoCADNativeToolDispatcher
                 throw new InvalidOperationException("AutoCAD could not verify restoration of the original LINE geometry.");
             verify.Commit();
         }
-        else if (targetTool is "autocad.create_line" or "autocad.create_floor_plan" or "autocad.create_mep_schematic")
+        else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
+                 "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -190,6 +226,178 @@ internal static class AutoCADNativeToolDispatcher
             native_operation = "AutoCAD native transaction reversing a previously verified NextAI action",
             native_object_ids = handles, undo_of_request_id = targetRequestId,
             verification = new { target_action_reversed = true, affected_native_handles = handles.Length },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private static double UnitScaleToDrawing(Database database, string units)
+    {
+        double inputToMillimetres = units switch
+        {
+            "mm" => 1.0, "cm" => 10.0, "m" => 1000.0, "in" => 25.4, "ft" => 304.8,
+            _ => throw new InvalidOperationException("Unsupported AutoCAD input unit: " + units)
+        };
+        double drawingUnitToMillimetres = database.Insunits switch
+        {
+            UnitsValue.Millimeters => 1.0, UnitsValue.Centimeters => 10.0, UnitsValue.Meters => 1000.0,
+            UnitsValue.Inches => 25.4, UnitsValue.Feet => 304.8,
+            _ => throw new InvalidOperationException("The active DWG has unitless or unsupported INSUNITS.")
+        };
+        return inputToMillimetres / drawingUnitToMillimetres;
+    }
+
+    private static ObjectId AppendNativeEntity(Document document, Entity entity, string layerName)
+    {
+        Database database = document.Database;
+        ObjectId entityId;
+        using (document.LockDocument())
+        using (Transaction transaction = database.TransactionManager.StartTransaction())
+        {
+            LayerTable layers = (LayerTable)transaction.GetObject(database.LayerTableId, OpenMode.ForRead);
+            ObjectId layerId;
+            if (layers.Has(layerName)) layerId = layers[layerName];
+            else
+            {
+                layers.UpgradeOpen();
+                var layer = new LayerTableRecord { Name = layerName };
+                layerId = layers.Add(layer);
+                transaction.AddNewlyCreatedDBObject(layer, true);
+            }
+            entity.LayerId = layerId;
+            BlockTable table = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                table[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+            entityId = modelSpace.AppendEntity(entity);
+            transaction.AddNewlyCreatedDBObject(entity, true);
+            transaction.Commit();
+        }
+        return entityId;
+    }
+
+    private static string CreatePolyline(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidOperationException("AutoCAD polylines accept world coordinate system coordinates.");
+        JsonElement vertices = arguments.GetProperty("vertices");
+        bool closed = arguments.GetProperty("closed").GetBoolean();
+        if (vertices.GetArrayLength() < (closed ? 3 : 2))
+            throw new InvalidDataException("A closed polyline requires at least three vertices; an open polyline requires two.");
+        double scale = UnitScaleToDrawing(document.Database, ReadString(arguments, "units"));
+        double elevation = arguments.GetProperty("elevation").GetDouble() * scale;
+        var polyline = new Polyline();
+        int index = 0;
+        foreach (JsonElement vertex in vertices.EnumerateArray())
+        {
+            if (vertex.GetArrayLength() != 2)
+                throw new InvalidDataException("AutoCAD lightweight polyline vertices must be two-dimensional X/Y pairs.");
+            double x = vertex[0].GetDouble() * scale;
+            double y = vertex[1].GetDouble() * scale;
+            if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
+                throw new InvalidDataException("Polyline coordinates must be finite numbers.");
+            polyline.AddVertexAt(index++, new Point2d(x, y), 0, 0, 0);
+        }
+        polyline.Closed = closed;
+        polyline.Elevation = elevation;
+        string layer = ReadString(arguments, "layer");
+        if (string.IsNullOrWhiteSpace(layer)) layer = "NEXTAI-ASSISTANT";
+        ObjectId id = AppendNativeEntity(document, polyline, layer);
+        double measured;
+        using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+        {
+            if (verify.GetObject(id, OpenMode.ForRead, false) is not Polyline created)
+                throw new InvalidOperationException("AutoCAD could not read back the created native Polyline.");
+            measured = created.Length;
+            if (created.NumberOfVertices != vertices.GetArrayLength() || created.Closed != closed)
+                throw new InvalidOperationException("AutoCAD polyline verification failed.");
+            verify.Commit();
+        }
+        double drawingToMm = 1.0 / UnitScaleToDrawing(document.Database, "mm");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_polyline",
+            status = "succeeded", verified = true,
+            native_operation = "Autodesk.AutoCAD.DatabaseServices.Polyline appended to active DWG model space",
+            native_object_ids = new[] { id.Handle.ToString() },
+            geometry = new { vertex_count = vertices.GetArrayLength(), closed, length_mm = measured * drawingToMm, layer },
+            verification = new { object_read_back = true, vertex_count_matches = true, closed_state_matches = true },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string CreateCircle(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidOperationException("AutoCAD circles accept world coordinate system coordinates.");
+        double scale = UnitScaleToDrawing(document.Database, ReadString(arguments, "units"));
+        Point3d center = ReadPoint(arguments.GetProperty("center"), scale);
+        double radius = arguments.GetProperty("radius").GetDouble() * scale;
+        if (!double.IsFinite(radius) || radius <= 0)
+            throw new InvalidDataException("Circle radius must be a positive finite number.");
+        var circle = new Circle(center, Vector3d.ZAxis, radius);
+        string layer = ReadString(arguments, "layer");
+        if (string.IsNullOrWhiteSpace(layer)) layer = "NEXTAI-ASSISTANT";
+        ObjectId id = AppendNativeEntity(document, circle, layer);
+        double measuredRadius;
+        using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+        {
+            if (verify.GetObject(id, OpenMode.ForRead, false) is not Circle created)
+                throw new InvalidOperationException("AutoCAD could not read back the created native Circle.");
+            measuredRadius = created.Radius;
+            if (Math.Abs(measuredRadius - radius) > Math.Max(1e-8, radius * 1e-9))
+                throw new InvalidOperationException("AutoCAD Circle radius verification failed.");
+            verify.Commit();
+        }
+        double drawingToMm = 1.0 / UnitScaleToDrawing(document.Database, "mm");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_circle",
+            status = "succeeded", verified = true,
+            native_operation = "Autodesk.AutoCAD.DatabaseServices.Circle appended to active DWG model space",
+            native_object_ids = new[] { id.Handle.ToString() },
+            geometry = new { center = new[] { center.X, center.Y, center.Z }, radius_mm = measuredRadius * drawingToMm, layer },
+            verification = new { object_read_back = true, radius_matches = true },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string CreateArc(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidOperationException("AutoCAD arcs accept world coordinate system coordinates.");
+        double scale = UnitScaleToDrawing(document.Database, ReadString(arguments, "units"));
+        Point3d center = ReadPoint(arguments.GetProperty("center"), scale);
+        double radius = arguments.GetProperty("radius").GetDouble() * scale;
+        double startDegrees = arguments.GetProperty("start_angle_degrees").GetDouble();
+        double endDegrees = arguments.GetProperty("end_angle_degrees").GetDouble();
+        if (!double.IsFinite(radius) || radius <= 0 ||
+            !double.IsFinite(startDegrees) || !double.IsFinite(endDegrees) ||
+            endDegrees <= startDegrees || endDegrees - startDegrees > 360)
+            throw new InvalidDataException("Arc radius must be positive and its end angle must follow its start angle by no more than 360 degrees.");
+        var arc = new Arc(center, radius, startDegrees * Math.PI / 180.0, endDegrees * Math.PI / 180.0);
+        string layer = ReadString(arguments, "layer");
+        if (string.IsNullOrWhiteSpace(layer)) layer = "NEXTAI-ASSISTANT";
+        ObjectId id = AppendNativeEntity(document, arc, layer);
+        double measured;
+        using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+        {
+            if (verify.GetObject(id, OpenMode.ForRead, false) is not Arc created)
+                throw new InvalidOperationException("AutoCAD could not read back the created native Arc.");
+            measured = created.Length;
+            verify.Commit();
+        }
+        double drawingToMm = 1.0 / UnitScaleToDrawing(document.Database, "mm");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_arc",
+            status = "succeeded", verified = true,
+            native_operation = "Autodesk.AutoCAD.DatabaseServices.Arc appended to active DWG model space",
+            native_object_ids = new[] { id.Handle.ToString() },
+            geometry = new { center = new[] { center.X, center.Y, center.Z }, radius_mm = radius * drawingToMm,
+                start_angle_degrees = startDegrees, end_angle_degrees = endDegrees, arc_length_mm = measured * drawingToMm, layer },
+            verification = new { object_read_back = true, arc_length_measured = true },
             saved = false, save_reopen = "not_performed"
         });
     }
