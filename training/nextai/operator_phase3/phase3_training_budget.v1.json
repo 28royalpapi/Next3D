@@ -534,5 +534,40 @@
       "workflow_run_id": 52307448163,
       "file_count": 7
     }
+  },
+  "mep_host_capability_audit": {
+    "status": "PARTIAL_NATIVE_2D_SCHEMATIC_PARITY_COORDINATED_SYSTEMS_NOT_COMPLETE",
+    "autocad": {
+      "status": "IMPLEMENTED",
+      "scope": "Editable native 2D polylines, device symbols and labels in DWG; engineering validation explicitly not performed."
+    },
+    "freecad": {
+      "status": "IMPLEMENTED",
+      "scope": "Native Draft/Part schematic objects and labels; engineering validation explicitly not performed."
+    },
+    "revit": {
+      "status": "IMPLEMENTED_CODE_BUILD_PENDING",
+      "tool_id": "revit.create_mep_schematic",
+      "scope": "New typed builder creates editable native Revit DetailCurve and TextNote elements in the active floor plan, with explicit storey matching, route/device/envelope checks and receipt-bound native undo. It does not create connected Pipe/Duct/CableTray/Conduit systems."
+    },
+    "bimcraft": {
+      "status": "LIVE_NATIVE_COMMANDS_AVAILABLE_COMPOSITE_ORCHESTRATION_PENDING",
+      "commands": [
+        "pipe",
+        "duct",
+        "wire",
+        "ground_conductor",
+        "down_conductor",
+        "network"
+      ],
+      "scope": "Live BIMCraft catalogue exposes native pipe/duct/wire and network commands through the generic execute tool; no cross-host coordinated MEP orchestrator is yet integrated."
+    },
+    "remaining_before_claiming_coordinated_mep": [
+      "Compile and test the new Revit MEP schematic builder, then perform its real desktop create/undo/save/reopen test.",
+      "Materialize and verify original same-building MEP reference sheets, including the exact level and file bytes for the existing M-101 source page.",
+      "Select actual BIMCraft/Revit project pipe, duct, wire and system types from live project context; do not invent type names or sizes.",
+      "Implement connected Revit MEP systems and coordinated cross-host validation only after source dimensions, levels, types and user-approved requirements are available.",
+      "Capture native MEP source-to-output action traces in each required host; schematic builders are not evidence of a coordinated engineering design."
+    ]
   }
 }
