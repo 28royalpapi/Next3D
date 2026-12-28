@@ -37,12 +37,17 @@ internal static class AutoCADNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument floorPlanSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},
+         "required":["floor_plan_json"],"additionalProperties":false}
+        """);
         using JsonDocument inspectSchema = JsonDocument.Parse("""
         {"type":"object","properties":{},"additionalProperties":false}
         """);
         return new object[]
         {
             DescribeTool("autocad.create_line", lineSchema.RootElement, false),
+            DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
         };
     }
@@ -73,9 +78,57 @@ internal static class AutoCADNativeToolDispatcher
         return toolId switch
         {
             "autocad.create_line" => CreateLine(document, requestId, operationId, arguments),
+            "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
+    }
+
+    private static string CreateFloorPlan(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string json = ReadString(arguments, "floor_plan_json");
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("The approved AutoCAD floor-plan contract is empty.");
+        using JsonDocument parsed = JsonDocument.Parse(json);
+        IReadOnlyDictionary<string, object> receipt;
+        if (parsed.RootElement.TryGetProperty("levels", out JsonElement levels) &&
+            levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1)
+            receipt = FloorPlanBuilder.BuildMultiStorey(document, json, userApproved: true);
+        else
+            receipt = FloorPlanBuilder.Build(document, FloorPlanBuilder.FromContractJson(json), userApproved: true);
+        string[] nativeIds = CollectObjectIds(JsonSerializer.Serialize(receipt));
+        if (nativeIds.Length == 0)
+            throw new InvalidOperationException("AutoCAD floor-plan builder returned no native DWG object handles.");
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name,
+            tool_id = "autocad.create_floor_plan", status = "succeeded", verified = true,
+            native_operation = "NextAI.AutoCAD.FloorPlanBuilder native DWG database transaction",
+            native_object_ids = nativeIds, builder_receipt = receipt,
+            verification = new { object_handles_returned = nativeIds.Length, builder_transaction_committed = true },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string[] CollectObjectIds(string json)
+    {
+        using JsonDocument receipt = JsonDocument.Parse(json);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(JsonElement value, string key)
+        {
+            if (value.ValueKind == JsonValueKind.Object)
+                foreach (JsonProperty property in value.EnumerateObject()) Visit(property.Value, property.Name);
+            else if (value.ValueKind == JsonValueKind.Array &&
+                     (key.EndsWith("_ids", StringComparison.OrdinalIgnoreCase) ||
+                      key.EndsWith("_object_ids", StringComparison.OrdinalIgnoreCase)))
+                foreach (JsonElement item in value.EnumerateArray())
+                    if (item.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(item.ToString());
+            else if (value.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement item in value.EnumerateArray()) Visit(item, key);
+        }
+        Visit(receipt.RootElement, "");
+        return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
     }
 
     private static string CreateLine(Document document, string requestId, string operationId, JsonElement arguments)
