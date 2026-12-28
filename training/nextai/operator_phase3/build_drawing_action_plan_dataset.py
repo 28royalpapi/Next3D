@@ -1151,6 +1151,159 @@ def _architectural_principle_lesson_rows() -> list[dict[str, Any]]:
     return rows
 
 
+MEP_TEXT_CATALOG_PATH = Path("training/nextai/operator_phase2/mep_drawing_sources.v1.json")
+
+def _mep_text_reference_rows(repo_root: Path, principles: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Create honest source-description-only MEP planning lessons.
+
+    The nine CC0 source pages are catalogued, but their DXF bytes and rendered
+    images have not been materialized. These rows use the published text
+    descriptions only and are not image-conditioned drawing examples.
+    """
+    catalog_path = repo_root / MEP_TEXT_CATALOG_PATH
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    if (
+        catalog.get("schema_version") != "nextai.mep-drawing-source-catalog.v1"
+        or catalog.get("license") != "CC0-1.0"
+    ):
+        raise ActionPlanDatasetError("MEP text reference catalogue is not the expected CC0 source catalog.")
+    sources = catalog.get("sources") or []
+    if len(sources) != 9:
+        raise ActionPlanDatasetError("MEP text reference lessons require the nine-sheet CC0 source catalog.")
+    split_discipline = {
+        split: {discipline: 0 for discipline in ("hvac", "electrical", "plumbing")}
+        for split in SPLITS
+    }
+    rows: list[dict[str, Any]] = []
+    primary_tool = {
+        "autocad": "autocad.create_mep_schematic",
+        "revit": "revit.create_mep_schematic",
+        "freecad": "freecad.create_mep_schematic",
+        "bimcraft": "bimcraft.list_commands",
+    }
+    for source in sources:
+        source_id = str(source.get("id") or "")
+        split = str(source.get("split") or "")
+        discipline = str(source.get("discipline") or "")
+        if not source_id or split not in SPLITS or discipline not in split_discipline[split]:
+            raise ActionPlanDatasetError("MEP source description is missing its ID, split or discipline.")
+        if source.get("license") not in (None, "CC0-1.0"):
+            raise ActionPlanDatasetError("MEP source description has an unapproved licence.")
+        description = str(source.get("description") or "").strip()
+        if not description:
+            raise ActionPlanDatasetError("MEP source description is empty: " + source_id)
+        split_discipline[split][discipline] += 1
+        source_hash = canonical_sha({
+            "source_id": source_id,
+            "source_page_url": source.get("source_page_url"),
+            "description": description,
+            "license": "CC0-1.0",
+        })
+        for host in HOSTS:
+            tool_id = primary_tool[host]
+            tool = next((item for item in RUNTIME_TOOLS[host] if item["tool_id"] == tool_id), None)
+            tool_status = tool["status"] if tool else (
+                "live_mcp_command_discovery_required" if host == "bimcraft" else "no_direct_typed_tool_binding"
+            )
+            host_limit = (
+                "Current Revit MEP tool creates DetailCurve/TextNote schematic annotation only; it does not create connected Pipe, Duct, CableTray or Conduit systems."
+                if host == "revit" else
+                "Current AutoCAD MEP tool creates editable 2D schematic geometry/labels; it does not perform electrical, HVAC or hydraulic sizing."
+                if host == "autocad" else
+                "Current FreeCAD MEP tool creates editable native schematic objects; engineering connectivity/sizing and code compliance are not implied."
+                if host == "freecad" else
+                "Refresh live BIMCraft MCP tools/list and list_commands; use only command IDs and inputSchema exposed by the current connected project."
+            )
+            target = {
+                "plan_type": "proposed_native_action_plan_from_source_description",
+                "target_host": host,
+                "discipline": discipline,
+                "source_record_id": source_id,
+                "source_title": source.get("title"),
+                "source_description": description,
+                "source_page_url": source.get("source_page_url"),
+                "source_license": "CC0-1.0",
+                "source_declared_units": "millimetres, as stated by source catalog",
+                "source_image_materialized": False,
+                "source_dxf_materialized": False,
+                "image_conditioned": False,
+                "candidate_tool_id": tool_id,
+                "candidate_tool_status": tool_status,
+                "host_capability_limit": host_limit,
+                "planning_steps": [
+                    "Treat the published source description as a textual reference only; do not claim to have visually inspected an unavailable image.",
+                    "Identify only devices, symbols, routes, schedules, dimensions and notes explicitly listed in the source description.",
+                    "Discover the selected host's current live tool IDs and exact input schemas before proposing arguments.",
+                    "Separate drawing representation from engineering design: do not invent or calculate unprovided loads, cable ratings, duct sizes, airflows, pipe diameters, pressure, gradients or code compliance.",
+                    "Prepare a proposed ordered native schematic/object plan within the selected host's current adapter capability.",
+                    "Report missing image/source bytes and any native connector function gap before mutation.",
+                ],
+                "arguments_policy": "No coordinates or geometry can be recovered from the text description alone. An actual rendered source sheet and exact live host schemas are required before dimensioned native arguments are proposed.",
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+                "training_evidence_class": "proposed_native_action_plan_from_source_description",
+                "not_a_receipt": True,
+            }
+            user_context = {
+                "task": "prepare_a_proposed_host_specific_mep_action_plan_from_source_description",
+                "target_application": host,
+                "source_reference": {
+                    "id": source_id,
+                    "title": source.get("title"),
+                    "discipline": discipline,
+                    "description": description,
+                    "source_page_url": source.get("source_page_url"),
+                    "source_license": "CC0-1.0",
+                    "declared_drawing_units": "millimetres",
+                },
+                "available_runtime_tools": RUNTIME_TOOLS[host],
+                "instruction": (
+                    "This reference's original DXF and rendered image are not present in this action-plan pack. "
+                    "Use only the written description. Do not fabricate a drawing view, coordinate, dimension or native receipt. "
+                    "Return a host-specific proposed plan and explicitly state which visual/source information remains unavailable."
+                ),
+            }
+            rows.append(_append_message_row(
+                record_id=f"mep-text-{source_id}-{host}",
+                split=split,
+                split_group=f"mep-source-description:{source_id}",
+                source_group_sha256=source_hash,
+                host=host,
+                domain="mep_text_reference_action_plan",
+                stage="cad_bim_fluency",
+                system=_host_system_prompt(host, principles),
+                user_text=json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=None,
+                extra={
+                    "source_sheet_id": source_id,
+                    "source_discipline": discipline,
+                    "source_license": "CC0-1.0",
+                    "source_image_materialized": False,
+                    "source_dxf_materialized": False,
+                    "record_type": "mep_text_reference_action_plan",
+                    "training_evidence_class": "proposed_native_action_plan_from_source_description",
+                },
+            ))
+    if any(split_discipline[split] != {"hvac": 1, "electrical": 1, "plumbing": 1} for split in SPLITS):
+        raise ActionPlanDatasetError("Each MEP text-reference split must include one HVAC, electrical and plumbing source.")
+    return rows, {
+        "catalog_path": MEP_TEXT_CATALOG_PATH.as_posix(),
+        "catalog_sha256": sha256_file(catalog_path),
+        "publisher": catalog.get("publisher"),
+        "license": "CC0-1.0",
+        "source_record_count": len(sources),
+        "source_splits": split_discipline,
+        "host_plan_counts": {split: {host: 3 for host in HOSTS} for split in SPLITS},
+        "source_images_materialized": False,
+        "source_dxfs_materialized": False,
+        "native_execution_records": 0,
+        "native_trace_quota_contribution": 0,
+        "limitation": "These nine CC0 records are text-description-only MEP planning lessons. They are not image-conditioned examples, not a coordinated same-building package, and not native execution traces.",
+    }
+
+
 def _runtime_tool_lesson_rows(principles: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for host in HOSTS:
@@ -1294,6 +1447,9 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
         rows_by_split[row["split"]].append(row)
     for row in _architectural_principle_lesson_rows():
         rows_by_split[row["split"]].append(row)
+    mep_text_rows, mep_text_summary = _mep_text_reference_rows(repo_root, principles)
+    for row in mep_text_rows:
+        rows_by_split[row["split"]].append(row)
     for row in _runtime_tool_lesson_rows(principles):
         rows_by_split[row["split"]].append(row)
 
@@ -1407,6 +1563,7 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
                 "room/access topology supervision does not replace detailed door/window/wall construction sheets",
             ],
         },
+        "supplemental_mep_text_references": mep_text_summary,
         "capability_sources": {
             "operation_catalogue_path": CATALOGUE_PATH.as_posix(),
             "operation_catalogue_sha256": sha256_file(catalogue_path),
