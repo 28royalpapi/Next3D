@@ -85,6 +85,8 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertFalse(m101["positive_training_eligible"])
         self.assertIn("upper-floor HVAC", candidate["source_index_note"])
         self.assertIn("M-101 was already present in the 12/14 source registry", self.inventory["source_update_note"])
+        self.assertEqual(self.inventory["materialization_status"], "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED")
+        self.assertTrue(any("11 of 12 indexed sheet endpoints returned small DXF guard decoys" in item for item in self.inventory["key_gaps"]))
         self.assertEqual(self.inventory["package_gate"]["status"],
                          "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS")
 
