@@ -63,18 +63,19 @@ internal static class RevitNativeToolDispatcher
         if (!string.Equals(ActiveDocumentId(document), documentId, StringComparison.Ordinal))
             throw new InvalidOperationException("The active Revit project changed after this action was approved. Refresh the host context.");
         string requestId = ReadString(action, "request_id");
+        string operationId = ReadString(action, "operation_id");
         JsonElement arguments = action.GetProperty("arguments");
         string toolId = ReadString(action, "tool_id");
 
         return toolId switch
         {
-            "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, arguments),
-            "revit.inspect_project" => InspectProject(uiapp, document, requestId),
+            "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, operationId, arguments),
+            "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
         };
     }
 
-    private static string CreateModelCurve(UIApplication uiapp, Document document, string requestId, JsonElement arguments)
+    private static string CreateModelCurve(UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
     {
         if (ReadString(arguments, "units") != "mm" ||
             ReadString(arguments, "coordinate_system") != "project_internal_origin")
@@ -136,6 +137,7 @@ internal static class RevitNativeToolDispatcher
         return JsonSerializer.Serialize(new
         {
             request_id = requestId,
+            operation_id = operationId,
             host_id = "revit",
             host_version = uiapp.Application.VersionNumber,
             document_id = ActiveDocumentId(document),
@@ -159,7 +161,7 @@ internal static class RevitNativeToolDispatcher
         });
     }
 
-    private static string InspectProject(UIApplication uiapp, Document document, string requestId)
+    private static string InspectProject(UIApplication uiapp, Document document, string requestId, string operationId)
     {
         int elements = new FilteredElementCollector(document)
             .WhereElementIsNotElementType().GetElementCount();
