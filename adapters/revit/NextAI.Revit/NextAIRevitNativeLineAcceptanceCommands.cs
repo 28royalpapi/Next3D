@@ -142,8 +142,10 @@ public sealed class NextAIRevitNativeLineAcceptanceCommand : IExternalCommand
             Directory.CreateDirectory(RevitNativeLineAcceptance.AcceptanceDirectory);
             string projectPath = Path.Combine(
                 RevitNativeLineAcceptance.AcceptanceDirectory, "nextai-revit-native-line-acceptance.rvt");
-            if (File.Exists(projectPath)) File.Delete(projectPath);
-            document.SaveAs(projectPath, new SaveAsOptions { OverwriteExistingFile = true });
+            if (File.Exists(projectPath))
+                throw new InvalidOperationException(
+                    "The previous Revit acceptance RVT already exists. Archive it before running this test again: " + projectPath);
+            document.SaveAs(projectPath, new SaveAsOptions { OverwriteExistingFile = false });
 
             using JsonDocument createReceipt = RevitNativeLineAcceptance.ExecuteThroughNativeGateway(
                 uiapp, document, "revit.create_model_curve",
