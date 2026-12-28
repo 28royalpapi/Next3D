@@ -132,6 +132,30 @@ public partial class MainWindow : Window
                 MessageBox.Show(this, ex.Message, "NextAI handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
+        control.NativeActionApproved += (_, args) =>
+        {
+            try
+            {
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                if (liveStatus is null)
+                    throw new InvalidOperationException("The native host is not connected or its heartbeat is stale. Reconnect before approval.");
+                JsonElement status = liveStatus.RootElement;
+                string version = ReadString(status, "application_version", "");
+                string documentId = ReadString(status, "document_id", "");
+                if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
+                    throw new InvalidOperationException("The active native document/version is not available. Open a project and refresh the host context.");
+                string id = HostHandoffStore.PublishApprovedNativeAction(
+                    host.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson);
+                control.ReportProgress("Approved native operation queued for " + host.Name +
+                    " (request " + id[..8] + "). Waiting for the application's execution and verification receipt.");
+                HostState.Text = "Queued · native operation";
+            }
+            catch (Exception ex)
+            {
+                control.ReportProgress("Could not queue native operation: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "NextAI native action failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
         _assistant = control;
         AssistantSurface.Content = control;
     }
@@ -139,6 +163,9 @@ public partial class MainWindow : Window
     private string BuildLiveHostQuestionContext(string hostId, string hostName, string question)
     {
         JsonElement? catalog = null;
+        JsonElement? availableNativeTools = null;
+        string documentId = "";
+        string sessionId = "";
         string version = "not connected";
         string product = hostName;
         string adapter = "";
@@ -150,6 +177,11 @@ public partial class MainWindow : Window
             catalog = live.RootElement.Clone();
             version = _bimCraft.ServerVersion;
             captureStatus = ReadString(live.RootElement, "capture_status", "captured_from_live_bimcraft_mcp");
+            documentId = ReadString(live.RootElement, "document_id", "");
+            sessionId = ReadString(live.RootElement, "session_id", "");
+            if (live.RootElement.TryGetProperty("available_native_tools", out JsonElement tools) &&
+                tools.ValueKind == JsonValueKind.Array)
+                availableNativeTools = tools.Clone();
         }
         else
         {
@@ -160,6 +192,11 @@ public partial class MainWindow : Window
                 product = ReadString(root, "product_name", hostName);
                 version = ReadString(root, "application_version", "unknown");
                 adapter = ReadString(root, "adapter_id", "");
+                documentId = ReadString(root, "document_id", "");
+                sessionId = ReadString(root, "session_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
+                    tools.ValueKind == JsonValueKind.Array)
+                    availableNativeTools = tools.Clone();
                 if (root.TryGetProperty("native_ui_catalog", out JsonElement observed) &&
                     observed.ValueKind == JsonValueKind.Object)
                 {
@@ -179,6 +216,9 @@ public partial class MainWindow : Window
                 adapter,
                 connection = "not_connected_or_no_recent_native_heartbeat",
                 capture_status = captureStatus,
+                document_id = documentId,
+                session_id = sessionId,
+                available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
                 native_ui_catalog = (object?)null,
                 instruction = "Do not infer available commands from a product version or generic CAD knowledge. Ask the native connector to reconnect before relying on an unobserved UI surface."
             });
@@ -299,6 +339,9 @@ public partial class MainWindow : Window
             command_metadata = commandMetadata,
             observed_controls = rankedControls,
             mcp_tools = mcpTools,
+            document_id = documentId,
+            session_id = sessionId,
+            available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
             native_command_catalog = nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
                 ? (object?)null : nativeCommandCatalog,
             instruction = "This is a read-only observation of the actual live host UI. It is not an executable command permission. Match model changes to the host's exact typed API/tool schema and user-approval path."
