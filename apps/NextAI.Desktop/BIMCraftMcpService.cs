@@ -1320,7 +1320,6 @@ public sealed class BIMCraftMcpService : IDisposable
                 restored_model_sha256 = currentHash,
                 save = "PASS",
                 close_reopen = "PASS_USER_CONFIRMED_SAVED_PROJECT_CLOSED_AND_REOPENED_THEN_ACTIVE_MODEL_VERIFIED",
-                restored_model_sha256 = currentHash,
                 saved_bimcraft_sha256 = ComputeFileSha256(projectPath),
                 native_project = inspection,
                 verified_at_utc = DateTimeOffset.UtcNow.ToString("O")
