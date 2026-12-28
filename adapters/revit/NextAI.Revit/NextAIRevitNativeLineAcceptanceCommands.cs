@@ -59,8 +59,8 @@ internal static class RevitNativeLineAcceptance
 
             var claimed = HostHandoffStore.TryClaimNextNativeAction("revit", requestId)
                 ?? throw new InvalidOperationException("Revit could not claim the exact acceptance request from the shared native gateway.");
-            using JsonDocument envelope = claimed.Value.Envelope;
-            string processingPath = claimed.Value.ProcessingPath;
+            using JsonDocument envelope = claimed.Envelope;
+            string processingPath = claimed.ProcessingPath;
             try
             {
                 string result = RevitNativeToolDispatcher.Execute(uiapp, envelope.RootElement);
