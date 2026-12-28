@@ -60,6 +60,10 @@ Never split members of one reference group across train, validation and test. Ne
 
 ## Host capability catalogue
 
+Use `native_tool_capability_reference.v1.md` as the source-code-grounded inventory of the current typed operations and their limitations. The exact schemas still come from each running adapter's `BuildLiveTools()/build_live_tools()`, or BIMCraft's actual MCP `tools/list`/ `list_commands` response. Record the actual app version and hashes; do not fill a missing BIMCraft command from assumptions.
+
+## Host capability catalogue
+
 The plan must be based on the target application's tools, not on a generic list of CAD command names.
 
 For each host and exact application version, capture or verify:
