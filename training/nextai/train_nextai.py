@@ -534,6 +534,11 @@ def validate_operator_phase3_planning_manifest(
     image_split: dict[str, str] = {}
     from operator_phase3.prepare_action_plan_sft import build_completion, build_prompt
 
+    planning_budget = json.loads(
+        (Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json").read_text(encoding="utf-8")
+    )["planning_supervision"]
+    task_family_to_stage = planning_budget["task_family_to_stage"]
+
     for split in ("train", "validation", "test"):
         source_count = int(source_validation["split_counts"].get(split, 0))
         source_records: dict[str, dict[str, Any]] = {}
@@ -600,6 +605,11 @@ def validate_operator_phase3_planning_manifest(
                     raise ValueError(f"{rid}: prepared SFT reference-group provenance differs from reviewed source.")
                 if row.get("domain") != f"phase3_action_plan_{source_record['host']}_{source_record['task_family']}":
                     raise ValueError(f"{rid}: prepared SFT domain/host differs from reviewed source.")
+                expected_stage = task_family_to_stage.get(source_record["task_family"])
+                if row.get("curriculum_stage") != expected_stage:
+                    raise ValueError(f"{rid}: prepared SFT curriculum stage differs from reviewed source task family.")
+                if row.get("host_scope") != [source_record["host"]]:
+                    raise ValueError(f"{rid}: prepared SFT host scope differs from reviewed source.")
                 if row.get("schema_version") != "nextai.phase3.action-plan-sft-record.v2":
                     raise ValueError(f"{rid}: unsupported prepared SFT row schema.")
                 if row.get("phase") != "operator_phase3_planning" or row.get("split") != split:
