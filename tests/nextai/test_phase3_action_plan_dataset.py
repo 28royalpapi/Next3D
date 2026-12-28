@@ -183,6 +183,7 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
             "level": level,
             "source_type": "approved_reference_drawing",
         })
+    record["record_id"] = f"{split}-mep-{host}-001"
     record["task_family"] = "coordinated_mep_plan_interpretation"
     record["discipline"] = "coordinated_mep"
     record["level"] = "whole_building"
@@ -239,6 +240,9 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 "group_counts": {split: 2 for split in SPLITS},
                 "family_group_counts": family_counts,
                 "source_split_sha256": split_hashes,
+                "data_fingerprint": hashlib.sha256(
+                    "".join(split_hashes[split] for split in sorted(SPLITS)).encode("ascii")
+                ).hexdigest(),
             }),
             encoding="utf-8",
         )
