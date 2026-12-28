@@ -287,12 +287,13 @@ internal static class AutoCADNativeToolDispatcher
         return cylinder;
     }
 
-    private static Solid3d BuildControlledMechanicalSeed(JsonElement spec, double scale, out double[] expectedExtents, out string label, out string? threadNote)
+    private static Solid3d BuildControlledMechanicalSeed(JsonElement spec, double scale, out double[] expectedExtents, out string label, out string? threadNote, out double expectedVolumeMm3)
     {
         string drawingId = ReadString(spec, "drawing_id");
         if (!spec.TryGetProperty("geometry", out JsonElement geometry) || geometry.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Mechanical part geometry object is required.");
         threadNote = null;
+        expectedVolumeMm3 = 0;
 
         if (drawingId == "MCH-001")
         {
@@ -320,6 +321,10 @@ internal static class AutoCADNativeToolDispatcher
             if (slotWidth >= slotLength || slotY - slotWidth / 2 < 0 || slotY + slotWidth / 2 > y)
                 throw new InvalidDataException("Bracket obround slot dimensions lie outside the base plate.");
             expectedExtents = new[] { x, y, z };
+            expectedVolumeMm3 =
+                x * y * baseT + x * webT * webH
+                - 2 * Math.PI * Math.Pow(holeD / 2, 2) * webT
+                - 2 * (((slotLength - slotWidth) * slotWidth + Math.PI * Math.Pow(slotWidth / 2, 2)) * baseT);
             label = "MCH-001 L-shaped mounting bracket";
 
             Solid3d shape = CreateMechanicalBox(x, y, baseT, x / 2, y / 2, baseT / 2, scale);
@@ -400,6 +405,16 @@ internal static class AutoCADNativeToolDispatcher
                     throw new InvalidDataException("The specified keyway does not fit the central shaft body.");
                 double keyX = keyStart + (keyLengthBody - keyLength) / 2;
                 double keyCenterZ = keyBodyDiameter / 2 - keyDepth / 2 + 0.05;
+                double shaftVolume = segments.EnumerateArray().Sum(segment =>
+                    Math.PI * Math.Pow(PositiveSpecNumber(segment, "diameter") / 2, 2) *
+                    PositiveSpecNumber(segment, "length"));
+                double keyHalfWidth = keyWidth / 2;
+                double keyRadius = keyBodyDiameter / 2;
+                double keyRemovedVolume = keyLength * (
+                    keyHalfWidth * Math.Sqrt(keyRadius * keyRadius - keyHalfWidth * keyHalfWidth)
+                    + keyRadius * keyRadius * Math.Asin(keyHalfWidth / keyRadius)
+                    - keyWidth * (keyRadius - keyDepth));
+                expectedVolumeMm3 = shaftVolume - keyRemovedVolume;
                 using (Solid3d cutter = CreateMechanicalBox(keyLength, keyWidth, keyDepth + 0.1,
                     keyX + keyLength / 2, 0, keyCenterZ, scale))
                     shape.BooleanOperation(BooleanOperationType.BoolSubtract, cutter);
@@ -425,7 +440,7 @@ internal static class AutoCADNativeToolDispatcher
         using JsonDocument spec = JsonDocument.Parse(rawSpec);
         double scale = UnitScaleToDrawing(document.Database, "mm");
         Solid3d solid = BuildControlledMechanicalSeed(spec.RootElement, scale,
-            out double[] expected, out string label, out string? threadNote);
+            out double[] expected, out string label, out string? threadNote, out double expectedVolumeMm3);
         ObjectId id;
         try
         {
@@ -440,7 +455,11 @@ internal static class AutoCADNativeToolDispatcher
             if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d created)
                 throw new InvalidOperationException("AutoCAD could not read back its native 3DSOLID object.");
             extents = created.GeometricExtents;
+            double actualVolumeMm3 = created.MassProperties.Volume / Math.Pow(scale, 3);
             verify.Commit();
+            if (Math.Abs(actualVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                throw new InvalidOperationException("AutoCAD 3DSOLID volume does not match the controlled feature specification: " +
+                    JsonSerializer.Serialize(new { expected_mm3 = expectedVolumeMm3, actual_mm3 = actualVolumeMm3 }));
         }
         double[] actual = {
             (extents.MaxPoint.X - extents.MinPoint.X) * unitToMm,
@@ -460,8 +479,9 @@ internal static class AutoCADNativeToolDispatcher
             native_object_ids = new[] { id.Handle.ToString() },
             geometry = new { drawing_id = ReadString(spec.RootElement, "drawing_id"), units = "mm",
                 bounding_box_mm = new { x = actual[0], y = actual[1], z = actual[2] },
+                volume_mm3 = expectedVolumeMm3,
                 thread_designation = threadNote, thread_geometry = threadNote is null ? "not_applicable" : "not_generated" },
-            verification = new { native_solid_read_back = true, bounding_extents_match_spec = true },
+            verification = new { native_solid_read_back = true, bounding_extents_match_spec = true, volume_matches_feature_specification = true },
             limitations = new[] { "Controlled seed geometry only; not load-rated or release-for-manufacture.",
                 "Material, fits, tolerances, finish and manufacturing process are not inferred.",
                 "Thread designation is metadata; helical thread geometry is not generated." },
