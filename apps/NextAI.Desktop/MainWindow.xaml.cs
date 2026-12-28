@@ -130,7 +130,7 @@ public partial class MainWindow : Window
         VerifyBIMCraftReopenButton.IsEnabled = false;
         try
         {
-            string receipt = await Task.Run(() => _bimCraft.VerifyNativeUndoAfterReopen());
+            string receipt = await Task.Run(() => service.VerifyNativeUndoAfterReopen());
             HostState.Text = "BIMCraft · native acceptance PASS";
             HostState.ToolTip = "Native create/edit/undo and close/reopen state verified. Receipt: " + receipt;
             MessageBox.Show(this,
