@@ -222,7 +222,7 @@
     "phase2_final_adapter_attached_to_kaggle": false,
     "complete_phase3_training_record_count": 0,
     "reason": [
-      "The verified Phase 2 final adapter, training_result.json and training_config.json have been recovered by exact SHA-256 and uploaded as a private Kaggle dataset; the dataset read-back check is still running and the Phase 3 kernel has not been pushed.",
+      "The verified Phase 2 final adapter, training_result.json and training_config.json have been recovered by exact SHA-256 and uploaded as a private Kaggle dataset. Its seven-file read-back inventory passed. The dataset is listed in local Phase 3 kernel metadata but is not attached to a published kernel because the Phase 3 kernel has not been pushed.",
       "The two host examples are controlled acceptance/smoke examples, not allocated train/validation/test records.",
       "The four committed visual reference previews are not successful native reference-to-output reconstructions.",
       "No completed four-host source/requirement pairing and split-isolation corpus exists.",
@@ -230,7 +230,7 @@
     ],
     "phase2_final_adapter_dataset_created": true,
     "phase2_final_adapter_dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
-    "phase2_final_adapter_dataset_readback_verified": false
+    "phase2_final_adapter_dataset_readback_verified": true
   },
   "remaining_hosts": {
     "autocad": {
@@ -286,7 +286,7 @@
     "caveat": "These are automated source/API/prebuilt builds and read-only UI-capture contract tests. They are not native acceptance runs in installed AutoCAD, Revit, FreeCAD or BIMCraft."
   },
   "phase2_final_adapter_dataset": {
-    "status": "PRIVATE_DATASET_UPLOAD_ACCEPTED_READBACK_VERIFICATION_IN_PROGRESS",
+    "status": "PRIVATE_DATASET_CREATED_AND_READBACK_VERIFIED",
     "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
     "kaggle_upload_run_id": 52306557084,
     "dataset_sources_in_local_phase3_kernel_metadata": true,
@@ -299,7 +299,22 @@
     ],
     "post_training_report_cell": "ERROR_AFTER_TRAINING",
     "domain_evaluation": "PENDING",
-    "note": "The adapter and its exact training result/configuration were retrieved from the Phase 2 Kaggle output and matched the committed provenance. A private Kaggle dataset was created from those files; it has not yet been attached to a published Phase 3 kernel."
+    "note": "The adapter and its exact training result/configuration were retrieved from the Phase 2 Kaggle output and matched the committed provenance. A private Kaggle dataset was created from those files; it has not yet been attached to a published Phase 3 kernel.",
+    "readback_verification": {
+      "status": "PASS",
+      "workflow_run_id": 52307448163,
+      "file_count": 7,
+      "files": [
+        "README.md",
+        "phase2-final/adapter/adapter_config.json",
+        "phase2-final/adapter/adapter_model.safetensors",
+        "phase2-final/training_result.json",
+        "phase2-final/training_config.json",
+        "phase2-final/phase2_final_adapter_provenance.v1.json",
+        "phase2-final/phase2_final_adapter_input_verification_receipt.json"
+      ],
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52307448163"
+    }
   },
   "typed_native_acceptance": {
     "status": "NOT_RUN_FOR_ALL_FOUR_HOSTS",
