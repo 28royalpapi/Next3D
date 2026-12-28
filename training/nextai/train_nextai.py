@@ -1880,7 +1880,10 @@ def main() -> int:
     run_config = {
         "base_model": args.base_model,
         "phase": "operator_phase3" if args.phase3 else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
-        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,\n        "phase3_training_mode": args.phase3_mode if args.phase3 else None,\n        "phase3_training_evidence_class": (phase3_manifest.get("training_evidence_class") if args.phase3 and phase3_manifest else None),\n        "native_desktop_acceptance_status": ("REQUIRED_FOR_POST_TRAINING_RELEASE" if args.phase3 and args.phase3_mode == "action_plan" else ("PASS_PRETRAINING_TRACE_GATE" if args.phase3 and args.phase3_mode == "verified_native_trace" else None)),
+        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
+        "phase3_training_mode": args.phase3_mode if args.phase3 else None,
+        "phase3_training_evidence_class": (phase3_manifest.get("training_evidence_class") if args.phase3 and phase3_manifest else None),
+        "native_desktop_acceptance_status": ("REQUIRED_FOR_POST_TRAINING_RELEASE" if args.phase3 and args.phase3_mode == "action_plan" else ("PASS_PRETRAINING_TRACE_GATE" if args.phase3 and args.phase3_mode == "verified_native_trace" else None)),
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
