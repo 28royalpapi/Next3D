@@ -1134,6 +1134,8 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
         import torch as torch_module
 
     model = trainer.model
+    if getattr(trainer, "optimizer", None) is not None:
+        raise RuntimeError("Phase 3 smoke test must run before Trainer creates an optimizer.")
     starting_global_step = int(getattr(trainer.state, "global_step", 0))
     if starting_global_step != 0:
         raise RuntimeError(
@@ -1200,6 +1202,8 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
                 "The Phase 3 smoke test unexpectedly changed Trainer global_step "
                 f"from {starting_global_step} to {final_global_step}."
             )
+        if getattr(trainer, "optimizer", None) is not None:
+            raise RuntimeError("Phase 3 smoke test unexpectedly created an optimizer.")
         return {
             "status": "PASS",
             "mode": "single_image_conditioned_multimodal_forward_backward",
@@ -1211,6 +1215,7 @@ def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = No
             "trainable_lora_parameter_count": len(trainable_lora),
             "lora_parameters_with_gradients": len(gradients_present),
             "optimizer_step_called": False,
+            "optimizer_created": False,
         }
     finally:
         # Start the real 6,000-step run with clean gradients and no cached image
