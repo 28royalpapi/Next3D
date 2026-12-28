@@ -77,10 +77,23 @@ class NativeUiCatalogHandoffTests(unittest.TestCase):
 
         autocad = (ROOT / "adapters/autocad/NextAI.AutoCAD/NextAIExtension.cs").read_text(encoding="utf-8")
         revit = (ROOT / "adapters/revit/NextAI.Revit/NextAIApplication.cs").read_text(encoding="utf-8")
-        self.assertIn('NativeRibbonCatalog.Capture("autocad"', autocad)
-        self.assertIn("nativeUiCatalog: _nativeUiCatalog", autocad)
-        self.assertIn('NativeRibbonCatalog.Capture(\n            "revit"', revit)
-        self.assertIn("nativeUiCatalog: _nativeUiCatalog", revit)
+        self.assertIn('NativeRibbonCatalog.Capture("autocad", HostInfo.Version())', autocad)
+        self.assertIn("RefreshNativeUiCatalog();", autocad)
+        auto_poll = autocad.split("private static void PollApprovedHandoff()", 1)[1].split(
+            "internal static void HandoffFinished", 1
+        )[0]
+        self.assertIn("RefreshNativeUiCatalog();", auto_poll)
+        self.assertIn("nativeUiCatalog: _nativeUiCatalog", auto_poll)
+        self.assertIn("TimeSpan.FromSeconds(5)", autocad)
+
+        self.assertIn('NativeRibbonCatalog.Capture("revit", version)', revit)
+        self.assertIn("RefreshNativeUiCatalog(application.ControlledApplication.VersionNumber);", revit)
+        revit_poll = revit.split("private static void PollApprovedHandoff(string version)", 1)[1].split(
+            "internal static void HandoffFinished", 1
+        )[0]
+        self.assertIn("RefreshNativeUiCatalog(version);", revit_poll)
+        self.assertIn("nativeUiCatalog: _nativeUiCatalog", revit_poll)
+        self.assertIn("TimeSpan.FromSeconds(5)", revit)
 
     def test_freecad_captures_live_toolbars_and_commands_and_installs_the_collector(self):
         collector = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/native_ui_catalog.py").read_text(encoding="utf-8")
