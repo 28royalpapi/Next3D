@@ -26,16 +26,21 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
     def _assert_matrix_years(self, host: str):
         rows = self.plan["hosts"][host]["exact_years"]
         actual = {int(item["year"]) for item in rows}
-        start_year = 2015 if host == "autocad" else 2014
+        start_year = 2014
         self.assertEqual(actual, set(range(start_year, 2028)))
         self.assertEqual(len(rows), 2028 - start_year)
         self.assertTrue(all(item["native_desktop_acceptance"] == "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED"
                             for item in rows))
 
-    def test_autocad_2015_through_2027_are_all_individually_tracked(self):
+    def test_autocad_2014_through_2027_are_all_individually_tracked(self):
         self._assert_matrix_years("autocad")
         rows = {int(item["year"]): item for item in self.plan["hosts"]["autocad"]["exact_years"]}
-        self.assertNotIn(2014, rows)
+        self.assertEqual(rows[2014]["runtimes"], ["net40"])
+        self.assertEqual(rows[2014]["build_lane"], "local_autodesk_2014_sdk_compile_required")
+        self.assertEqual(rows[2014]["api_build_status"], "NOT_RUN_EXACT_19_1_REFERENCE_ASSEMBLIES_REQUIRED")
+        self.assertIn("19.1", rows[2014]["blocker"])
+        self.assertEqual(self.plan["hosts"]["autocad"]["requested_year_range"], "2014-2027")
+        self.assertEqual(self.compat["hosts"]["autocad"]["runtime"]["2014"]["sdk_release_series"], "R19.1")
         self.assertEqual(rows[2025]["runtimes"], ["net8", "net10"])
         self.assertEqual(rows[2026]["runtimes"], ["net8", "net10"])
         self.assertEqual(rows[2027]["runtimes"], ["net10"])
