@@ -245,9 +245,19 @@ def _collect_bimcraft_command_records(value: Any) -> list[dict[str, str]]:
                             "menu": menu,
                             "params": parameter_description,
                         }
-            for child in node.values():
+            for key, child in node.items():
                 if isinstance(child, (Mapping, list, tuple)):
                     visit(child)
+                elif key == "text" and isinstance(child, str):
+                    # MCP tools/call commonly wraps list_commands JSON in a
+                    # content[].text field. Parse only that defined transport
+                    # field; never parse arbitrary descriptions as instructions.
+                    text_value = child.strip()
+                    if text_value.startswith(("{", "[")):
+                        try:
+                            visit(json.loads(text_value))
+                        except json.JSONDecodeError:
+                            pass
         elif isinstance(node, (list, tuple)):
             for child in node:
                 visit(child)
@@ -280,7 +290,7 @@ def build_bimcraft_manifest(
     }
     commands = _collect_bimcraft_command_records(catalogue.get("native_command_catalog"))
     _require(commands,
-             "BIMCraft live list_commands native-command catalogue is missing or contains no exact command/parameter records.")
+             "BIMCraft live list_commands catalogue is missing or contains no exact command/parameter records.")
     surfaces = []
     for name in sorted(mcp_names):
         key = ("bimcraft." + name, next((v for (tool, v) in tools if tool == "bimcraft." + name), ""))
