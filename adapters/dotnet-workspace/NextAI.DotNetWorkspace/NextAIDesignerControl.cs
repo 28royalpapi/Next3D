@@ -30,7 +30,28 @@ namespace NextAI.DotNetWorkspace;
 public sealed class FloorPlanApprovedEventArgs : EventArgs
 {
     public string FloorPlanJson { get; }
-    public FloorPlanApprovedEventArgs(string floorPlanJson) => FloorPlanJson = floorPlanJson;
+    public string IdempotencyKey { get; }
+    public FloorPlanApprovedEventArgs(string floorPlanJson, string idempotencyKey)
+    {
+        FloorPlanJson = floorPlanJson;
+        IdempotencyKey = idempotencyKey;
+    }
+}
+
+public sealed class NativeActionApprovedEventArgs : EventArgs
+{
+    public string ToolId { get; }
+    public string SchemaHash { get; }
+    public string ArgumentsJson { get; }
+    public string IdempotencyKey { get; }
+
+    public NativeActionApprovedEventArgs(string toolId, string schemaHash, string argumentsJson, string idempotencyKey)
+    {
+        ToolId = toolId;
+        SchemaHash = schemaHash;
+        ArgumentsJson = argumentsJson;
+        IdempotencyKey = idempotencyKey;
+    }
 }
 
 /// <summary>
@@ -72,17 +93,17 @@ Return exactly one strict JSON object with these four properties: message (strin
 Use the AutoCAD desktop mental model: Ribbon, command line, DWG drawing tabs, Model Space/Paper Space, layers, Properties palette, UCS/WCS, object snaps, blocks, xrefs, polylines, lines, arcs, MText and dimensions.
 Native API family: C# with Autodesk.AutoCAD.ApplicationServices, DatabaseServices, EditorInput, Geometry, Runtime and Windows; the active Document/Database is authoritative. The adapter writes DWG entities inside AutoCAD command/document context and a Database Transaction.
 Translate a floor-plan proposal into editable DWG drafting entities on intentional layers. Check drawing units and UCS/WCS. Select the correct model/paper space. Closed polylines and labels are drafting geometry, NOT semantic BIM Rooms. Do not use FreeCAD Python, Revit DB objects or BIMCraft MCP commands.",
-            "freecad" or "nextcad" => @"ACTIVE HOST: FREECAD — PARAMETRIC / DOCUMENT-BASED CAD.
-Use the FreeCAD desktop mental model: Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport. Standalone FreeCAD and NextCAD are distinct host identities even though NextCAD is FreeCAD-based.
+            "freecad" => @"ACTIVE HOST: FREECAD — PARAMETRIC / DOCUMENT-BASED CAD.
+Use the FreeCAD desktop mental model: Workbench selector, Combo View, Model tree, Property editor, Task panel and 3D viewport.
 Native API family: FreeCAD's embedded Python, FreeCADGui, Part, Sketcher, PartDesign, Draft and Arch, plus the Qt/PySide binding shipped with this FreeCAD build. Work with the active App document, document objects, Body/Sketch/constraints/features, Placement, Shape and object links. Use native document transactions and recompute.
 Use parametric Sketcher/PartDesign objects when the task needs constrained CAD; use Part/Draft for appropriate geometry and drawing annotations; use Arch objects for architectural semantics only when the installed workbench exposes them. A generic solid is not automatically an Arch/BIM object. Never use AutoCAD command-line/Database APIs or assume Revit family semantics.",
             "revit" => @"ACTIVE HOST: AUTODESK REVIT — SEMANTIC BIM.
 Use the Revit desktop mental model: Ribbon, Project Browser, Properties palette, Levels, Grids, Families/Types, views, schedules, phases and worksets.
 Native API family: C# with RevitAPI.dll/RevitAPIUI.dll and Autodesk.Revit.DB, DB.Architecture, UI. Inspect the active UIApplication/UIDocument/Document, levels, wall types, family symbols and parameters. Queue model writes through ExternalEvent and execute on Revit's API thread inside a Transaction/TransactionGroup.
 Think in hosted building elements and relationships: Wall, Floor, Room, Level, FamilySymbol/FamilyInstance, room-bounding boundaries and parameters. A plan of lines is not a Revit BIM model. Doors/windows require compatible loaded family symbols and validated host placement. Do not use AutoCAD DWG entity APIs or FreeCAD document objects.",
-            "bimcraft" or "nextbim" => @"ACTIVE HOST: BIMCRAFT — SEMANTIC BIM VIA ITS RUST COMMAND ENGINE.
+            "bimcraft" => @"ACTIVE HOST: BIMCRAFT — SEMANTIC BIM VIA ITS RUST COMMAND ENGINE.
 Use BIMCraft's own desktop project/model browser, viewport and existing Assistant palette. Do not create a competing panel.
-Native integration is the BIMCraft local MCP bridge. Inspect serverInfo and negotiated protocol; use inspect_model, list_commands and query_elements to understand this exact running project. Only use a command ID and exact parameter schema returned by the live command catalogue. The adapter's approved execute path is the only write route. Never invent a command because another BIM product has an equivalent feature, and never execute generated scripts, macros or arbitrary console text.
+Native integration is the BIMCraft local MCP bridge. Inspect serverInfo and negotiated protocol; use inspect_model, list_commands and query_elements to understand this exact running project. Only use a command ID and machine-readable parameter schema returned by the live command catalogue. Prefer the live execute MCP tool when its input schema is advertised; use the script tool only for supported atomic batches with dry-run. A parameter contract that is prose-only is not executable by the typed operator. Use the receipt-bound undo tool only if the live registry advertises it. Never invent a command because another BIM product has an equivalent feature, and never execute generated scripts, macros or arbitrary console text.
 Preserve BIMCraft native element IDs, properties, levels/storeys and model relationships. Wall/door/window/room/floor operations may only be claimed if the exact live catalogue exposes and validates them. Do not substitute AutoCAD polylines or FreeCAD objects.",
             _ => @"ACTIVE HOST UNKNOWN. Ask the user which supported native application is open and do not propose host-specific API calls until the adapter supplies its identity and capabilities."
         };
@@ -107,8 +128,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly Canvas _preview;
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
+    private string? _pendingNativeAction;
+    private string? _pendingFloorPlanIdempotencyKey;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
+    public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
 
     public NextAIDesignerControl(
         string hostId,
@@ -337,7 +361,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _status.Text = message;
         if (message.IndexOf("committed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("validated", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("verified", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("rejected", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("could not queue", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("not completed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -429,6 +457,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         SetBusy(true);
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
+        _pendingNativeAction = null;
+        _pendingFloorPlanIdempotencyKey = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
@@ -441,9 +471,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ReportProgress("Sending request to the local NextAI model…");
             AgentTurn turn = await AskLocalModelAsync(question);
             Append("NextAI", turn.Message);
-            if (turn.FloorPlanJson != null)
+            if (turn.NativeActionJson != null)
+            {
+                _pendingNativeAction = turn.NativeActionJson;
+                _approve.IsEnabled = true;
+                ReportProgress("A host-native operation has been prepared from the active application's live tool schema. Review and approve before execution.");
+                Append("Proposed native operation", turn.Summary + Environment.NewLine +
+                    "No native object has been created. The connected application will execute this only after your approval.");
+            }
+            else if (turn.FloorPlanJson != null)
             {
                 _pendingFloorPlan = turn.FloorPlanJson;
+                _pendingFloorPlanIdempotencyKey = Guid.NewGuid().ToString("N");
                 _preview.Visibility = Visibility.Visible;
                 RenderFloorPlanPreview(_pendingFloorPlan);
                 _approve.IsEnabled = true;
@@ -820,6 +859,30 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "with its exact argument contract, user approval, native verification and a truthful execution receipt. " +
             "If the relevant UI/control is not present in the captured host version or the adapter has no matching native " +
             "operation, say so and ask for the missing capability rather than silently substituting another application.";
+        activeSystemPrompt += Environment.NewLine + Environment.NewLine +
+            "NATIVE ACTION PLANNING CONTRACT: host_context.project.available_native_tools contains the exact currently " +
+            "connected application's executable tool IDs, schema hashes and JSON input schemas. For a direct native edit " +
+            "(for example creating a line or inspecting the active model), select ONLY one matching tool from that array. " +
+            "Simple direct geometry and inspection requests do not require architectural intake questions: use the live " +
+            "native tool immediately when its required arguments are supplied, and ask only for missing arguments required " +
+            "by that exact schema. Return native_action with its exact tool_id, exact schema_hash, arguments conforming to " +
+            "that tool's input schema, and a short summary. Do not invent IDs, commands, parameters, or copy another host's " +
+            "operation. The structured response schema contains the live tool choices; if no suitable tool is offered, " +
+            "return native_action=null. Architectural floor-plan requests must continue through the existing validated " +
+            "floor_plan/building_spec approval flow and connected specialist native builders; do not replace that flow with " +
+            "arbitrary line calls. All native_action mutations wait for explicit user approval. Do not claim an operation " +
+            "is executed until a host receipt confirms its operation ID, native object IDs and post-execution verification. " +
+            "For MEP requests, select a host-native create_mep_schematic tool only when it appears in the live schema. " +
+            "AutoCAD requires the coordinated MEP drawing contract as mep_drawing_json. FreeCAD requires both the " +
+            "architectural plan contract and the MEP drawing contract. Preserve engineering_validation=not_performed and " +
+            "construction_approved=false; these schematic builders are not hydraulic, electrical-load, HVAC-sizing or " +
+            "code-compliance solvers. If the active host does not advertise a native MEP tool, report the capability as " +
+            "unavailable rather than drawing a symbol-only substitute. For BIMCraft, use only command IDs and " +
+            "machine-readable parameter schemas from the current live list_commands catalogue. Prefer bimcraft.execute " +
+            "when that MCP input schema is advertised; never guess parameters from prose. Use bimcraft.script only for " +
+            "supported atomic batches with dry-run. Use bimcraft.undo_native_action only when it appears in the active live " +
+            "tool registry and target a verified receipt from this same document. Never return shell, Python, C#, macros or " +
+            "arbitrary source code as a native action.";
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
@@ -1228,9 +1291,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         buildingSpecSchema,
                         new { type = "null" }
                     }
-                }
+                },
+                native_action = BuildNativeActionResponseSchema(projectContext, _hostId)
             },
-            required = new[] { "message", "brief_updates", "floor_plan", "building_spec" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
@@ -1307,6 +1371,25 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("user", userMessage));
         _history.Add(("assistant", raw));
         TrimHistory();
+
+        if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
+            nativeAction.ValueKind == JsonValueKind.Object)
+        {
+            ValidateNativeActionAgainstLiveTools(nativeAction, projectContext);
+            string nativeSummary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
+                ? summaryNode.GetString() ?? "Native operation ready for approval."
+                : "Native operation ready for approval.";
+            string nativeActionIdempotencyKey = Guid.NewGuid().ToString("N");
+            string nativeActionEnvelope = JsonSerializer.Serialize(new
+            {
+                tool_id = ReadJsonString(nativeAction, "tool_id"),
+                schema_hash = ReadJsonString(nativeAction, "schema_hash"),
+                arguments = nativeAction.GetProperty("arguments"),
+                summary = nativeSummary,
+                idempotency_key = nativeActionIdempotencyKey
+            });
+            return new AgentTurn(message, null, nativeSummary, nativeActionEnvelope);
+        }
 
         if (!string.IsNullOrWhiteSpace(requiredClarification))
         {
@@ -3327,6 +3410,35 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void ApprovePlan()
     {
+        if (_pendingNativeAction is not null)
+        {
+            using JsonDocument pending = JsonDocument.Parse(_pendingNativeAction);
+            JsonElement action = pending.RootElement;
+            string toolId = action.GetProperty("tool_id").GetString() ?? "";
+            string summary = action.GetProperty("summary").GetString() ?? "native operation";
+            MessageBoxResult nativeAnswer = MessageBox.Show(
+                "Approve this native operation in the active " + _hostId + " application?\n\n" +
+                summary + "\n\nTool: " + toolId + "\nNo operation has been executed yet.",
+                "Approve NextAI native operation", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (nativeAnswer != MessageBoxResult.Yes)
+            {
+                _pendingNativeAction = null;
+                _approve.IsEnabled = false;
+                ReportProgress("Native operation declined. No application changes were made.");
+                return;
+            }
+            string schemaHash = action.GetProperty("schema_hash").GetString() ?? "";
+            string argumentsJson = action.GetProperty("arguments").GetRawText();
+            _pendingNativeAction = null;
+            _approve.IsEnabled = false;
+            SetBusy(true);
+            ReportProgress("Approved. Sending the typed native action to the connected " + _hostId + " adapter…");
+            string idempotencyKey = action.GetProperty("idempotency_key").GetString() ?? "";
+            NativeActionApproved?.Invoke(this, new NativeActionApprovedEventArgs(
+                toolId, schemaHash, argumentsJson, idempotencyKey));
+            return;
+        }
+
         if (_pendingFloorPlan == null) return;
         MessageBoxResult answer = MessageBox.Show(
             "Generate these native objects in the open " + _hostId + " project? This is a proposed layout, not planning approval.",
@@ -3341,11 +3453,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             return;
         }
         string approved = _pendingFloorPlan;
+        string floorPlanIdempotencyKey = _pendingFloorPlanIdempotencyKey ?? Guid.NewGuid().ToString("N");
         _pendingFloorPlan = null;
+        _pendingFloorPlanIdempotencyKey = null;
         _approve.IsEnabled = false;
         SetBusy(true);
         ReportProgress("Approved. Queuing native " + _hostId + " objects in the active project…");
-        PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved));
+        PlanApproved?.Invoke(this, new FloorPlanApprovedEventArgs(approved, floorPlanIdempotencyKey));
     }
 
     private void Append(string role, string message)
@@ -3359,16 +3473,90 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         while (_history.Count > 16) _history.RemoveAt(0);
     }
 
+    private static object BuildNativeActionResponseSchema(object projectContext, string hostId)
+    {
+        var choices = new List<object>();
+        if (projectContext is JsonElement project &&
+            project.TryGetProperty("available_native_tools", out JsonElement tools) &&
+            tools.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                if (ReadJsonString(tool, "host") != hostId ||
+                    !tool.TryGetProperty("tool_id", out JsonElement idNode) ||
+                    !tool.TryGetProperty("schema_sha256", out JsonElement hashNode) ||
+                    !tool.TryGetProperty("schema", out JsonElement inputSchema) ||
+                    idNode.ValueKind != JsonValueKind.String ||
+                    hashNode.ValueKind != JsonValueKind.String ||
+                    inputSchema.ValueKind != JsonValueKind.Object)
+                    continue;
+                string toolId = idNode.GetString() ?? "";
+                string schemaHash = hashNode.GetString() ?? "";
+                if (!toolId.StartsWith(hostId + ".", StringComparison.Ordinal) ||
+                    !Regex.IsMatch(schemaHash, "^[0-9a-f]{64}$"))
+                    continue;
+                choices.Add(new
+                {
+                    type = "object",
+                    properties = new Dictionary<string, object>
+                    {
+                        ["tool_id"] = new { type = "string", @enum = new[] { toolId } },
+                        ["schema_hash"] = new { type = "string", @enum = new[] { schemaHash } },
+                        ["arguments"] = JsonSerializer.Deserialize<object>(inputSchema.GetRawText())!,
+                        ["summary"] = new { type = "string", minLength = 1, maxLength = 500 }
+                    },
+                    required = new[] { "tool_id", "schema_hash", "arguments", "summary" },
+                    additionalProperties = false
+                });
+            }
+        }
+        choices.Add(new { type = "null" });
+        return new { anyOf = choices.ToArray() };
+    }
+
+    private static string ReadJsonString(JsonElement value, string property) =>
+        value.ValueKind == JsonValueKind.Object &&
+        value.TryGetProperty(property, out JsonElement node) &&
+        node.ValueKind == JsonValueKind.String
+            ? node.GetString() ?? string.Empty : string.Empty;
+
+    private void ValidateNativeActionAgainstLiveTools(JsonElement action, object projectContext)
+    {
+        if (projectContext is not JsonElement project ||
+            !project.TryGetProperty("available_native_tools", out JsonElement tools) ||
+            tools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The active host has not published live executable native tools. No action was queued.");
+
+        string toolId = ReadJsonString(action, "tool_id");
+        string schemaHash = ReadJsonString(action, "schema_hash");
+        if (!toolId.StartsWith(_hostId + ".", StringComparison.Ordinal))
+            throw new InvalidOperationException("NextAI selected a native tool belonging to another application.");
+        foreach (JsonElement tool in tools.EnumerateArray())
+        {
+            if (ReadJsonString(tool, "tool_id") != toolId) continue;
+            if (ReadJsonString(tool, "host") != _hostId ||
+                ReadJsonString(tool, "schema_sha256") != schemaHash ||
+                !tool.TryGetProperty("schema", out JsonElement schema))
+                throw new InvalidOperationException("NextAI's native tool identity or schema hash does not match the live host catalogue.");
+            JsonElement arguments = action.GetProperty("arguments");
+            HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+            return;
+        }
+        throw new InvalidOperationException("NextAI selected a tool that the active application does not currently advertise.");
+    }
+
     private sealed class AgentTurn
     {
         public string Message { get; }
         public string? FloorPlanJson { get; }
         public string Summary { get; }
-        public AgentTurn(string message, string? floorPlanJson, string summary)
+        public string? NativeActionJson { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary, string? nativeActionJson = null)
         {
             Message = message;
             FloorPlanJson = floorPlanJson;
             Summary = summary;
+            NativeActionJson = nativeActionJson;
         }
     }
 }

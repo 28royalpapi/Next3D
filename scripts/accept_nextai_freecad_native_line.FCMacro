@@ -1,0 +1,277 @@
+# -*- coding: utf-8 -*-
+"""Run inside the installed FreeCAD GUI using Macro > Macros > Execute.
+
+This test exercises the same local typed native-action handoff as the desktop.
+It creates a separate document, edits the native Draft object, invokes FreeCAD's
+actual GUI Undo command, saves FCStd, closes/reopens it, and verifies persistence.
+It does not create a simulated CAD file or rely on a headless App-only session.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+import uuid
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+HERE = Path(__file__).resolve().parent
+WORKBENCH = HERE.parent / "adapters" / "freecad" / "NextAIWorkbench"
+UNIVERSAL_HOST = HERE.parent / "adapters" / "universal-host"
+sys.path.insert(0, str(WORKBENCH))
+sys.path.insert(0, str(UNIVERSAL_HOST))
+
+from native_action_dispatcher import build_live_tools, execute_native_action, SESSION_ID
+from host_handoff import (
+    complete_native_action,
+    publish_approved_native_action,
+    claim_next_native_action,
+    read_native_action_result,
+    write_connector_status,
+)
+
+if os.environ.get("NEXTAI_FREECAD_ACCEPTANCE_DIR"):
+    _default_acceptance_dir = Path(os.environ["NEXTAI_FREECAD_ACCEPTANCE_DIR"])
+elif os.name == "nt":
+    _local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    _default_acceptance_dir = _local_app_data / "NextAI" / "acceptance"
+else:
+    _default_acceptance_dir = Path.home() / ".local" / "share" / "NextAI" / "acceptance"
+OUTPUT_DIR = _default_acceptance_dir
+PROJECT_PATH = OUTPUT_DIR / "nextai-freecad-native-line-acceptance.FCStd"
+RECEIPT_PATH = OUTPUT_DIR / "nextai-freecad-native-line-acceptance.json"
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tool_schema(tool_id: str) -> dict:
+    matches = [tool for tool in build_live_tools() if tool.get("tool_id") == tool_id]
+    if len(matches) != 1:
+        raise RuntimeError("FreeCAD live dispatcher did not advertise exactly one " + tool_id)
+    return matches[0]
+
+
+def run_gateway_action(doc, tool_id: str, arguments: dict) -> dict:
+    tool = tool_schema(tool_id)
+    version = ".".join(str(part) for part in App.Version())
+    write_connector_status(
+        "freecad", "FreeCAD", version,
+        "freecad-native-python-workbench", "0.3.0",
+        connected=True,
+        native_ui_catalog=None,
+        available_native_tools=build_live_tools(),
+        document_id=doc.Name,
+        session_id=SESSION_ID,
+    )
+    key = uuid.uuid4().hex
+    queued = publish_approved_native_action(
+        "freecad", version, doc.Name, tool_id,
+        tool["schema_sha256"], arguments, idempotency_key=key,
+    )
+    claimed = claim_next_native_action(
+        "freecad", version, doc.Name, SESSION_ID
+    )
+    if claimed is None:
+        raise RuntimeError("FreeCAD failed to claim request " + queued["request_id"])
+    envelope, processing_path = claimed
+    if envelope.get("request_id") != queued["request_id"]:
+        raise RuntimeError("FreeCAD claimed a different native action than the acceptance request.")
+    try:
+        result = execute_native_action(App, envelope)
+        complete_native_action(envelope, processing_path, result)
+    except Exception as exc:
+        failure = {
+            "request_id": envelope.get("request_id"),
+            "operation_id": envelope.get("operation_id"),
+            "host_id": "freecad",
+            "status": "failed",
+            "verified": False,
+            "native_operation": "not_completed",
+            "native_object_ids": [],
+            "error": str(exc),
+            "saved": False,
+            "save_reopen": "not_performed",
+        }
+        complete_native_action(envelope, processing_path, failure)
+        raise
+    receipt = read_native_action_result(queued["request_id"])
+    if not isinstance(receipt, dict):
+        raise RuntimeError("FreeCAD native action receipt was not persisted.")
+    if receipt.get("result", {}).get("status") != "succeeded" or receipt.get("result", {}).get("verified") is not True:
+        raise RuntimeError("FreeCAD native action was not verified: " + json.dumps(receipt, indent=2))
+    return receipt
+
+
+def main():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    # Never close or overwrite an unrelated user project.
+    report = {
+        "schema_version": "nextai.freecad.native-line-acceptance.v1",
+        "status": "FAIL",
+        "host_id": "freecad",
+        "host_version": ".".join(str(part) for part in App.Version()),
+        "host_process_id": os.getpid(),
+        "acceptance_project": str(PROJECT_PATH),
+        "native_operations": [],
+        "real_gui_undo": "NOT_RUN",
+        "save": "NOT_RUN",
+        "close_reopen": "NOT_RUN",
+        "simulation": False,
+    }
+
+    try:
+        if PROJECT_PATH.exists():
+            raise RuntimeError(
+                "The previous FreeCAD acceptance file already exists. Move it to an archive location before running a new test: "
+                + str(PROJECT_PATH)
+            )
+        doc = App.newDocument("NextAINativeLineAcceptance")
+        Gui.activateWorkbench("DraftWorkbench")
+        Gui.activeDocument().activeView().viewAxonometric()
+        Gui.activeDocument().activeView().fitAll()
+
+        created = run_gateway_action(doc, "freecad.create_draft_line", {
+            "start": [0, 0, 0],
+            "end": [5000, 0, 0],
+            "units": "mm",
+            "coordinate_system": "document_world",
+            "label": "NextAI Native Acceptance Line",
+        })
+        created_result = created["result"]
+        object_name = created_result["native_object_ids"][0]
+        line = doc.getObject(object_name)
+        # Draft TypeId varies by FreeCAD release; the Start/End property contract
+        # plus Shape and document membership verifies the native Draft object.
+        if line is None or line.Document != doc or not all(
+            prop in line.PropertiesList for prop in ("Start", "End")
+        ):
+            raise RuntimeError("Created object is not an editable native Draft line.")
+        if (line.Start - App.Vector(0, 0, 0)).Length > 1e-7 or \
+           (line.End - App.Vector(5000, 0, 0)).Length > 1e-7:
+            raise RuntimeError("Created Draft line has incorrect geometry.")
+        report["native_operations"].append({
+            "phase": "create",
+            "request_id": created["request"]["request_id"],
+            "operation_id": created["request"]["operation_id"],
+            "tool_id": created_result["tool_id"],
+            "schema_hash": created["request"]["schema_hash"],
+            "native_object_ids": created_result["native_object_ids"],
+            "geometry_mm": {"start": [0, 0, 0], "end": [5000, 0, 0], "length": line.Shape.Length},
+            "status": "PASS",
+        })
+
+        edited = run_gateway_action(doc, "freecad.modify_draft_line", {
+            "object_name": object_name,
+            "start": [0, 0, 0],
+            "end": [6000, 0, 0],
+            "units": "mm",
+            "coordinate_system": "document_world",
+        })
+        line = doc.getObject(object_name)
+        if line is None or abs(line.Shape.Length - 6000) > 1e-5:
+            raise RuntimeError("FreeCAD native Draft line edit to 6,000 mm was not applied.")
+        report["native_operations"].append({
+            "phase": "edit",
+            "request_id": edited["request"]["request_id"],
+            "operation_id": edited["request"]["operation_id"],
+            "tool_id": edited["result"]["tool_id"],
+            "schema_hash": edited["request"]["schema_hash"],
+            "native_object_ids": edited["result"]["native_object_ids"],
+            "geometry_mm": {"start": [0, 0, 0], "end": [6000, 0, 0], "length": line.Shape.Length},
+            "status": "PASS",
+        })
+
+        # This is FreeCAD GUI's actual Undo command, not doc.abortTransaction()
+        # or a programmatic restoration. The edit transaction must be the latest action.
+        Gui.runCommand("Std_Undo")
+        undo_operation_id = uuid.uuid4().hex
+        doc.recompute()
+        line = doc.getObject(object_name)
+        if line is None or (line.Start - App.Vector(0, 0, 0)).Length > 1e-7 or \
+           (line.End - App.Vector(5000, 0, 0)).Length > 1e-7 or \
+           abs(line.Shape.Length - 5000) > 1e-5:
+            raise RuntimeError("FreeCAD's real Std_Undo did not restore the original 5,000 mm Draft line.")
+        report["real_gui_undo"] = "PASS"
+        report["undo_operation_id"] = undo_operation_id
+        report["undo_of_request_id"] = edited["request"]["request_id"]
+        report["undo_mechanism"] = "FreeCADGui.runCommand('Std_Undo')"
+        report["undo_verified_geometry_mm"] = {
+            "start": [line.Start.x, line.Start.y, line.Start.z],
+            "end": [line.End.x, line.End.y, line.End.z],
+            "length": line.Shape.Length,
+        }
+
+        Gui.activeDocument().activeView().fitAll()
+        doc.recompute()
+        doc.saveAs(str(PROJECT_PATH))
+        if not PROJECT_PATH.is_file() or PROJECT_PATH.stat().st_size <= 0:
+            raise RuntimeError("FreeCAD did not save the acceptance FCStd.")
+        saved_hash = sha256(PROJECT_PATH)
+        report["save"] = "PASS"
+        report["saved_fcstd_sha256"] = saved_hash
+        report["native_object_count_before_close"] = len(doc.Objects)
+
+        original_doc_name = doc.Name
+        App.closeDocument(original_doc_name)
+        if App.getDocument(original_doc_name) is not None:
+            raise RuntimeError("FreeCAD did not close the acceptance document.")
+        reopened = App.openDocument(str(PROJECT_PATH))
+        Gui.activeDocument().activeView().fitAll()
+        reopened.recompute()
+        persisted = reopened.getObject(object_name)
+        if persisted is None or not all(p in persisted.PropertiesList for p in ("Start", "End")):
+            raise RuntimeError("The reopened FCStd does not contain the original native Draft object.")
+        if (persisted.Start - App.Vector(0, 0, 0)).Length > 1e-7 or \
+           (persisted.End - App.Vector(5000, 0, 0)).Length > 1e-7 or \
+           abs(persisted.Shape.Length - 5000) > 1e-5:
+            raise RuntimeError("The native Draft geometry changed after close/reopen.")
+        actual_hash = sha256(PROJECT_PATH)
+        if actual_hash != saved_hash:
+            raise RuntimeError("FCStd file hash changed after reopening; investigate external modification.")
+        if len(reopened.Objects) != report["native_object_count_before_close"]:
+            raise RuntimeError("Native object count changed after FreeCAD close/reopen.")
+        report["close_reopen"] = "PASS"
+        report["reopened_document"] = reopened.Name
+        report["native_object_count_after_reopen"] = len(reopened.Objects)
+        report["reopened_native_object"] = {
+            "name": persisted.Name,
+            "label": persisted.Label,
+            "type_id": persisted.TypeId,
+            "start_mm": [persisted.Start.x, persisted.Start.y, persisted.Start.z],
+            "end_mm": [persisted.End.x, persisted.End.y, persisted.End.z],
+            "length_mm": float(persisted.Shape.Length),
+        }
+        report["reopened_fcstd_sha256"] = actual_hash
+        report["status"] = "PASS"
+    except Exception:
+        report["error"] = traceback.format_exc()
+        report["status"] = "FAIL"
+    finally:
+        RECEIPT_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        App.Console.PrintMessage(
+            "NEXTAI FREECAD NATIVE LINE ACCEPTANCE: %s\nRECEIPT: %s\n"
+            % (report["status"], RECEIPT_PATH)
+        )
+        if report["status"] == "PASS":
+            try:
+                from PySide import QtWidgets
+                QtWidgets.QMessageBox.information(
+                    Gui.getMainWindow(), "NextAI FreeCAD acceptance",
+                    "FULL PASS: create, edit, real FreeCAD Undo, save, close/reopen and native Draft geometry verification.\n\n"
+                    + str(RECEIPT_PATH),
+                )
+            except Exception:
+                pass
+
+
+main()

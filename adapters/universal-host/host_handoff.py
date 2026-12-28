@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 import json, os, uuid
 from math import isfinite
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
+import hashlib
 
 SUPPORTED_HOSTS = {"autocad", "revit", "freecad", "bimcraft"}
 HANDOFF_SCHEMA = "1.0.0"
@@ -30,7 +31,9 @@ def _write_json(path: Path, value: Mapping[str, Any]) -> None:
 
 def write_connector_status(host_id: str, product_name: str, application_version: str,
                            adapter_id: str, adapter_version: str, connected: bool = True,
-                           native_ui_catalog: Mapping[str, Any] | None = None) -> dict:
+                           native_ui_catalog: Mapping[str, Any] | None = None,
+                           available_native_tools: Sequence[Mapping[str, Any]] | None = None,
+                           document_id: str = "", session_id: str | None = None) -> dict:
     host = _host(host_id)
     if native_ui_catalog is not None:
         if not isinstance(native_ui_catalog, Mapping):
@@ -48,6 +51,9 @@ def write_connector_status(host_id: str, product_name: str, application_version:
         "adapter_id": str(adapter_id)[:120], "adapter_version": str(adapter_version)[:80],
         "operating_system": "windows", "status": "connected" if connected else "disconnected",
         "native_ui_catalog": dict(native_ui_catalog) if connected and native_ui_catalog is not None else None,
+        "available_native_tools": [dict(tool) for tool in available_native_tools] if connected and available_native_tools is not None else None,
+        "document_id": str(document_id) if connected else "",
+        "session_id": (str(session_id) if session_id else f"{host}:{adapter_id}:{application_version}:{os.getpid()}") if connected else "",
         "last_seen_utc": datetime.now(timezone.utc).isoformat(),
     }
     _write_json(root_dir() / "connectors" / f"{host}.json", status)
@@ -297,6 +303,246 @@ def publish_approved_multistorey_mep(
         "sheet_count": package["sheet_count"],
         "path": str(path),
     }
+
+
+
+def _canonical(value: Any) -> bytes:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+
+
+def _schema_sha256(schema: Mapping[str, Any]) -> str:
+    return hashlib.sha256(_canonical(schema)).hexdigest()
+
+
+def publish_approved_native_action(host_id: str, application_version: str, document_id: str,
+                                   tool_id: str, schema_hash: str,
+                                   arguments: Mapping[str, Any],
+                                   idempotency_key: str | None = None) -> dict:
+    """Queue an approved action with durable, cross-process duplicate protection."""
+    host = _host(host_id)
+    status = connector_status(host, max_age_seconds=30)
+    if status is None:
+        raise HandoffError("The target native application is not connected or its heartbeat is stale.")
+    if status.get("application_version") != application_version:
+        raise HandoffError("The connected host version changed; refresh the live tool catalogue.")
+    if status.get("document_id") != document_id:
+        raise HandoffError("The active native document changed; refresh the host context.")
+    tools = status.get("available_native_tools")
+    if not isinstance(tools, list):
+        raise HandoffError("The connected host has not published live executable native tools.")
+    tool = next((item for item in tools if isinstance(item, Mapping)
+                 and item.get("tool_id") == tool_id), None)
+    if tool is None or tool.get("host") != host:
+        raise HandoffError(f"The active host does not advertise native tool {tool_id!r}.")
+    schema = tool.get("schema")
+    if not isinstance(schema, Mapping):
+        raise HandoffError("The advertised native tool has no JSON input schema.")
+    actual_hash = _schema_sha256(schema)
+    if actual_hash != schema_hash or tool.get("schema_sha256") != actual_hash:
+        raise HandoffError("The native tool schema changed after planning; refresh the live tool catalogue.")
+    if not isinstance(arguments, Mapping):
+        raise HandoffError("Native tool arguments must be an object.")
+    from nextai_host_core import _schema_error
+    error = _schema_error(dict(arguments), schema)
+    if error:
+        raise HandoffError("Native action arguments failed live schema validation: " + error)
+
+    read_only = tool.get("read_only") is True
+    key = (idempotency_key or uuid.uuid4().hex).strip().lower()
+    if len(key) != 32 or any(char not in "0123456789abcdef" for char in key):
+        raise HandoffError("Native action idempotency_key must be a 32-character hexadecimal token.")
+
+    fingerprint_payload = {
+        "host": host,
+        "host_version": application_version,
+        "session_id": status.get("session_id", ""),
+        "document_id": document_id,
+        "tool_id": tool_id,
+        "schema_hash": actual_hash,
+        "arguments": dict(arguments),
+    }
+    payload_hash = hashlib.sha256(_canonical(fingerprint_payload)).hexdigest()
+    request_id = uuid.uuid4().hex
+    envelope = {
+        "schema_version": "nextai.native-action.v1",
+        "request_id": request_id,
+        "operation_id": uuid.uuid4().hex,
+        "session_id": status.get("session_id", ""),
+        "host_id": host,
+        "host_version": application_version,
+        "document_id": document_id,
+        "tool_id": tool_id,
+        "schema_hash": actual_hash,
+        "arguments": dict(arguments),
+        "approval_required": not read_only,
+        "approval_status": "not_required" if read_only else "approved",
+        "idempotency_key": key,
+        "payload_hash": payload_hash,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "state": "queued",
+    }
+
+    native_root = root_dir() / "native-actions"
+    idempotency_dir = native_root / "idempotency" / host
+    idempotency_dir.mkdir(parents=True, exist_ok=True)
+    record_path = idempotency_dir / f"{key}.json"
+    envelope_json = json.dumps(envelope, ensure_ascii=False, indent=2, allow_nan=False)
+    try:
+        descriptor = os.open(str(record_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        try:
+            existing = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise HandoffError("The persisted idempotency record is unreadable; refusing an unsafe retry.") from exc
+        if existing.get("payload_hash") != payload_hash:
+            raise HandoffError(
+                "This idempotency key was already used for a different native action. "
+                "Create a new action approval for a distinct operation."
+            )
+        original_id = str(existing.get("request_id") or "")
+        if len(original_id) != 32 or any(char not in "0123456789abcdef" for char in original_id):
+            raise HandoffError("The persisted idempotency record contains an invalid request ID.")
+        result_path = native_root / "results" / f"{original_id}.json"
+        processing_path = native_root / "processing" / host / f"{original_id}.json"
+        pending_path = native_root / "pending" / host / f"{original_id}.json"
+        if not result_path.exists() and not processing_path.exists() and not pending_path.exists():
+            _write_json(pending_path, existing)
+        return {
+            "request_id": original_id, "host_id": host, "tool_id": tool_id,
+            "status": "deduplicated", "path": str(pending_path),
+            "idempotency_key": key,
+        }
+
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(envelope_json)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+    pending = native_root / "pending" / host / f"{request_id}.json"
+    _write_json(pending, envelope)
+    return {
+        "request_id": request_id, "host_id": host, "tool_id": tool_id,
+        "status": "queued", "path": str(pending), "idempotency_key": key,
+    }
+
+def claim_next_native_action(host_id: str, application_version: str,
+                             document_id: str, session_id: str) -> tuple[dict, Path] | None:
+    """Claim only a fresh action addressed to this exact host process and document."""
+    host = _host(host_id)
+    status = connector_status(host, max_age_seconds=30)
+    if status is None:
+        return None
+    if (status.get("application_version") != application_version
+            or status.get("document_id") != document_id
+            or status.get("session_id") != session_id):
+        return None
+    pending = root_dir() / "native-actions" / "pending" / host
+    processing = root_dir() / "native-actions" / "processing" / host
+    if not pending.is_dir():
+        return None
+    processing.mkdir(parents=True, exist_ok=True)
+    for path in sorted(pending.glob("*.json")):
+        target = processing / path.name
+        try:
+            os.replace(path, target)
+        except OSError:
+            continue
+        value: dict[str, Any] | None = None
+        try:
+            value = json.loads(target.read_text(encoding="utf-8"))
+            if (value.get("schema_version") != "nextai.native-action.v1"
+                    or value.get("host_id") != host
+                    or value.get("host_version") != application_version
+                    or value.get("document_id") != document_id
+                    or value.get("session_id") != session_id
+                    or value.get("approval_status") not in {"approved", "not_required"}
+                    or (value.get("approval_required") is True and value.get("approval_status") != "approved")):
+                raise HandoffError("Native action is stale, unapproved or addressed to another host/document.")
+            tools = status.get("available_native_tools")
+            tool = next((item for item in (tools or []) if isinstance(item, Mapping)
+                         and item.get("tool_id") == value.get("tool_id")), None)
+            if tool is None or tool.get("host") != host or tool.get("schema_sha256") != value.get("schema_hash"):
+                raise HandoffError("Native action no longer matches the host's live tool registry.")
+            from nextai_host_core import _schema_error
+            error = _schema_error(value.get("arguments"), tool.get("schema") or {})
+            if error:
+                raise HandoffError("Native action arguments failed live schema validation: " + error)
+            return value, target
+        except Exception as exc:
+            # Return a rejection result for valid envelopes so the assistant can
+            # explain why a request was not executed instead of timing out silently.
+            if isinstance(value, dict):
+                request_id = str(value.get("request_id") or "")
+                operation_id = str(value.get("operation_id") or "")
+                if (len(request_id) == 32 and all(c in "0123456789abcdef" for c in request_id)
+                        and operation_id):
+                    _write_json(root_dir() / "native-actions" / "results" / f"{request_id}.json", {
+                        "schema_version": "nextai.native-action-receipt.v1",
+                        "request": value,
+                        "result": {
+                            "request_id": request_id,
+                            "operation_id": operation_id,
+                            "host_id": host,
+                            "status": "rejected",
+                            "verified": False,
+                            "native_operation": "not_executed",
+                            "native_object_ids": [],
+                            "error": str(exc),
+                            "saved": False,
+                            "save_reopen": "not_performed",
+                        },
+                        "completed_at": datetime.now(timezone.utc).isoformat(),
+                    })
+            target.unlink(missing_ok=True)
+            raise
+    return None
+
+
+def read_native_action_result(request_id: str) -> dict[str, Any] | None:
+    """Read a completed local native action receipt without changing it."""
+    if (not isinstance(request_id, str) or len(request_id) != 32
+            or any(c not in "0123456789abcdef" for c in request_id)):
+        return None
+    path = root_dir() / "native-actions" / "results" / f"{request_id}.json"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def complete_native_action(envelope: Mapping[str, Any], processing_path: Path,
+                           result: Mapping[str, Any]) -> dict:
+    request_id = str(envelope.get("request_id", ""))
+    host = _host(str(envelope.get("host_id", "")))
+    if len(request_id) != 32 or any(c not in "0123456789abcdef" for c in request_id):
+        raise HandoffError("Invalid native action request id.")
+    if (result.get("request_id") != request_id or result.get("host_id") != host
+            or result.get("operation_id") != envelope.get("operation_id")):
+        raise HandoffError("Native execution receipt identity does not match the queued request/operation.")
+    status = result.get("status")
+    if status not in {"succeeded", "failed", "rejected"}:
+        raise HandoffError("Native execution receipt status must be succeeded, failed or rejected.")
+    if status == "succeeded":
+        if result.get("verified") is not True or not str(result.get("native_operation") or "").strip():
+            raise HandoffError("A native success receipt must identify and verify the actual host operation.")
+        if envelope.get("approval_required") is True:
+            object_ids = result.get("native_object_ids")
+            if not isinstance(object_ids, list) or not object_ids:
+                raise HandoffError("A mutating native success receipt must contain native object identifiers.")
+    payload = {
+        "schema_version": "nextai.native-action-receipt.v1",
+        "request": dict(envelope),
+        "result": dict(result),
+        "completed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _write_json(root_dir() / "native-actions" / "results" / f"{request_id}.json", payload)
+    processing_path.unlink(missing_ok=True)
+    return payload
+
 
 def claim_next_floor_plan(host_id: str, operations: tuple[str, ...] = ("create_floor_plan",)) -> tuple[dict, Path] | None:
     host = _host(host_id)

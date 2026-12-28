@@ -1,14 +1,14 @@
 {
   "schema_version": "nextai.phase3.training-budget.v1",
   "phase": "operator_phase3",
-  "status": "FIXED_6000_STEP_TARGET_AGREED_PACKAGE_AWAITING_USER_REVIEW_NOT_SUBMITTED",
+  "status": "FIXED_6000_STEP_TARGET_USER_AGREED_PACKAGE_BLOCKED_NOT_SUBMITTED",
   "purpose": "Operator training: bind the existing multimodal reasoning capability to live host observation, host-specific native tool selection, independently executed CAD/BIM reconstruction, correction, real undo and project persistence. This is not a broad engineering-knowledge course.",
   "optimizer_steps": {
     "planned_additional_steps": 6000,
     "target_global_step": 6000,
     "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
     "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
-    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned, the Phase 3 dataset passes all trace/image/schema/state/round-trip checks, and a multimodal training smoke test passes.",
+    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned and attached as a private Kaggle input, the four-host desktop acceptance gate passes, the Phase 3 dataset passes all trace/image/schema/state/round-trip and 3,500/350/350 trace/group checks, and a multimodal training smoke test passes.",
     "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
     "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
   },
@@ -322,10 +322,11 @@
   },
   "warnings": [
     "The 6,000 steps are a proposed targeted fine-tuning budget, not a currently running job.",
-    "Do not run Phase 3 from the incomplete 5,200 Phase 2 checkpoint. Wait for the Phase 2 10,000-step final receipt and adapter hash.",
+    "The Phase 2 10,000-step final adapter, training result and training configuration have now been retrieved from Kaggle and independently SHA-256 verified. Their private Phase 2 adapter dataset has been created; read-back verification and attachment to the unpublished Phase 3 kernel remain pending.",
     "Do not use blind test images or their outputs in training, prompt tuning or dataset generation.",
     "A model fine-tune cannot replace missing SDK/API connector functionality, application permissions, native undo or persistence verification.",
-    "A successful Kaggle run does not prove that the Windows desktop operator works."
+    "A successful Kaggle run does not prove that the Windows desktop operator works.",
+    "Do not use the automated Innerscene DXF downloads as source data: 11 of 12 returned anti-bulk-download guard decoys and M-101 returned HTTP 429. Zero original DXF/PDF/SVG files were accepted; only individually authorized source files that pass signature and hash checks may be admitted."
   ],
   "reference_contract_file": "phase3_four_host_reconstruction_contract.v1.json",
   "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction.",
@@ -510,5 +511,94 @@
     "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission.",
     "document": "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
     "user_approval_status": "NOT_YET_APPROVED"
+  },
+  "user_approval": {
+    "status": "APPROVED",
+    "approved_optimizer_steps": 6000,
+    "approved_additional_steps_only": true,
+    "approval_basis": "The user explicitly directed continued preparation for the single 6,000-step Phase 3 Kaggle run; do not increase, combine or substitute the target.",
+    "approved_at": "2026-12-28"
+  },
+  "phase2_adapter_input": {
+    "status": "PRIVATE_KAGGLE_DATASET_CREATED_AND_READBACK_VERIFIED",
+    "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "verified_files": [
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "training_result.json",
+      "training_config.json"
+    ],
+    "verification": "All four retrieved Phase 2 output files match committed SHA-256 provenance.",
+    "attachment_status": "Dataset slug is included in the local Phase 3 kernel metadata; it is not attached to a published Kaggle kernel because the Phase 3 kernel has not been pushed.",
+    "readback_verification": {
+      "status": "PASS",
+      "workflow_run_id": 52307448163,
+      "file_count": 7
+    }
+  },
+  "mep_host_capability_audit": {
+    "status": "PARTIAL_NATIVE_2D_SCHEMATIC_PARITY_COORDINATED_SYSTEMS_NOT_COMPLETE",
+    "autocad": {
+      "status": "IMPLEMENTED",
+      "scope": "Editable native 2D polylines, device symbols and labels in DWG; engineering validation explicitly not performed."
+    },
+    "freecad": {
+      "status": "IMPLEMENTED",
+      "scope": "Native Draft/Part schematic objects and labels; engineering validation explicitly not performed."
+    },
+    "revit": {
+      "status": "IMPLEMENTED_CODE_BUILD_PENDING",
+      "tool_id": "revit.create_mep_schematic",
+      "scope": "New typed builder creates editable native Revit DetailCurve and TextNote elements in the active floor plan, with explicit storey matching, route/device/envelope checks and receipt-bound native undo. It does not create connected Pipe/Duct/CableTray/Conduit systems."
+    },
+    "bimcraft": {
+      "status": "LIVE_NATIVE_COMMANDS_AVAILABLE_COMPOSITE_ORCHESTRATION_PENDING",
+      "commands": [
+        "pipe",
+        "duct",
+        "wire",
+        "ground_conductor",
+        "down_conductor",
+        "network"
+      ],
+      "scope": "Live BIMCraft catalogue exposes native pipe/duct/wire and network commands through the generic execute tool; no cross-host coordinated MEP orchestrator is yet integrated."
+    },
+    "remaining_before_claiming_coordinated_mep": [
+      "Compile and test the new Revit MEP schematic builder, then perform its real desktop create/undo/save/reopen test.",
+      "Materialize and verify original same-building MEP reference sheets, including the exact level and file bytes for the existing M-101 source page.",
+      "Select actual BIMCraft/Revit project pipe, duct, wire and system types from live project context; do not invent type names or sizes.",
+      "Implement connected Revit MEP systems and coordinated cross-host validation only after source dimensions, levels, types and user-approved requirements are available.",
+      "Capture native MEP source-to-output action traces in each required host; schematic builders are not evidence of a coordinated engineering design."
+    ]
+  },
+  "reference_source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "workflow_run_id": 52310065248,
+    "indexed_sheets_attempted": 12,
+    "anti_bulk_guard_decoys_rejected": 11,
+    "http_429": 1,
+    "accepted_original_files": 0,
+    "source_page_user_approval": "Four committed preview PNGs are approved for reference use; this does not approve the automated guard decoys or establish a complete 14-sheet source package.",
+    "next_action": "Obtain the original files through the site's permitted individual download workflow or an authorized source bundle, then validate file signatures, sheet identity, level and SHA-256 before training admission.",
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "superseded_unfiltered_run_id": 52309737807
+  },
+  "supplemental_dataset_candidates": {
+    "registry_path": "training/nextai/operator_phase3/supplemental_dataset_registry.v1.json",
+    "status": "CANDIDATES_REGISTERED_NOT_ADMITTED_PENDING_USER_REVIEW",
+    "open_dataset_candidates": 7,
+    "innerscene_cc0_mep_source_pages": 18,
+    "excluded_or_deferred_sources": 2,
+    "candidate_coverage": {
+      "architecture": "512,436-train synthetic furnished floorplans plus 450,000-train higher-resolution synthetic wall/opening plans; not yet downloaded or approved.",
+      "mep": "7 CC-BY-4.0 plant-room routing cases plus 18 CC0 electrical/HVAC/plumbing drawings; Innerscene pages require permitted individual downloads.",
+      "mechanical": "81,015-train Zero-To-CAD parametric sequences plus 100 FreeCAD models, 65 STEP/drawing groups and one image-to-DXF mechanical sample."
+    },
+    "admission_rules": [
+      "No candidate is attached to the Phase 3 Kaggle kernel yet.",
+      "CC-BY sources require attribution and change notices; Apache-2.0 sources require license/notice retention.",
+      "Synthetic reference assets do not count as native host sessions.",
+      "Every admitted reference group must be paired with real host action receipts before it counts toward the 3,500/350/350 native-session quotas."
+    ]
   }
 }

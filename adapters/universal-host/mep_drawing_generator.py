@@ -78,18 +78,32 @@ def generate_mep_drawing(
     architectural_plan_approved: bool,
     requested_services: Sequence[str],
     brief: Mapping[str, Any],
+    synthetic_reference_mode: bool = False,
 ) -> dict[str, Any]:
     """Generate 2D schematic MEP geometry from explicit schedules and route paths.
 
     Device locations are never guessed: each one must be supplied by the
     approved MEP brief. Routes are polylines supplied by the design brief.
     """
-    if architectural_plan_approved is not True:
+    if not isinstance(synthetic_reference_mode, bool):
+        raise MEPDrawingError("synthetic_reference_mode must be boolean.")
+    synthetic_plan = (
+        architectural_plan.get("synthetic_reference") is True
+        and architectural_plan.get("training_only") is True
+    )
+    if synthetic_reference_mode and not synthetic_plan:
+        raise MEPDrawingError("Synthetic reference mode requires an explicitly flagged synthetic training-only architectural plan.")
+    if architectural_plan_approved is not True and not (synthetic_reference_mode and synthetic_plan):
         raise MEPDrawingError("Approve the architectural floor plan before generating MEP drawings.")
     try:
         plan = validate_floor_plan(architectural_plan)
     except FloorPlanError as exc:
         raise MEPDrawingError("Architectural plan is invalid: " + str(exc)) from exc
+
+    # Preserve only the two pre-validated synthetic-mode flags after schema normalization.
+    if synthetic_reference_mode:
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
 
     services = sorted({str(item).casefold() for item in requested_services})
     if not services or not set(services).issubset(SUPPORTED):
@@ -218,6 +232,7 @@ def generate_mep_drawing(
         "elements": elements,
         "routes": routes,
         "approval_required": True,
+        "synthetic_reference_mode": synthetic_reference_mode,
         "engineering_validation": {
             "status": "not_performed",
             "required_before_construction": True,

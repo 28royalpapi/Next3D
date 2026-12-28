@@ -10,14 +10,24 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     if getattr(dock, "_nextai_handoff_timer", None) is not None:
         return
 
-    universal_host = Path(__file__).resolve().parent / "universal-host"
+    workbench_root = Path(__file__).resolve().parent
+    if str(workbench_root) not in sys.path:
+        sys.path.insert(0, str(workbench_root))
+    universal_host = workbench_root / "universal-host"
     if str(universal_host) not in sys.path:
         sys.path.insert(0, str(universal_host))
 
     from host_handoff import (
         claim_next_floor_plan,
         complete_floor_plan,
+        claim_next_native_action,
+        complete_native_action,
         write_connector_status,
+    )
+    from native_action_dispatcher import (
+        SESSION_ID as NATIVE_ACTION_SESSION_ID,
+        build_live_tools as build_native_action_tools,
+        execute_native_action,
     )
     from floorplan_builder import build_floor_plan, build_multistorey_building
     from mep_native_builder import build_native_mep_schematic, build_native_multistorey_mep_sheets
@@ -68,12 +78,61 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     def poll():
         try:
             version = ".".join(str(part) for part in App.Version())
+            active_document = App.ActiveDocument
+            document_id = active_document.Name if active_document is not None else ""
             write_connector_status(
-                "freecad", "FreeCAD", version, "freecad-native-python-workbench", "0.1.0",
+                "freecad", "FreeCAD", version, "freecad-native-python-workbench", "0.2.0",
                 native_ui_catalog=state["native_ui_catalog"],
+                available_native_tools=build_native_action_tools(),
+                document_id=document_id,
+                session_id=NATIVE_ACTION_SESSION_ID,
             )
             if state["busy"]:
                 return
+
+            native_claimed = claim_next_native_action(
+                "freecad", version, document_id, NATIVE_ACTION_SESSION_ID
+            )
+            if native_claimed is not None:
+                native_envelope, native_processing_path = native_claimed
+                state["busy"] = True
+                try:
+                    native_result = execute_native_action(App, native_envelope)
+                    complete_native_action(native_envelope, native_processing_path, native_result)
+                    App.Console.PrintMessage(
+                        "NextAI: verified native FreeCAD tool %s; object IDs: %s\\n"
+                        % (native_envelope.get("tool_id"),
+                           ", ".join(native_result.get("native_object_ids", [])))
+                    )
+                    try:
+                        workspace.report_handoff_result(
+                            "Completed and verified native FreeCAD operation: "
+                            + str(native_envelope.get("tool_id"))
+                        )
+                    except Exception:
+                        pass
+                except Exception as native_exc:
+                    complete_native_action(native_envelope, native_processing_path, {
+                        "request_id": native_envelope.get("request_id"),
+                        "operation_id": native_envelope.get("operation_id"),
+                        "host_id": "freecad",
+                        "status": "failed",
+                        "verified": False,
+                        "native_operation": "not_completed",
+                        "native_object_ids": [],
+                        "error": str(native_exc),
+                        "saved": False,
+                        "save_reopen": "not_performed",
+                    })
+                    App.Console.PrintError("NextAI FreeCAD native action failed: %s\\n" % native_exc)
+                    try:
+                        workspace.report_handoff_result("Native FreeCAD operation failed: " + str(native_exc))
+                    except Exception:
+                        pass
+                finally:
+                    state["busy"] = False
+                return
+
             claimed = claim_next_floor_plan(
                 "freecad", operations=(
                     "create_floor_plan",

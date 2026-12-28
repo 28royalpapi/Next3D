@@ -5,6 +5,7 @@ on:
     branches:
       - nextai-operator-toolbar-host-hardening-20261224
       - nextai-phase3-native-reconstruction-operator-20261224
+      - nextai-native-connectors-20261228
     paths:
       - "adapters/dotnet-workspace/**"
       - "adapters/autocad/**"
@@ -22,6 +23,11 @@ on:
       - "tests/nextai/test_toolbar_action_training_standard.py"
       - "tests/nextai/test_native_desktop_operator_acceptance_matrix.py"
       - "tests/nextai/test_phase3_reference_image_bundle.py"
+      - "tests/nextai/test_revit_mep_schematic_builder.py"
+      - "tests/nextai/test_bimcraft_mep_command_surface.py"
+      - "tests/nextai/test_phase3_reference_source_materializer.py"
+      - "tests/nextai/test_phase3_supplemental_dataset_registry.py"
+      - "docs/next-ai/catalogs/BIMCRAFT_NATIVE_COMMANDS.v1.json"
       - "tests/nextai/test_all_host_version_build_coverage.py"
       - "tests/freecad/**"
       - "tests/nextai/test_toolbar_action_dataset.py"
@@ -65,6 +71,14 @@ jobs:
         run: python -m unittest discover -s tests/universal-host -p 'test_native_ui_surface_mapping.py' -v
       - name: Run evidence-first native trace recorder tests
         run: python -m unittest discover -s tests/nextai -p 'test_native_trace_recorder.py' -v
+      - name: Test native Revit MEP schematic builder
+        run: python -m unittest discover -s tests/nextai -p 'test_revit_mep_schematic_builder.py' -v
+      - name: Test live BIMCraft MEP command surface
+        run: python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_surface.py' -v
+      - name: Test safe Phase 3 reference source materializer
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_reference_source_materializer.py' -v
+      - name: Test supplemental open-license source registry
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_supplemental_dataset_registry.py' -v
       - name: Run separate Phase 3 toolbar-action training standard tests
         run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
       - name: Run four-host real desktop create-edit-undo-save-reopen matrix tests

@@ -62,24 +62,25 @@
   ],
   "hosts": {
     "autocad": {
-      "version_targets": "2015-2027; each installed year and required update must be tested independently.",
+      "version_targets": "2014-2027; each installed year and required update must be tested independently. AutoCAD 2014 uses its own R19.1/net40 legacy build lane.",
       "native_ui_source": "Autodesk.Windows.ComponentManager.Ribbon",
       "current_implemented_acceptance": {
-        "create": "Existing NEXTAIACCEPTANCE command builds a native 2D architectural drawing, doors/windows and layers.",
-        "edit": "The current native acceptance receipt does not prove an independent post-creation edit.",
-        "undo": "The current acceptance command does not yet prove the real AutoCAD UNDO operation restores the edit.",
-        "save_reopen": "Existing acceptance saves a DWG copy and independently opens it with native AutoCAD Database APIs."
+        "create": "Implemented: NEXTAINATIVELINEACCEPTANCE creates a 5,000 mm native LINE through the typed gateway and records the live schema hash and returned handle.",
+        "edit": "Implemented: the same native LINE handle is edited to 6,000 mm through autocad.modify_line; the receipt must identify the same object.",
+        "undo": "Implemented: the runner invokes AutoCAD Editor.Command('_.UNDO', 1) and checks that the original 5,000 mm endpoints and length are restored.",
+        "save_reopen": "Implemented: saves a separate DWG and writes a pending receipt; NEXTAIACCEPTANCEVERIFY must be run after the user closes/reopens the exact DWG and independently checks the handle, geometry and hash. No desktop receipt is recorded yet."
       },
       "required_scenario": "Create a small room-and-opening layout; change a wall or opening dimension/position using a captured ribbon tool; invoke native UNDO; prove original geometry is restored; save, close and reopen the DWG.",
       "blockers": [
-        "Add an explicit editor-level edit/UNDO phase to NEXTAIACCEPTANCE and include before/edit/undo state hashes.",
-        "Build and launch each legacy/current connector against its exact year SDK and runtime."
+        "Execute NEXTAINATIVELINEACCEPTANCE and NEXTAIACCEPTANCEVERIFY in the installed licensed AutoCAD desktop for each exact supported year/update; archive the final PASS receipt and saved DWG.",
+        "AutoCAD 2014 remains subject to exact R19.1/.NET Framework 4.0 local SDK compilation and desktop acceptance; installer discovery does not prove runtime support.",
+        "The 5,000-to-6,000 mm line test is a connector acceptance smoke test; it does not replace full architectural drawing, opening, dimension, multi-storey and engineering-task acceptance."
       ],
       "version_acceptance_cases": [
         {
-          "application_year": "2015",
-          "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "application_year": "2014",
+          "variant": "local_autodesk_19_1_net40",
+          "api_compile_status": "LOCAL_EXACT_19_1_SDK_COMPILE_REQUIRED",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -91,12 +92,35 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "blocker": "AutoCAD 2014 is included in the NextAI target. The installer discovers the installed year and the local build script maps it to net40; compile and visible native acceptance must still be run against the installed AutoCAD 2014/R19.1 SDK."
+        },
+        {
+          "application_year": "2015",
+          "variant": "default",
+          "api_compile_status": "PASS",
+          "actual_desktop_status": "NOT_RUN",
+          "exact_host_test_required": true,
+          "required_evidence": [
+            "visible_nextai_panel",
+            "live_native_ui_and_tool_schema",
+            "local_runtime_ready",
+            "native_create",
+            "native_edit",
+            "real_host_undo",
+            "independent_validation",
+            "save_close_reopen"
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2016",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -108,12 +132,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2017",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -125,12 +154,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2018",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -142,12 +176,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2019",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -159,12 +198,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2020",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -176,7 +220,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2021",
@@ -193,7 +242,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2022",
@@ -210,7 +264,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2023",
@@ -227,7 +286,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2024",
@@ -244,7 +308,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -261,7 +330,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -278,7 +352,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -295,7 +374,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -312,7 +396,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2027",
@@ -329,30 +418,49 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         }
-      ]
+      ],
+      "api_compile_evidence": {
+        "legacy": {
+          "run_id": 52299935176,
+          "passed_jobs": 13,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+        },
+        "modern": {
+          "run_id": 52305716304,
+          "passed_jobs": 20,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+        },
+        "caveat": "API reference compilation is not installed-product desktop acceptance. AutoCAD 2014 still requires the exact local R19.1/.NET 4.0 SDK compile."
+      }
     },
     "revit": {
       "version_targets": "2014-2027; each installed year and required update must be tested independently.",
       "native_ui_source": "Live Revit ribbon plus version-matched Revit API tools.",
       "current_implemented_acceptance": {
-        "create": "Existing NEXTAINATIVEACCEPTANCE creates two storeys with native levels, walls, rooms and hosted door/window family instances.",
-        "edit": "The current acceptance command does not yet prove a separate edit to an existing wall/family instance.",
-        "undo": "The current acceptance command does not yet prove a Revit Undo operation restores the pre-edit state.",
-        "save_reopen": "Existing acceptance saves a separate RVT copy, reopens it and checks levels, rooms, walls, hosted openings and stair detail geometry."
+        "create": "Implemented: the NextAI ribbon Line Test creates a 5,000 mm native Revit ModelCurve through the typed gateway and stores its ElementId, request/operation IDs and live schema hashes.",
+        "edit": "Implemented: the same ModelCurve is edited to 6,000 mm through the Revit native tool dispatcher.",
+        "undo": "Implemented: RevitNativeLineAcceptance posts Revit's actual PostableCommand.Undo; the separate Verify Undo command checks restoration of the original 5,000 mm geometry and saves the acceptance copy.",
+        "save_reopen": "Implemented: Verify Reopen is a separate command that requires the user to close/reopen the saved RVT, then checks the same ElementId, geometry and project hash before writing PASS. No desktop receipt is recorded yet."
       },
       "required_scenario": "Create levels, walls, rooms and hosted openings; edit a selected wall or family instance using the live Revit command/API; invoke Revit Undo; verify dimensions, host and level are restored; save, close and reopen the RVT.",
       "blockers": [
-        "Add an edit/undo test that exercises Revit's actual undo stack, not just Transaction.RollBack.",
-        "Current stair acceptance uses 2D DetailCurve geometry, not a native 3D Revit Stair element.",
-        "The current multi-storey test does not prove roof, slab and elevation creation."
+        "Run Line Test, Verify Undo and Verify Reopen in an installed licensed Revit desktop for each exact supported year/update and retain the final PASS receipt.",
+        "The line test is a connector acceptance smoke test. The wider engineering operator exam still requires native wall edits, hosted family edits, actual 3D Revit stairs, slabs, roof and elevations."
       ],
       "version_acceptance_cases": [
         {
           "application_year": "2014",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -364,12 +472,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2015",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -381,12 +494,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2016",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -398,12 +516,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2017",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -415,12 +538,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2018",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -432,12 +560,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2019",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -449,12 +582,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2020",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -466,7 +604,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2021",
@@ -483,7 +626,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2022",
@@ -500,7 +648,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2023",
@@ -517,7 +670,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2024",
@@ -534,7 +692,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -551,7 +714,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -568,7 +736,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -585,7 +758,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -602,7 +780,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2027",
@@ -619,23 +802,43 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         }
-      ]
+      ],
+      "api_compile_evidence": {
+        "legacy": {
+          "run_id": 52299935176,
+          "passed_jobs": 13,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+        },
+        "modern": {
+          "run_id": 52305716304,
+          "passed_jobs": 20,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+        },
+        "caveat": "API reference compilation is not installed-product desktop acceptance. AutoCAD 2014 still requires the exact local R19.1/.NET 4.0 SDK compile."
+      }
     },
     "freecad": {
       "version_targets": "0.21.x, 1.0.x, 1.1.x and 26.3.x are the current probe targets; each exact release must pass independently.",
       "native_ui_source": "FreeCADGui.listCommands and live Qt QToolBar/QAction inventories from the active workbench.",
       "current_implemented_acceptance": {
-        "create": "Existing macros create native Arch, multi-storey, stair, roof and MEP-related objects.",
-        "edit": "Current Arch acceptance verifies created native objects but does not yet prove a separate toolbar-driven edit to an existing object.",
-        "undo": "Current acceptance macros do not yet prove a real FreeCAD undo restores the edited state.",
-        "save_reopen": "Existing macros save FCStd projects, close and reopen them, then recheck object identity and geometry."
+        "create": "Implemented: scripts/accept_nextai_freecad_native_line.FCMacro runs in the actual FreeCAD GUI and creates a 5,000 mm native Draft line through the typed gateway.",
+        "edit": "Implemented: the macro edits the same Draft object to 6,000 mm and records the exact create/edit request, operation and schema identities.",
+        "undo": "Implemented: it invokes FreeCADGui.runCommand('Std_Undo') and verifies the original 5,000 mm geometry is restored; it does not substitute abortTransaction or a compensating edit.",
+        "save_reopen": "Implemented: it saves a separate FCStd, closes only its acceptance document, reopens that file and verifies native object name, geometry, object count and matching saved/reopened file hash. The new typed runner has not yet been executed for a final receipt."
       },
       "required_scenario": "Create an Arch wall and hosted opening; change wall length or opening placement from an observed workbench toolbar action; invoke the native FreeCAD undo stack; verify prior geometry is restored; save, close and reopen FCStd.",
       "blockers": [
-        "Add an interactive UI acceptance path for edit and undo; the existing FreeCADCmd headless macros are not a substitute for proving the visible toolbar workflow.",
-        "Run the same action sequence in each supported FreeCAD Python/Qt/API release."
+        "Execute the macro in the installed FreeCAD GUI for each supported release family (0.21.x, 1.0.x, 1.1.x and 26.3.x) and retain the final PASS receipt.",
+        "The macro is GUI-hosted, but the full operator exam must additionally prove observed toolbar/workbench selection and reconstruction of real architectural/mechanical reference drawings."
       ],
       "version_acceptance_cases": [
         {
@@ -716,16 +919,16 @@
       "version_targets": "BIMCraft with the verified MCP server/tool surface; current project requires MCP 0.12.0+ and a pinned upstream release.",
       "native_ui_source": "Live MCP tools/list and BIMCraft native list_commands from the active desktop project.",
       "current_implemented_acceptance": {
-        "create": "Existing CLI acceptance executes native wall and floor commands.",
-        "edit": "Current CLI acceptance does not establish a native edit command for an existing element.",
-        "undo": "Current CLI acceptance does not establish a native undo/rollback command for an existing element.",
-        "save_reopen": "Existing CLI acceptance saves a .bimc project, reopens it and checks native element counts."
+        "create": "Implemented in the desktop MCP bridge: bimcraft.execute validates the active live command catalogue/schema, executes a discovered native create/edit command and records native IDs plus before/after model fingerprints.",
+        "edit": "Implemented conditionally: the live execute path accepts only catalogue-registered, undoable edit commands; the acceptance staging code checks the create/edit receipts refer to the same native object IDs.",
+        "undo": "Implemented conditionally: bimcraft.undo_native_action is exposed only when the running catalogue advertises the supported parameterless native undo command; it checks the exact pre-edit model snapshot is restored.",
+        "save_reopen": "Implemented: after verified create/edit/undo, the bridge writes a pending acceptance stage. The user saves, closes and reopens the same BIMCraft project; Verify BIMCraft Reopen confirms project identity, model snapshot and saved file hash before writing PASS. No new typed desktop receipt is recorded yet."
       },
       "required_scenario": "Create a wall/floor, edit an existing element through a live discovered BIMCraft command, undo that edit through the host's native undo operation, then save, close and reopen the project.",
       "blockers": [
-        "Discover or implement actual native BIMCraft element-edit and undo commands with versioned input schemas.",
-        "Do not train or claim native door/window editing until those commands exist and pass acceptance.",
-        "The current CLI wall/floor proof alone is not a complete desktop operator acceptance."
+        "Execute the create/edit/native-undo sequence in the installed BIMCraft desktop using actual live advertised command IDs and schemas; the running server must expose a supported native undo command or the operation stays blocked.",
+        "Save, close and reopen the same desktop project, run Verify BIMCraft Reopen and retain the final PASS receipt with exact BIMCraft/MCP versions.",
+        "A live native command surface or prior controlled door/wall example is not by itself the complete typed create/edit/undo/save/reopen acceptance."
       ],
       "version_acceptance_cases": [
         {
@@ -753,7 +956,7 @@
     "host_years_must_be_reported_separately": true,
     "do_not_mark_unexecuted_hosts_as_pass": true,
     "no_phase2_training_data_is_relabelled": true,
-    "current_release_status": "NOT_ACCEPTED_EDIT_UNDO_DESKTOP_PROOF_MISSING"
+    "current_release_status": "NOT_ACCEPTED_TYPED_DESKTOP_RECEIPTS_NOT_YET_CAPTURED"
   },
   "version_acceptance_policy": {
     "exact_application_version_required": true,

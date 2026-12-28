@@ -1,8 +1,8 @@
 {
   "schema_version": "nextai.phase3.host-acceptance-status.v1",
-  "as_of": "2026-12-27",
+  "as_of": "2026-12-28",
   "repository": "28royalpapi/Next3D",
-  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "branch": "nextai-native-connectors-20261228",
   "accepted_implementation": {
     "pull_request": 19,
     "url": "https://github.com/28royalpapi/Next3D/pull/19",
@@ -222,29 +222,238 @@
     "phase2_final_adapter_attached_to_kaggle": false,
     "complete_phase3_training_record_count": 0,
     "reason": [
-      "The two host examples are controlled acceptance/smoke examples, not allocated train/validation/test records.",
-      "The captured workspace screenshots are not reference-image engineering tasks.",
-      "No completed four-host source/requirement pairing and split-isolation corpus exists.",
-      "Full quota remains unmet: 3500 train, 350 validation and 350 test native sessions/groups across the agreed four-host coverage."
-    ]
+      "The Phase 2 final adapter private dataset is created and read-back verified; the local Phase 3 kernel metadata now declares it as an input, but the Phase 3 kernel has not been published.",
+      "Synthetic architecture, MEP and mechanical candidate artifacts are built and uploaded; all remain reference-only with zero native sessions.",
+      "AutoCAD and Revit actual desktop acceptance receipts remain NOT_RUN. FreeCAD and BIMCraft controlled acceptance receipts exist, but broader task coverage is still required.",
+      "The full native session and paired source-reference quotas remain unmet: 3,500 train, 350 validation and 350 test native sessions/groups, with required family-specific cross-host reconstruction pairs.",
+      "The original source package remains incomplete: 11 anti-bulk guard decoys rejected, M-101 HTTP 429, zero original CC0 source files materialized."
+    ],
+    "phase2_final_adapter_dataset_created": true,
+    "phase2_final_adapter_dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "phase2_final_adapter_dataset_readback_verified": true,
+    "phase2_final_adapter_attached_to_published_kaggle_kernel": false,
+    "phase2_final_adapter_declared_in_local_kernel_metadata": true,
+    "phase3_kernel_published": false
   },
   "remaining_hosts": {
     "autocad": {
       "status": "NOT_RUN",
-      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+      "blocker": "No interactive Windows desktop with the licensed target AutoCAD installation is available in the current execution environment. The exact AutoCAD 2014/R19.1/net40 local SDK compile also remains outstanding; AutoCAD 2015-2027 API builds are covered by CI."
     },
     "revit": {
       "status": "NOT_RUN",
-      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+      "blocker": "No interactive Windows desktop with the licensed target Revit installation is available in the current execution environment. Revit 2014-2027 API builds are covered by CI, but desktop create/edit/undo/save/reopen receipts are still required."
     }
   },
   "next_required_work": [
-    "Provision an eligible licensed interactive Windows VM for AutoCAD and Revit; do not use cracked installers.",
-    "Capture actual in-app ribbon/menu controls, pixel bounds, command IDs, API parameter schemas and process/window screenshots for AutoCAD and Revit.",
-    "Execute native drawing operations in those hosts and verify edits, real undo, save, close, reopen and persistent model state.",
-    "Complete architecture, coordinated same-building MEP, mechanical, and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
+    "Execute the four already-implemented typed desktop acceptance runners in the installed AutoCAD, Revit, FreeCAD and BIMCraft applications; capture final PASS receipts and independently validate the saved project hashes.",
+    "Obtain the original CC0 source files through the site's permitted individual-download workflow or an authorized source bundle; reject anti-bulk guard decoys; reconcile the 14-sheet index and verify each file's sheet identity, floor level, dimensions and SHA-256.",
+    "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
+    "Execute native drawing operations in AutoCAD, Revit, FreeCAD and BIMCraft and verify edits, real undo, save, close, reopen and persistent model state.",
+    "Complete architecture, coordinated same-building MEP, mechanical and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
     "Build and validate the agreed train/validation/test datasets and paired source/requirement hashes across all required hosts.",
-    "Attach verified Phase 2 final adapter and Phase 3 dataset inputs to Kaggle; perform preflight and only then submit the single 6000-step run."
+    "Attach the verified Phase 2 adapter, Phase 3 dataset and four-host acceptance gate to the Phase 3 Kaggle kernel; perform CPU/GPU preflight and only then submit the single 6000-step run."
   ],
-  "claims_boundary": "Both Linux hosts pass controlled visible-control activation and native execution/persistence examples. These are not full Phase 3 engineering-reference training records, do not meet the four-host train/validation/test quota, and do not establish that the trained NextAI model can yet independently reconstruct engineering drawings."
+  "claims_boundary": "The version-specific automated API/prebuilt matrices and Phase 2 artifact fingerprint recovery are verified. Earlier FreeCAD/BIMCraft controlled UI/native evidence remains valid. None of these substitutes for the four new typed desktop acceptance receipts, the complete Phase 3 native-session corpus or the final Kaggle launch gate. Typed AutoCAD, Revit, FreeCAD and BIMCraft create/edit/native-undo/save/reopen runners are now implemented in code. They remain NOT_RUN until final receipts are captured from each installed desktop application. Synthetic architecture, MEP and mechanical candidate packs are not native operator traces and do not count toward the required session quotas.",
+  "pull_request": {
+    "number": 23,
+    "url": "https://github.com/28royalpapi/Next3D/pull/23",
+    "status": "OPEN_DRAFT_NOT_MERGED",
+    "head_commit": "809e6e786a3d3cd13d8dd4409c4381efa40daab0",
+    "mergeable_state": "clean"
+  },
+  "ci_build_verification": {
+    "status": "AUTOMATED_HOST_AND_API_BUILD_MATRICES_PASS_TYPED_DESKTOP_RECEIPTS_AND_NATIVE_DATASET_STILL_PENDING",
+    "modern_host_version_matrix": {
+      "run_id": 52329850257,
+      "passed": 20,
+      "failed": 0,
+      "status": "PASS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329850257"
+    },
+    "windows_prebuilt_addin_matrix": {
+      "run_id": 52329850397,
+      "passed": 30,
+      "failed": 0,
+      "status": "PASS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329850397"
+    },
+    "native_connector_contract": {
+      "run_id": 52329858101,
+      "status": "PASS",
+      "jobs": 2,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329858101"
+    },
+    "phase3_live_ui_capture_contract": {
+      "run_id": 52329858086,
+      "status": "PASS",
+      "jobs": 2,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329858086"
+    },
+    "note": "Current branch checks include Revit 2014-2027 prebuilt/API build coverage and AutoCAD 2015-2027 API/prebuilt build coverage. AutoCAD 2014 exact R19.1/net40 SDK compilation is still a local exact-SDK requirement. These are compile/contract results, not actual desktop CAD execution receipts."
+  },
+  "phase2_final_adapter_dataset": {
+    "status": "PRIVATE_DATASET_CREATED_AND_READBACK_VERIFIED",
+    "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "kaggle_upload_run_id": 52306557084,
+    "dataset_sources_in_local_phase3_kernel_metadata": true,
+    "phase3_kernel_published_or_pushed": false,
+    "exact_sha256_verified_files": [
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "training_result.json",
+      "training_config.json"
+    ],
+    "post_training_report_cell": "ERROR_AFTER_TRAINING",
+    "domain_evaluation": "PENDING",
+    "note": "The adapter and its exact training result/configuration were retrieved from the Phase 2 Kaggle output and matched the committed provenance. A private Kaggle dataset was created from those files; it has not yet been attached to a published Phase 3 kernel.",
+    "readback_verification": {
+      "status": "PASS",
+      "workflow_run_id": 52307448163,
+      "file_count": 7,
+      "files": [
+        "README.md",
+        "phase2-final/adapter/adapter_config.json",
+        "phase2-final/adapter/adapter_model.safetensors",
+        "phase2-final/training_result.json",
+        "phase2-final/training_config.json",
+        "phase2-final/phase2_final_adapter_provenance.v1.json",
+        "phase2-final/phase2_final_adapter_input_verification_receipt.json"
+      ],
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52307448163"
+    }
+  },
+  "typed_native_acceptance": {
+    "status": "IMPLEMENTED_NOT_RUN_FOR_ALL_FOUR_HOSTS",
+    "required_sequence": "create -> edit same native object -> actual host undo -> verify restored geometry -> save -> close -> reopen -> verify same native identity and file hash",
+    "hosts": {
+      "autocad": {
+        "runner": "NEXTAINATIVELINEACCEPTANCE + NEXTAIACCEPTANCEVERIFY",
+        "implementation": "same native LINE handle; 5000 mm create, 6000 mm edit, AutoCAD Editor.Command UNDO, 5000 mm restored geometry, DWG save and reopen/hash verification",
+        "desktop_receipt": "NOT_RUN"
+      },
+      "revit": {
+        "runner": "NextAI ribbon Line Test + Verify Undo + Verify Reopen",
+        "implementation": "same ModelCurve ElementId; 5000 mm create, 6000 mm edit, Revit PostableCommand.Undo, restore verification, RVT save/reopen/hash verification",
+        "desktop_receipt": "NOT_RUN"
+      },
+      "freecad": {
+        "runner": "scripts/accept_nextai_freecad_native_line.FCMacro",
+        "implementation": "actual GUI Draft line; 5000 mm create, 6000 mm edit, Std_Undo, geometry restore, FCStd save/close/reopen/hash verification",
+        "desktop_receipt": "NOT_RUN"
+      },
+      "bimcraft": {
+        "runner": "NextAI Desktop bimcraft.execute + bimcraft.undo_native_action + Verify BIMCraft Reopen",
+        "implementation": "live schema-gated native create/edit of same object, conditional parameterless native undo and exact model snapshot restore, pending-stage plus user save/close/reopen verification",
+        "desktop_receipt": "NOT_RUN"
+      }
+    },
+    "earlier_controlled_native_evidence": {
+      "freecad": "The earlier controlled 26.3.0.20261203 Draft Rectangle UI-to-native-tool create/undo/save/reopen test remains recorded as PASS; this is separate from the new typed LINE runner and does not replace broader native architectural acceptance.",
+      "bimcraft": "The earlier controlled BIMCraft 1.0.0-pre.1 door UI-to-native-tool create/undo/save/reopen test remains recorded as PASS; this is separate from the new typed create/edit/undo receipt sequence."
+    },
+    "all_four_typed_receipts_verified": false
+  },
+  "mep_capability_audit": {
+    "status": "PARTIAL_NATIVE_2D_SCHEMATIC_PARITY_COORDINATED_SYSTEMS_NOT_COMPLETE",
+    "autocad": {
+      "status": "IMPLEMENTED",
+      "scope": "Editable native 2D polylines, device symbols and labels in DWG; engineering validation explicitly not performed."
+    },
+    "freecad": {
+      "status": "IMPLEMENTED",
+      "scope": "Native Draft/Part schematic objects and labels; engineering validation explicitly not performed."
+    },
+    "revit": {
+      "status": "CODE_IMPLEMENTED_AND_WINDOWS_COMPILED",
+      "tool_id": "revit.create_mep_schematic",
+      "scope": "Creates editable native Revit DetailCurve and TextNote elements on the active floor plan, with explicit storey matching, room/device/route envelope validation, nonzero segments, route endpoint/device matching and receipt-bound native undo. It does not create connected Pipe/Duct/CableTray/Conduit systems."
+    },
+    "bimcraft": {
+      "status": "LIVE_NATIVE_COMMANDS_AVAILABLE_COMPOSITE_ORCHESTRATION_PENDING",
+      "commands": [
+        "pipe",
+        "duct",
+        "wire",
+        "ground_conductor",
+        "down_conductor",
+        "network",
+        "level",
+        "distribution_system",
+        "wire_type"
+      ],
+      "scope": "Live BIMCraft catalogue exposes native MEP and type/system/level commands through generic execute. Query live project choices; do not invent types or sizes."
+    },
+    "cross_host": {
+      "status": "NOT_COMPLETE",
+      "limitations": [
+        "No coordinated cross-host MEP orchestrator.",
+        "No connected Revit MEP system builder.",
+        "No source-driven engineering sizing, load/pressure calculations, code compliance or clash validation."
+      ]
+    },
+    "required_next": [
+      "Perform real Revit MEP schematic create/undo/save/reopen on the desktop.",
+      "Implement connected Revit Pipe/Duct/CableTray/Conduit systems only after source dimensions, levels and project types are verified.",
+      "Capture actual MEP source-to-output sessions and native receipts in each required host."
+    ]
+  },
+  "reference_source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "workflow_run_id": 52310065248,
+    "attempted_indexed_sheets": 12,
+    "anti_bulk_guard_decoys_rejected": 11,
+    "http_429_rate_limited": 1,
+    "accepted_original_source_files": 0,
+    "caveat": "The 11 returned DXFs contain the text 'BULK DOWNLOADS ARE NOT ALLOWED' and are not source drawings. They are rejected and excluded from training. M-101 returned HTTP 429.",
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "superseded_unfiltered_run_id": 52309737807
+  },
+  "synthetic_candidate_artifacts": {
+    "status": "BUILT_REFERENCE_ONLY_NOT_NATIVE_TRAINING_DATA",
+    "architecture": {
+      "workflow_run_id": 52312904947,
+      "artifact_id": 18058455471,
+      "name": "nextai-phase3-synthetic-architecture-563-candidate",
+      "samples": 563,
+      "split_counts": {
+        "train": 469,
+        "validation": 47,
+        "test": 47
+      },
+      "native_session_count": 0,
+      "positive_training_eligible": false
+    },
+    "mep": {
+      "workflow_run_id": 52330407509,
+      "artifact_id": 18063674429,
+      "name": "nextai-phase3-synthetic-mep-337-candidate",
+      "artifact_bytes": 48229953,
+      "samples": 337,
+      "split_counts": {
+        "train": 281,
+        "validation": 28,
+        "test": 28
+      },
+      "native_session_count": 0,
+      "positive_training_eligible": false,
+      "workflow_status": "SUCCESS",
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52330407509"
+    },
+    "mechanical": {
+      "workflow_run_id": 52325211586,
+      "artifact_id": 18063061206,
+      "name": "nextai-phase3-synthetic-mechanical-300-candidate",
+      "samples": 300,
+      "split_counts": {
+        "train": 250,
+        "validation": 25,
+        "test": 25
+      },
+      "native_session_count": 0,
+      "positive_training_eligible": false,
+      "unique_uuid_count": 300
+    },
+    "note": "These three candidate artifacts are built and retained for reference/review. They are not attached to the Phase 3 training kernel and do not count toward the required native-session quotas."
+  }
 }

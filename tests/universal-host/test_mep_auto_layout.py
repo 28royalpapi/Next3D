@@ -89,6 +89,41 @@ class MEPAutoLayoutTests(unittest.TestCase):
                 self.assertLessEqual(point["x_mm"], 10000)
                 self.assertLessEqual(point["y_mm"], 8000)
 
+    def test_synthetic_reference_mode_does_not_claim_human_architectural_approval(self):
+        plan = self.plan()
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
+        brief = self.brief()
+        brief["jurisdiction"] = "SYNTHETIC_TRAINING_ONLY"
+        brief["standards"] = {
+            "electrical": "Synthetic schematic only; no electrical code compliance claimed.",
+            "mechanical": "Synthetic schematic only; no HVAC sizing or load calculations.",
+            "plumbing": "Synthetic schematic only; no pipe sizing or drainage calculations.",
+        }
+        result = generate_mep_auto_layout(
+            plan,
+            architectural_plan_approved=False,
+            requested_services=["electrical", "mechanical", "plumbing"],
+            brief=brief,
+            synthetic_reference_mode=True,
+        )
+        self.assertTrue(result["synthetic_reference_mode"])
+        self.assertTrue(result["approval_required"])
+        self.assertEqual(result["layout_generation"]["status"], "synthetic_schematic_not_for_construction")
+        self.assertEqual(result["layout_generation"]["architectural_plan_approval"], "synthetic_input_not_human_approved")
+        self.assertTrue(result["layout_generation"]["human_review_required"])
+        self.assertEqual(result["engineering_validation"]["status"], "not_performed")
+
+    def test_synthetic_reference_mode_requires_explicit_training_only_flags(self):
+        with self.assertRaisesRegex(MEPAutoLayoutError, "explicitly flagged synthetic"):
+            generate_mep_auto_layout(
+                self.plan(),
+                architectural_plan_approved=False,
+                requested_services=["electrical"],
+                brief=self.brief(),
+                synthetic_reference_mode=True,
+            )
+
     def test_offline_cli_returns_validated_mep_json_and_svg(self):
         request = {
             "architectural_plan": self.plan(),
@@ -152,6 +187,27 @@ class MEPAutoLayoutTests(unittest.TestCase):
                 self.plan(), architectural_plan_approved=True,
                 requested_services=["plumbing"], brief=bad,
             )
+
+    def test_utility_floor_drain_has_no_cold_water_supply_route(self):
+        plan = self.plan()
+        plan["rooms"].extend([
+            {"id": "utility", "name": "Utility Room", "space_type": "utility",
+             "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 3000, "depth_mm": 3000}},
+            {"id": "plant", "name": "Plant Room", "space_type": "plant",
+             "rect": {"x_mm": 3000, "y_mm": 5000, "width_mm": 3000, "depth_mm": 3000}},
+        ])
+        brief = self.brief()
+        brief["plumbing"]["plumbing_stack_room_id"] = "bathroom"
+        brief["plumbing"]["water_source_room_id"] = "kitchen"
+        result = generate_mep_auto_layout(
+            plan,
+            architectural_plan_approved=True,
+            requested_services=["plumbing"],
+            brief=brief,
+        )
+        utility_devices = [item for item in result["elements"] if item["room_id"] == "utility"]
+        self.assertEqual([item["kind"] for item in utility_devices], ["floor_drain"])
+        self.assertFalse(any("utility" in route["id"] and route["kind"] == "cold_water" for route in result["routes"]))
 
     def test_rejects_invalid_count_and_fixture_override(self):
         bad = self.brief()

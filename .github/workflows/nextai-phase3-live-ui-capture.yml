@@ -4,8 +4,13 @@ on:
   push:
     branches:
       - nextai-phase3-live-ui-capture-20261227
+      - nextai-native-connectors-20261228
     paths:
       - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
+      - "training/nextai/operator_phase3/capture_live_ui_evidence_linux.py"
+      - "training/nextai/operator_phase3/build_phase3_host_session_manifest.py"
+      - "tests/nextai/test_phase3_host_session_manifest_builder.py"
+      - "tests/nextai/test_live_autodesk_ribbon_heartbeat_refresh.py"
       - "tests/nextai/test_phase3_live_ui_capture.py"
       - "adapters/freecad/NextAIWorkbench/phase3_live_tools.py"
       - "adapters/freecad/NextAIWorkbench/adapter.py"
@@ -40,6 +45,10 @@ jobs:
         run: python -m py_compile training/nextai/operator_phase3/capture_live_ui_evidence.py adapters/freecad/NextAIWorkbench/phase3_live_tools.py adapters/freecad/NextAIWorkbench/adapter.py adapters/universal-host/nextai_host_core.py
       - name: Run exact UI-to-tool mapping tests
         run: python -m unittest discover -s tests/nextai -p test_phase3_live_ui_capture.py -v
+      - name: Run Phase 3 host session manifest builder tests
+        run: python -m unittest discover -s tests/nextai -p test_phase3_host_session_manifest_builder.py -v
+      - name: Verify Autodesk live ribbon heartbeat refresh
+        run: python -m unittest discover -s tests/nextai -p test_live_autodesk_ribbon_heartbeat_refresh.py -v
       - name: Run live FreeCAD toolbar-to-native-schema tests
         run: python -m unittest discover -s tests/nextai -p test_phase3_freecad_live_tools.py -v
       - name: Run strict Phase 3 broker schema tests

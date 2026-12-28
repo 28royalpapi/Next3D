@@ -281,7 +281,7 @@ def _build_plumbing(
         elif kind == "kitchen":
             defaults = ["kitchen_sink"]
         elif kind == "utility":
-            defaults = ["floor_drain", "cold_water_point"]
+            defaults = ["floor_drain"]
         else:
             defaults = []
         fixture_names = fixtures_override.get(str(room["id"]), defaults)
@@ -304,14 +304,15 @@ def _build_plumbing(
                 kind=route_kind, start_id=fixture_id, end_id=drain_stack_id,
                 start=point, end=drain_point,
             )
-            cold_id = f"pl-cold-{_slug(str(room['id']))}-{index}"
-            _new_device(devices, device_id=cold_id, kind="cold_water_point", room=room, point=point,
-                        label=f"Cold water to {fixture.replace('_', ' ')}")
-            _new_route(
-                routes, route_id=f"pl-cold-water-{_slug(str(room['id']))}-{index}",
-                kind="cold_water", start_id=tank_id, end_id=cold_id,
-                start=tank_point, end=point,
-            )
+            if fixture != "floor_drain":
+                cold_id = f"pl-cold-{_slug(str(room['id']))}-{index}"
+                _new_device(devices, device_id=cold_id, kind="cold_water_point", room=room, point=point,
+                            label=f"Cold water to {fixture.replace('_', ' ')}")
+                _new_route(
+                    routes, route_id=f"pl-cold-water-{_slug(str(room['id']))}-{index}",
+                    kind="cold_water", start_id=tank_id, end_id=cold_id,
+                    start=tank_point, end=point,
+                )
             if fixture in {"wash_basin", "shower", "bath", "kitchen_sink"}:
                 hot_id = f"pl-hot-{_slug(str(room['id']))}-{index}"
                 _new_device(devices, device_id=hot_id, kind="hot_water_point", room=room, point=point,
@@ -332,6 +333,7 @@ def generate_mep_auto_layout(
     architectural_plan_approved: bool,
     requested_services: Sequence[str],
     brief: Mapping[str, Any],
+    synthetic_reference_mode: bool = False,
 ) -> dict[str, Any]:
     """Create a preliminary room-aware MEP device/route schedule and SVG-ready drawing.
 
@@ -339,12 +341,25 @@ def generate_mep_auto_layout(
     counts or fixture lists. Other device locations and orthogonal schematics
     are proposed deterministically from the approved architectural room plan.
     """
-    if architectural_plan_approved is not True:
+    if not isinstance(synthetic_reference_mode, bool):
+        raise MEPAutoLayoutError("synthetic_reference_mode must be boolean.")
+    synthetic_plan = (
+        architectural_plan.get("synthetic_reference") is True
+        and architectural_plan.get("training_only") is True
+    )
+    if synthetic_reference_mode and not synthetic_plan:
+        raise MEPAutoLayoutError("Synthetic reference mode requires an explicitly flagged synthetic training-only architectural plan.")
+    if architectural_plan_approved is not True and not (synthetic_reference_mode and synthetic_plan):
         raise MEPAutoLayoutError("Approve the architectural floor plan before generating MEP drawings.")
     try:
         plan = validate_floor_plan(architectural_plan)
     except FloorPlanError as exc:
         raise MEPAutoLayoutError("Architectural plan is invalid: " + str(exc)) from exc
+    # validate_floor_plan normalizes the schema and deliberately drops source-only
+    # annotations. Re-attach the two trusted flags only after raw input validation.
+    if synthetic_reference_mode:
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
     if not isinstance(brief, Mapping):
         raise MEPAutoLayoutError("An explicit MEP layout brief is required.")
     services = sorted({str(item).casefold() for item in requested_services})
@@ -376,20 +391,23 @@ def generate_mep_auto_layout(
     try:
         drawing = generate_mep_drawing(
             plan,
-            architectural_plan_approved=True,
+            architectural_plan_approved=architectural_plan_approved,
             requested_services=services,
             brief={
                 "jurisdiction": jurisdiction,
                 "standards": standards,
                 **generated,
             },
+            synthetic_reference_mode=synthetic_reference_mode,
         )
     except MEPDrawingError as exc:
         raise MEPAutoLayoutError("Automatic MEP schematic validation failed: " + str(exc)) from exc
 
     drawing["layout_generation"] = {
-        "status": "proposed_schematic",
+        "status": "synthetic_schematic_not_for_construction" if synthetic_reference_mode else "proposed_schematic",
         "method": "deterministic_room_type_rules_and_orthogonal_route_proposals",
+        "synthetic_reference_mode": synthetic_reference_mode,
+        "architectural_plan_approval": "synthetic_input_not_human_approved" if synthetic_reference_mode else "human_approved",
         "counts_by_discipline": counts,
         "default_spacing_is_not_a_code_rule": True,
         "human_review_required": True,

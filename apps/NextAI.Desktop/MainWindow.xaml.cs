@@ -75,6 +75,7 @@ public partial class MainWindow : Window
     {
         if (SelectedHostId() != "bimcraft")
         {
+            VerifyBIMCraftReopenButton.IsEnabled = false;
             _bimCraft?.Dispose();
             _bimCraft = null;
             return;
@@ -89,6 +90,7 @@ public partial class MainWindow : Window
             await Task.Run(service.Start);
             _bimCraft = service;
             HostState.Text = "BIMCraft · connected";
+            VerifyBIMCraftReopenButton.IsEnabled = true;
             HostState.ToolTip = service.Message + Environment.NewLine +
                 "Live native commands: " + string.Join(", ", service.DiscoveredCommands.Take(25));
         }
@@ -97,6 +99,7 @@ public partial class MainWindow : Window
             _bimCraft?.Dispose();
             _bimCraft = null;
             HostState.Text = "BIMCraft · not connected";
+            VerifyBIMCraftReopenButton.IsEnabled = false;
             HostState.ToolTip = ex.Message;
             ModelState.ToolTip = "Keep the BIMCraft desktop project open and enable its local Agent bridge under File > Settings > Agents. NextAI searches standard install folders and falls back to PATH. " + ex.Message;
         }
@@ -107,7 +110,92 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void VerifyBIMCraftReopen_Click(object sender, RoutedEventArgs e)
+    {
+        BIMCraftMcpService? service = _bimCraft;
+        if (SelectedHostId() != "bimcraft" || service is null || !service.IsConnected)
+        {
+            MessageBox.Show(this, "Connect NextAI to the active BIMCraft project first.",
+                "BIMCraft acceptance", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        MessageBoxResult confirmation = MessageBox.Show(
+            this,
+            "Have you saved the BIMCraft project after the native create/edit/undo test, closed that project, and reopened the exact same project in BIMCraft?\n\n" +
+            "NextAI will now inspect the currently open model, compare it with the recorded pre-edit state restored by BIMCraft's native undo, and hash the active BIMC project file.",
+            "Verify BIMCraft close/reopen acceptance",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirmation != MessageBoxResult.Yes) return;
+
+        VerifyBIMCraftReopenButton.IsEnabled = false;
+        try
+        {
+            string receipt = await Task.Run(() => service.VerifyNativeUndoAfterReopen());
+            HostState.Text = "BIMCraft · native acceptance PASS";
+            HostState.ToolTip = "Native create/edit/undo and close/reopen state verified. Receipt: " + receipt;
+            MessageBox.Show(this,
+                "BIMCraft native acceptance passed. The reopened model matches the exact state restored by native undo.\n\nReceipt: " + receipt,
+                "BIMCraft acceptance PASS", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            HostState.Text = "BIMCraft · reopen verification blocked";
+            HostState.ToolTip = ex.Message;
+            MessageBox.Show(this, ex.Message, "BIMCraft acceptance not passed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            VerifyBIMCraftReopenButton.IsEnabled = _bimCraft is { IsConnected: true } &&
+                SelectedHostId() == "bimcraft";
+        }
+    }
+
     private string? SelectedHostId() => (HostSelector.SelectedItem as HostOption)?.Id;
+
+    private async Task MonitorNativeActionReceiptAsync(string requestId, NextAIDesignerControl control, string hostName)
+    {
+        // Poll only the local per-user receipt file. A timeout is reported as pending,
+        // never as success or failure, because the desktop host may still be processing.
+        for (int attempt = 0; attempt < 240; attempt++)
+        {
+            await Task.Delay(500);
+            using JsonDocument? receipt = HostHandoffStore.ReadNativeActionResult(requestId);
+            if (receipt is null) continue;
+            if (!receipt.RootElement.TryGetProperty("result", out JsonElement result))
+            {
+                control.ReportProgress(hostName + " returned a malformed native action receipt. Check the local NextAI handoff log.");
+                return;
+            }
+            string status = ReadString(result, "status", "unknown");
+            string toolId = ReadString(result, "tool_id", "native tool");
+            string operation = ReadString(result, "native_operation", "");
+            if (status == "succeeded" && result.TryGetProperty("verified", out JsonElement verified) &&
+                verified.ValueKind == JsonValueKind.True)
+            {
+                string[] ids = result.TryGetProperty("native_object_ids", out JsonElement objectIds) &&
+                    objectIds.ValueKind == JsonValueKind.Array
+                    ? objectIds.EnumerateArray().Select(item => item.ToString()).ToArray()
+                    : Array.Empty<string>();
+                control.ReportProgress(hostName + " executed and verified " + toolId +
+                    " (request " + requestId + "). Native object IDs: " +
+                    (ids.Length == 0 ? "(read-only operation)" : string.Join(", ", ids)) +
+                    ". To undo this supported operation, refer to request ID " + requestId +
+                    ". " + operation);
+                HostState.Text = hostName + " · native action verified";
+            }
+            else
+            {
+                string error = ReadString(result, "error", "The host did not verify the requested operation.");
+                control.ReportProgress(hostName + " did not complete a verified native operation: " + error);
+                HostState.Text = hostName + " · native action failed";
+            }
+            RefreshHost();
+            return;
+        }
+        control.ReportProgress(hostName + " has not returned a native execution receipt yet. The action remains pending; no completion is being claimed.");
+    }
 
     private void BuildAssistant()
     {
@@ -121,15 +209,67 @@ public partial class MainWindow : Window
         {
             try
             {
-                string id = HostHandoffStore.PublishApprovedFloorPlan(host.Id, args.FloorPlanJson);
-                control.ReportProgress("Approved proposal queued for " + host.Name + " (request " + id[..8] +
-                    "). Waiting for native creation and validation receipt.");
-                HostState.Text = "Queued · awaiting host";
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                if (liveStatus is null)
+                    throw new InvalidOperationException("The selected native host is not connected or its heartbeat is stale.");
+                JsonElement status = liveStatus.RootElement;
+                string version = ReadString(status, "application_version", "");
+                string documentId = ReadString(status, "document_id", "");
+                if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
+                    throw new InvalidOperationException("The active native project/document is not available. Open it and refresh the host context.");
+                if (!status.TryGetProperty("available_native_tools", out JsonElement tools) ||
+                    tools.ValueKind != JsonValueKind.Array)
+                    throw new InvalidOperationException("The connected host did not publish its live executable tool registry.");
+                string toolId = host.Id + ".create_floor_plan";
+                JsonElement selectedTool = default;
+                foreach (JsonElement tool in tools.EnumerateArray())
+                    if (ReadString(tool, "tool_id", "") == toolId)
+                    {
+                        selectedTool = tool;
+                        break;
+                    }
+                if (selectedTool.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException(
+                        host.Name + " has not advertised the typed floor-plan builder in its live capabilities. " +
+                        "The plan was not sent through an untyped fallback queue.");
+                string schemaHash = ReadString(selectedTool, "schema_sha256", "");
+                string argumentsJson = JsonSerializer.Serialize(new { floor_plan_json = args.FloorPlanJson });
+                string id = HostHandoffStore.PublishApprovedNativeAction(
+                    host.Id, version, documentId, toolId, schemaHash, argumentsJson, args.IdempotencyKey);
+                control.ReportProgress("Approved native floor plan queued for " + host.Name +
+                    " (request " + id[..8] + "). Waiting for its native object receipt and verification.");
+                HostState.Text = "Queued · native floor plan";
+                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
             }
             catch (Exception ex)
             {
-                control.ReportProgress("Could not queue approved proposal: " + ex.Message);
-                MessageBox.Show(this, ex.Message, "NextAI handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                control.ReportProgress("Could not queue native floor plan: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "NextAI native handoff failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        control.NativeActionApproved += (_, args) =>
+        {
+            try
+            {
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                if (liveStatus is null)
+                    throw new InvalidOperationException("The native host is not connected or its heartbeat is stale. Reconnect before approval.");
+                JsonElement status = liveStatus.RootElement;
+                string version = ReadString(status, "application_version", "");
+                string documentId = ReadString(status, "document_id", "");
+                if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
+                    throw new InvalidOperationException("The active native document/version is not available. Open a project and refresh the host context.");
+                string id = HostHandoffStore.PublishApprovedNativeAction(
+                    host.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson, args.IdempotencyKey);
+                control.ReportProgress("Approved native operation queued for " + host.Name +
+                    " (request " + id[..8] + "). Waiting for the application's execution and verification receipt.");
+                HostState.Text = "Queued · native operation";
+                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
+            }
+            catch (Exception ex)
+            {
+                control.ReportProgress("Could not queue native operation: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "NextAI native action failed", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         _assistant = control;
@@ -139,6 +279,9 @@ public partial class MainWindow : Window
     private string BuildLiveHostQuestionContext(string hostId, string hostName, string question)
     {
         JsonElement? catalog = null;
+        JsonElement? availableNativeTools = null;
+        string documentId = "";
+        string sessionId = "";
         string version = "not connected";
         string product = hostName;
         string adapter = "";
@@ -150,6 +293,11 @@ public partial class MainWindow : Window
             catalog = live.RootElement.Clone();
             version = _bimCraft.ServerVersion;
             captureStatus = ReadString(live.RootElement, "capture_status", "captured_from_live_bimcraft_mcp");
+            documentId = ReadString(live.RootElement, "document_id", "");
+            sessionId = ReadString(live.RootElement, "session_id", "");
+            if (live.RootElement.TryGetProperty("available_native_tools", out JsonElement tools) &&
+                tools.ValueKind == JsonValueKind.Array)
+                availableNativeTools = tools.Clone();
         }
         else
         {
@@ -160,6 +308,11 @@ public partial class MainWindow : Window
                 product = ReadString(root, "product_name", hostName);
                 version = ReadString(root, "application_version", "unknown");
                 adapter = ReadString(root, "adapter_id", "");
+                documentId = ReadString(root, "document_id", "");
+                sessionId = ReadString(root, "session_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
+                    tools.ValueKind == JsonValueKind.Array)
+                    availableNativeTools = tools.Clone();
                 if (root.TryGetProperty("native_ui_catalog", out JsonElement observed) &&
                     observed.ValueKind == JsonValueKind.Object)
                 {
@@ -179,6 +332,9 @@ public partial class MainWindow : Window
                 adapter,
                 connection = "not_connected_or_no_recent_native_heartbeat",
                 capture_status = captureStatus,
+                document_id = documentId,
+                session_id = sessionId,
+                available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
                 native_ui_catalog = (object?)null,
                 instruction = "Do not infer available commands from a product version or generic CAD knowledge. Ask the native connector to reconnect before relying on an unobserved UI surface."
             });
@@ -299,6 +455,10 @@ public partial class MainWindow : Window
             command_metadata = commandMetadata,
             observed_controls = rankedControls,
             mcp_tools = mcpTools,
+            document_id = documentId,
+            session_id = sessionId,
+            available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
+            recent_native_action_receipts = HostHandoffStore.ReadRecentNativeActionReceipts(hostId, documentId),
             native_command_catalog = nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
                 ? (object?)null : nativeCommandCatalog,
             instruction = "This is a read-only observation of the actual live host UI. It is not an executable command permission. Match model changes to the host's exact typed API/tool schema and user-approval path."
@@ -311,6 +471,10 @@ public partial class MainWindow : Window
             application_version = version,
             adapter,
             connection = "connected",
+            document_id = documentId,
+            session_id = sessionId,
+            available_native_tools = availableNativeTools.HasValue ? (object)availableNativeTools.Value : Array.Empty<object>(),
+            recent_native_action_receipts = HostHandoffStore.ReadRecentNativeActionReceipts(hostId, documentId),
             native_ui_catalog = compactCatalog
         });
     }

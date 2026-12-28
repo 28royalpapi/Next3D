@@ -14,6 +14,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 [assembly: ExtensionApplication(typeof(NextAI.AutoCAD.NextAIExtension))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.NextAICommands))]
 [assembly: CommandClass(typeof(NextAI.AutoCAD.NextAIHostAcceptanceCommands))]
+[assembly: CommandClass(typeof(NextAI.AutoCAD.NextAINativeActionCommands))]
 
 namespace NextAI.AutoCAD;
 
@@ -23,14 +24,24 @@ public sealed class NextAIExtension : IExtensionApplication
     private static bool _shownOnFirstDrawing;
     private static System.Windows.Forms.Timer? _handoffTimer;
     private static bool _handoffQueued;
+    private static bool _nativeActionQueued;
     private static object? _nativeUiCatalog;
+    private static DateTime _lastNativeUiCatalogCaptureUtc = DateTime.MinValue;
+
+    private static void RefreshNativeUiCatalog()
+    {
+        if (DateTime.UtcNow - _lastNativeUiCatalogCaptureUtc < TimeSpan.FromSeconds(5))
+            return;
+        _nativeUiCatalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version());
+        _lastNativeUiCatalogCaptureUtc = DateTime.UtcNow;
+    }
 
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
-        // Capture the real loaded ribbon once per active host session. The catalogue
-        // is read-only context; it is not an execution or approval surface.
-        _nativeUiCatalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version());
+        // Take an initial read-only ribbon snapshot. The heartbeat refreshes it
+        // periodically after the UI finishes loading or the workspace changes.
+        RefreshNativeUiCatalog();
         // Register the active AutoCAD process and its observed Ribbon surface.
         // Failure to reach the optional local broker must not interrupt AutoCAD startup.
         _ = BrokerRegistration.RegisterAsync().ContinueWith(
@@ -76,9 +87,29 @@ public sealed class NextAIExtension : IExtensionApplication
     {
         try
         {
+            RefreshNativeUiCatalog();
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
             HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
-                "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog);
-            if (_handoffQueued || AcApp.DocumentManager.MdiActiveDocument is not { } doc) return;
+                "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog,
+                availableNativeTools: AutoCADNativeToolDispatcher.BuildLiveTools(),
+                documentId: AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
+                sessionId: AutoCADNativeToolDispatcher.SessionId);
+            if (doc is null) return;
+
+            // Native typed actions have their own queue and receipt lifecycle. The
+            // existing floor-plan queue remains intact and is processed afterwards.
+            if (!_nativeActionQueued)
+            {
+                var nativeAction = HostHandoffStore.TryClaimNextNativeAction("autocad");
+                if (nativeAction is not null)
+                {
+                    NextAINativeActionCommands.PendingAction = nativeAction.Value;
+                    _nativeActionQueued = true;
+                    doc.SendStringToExecute("NEXTAIPROCESSNATIVEACTION ", true, false, false);
+                    return;
+                }
+            }
+            if (_handoffQueued || _nativeActionQueued) return;
             var claimed = HostHandoffStore.TryClaimNext("autocad");
             if (claimed is null) return;
             NextAICommands.PendingHandoff = claimed.Value;
@@ -92,6 +123,7 @@ public sealed class NextAIExtension : IExtensionApplication
     }
 
     internal static void HandoffFinished() => _handoffQueued = false;
+    internal static void NativeActionFinished() => _nativeActionQueued = false;
 
     [CommandMethod("NEXTAI", CommandFlags.Session)]
     public static void ShowWorkspace()

@@ -8,5 +8,7 @@
   "enable_gpu": true,
   "enable_internet": true,
   "machine_shape": "NvidiaTeslaT4",
-  "dataset_sources": []
+  "dataset_sources": [
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+  ]
 }

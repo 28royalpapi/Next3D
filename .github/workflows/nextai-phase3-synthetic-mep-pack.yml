@@ -1,0 +1,44 @@
+name: NextAI Phase 3 synthetic MEP reference pack
+
+on:
+  push:
+    branches:
+      - nextai-native-connectors-20261228
+    paths:
+      - "adapters/universal-host/mep_auto_layout.py"
+      - "adapters/universal-host/mep_drawing_generator.py"
+      - "training/nextai/operator_phase3/materialize_synthetic_mep_reference_pack.py"
+      - "tests/nextai/test_phase3_synthetic_mep_reference_pack.py"
+      - ".github/workflows/nextai-phase3-synthetic-mep-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-reference-pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install SVG renderer and system Cairo library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2
+          python -m pip install --disable-pip-version-check cairosvg
+      - name: Validate guarded synthetic MEP generation
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_synthetic_mep_reference_pack.py' -v
+      - name: Generate 337 synthetic electrical, HVAC and plumbing references
+        run: |
+          python training/nextai/operator_phase3/materialize_synthetic_mep_reference_pack.py \
+            --output-dir phase3-synthetic-mep-reference-pack
+      - name: Upload candidate MEP reference pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-synthetic-mep-337-candidate
+          path: phase3-synthetic-mep-reference-pack/
+          if-no-files-found: error
+          retention-days: 30

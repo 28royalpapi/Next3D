@@ -1091,6 +1091,140 @@ def conversation_batch_for_collator(
     }
 
 
+def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any], str]:
+    """Require a machine-readable PASS from the real four-host desktop receipt validator."""
+    gate_path = path.resolve()
+    if not gate_path.is_file():
+        raise ValueError("The four-host native connector acceptance gate report does not exist.")
+    try:
+        gate = json.loads(gate_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read the four-host native acceptance gate report: {exc}") from exc
+    if not isinstance(gate, dict):
+        raise ValueError("The four-host native acceptance gate report must be a JSON object.")
+
+    required_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    host_results = gate.get("hosts")
+    if (
+        gate.get("schema_version") != "nextai.native-connector-acceptance-gate.v1"
+        or gate.get("status") != "PASS"
+        or gate.get("phase3_gpu_training_authorized_by_native_gate") is not True
+        or not isinstance(host_results, dict)
+        or set(host_results) != required_hosts
+    ):
+        raise ValueError("Phase 3 requires an overall PASS covering exactly AutoCAD, Revit, FreeCAD and BIMCraft.")
+
+    for host in sorted(required_hosts):
+        result = host_results.get(host)
+        if (
+            not isinstance(result, dict)
+            or result.get("status") != "PASS"
+            or result.get("errors") not in ([], None)
+            or not isinstance(result.get("receipt"), str)
+            or not result.get("receipt", "").strip()
+        ):
+            raise ValueError(f"The native desktop acceptance gate is not a valid PASS for {host}.")
+
+    return gate, hashlib.sha256(gate_path.read_bytes()).hexdigest()
+
+
+def run_phase3_multimodal_smoke_test(trainer: Any, torch_module: Any | None = None) -> dict[str, Any]:
+    """Run one real image-conditioned forward/backward batch without an optimizer update."""
+    if torch_module is None:
+        import torch as torch_module
+
+    model = trainer.model
+    if getattr(trainer, "optimizer", None) is not None:
+        raise RuntimeError("Phase 3 smoke test must run before Trainer creates an optimizer.")
+    starting_global_step = int(getattr(trainer.state, "global_step", 0))
+    if starting_global_step != 0:
+        raise RuntimeError(
+            "The Phase 3 smoke test must run before optimizer step 1; "
+            f"Trainer global_step is already {starting_global_step}."
+        )
+
+    batch = None
+    inputs = None
+    loss = None
+    model.zero_grad(set_to_none=True)
+    try:
+        try:
+            batch = next(iter(trainer.get_train_dataloader()))
+        except StopIteration as exc:
+            raise RuntimeError("Phase 3 multimodal smoke test received an empty training dataloader.") from exc
+
+        inputs = trainer._prepare_inputs(batch)
+        if not isinstance(inputs, dict) or not isinstance(inputs.get("pixel_values"), torch_module.Tensor):
+            raise RuntimeError(
+                "Phase 3 smoke test batch did not contain Qwen3.5 pixel_values. "
+                "A text-only batch cannot validate the multimodal image-to-native path."
+            )
+        if inputs["pixel_values"].numel() == 0:
+            raise RuntimeError("Phase 3 smoke test received an empty pixel_values tensor.")
+
+        with trainer.compute_loss_context_manager():
+            loss = trainer.compute_loss(model, inputs)
+        if not isinstance(loss, torch_module.Tensor):
+            raise RuntimeError(
+                "Phase 3 multimodal smoke test did not return a tensor loss; "
+                f"received {type(loss).__name__}."
+            )
+        if loss.numel() != 1:
+            loss = loss.mean()
+        if not bool(torch_module.isfinite(loss.detach()).all().item()):
+            raise RuntimeError("Phase 3 multimodal smoke test produced a non-finite loss.")
+
+        # Delegate backward to Accelerate so the smoke test uses the same
+        # mixed-precision loss-scaling path as Trainer (notably on NVIDIA T4).
+        # This backward pass creates no optimizer and performs no parameter update.
+        trainer.accelerator.backward(loss)
+        trainable_lora = [
+            (name, parameter)
+            for name, parameter in model.named_parameters()
+            if parameter.requires_grad and "lora_" in name.lower()
+        ]
+        if not trainable_lora:
+            raise RuntimeError("Phase 3 smoke test found no trainable LoRA parameters.")
+
+        gradients_present = [
+            name for name, parameter in trainable_lora
+            if parameter.grad is not None
+        ]
+        if not gradients_present:
+            raise RuntimeError(
+                "Phase 3 multimodal smoke test completed backward without any LoRA gradients."
+            )
+
+        torch_module.cuda.synchronize()
+        final_global_step = int(getattr(trainer.state, "global_step", 0))
+        if final_global_step != starting_global_step:
+            raise RuntimeError(
+                "The Phase 3 smoke test unexpectedly changed Trainer global_step "
+                f"from {starting_global_step} to {final_global_step}."
+            )
+        if getattr(trainer, "optimizer", None) is not None:
+            raise RuntimeError("Phase 3 smoke test unexpectedly created an optimizer.")
+        return {
+            "status": "PASS",
+            "mode": "single_image_conditioned_multimodal_forward_backward",
+            "optimizer_steps_added": 0,
+            "global_step_before": starting_global_step,
+            "global_step_after": final_global_step,
+            "loss": float(loss.detach().float().cpu().item()),
+            "pixel_values_shape": list(inputs["pixel_values"].shape),
+            "trainable_lora_parameter_count": len(trainable_lora),
+            "lora_parameters_with_gradients": len(gradients_present),
+            "optimizer_step_called": False,
+            "optimizer_created": False,
+        }
+    finally:
+        # Start the real 6,000-step run with clean gradients and no cached image
+        # batch. Trainer step 1 will fetch the record again normally.
+        model.zero_grad(set_to_none=True)
+        del loss, inputs, batch
+        torch_module.cuda.empty_cache()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
@@ -1098,6 +1232,8 @@ def main() -> int:
                         help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
+    parser.add_argument("--native-acceptance-gate", type=Path,
+                        help="Four-host real-desktop PASS report from validate_nextai_native_connector_acceptance.py; mandatory for Phase 3 runs.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
@@ -1148,6 +1284,8 @@ def main() -> int:
     phase2_final_steps_completed = None
     phase2_cumulative_steps_completed = None
     phase2_receipt_adapter_fingerprint = None
+    native_connector_acceptance_gate = None
+    native_connector_acceptance_gate_sha256 = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -1195,6 +1333,18 @@ def main() -> int:
         parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
     if args.phase3 and args.phase2_final_receipt is None and not is_phase3_resume:
         parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
+    if args.phase3 and args.native_acceptance_gate is None:
+        parser.error("Phase 3 requires the four-host native desktop acceptance PASS report.")
+    if args.phase3:
+        try:
+            native_connector_acceptance_gate, native_connector_acceptance_gate_sha256 = (
+                validate_native_connector_acceptance_gate(args.native_acceptance_gate)
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.native_acceptance_gate is not None:
+        parser.error("--native-acceptance-gate is only valid with --phase3.")
+
     if not args.phase3 and args.phase2_final_receipt is not None:
         parser.error("--phase2-final-receipt is only valid with --phase3.")
     if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
@@ -1221,6 +1371,11 @@ def main() -> int:
                     raise ValueError("Phase 3 resume dataset fingerprint differs from the original run.")
                 if previous_profile != phase3_profile_sha256:
                     raise ValueError("Phase 3 resume training profile differs from the original run.")
+                previous_gate_sha256 = str(
+                    resume_previous_config.get("native_connector_acceptance_gate_sha256") or ""
+                )
+                if previous_gate_sha256 != native_connector_acceptance_gate_sha256:
+                    raise ValueError("Phase 3 resume native desktop acceptance gate differs from the original verified run.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
                 phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
@@ -1500,6 +1655,13 @@ def main() -> int:
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_schema_version": (
+            native_connector_acceptance_gate.get("schema_version")
+            if args.phase3 and native_connector_acceptance_gate else None
+        ),
+        "phase3_multimodal_smoke_test_status": "PENDING" if args.phase3 else None,
+        "phase3_multimodal_smoke_test_optimizer_steps_added": 0 if args.phase3 else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
@@ -1599,6 +1761,23 @@ def main() -> int:
         eval_dataset=ConversationDataset(validation_rows),
         args=config,
     )
+    phase3_multimodal_smoke_test = None
+    if args.phase3:
+        # Use the actual Phase 3 image/tool dataset and multimodal collator.
+        # This performs forward/backward only: no optimizer is created or stepped,
+        # and Trainer global_step must remain zero before the exact 6,000 updates.
+        phase3_multimodal_smoke_test = run_phase3_multimodal_smoke_test(trainer, torch)
+        run_config["phase3_multimodal_smoke_test_status"] = "PASS"
+        run_config["phase3_multimodal_smoke_test"] = phase3_multimodal_smoke_test
+        (output / "training_config.json").write_text(
+            json.dumps(run_config, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
+        print(
+            "PHASE3_MULTIMODAL_SMOKE_TEST=PASS "
+            + json.dumps(phase3_multimodal_smoke_test, ensure_ascii=False)
+        )
+
     if args.resume_from_checkpoint is not None and not args.resume_from_checkpoint.is_dir():
         raise FileNotFoundError(
             f"Resume checkpoint directory does not exist: {args.resume_from_checkpoint}"
@@ -1652,6 +1831,16 @@ def main() -> int:
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_schema_version": (
+            native_connector_acceptance_gate.get("schema_version")
+            if args.phase3 and native_connector_acceptance_gate else None
+        ),
+        "phase3_multimodal_smoke_test": phase3_multimodal_smoke_test,
+        "phase3_multimodal_smoke_test_status": (
+            phase3_multimodal_smoke_test.get("status")
+            if phase3_multimodal_smoke_test else None
+        ),
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,

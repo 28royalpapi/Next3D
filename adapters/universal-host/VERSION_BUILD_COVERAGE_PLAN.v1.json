@@ -1,14 +1,26 @@
 {
   "schema_version": "nextai.host-version-build-coverage.v1",
   "product": "NextAI",
-  "audited_date": "2026-12-25",
-  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "audited_date": "2026-12-28",
+  "branch": "nextai-native-connectors-20261228",
   "release_status": "PROTOTYPE_NO_HOST_YEAR_IS_RELEASE_ACCEPTED",
   "rule": "Every exact application year and runtime/update combination has a separate build check. A successful SDK compile is not native desktop acceptance. Release support requires install, visible UI, live tool/schema discovery, local inference, native create, edit, actual undo, independent validation, save, close and reopen.",
   "hosts": {
     "autocad": {
-      "requested_year_range": "2015-2027",
+      "requested_year_range": "2014-2027",
       "exact_years": [
+        {
+          "year": "2014",
+          "runtimes": [
+            "net40"
+          ],
+          "build_lane": "local_autodesk_2014_sdk_compile_required",
+          "api_build_status": "NOT_RUN_EXACT_19_1_REFERENCE_ASSEMBLIES_REQUIRED",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": null,
+          "blocker": "The installer/build script maps AutoCAD 2014 to .NET Framework 4.0, but the current official Autodesk AutoCAD.NET NuGet matrix starts at SDK 20.0 for AutoCAD 2015. A separate exact 19.1 SDK reference set and local API compile are required; do not substitute 2015 assemblies.",
+          "api_reference": "https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-Customization/files/GUID-A6C680F2-DE2E-418A-A182-E4884073338A.htm"
+        },
         {
           "year": "2015",
           "runtimes": [
@@ -194,7 +206,7 @@
           }
         }
       ],
-      "special_blocker": "AutoCAD 2014 is outside the requested NextAI release target; customer installer detection and native add-in packages start at 2015."
+      "special_blocker": "AutoCAD 2014 is included in the requested target and the build script's net40 map, but its exact 19.1 SDK compile and desktop acceptance remain unverified. The official NuGet build lane does not currently provide a 19.1 reference package."
     },
     "revit": {
       "requested_year_range": "2014-2027",
@@ -430,6 +442,7 @@
     "Revit_2014_to_2020": "7/7 legacy API compiles passed in workflow 51744286042",
     "AutoCAD_2021_to_2027": "all nine year/runtime combinations passed in workflow 51740519638",
     "Revit_2021_to_2027": "all nine year/runtime combinations passed in workflow 51740519638",
-    "caveat": "These are version-specific API-reference build results only. No Autodesk year is yet native desktop accepted for create/edit/undo/save/close/reopen."
+    "caveat": "The CI/API build passes cover the listed year/runtime combinations only. AutoCAD 2014 is explicitly tracked but not API-compiled because its exact 19.1 SDK is not present in the official NuGet build lane. No Autodesk year is yet native desktop accepted for create/edit/undo/save/close/reopen.",
+    "AutoCAD_2014": "0/1 API compile; exact 19.1 SDK reference assemblies and a local net40 compile remain required."
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "nextai.phase3.reference-asset-inventory.v1",
-  "audit_date": "2026-12-25",
+  "audit_date": "2026-12-28",
   "repository": "28royalpapi/Next3D",
   "branch": "nextai-phase3-native-reconstruction-operator-20261224",
   "audited_commit": "0c9fed2f41c24200de22a6859d7adf27c8eefecc",
@@ -220,14 +220,17 @@
     }
   ],
   "key_gaps": [
-    "No source-authentic full-sheet engineering reference drawings are currently admitted in the Phase 3 branch after the rejected assistant-generated sheets were removed.",
+    "No original-source engineering drawing files are currently admitted into the Phase 3 source package. Four CC0 full-sheet preview PNGs are committed and user-approved, but they are not positive native-training records until original files, source identity and native reconstruction evidence are verified.",
     "The CC0 Innerscene four-bedroom duplex source family has a first-floor/roof/elevation/section set, but its exact matching ground-floor sheet still needs to be found and verified before it is a complete multi-storey bundle.",
     "The CC0 Innerscene 3BHK G+1 ground-floor plan and two-storey power-sheet candidates are separate source groups and must not be combined as one building without geometry/source identity proof.",
     "The Autodesk Snowdon Towers sample contains coordinated architecture, electrical, HVAC, plumbing, site and structural Revit models, but training/redistribution rights for exported images have not been confirmed.",
     "No actual Phase 3 native UI/action traces have been captured from Windows sessions in AutoCAD, Revit, FreeCAD or BIMCraft.",
     "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
-    "A CC0 same-building 17 x 9 m source family is identified (12/14 sheets); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
-    "The A-201/A-202 source viewers are available for user review, but no image bytes have been committed to the GitHub image folder and no user approval is recorded."
+    "A CC0 same-building 17 x 9 m source family is identified (12/14 source pages indexed, including the already-listed M-101 HVAC sheet); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
+    "The four user-approved CC0 preview PNGs (A-201, A-202, E-101 and PL-DETAIL) are committed and hash-tracked. Their original DXF/PDF/SVG source files are not yet materialized, and the previews are not positive native-training records.",
+    "The M-101 HVAC source page is already one of the 12 indexed 17 x 9 m source sheets. Its exact floor level and original DXF/PDF/SVG bytes remain unverified; its automated download attempt was rate-limited with HTTP 429; it cannot satisfy both required building levels.",
+    "Automated Innerscene source-download audit: 11 of 12 indexed sheet endpoints returned small DXF guard decoys containing 'BULK DOWNLOADS ARE NOT ALLOWED'; M-101 returned HTTP 429. Zero original DXF/PDF/SVG source files were accepted. The guard decoys are explicitly rejected and must never be used as source or training data.",
+    "Supplemental source discovery has registered seven open-license dataset candidates and 18 CC0 Innerscene MEP source pages. They are candidate-only: no new source files have been admitted, none is attached to the Phase 3 kernel, and none counts as a native host action session until user review, file integrity checks and real host execution are complete."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
@@ -235,7 +238,7 @@
       "The user has visually approved the A-201/A-202 reference previews; this does not waive original source materialization, reconciliation of all indexed sheets or the complete same-building MEP requirement.",
       "Select a complete real drawing source group with a matching ground-floor and upper-floor plan; do not use the rejected synthetic mansion sheets.",
       "Materialize original source DXF/DWG/RVT/IFC or PDF/SVG and render its full sheets with source hashes, licence and building identity.",
-      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels, or mark the MEP source group incomplete.",
+      "Locate/verify all same-building electrical, HVAC and plumbing sheets for both required levels. M-101 is one indexed HVAC candidate only; verify its level and original bytes, then find the missing upper-floor HVAC sheet and both plumbing sheets.",
       "Pass the door/window/room/stair visual quality gate before a drawing image is approved.",
       "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
       "Pass native edit/undo/save/close/reopen and geometry/semantic verification in every required host.",
@@ -249,10 +252,11 @@
       "that native tool action traces exist",
       "that all four desktop hosts pass reconstruction acceptance",
       "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
-      "that matching plumbing or per-floor electrical/HVAC drawings exist for the 17 x 9 m source family",
+      "one M-101 HVAC source page is indexed but its floor level and original bytes remain unverified; the automated endpoint returned HTTP 429",
       "that the original DXF/PDF/SVG bytes for the four user-approved previews have been materialized in the Phase 3 working package",
       "that the complete eight-sheet same-building architecture/electrical/HVAC/plumbing package has been assembled",
-      "that the four user-approved preview images have successful native reconstructions in every required host"
+      "that the four user-approved preview images have successful native reconstructions in every required host",
+      "the automated bulk download endpoint returned anti-bulk guard decoys for the other 11 indexed sheets; individual authorized source downloads and source-byte inspection are still required"
     ]
   },
   "controlled_reference_image_bundles": [],
@@ -354,5 +358,24 @@
     "complete_controlled_reference_group_count": 0,
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
+  },
+  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. M-101 was already in the 12/14 index; no new sheet count is claimed. Corrected automated materialization rejected 11 anti-bulk guard decoys and recorded one HTTP 429 for M-101; zero original DXF/PDF/SVG files were accepted.",
+  "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+  "source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "corrected_workflow_run_id": 52310065248,
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "attempted_sheets": 12,
+    "guard_decoys_rejected": 11,
+    "http_429": 1,
+    "accepted_original_files": 0,
+    "superseded_unfiltered_run_id": 52309737807,
+    "superseded_run_caveat": "Its first-pass DXF signature check incorrectly accepted anti-bulk guard payloads. Manual ezdxf inspection identified the guard text; none of those files were admitted or used. The corrected materializer rejects them."
+  },
+  "supplemental_source_registry": {
+    "path": "training/nextai/operator_phase3/supplemental_dataset_registry.v1.json",
+    "open_dataset_candidates": 7,
+    "innerscene_cc0_mep_source_pages": 18,
+    "status": "CANDIDATES_REGISTERED_NOT_ADMITTED"
   }
 }

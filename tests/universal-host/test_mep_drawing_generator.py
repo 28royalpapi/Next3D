@@ -124,6 +124,32 @@ class MEPDrawingGeneratorTests(unittest.TestCase):
                 requested_services=["electrical"], brief=incomplete,
             )
 
+    def test_synthetic_reference_mode_requires_flagged_training_plan_and_keeps_approval_gate(self):
+        plan = self.plan()
+        plan["synthetic_reference"] = True
+        plan["training_only"] = True
+        brief = self.brief()
+        brief["jurisdiction"] = "SYNTHETIC_TRAINING_ONLY"
+        brief["standards"]["electrical"] = "Synthetic schematic only; no electrical code compliance claimed."
+        drawing = generate_mep_drawing(
+            plan,
+            architectural_plan_approved=False,
+            requested_services=["electrical"],
+            brief=brief,
+            synthetic_reference_mode=True,
+        )
+        self.assertTrue(drawing["synthetic_reference_mode"])
+        self.assertTrue(drawing["approval_required"])
+        self.assertEqual(drawing["engineering_validation"]["status"], "not_performed")
+        with self.assertRaisesRegex(MEPDrawingError, "explicitly flagged synthetic"):
+            generate_mep_drawing(
+                self.plan(),
+                architectural_plan_approved=False,
+                requested_services=["electrical"],
+                brief=brief,
+                synthetic_reference_mode=True,
+            )
+
     def test_rejects_devices_outside_room_and_duplicate_ids(self):
         bad = self.brief()
         bad["electrical"]["devices"][1]["x_mm"] = 9000
