@@ -280,8 +280,8 @@ def validate_bimcraft(receipt: dict[str, Any]) -> list[str]:
         errors.append("BIMCraft native undo did not prove exact restoration of the pre-edit model snapshot")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
-    if receipt.get("close_reopen") != "PASS":
-        errors.append("close_reopen must be PASS")
+    if not str(receipt.get("close_reopen", "")).startswith("PASS_"):
+        errors.append("close_reopen must record the user-confirmed BIMCraft save/close/reopen verification")
     errors += validate_file_identity(receipt, "reopened_project", "saved_bimcraft_sha256")
     return errors
 
