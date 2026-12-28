@@ -1,0 +1,959 @@
+#!/usr/bin/env python3
+"""Build Phase 3 drawing-to-native-action-plan supervision.
+
+This dataset teaches drawing interpretation, host-specific capability selection and
+safe ordered native action planning. It deliberately does NOT claim that a CAD/BIM
+application executed any proposed action. Verified desktop traces remain a separate
+evidence class and release gate.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+SPLITS = ("train", "validation", "test")
+CATALOGUE_PATH = Path("training/nextai/operator_phase2/native_operation_reference_catalog.v1.json")
+REFERENCE_INVENTORY_PATH = Path("training/nextai/operator_phase3/phase3_reference_asset_inventory.v1.json")
+PRINCIPLES_PATH = Path("training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md")
+ACTION_PLAN_SCHEMA = "nextai.phase3.drawing-action-plan-dataset.v1"
+
+APPROVED_SHEETS = (
+    {
+        "sheet_id": "A-201",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+        "source_group": "innerscene-17x9m-house",
+        "split": "train",
+        "discipline": "architecture",
+        "level": "ground",
+        "title": "Ground floor plan",
+        "license": "CC0-1.0",
+        "observations": {
+            "building_family": "same 17 x 9 m two-storey house as A-202 and E-101",
+            "scale": "1:100",
+            "units": "mm",
+            "visible_spaces": ["family", "powder", "kitchen", "living", "foyer", "dining", "garage", "pantry", "mud/laundry", "porch"],
+            "visible_features": ["external perimeter", "internal partitions", "door swings", "window openings", "grid references", "dimensions", "central dog-leg / half-turn stair"],
+            "coordination": ["preserve the stair position for upper-floor alignment", "preserve room adjacency and circulation", "do not create a wall through a door or window opening"],
+        },
+    },
+    {
+        "sheet_id": "A-202",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+        "source_group": "innerscene-17x9m-house",
+        "split": "train",
+        "discipline": "architecture",
+        "level": "upper",
+        "title": "Upper / first floor plan",
+        "license": "CC0-1.0",
+        "observations": {
+            "building_family": "same 17 x 9 m two-storey house as A-201 and E-101",
+            "scale": "1:100",
+            "units": "mm",
+            "visible_spaces": ["primary bedroom", "ensuite", "walk-in closet", "study", "hall bathroom", "bedroom 2", "bedroom 3", "landing"],
+            "visible_features": ["stair and landing", "room partitions", "door swings", "window openings", "grid references", "dimensions", "garage roof below"],
+            "coordination": ["align stair and stairwell with A-201", "keep the upper floor distinct from the ground floor", "preserve room adjacency, circulation and openings"],
+        },
+    },
+    {
+        "sheet_id": "E-101",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+        "source_group": "innerscene-17x9m-house",
+        "split": "train",
+        "discipline": "electrical",
+        "level": "ground",
+        "title": "Electrical and lighting plan",
+        "license": "CC0-1.0",
+        "observations": {
+            "building_family": "same 17 x 9 m two-storey house as A-201 and A-202",
+            "scale": "1:100",
+            "units": "mm",
+            "visible_features": ["lighting symbols", "switch symbols", "receptacle / outlet symbols", "room layout", "electrical legend"],
+            "coordination": ["relate devices to the architectural rooms", "preserve symbol types from the legend", "do not invent voltage, load, circuit capacity or cable sizing"],
+        },
+    },
+    {
+        "sheet_id": "PL-DETAIL",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png",
+        "source_group": "innerscene-generic-plumbing-detail",
+        "split": "validation",
+        "discipline": "plumbing",
+        "level": "enlarged-detail",
+        "title": "Generic kitchen and bathroom plumbing detail",
+        "license": "CC0-1.0",
+        "observations": {
+            "building_family": "separate generic kitchen/bathroom detail; NOT the 17 x 9 m house",
+            "scale": "1:25",
+            "units": "mm",
+            "visible_features": ["kitchen fixture layout", "bathroom fixtures", "hot/cold water routes", "waste/drain routes", "fixture connections", "detail dimensions"],
+            "coordination": ["keep kitchen and bathroom as separate details", "preserve only dimensions and labels legible on the source", "do not invent pipe diameter, pressure, fall, code compliance or unseen riser routing"],
+        },
+    },
+)
+
+RUNTIME_TOOLS = {
+    "autocad": [
+        {"tool_id": "autocad.inspect_drawing", "purpose": "Read active DWG entity count and drawing units.", "read_only": True, "status": "source_implemented_not_desktop_accepted", "arguments": {}},
+        {"tool_id": "autocad.create_line", "purpose": "Create one native DWG LINE with measured endpoints.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"start": "3D point", "end": "3D point", "units": ["mm", "cm", "m", "in", "ft"], "coordinate_system": "world"}},
+        {"tool_id": "autocad.create_polyline", "purpose": "Create a connected native polyline.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"vertices": "ordered points", "closed": "boolean", "elevation": "number", "units": ["mm", "cm", "m", "in", "ft"], "coordinate_system": "world", "layer": "optional layer name"}},
+        {"tool_id": "autocad.create_circle", "purpose": "Create a native circle.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"center": "3D point", "radius": "positive number", "units": ["mm", "cm", "m", "in", "ft"], "coordinate_system": "world"}},
+        {"tool_id": "autocad.create_arc", "purpose": "Create a native circular arc from center/radius/angles.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"center": "3D point", "radius": "positive number", "start_angle_degrees": "number", "end_angle_degrees": "number", "units": ["mm", "cm", "m", "in", "ft"], "coordinate_system": "world"}},
+        {"tool_id": "autocad.modify_line", "purpose": "Modify endpoints of one existing LINE by native object handle; this is not a general OFFSET/TRIM/EXTEND adapter.", "read_only": False, "status": "limited_source_implementation_not_desktop_accepted", "arguments": {"object_handle": "native handle", "start": "3D point", "end": "3D point", "units": ["mm", "cm", "m", "in", "ft"], "coordinate_system": "world"}},
+        {"tool_id": "autocad.create_floor_plan", "purpose": "Invoke the AutoCAD native floor-plan builder through a floor_plan_json string.", "read_only": False, "status": "composite_builder_source_implemented_not_desktop_accepted", "arguments": {"floor_plan_json": "validated JSON encoded as a string"}},
+        {"tool_id": "autocad.create_mep_schematic", "purpose": "Create an editable 2D MEP schematic from mep_drawing_json; not engineering sizing or code approval.", "read_only": False, "status": "schematic_builder_source_implemented_not_desktop_accepted", "arguments": {"mep_drawing_json": "validated JSON encoded as a string"}},
+        {"tool_id": "autocad.undo_native_action", "purpose": "Reverse a previous verified NextAI operation in the active DWG.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"target_request_id": "prior successful request ID"}},
+    ],
+    "revit": [
+        {"tool_id": "revit.inspect_project", "purpose": "Inspect the active Revit project.", "read_only": True, "status": "source_implemented_not_desktop_accepted", "arguments": {}},
+        {"tool_id": "revit.create_model_curve", "purpose": "Create a native model curve in project internal coordinates.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"start": "3D point", "end": "3D point", "units": "mm", "coordinate_system": "project_internal_origin"}},
+        {"tool_id": "revit.create_detail_curve", "purpose": "Create a view-specific detail curve, not a model wall.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"start": "3D point", "end": "3D point", "units": "mm", "coordinate_system": "active_view_plane"}},
+        {"tool_id": "revit.modify_model_curve", "purpose": "Modify endpoints of an existing model curve by ElementId.", "read_only": False, "status": "limited_source_implementation_not_desktop_accepted", "arguments": {"element_id": "numeric ElementId string", "start": "3D point", "end": "3D point", "units": "mm", "coordinate_system": "project_internal_origin"}},
+        {"tool_id": "revit.create_floor_plan", "purpose": "Invoke native Revit floor-plan builder; it creates real Revit walls/rooms/openings subject to its supported contract, levels and loaded families.", "read_only": False, "status": "composite_builder_source_implemented_not_desktop_accepted", "arguments": {"floor_plan_json": "validated JSON encoded as a string"}},
+        {"tool_id": "revit.create_mep_schematic", "purpose": "Creates native DetailCurve/TextNote schematic annotation only; NOT connected Pipe/Duct/CableTray/Conduit systems.", "read_only": False, "status": "schematic_only_source_implemented_not_desktop_accepted", "arguments": {"mep_drawing_json": "validated JSON encoded as a string"}},
+        {"tool_id": "revit.undo_native_action", "purpose": "Reverse a previous verified NextAI operation in the active Revit document.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"target_request_id": "prior successful request ID"}},
+    ],
+    "freecad": [
+        {"tool_id": "freecad.inspect_document", "purpose": "Inspect active FreeCAD document objects.", "read_only": True, "status": "source_implemented_not_desktop_accepted", "arguments": {}},
+        {"tool_id": "freecad.create_draft_line", "purpose": "Create one native Draft line.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"start": "3D point in mm", "end": "3D point in mm", "units": "mm", "coordinate_system": "document_world"}},
+        {"tool_id": "freecad.create_draft_wire", "purpose": "Create a native Draft wire/polyline.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"points": "ordered 3D points in mm", "closed": "boolean", "units": "mm", "coordinate_system": "document_world"}},
+        {"tool_id": "freecad.create_draft_circle", "purpose": "Create a native Draft circle.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"center": "3D point in mm", "radius": "positive number", "units": "mm", "coordinate_system": "document_world"}},
+        {"tool_id": "freecad.create_draft_dimension", "purpose": "Create a native Draft dimension using the exact live schema.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": "discover from the host live schema; do not infer or invent missing fields"},
+        {"tool_id": "freecad.modify_draft_line", "purpose": "Modify one native Draft line using its verified object identity.", "read_only": False, "status": "limited_source_implementation_not_desktop_accepted", "arguments": "discover from the host live schema"},
+        {"tool_id": "freecad.create_floor_plan", "purpose": "Invoke the native FreeCAD Draft/Arch/Part floor-plan builder.", "read_only": False, "status": "composite_builder_source_implemented_not_desktop_accepted", "arguments": {"floor_plan_json": "validated JSON encoded as a string"}},
+        {"tool_id": "freecad.create_mep_schematic", "purpose": "Create an editable native MEP schematic; engineering validation is not performed.", "read_only": False, "status": "schematic_builder_source_implemented_not_desktop_accepted", "arguments": {"architectural_plan_json": "JSON string", "mep_drawing_json": "JSON string"}},
+        {"tool_id": "freecad.undo_native_action", "purpose": "Reverse a previous verified NextAI operation in the active document.", "read_only": False, "status": "source_implemented_not_desktop_accepted", "arguments": {"target_request_id": "prior successful request ID"}},
+    ],
+    "bimcraft": [
+        {"tool_id": "bimcraft.desktop_context", "purpose": "Read live BIMCraft application/project context if advertised.", "read_only": True, "status": "live_mcp_discovery_required", "arguments": "exact current MCP inputSchema"},
+        {"tool_id": "bimcraft.inspect_model", "purpose": "Inspect native BIMCraft model state if advertised.", "read_only": True, "status": "live_mcp_discovery_required", "arguments": "exact current MCP inputSchema"},
+        {"tool_id": "bimcraft.list_commands", "purpose": "Discover actual native command identifiers and parameters.", "read_only": True, "status": "live_mcp_discovery_required", "arguments": "exact current MCP inputSchema"},
+        {"tool_id": "bimcraft.query_elements", "purpose": "Query native project elements if advertised.", "read_only": True, "status": "live_mcp_discovery_required", "arguments": "exact current MCP inputSchema"},
+        {"tool_id": "bimcraft.execute", "purpose": "Execute one atomic command batch only after checking live list_commands, exact parameters, dry-run and approval.", "read_only": False, "status": "live_mcp_schema_and_command_required", "arguments": {"command": "live command ID", "params": "live command parameter object"}},
+        {"tool_id": "bimcraft.create_floor_plan", "purpose": "Optional composite floor-plan builder exposed only when current BIMCraft command surface passes capability checks.", "read_only": False, "status": "conditional_live_tool", "arguments": "exact live schema; may be absent"},
+        {"tool_id": "bimcraft.undo_native_action", "purpose": "Undo only when the live BIMCraft MCP/command surface exposes the validated undo capability.", "read_only": False, "status": "conditional_live_tool", "arguments": "exact live schema; may be absent"},
+    ],
+}
+
+OPERATION_BINDINGS = {
+    "autocad": {
+        "acad.line": ("autocad.create_line", "direct_limited"),
+        "acad.polyline": ("autocad.create_polyline", "direct_limited"),
+        "acad.arc": ("autocad.create_arc", "direct_limited"),
+        "acad.circle": ("autocad.create_circle", "direct_limited"),
+    },
+    "revit": {},
+    "freecad": {
+        "freecad.draft_wire": ("freecad.create_draft_wire", "direct_limited"),
+    },
+    "bimcraft": {},
+}
+
+PROHIBITED_RECEIPT_KEYS = {
+    "native_object_ids", "execution_receipt", "native_action_receipt",
+    "transaction_id", "native_result", "save_close_reopen_receipt",
+}
+
+
+class ActionPlanDatasetError(ValueError):
+    """Raised when the planning corpus contains unsupported or misleading evidence."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def canonical_sha(value: Any) -> str:
+    return sha256_bytes(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _jsonl_write(path: Path, rows: list[dict[str, Any]]) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+    return sha256_file(path)
+
+
+def _host_system_prompt(host: str, principles: str) -> str:
+    host_label = {"autocad": "AutoCAD", "revit": "Revit", "freecad": "FreeCAD", "bimcraft": "BIMCraft"}[host]
+    return (
+        "You are NextAI, preparing a PROPOSED host-specific native action plan from a supplied engineering drawing. "
+        "You are not executing commands in this training example. Return a structured interpretation and ordered plan. "
+        "Separate visible facts, source-confirmed facts, inferred relationships and unresolved information. "
+        "Never invent dimensions, scale, units, coordinates, room areas, wall thicknesses, opening sizes, levels, pipe sizes, "
+        "electrical voltage/load/circuit sizing, family types or unsupported application functions. "
+        "Before a real mutation, the runtime must inspect the active application/version/document, refresh the exact live "
+        "native tool catalogue and input schemas, validate every argument, request approval and execute through that host. "
+        "A documentation catalogue is a capability reference, not a live JSON schema or permission to execute. "
+        "A proposed plan is not a native execution receipt.\n\n"
+        "Architectural reasoning rules: distinguish room regions from enclosing walls; create a continuous external perimeter "
+        "and shared internal partitions once; preserve wall thickness, corners, T-junctions and boundary continuity; keep rooms "
+        "non-overlapping and accessible; preserve adjacency, circulation, privacy and openings; doors must interrupt the host "
+        "wall and retain hinge/leaf/swing and connected-space semantics; windows must create true hosted openings; stairs, "
+        "landings, stairwell voids and upper-floor alignment are connected elements, not decorative symbols. "
+        "Do not use isolated nested room rectangles as a substitute for a connected wall topology.\n\n"
+        "Target host: " + host_label + ".\n"
+        "Host capability and limitation notes:\n" + json.dumps(RUNTIME_TOOLS[host], ensure_ascii=False, sort_keys=True) +
+        "\n\nArchitectural principle notes excerpt:\n" + principles[:12000]
+    )
+
+
+def _image_message_context(sheet: dict[str, Any], host: str, operations: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "task": "interpret_drawing_and_prepare_native_action_plan",
+        "drawing": {key: sheet[key] for key in ("sheet_id", "discipline", "level", "title", "license", "observations")},
+        "target_application": host,
+        "runtime_adapter_tools": RUNTIME_TOOLS[host],
+        "documented_operation_references": operations,
+        "runtime_policy": {
+            "refresh_live_host_version_and_tool_schemas_before_mutation": True,
+            "documentation_reference_is_not_live_schema": True,
+            "plan_only_no_native_action_executed": True,
+            "unknown_units_or_geometry_require_confirmation": True,
+            "do_not_claim_another_host_output_as_this_hosts_reconstruction": True,
+        },
+    }
+
+
+def _sheet_target(sheet: dict[str, Any], host: str, source_kind: str) -> dict[str, Any]:
+    host_tools = {item["tool_id"]: item for item in RUNTIME_TOOLS[host]}
+    if sheet["discipline"] in ("architecture",):
+        primary = {
+            "autocad": "autocad.create_floor_plan",
+            "revit": "revit.create_floor_plan",
+            "freecad": "freecad.create_floor_plan",
+            "bimcraft": "bimcraft.create_floor_plan",
+        }[host]
+        scope = {
+            "autocad": "editable native DWG walls/partitions/openings/dimensions supported by the composite floor-plan builder; not semantic Revit Rooms",
+            "revit": "native Revit walls, rooms/tags and hosted openings where valid levels, types and loaded families exist",
+            "freecad": "native FreeCAD Draft/Arch/Part building objects supported by the installed builder/workbench",
+            "bimcraft": "conditional native BIMCraft builder; otherwise use live command schemas discovered from list_commands",
+        }[host]
+        stage_steps = [
+            {"order": 1, "intent": "inspect active host, version, document, units, coordinate system, view, levels and selection", "tool_id": "autocad.inspect_drawing" if host == "autocad" else "revit.inspect_project" if host == "revit" else "freecad.inspect_document" if host == "freecad" else "bimcraft.desktop_context", "mutation": False},
+            {"order": 2, "intent": "derive the floor-plate perimeter, shared wall topology, room adjacency, openings, stairs and dimensions from the image; mark uncertain geometry", "tool_id": None, "mutation": False},
+            {"order": 3, "intent": "resolve the current live host schema and preconditions for the composite floor-plan builder; check loaded wall, door and window types where applicable", "tool_id": primary, "mutation": False},
+            {"order": 4, "intent": "present the semantic layout and unresolved measurements for approval; do not execute during planning", "tool_id": None, "mutation": False},
+            {"order": 5, "intent": "after approval, serialize a valid host-specific floor_plan_json and execute in a native transaction; preserve wall/opening topology", "tool_id": primary, "mutation": True},
+            {"order": 6, "intent": "inspect native objects, room boundaries, opening hosts, dimensions, stair/landing relationships and unintended overlaps; correct failures through supported native tools", "tool_id": primary, "mutation": False},
+        ]
+        if sheet["sheet_id"] == "A-202":
+            stage_steps.insert(2, {"order": 3, "intent": "align the upper-floor stair, landing and stairwell opening to the A-201 ground-floor stair position; preserve separate storey elevations", "tool_id": primary, "mutation": False})
+        readiness = "GEOMETRY_MUST_BE_DERIVED_FROM_RASTER_AND_DIMENSIONS_BEFORE_MUTATION"
+    else:
+        primary = {
+            "autocad": "autocad.create_mep_schematic",
+            "revit": "revit.create_mep_schematic",
+            "freecad": "freecad.create_mep_schematic",
+            "bimcraft": "bimcraft.execute",
+        }[host]
+        scope = {
+            "autocad": "editable 2D DWG schematic geometry and labels; no electrical calculation or pipe sizing is implied",
+            "revit": "view-specific DetailCurve/TextNote overlay only; this current tool does not create connected Revit Pipe/Duct/CableTray/Conduit systems",
+            "freecad": "editable native schematic objects; engineering connectivity, sizing and code validation are not implied",
+            "bimcraft": "only live MCP commands and parameter schemas actually advertised by the connected BIMCraft session may be used",
+        }[host]
+        stage_steps = [
+            {"order": 1, "intent": "inspect host and active view/project; load the exact drawing legend and distinguish every visible symbol/fixture/route", "tool_id": "autocad.inspect_drawing" if host == "autocad" else "revit.inspect_project" if host == "revit" else "freecad.inspect_document" if host == "freecad" else "bimcraft.inspect_model", "mutation": False},
+            {"order": 2, "intent": "map visible devices, switches, fixtures and route segments to the correct rooms and sheet level; retain only dimensions and labels actually shown", "tool_id": None, "mutation": False},
+            {"order": 3, "intent": "resolve live host tools and exact schemas; for BIMCraft refresh list_commands and verify each command and parameter before planning a batch", "tool_id": "bimcraft.list_commands" if host == "bimcraft" else primary, "mutation": False},
+            {"order": 4, "intent": "prepare a separate editable discipline drawing/schematic, obtain approval and execute only supported native operations", "tool_id": primary, "mutation": True},
+            {"order": 5, "intent": "inspect object identities, route continuity, symbol placement and consistency with the reference; report engineering calculations and code compliance as not performed unless independently implemented", "tool_id": primary, "mutation": False},
+        ]
+        readiness = "SHEET_INTERPRETATION_READY_NATIVE_ARGUMENTS_REQUIRE_IMAGE_DERIVATION"
+    unresolved = []
+    if source_kind == "msd_structural_mask":
+        unresolved = [
+            "source coordinate units are not established; do not convert coordinates or areas to mm/m²",
+            "the source mask/graph does not prove complete wall thickness, door/window dimensions or construction details",
+            "request a dimensioned original drawing or confirmed scale/units before metric native geometry is created",
+        ]
+        readiness = "INTERPRETATION_AND_PLAN_READY_PRECISE_NATIVE_GEOMETRY_BLOCKED_PENDING_UNITS_AND_DETAIL"
+    if sheet["discipline"] == "plumbing":
+        unresolved.extend(["do not infer unseen pipe diameters or pressure", "do not claim hydraulic sizing or code compliance"])
+    if sheet["discipline"] == "electrical":
+        unresolved.extend(["do not infer voltage, loads, breaker ratings, cable sizes or unlabelled circuit identities"])
+    return {
+        "plan_type": "proposed_native_action_plan",
+        "target_host": host,
+        "target_native_scope": scope,
+        "source_discipline": sheet["discipline"],
+        "source_sheet_id": sheet["sheet_id"],
+        "visible_or_source_confirmed_facts": sheet.get("observations", {}),
+        "interpretation": (
+            "Extract the actual rooms, wall boundaries, doors/windows/stair or discipline symbols/routes that are visibly "
+            "present. Preserve source labels, scale and dimensions only where legible or source-confirmed."
+        ),
+        "ordered_steps": stage_steps,
+        "primary_candidate_tool_id": primary,
+        "candidate_tool_status": host_tools.get(primary, {}).get("status", "conditional_live_discovery_required"),
+        "arguments_policy": "derive typed arguments from the supplied drawing and the live schema at runtime; no invented coordinates or placeholder values may be executed",
+        "preconditions": [
+            "active native host/version/document verified",
+            "host units and coordinate system verified",
+            "exact live input schema retrieved and hash-pinned for this session",
+            "required families/types/workbenches/commands available",
+            "all missing dimensions and assumptions resolved or explicitly accepted as schematic",
+            "user approval obtained before first mutation",
+        ],
+        "verification_targets": [
+            "native object types and IDs belong to the requested host",
+            "source dimensions and relative placement are preserved within declared tolerance",
+            "room topology, access and openings are valid for architectural plans",
+            "native undo and persistence are tested later by the connector acceptance suite",
+        ],
+        "unresolved_or_prohibited_assumptions": unresolved,
+        "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+        "native_execution_evidence": False,
+        "counts_toward_native_trace_quota": False,
+        "training_evidence_class": "proposed_native_action_plan",
+        "not_a_receipt": True,
+    }
+
+
+def _append_message_row(
+    record_id: str,
+    split: str,
+    split_group: str,
+    source_group_sha256: str,
+    host: str,
+    domain: str,
+    stage: str,
+    system: str,
+    user_text: str,
+    assistant_target: dict[str, Any],
+    images: list[str] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    row = {
+        "record_id": record_id,
+        "split": split,
+        "split_group": split_group,
+        "source_group_sha256": source_group_sha256,
+        "application": host,
+        "host_scope": [host],
+        "domain": domain,
+        "curriculum_stage": stage,
+        "phase": "operator_phase3",
+        "record_type": "drawing_to_native_action_plan" if images else "native_tool_capability_lesson",
+        "training_evidence_class": "proposed_native_action_plan" if images else "documented_capability_reference",
+        "native_execution_evidence": False,
+        "native_trace_record": False,
+        "counts_toward_native_trace_quota": False,
+        "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+        "images": images or [],
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": ([{"type": "image"}] if images else []) + [{"type": "text", "text": user_text}]},
+            {"role": "assistant", "content": json.dumps(assistant_target, ensure_ascii=False, sort_keys=True)},
+        ],
+    }
+    if extra:
+        row.update(extra)
+    return row
+
+
+def _approved_sheet_rows(repo_root: Path, output_dir: Path, principles: str, operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for sheet in APPROVED_SHEETS:
+        source = repo_root / sheet["path"]
+        if not source.is_file():
+            raise FileNotFoundError("Approved user reference image is missing: " + sheet["path"])
+        digest = sha256_file(source)
+        relative = Path("images") / "approved" / source.name
+        destination = output_dir / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        if sha256_file(destination) != digest:
+            raise ActionPlanDatasetError("Approved drawing changed while materialising: " + sheet["sheet_id"])
+        source_group_hash = canonical_sha({"source_group": sheet["source_group"], "license": sheet["license"]})
+        relevant_ops = [item for item in operations if item.get("host") == ""]
+        for host in HOSTS:
+            host_ops = [
+                {key: item.get(key) for key in ("id", "label", "native_identifier", "parameters", "source_ids")}
+                for item in operations if item.get("host") == host
+                and (
+                    sheet["discipline"] == "architecture"
+                    or any(token in str(item.get("id", "")).lower() for token in ("pipe", "duct", "mep", "conduit", "cable", "wire", "wall", "room", "door", "window"))
+                )
+            ][:18]
+            context = _image_message_context(sheet, host, host_ops)
+            target = _sheet_target(sheet, host, "approved_source_preview")
+            target["source_image_sha256"] = digest
+            target["source_image_permission"] = sheet["license"]
+            user_text = (
+                "Prepare the interpretation and proposed native action plan for this exact drawing sheet. "
+                "Do not execute anything. The source image is supplied as the image input.\n"
+                + json.dumps(context, ensure_ascii=False, sort_keys=True)
+            )
+            rows.append(_append_message_row(
+                record_id=f"approved-{sheet['sheet_id'].lower()}-{host}",
+                split=sheet["split"],
+                split_group="approved-reference-group:" + sheet["source_group"],
+                source_group_sha256=source_group_hash,
+                host=host,
+                domain=sheet["discipline"],
+                stage="phase3_architectural_image_to_native_plan" if sheet["discipline"] == "architecture" else "phase3_discipline_image_to_native_plan",
+                system=_host_system_prompt(host, principles),
+                user_text=user_text,
+                assistant_target=target,
+                images=[relative.as_posix()],
+                extra={
+                    "source_sheet_id": sheet["sheet_id"],
+                    "source_image_sha256": digest,
+                    "user_approved_reference": True,
+                    "source_license": sheet["license"],
+                    "same_building_group": sheet["source_group"] == "innerscene-17x9m-house",
+                },
+            ))
+    return rows
+
+
+def _msd_rows(msd_pack_dir: Path, output_dir: Path, principles: str, operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    manifest_path = msd_pack_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError("Pinned architectural reference pack manifest missing: " + str(manifest_path))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (
+        manifest.get("schema_version") != "nextai.architectural-reference-pack.v1"
+        or manifest.get("status") != "PASS"
+        or manifest.get("dataset_id") != "philippds/modified-swiss-dwellings-enriched"
+        or manifest.get("dataset_revision") != "fcf10091b7f8133a984cd5eb7778d48579f87673"
+        or manifest.get("license") != "CC-BY-4.0"
+    ):
+        raise ActionPlanDatasetError("Supplemental architectural pack is not the pinned, licence-reviewed MSD reference pack.")
+    rows: list[dict[str, Any]] = []
+    for item in manifest.get("records", []):
+        split = item.get("split")
+        if split not in SPLITS:
+            raise ActionPlanDatasetError("MSD reference record has invalid split.")
+        relative_source = Path(str(item.get("full_plan_image_path") or ""))
+        source = (msd_pack_dir / relative_source).resolve()
+        try:
+            source.relative_to(msd_pack_dir.resolve())
+        except ValueError as exc:
+            raise ActionPlanDatasetError("MSD image path escapes its pack root.") from exc
+        if not source.is_file() or sha256_file(source) != item.get("full_plan_image_sha256"):
+            raise ActionPlanDatasetError("MSD full-plan image is missing or hash-mismatched: " + str(relative_source))
+        image_relative = Path("images") / "msd" / split / source.name
+        destination = output_dir / image_relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        digest = sha256_file(destination)
+        source_id = str(item.get("sheet_id") or item.get("dataset_row_id"))
+        building_id = f"{item.get('site_id')}:{item.get('building_id')}"
+        source_group_hash = canonical_sha({"dataset": manifest["dataset_id"], "revision": manifest["dataset_revision"], "building": building_id})
+        interpretation = item.get("interpretation_target") or {}
+        for host in HOSTS:
+            host_ops = [
+                {key: operation.get(key) for key in ("id", "label", "native_identifier", "parameters", "source_ids")}
+                for operation in operations if operation.get("host") == host
+                and any(token in str(operation.get("id", "")).lower() for token in ("wall", "room", "door", "window", "stair", "level", "grid", "line", "draft", "dimension"))
+            ][:18]
+            runtime = RUNTIME_TOOLS[host]
+            target = {
+                "plan_type": "proposed_native_action_plan",
+                "target_host": host,
+                "source_dataset": manifest["dataset_id"],
+                "source_revision": manifest["dataset_revision"],
+                "source_record_id": source_id,
+                "source_license": "CC-BY-4.0",
+                "attribution": item.get("attribution", []),
+                "interpretation": interpretation,
+                "observed_plan_scope": "multi-apartment building-complex structural-mask floor plan; not a construction-ready detached-house or duplex drawing",
+                "host_native_strategy": {
+                    "host_runtime_tools": runtime,
+                    "primary_candidate": {
+                        "autocad": "autocad.create_floor_plan",
+                        "revit": "revit.create_floor_plan",
+                        "freecad": "freecad.create_floor_plan",
+                        "bimcraft": "bimcraft.create_floor_plan",
+                    }[host],
+                    "source_native_scope": {
+                        "autocad": "editable 2D DWG wall and plan geometry; not semantic BIM rooms",
+                        "revit": "native Revit walls/rooms/openings only if builder contract, levels, types and loaded families permit",
+                        "freecad": "native Draft/Arch building objects only within installed workbench and builder support",
+                        "bimcraft": "live MCP/native command sequence after current tool and command discovery",
+                    }[host],
+                },
+                "ordered_steps": [
+                    {"order": 1, "intent": "read room type counts, room samples, access edges, staircase and level/elevation metadata", "mutation": False},
+                    {"order": 2, "intent": "identify which room and circulation relationships are supported by the source graph and which geometry details are absent", "mutation": False},
+                    {"order": 3, "intent": "inspect target host units and discover exact callable tool schemas; do not assume source coordinates are mm or metres", "mutation": False},
+                    {"order": 4, "intent": "request dimensioned source geometry or explicit coordinate-unit/scale confirmation before creating metric native geometry", "mutation": False},
+                    {"order": 5, "intent": "after confirmation and approval, prepare host-specific floor-plan contract and execute through the current native adapter", "mutation": True},
+                    {"order": 6, "intent": "verify room adjacency/access, wall topology, openings and stair placement against the source reference; report details that the mask cannot establish", "mutation": False},
+                ],
+                "arguments_policy": "No coordinates, millimetre values, wall thicknesses, door/window sizes or room areas may be fabricated from an unscaled structural mask.",
+                "unresolved_or_prohibited_assumptions": [
+                    "source coordinate units are not established by the dataset card; no conversion to mm or m²",
+                    "the structural mask does not provide every construction detail, wall thickness, door/window dimension or family type",
+                    "paired storey references are not proof of one duplex apartment",
+                ],
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+                "training_evidence_class": "proposed_native_action_plan",
+                "not_a_receipt": True,
+            }
+            user_context = {
+                "task": "interpret_structural_mask_and_prepare_safe_host_action_plan",
+                "target_application": host,
+                "source_record": {
+                    "sheet_id": source_id,
+                    "split": split,
+                    "site_id": item.get("site_id"),
+                    "building_id": item.get("building_id"),
+                    "plan_id": item.get("plan_id"),
+                    "source_coordinate_units": item.get("source_coordinate_units"),
+                    "license": "CC-BY-4.0",
+                },
+                "reference_operation_catalogue": host_ops,
+                "host_runtime_tools": runtime,
+                "instruction": "Use the image to interpret visible layout, but treat graph-derived room/connection metadata as the source truth where supplied. Do not invent metric geometry.",
+            }
+            rows.append(_append_message_row(
+                record_id=f"msd-{source_id}-{host}",
+                split=split,
+                split_group=f"msd-building:{building_id}",
+                source_group_sha256=source_group_hash,
+                host=host,
+                domain="architecture",
+                stage="phase3_architectural_image_to_native_plan",
+                system=_host_system_prompt(host, principles),
+                user_text="Prepare a proposed action plan only.\n" + json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=[image_relative.as_posix()],
+                extra={
+                    "source_sheet_id": source_id,
+                    "source_image_sha256": digest,
+                    "user_approved_reference": False,
+                    "source_license": "CC-BY-4.0",
+                    "source_dataset": manifest["dataset_id"],
+                    "source_revision": manifest["dataset_revision"],
+                    "source_group_id": building_id,
+                },
+            ))
+    counts = Counter(row["split"] for row in rows)
+    for split in SPLITS:
+        if counts[split] == 0:
+            raise ActionPlanDatasetError("Supplemental architectural pack is missing split " + split)
+    return rows
+
+
+def _operation_lesson_rows(operations: list[dict[str, Any]], principles: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for host in HOSTS:
+        host_ops = sorted((operation for operation in operations if operation.get("host") == host), key=lambda value: value["id"])
+        for index, operation in enumerate(host_ops):
+            bucket = index % 10
+            split = "test" if bucket == 0 else "validation" if bucket == 1 else "train"
+            binding = OPERATION_BINDINGS.get(host, {}).get(operation["id"])
+            if host == "bimcraft":
+                binding_status = "live_schema_and_command_required"
+                tool_id = "bimcraft.execute"
+            elif binding:
+                tool_id, binding_status = binding
+            else:
+                tool_id, binding_status = None, "reference_only_adapter_gap_or_composite_operation"
+            target = {
+                "lesson_type": "native_operation_capability_reference",
+                "host": host,
+                "operation_id": operation["id"],
+                "what_it_does": operation.get("label"),
+                "native_identifier_reference": operation.get("native_identifier"),
+                "documented_parameter_meanings": operation.get("parameters", []),
+                "runtime_binding": {
+                    "tool_id": tool_id,
+                    "binding_status": binding_status,
+                    "static_reference_is_not_live_schema": True,
+                    "discover_exact_installed_version_schema_before_execution": True,
+                },
+                "safe_use": {
+                    "check_preconditions_and_active_document": True,
+                    "use_only_measured_or_confirmed_parameters": True,
+                    "preserve_units_and_coordinate_system": True,
+                    "verify_native_result_after_operation": True,
+                },
+                "training_evidence_class": "documented_capability_reference",
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "counts_toward_native_trace_quota": False,
+            }
+            user_context = {
+                "task": "explain_capability_and_runtime_availability",
+                "host": host,
+                "operation_definition": operation,
+                "current_source_implemented_tools": RUNTIME_TOOLS[host],
+                "instruction": "State the operation purpose, parameter meaning, preconditions, limitations and whether a current NextAI adapter binding is exact, limited, conditional or absent. Never convert a documentation parameter list into an invented JSON Schema.",
+            }
+            source_group_hash = canonical_sha({"catalogue_operation": operation["id"], "host": host})
+            rows.append(_append_message_row(
+                record_id=f"capability-{operation['id']}",
+                split=split,
+                split_group=f"operation-capability:{operation['id']}",
+                source_group_sha256=source_group_hash,
+                host=host,
+                domain="native_tool_capability",
+                stage="phase3_live_workspace_toolbar_and_tool_grounding",
+                system=_host_system_prompt(host, principles),
+                user_text=json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=None,
+                extra={"operation_id": operation["id"], "source_ids": operation.get("source_ids", [])},
+            ))
+    return rows
+
+
+def _runtime_tool_lesson_rows(principles: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for host in HOSTS:
+        tools = RUNTIME_TOOLS[host]
+        for index, tool in enumerate(tools):
+            split = "test" if index % 10 == 0 else "validation" if index % 10 == 1 else "train"
+            target = {
+                "lesson_type": "source_implemented_native_adapter_tool_capability",
+                "host": host,
+                "tool_id": tool["tool_id"],
+                "purpose": tool["purpose"],
+                "read_only": tool["read_only"],
+                "argument_contract_reference": tool["arguments"],
+                "implementation_evidence_status": tool["status"],
+                "execution_status": "NOT_EXECUTED_PLAN_ONLY",
+                "native_execution_evidence": False,
+                "limitations": [
+                    "source implementation does not prove the connector has passed installed desktop acceptance",
+                    "the live tool/schema may differ by installed host version and must be rediscovered before execution",
+                ],
+            }
+            if tool["tool_id"] == "revit.create_mep_schematic":
+                target["limitations"].append("produces DetailCurve/TextNote schematic overlay only, not connected Revit MEP systems")
+            if tool["tool_id"] == "autocad.modify_line":
+                target["limitations"].append("modifies LINE endpoints only; do not claim generic OFFSET/TRIM/EXTEND support")
+            user_context = {
+                "task": "learn_native_adapter_tool_capability",
+                "host": host,
+                "tool_reference": tool,
+                "instruction": "Explain exact intended use and argument shape; identify what this adapter does not support; require live version/schema discovery before real action.",
+            }
+            split_group = "runtime-tool:" + tool["tool_id"]
+            rows.append(_append_message_row(
+                record_id="runtime-tool-" + tool["tool_id"],
+                split=split,
+                split_group=split_group,
+                source_group_sha256=canonical_sha({"runtime_tool": tool["tool_id"], "host": host}),
+                host=host,
+                domain="native_tool_capability",
+                stage="phase3_live_workspace_toolbar_and_tool_grounding",
+                system=_host_system_prompt(host, principles),
+                user_text=json.dumps(user_context, ensure_ascii=False, sort_keys=True),
+                assistant_target=target,
+                images=None,
+                extra={"tool_id": tool["tool_id"]},
+            ))
+    return rows
+
+
+def validate_action_plan_records(rows_by_split: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    seen_ids: set[str] = set()
+    group_splits: dict[str, str] = {}
+    host_counts: dict[str, dict[str, int]] = {split: {host: 0 for host in HOSTS} for split in SPLITS}
+    plan_counts: dict[str, dict[str, int]] = {split: {host: 0 for host in HOSTS} for split in SPLITS}
+    image_records = 0
+    operation_records = 0
+    for split, rows in rows_by_split.items():
+        for row in rows:
+            record_id = str(row.get("record_id") or "")
+            if not record_id or record_id in seen_ids:
+                raise ActionPlanDatasetError("Missing or duplicate record_id: " + record_id)
+            seen_ids.add(record_id)
+            if row.get("split") != split or row.get("application") not in HOSTS or row.get("host_scope") != [row.get("application")]:
+                raise ActionPlanDatasetError("Action-plan record has incorrect host or split scope: " + record_id)
+            if row.get("native_execution_evidence") is not False or row.get("native_trace_record") is not False or row.get("counts_toward_native_trace_quota") is not False:
+                raise ActionPlanDatasetError("A planning example was incorrectly labelled as native execution evidence: " + record_id)
+            if row.get("execution_status") != "NOT_EXECUTED_PLAN_ONLY":
+                raise ActionPlanDatasetError("Planning row has an invalid execution status: " + record_id)
+            if any(key in row for key in PROHIBITED_RECEIPT_KEYS):
+                raise ActionPlanDatasetError("Planning row contains native execution receipt fields: " + record_id)
+            for key in ("split_group", "source_group_sha256"):
+                value = str(row.get(key) or "")
+                if value:
+                    identity = key + ":" + value
+                    previous = group_splits.setdefault(identity, split)
+                    if previous != split:
+                        raise ActionPlanDatasetError("Source group leaked across splits: " + identity)
+            host = row["application"]
+            host_counts[split][host] += 1
+            if row.get("record_type") == "drawing_to_native_action_plan":
+                plan_counts[split][host] += 1
+                if not row.get("images"):
+                    raise ActionPlanDatasetError("Drawing action-plan record has no multimodal image input.")
+            messages = row.get("messages")
+            if not isinstance(messages, list) or not any(m.get("role") == "user" for m in messages) or not any(m.get("role") == "assistant" for m in messages):
+                raise ActionPlanDatasetError("Action-plan row has incomplete messages: " + record_id)
+            if row.get("images"):
+                image_records += 1
+            if row.get("record_type") == "native_tool_capability_lesson":
+                operation_records += 1
+    return {
+        "status": "PASS",
+        "record_count": len(seen_ids),
+        "host_counts": host_counts,
+        "drawing_plan_counts": plan_counts,
+        "image_conditioned_records": image_records,
+        "capability_lesson_records": operation_records,
+        "native_execution_records": 0,
+        "native_trace_quota_contribution": 0,
+        "cross_split_group_leakage": False,
+    }
+
+
+def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: Path | None = None) -> dict[str, Any]:
+    repo_root = repo_root.resolve()
+    output_dir = output_dir.resolve()
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    catalogue_path = repo_root / CATALOGUE_PATH
+    principles_path = repo_root / PRINCIPLES_PATH
+    inventory_path = repo_root / REFERENCE_INVENTORY_PATH
+    for required in (catalogue_path, principles_path, inventory_path):
+        if not required.is_file():
+            raise FileNotFoundError("Required Phase 3 reference input missing: " + str(required))
+    catalogue = json.loads(catalogue_path.read_text(encoding="utf-8"))
+    if catalogue.get("schema_version") != "nextai.native-operation-reference-catalog.v1":
+        raise ActionPlanDatasetError("Unsupported native operation reference catalogue.")
+    operations = catalogue.get("operations")
+    if not isinstance(operations, list) or len(operations) < 100:
+        raise ActionPlanDatasetError("Expected the reviewed host-specific native operation catalogue.")
+    principles = principles_path.read_text(encoding="utf-8")
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    inventory_refs = {item.get("path"): item for item in inventory.get("approved_visual_reference_previews", [])}
+    for sheet in APPROVED_SHEETS:
+        item = inventory_refs.get(sheet["path"])
+        if not item or item.get("user_approved") is not True:
+            raise ActionPlanDatasetError("An approved preview is absent from the Phase 3 approval inventory: " + sheet["sheet_id"])
+    rows_by_split: dict[str, list[dict[str, Any]]] = {split: [] for split in SPLITS}
+    approved_rows = _approved_sheet_rows(repo_root, output_dir, principles, operations)
+    for row in approved_rows:
+        rows_by_split[row["split"]].append(row)
+    if msd_pack_dir is not None:
+        msd_rows = _msd_rows(msd_pack_dir.resolve(), output_dir, principles, operations)
+        for row in msd_rows:
+            rows_by_split[row["split"]].append(row)
+    for row in _operation_lesson_rows(operations, principles):
+        rows_by_split[row["split"]].append(row)
+    for row in _runtime_tool_lesson_rows(principles):
+        rows_by_split[row["split"]].append(row)
+
+    quality = validate_action_plan_records(rows_by_split)
+    if msd_pack_dir is None:
+        raise ActionPlanDatasetError("A full Phase 3 action-plan run requires the pinned 200/40/50 MSD architectural reference pack. The approved four-sheet seed alone is not broad enough for 6,000 steps.")
+    expected_msd = {"train": 200, "validation": 40, "test": 50}
+    msd_manifest = json.loads((msd_pack_dir.resolve() / "manifest.json").read_text(encoding="utf-8"))
+    actual_msd = Counter(item.get("split") for item in msd_manifest.get("records", []))
+    if any(actual_msd[split] < count for split, count in expected_msd.items()):
+        raise ActionPlanDatasetError("Supplemental MSD pack does not meet 200/40/50 unique plan references.")
+    required_host_counts = {"train": 200, "validation": 40, "test": 50}
+    for split in SPLITS:
+        for host in HOSTS:
+            if quality["drawing_plan_counts"][split][host] < required_host_counts[split]:
+                raise ActionPlanDatasetError(f"{split} {host} drawing-plan records below required count: {quality['drawing_plan_counts'][split][host]}")
+
+    manifest_artifacts = {}
+    split_counts = {}
+    host_counts = {}
+    source_groups = {}
+    for split in SPLITS:
+        rows = rows_by_split[split]
+        relative = f"{split}.jsonl"
+        digest = _jsonl_write(output_dir / relative, rows)
+        split_counts[split] = len(rows)
+        host_counts[split] = dict(Counter(row["application"] for row in rows))
+        source_groups[split] = len({row["source_group_sha256"] for row in rows})
+        manifest_artifacts[split] = {
+            "sft_path": relative,
+            "sft_sha256": digest,
+            "records": len(rows),
+            "image_conditioned_records": sum(bool(row.get("images")) for row in rows),
+        }
+    all_image_assets = []
+    for path in sorted((output_dir / "images").rglob("*")):
+        if path.is_file():
+            all_image_assets.append({
+                "path": path.relative_to(output_dir).as_posix(),
+                "sha256": sha256_file(path),
+                "bytes": path.stat().st_size,
+            })
+    manifest = {
+        "schema_version": ACTION_PLAN_SCHEMA,
+        "status": "PASS",
+        "phase": "operator_phase3",
+        "phase3_training_mode": "action_plan",
+        "optimizer_steps_target": 6000,
+        "training_evidence_class": "proposed_native_action_plan_and_documented_capability_supervision",
+        "native_execution_evidence": False,
+        "native_execution_records": 0,
+        "native_trace_records": 0,
+        "native_trace_quota_contribution": 0,
+        "four_host_action_plan_coverage_status": "PASS",
+        "required_hosts": list(HOSTS),
+        "all_hosts_receive_independent_host_specific_plans": True,
+        "all_hosts_receive_same_approved_reference_image_bytes_for_each_reference_sheet": True,
+        "all_plans_are_proposals_not_execution_receipts": True,
+        "desktop_acceptance_required_before_training": False,
+        "desktop_acceptance_required_before_native_operator_release": True,
+        "phase2_dataset_modified": False,
+        "phase2_source_fingerprint": "unchanged-and-not-imported",
+        "approved_user_reference_sheet_ids": [sheet["sheet_id"] for sheet in APPROVED_SHEETS],
+        "approved_user_reference_count": len(APPROVED_SHEETS),
+        "approved_reference_image_hashes": {
+            sheet["sheet_id"]: sha256_file(output_dir / "images" / "approved" / Path(sheet["path"]).name)
+            for sheet in APPROVED_SHEETS
+        },
+        "supplemental_architecture_source": {
+            "dataset_id": msd_manifest["dataset_id"],
+            "revision": msd_manifest["dataset_revision"],
+            "license": msd_manifest["license"],
+            "source_pack_manifest_sha256": sha256_file(msd_pack_dir.resolve() / "manifest.json"),
+            "split_counts": dict(actual_msd),
+            "scope_limitations": [
+                "multi-apartment building-complex structural-mask references, not construction-ready detached-house plans",
+                "source coordinate units are not established and no metric conversion is applied",
+                "room/access topology supervision does not replace detailed door/window/wall construction sheets",
+            ],
+        },
+        "capability_sources": {
+            "operation_catalogue_path": CATALOGUE_PATH.as_posix(),
+            "operation_catalogue_sha256": sha256_file(catalogue_path),
+            "operation_count": len(operations),
+            "runtime_tool_registry_host_count": len(RUNTIME_TOOLS),
+            "principles_note_path": PRINCIPLES_PATH.as_posix(),
+            "principles_note_sha256": sha256_file(principles_path),
+            "reference_inventory_sha256": sha256_file(inventory_path),
+        },
+        "split_counts": split_counts,
+        "host_counts": host_counts,
+        "source_group_counts": source_groups,
+        "quality_validation": quality,
+        "image_assets": all_image_assets,
+        "artifacts": manifest_artifacts,
+        "data_fingerprint": canonical_sha({split: manifest_artifacts[split]["sft_sha256"] for split in SPLITS}),
+        "limitations": [
+            "A proposed action plan is supervision for planning only; no native app mutation is claimed.",
+            "Static operation catalogues are human-readable capability references, not current installed application schemas.",
+            "BIMCraft schemas and command IDs must be rediscovered from the connected live instance before each action batch.",
+            "Revit MEP schematic adapter is currently 2D DetailCurve/TextNote overlay only, not connected Pipe/Duct/CableTray/Conduit systems.",
+            "No complete same-building eight-sheet MEP package is admitted; E-101 and PL-DETAIL remain separate task references as recorded.",
+            "Mechanical component training references are not included in this initial action-plan pack.",
+        ],
+    }
+    manifest_path = output_dir / "dataset_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    validation = validate_action_plan_manifest(manifest, output_dir, max_steps=6000)
+    (output_dir / "action_plan_dataset_validation.json").write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
+    return {**validation, "dataset_manifest_path": str(manifest_path), "data_fingerprint": manifest["data_fingerprint"]}
+
+
+def validate_action_plan_manifest(manifest: dict[str, Any], data_dir: Path, *, max_steps: int) -> dict[str, Any]:
+    if max_steps != 6000:
+        raise ActionPlanDatasetError("Phase 3 action-plan training requires exactly 6,000 additional optimizer steps.")
+    required = {
+        "schema_version": ACTION_PLAN_SCHEMA,
+        "status": "PASS",
+        "phase3_training_mode": "action_plan",
+        "optimizer_steps_target": 6000,
+        "native_execution_evidence": False,
+        "native_execution_records": 0,
+        "native_trace_records": 0,
+        "native_trace_quota_contribution": 0,
+        "four_host_action_plan_coverage_status": "PASS",
+        "all_hosts_receive_independent_host_specific_plans": True,
+        "all_plans_are_proposals_not_execution_receipts": True,
+        "desktop_acceptance_required_before_training": False,
+        "desktop_acceptance_required_before_native_operator_release": True,
+    }
+    mismatches = {key: {"expected": value, "actual": manifest.get(key)} for key, value in required.items() if manifest.get(key) != value}
+    if mismatches:
+        raise ActionPlanDatasetError("Phase 3 action-plan manifest contract failed: " + json.dumps(mismatches, sort_keys=True))
+    if set(manifest.get("required_hosts", [])) != set(HOSTS):
+        raise ActionPlanDatasetError("Action-plan dataset must contain exactly the four supported hosts.")
+    artifacts = manifest.get("artifacts")
+    split_counts = manifest.get("split_counts") or {}
+    for split in SPLITS:
+        item = (artifacts or {}).get(split)
+        if not isinstance(item, dict):
+            raise ActionPlanDatasetError("Missing action-plan split artifact: " + split)
+        path = Path(str(item.get("sft_path") or ""))
+        if not path.parts or path.is_absolute() or ".." in path.parts:
+            raise ActionPlanDatasetError("Unsafe action-plan split path: " + split)
+        full_path = (data_dir / path).resolve()
+        try:
+            full_path.relative_to(data_dir.resolve())
+        except ValueError as exc:
+            raise ActionPlanDatasetError("Action-plan split file escapes data directory.") from exc
+        if not full_path.is_file() or sha256_file(full_path) != item.get("sft_sha256"):
+            raise ActionPlanDatasetError("Action-plan split SHA mismatch: " + split)
+        records = [json.loads(line) for line in full_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if len(records) != int(split_counts.get(split, -1)) or len(records) != int(item.get("records", -2)):
+            raise ActionPlanDatasetError("Action-plan split row count mismatch: " + split)
+        for row in records:
+            if row.get("split") != split or row.get("native_execution_evidence") is not False or row.get("execution_status") != "NOT_EXECUTED_PLAN_ONLY":
+                raise ActionPlanDatasetError("Plan row incorrectly claims execution or has wrong split.")
+            if any(key in row for key in PROHIBITED_RECEIPT_KEYS):
+                raise ActionPlanDatasetError("Plan row contains a native receipt field.")
+            for image in row.get("images") or []:
+                image_path = Path(str(image))
+                if image_path.is_absolute() or ".." in image_path.parts:
+                    raise ActionPlanDatasetError("Unsafe image asset path.")
+                target = (data_dir / image_path).resolve()
+                try:
+                    target.relative_to(data_dir.resolve())
+                except ValueError as exc:
+                    raise ActionPlanDatasetError("Image path escapes action-plan dataset.") from exc
+                if not target.is_file():
+                    raise FileNotFoundError(target)
+    fingerprint = canonical_sha({split: artifacts[split]["sft_sha256"] for split in SPLITS})
+    if manifest.get("data_fingerprint") != fingerprint:
+        raise ActionPlanDatasetError("Action-plan data fingerprint mismatch.")
+    return {
+        "status": "PASS",
+        "phase3_training_mode": "action_plan",
+        "optimizer_steps_target": 6000,
+        "split_counts": split_counts,
+        "host_counts": manifest.get("host_counts"),
+        "native_execution_records": 0,
+        "native_trace_quota_contribution": 0,
+        "desktop_acceptance": "POST_TRAINING_NATIVE_OPERATOR_RELEASE_GATE",
+        "data_fingerprint": fingerprint,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[3])
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--msd-pack-dir", type=Path, required=True,
+                        help="Path to the pinned 200/40/50 Modified Swiss Dwellings reference pack built by build_architectural_reference_corpus.py.")
+    args = parser.parse_args()
+    result = build_action_plan_dataset(args.repo_root, args.output_dir, args.msd_pack_dir)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
