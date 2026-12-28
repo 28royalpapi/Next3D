@@ -99,8 +99,12 @@ def build_completion(record: dict[str, Any]) -> str:
 def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
     source_root = source_root.resolve()
     output_root = output_root.resolve()
-    if source_root == output_root or source_root in output_root.parents:
-        raise ValueError("Output directory must not be the source dataset or a child of it.")
+    if (
+        source_root == output_root
+        or source_root in output_root.parents
+        or output_root in source_root.parents
+    ):
+        raise ValueError("Source and output dataset directories must be disjoint; neither may contain the other.")
     if output_root.exists() and any(output_root.iterdir()):
         raise FileExistsError(f"Output directory must be empty: {output_root}")
 
@@ -128,7 +132,7 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
                 if not line.strip():
                     continue
                 record = json.loads(line)
-                result = validate_dataset_record_against_source(record, split, source_root)
+                validate_dataset_record_against_source(record, split, source_root)
                 image = record["reference_image"]
                 relative_image = Path(str(image["path"]))
                 source_image = (source_root / relative_image).resolve()
