@@ -62,6 +62,15 @@ Never split members of one reference group across train, validation and test. Ne
 
 Use `native_tool_capability_reference.v1.md` as the source-code-grounded inventory of the current typed operations and their limitations. The exact schemas still come from each running adapter's `BuildLiveTools()/build_live_tools()`, or BIMCraft's actual MCP `tools/list`/ `list_commands` response. Record the actual app version and hashes; do not fill a missing BIMCraft command from assumptions.
 
+### Controlled mechanical-part seed operations
+
+The AutoCAD and FreeCAD typed adapters now expose a versioned `create_mechanical_part` action for the two controlled seed IDs in `mechanical/`:
+- AutoCAD: `autocad.create_mechanical_part`, schema `autocad-native-api-1.1.0`, implemented with native `Solid3d` primitives and Boolean operations.
+- FreeCAD: `freecad.create_mechanical_part`, schema `freecad-draft-api-1.1.0`, implemented with native Part B-rep operations and a `Part::Feature` object.
+
+Both accept the nested `controlled_mechanical_part_seed` JSON specification, validate the resulting solid and bounding extents, and provide receipt-bound undo. They support only MCH-001 and MCH-002. MCH-002's M20 x 1.5 end is represented as a nominal cylindrical segment with thread metadata; no helical thread is generated. Neither seed is load-rated or released for manufacture. The adapter additions and schema tests do not constitute desktop acceptance: each app must still create, inspect, edit, undo, save, close, reopen and verify its own native model before either seed can become positive training data.
+
+
 ## Host capability catalogue
 
 The plan must be based on the target application's tools, not on a generic list of CAD command names.
