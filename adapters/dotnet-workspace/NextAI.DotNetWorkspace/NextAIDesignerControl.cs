@@ -877,9 +877,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "architectural plan contract and the MEP drawing contract. Preserve engineering_validation=not_performed and " +
             "construction_approved=false; these schematic builders are not hydraulic, electrical-load, HVAC-sizing or " +
             "code-compliance solvers. If the active host does not advertise a native MEP tool, report the capability as " +
-            "unavailable rather than drawing a symbol-only substitute. For BIMCraft, use only commands from the currently " +
-            "observed list_commands catalogue and its live MCP script tool; the adapter performs dry-run and command checks " +
-            "before atomic execution. Never return shell, Python, C#, macros or arbitrary source code as a native action.";
+            "unavailable rather than drawing a symbol-only substitute. For BIMCraft, use only command IDs and " +
+            "machine-readable parameter schemas from the current live list_commands catalogue. Prefer bimcraft.execute " +
+            "when that MCP input schema is advertised; never guess parameters from prose. Use bimcraft.script only for " +
+            "supported atomic batches with dry-run. Use bimcraft.undo_native_action only when it appears in the active live " +
+            "tool registry and target a verified receipt from this same document. Never return shell, Python, C#, macros or " +
+            "arbitrary source code as a native action.";
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
