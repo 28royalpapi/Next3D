@@ -110,6 +110,8 @@ def _validate_visual_inputs(record: dict[str, Any], root: Path) -> tuple[list[di
         require(key not in seen_sheets, f"{rid}: duplicate drawing/sheet in reference_images: {key}")
         seen_sheets.add(key)
         hashes.append(actual_hash)
+    require(len(hashes) == len(set(hashes)),
+            f"{rid}: a reference bundle cannot repeat identical image bytes as separate sheets")
     return images, hashes
 
 
@@ -123,10 +125,22 @@ def _validate_catalogue(record: dict[str, Any], host: str) -> dict[str, Any]:
     require(catalogue.get("catalogue_source") in {"versioned_adapter_contract", "live_host_runtime_capture"},
             f"{rid}: unsupported or missing catalogue source provenance")
     require(catalogue.get("catalogue_reference"), f"{rid}: catalogue source reference is required")
-    require(catalogue.get("captured_at"), f"{rid}: catalogue captured_at timestamp is required")
+    captured_at = str(catalogue.get("captured_at") or "")
+    require(captured_at, f"{rid}: catalogue captured_at timestamp is required")
+    try:
+        from datetime import datetime
+        captured_datetime = datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
+        require(captured_datetime.tzinfo is not None,
+                f"{rid}: catalogue captured_at timestamp must include a timezone")
+    except (TypeError, ValueError):
+        raise ValueError(f"{rid}: catalogue captured_at is not a valid ISO-8601 timestamp")
     require(catalogue.get("catalogue_complete") is True,
             f"{rid}: host capability catalogue must declare complete_for_task_scope")
-    require(catalogue.get("coverage_scope"), f"{rid}: catalogue coverage_scope is missing")
+    coverage_scope = catalogue.get("coverage_scope")
+    require(isinstance(coverage_scope, list) and coverage_scope,
+            f"{rid}: catalogue coverage_scope is missing")
+    require(record.get("task_family") in coverage_scope,
+            f"{rid}: catalogue does not declare coverage for this task_family")
     tools = catalogue.get("tools")
     require(isinstance(tools, list) and tools, f"{rid}: host tool catalogue is empty")
     calculated_catalogue_sha = tool_catalogue_sha256(tools)
@@ -188,6 +202,10 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     require(group.get("id"), f"{rid}: immutable reference_group.id is required")
 
     sheet_types = {str(image["sheet_type"]) for image in images}
+    if group_family in {"architectural_building", "coordinated_mep_building"}:
+        building_ids = {str(image["drawing_id"]) for image in images}
+        require(len(building_ids) == 1,
+                f"{rid}: all reference sheets in a building group must identify the same building/drawing family")
     if group_family == "architectural_building":
         required_architecture_sheets = set(budget["image_bundle_rules"]["required_architecture_sheets"])
         require(required_architecture_sheets.issubset(sheet_types),
@@ -201,10 +219,18 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
                 f"{rid}: mechanical component/assembly needs a dimensioned orthographic or sectioned view")
 
     interpretation = record.get("interpretation") or {}
-    require(isinstance(interpretation.get("observations"), list) and interpretation["observations"],
+    observations = interpretation.get("observations")
+    require(isinstance(observations, list) and observations,
             f"{rid}: no drawing-grounded observations")
-    require(isinstance(interpretation.get("dimensions"), list),
+    require(all(isinstance(item, dict) and item.get("kind") and item.get("location")
+                and item.get("confidence") is not None for item in observations),
+            f"{rid}: every geometry observation needs kind, source location and confidence")
+    dimensions = interpretation.get("dimensions")
+    require(isinstance(dimensions, list),
             f"{rid}: dimensions must be explicit, including an empty list")
+    require(all(isinstance(item, dict) and (item.get("text") or item.get("status") == "illegible")
+                and item.get("location") for item in dimensions),
+            f"{rid}: every dimension needs the exact displayed text (or illegible status) and source location")
     require(isinstance(interpretation.get("unknowns"), list),
             f"{rid}: unknowns must be explicit, including an empty list")
     require(interpretation.get("units") and interpretation.get("confidence") is not None,
@@ -246,6 +272,12 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     review = record.get("review") or {}
     require(review.get("status") == "approved" and review.get("reviewer")
             and review.get("reviewed_at"), f"{rid}: record lacks attributable human approval")
+    try:
+        from datetime import datetime
+        reviewed_at = datetime.fromisoformat(str(review["reviewed_at"]).replace("Z", "+00:00"))
+        require(reviewed_at.tzinfo is not None, f"{rid}: review timestamp must include a timezone")
+    except (TypeError, ValueError):
+        raise ValueError(f"{rid}: review timestamp is not a valid ISO-8601 timestamp")
     return {
         "record_id": rid,
         "host": host,
@@ -357,6 +389,12 @@ def validate_dataset(
             f"manifest split_counts mismatch: {manifest.get('split_counts')} != {counts}")
     require(manifest.get("group_counts") == group_counts,
             f"manifest group_counts mismatch: {manifest.get('group_counts')} != {group_counts}")
+    expected_data_fingerprint = hashlib.sha256(
+        "".join(declared_split_hashes[split] for split in sorted(SPLITS)).encode("ascii")
+    ).hexdigest()
+    if require_passing_manifest:
+        require(manifest.get("data_fingerprint") == expected_data_fingerprint,
+                "source planning manifest data_fingerprint mismatch")
     require(manifest.get("family_group_counts") == family_counts,
             f"manifest family_group_counts mismatch: {manifest.get('family_group_counts')} != {family_counts}")
 
