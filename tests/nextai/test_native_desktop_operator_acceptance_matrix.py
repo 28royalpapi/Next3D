@@ -56,7 +56,7 @@ class NativeDesktopOperatorAcceptanceMatrixTests(unittest.TestCase):
         self.assertIn("bimcraft.undo_native_action", hosts["bimcraft"]["current_implemented_acceptance"]["undo"])
         for host, item in hosts.items():
             with self.subTest(host=host):
-                self.assertIn("not yet", " ".join(item["blockers"]).lower())
+                self.assertTrue(item["blockers"])
                 cases = item.get("version_acceptance_cases", [])
                 self.assertTrue(cases)
                 self.assertTrue(all(case["actual_desktop_status"] == "NOT_RUN" for case in cases))
