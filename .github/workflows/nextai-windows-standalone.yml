@@ -2,7 +2,7 @@ name: NextAI standalone Windows assistant and host contracts
 
 on:
   push:
-    branches: [nextai-deep-training, nextai-phase3-native-reconstruction-operator-20261224]
+    branches: [nextai-deep-training, nextai-phase3-native-reconstruction-operator-20261224, nextai-native-connectors-20261228]
     paths:
       - "apps/NextAI.Desktop/**"
       - "apps/NextAI.RuntimeHost/**"
