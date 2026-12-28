@@ -628,7 +628,7 @@ def validate_operator_phase3_planning_manifest(
                     raise ValueError(f"{rid}: prepared SFT curriculum stage differs from reviewed source task family.")
                 if row.get("host_scope") != [source_record["host"]]:
                     raise ValueError(f"{rid}: prepared SFT host scope differs from reviewed source.")
-                if row.get("schema_version") != "nextai.phase3.action-plan-sft-record.v2":
+                if row.get("schema_version") != "nextai.phase3.action-plan-sft-record.v3":
                     raise ValueError(f"{rid}: unsupported prepared SFT row schema.")
                 if row.get("phase") != "operator_phase3_planning" or row.get("split") != split:
                     raise ValueError(f"{rid}: prepared SFT phase/split mismatch.")
