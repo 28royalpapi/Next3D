@@ -38,6 +38,8 @@ internal static class RevitNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument modifyCurveSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["element_id","start","end","units","coordinate_system"],"additionalProperties":false}""");
         using JsonDocument floorPlanSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
@@ -45,6 +47,7 @@ internal static class RevitNativeToolDispatcher
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
+            DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
         };
@@ -75,6 +78,7 @@ internal static class RevitNativeToolDispatcher
         return toolId switch
         {
             "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, operationId, arguments),
+            "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
@@ -125,6 +129,79 @@ internal static class RevitNativeToolDispatcher
         }
         Visit(receipt.RootElement, "");
         return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
+    }
+
+    private static string ModifyModelCurve(UIApplication uiapp, Document document, string requestId,
+        string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidOperationException("Revit model-curve modification accepts millimetres from the project internal origin.");
+        if (!long.TryParse(ReadString(arguments, "element_id"), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out long elementValue))
+            throw new InvalidDataException("Revit element_id must be a numeric native ElementId.");
+        ElementId elementId = new ElementId(elementValue);
+        if (document.GetElement(elementId) is not ModelCurve modelCurve ||
+            modelCurve.Location is not LocationCurve location)
+            throw new InvalidOperationException("The requested Revit ElementId is not a native ModelCurve.");
+        XYZ start = ToInternal(ReadPoint(arguments.GetProperty("start")));
+        XYZ end = ToInternal(ReadPoint(arguments.GetProperty("end")));
+        if (start.DistanceTo(end) <= 1e-9)
+            throw new InvalidOperationException("A native Revit ModelCurve must have non-zero length.");
+
+        SketchPlane sketchPlane = modelCurve.SketchPlane;
+        Plane plane = sketchPlane.GetPlane();
+        double startDistance = Math.Abs(plane.Normal.DotProduct(start - plane.Origin));
+        double endDistance = Math.Abs(plane.Normal.DotProduct(end - plane.Origin));
+        if (startDistance > 1e-7 || endDistance > 1e-7)
+            throw new InvalidOperationException("The requested endpoints do not lie on the existing Revit ModelCurve sketch plane.");
+
+        using (Transaction transaction = new Transaction(document, "NextAI: modify native model curve"))
+        {
+            transaction.Start();
+            try
+            {
+                if (document.GetElement(elementId) is not ModelCurve writable ||
+                    writable.Location is not LocationCurve writableLocation)
+                    throw new InvalidOperationException("The target Revit ModelCurve is no longer available.");
+                writableLocation.Curve = Autodesk.Revit.DB.Line.CreateBound(start, end);
+                document.Regenerate();
+                transaction.Commit();
+            }
+            catch
+            {
+                if (transaction.GetStatus() == TransactionStatus.Started) transaction.RollBack();
+                throw;
+            }
+        }
+
+        if (document.GetElement(elementId) is not ModelCurve persisted ||
+            persisted.Location is not LocationCurve persistedLocation)
+            throw new InvalidOperationException("Revit could not read back the modified native ModelCurve.");
+        Curve actual = persistedLocation.Curve;
+        if (actual.GetEndPoint(0).DistanceTo(start) > 1e-7 ||
+            actual.GetEndPoint(1).DistanceTo(end) > 1e-7)
+            throw new InvalidOperationException("Revit ModelCurve endpoints do not match the requested geometry.");
+        double lengthMm = UnitUtils.ConvertFromInternalUnits(actual.Length, UnitTypeId.Millimeters);
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId,
+            host_id = "revit", host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document), tool_id = "revit.modify_model_curve",
+            status = "succeeded", verified = true,
+            native_operation = "Autodesk.Revit.DB.ModelCurve LocationCurve edit inside a committed Revit Transaction",
+            native_object_ids = new[] { persisted.Id.ToString() },
+            native_unique_ids = new[] { persisted.UniqueId },
+            geometry = new { start_mm = new[] { arguments.GetProperty("start")[0].GetDouble(),
+                arguments.GetProperty("start")[1].GetDouble(), arguments.GetProperty("start")[2].GetDouble() },
+                end_mm = new[] { arguments.GetProperty("end")[0].GetDouble(),
+                arguments.GetProperty("end")[1].GetDouble(), arguments.GetProperty("end")[2].GetDouble() },
+                length_mm = lengthMm },
+            verification = new { object_read_back = true, endpoints_match = true,
+                existing_sketch_plane_preserved = true },
+            saved = document.IsModified == false,
+            save_reopen = "not_performed"
+        });
     }
 
     private static string CreateModelCurve(UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
