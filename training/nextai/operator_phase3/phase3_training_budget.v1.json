@@ -81,10 +81,11 @@
         "freecad": 300,
         "bimcraft": 300
       },
-      "objective": "Interpret electrical, HVAC/mechanical-services and plumbing drawing sheets, legends, room/level references, symbols, explicit devices and routes, then prepare safe host-specific schematic/native action plans. The admitted user-approved set currently provides one same-house ground-floor electrical sheet and a separate generic plumbing detail, not the complete coordinated eight-sheet same-building MEP package. Do not claim same-building MEP coordination, connected services, engineering sizing or code compliance from those incomplete inputs.",
+      "objective": "Interpret the admitted image-conditioned electrical E-101 and generic plumbing-detail references, plus the nine CC0 HVAC/electrical/plumbing source descriptions as text-only MEP planning supervision. Prepare safe host-specific schematic/native action plans, distinguish source descriptions from visually inspected drawings, and never claim a complete coordinated same-building MEP package, connected services, engineering sizing or code compliance.",
       "same_reference_four_host_rule": true,
-      "reference_bundle": "Use admitted sheet-specific references with their correct provenance. E-101 is part of the approved 17 x 9 m house; PL-DETAIL is a separate generic kitchen/bathroom reference. Missing upper-floor electrical and matching ground/upper HVAC and plumbing sheets remain explicitly missing; do not merge unrelated sheets into a false coordinated package.",
-      "host_output_rule": "One host-specific proposed plan per application using the actual capability registry and limitations. Revit's current typed MEP schematic is DetailCurve/TextNote overlay, not connected Pipe/Duct/CableTray/Conduit; BIMCraft requires live MCP schemas. Actual coordinated system creation is a later connector/release capability."
+      "reference_bundle": "A-201/A-202/E-101 are same generic 17 x 9 m house previews; E-101 is the ground-floor electrical plan. PL-DETAIL is a separate generic plumbing detail. The additional nine CC0 MEP catalogue records (three each HVAC/electrical/plumbing) have source descriptions but their DXF/image bytes are not materialized; use them as text-only planning lessons. Missing upper-floor electrical and matching ground/upper HVAC and plumbing sheets remain explicitly missing; do not merge unrelated sheets into a false coordinated package.",
+      "host_output_rule": "One host-specific proposed plan per application using the actual capability registry and limitations. Revit's current typed MEP schematic is DetailCurve/TextNote overlay, not connected Pipe/Duct/CableTray/Conduit; BIMCraft requires live MCP schemas. Actual coordinated system creation is a later connector/release capability.",
+      "image_supervision_status": "Limited to approved E-101 and separate PL-DETAIL image references. Nine supplementary CC0 MEP source descriptions provide text-only planning lessons; no MEP image claim is made for those records."
     },
     {
       "name": "dimensioned_mechanical_parts_and_assemblies",
@@ -699,6 +700,31 @@
           "adapters/universal-host/mep_drawing_generator.py"
         ],
         "handling": "Include actual fields, validation rules and known limits in plan supervision. No coordinates or dimensions may be invented."
+      },
+      {
+        "source": "CC0 MEP source-description catalogue",
+        "path": "training/nextai/operator_phase2/mep_drawing_sources.v1.json",
+        "license": "CC0-1.0",
+        "source_record_count": 9,
+        "per_split": {
+          "train": {
+            "hvac": 1,
+            "electrical": 1,
+            "plumbing": 1
+          },
+          "validation": {
+            "hvac": 1,
+            "electrical": 1,
+            "plumbing": 1
+          },
+          "test": {
+            "hvac": 1,
+            "electrical": 1,
+            "plumbing": 1
+          }
+        },
+        "image_or_dxf_materialized": false,
+        "handling": "Add text-only source-description planning lessons for HVAC/electrical/plumbing across all four hosts. These are not image-conditioned drawing examples and must not be presented as visually inspected sheets or native execution traces."
       }
     ],
     "required_training_capabilities": [
@@ -710,7 +736,8 @@
       "Order dependent actions correctly and express the host composite builder schema (floor_plan_json or mep_drawing_json) where it is supported.",
       "Preserve real wall/room/opening topology, access, dimensions, floor-level relationships and stair alignment.",
       "Ask for missing scale, dimensions, type, level or selection when it affects safe geometry.",
-      "Identify connector gaps, such as current Revit MEP schematic overlay versus connected MEP systems, and dynamic BIMCraft MCP availability."
+      "Identify connector gaps, such as current Revit MEP schematic overlay versus connected MEP systems, and dynamic BIMCraft MCP availability.",
+      "From a source-description-only MEP reference, produce a host-specific schematic/action plan while explicitly reporting that the drawing image and source DXF are unavailable."
     ],
     "split_contract": {
       "train": "source image families and building/assembly groups only",
@@ -728,7 +755,8 @@
       "mechanical assembly planning is allocated only to AutoCAD and FreeCAD",
       "all records labelled NOT_EXECUTED_PLAN_ONLY; no native receipt or trace counts",
       "image asset, split JSONL, source registry and dataset manifest hashes pass",
-      "6,000-step image-conditioned model smoke test passes with zero optimizer updates"
+      "6,000-step image-conditioned model smoke test passes with zero optimizer updates",
+      "All nine CC0 MEP source descriptions appear as text-only examples (three disciplines in each split, four hosts) and remain explicitly not image-conditioned."
     ],
     "launch_gate": "Phase 2 final adapter SHA and receipt plus action-plan manifest/data integrity plus CUDA/T4 and image-conditioned zero-update smoke test. No four-host desktop acceptance receipt is required before action_plan training.",
     "post_training_release_gate": "Run the actual AutoCAD, Revit, FreeCAD and BIMCraft connectors against the same required references. Verify native creation, semantic/geometry checks, editing, host undo, save, close, reopen, stable object identity and file hashes independently per host. A plan-only training receipt does not satisfy this release gate.",
