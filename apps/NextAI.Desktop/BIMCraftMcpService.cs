@@ -1503,7 +1503,7 @@ public sealed class BIMCraftMcpService : IDisposable
             pre_execution_inspection = before, dry_run = preview, execution, post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = ids.Count },
             saved = false, save_reopen = "not_performed",
-            limitations = new[] { "The current BIMCraft floor-plan command builder rejects door/window openings until the live command catalogue provides and the adapter implements suitable native opening commands." }
+            limitations = new[] { "Only the evidenced Simple door and Fixed window presets are currently supported; other opening families/types require explicit matching live-family selection. Revit and BIMCraft coordinated MEP specialist builders are not yet integrated." }
         });
     }
 
