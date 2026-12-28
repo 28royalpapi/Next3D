@@ -19,6 +19,8 @@ on:
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
+      - "tests/nextai/test_phase3_multimodal_smoke_gate.py"
+      - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - "training/nextai/train_nextai.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - ".github/workflows/nextai-native-connector-contract.yml"
@@ -36,6 +38,8 @@ on:
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
+      - "tests/nextai/test_phase3_multimodal_smoke_gate.py"
+      - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - "training/nextai/train_nextai.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - ".github/workflows/nextai-native-connector-contract.yml"
@@ -60,6 +64,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_phase3_notebook_syntax.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_native_acceptance_gate.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_phase3_multimodal_smoke_gate.py' -v
       - name: Compile Python connector modules
         run: |
           python -m py_compile \
