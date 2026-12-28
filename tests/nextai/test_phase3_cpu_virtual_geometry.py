@@ -34,6 +34,39 @@ class Phase3CPUVirtualGeometryTests(unittest.TestCase):
             self.assertFalse(receipt["native_application_verified"])
             self.assertFalse(receipt["positive_phase3_native_training_eligible"])
 
+    def test_cpu_floorplan_creates_real_door_and_window_gaps_in_wall_geometry(self):
+        plan = json.loads(SMOKE_PLAN.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temporary:
+            receipt = execute_plan(plan, Path(temporary))
+            geometry = receipt["geometry_validation"]["floor_plan"]
+            self.assertEqual(geometry["status"], "PASS_VIRTUAL_FLOORPLAN_GEOMETRY_ONLY")
+            self.assertEqual(geometry["room_count"], 2)
+            self.assertEqual(geometry["opening_count"], 3)
+            self.assertEqual(geometry["wall_segment_count_after_opening_cuts"], 8)
+            self.assertEqual(
+                {opening["kind"] for opening in geometry["openings"]},
+                {"door", "window"},
+            )
+            self.assertTrue(all(item["wall_gap_created"] for item in geometry["openings"]))
+            self.assertEqual(
+                geometry["door_leaf_hinge_swing_clearance"],
+                "NOT_EVALUATED_BY_THIS_2D_CPU_BACKEND",
+            )
+            self.assertFalse(receipt["native_application_executed"])
+            self.assertFalse(receipt["positive_phase3_native_training_eligible"])
+
+    def test_cpu_backend_rejects_a_door_declared_on_a_non_wall_or_unknown_side(self):
+        plan = json.loads(SMOKE_PLAN.read_text(encoding="utf-8"))
+        plan["floor_plan"]["openings"][0]["wall"] = "middle"
+        with self.assertRaisesRegex(VirtualCADPlanError, "floor_plan is invalid"):
+            validate_plan(plan)
+
+    def test_cpu_backend_rejects_a_window_without_a_sill_height(self):
+        plan = json.loads(SMOKE_PLAN.read_text(encoding="utf-8"))
+        del plan["floor_plan"]["openings"][2]["sill_height_mm"]
+        with self.assertRaisesRegex(VirtualCADPlanError, "floor_plan is invalid"):
+            validate_plan(plan)
+
     def test_rejects_self_intersecting_closed_boundary(self):
         plan = {
             "schema_version": "nextai.virtual-cad-action-plan.v1",
