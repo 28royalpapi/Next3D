@@ -145,11 +145,12 @@ def main():
         created_result = created["result"]
         object_name = created_result["native_object_ids"][0]
         line = doc.getObject(object_name)
-        if line is None or line.TypeId != "Part::Part2DObjectPython":
-            # Draft TypeId can vary by FreeCAD release; verify the Draft API object
-            # through its native properties and geometry instead of hardcoding one TypeId.
-            if line is None or not all(p in line.PropertiesList for p in ("Start", "End")):
-                raise RuntimeError("Created object is not an editable native Draft line.")
+        # Draft TypeId varies by FreeCAD release; the Start/End property contract
+        # plus Shape and document membership verifies the native Draft object.
+        if line is None or line.Document != doc or not all(
+            prop in line.PropertiesList for prop in ("Start", "End")
+        ):
+            raise RuntimeError("Created object is not an editable native Draft line.")
         if (line.Start - App.Vector(0, 0, 0)).Length > 1e-7 or \
            (line.End - App.Vector(5000, 0, 0)).Length > 1e-7:
             raise RuntimeError("Created Draft line has incorrect geometry.")
