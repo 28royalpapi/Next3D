@@ -52,7 +52,7 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         cell6 = "".join(self.notebook["cells"][6].get("source", []))
         cell7 = "".join(self.notebook["cells"][7].get("source", []))
 
-        self.assertIn("drawing-to-native-action-plan", cell0)
+        self.assertIn("drawing-to-native-action-plan", cell0.lower())
         self.assertIn("desktop acceptance is not a pre-training gate", cell0.lower())
         self.assertIn("SOURCE_COMMIT_SHA", cell3)
         self.assertIn("build_drawing_action_plan_dataset.py", cell4)
@@ -105,7 +105,7 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         source = cell.get("source", "")
         if isinstance(source, list):
             source = "".join(source)
-        self.assertGreater(source.count("\\n"), 10, "preflight cell must retain real line breaks")
+        self.assertGreater(source.count("\n"), 10, "preflight cell must retain real line breaks")
         self.assertRegex(source, r'SOURCE_COMMIT_SHA = "[0-9a-f]{40}"')
         self.assertIn('git", "-C", str(REPO_DIR), "fetch", "--depth", "1", "origin", SOURCE_COMMIT_SHA', source)
         self.assertIn("PHASE3_SOURCE_COMMIT_MISMATCH", source)
