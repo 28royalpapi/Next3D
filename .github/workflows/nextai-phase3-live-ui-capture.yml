@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - nextai-phase3-live-ui-capture-20261227
+      - nextai-native-connectors-20261228
     paths:
       - "training/nextai/operator_phase3/capture_live_ui_evidence.py"
+      - "training/nextai/operator_phase3/capture_live_ui_evidence_linux.py"
       - "tests/nextai/test_phase3_live_ui_capture.py"
       - "adapters/freecad/NextAIWorkbench/phase3_live_tools.py"
       - "adapters/freecad/NextAIWorkbench/adapter.py"
