@@ -606,7 +606,431 @@
         "No load rating or manufacturing release is implied.",
         "A valid native operation receipt does not constitute save-close-reopen acceptance; that remains a separate connector gate."
       ],
-      "training_policy": "These specifications are controlled smoke-test seeds only. They remain excluded from positive training until the drawings are approved and independently reconstructed in AutoCAD and FreeCAD with geometry checks, real undo and save-close-reopen evidence."
+      "training_policy": "These specifications are controlled smoke-test seeds only. They remain excluded from positive training until the drawings are approved and independently reconstructed in AutoCAD and FreeCAD with geometry checks, real undo and save-close-reopen evidence.",
+      "spec_json_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "units": {
+                "const": "mm"
+              },
+              "datums": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "A": {
+                    "const": "underside of base"
+                  },
+                  "B": {
+                    "const": "left end face"
+                  },
+                  "C": {
+                    "const": "front edge of base"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "expected_native_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "required_hosts": {
+                "const": [
+                  "autocad",
+                  "freecad"
+                ]
+              },
+              "reference_group_id": {
+                "const": "nextai-mechanical-bracket-reference-v1"
+              },
+              "drawing_id": {
+                "const": "MCH-001"
+              },
+              "geometry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "overall_x": {
+                    "type": "number",
+                    "const": 100
+                  },
+                  "overall_y": {
+                    "type": "number",
+                    "const": 60
+                  },
+                  "overall_z": {
+                    "type": "number",
+                    "const": 70
+                  },
+                  "base_thickness": {
+                    "type": "number",
+                    "const": 10
+                  },
+                  "web_thickness": {
+                    "type": "number",
+                    "const": 10
+                  },
+                  "web_height_above_base": {
+                    "type": "number",
+                    "const": 60
+                  },
+                  "web_holes": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "const": 2
+                      },
+                      "type": {
+                        "const": "through"
+                      },
+                      "diameter": {
+                        "const": 12
+                      },
+                      "centres_x_from_left": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "const": [
+                          25,
+                          75
+                        ]
+                      },
+                      "centre_z_from_underside": {
+                        "const": 40
+                      },
+                      "axis": {
+                        "const": "Y"
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "type",
+                      "diameter",
+                      "centres_x_from_left",
+                      "centre_z_from_underside",
+                      "axis"
+                    ]
+                  },
+                  "base_slots": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "const": 2
+                      },
+                      "type": {
+                        "const": "obround_through"
+                      },
+                      "overall_length": {
+                        "const": 24
+                      },
+                      "width": {
+                        "const": 14
+                      },
+                      "centres_x_from_left": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "const": [
+                          25,
+                          75
+                        ]
+                      },
+                      "centre_y_from_front": {
+                        "const": 25
+                      },
+                      "axis": {
+                        "const": "Z"
+                      },
+                      "orientation": {
+                        "const": "X"
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "type",
+                      "overall_length",
+                      "width",
+                      "centres_x_from_left",
+                      "centre_y_from_front",
+                      "axis",
+                      "orientation"
+                    ]
+                  }
+                },
+                "required": [
+                  "overall_x",
+                  "overall_y",
+                  "overall_z",
+                  "base_thickness",
+                  "web_thickness",
+                  "web_height_above_base",
+                  "web_holes",
+                  "base_slots"
+                ]
+              }
+            },
+            "required": [
+              "reference_group_id",
+              "drawing_id",
+              "name",
+              "category",
+              "units",
+              "geometry",
+              "datums",
+              "notes",
+              "expected_native_checks",
+              "required_hosts"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "units": {
+                "const": "mm"
+              },
+              "datums": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "A": {
+                    "const": "left end face"
+                  },
+                  "B": {
+                    "const": "shaft centreline"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "expected_native_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "required_hosts": {
+                "const": [
+                  "autocad",
+                  "freecad"
+                ]
+              },
+              "reference_group_id": {
+                "const": "nextai-mechanical-stepped-shaft-reference-v1"
+              },
+              "drawing_id": {
+                "const": "MCH-002"
+              },
+              "geometry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "overall_length": {
+                    "type": "number",
+                    "const": 120
+                  },
+                  "segments_from_left": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 20
+                          },
+                          "diameter": {
+                            "const": 20
+                          },
+                          "feature": {
+                            "const": "journal"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 55
+                          },
+                          "diameter": {
+                            "const": 30
+                          },
+                          "feature": {
+                            "const": "central_body_with_keyway"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 30
+                          },
+                          "diameter": {
+                            "const": 24
+                          },
+                          "feature": {
+                            "const": "journal"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 15
+                          },
+                          "diameter": {
+                            "const": 20
+                          },
+                          "feature": {
+                            "const": "external_thread_M20x1_5"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      }
+                    ]
+                  },
+                  "keyway": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "width": {
+                        "const": 8
+                      },
+                      "length": {
+                        "const": 40
+                      },
+                      "depth": {
+                        "const": 3.3
+                      },
+                      "position": {
+                        "const": "centred on Ø30 segment"
+                      },
+                      "axis": {
+                        "const": "parallel to shaft axis"
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "length",
+                      "depth",
+                      "position",
+                      "axis"
+                    ]
+                  },
+                  "thread": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "designation": {
+                        "const": "M20 x 1.5"
+                      },
+                      "length": {
+                        "const": 15
+                      },
+                      "class": {
+                        "const": "not specified"
+                      }
+                    },
+                    "required": [
+                      "designation",
+                      "length",
+                      "class"
+                    ]
+                  }
+                },
+                "required": [
+                  "overall_length",
+                  "segments_from_left",
+                  "keyway",
+                  "thread"
+                ]
+              }
+            },
+            "required": [
+              "reference_group_id",
+              "drawing_id",
+              "name",
+              "category",
+              "units",
+              "geometry",
+              "datums",
+              "notes",
+              "expected_native_checks",
+              "required_hosts"
+            ]
+          }
+        ]
+      }
     }
   },
   "task_family_contract_map": {
