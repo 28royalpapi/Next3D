@@ -65,14 +65,14 @@ public sealed class NextAIHostAcceptanceCommands
 
         var claimed = HostHandoffStore.TryClaimNextNativeAction("autocad", requestId)
             ?? throw new InvalidOperationException("AutoCAD could not claim the exact acceptance request from the shared native gateway.");
-        using JsonDocument envelope = claimed.Value.Envelope;
-        string processingPath = claimed.Value.ProcessingPath;
+        using JsonDocument envelope = claimed.Envelope;
+        string processingPath = claimed.ProcessingPath;
         try
         {
             string nativeResult = AutoCADNativeToolDispatcher.Execute(document, envelope.RootElement);
             HostHandoffStore.CompleteNativeAction(requestId, "autocad", processingPath, nativeResult);
         }
-        catch (Exception ex)
+        catch (System.Exception ex)
         {
             string failed = JsonSerializer.Serialize(new
             {
@@ -225,7 +225,7 @@ public sealed class NextAIHostAcceptanceCommands
                 "NEXT STEP: close this DWG, reopen the saved copy in AutoCAD, then run NEXTAIACCEPTANCEVERIFY. " +
                 "The full acceptance is not PASS until that second command verifies the reopened document.");
         }
-        catch (Exception ex)
+        catch (System.Exception ex)
         {
             string receiptPath = Path.Combine(AcceptanceDirectory, "nextai-autocad-native-line-acceptance-failure.json");
             Directory.CreateDirectory(AcceptanceDirectory);
@@ -299,7 +299,7 @@ public sealed class NextAIHostAcceptanceCommands
             AcApp.ShowAlertDialog("AutoCAD native connector acceptance: FULL PASS.\n" +
                 "The reopened DWG contains the same native LINE handle and verified geometry.\nReceipt: " + AcceptanceManifestPath);
         }
-        catch (Exception ex)
+        catch (System.Exception ex)
         {
             string receiptPath = Path.Combine(AcceptanceDirectory, "nextai-autocad-native-line-acceptance-reopen-failure.json");
             Directory.CreateDirectory(AcceptanceDirectory);
