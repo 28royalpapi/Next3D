@@ -353,6 +353,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _status.Text = message;
         if (message.IndexOf("committed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("validated", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("verified", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -3384,8 +3385,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             string toolId = action.GetProperty("tool_id").GetString() ?? "";
             string summary = action.GetProperty("summary").GetString() ?? "native operation";
             MessageBoxResult nativeAnswer = MessageBox.Show(
-                "Approve this native operation in the active " + _hostId + " application?\\n\\n" +
-                summary + "\\n\\nTool: " + toolId + "\\nNo operation has been executed yet.",
+                "Approve this native operation in the active " + _hostId + " application?\n\n" +
+                summary + "\n\nTool: " + toolId + "\nNo operation has been executed yet.",
                 "Approve NextAI native operation", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (nativeAnswer != MessageBoxResult.Yes)
             {
