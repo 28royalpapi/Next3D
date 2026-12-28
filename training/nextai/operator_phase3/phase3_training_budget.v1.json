@@ -573,12 +573,14 @@
   },
   "reference_source_materialization_audit": {
     "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
-    "workflow_run_id": 52309737807,
+    "workflow_run_id": 52310065248,
     "indexed_sheets_attempted": 12,
     "anti_bulk_guard_decoys_rejected": 11,
     "http_429": 1,
     "accepted_original_files": 0,
     "source_page_user_approval": "Four committed preview PNGs are approved for reference use; this does not approve the automated guard decoys or establish a complete 14-sheet source package.",
-    "next_action": "Obtain the original files through the site's permitted individual download workflow or an authorized source bundle, then validate file signatures, sheet identity, level and SHA-256 before training admission."
+    "next_action": "Obtain the original files through the site's permitted individual download workflow or an authorized source bundle, then validate file signatures, sheet identity, level and SHA-256 before training admission.",
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "superseded_unfiltered_run_id": 52309737807
   }
 }
