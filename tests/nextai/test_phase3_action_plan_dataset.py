@@ -147,6 +147,21 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(manifest["mechanical_plan_counts"]["train"]["bimcraft"], 0)
             self.assertEqual(manifest["native_execution_records"], 0)
             self.assertEqual(manifest["native_trace_quota_contribution"], 0)
+            mep_text = manifest["supplemental_mep_text_references"]
+            self.assertEqual(mep_text["source_record_count"], 9)
+            self.assertEqual(mep_text["license"], "CC0-1.0")
+            self.assertFalse(mep_text["source_images_materialized"])
+            self.assertFalse(mep_text["source_dxfs_materialized"])
+            self.assertEqual(mep_text["native_execution_records"], 0)
+            self.assertEqual(mep_text["native_trace_quota_contribution"], 0)
+            self.assertEqual(
+                mep_text["source_splits"],
+                {
+                    "train": {"hvac": 1, "electrical": 1, "plumbing": 1},
+                    "validation": {"hvac": 1, "electrical": 1, "plumbing": 1},
+                    "test": {"hvac": 1, "electrical": 1, "plumbing": 1},
+                },
+            )
             self.assertFalse(manifest["desktop_acceptance_required_before_training"])
             self.assertTrue(manifest["desktop_acceptance_required_before_native_operator_release"])
             self.assertEqual(manifest["mechanical_plan_counts"]["train"]["autocad"], 1342)
@@ -165,6 +180,12 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
                 for line in (output / "train.jsonl").read_text(encoding="utf-8").splitlines()
                 if line
             ]
+            mep_text_rows = [row for row in records if row.get("record_type") == "mep_text_reference_action_plan"]
+            self.assertEqual(len(mep_text_rows), 12)
+            self.assertEqual({row["application"] for row in mep_text_rows}, set(action_plans.HOSTS))
+            self.assertTrue(all(not row.get("images") for row in mep_text_rows))
+            self.assertTrue(all(row.get("source_image_materialized") is False for row in mep_text_rows))
+            self.assertTrue(all(row.get("training_evidence_class") == "proposed_native_action_plan_from_source_description" for row in mep_text_rows))
             a201 = [row for row in records if row.get("source_sheet_id") == "A-201"]
             self.assertEqual({row["application"] for row in a201}, set(action_plans.HOSTS))
             self.assertEqual(len({row["source_image_sha256"] for row in a201}), 1)
