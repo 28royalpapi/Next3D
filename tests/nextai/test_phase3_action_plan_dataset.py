@@ -13,6 +13,7 @@ TRAINING_DIR = TEST_ROOT / "training" / "nextai"
 sys.path.insert(0, str(PHASE3_DIR))
 sys.path.insert(0, str(TRAINING_DIR))
 
+from build_action_plan_dataset_manifest import build_manifest
 from validate_action_plan_dataset import (
     SCHEMA,
     requirements_sha256,
@@ -50,11 +51,6 @@ def schema_and_hash():
 
 
 def reviewed_record(root: Path, split: str, host: str) -> dict:
-    image = root / f"{split}.png"
-    if not image.exists():
-        split_index = SPLITS.index(split)
-        Image.new("RGB", (32, 24), color=(20 + split_index, 40, 60)).save(image, format="PNG")
-    image_hash = hashlib.sha256(image.read_bytes()).hexdigest()
     schema, schema_hash = schema_and_hash()
     tool_id = f"{host}.create_line"
     requirements = {
@@ -129,7 +125,7 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
             "source_bundle_sha256": reference_bundle_sha256(reference_images),
         },
         "interpretation": {
-            "observations": [{"kind": "wall", "confidence": 0.99}],
+            "observations": [{"kind": "wall", "location": "image-space bounding region x=4..12,y=3..18", "confidence": 0.99}],
             "dimensions": [{"text": "6000 mm", "location": "bottom dimension string"}],
             "unknowns": [],
             "assumptions": [],
@@ -313,6 +309,16 @@ class ActionPlanDatasetTests(unittest.TestCase):
             (root / "train.jsonl").write_text("\n".join(rows[:-1]) + "\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 validate_dataset(root)
+
+    def test_manifest_builder_fails_closed_when_full_coverage_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_valid_source_dataset(root)
+            with self.assertRaises(ValueError):
+                build_manifest(root)
+            failed_manifest = json.loads((root / "dataset_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(failed_manifest["status"], "FAILED")
+            self.assertTrue(failed_manifest.get("validation_error"))
 
     def test_rejects_unreviewed_or_falsely_executed_records(self):
         with tempfile.TemporaryDirectory() as temp:
