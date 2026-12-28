@@ -228,7 +228,8 @@
     "No proof yet that any same-source reference has been independently reconstructed and round-trip verified in all four required hosts.",
     "A CC0 same-building 17 x 9 m source family is identified (12/14 source pages indexed, including the already-listed M-101 HVAC sheet); its two remaining sheets, plumbing and per-floor service coverage are unresolved, and original files are not downloaded.",
     "The four user-approved CC0 preview PNGs (A-201, A-202, E-101 and PL-DETAIL) are committed and hash-tracked. Their original DXF/PDF/SVG source files are not yet materialized, and the previews are not positive native-training records.",
-    "The M-101 HVAC source page is already one of the 12 indexed 17 x 9 m source sheets. Its exact floor level, original DXF/PDF/SVG bytes and geometry alignment remain unverified; it cannot satisfy both required building levels."
+    "The M-101 HVAC source page is already one of the 12 indexed 17 x 9 m source sheets. Its exact floor level and original DXF/PDF/SVG bytes remain unverified; its automated download attempt was rate-limited with HTTP 429; it cannot satisfy both required building levels.",
+    "Automated Innerscene source-download audit: 11 of 12 indexed sheet endpoints returned small DXF guard decoys containing 'BULK DOWNLOADS ARE NOT ALLOWED'; M-101 returned HTTP 429. Zero original DXF/PDF/SVG source files were accepted. The guard decoys are explicitly rejected and must never be used as source or training data."
   ],
   "package_gate": {
     "status": "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS",
@@ -250,10 +251,11 @@
       "that native tool action traces exist",
       "that all four desktop hosts pass reconstruction acceptance",
       "that the 17 x 9 m source family's full 14-sheet package has been reconciled or downloaded",
-      "that matching upper-floor electrical, upper-floor HVAC and ground/upper plumbing drawings exist for the 17 x 9 m source family; one M-101 HVAC source page is indexed but its level and original bytes are not verified",
+      "one M-101 HVAC source page is indexed but its floor level and original bytes remain unverified; the automated endpoint returned HTTP 429",
       "that the original DXF/PDF/SVG bytes for the four user-approved previews have been materialized in the Phase 3 working package",
       "that the complete eight-sheet same-building architecture/electrical/HVAC/plumbing package has been assembled",
-      "that the four user-approved preview images have successful native reconstructions in every required host"
+      "that the four user-approved preview images have successful native reconstructions in every required host",
+      "the automated bulk download endpoint returned anti-bulk guard decoys for the other 11 indexed sheets; individual authorized source downloads and source-byte inspection are still required"
     ]
   },
   "controlled_reference_image_bundles": [],
@@ -356,5 +358,6 @@
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
   },
-  "source_update_note": "2026-12-28 audit correction: M-101 was already present in the 12/14 source registry; its metadata is now normalized and the duplicate entry introduced during this audit has been removed. No new source page or source-count increase is claimed. Four user-approved preview PNGs remain committed and hash-tracked; original DXF/PDF/SVG bytes are still not materialized."
+  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. The M-101 source page was already in the 12/14 index; no new sheet count is claimed. An automated source-download audit received 11 anti-bulk guard decoys and one HTTP 429; zero original DXF/PDF/SVG files were accepted. The decoys are rejected and excluded from training.",
+  "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED"
 }
