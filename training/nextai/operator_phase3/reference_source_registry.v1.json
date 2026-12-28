@@ -242,21 +242,16 @@
           "title": "HVAC plan",
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
           "status": "LOCATED_SOURCE_PAGE",
-          "viewer_url": "https://www.innerscene.com/v/7j6CMT0kX18jTuVFxJWYcZ"
-        },
-        {
-          "discipline": "hvac",
+          "viewer_url": "https://www.innerscene.com/v/7j6CMT0kX18jTuVFxJWYcZ",
           "sheet_id": "M-101",
           "level": "NOT_YET_VERIFIED_FROM_SOURCE_SHEET",
-          "url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
-          "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-m-101-hvac-plan-52ca880f",
           "download_url": "https://www.innerscene.com/api/library/house-drafting-set-m-101-hvac-plan-52ca880f/download",
           "format": "DXF, PDF, SVG",
           "license": "CC0-1.0 public domain explicitly stated on source page",
           "source_description": "HVAC plan: furnace in mud room, supply trunk and branch ducts to registers, return grille and outdoor condensing unit; 17 x 9 m source family.",
           "materialization_status": "NOT_MATERIALIZED",
           "positive_training_eligible": false,
-          "limitation": "One HVAC sheet located. Do not infer floor level or treat it as both ground and upper floor. Original DXF/PDF/SVG bytes and hashes have not been materialized or verified."
+          "limitation": "This was already one of the indexed source pages. Its exact floor level, original DXF/PDF/SVG bytes and geometry alignment have not been verified. Do not count it as ground-floor and upper-floor HVAC."
         }
       ],
       "missing_sheets": [
@@ -313,7 +308,7 @@
           "same_building_relationship": "NOT_ESTABLISHED_DO_NOT_MERGE_WITH_17X9M_HOUSE"
         }
       ],
-      "source_index_note": "A-201, A-202, E-101 and M-101 source pages are now individually identified. M-101 is one HVAC sheet only; exact level, source file bytes, and same-building geometry alignment must be verified after download. No upper-floor electrical, upper-floor HVAC or ground/upper plumbing sheets are yet verified."
+      "source_index_note": "The existing 12/14 source index includes G-001, A-101, A-201, A-202, A-203, A-301, A-401, A-501, A-601, S-101, E-101 and M-101. M-101 is one HVAC sheet only; exact level, original file bytes and same-building geometry alignment remain unverified. The two unindexed sheets and matching upper-floor electrical/HVAC and ground/upper plumbing sheets remain unresolved."
     },
     {
       "id": "habs-pa-6775-margaret-esherick-house-sheet-1",
@@ -470,5 +465,6 @@
     "Capture actual Windows sessions for AutoCAD, Revit, FreeCAD and BIMCraft with read-only live toolbar/ribbon/workbench/MCP inventories, visible control mappings, exact tool IDs and schema hashes.",
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
-  ]
+  ],
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed."
 }
