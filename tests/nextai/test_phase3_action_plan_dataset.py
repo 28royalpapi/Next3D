@@ -5,18 +5,28 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(
-    0,
-    str(Path(__file__).resolve().parents[2] / "training" / "nextai" / "operator_phase3"),
-)
+from PIL import Image
 
-from validate_action_plan_dataset import SCHEMA, validate_dataset, validate_record
+TEST_ROOT = Path(__file__).resolve().parents[2]
+PHASE3_DIR = TEST_ROOT / "training" / "nextai" / "operator_phase3"
+TRAINING_DIR = TEST_ROOT / "training" / "nextai"
+sys.path.insert(0, str(PHASE3_DIR))
+sys.path.insert(0, str(TRAINING_DIR))
+
+from validate_action_plan_dataset import (
+    SCHEMA,
+    requirements_sha256,
+    reference_bundle_sha256,
+    tool_catalogue_sha256,
+    validate_dataset,
+    validate_record,
+)
 from prepare_action_plan_sft import prepare_dataset
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "training" / "nextai"))
 from train_nextai import validate_operator_phase3_planning_manifest
 
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
+SPLITS = ("train", "validation", "test")
 
 
 def schema_and_hash():
@@ -42,10 +52,56 @@ def schema_and_hash():
 def reviewed_record(root: Path, split: str, host: str) -> dict:
     image = root / f"{split}.png"
     if not image.exists():
-        image.write_bytes(b"reference-image-fixture-" + split.encode("ascii"))
+        split_index = SPLITS.index(split)
+        Image.new("RGB", (32, 24), color=(20 + split_index, 40, 60)).save(image, format="PNG")
     image_hash = hashlib.sha256(image.read_bytes()).hexdigest()
     schema, schema_hash = schema_and_hash()
     tool_id = f"{host}.create_line"
+    requirements = {
+        "confirmed": True,
+        "source": "user-approved-project-brief",
+        "text": "Reconstruct the approved reference drawing accurately and preserve its visible dimensions.",
+    }
+    reference_images = [{
+        "path": f"{split}.png",
+        "sha256": image_hash,
+        "drawing_id": f"fixture-building-{split}",
+        "sheet_id": "A-101",
+        "sheet_type": "ground_floor_architectural_plan",
+        "discipline": "architecture",
+        "level": "ground_floor",
+        "source_type": "approved_reference_drawing",
+    }]
+    catalogue_tools = [{
+        "tool_id": tool_id,
+        "schema_version": "1.0",
+        "input_schema": schema,
+        "schema_sha256": schema_hash,
+        "purpose": "Create a native line in this host",
+        "units": "mm",
+        "preconditions": ["active writable document"],
+        "side_effects": ["creates one native line object"],
+        "limitations": ["does not create a wall or room"],
+        "verification_method": "inspect returned native object",
+    }]
+    catalogue = {
+        "host": host,
+        "application": {
+            "autocad": "AutoCAD",
+            "revit": "Revit",
+            "freecad": "FreeCAD",
+            "bimcraft": "BIMCraft",
+        }[host],
+        "application_version": "fixture-version",
+        "catalogue_version": "fixture-catalogue-v1",
+        "catalogue_source": "versioned_adapter_contract",
+        "catalogue_reference": "tests/fixtures/native-tool-catalogue.json",
+        "captured_at": "2026-12-28T12:00:00Z",
+        "catalogue_complete": True,
+        "coverage_scope": ["architectural_plan_interpretation"],
+        "tools": catalogue_tools,
+        "catalogue_sha256": tool_catalogue_sha256(catalogue_tools),
+    }
     return {
         "schema_version": SCHEMA,
         "record_id": f"{split}-{host}-001",
@@ -53,12 +109,17 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
         "native_execution_claim": False,
         "split": split,
         "task_family": "architectural_plan_interpretation",
-        "drawing_id": f"fixture-building-{split}",
-        "sheet_id": "A-101",
         "discipline": "architecture",
         "level": "ground_floor",
         "host": host,
-        "reference_image": {"path": f"{split}.png", "sha256": image_hash},
+        "reference_images": reference_images,
+        "confirmed_requirements": requirements,
+        "reference_group": {
+            "id": f"fixture-building-{split}",
+            "family": "architectural_building",
+            "requirements_sha256": requirements_sha256(requirements),
+            "source_bundle_sha256": reference_bundle_sha256(reference_images),
+        },
         "interpretation": {
             "observations": [{"kind": "wall", "confidence": 0.99}],
             "dimensions": [{"text": "6000 mm", "location": "bottom dimension string"}],
@@ -68,29 +129,7 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
             "confidence": 0.99,
         },
         "principles_applied": ["wall-continuity", "shared-partition-single-instance"],
-        "host_capability_catalogue": {
-            "host": host,
-            "application": {
-                "autocad": "AutoCAD",
-                "revit": "Revit",
-                "freecad": "FreeCAD",
-                "bimcraft": "BIMCraft",
-            }[host],
-            "application_version": "fixture-version",
-            "catalogue_version": "fixture-catalogue-v1",
-            "tools": [{
-                "tool_id": tool_id,
-                "schema_version": "1.0",
-                "input_schema": schema,
-                "schema_sha256": schema_hash,
-                "purpose": "Create a native line in this host",
-                "units": "mm",
-                "preconditions": ["active writable document"],
-                "side_effects": ["creates one native line object"],
-                "limitations": ["does not create a wall or room"],
-                "verification_method": "inspect returned native object",
-            }],
-        },
+        "host_capability_catalogue": catalogue,
         "proposed_actions": [{
             "action_id": "a1",
             "tool_id": tool_id,
@@ -111,18 +150,31 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
 class ActionPlanDatasetTests(unittest.TestCase):
     def create_valid_source_dataset(self, root: Path) -> None:
         records_by_split = {}
-        for split in ("train", "validation", "test"):
+        for split in SPLITS:
             records = [reviewed_record(root, split, host) for host in HOSTS]
             records_by_split[split] = records
             (root / f"{split}.jsonl").write_text(
                 "".join(json.dumps(record) + "\n" for record in records),
                 encoding="utf-8",
             )
+        family_counts = {
+            split: {
+                "architectural_building": 1,
+                "coordinated_mep_building": 0,
+                "edit_recovery_planning": 0,
+                "integrated_operator_planning": 0,
+                "mechanical_component_assembly": 0,
+                "tool_capability_grounding": 0,
+            }
+            for split in SPLITS
+        }
         (root / "dataset_manifest.json").write_text(
             json.dumps({
                 "schema_version": SCHEMA,
                 "evidence_class": "planning_supervision",
                 "split_counts": {split: len(records) for split, records in records_by_split.items()},
+                "group_counts": {split: 1 for split in SPLITS},
+                "family_group_counts": family_counts,
             }),
             encoding="utf-8",
         )
@@ -135,44 +187,62 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(result["status"], "PASS")
             self.assertEqual(result["record_count"], 12)
             self.assertFalse(result["native_execution_claimed"])
+            self.assertEqual(result["group_counts"], {"test": 1, "train": 1, "validation": 1})
             self.assertTrue(all(
                 result["host_split_counts"][split][host] == 1
-                for split in ("train", "validation", "test")
+                for split in SPLITS
                 for host in HOSTS
             ))
 
-    def test_converts_reviewed_plans_to_image_conditioned_sft_rows(self):
+    def test_converts_multi_image_plans_and_validates_trainer_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "source"
             output = Path(temp) / "prepared"
             root.mkdir()
             self.create_valid_source_dataset(root)
-            manifest = prepare_dataset(root, output)
+            manifest = prepare_dataset(root, output, require_full_training_coverage=False)
             self.assertEqual(manifest["status"], "PASS")
             self.assertEqual(manifest["source_evidence_class"], "planning_supervision")
             self.assertFalse(manifest["native_execution_claimed"])
+            self.assertFalse(manifest["full_training_coverage"])
             self.assertEqual(manifest["split_counts"], {"train": 4, "validation": 4, "test": 4})
             row = json.loads((output / "train.jsonl").read_text(encoding="utf-8").splitlines()[0])
             self.assertEqual(row["phase"], "operator_phase3_planning")
             self.assertEqual(row["host_scope"], ["autocad"])
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
+            self.assertEqual(len(row["images"]), 1)
             self.assertTrue((output / row["images"][0]).is_file())
             validation = validate_operator_phase3_planning_manifest(
                 manifest,
                 data_dir=output,
                 source_data_dir=root,
                 max_steps=6000,
+                enforce_full_training_coverage=False,
             )
             self.assertEqual(validation["status"], "PASS")
             self.assertEqual(validation["evidence_class"], "planning_supervision")
             self.assertFalse(validation["native_execution_claimed"])
 
+    def test_rejects_small_fixture_as_full_6000_step_training_corpus(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_valid_source_dataset(root)
+            with self.assertRaises(ValueError):
+                validate_dataset(root, require_full_training_coverage=True)
+
+    def test_rejects_incomplete_host_pair(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_valid_source_dataset(root)
+            rows = (root / "train.jsonl").read_text(encoding="utf-8").splitlines()
+            (root / "train.jsonl").write_text("\n".join(rows[:-1]) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                validate_dataset(root)
+
     def test_rejects_unreviewed_or_falsely_executed_records(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            image = root / "approved.png"
-            image.write_bytes(b"x")
             record = {
                 "schema_version": SCHEMA,
                 "record_id": "bad",
