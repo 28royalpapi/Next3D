@@ -1,0 +1,74 @@
+# NextAI native connector acceptance runbook
+
+This is an installed-application test, not a simulation. Run each test in the named desktop product. Use separate acceptance projects; never run against your working project.
+
+## 1. Prepare the current connector build
+
+Use branch nextai-native-connectors-20261228 from PR #23. The current tested Autodesk API build targets are AutoCAD 2027 and Revit 2027; do not infer support for other installed years from these builds.
+
+From the repository root on Windows, run:
+
+    dotnet build apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release
+    dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+    dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -c Release -p:RevitYear=2027 -p:RevitRuntime=net10 -p:RevitUseNuGetSdk=true
+
+Install/enable the AutoCAD and Revit add-ins in their matching product installations, and make sure the existing NextAI FreeCAD workbench and BIMCraft local Agent/MCP bridge are installed and enabled. Start NextAI Desktop and select the matching application. A green CI build alone does not constitute native acceptance.
+
+## 2. AutoCAD
+
+1. Start AutoCAD 2027 and create a new blank drawing.
+2. Load the updated NextAI AutoCAD add-in.
+3. Run NEXTAINATIVELINEACCEPTANCE.
+4. Confirm the test. It creates a 5,000 mm native LINE through the shared typed gateway, edits the same handle to 6,000 mm, invokes AutoCAD's own UNDO, checks that the original 5,000 mm line returns, and saves a separate DWG acceptance copy.
+5. Close that acceptance DWG. Reopen the exact file named in %LOCALAPPDATA%\NextAI\acceptance\nextai-autocad-native-line-acceptance.json.
+6. Run NEXTAIACCEPTANCEVERIFY.
+7. The final receipt is nextai-autocad-native-line-acceptance.json. It must say status PASS and include create/edit/undo operation IDs and the reopened DWG hash.
+
+If the command reports an existing acceptance file, archive that file before deliberately starting another run. The test will not overwrite it.
+
+## 3. Revit
+
+1. Start Revit 2027 and open a saved project.
+2. Load the updated NextAI Revit add-in and open the NextAI ribbon panel.
+3. Click Line Test. Confirm creation of a separate RVT acceptance copy.
+4. The runner creates a 5,000 mm native ModelCurve through the gateway and edits it to 6,000 mm. It then posts Revit's actual Undo command.
+5. After Revit completes Undo, click Verify Undo. This checks that the original 5,000 mm geometry is restored and saves/hashes the acceptance RVT.
+6. Close that RVT, reopen the exact same saved project, and click Verify Reopen.
+7. The final receipt is %LOCALAPPDATA%\NextAI\acceptance\nextai-revit-native-line-acceptance.json. It must say status PASS and contain the same ElementId, create/edit request and operation IDs, undo operation ID and saved/reopened RVT hash.
+
+If a prior acceptance RVT already exists, archive it before running another test. The runner does not overwrite it.
+
+## 4. FreeCAD
+
+1. Start the installed FreeCAD GUI.
+2. In the Macro menu, choose the repository macro scripts/accept_nextai_freecad_native_line.FCMacro and execute it.
+3. The macro creates a separate FreeCAD document, creates a native Draft line from 0 to 5,000 mm through the typed gateway, edits it to 6,000 mm, invokes FreeCAD's actual Std_Undo, and verifies the original geometry.
+4. It saves FCStd, closes only its own acceptance document, reopens that FCStd and verifies the native Draft object name/properties/geometry and saved-file hash.
+5. The receipt is %LOCALAPPDATA%\NextAI\acceptance\nextai-freecad-native-line-acceptance.json on Windows. It must say status PASS and include create/edit/undo operation IDs and the FCStd hash.
+
+The macro no longer closes an unrelated active FreeCAD document and will not overwrite an existing acceptance FCStd. Archive a previous result before starting a new test.
+
+## 5. BIMCraft
+
+1. Start the installed BIMCraft desktop and open the exact project to test. Enable its local Agent/MCP bridge.
+2. Start NextAI Desktop, select BIMCraft, and wait for the live MCP tools and list_commands catalogue to load.
+3. Use a native command that the live command catalogue advertises with a machine-readable parameter schema. The connector refuses to guess parameter values from prose-only documentation.
+4. Exercise a create operation and an edit operation on the same native object through bimcraft.execute. Confirm that each receipt identifies the native command, schema and affected native object IDs.
+5. Ask NextAI to undo the edit using the exact edit receipt. The connector only exposes this tool if the active live catalogue advertises a parameterless undo; it verifies that no later model changes occurred and that undo restores the exact pre-edit model fingerprint.
+6. Save the BIMCraft project, close it, and reopen the exact same project.
+7. In NextAI Desktop, select BIMCraft and click Verify BIMCraft Reopen. Confirm the prompt only after you have actually saved, closed and reopened the project. The verifier compares the active project identity and current model snapshot with the pre-edit/undo-restored state, and records the reopened BIMC file hash.
+8. The final receipt is %LOCALAPPDATA%\NextAI\acceptance\nextai-bimcraft-native-acceptance.json. It must say status PASS, include create/edit/undo identities, native object IDs, model-state hashes and the saved project hash.
+
+BIMCraft's floor-plan command currently does not create wall-hosted door/window openings through the new composite builder. Revit and BIMCraft MEP specialist builders are also not integrated. Do not count unsupported operations as passing tests.
+
+## 6. Run the four-host acceptance gate
+
+After all four final host receipts exist, from the repository root run:
+
+    python scripts/validate_nextai_native_connector_acceptance.py
+
+It reads the four receipts under %LOCALAPPDATA%\NextAI\acceptance. Missing receipts, missing IDs, failed undo, missing save/reopen, geometry mismatch or file-hash mismatch produce BLOCKED and a nonzero exit. It must return PASS before the native connector gate is satisfied.
+
+## Phase 3 is a separate gate
+
+A native acceptance PASS is necessary but not sufficient for the 6,000-step GPU run. The Phase 3 dataset and the verified Phase 2 final adapter must also be present and validated in the Kaggle inputs. The repository status on 2026-12-27 records no complete Phase 3 training records and no Phase 2/Phase 3 inputs attached in committed kernel metadata. Check the live Kaggle UI independently; do not infer its attachment state from this repository. Keep the intended training budget at exactly 6,000 GPU steps. No CPU substitute is part of this workflow.
