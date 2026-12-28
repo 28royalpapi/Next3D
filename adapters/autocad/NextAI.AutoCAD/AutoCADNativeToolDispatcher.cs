@@ -63,6 +63,7 @@ internal static class AutoCADNativeToolDispatcher
     internal static string Execute(Document document, JsonElement action)
     {
         string requestId = ReadString(action, "request_id");
+        string operationId = ReadString(action, "operation_id");
         string documentId = ReadString(action, "document_id");
         string toolId = ReadString(action, "tool_id");
         if (!string.Equals(document.Name, documentId, StringComparison.OrdinalIgnoreCase))
@@ -71,13 +72,13 @@ internal static class AutoCADNativeToolDispatcher
 
         return toolId switch
         {
-            "autocad.create_line" => CreateLine(document, requestId, arguments),
-            "autocad.inspect_drawing" => Inspect(document, requestId),
+            "autocad.create_line" => CreateLine(document, requestId, operationId, arguments),
+            "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
     }
 
-    private static string CreateLine(Document document, string requestId, JsonElement arguments)
+    private static string CreateLine(Document document, string requestId, string operationId, JsonElement arguments)
     {
         Database database = document.Database;
         string units = ReadString(arguments, "units");
@@ -162,6 +163,7 @@ internal static class AutoCADNativeToolDispatcher
         return JsonSerializer.Serialize(new
         {
             request_id = requestId,
+            operation_id = operationId,
             host_id = "autocad",
             host_version = HostInfo.Version(),
             document_id = document.Name,
@@ -186,7 +188,7 @@ internal static class AutoCADNativeToolDispatcher
         });
     }
 
-    private static string Inspect(Document document, string requestId)
+    private static string Inspect(Document document, string requestId, string operationId)
     {
         Database database = document.Database;
         int entityCount;
