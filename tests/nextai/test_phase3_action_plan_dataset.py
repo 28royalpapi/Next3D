@@ -28,6 +28,7 @@ from train_nextai import (
     build_progressive_curriculum_order,
     curriculum_stage_for_record,
     PHASE3_STAGE_ORDER,
+    conversation_row_for_collator,
 )
 
 
@@ -316,6 +317,27 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertIn("not connected Pipe systems", mep_prompt)
             self.assertIn("dog_leg", mep_prompt)
             self.assertTrue(all((output / image_path).is_file() for image_path in mep_row["images"]))
+            loaded_images = []
+            multimodal_row = conversation_row_for_collator(
+                mep_row,
+                image_loader=lambda path: loaded_images.append(path) or {"loaded": path},
+            )
+            mep_user_content = next(
+                message["content"]
+                for message in multimodal_row["messages"]
+                if message["role"] == "user"
+            )
+            attached_images = [
+                part["image"]
+                for part in mep_user_content
+                if isinstance(part, dict) and part.get("type") == "image"
+            ]
+            self.assertEqual(len(attached_images), 8)
+            self.assertEqual(loaded_images, mep_row["images"])
+            self.assertEqual(
+                [item["loaded"] for item in attached_images],
+                mep_row["images"],
+            )
             ordered_indices, curriculum_report = build_progressive_curriculum_order(
                 prepared_rows,
                 seed=3407,
