@@ -342,10 +342,22 @@ def build_bimcraft_manifest(
     raw_mcp_tools = catalogue.get("mcp_tools")
     _require(isinstance(raw_mcp_tools, list) and raw_mcp_tools,
              "BIMCraft live tools/list catalogue is missing.")
-    mcp_names = {
-        str(item.get("name") or "") for item in raw_mcp_tools
-        if isinstance(item, Mapping) and isinstance(item.get("inputSchema"), Mapping)
+    mcp_tool_schemas = {
+        str(item.get("name") or ""): item.get("inputSchema")
+        for item in raw_mcp_tools
+        if isinstance(item, Mapping)
+        and str(item.get("name") or "")
+        and isinstance(item.get("inputSchema"), Mapping)
     }
+    mcp_names = set(mcp_tool_schemas)
+    for name, mcp_schema in mcp_tool_schemas.items():
+        key = ("bimcraft." + name, next((v for (tool, v) in tools if tool == "bimcraft." + name), ""))
+        published = tools.get(key)
+        if published is not None:
+            _require(
+                sha256_json(mcp_schema) == sha256_json(published["schema"]),
+                f"BIMCraft MCP tool {name!r} schema differs from the active NextAI host-tool registry."
+            )
     commands = _collect_bimcraft_command_records(catalogue.get("native_command_catalog"))
     _require(commands,
              "BIMCraft live list_commands catalogue is missing or contains no exact command/parameter records.")

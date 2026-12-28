@@ -208,6 +208,43 @@ class Phase3HostSessionManifestBuilderTests(unittest.TestCase):
         self.assertEqual(commands[0]["input_schema_sha256"], execute_hash)
         self.assertEqual(manifest["expected_process_names"], ["BIMCraft.exe"])
 
+    def test_bimcraft_rejects_mcp_tool_schema_drift_from_connector_registry(self):
+        execute_schema = {
+            "type": "object",
+            "properties": {"command": {"type": "string"}, "params": {"type": "object"}},
+            "required": ["command", "params"],
+        }
+        altered_schema = {
+            "type": "object",
+            "properties": {"command": {"type": "string"}, "params": {"type": "object"}, "force": {"type": "boolean"}},
+            "required": ["command", "params"],
+        }
+        status = {
+            "host_id": "bimcraft", "application_version": "1.0.0-pre.1",
+            "status": "connected", "last_seen_utc": self.now,
+            "available_native_tools": [{
+                "host": "bimcraft", "tool_id": "bimcraft.execute",
+                "schema_version": "mcp-2025-03-26-0.12.0",
+                "schema": execute_schema, "schema_sha256": BUILDER.sha256_json(execute_schema),
+                "read_only": False,
+            }],
+            "native_ui_catalog": {
+                "host_id": "bimcraft", "capture_status": "captured_from_live_bimcraft_mcp",
+                "read_only": True, "actions_invoked": False,
+                "mcp_tools": [{"name": "execute", "inputSchema": altered_schema}],
+                "native_command_catalog": {"commands": [{
+                    "id": "wall", "label": "Wall", "parameters": "points: Vec3[]",
+                }]},
+            },
+        }
+        review = {
+            "privacy": {"contains_personal_data": False, "redaction_status": "not_needed"},
+            "visual_source": {"source_type": "native_application_session", "terms_reviewed": True,
+                              "permission_status": "granted", "license": "User-authorized"},
+        }
+        with self.assertRaisesRegex(BUILDER.ManifestBuildError, "schema differs from the active NextAI host-tool registry"):
+            BUILDER.build_bimcraft_manifest(status, review, ["BIMCraft.exe"], 30)
+
     def test_bimcraft_rejects_missing_command_catalogue_or_execute_schema(self):
         status = {
             "host_id": "bimcraft", "application_version": "1.0",
