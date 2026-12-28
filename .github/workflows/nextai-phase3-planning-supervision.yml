@@ -38,7 +38,8 @@ jobs:
           python -m py_compile \
             training/nextai/train_nextai.py \
             training/nextai/operator_phase3/validate_action_plan_dataset.py \
-            training/nextai/operator_phase3/prepare_action_plan_sft.py
+            training/nextai/operator_phase3/prepare_action_plan_sft.py \
+            training/nextai/operator_phase3/build_action_plan_dataset_manifest.py
       - name: Test planning dataset, conversion and trainer integration
         run: |
           python -m unittest discover \
