@@ -1803,6 +1803,10 @@ def main() -> int:
             native_connector_acceptance_gate.get("schema_version")
             if args.phase3 and native_connector_acceptance_gate else None
         ),
+        "phase3_source_planning_manifest_sha256": (
+            phase3_manifest.get("source_dataset_manifest_sha256") if args.phase3_planning else None
+        ),
+        "phase3_native_execution_evidence_claimed": False if args.phase3_planning else None,
         "phase3_multimodal_smoke_test_status": "PENDING" if is_phase3_run else None,
         "phase3_multimodal_smoke_test_optimizer_steps_added": 0 if is_phase3_run else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if is_phase3_run else None,
