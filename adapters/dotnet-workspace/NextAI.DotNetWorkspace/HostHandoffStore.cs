@@ -181,8 +181,13 @@ public static class HostHandoffStore
         string host = ValidateHost(hostId);
         using JsonDocument? status = ReadConnectorStatus(host, maxAgeSeconds: 30);
         if (status is null) return null;
-        string liveSession = status.RootElement.TryGetProperty("session_id", out JsonElement session)
+        JsonElement statusRoot = status.RootElement;
+        string liveSession = statusRoot.TryGetProperty("session_id", out JsonElement session)
             ? session.GetString() ?? "" : "";
+        string liveVersion = statusRoot.TryGetProperty("application_version", out JsonElement versionNode)
+            ? versionNode.GetString() ?? "" : "";
+        string liveDocument = statusRoot.TryGetProperty("document_id", out JsonElement documentNode)
+            ? documentNode.GetString() ?? "" : "";
         string pending = Path.Combine(RootDirectory, "native-actions", "pending", host);
         string processing = Path.Combine(RootDirectory, "native-actions", "processing", host);
         if (!Directory.Exists(pending)) return null;
@@ -195,14 +200,49 @@ public static class HostHandoffStore
             {
                 JsonDocument envelope = JsonDocument.Parse(File.ReadAllText(target, Encoding.UTF8));
                 JsonElement root = envelope.RootElement;
+                bool approvalRequired = root.GetProperty("approval_required").GetBoolean();
+                string approvalStatus = root.GetProperty("approval_status").GetString() ?? "";
+                string toolId = root.GetProperty("tool_id").GetString() ?? "";
+                string expectedHash = root.GetProperty("schema_hash").GetString() ?? "";
                 bool valid = root.GetProperty("schema_version").GetString() == "nextai.native-action.v1" &&
                     root.GetProperty("host_id").GetString() == host &&
-                    root.GetProperty("approval_status").GetString() is "approved" or "not_required" &&
-                    root.GetProperty("session_id").GetString() == liveSession;
+                    root.GetProperty("host_version").GetString() == liveVersion &&
+                    root.GetProperty("document_id").GetString() == liveDocument &&
+                    root.GetProperty("session_id").GetString() == liveSession &&
+                    (approvalRequired ? approvalStatus == "approved" : approvalStatus == "not_required");
+
+                JsonElement liveTools = statusRoot.TryGetProperty("available_native_tools", out JsonElement available)
+                    ? available : default;
+                JsonElement selected = default;
+                if (valid && liveTools.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in liveTools.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.Object &&
+                            item.TryGetProperty("tool_id", out JsonElement id) &&
+                            string.Equals(id.GetString(), toolId, StringComparison.Ordinal))
+                        {
+                            selected = item;
+                            break;
+                        }
+                    }
+                }
+                valid = valid && selected.ValueKind == JsonValueKind.Object &&
+                    selected.TryGetProperty("host", out JsonElement selectedHost) &&
+                    selectedHost.GetString() == host &&
+                    selected.TryGetProperty("schema_sha256", out JsonElement selectedHash) &&
+                    string.Equals(selectedHash.GetString(), expectedHash, StringComparison.OrdinalIgnoreCase) &&
+                    selected.TryGetProperty("schema", out JsonElement inputSchema) &&
+                    root.TryGetProperty("arguments", out JsonElement arguments);
+                if (valid)
+                {
+                    string? schemaError = ValidateJsonSchema(arguments, inputSchema, "$");
+                    valid = schemaError is null;
+                }
                 if (!valid)
                 {
                     envelope.Dispose();
-                    throw new InvalidDataException("Native action is stale, unapproved or addressed to another host session.");
+                    throw new InvalidDataException("Native action is stale, unapproved, schema-invalid or addressed to another host/document.");
                 }
                 return (envelope, target);
             }
