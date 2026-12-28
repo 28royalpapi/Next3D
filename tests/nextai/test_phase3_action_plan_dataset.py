@@ -326,6 +326,40 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(validation["evidence_class"], "planning_supervision")
             self.assertFalse(validation["native_execution_claimed"])
 
+    def test_trainer_rejects_tampered_prepared_action_plan_even_with_recomputed_hashes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "source"
+            output = Path(temp) / "prepared"
+            root.mkdir()
+            self.create_valid_source_dataset(root)
+            manifest = prepare_dataset(root, output, require_full_training_coverage=False)
+            train_path = output / "train.jsonl"
+            rows = [json.loads(line) for line in train_path.read_text(encoding="utf-8").splitlines()]
+            target = json.loads(rows[0]["messages"][-1]["content"])
+            target["proposed_actions"][0]["arguments"]["start"] = [123, 456]
+            rows[0]["messages"][-1]["content"] = json.dumps(target, ensure_ascii=False, indent=2)
+            train_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\\n"
+                        for row in rows),
+                encoding="utf-8",
+            )
+            manifest["artifacts"]["train"]["sha256"] = hashlib.sha256(train_path.read_bytes()).hexdigest()
+            manifest["data_fingerprint"] = hashlib.sha256(
+                "".join(manifest["artifacts"][split]["sha256"] for split in SPLITS).encode("ascii")
+            ).hexdigest()
+            (output / "dataset_manifest.json").write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "action-plan target differs from the reviewed source"):
+                validate_operator_phase3_planning_manifest(
+                    manifest,
+                    data_dir=output,
+                    source_data_dir=root,
+                    max_steps=6000,
+                    enforce_full_training_coverage=False,
+                )
+
     def test_rejects_small_fixture_as_full_6000_step_training_corpus(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
