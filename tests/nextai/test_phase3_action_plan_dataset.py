@@ -119,6 +119,26 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(manifest["schema_version"], action_plans.ACTION_PLAN_SCHEMA)
             self.assertEqual(manifest["approved_user_reference_sheet_ids"], ["A-201", "A-202", "E-101", "PL-DETAIL"])
+            drawing_targets = manifest["approved_drawing_reading_targets"]
+            self.assertEqual(
+                [(item["value"], item["unit"]) for item in drawing_targets["A-201"]["dimension_schedule"]],
+                [(17000, "mm"), (9000, "mm")],
+            )
+            self.assertEqual(
+                [(item["value"], item["unit"]) for item in drawing_targets["A-202"]["dimension_schedule"]],
+                [(10000, "mm"), (9000, "mm")],
+            )
+            self.assertEqual(
+                [(item["value"], item["unit"]) for item in drawing_targets["E-101"]["dimension_schedule"]],
+                [(10000, "mm"), (8000, "mm")],
+            )
+            self.assertEqual(
+                [(item["value"], item["unit"]) for item in drawing_targets["PL-DETAIL"]["dimension_schedule"]],
+                [(3000, "mm"), (3500, "mm"), (2500, "mm"), (2000, "mm")],
+            )
+            self.assertIn("garage roof is shown below", " ".join(drawing_targets["A-202"]["observed_relationships"]))
+            self.assertIn("upper-floor footprint is distinct", " ".join(drawing_targets["A-202"]["observed_relationships"]))
+
             self.assertEqual(manifest["supplemental_architecture_source"]["dataset_id"], "philippds/modified-swiss-dwellings-enriched")
             self.assertEqual(manifest["supplemental_mechanical_source"]["dataset_id"], "Rokala/as9100d-asme-y145-vlm-dataset")
             self.assertEqual(manifest["mechanical_plan_counts"]["train"]["autocad"], 1342)
