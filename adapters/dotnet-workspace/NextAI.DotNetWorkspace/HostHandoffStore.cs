@@ -228,13 +228,15 @@ public static class HostHandoffStore
                         }
                     }
                 }
+                JsonElement inputSchema = default;
+                JsonElement arguments = default;
                 valid = valid && selected.ValueKind == JsonValueKind.Object &&
                     selected.TryGetProperty("host", out JsonElement selectedHost) &&
                     selectedHost.GetString() == host &&
                     selected.TryGetProperty("schema_sha256", out JsonElement selectedHash) &&
                     string.Equals(selectedHash.GetString(), expectedHash, StringComparison.OrdinalIgnoreCase) &&
-                    selected.TryGetProperty("schema", out JsonElement inputSchema) &&
-                    root.TryGetProperty("arguments", out JsonElement arguments);
+                    selected.TryGetProperty("schema", out inputSchema) &&
+                    root.TryGetProperty("arguments", out arguments);
                 if (valid)
                 {
                     string? schemaError = ValidateJsonSchema(arguments, inputSchema, "$");
