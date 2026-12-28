@@ -1,54 +1,122 @@
 {
   "schema_version": "nextai.virtual-cad-action-plan.v1",
-  "drawing_id": "PHASE3-CPU-SMOKE-4000x3000",
+  "drawing_id": "PHASE3-CPU-FLOORPLAN-4000x3000",
   "target_host": "autocad",
   "units": "mm",
   "actions": [
     {
-      "action_id": "outer-wall-loop",
-      "operation": "polyline",
-      "layer": "A-WALL",
-      "vertices": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]],
-      "closed": true
-    },
-    {
-      "action_id": "internal-partition",
-      "operation": "line",
-      "layer": "A-WALL",
-      "start": [2000, 0],
-      "end": [2000, 3000]
-    },
-    {
-      "action_id": "door-opening-marker",
-      "operation": "line",
-      "layer": "A-DOOR",
-      "start": [1650, 0],
-      "end": [2350, 0]
-    },
-    {
-      "action_id": "window-symbol",
-      "operation": "circle",
-      "layer": "A-WINDOW",
-      "center": [1000, 3000],
-      "radius": 50
-    },
-    {
-      "action_id": "room-label",
-      "operation": "text",
-      "layer": "A-ANNO",
-      "insert": [500, 1500],
-      "value": "ROOM 01",
-      "height": 200
-    },
-    {
       "action_id": "overall-width",
       "operation": "aligned_dimension",
       "layer": "A-DIMS",
-      "p1": [0, 0],
-      "p2": [4000, 0],
+      "p1": [
+        0,
+        0
+      ],
+      "p2": [
+        4000,
+        0
+      ],
       "offset": -500,
       "expected_mm": 4000,
       "tolerance_mm": 0.5
+    },
+    {
+      "action_id": "living-label",
+      "operation": "text",
+      "layer": "A-ANNO",
+      "insert": [
+        650,
+        1500
+      ],
+      "value": "LIVING ROOM",
+      "height": 140
+    },
+    {
+      "action_id": "kitchen-label",
+      "operation": "text",
+      "layer": "A-ANNO",
+      "insert": [
+        2650,
+        1500
+      ],
+      "value": "KITCHEN",
+      "height": 140
     }
-  ]
+  ],
+  "floor_plan": {
+    "schema_version": "1.0.0",
+    "units": "mm",
+    "building_name": "Phase 3 CPU floor-plan opening test",
+    "building_type": "residential",
+    "storey_name": "Ground Floor",
+    "envelope": {
+      "width_mm": 4000,
+      "depth_mm": 3000
+    },
+    "wall_height_mm": 3000,
+    "wall_thickness_mm": 150,
+    "rooms": [
+      {
+        "id": "living",
+        "name": "Living Room",
+        "rect": {
+          "x_mm": 0,
+          "y_mm": 0,
+          "width_mm": 2000,
+          "depth_mm": 3000
+        },
+        "adjacent_to": [
+          "kitchen"
+        ]
+      },
+      {
+        "id": "kitchen",
+        "name": "Kitchen",
+        "rect": {
+          "x_mm": 2000,
+          "y_mm": 0,
+          "width_mm": 2000,
+          "depth_mm": 3000
+        },
+        "adjacent_to": [
+          "living"
+        ]
+      }
+    ],
+    "openings": [
+      {
+        "id": "front-door",
+        "kind": "door",
+        "preset": "Simple door",
+        "room_id": "living",
+        "wall": "south",
+        "offset_mm": 400,
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_height_mm": 0
+      },
+      {
+        "id": "internal-door",
+        "kind": "door",
+        "preset": "Simple door",
+        "room_id": "living",
+        "wall": "east",
+        "offset_mm": 1000,
+        "width_mm": 900,
+        "height_mm": 2100,
+        "sill_height_mm": 0
+      },
+      {
+        "id": "living-window",
+        "kind": "window",
+        "preset": "Sliding 2-pane",
+        "room_id": "living",
+        "wall": "north",
+        "offset_mm": 500,
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900
+      }
+    ]
+  }
 }
