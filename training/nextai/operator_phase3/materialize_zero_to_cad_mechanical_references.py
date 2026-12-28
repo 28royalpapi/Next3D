@@ -1,73 +1,183 @@
 #!/usr/bin/env python3
-"""Materialize a small Apache-2.0 Zero-to-CAD mechanical reference subset from the HF datasets server."""
+"""Materialize an attributed 300-record Zero-to-CAD mechanical reference subset from Parquet shards."""
 
 from __future__ import annotations
 
 import argparse
-import base64
 import hashlib
 import json
-import time
-import urllib.error
-import urllib.parse
+import shutil
+import tempfile
 import urllib.request
 from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 
 DATASET = "ADSKAILab/Zero-To-CAD-100k"
 SOURCE_URL = f"https://huggingface.co/datasets/{DATASET}"
-ROWS_URL = "https://datasets-server.huggingface.co/rows"
 LICENSE = "Apache-2.0"
-BINARY_FIELDS = {
-    "cadquery_file": ("cadquery.py", "text"),
-    "stl_file": ("part.stl", "binary"),
-    "step_file": ("part.step", "text"),
+COLUMNS = [
+    "uuid", "cadquery_file", "num_faces", "face_latency_ms",
+    "cadquery_ops_json", "cadquery_ops_count", "ops_latency_ms",
+    "num_renders", "image_0", "image_1", "image_2", "image_3",
+    "image_4", "image_5", "image_6", "image_7", "stl_file", "step_file",
+]
+SHARDS = {
+    "train": [
+        ("0000.parquet", "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet", 84),
+        ("0013.parquet", "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k/resolve/refs%2Fconvert%2Fparquet/default/train/0013.parquet", 83),
+        ("0025.parquet", "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k/resolve/refs%2Fconvert%2Fparquet/default/train/0025.parquet", 83),
+    ],
+    "validation": [
+        ("0000.parquet", "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k/resolve/refs%2Fconvert%2Fparquet/default/validation/0000.parquet", 25),
+    ],
+    "test": [
+        ("0000.parquet", "https://huggingface.co/datasets/ADSKAILab/Zero-To-CAD-100k/resolve/refs%2Fconvert%2Fparquet/default/test/0000.parquet", 25),
+    ],
 }
-IMAGE_FIELDS = [f"image_{index}" for index in range(8)]
 
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def decode_base64(value: str) -> bytes:
-    if value.startswith("data:") and "," in value:
-        value = value.split(",", 1)[1]
-    return base64.b64decode(value, validate=False)
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def fetch_rows(split: str, offset: int, length: int, retries: int = 5) -> list[dict]:
-    query = urllib.parse.urlencode({
-        "dataset": DATASET,
-        "config": "default",
-        "split": split,
-        "offset": offset,
-        "length": length,
-    })
+def download_file(url: str, destination: Path) -> None:
     request = urllib.request.Request(
-        f"{ROWS_URL}?{query}",
-        headers={"User-Agent": "NextAI-Phase3-Mechanical-Reference-Pack/1.0", "Accept": "application/json"},
+        url,
+        headers={"User-Agent": "NextAI-Phase3-Mechanical-Reference-Pack/1.0"},
     )
-    for attempt in range(retries):
-        try:
-            with urllib.request.urlopen(request, timeout=180) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            rows = payload.get("rows", [])
-            if len(rows) != length:
-                raise RuntimeError(f"HF rows API returned {len(rows)} rows; expected {length} for {split}@{offset}.")
-            return rows
-        except urllib.error.HTTPError as exc:
-            if exc.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
-                time.sleep(5 * (2 ** attempt))
-                continue
-            raise
-    raise RuntimeError(f"Could not retrieve {split}@{offset} after {retries} attempts.")
+    with urllib.request.urlopen(request, timeout=300) as response, destination.open("wb") as output:
+        shutil.copyfileobj(response, output)
 
 
-def write_bytes(path: Path, data: bytes, root: Path) -> dict:
+def sample_indices(row_count: int, count: int) -> list[int]:
+    if row_count < count:
+        raise RuntimeError(f"Parquet shard has {row_count} rows; {count} are required.")
+    if count == 1:
+        return [row_count // 2]
+    return [int(round(i * (row_count - 1) / (count - 1))) for i in range(count)]
+
+
+def save_file(path: Path, data: bytes, root: Path) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    return {"path": str(path.relative_to(root)), "bytes": len(data), "sha256": sha256_bytes(data)}
+    return {
+        "path": str(path.relative_to(root)),
+        "bytes": len(data),
+        "sha256": sha256_bytes(data),
+    }
+
+
+def process_shard(
+    split: str,
+    shard_name: str,
+    url: str,
+    count: int,
+    output: Path,
+    temp_dir: Path,
+    seen_uuids: set[str],
+    manifest_samples: list[dict],
+) -> None:
+    parquet_path = temp_dir / f"{split}-{shard_name}"
+    print(f"Downloading {split}/{shard_name}", flush=True)
+    download_file(url, parquet_path)
+    parquet_sha = sha256_file(parquet_path)
+    table = pq.read_table(parquet_path, columns=COLUMNS)
+    indices = sample_indices(table.num_rows, count)
+    selected = table.take(pa.array(indices))
+    records = selected.to_pylist()
+
+    for local_index, row in zip(indices, records):
+        uuid = str(row.get("uuid") or "")
+        if not uuid or uuid in seen_uuids:
+            raise RuntimeError(f"Missing or duplicate Zero-to-CAD UUID: {uuid!r}")
+        seen_uuids.add(uuid)
+        sample_id = f"{split}-{shard_name.replace('.parquet','')}-row-{local_index:05d}-{uuid}"
+        sample_dir = output / split / sample_id
+        sample_dir.mkdir(parents=True, exist_ok=True)
+        files = {}
+
+        cadquery = row.get("cadquery_file")
+        step = row.get("step_file")
+        stl = row.get("stl_file")
+        operations = row.get("cadquery_ops_json")
+        if not isinstance(cadquery, bytes) or not cadquery:
+            raise RuntimeError(f"{sample_id} has no CadQuery source bytes.")
+        if not isinstance(step, bytes) or not step.lstrip().startswith(b"ISO-10303-21"):
+            raise RuntimeError(f"{sample_id} STEP source failed ISO-10303-21 signature validation.")
+        if not isinstance(stl, bytes) or len(stl) < 84:
+            raise RuntimeError(f"{sample_id} STL source is too small to be valid.")
+        if isinstance(operations, bytes):
+            operations = operations.decode("utf-8")
+        parsed_operations = json.loads(operations)
+        files["cadquery_file"] = save_file(sample_dir / "cadquery.py", cadquery, output)
+        files["step_file"] = save_file(sample_dir / "part.step", step, output)
+        files["stl_file"] = save_file(sample_dir / "part.stl", stl, output)
+
+        for image_index in range(8):
+            field = f"image_{image_index}"
+            image_data = row.get(field)
+            if not isinstance(image_data, bytes) or not image_data.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise RuntimeError(f"{sample_id} {field} failed PNG signature validation.")
+            files[field] = save_file(sample_dir / f"{field}.png", image_data, output)
+
+        operations_path = sample_dir / "operations.json"
+        operations_path.write_text(json.dumps(parsed_operations, indent=2) + "\n", encoding="utf-8")
+        files["cadquery_ops_json"] = {
+            "path": str(operations_path.relative_to(output)),
+            "bytes": operations_path.stat().st_size,
+            "sha256": sha256_file(operations_path),
+        }
+        metadata = {
+            "sample_id": sample_id,
+            "uuid": uuid,
+            "source_dataset": DATASET,
+            "source_url": SOURCE_URL,
+            "source_license": LICENSE,
+            "source_split": split,
+            "source_parquet_shard": shard_name,
+            "source_parquet_sha256": parquet_sha,
+            "source_shard_row_index": local_index,
+            "num_faces": row.get("num_faces"),
+            "cadquery_ops_count": row.get("cadquery_ops_count"),
+            "face_latency_ms": row.get("face_latency_ms"),
+            "ops_latency_ms": row.get("ops_latency_ms"),
+            "num_renders": row.get("num_renders"),
+            "synthetic": True,
+            "native_host_action_trace": False,
+            "positive_training_eligible": False,
+            "limitations": [
+                "Synthetic mechanical CAD data, not real-world surveyed parts.",
+                "CadQuery construction sequences are not native AutoCAD/FreeCAD toolbar receipts.",
+                "Native host create/edit/undo/save/close/reopen sessions must be captured separately."
+            ],
+            "files": files,
+        }
+        metadata_path = sample_dir / "sample.json"
+        metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        manifest_samples.append({
+            "sample_id": sample_id,
+            "uuid": uuid,
+            "split": split,
+            "source_parquet_shard": shard_name,
+            "source_shard_row_index": local_index,
+            "num_faces": row.get("num_faces"),
+            "cadquery_ops_count": row.get("cadquery_ops_count"),
+            "native_host_action_trace": False,
+            "metadata_path": str(metadata_path.relative_to(output)),
+            "metadata_sha256": sha256_file(metadata_path),
+        })
+    parquet_path.unlink(missing_ok=True)
 
 
 def main() -> int:
@@ -78,126 +188,41 @@ def main() -> int:
     parser.add_argument("--test-count", type=int, default=25)
     args = parser.parse_args()
 
+    if (args.train_count, args.validation_count, args.test_count) != (250, 25, 25):
+        raise ValueError("The curated mechanical candidate pack is fixed at 250/25/25 to match the approved Phase 3 budget.")
+
     output = args.output_dir
     if output.exists():
-        import shutil
         shutil.rmtree(output)
     output.mkdir(parents=True, exist_ok=True)
 
-    train_offsets = [int(index * 81015 / 50) for index in range(50)]
-    train_rows: list[dict] = []
-    for offset in train_offsets:
-        train_rows.extend(fetch_rows("train", offset, 5))
-        time.sleep(0.5)
-    train_rows = train_rows[:args.train_count]
-    validation_rows = []
-    for offset in [0, 2000, 4000, 6000, 8000]:
-        validation_rows.extend(fetch_rows("validation", offset, 5))
-        time.sleep(0.5)
-    validation_rows = validation_rows[:args.validation_count]
-    test_rows = []
-    for offset in [0, 2000, 4000, 6000, 8000]:
-        test_rows.extend(fetch_rows("test", offset, 5))
-        time.sleep(0.5)
-    test_rows = test_rows[:args.test_count]
-
-    splits = {"train": train_rows, "validation": validation_rows, "test": test_rows}
     seen_uuids: set[str] = set()
-    manifest_samples = []
-    for split, wrapped_rows in splits.items():
-        for position, wrapped in enumerate(wrapped_rows):
-            row = wrapped.get("row", wrapped)
-            uuid = str(row.get("uuid", ""))
-            if not uuid or uuid in seen_uuids:
-                raise RuntimeError(f"Missing or duplicate Zero-to-CAD UUID: {uuid!r}")
-            seen_uuids.add(uuid)
-            row_index = int(wrapped.get("row_idx", position))
-            sample_id = f"{split}-{row_index:06d}-{uuid}"
-            sample_dir = output / split / sample_id
-            sample_dir.mkdir(parents=True, exist_ok=True)
-            files = {}
+    manifest_samples: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="nextai-zero-to-cad-") as temp:
+        temp_dir = Path(temp)
+        for split, shards in SHARDS.items():
+            for shard_name, url, count in shards:
+                process_shard(split, shard_name, url, count, output, temp_dir, seen_uuids, manifest_samples)
 
-            for field, (filename, _) in BINARY_FIELDS.items():
-                encoded = row.get(field)
-                if not isinstance(encoded, str) or not encoded:
-                    raise RuntimeError(f"{sample_id} is missing binary field {field}.")
-                payload = decode_base64(encoded)
-                if field == "step_file" and not payload.lstrip().startswith(b"ISO-10303-21"):
-                    raise RuntimeError(f"{sample_id} STEP file failed ISO-10303-21 signature check.")
-                if field == "stl_file" and not payload.startswith(b"solid") and len(payload) < 84:
-                    raise RuntimeError(f"{sample_id} STL payload is too small to be valid.")
-                info = write_bytes(sample_dir / filename, payload, output)
-                info["sha256"] = sha256_bytes(payload)
-                files[field] = info
-
-            for field in IMAGE_FIELDS:
-                encoded = row.get(field)
-                if not isinstance(encoded, str) or not encoded:
-                    raise RuntimeError(f"{sample_id} is missing rendered view {field}.")
-                payload = decode_base64(encoded)
-                if not payload.startswith(b"\x89PNG\r\n\x1a\n"):
-                    raise RuntimeError(f"{sample_id} {field} failed PNG signature check.")
-                files[field] = write_bytes(sample_dir / f"{field}.png", payload, output)
-
-            operations = row.get("cadquery_ops_json", "[]")
-            parsed_operations = json.loads(operations) if isinstance(operations, str) else operations
-            ops_path = sample_dir / "operations.json"
-            ops_path.write_text(json.dumps(parsed_operations, indent=2) + "\n", encoding="utf-8")
-            files["cadquery_ops_json"] = {
-                "path": str(ops_path),
-                "bytes": ops_path.stat().st_size,
-                "sha256": sha256_bytes(ops_path.read_bytes()),
-            }
-            metadata = {
-                "sample_id": sample_id,
-                "uuid": uuid,
-                "source_dataset": DATASET,
-                "source_url": SOURCE_URL,
-                "source_license": LICENSE,
-                "source_split": split,
-                "source_row_index": row_index,
-                "num_faces": row.get("num_faces"),
-                "cadquery_ops_count": row.get("cadquery_ops_count"),
-                "num_renders": row.get("num_renders"),
-                "synthetic": True,
-                "native_host_action_trace": False,
-                "positive_training_eligible": False,
-                "limitations": [
-                    "Synthetic parametric mechanical CAD data, not real-world surveyed parts.",
-                    "CadQuery scripts and operation metadata are not native AutoCAD/FreeCAD toolbar receipts.",
-                    "Native host create/edit/undo/save/close/reopen sessions must be captured separately."
-                ],
-                "files": files,
-            }
-            metadata_path = sample_dir / "sample.json"
-            metadata_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-            manifest_samples.append({
-                "sample_id": sample_id,
-                "uuid": uuid,
-                "split": split,
-                "source_row_index": row_index,
-                "num_faces": row.get("num_faces"),
-                "cadquery_ops_count": row.get("cadquery_ops_count"),
-                "native_host_action_trace": False,
-                "metadata_path": str(metadata_path.relative_to(output)),
-                "metadata_sha256": sha256_bytes(metadata_path.read_bytes()),
-            })
-
+    counts = {
+        split: sum(1 for item in manifest_samples if item["split"] == split)
+        for split in ("train", "validation", "test")
+    }
     manifest = {
         "schema_version": "nextai.phase3.synthetic-mechanical-reference.v1",
         "source_dataset": DATASET,
         "source_url": SOURCE_URL,
         "source_license": LICENSE,
         "attribution": "Autodesk Research, Zero-to-CAD 100K, Apache License 2.0. Paper: https://arxiv.org/abs/2604.24479",
-        "counts": {split: len(rows) for split, rows in splits.items()},
+        "counts": counts,
         "total_samples": len(manifest_samples),
         "unique_uuid_count": len(seen_uuids),
         "reference_only": True,
         "native_session_count": 0,
         "positive_training_eligible": False,
         "limitations": [
-            "Synthetic mechanical parts generated by the Zero-to-CAD pipeline.",
-            "CadQuery construction sequences are not actual host toolbar recordings.",
+            "Synthetic parametric mechanical parts generated by the Zero-to-CAD pipeline.",
+            "CadQuery source and operation metadata are not actual host toolbar recordings.",
             "Use as mechanical geometry/operation reference and pair with genuine AutoCAD/FreeCAD host sessions before training admission."
         ],
         "samples": manifest_samples,
@@ -207,17 +232,17 @@ def main() -> int:
         "# Attribution and license\n\n"
         "Source: [Autodesk Research Zero-to-CAD 100K](" + SOURCE_URL + ").\n\n"
         "License: Apache-2.0. Preserve the Apache-2.0 license and notices when redistributing this dataset.\n\n"
-        "This pack samples 250 train, 25 validation and 25 test records, including 8 rendered views, CadQuery source, operation JSON, STEP and STL files. "
+        "This pack samples 250 train, 25 validation and 25 test records, including eight rendered views, CadQuery source, operation JSON, STEP and STL files. "
         "The data is synthetic and is not native AutoCAD/FreeCAD toolbar evidence.\n",
         encoding="utf-8",
     )
     print(json.dumps({
-        "counts": manifest["counts"],
-        "total_samples": manifest["total_samples"],
-        "unique_uuid_count": manifest["unique_uuid_count"],
+        "counts": counts,
+        "total_samples": len(manifest_samples),
+        "unique_uuid_count": len(seen_uuids),
         "native_session_count": 0,
         "positive_training_eligible": False,
-    }, indent=2))
+    }, indent=2), flush=True)
     return 0
 
 
