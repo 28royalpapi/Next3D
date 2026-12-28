@@ -358,6 +358,17 @@
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
   },
-  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. The M-101 source page was already in the 12/14 index; no new sheet count is claimed. An automated source-download audit received 11 anti-bulk guard decoys and one HTTP 429; zero original DXF/PDF/SVG files were accepted. The decoys are rejected and excluded from training.",
-  "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED"
+  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. M-101 was already in the 12/14 index; no new sheet count is claimed. Corrected automated materialization rejected 11 anti-bulk guard decoys and recorded one HTTP 429 for M-101; zero original DXF/PDF/SVG files were accepted.",
+  "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+  "source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "corrected_workflow_run_id": 52310065248,
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "attempted_sheets": 12,
+    "guard_decoys_rejected": 11,
+    "http_429": 1,
+    "accepted_original_files": 0,
+    "superseded_unfiltered_run_id": 52309737807,
+    "superseded_run_caveat": "Its first-pass DXF signature check incorrectly accepted anti-bulk guard payloads. Manual ezdxf inspection identified the guard text; none of those files were admitted or used. The corrected materializer rejects them."
+  }
 }
