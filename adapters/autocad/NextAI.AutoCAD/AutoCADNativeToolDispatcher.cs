@@ -85,6 +85,10 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},
          "required":["mep_drawing_json"],"additionalProperties":false}
         """);
+        using JsonDocument mechanicalPartSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
+         "required":["part_spec_json"],"additionalProperties":false}
+        """);
         using JsonDocument undoSchema = JsonDocument.Parse("""
         {"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},
          "required":["target_request_id"],"additionalProperties":false}
@@ -101,6 +105,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.modify_line", modifyLineSchema.RootElement, false),
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
+            DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
         };
@@ -138,6 +143,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.modify_line" => ModifyLine(document, requestId, operationId, arguments),
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
+            "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
@@ -189,7 +195,8 @@ internal static class AutoCADNativeToolDispatcher
             verify.Commit();
         }
         else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
-                 "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic")
+                 "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic" or
+                 "autocad.create_mechanical_part")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -226,6 +233,238 @@ internal static class AutoCADNativeToolDispatcher
             native_operation = "AutoCAD native transaction reversing a previously verified NextAI action",
             native_object_ids = handles, undo_of_request_id = targetRequestId,
             verification = new { target_action_reversed = true, affected_native_handles = handles.Length },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private static double ReadSpecNumber(JsonElement parent, string property)
+    {
+        if (!parent.TryGetProperty(property, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out double number) ||
+            !IsFinite(number))
+            throw new InvalidDataException("Mechanical specification field must be a finite number: " + property);
+        return number;
+    }
+
+    private static double PositiveSpecNumber(JsonElement parent, string property)
+    {
+        double value = ReadSpecNumber(parent, property);
+        if (value <= 0) throw new InvalidDataException("Mechanical specification field must be positive: " + property);
+        return value;
+    }
+
+    private static double ReadSpecArrayItem(JsonElement parent, string property, int index)
+    {
+        if (!parent.TryGetProperty(property, out JsonElement array) ||
+            array.ValueKind != JsonValueKind.Array || array.GetArrayLength() <= index)
+            throw new InvalidDataException("Mechanical specification array is missing " + property + "[" + index + "].");
+        JsonElement item = array[index];
+        if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out double number) || !IsFinite(number))
+            throw new InvalidDataException("Mechanical specification array item is not finite: " + property);
+        return number;
+    }
+
+    private static Solid3d CreateMechanicalBox(
+        double lengthX, double lengthY, double lengthZ,
+        double centerX, double centerY, double centerZ, double scale)
+    {
+        var box = new Solid3d();
+        box.CreateBox(lengthX * scale, lengthY * scale, lengthZ * scale);
+        box.TransformBy(Matrix3d.Displacement(new Vector3d(centerX * scale, centerY * scale, centerZ * scale)));
+        return box;
+    }
+
+    private static Solid3d CreateMechanicalCylinder(
+        double length, double radius, Point3d basePoint, Vector3d rotateAxis,
+        double rotateRadians, double scale)
+    {
+        var cylinder = new Solid3d();
+        cylinder.CreateFrustum(length * scale, radius * scale, radius * scale, radius * scale);
+        if (Math.Abs(rotateRadians) > 1e-12)
+            cylinder.TransformBy(Matrix3d.Rotation(rotateRadians, rotateAxis, Point3d.Origin));
+        cylinder.TransformBy(Matrix3d.Displacement(new Vector3d(
+            basePoint.X * scale, basePoint.Y * scale, basePoint.Z * scale)));
+        return cylinder;
+    }
+
+    private static Solid3d BuildControlledMechanicalSeed(JsonElement spec, double scale, out double[] expectedExtents, out string label, out string? threadNote)
+    {
+        string drawingId = ReadString(spec, "drawing_id");
+        if (!spec.TryGetProperty("geometry", out JsonElement geometry) || geometry.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Mechanical part geometry object is required.");
+        threadNote = null;
+
+        if (drawingId == "MCH-001")
+        {
+            double x = PositiveSpecNumber(geometry, "overall_x");
+            double y = PositiveSpecNumber(geometry, "overall_y");
+            double z = PositiveSpecNumber(geometry, "overall_z");
+            double baseT = PositiveSpecNumber(geometry, "base_thickness");
+            double webT = PositiveSpecNumber(geometry, "web_thickness");
+            double webH = PositiveSpecNumber(geometry, "web_height_above_base");
+            if (Math.Abs(baseT + webH - z) > 1e-6 || webT >= y)
+                throw new InvalidDataException("Bracket overall height/web thickness is inconsistent.");
+            JsonElement holes = geometry.GetProperty("web_holes");
+            JsonElement slots = geometry.GetProperty("base_slots");
+            if (ReadString(holes, "type") != "through" || ReadString(holes, "axis") != "Y" ||
+                holes.GetProperty("count").GetInt32() != 2)
+                throw new InvalidDataException("Only the controlled two-hole transverse web pattern is supported.");
+            if (ReadString(slots, "type") != "obround_through" || ReadString(slots, "axis") != "Z" ||
+                ReadString(slots, "orientation") != "X" || slots.GetProperty("count").GetInt32() != 2)
+                throw new InvalidDataException("Only the controlled two-slot through-base pattern is supported.");
+            double holeD = PositiveSpecNumber(holes, "diameter");
+            double holeZ = PositiveSpecNumber(holes, "centre_z_from_underside");
+            double slotLength = PositiveSpecNumber(slots, "overall_length");
+            double slotWidth = PositiveSpecNumber(slots, "width");
+            double slotY = PositiveSpecNumber(slots, "centre_y_from_front");
+            if (slotWidth >= slotLength || slotY - slotWidth / 2 < 0 || slotY + slotWidth / 2 > y)
+                throw new InvalidDataException("Bracket obround slot dimensions lie outside the base plate.");
+            expectedExtents = new[] { x, y, z };
+            label = "MCH-001 L-shaped mounting bracket";
+
+            Solid3d shape = CreateMechanicalBox(x, y, baseT, x / 2, y / 2, baseT / 2, scale);
+            try
+            {
+                using (Solid3d web = CreateMechanicalBox(x, webT, webH, x / 2, webT / 2, baseT + webH / 2, scale))
+                    shape.BooleanOperation(BooleanOperationType.BoolUnite, web);
+
+                double[] holeXs = { ReadSpecArrayItem(holes, "centres_x_from_left", 0), ReadSpecArrayItem(holes, "centres_x_from_left", 1) };
+                foreach (double cx in holeXs)
+                {
+                    if (cx - holeD / 2 < 0 || cx + holeD / 2 > x || holeZ - holeD / 2 < baseT || holeZ + holeD / 2 > z)
+                        throw new InvalidDataException("A web hole lies outside the web envelope.");
+                    using (Solid3d cutter = CreateMechanicalCylinder(webT + 2, holeD / 2,
+                        new Point3d(cx, -1, holeZ), Vector3d.XAxis, -Math.PI / 2, scale))
+                        shape.BooleanOperation(BooleanOperationType.BoolSubtract, cutter);
+                }
+
+                double spacing = slotLength - slotWidth;
+                double radius = slotWidth / 2;
+                double[] slotXs = { ReadSpecArrayItem(slots, "centres_x_from_left", 0), ReadSpecArrayItem(slots, "centres_x_from_left", 1) };
+                foreach (double cx in slotXs)
+                {
+                    if (cx - slotLength / 2 < 0 || cx + slotLength / 2 > x)
+                        throw new InvalidDataException("An obround slot lies outside the base plate.");
+                    using (Solid3d box = CreateMechanicalBox(spacing, slotWidth, baseT + 2,
+                        cx, slotY, baseT / 2, scale))
+                        shape.BooleanOperation(BooleanOperationType.BoolSubtract, box);
+                    using (Solid3d left = CreateMechanicalCylinder(baseT + 2, radius,
+                        new Point3d(cx - spacing / 2, slotY, -1), Vector3d.XAxis, 0, scale))
+                        shape.BooleanOperation(BooleanOperationType.BoolSubtract, left);
+                    using (Solid3d right = CreateMechanicalCylinder(baseT + 2, radius,
+                        new Point3d(cx + spacing / 2, slotY, -1), Vector3d.XAxis, 0, scale))
+                        shape.BooleanOperation(BooleanOperationType.BoolSubtract, right);
+                }
+                return shape;
+            }
+            catch { shape.Dispose(); throw; }
+        }
+
+        if (drawingId == "MCH-002")
+        {
+            double total = PositiveSpecNumber(geometry, "overall_length");
+            JsonElement segments = geometry.GetProperty("segments_from_left");
+            if (segments.ValueKind != JsonValueKind.Array || segments.GetArrayLength() != 4)
+                throw new InvalidDataException("The controlled shaft requires exactly four axial segments.");
+            double cursor = 0;
+            double maxDiameter = 0;
+            double keyStart = 0, keyLengthBody = 0, keyBodyDiameter = 0;
+            Solid3d? shape = null;
+            try
+            {
+                foreach (JsonElement segment in segments.EnumerateArray())
+                {
+                    double length = PositiveSpecNumber(segment, "length");
+                    double diameter = PositiveSpecNumber(segment, "diameter");
+                    using (Solid3d cylinder = CreateMechanicalCylinder(length, diameter / 2,
+                        new Point3d(cursor, 0, 0), Vector3d.YAxis, Math.PI / 2, scale))
+                    {
+                        if (shape is null) shape = (Solid3d)cylinder.Clone();
+                        else shape.BooleanOperation(BooleanOperationType.BoolUnite, cylinder);
+                    }
+                    if (ReadString(segment, "feature") == "central_body_with_keyway")
+                    {
+                        keyStart = cursor; keyLengthBody = length; keyBodyDiameter = diameter;
+                    }
+                    cursor += length;
+                    maxDiameter = Math.Max(maxDiameter, diameter);
+                }
+                if (Math.Abs(cursor - total) > 1e-6 || keyLengthBody <= 0 || shape is null)
+                    throw new InvalidDataException("Shaft segments must sum to overall_length and identify the keyway body.");
+
+                JsonElement keyway = geometry.GetProperty("keyway");
+                double keyWidth = PositiveSpecNumber(keyway, "width");
+                double keyLength = PositiveSpecNumber(keyway, "length");
+                double keyDepth = PositiveSpecNumber(keyway, "depth");
+                if (keyLength > keyLengthBody || keyWidth >= keyBodyDiameter || keyDepth >= keyBodyDiameter / 2)
+                    throw new InvalidDataException("The specified keyway does not fit the central shaft body.");
+                double keyX = keyStart + (keyLengthBody - keyLength) / 2;
+                double keyCenterZ = keyBodyDiameter / 2 - keyDepth / 2 + 0.05;
+                using (Solid3d cutter = CreateMechanicalBox(keyLength, keyWidth, keyDepth + 0.1,
+                    keyX + keyLength / 2, 0, keyCenterZ, scale))
+                    shape.BooleanOperation(BooleanOperationType.BoolSubtract, cutter);
+
+                if (geometry.TryGetProperty("thread", out JsonElement thread) &&
+                    thread.ValueKind == JsonValueKind.Object && thread.TryGetProperty("designation", out JsonElement designation))
+                    threadNote = designation.GetString();
+                expectedExtents = new[] { total, maxDiameter, maxDiameter };
+                label = "MCH-002 stepped shaft with keyway";
+                return shape;
+            }
+            catch { shape?.Dispose(); throw; }
+        }
+
+        throw new InvalidDataException("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.");
+    }
+
+    private static string CreateMechanicalPart(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string rawSpec = ReadString(arguments, "part_spec_json");
+        if (string.IsNullOrWhiteSpace(rawSpec) || rawSpec.Length < 20)
+            throw new InvalidDataException("part_spec_json must contain a controlled dimensioned mechanical-part specification.");
+        using JsonDocument spec = JsonDocument.Parse(rawSpec);
+        double scale = UnitScaleToDrawing(document.Database, "mm");
+        Solid3d solid = BuildControlledMechanicalSeed(spec.RootElement, scale,
+            out double[] expected, out string label, out string? threadNote);
+        ObjectId id;
+        try
+        {
+            id = AppendNativeEntity(document, solid, "NEXTAI-MECHANICAL");
+        }
+        catch { solid.Dispose(); throw; }
+
+        double unitToMm = 1.0 / scale;
+        Extents3d extents;
+        using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+        {
+            if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d created)
+                throw new InvalidOperationException("AutoCAD could not read back its native 3DSOLID object.");
+            extents = created.GeometricExtents;
+            verify.Commit();
+        }
+        double[] actual = {
+            (extents.MaxPoint.X - extents.MinPoint.X) * unitToMm,
+            (extents.MaxPoint.Y - extents.MinPoint.Y) * unitToMm,
+            (extents.MaxPoint.Z - extents.MinPoint.Z) * unitToMm
+        };
+        if (actual.Where((value, index) => Math.Abs(value - expected[index]) > Math.Max(1e-5, expected[index] * 1e-8)).Any())
+            throw new InvalidOperationException("AutoCAD 3DSOLID bounding extents do not match the controlled part specification: " +
+                JsonSerializer.Serialize(new { expected_mm = expected, actual_mm = actual }));
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "autocad",
+            host_version = HostInfo.Version(), document_id = document.Name, tool_id = "autocad.create_mechanical_part",
+            status = "succeeded", verified = true,
+            native_operation = "AutoCAD DatabaseServices.Solid3d creation, Boolean unite/subtract and committed DWG transaction",
+            native_object_ids = new[] { id.Handle.ToString() },
+            geometry = new { drawing_id = ReadString(spec.RootElement, "drawing_id"), units = "mm",
+                bounding_box_mm = new { x = actual[0], y = actual[1], z = actual[2] },
+                thread_designation = threadNote, thread_geometry = threadNote is null ? "not_applicable" : "not_generated" },
+            verification = new { native_solid_read_back = true, bounding_extents_match_spec = true },
+            limitations = new[] { "Controlled seed geometry only; not load-rated or release-for-manufacture.",
+                "Material, fits, tolerances, finish and manufacturing process are not inferred.",
+                "Thread designation is metadata; helical thread geometry is not generated." },
             saved = false, save_reopen = "not_performed"
         });
     }
