@@ -41,11 +41,25 @@ class NativeDesktopOperatorAcceptanceMatrixTests(unittest.TestCase):
     def test_incomplete_host_capabilities_are_blockers_not_passes(self):
         self.assertEqual(
             self.matrix["release_policy"]["current_release_status"],
-            "NOT_ACCEPTED_EDIT_UNDO_DESKTOP_PROOF_MISSING",
+            "NOT_ACCEPTED_TYPED_DESKTOP_RECEIPTS_NOT_YET_CAPTURED",
         )
         for host in self.matrix["hosts"]:
             self.assertTrue(self.matrix["hosts"][host]["blockers"], host)
             self.assertIn("current_implemented_acceptance", self.matrix["hosts"][host])
+
+    def test_typed_acceptance_runners_are_implemented_but_not_claimed_as_executed(self):
+        hosts = self.matrix["hosts"]
+        self.assertIn("NEXTAINATIVELINEACCEPTANCE", hosts["autocad"]["current_implemented_acceptance"]["create"])
+        self.assertIn("Editor.Command", hosts["autocad"]["current_implemented_acceptance"]["undo"])
+        self.assertIn("PostableCommand.Undo", hosts["revit"]["current_implemented_acceptance"]["undo"])
+        self.assertIn("FreeCADGui.runCommand('Std_Undo')", hosts["freecad"]["current_implemented_acceptance"]["undo"])
+        self.assertIn("bimcraft.undo_native_action", hosts["bimcraft"]["current_implemented_acceptance"]["undo"])
+        for host, item in hosts.items():
+            with self.subTest(host=host):
+                self.assertIn("not yet", " ".join(item["blockers"]).lower())
+                cases = item.get("version_acceptance_cases", [])
+                self.assertTrue(cases)
+                self.assertTrue(all(case["actual_desktop_status"] == "NOT_RUN" for case in cases))
 
     def test_version_acceptance_is_per_host_year_not_inferred_from_a_modern_build(self):
         for host in ("autocad", "revit"):

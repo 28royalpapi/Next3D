@@ -81,7 +81,7 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertEqual(m101["discipline"], "hvac")
         self.assertIn("52ca880f", m101["source_page_url"])
         self.assertEqual(m101["license"], "CC0-1.0 public domain explicitly stated on source page")
-        self.assertEqual(m101["materialization_status"], "NOT_MATERIALIZED")
+        self.assertEqual(m101["materialization_status"], "BLOCKED_AUTOMATED_DOWNLOAD_HTTP_429")
         self.assertFalse(m101["positive_training_eligible"])
         self.assertIn("upper-floor HVAC", candidate["source_index_note"])
         self.assertIn("M-101 was already present in the 12/14 source registry", self.inventory["source_update_note"])
