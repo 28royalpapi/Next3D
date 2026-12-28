@@ -181,15 +181,7 @@ jobs:
               raise SystemExit("KAGGLE_PHASE2_ADAPTER_DATASET_UPLOAD_FAILED")
           print("PHASE2_ADAPTER_DATASET_UPLOAD=PASS", slug)
           import time
-          expected_files = {
-    "README.md",
-    "phase2-final/adapter/adapter_config.json",
-    "phase2-final/adapter/adapter_model.safetensors",
-    "phase2-final/training_result.json",
-    "phase2-final/training_config.json",
-    "phase2-final/phase2_final_adapter_provenance.v1.json",
-    "phase2-final/phase2_final_adapter_input_verification_receipt.json",
-}
+          expected_files = {"README.md", "phase2-final/adapter/adapter_config.json", "phase2-final/adapter/adapter_model.safetensors", "phase2-final/training_result.json", "phase2-final/training_config.json", "phase2-final/phase2_final_adapter_provenance.v1.json", "phase2-final/phase2_final_adapter_input_verification_receipt.json"}
           for attempt in range(6):
               listing = subprocess.run(["kaggle", "datasets", "files", slug, "--csv"],
                                        text=True, capture_output=True)
