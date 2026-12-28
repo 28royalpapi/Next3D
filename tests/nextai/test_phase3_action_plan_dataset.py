@@ -186,6 +186,15 @@ class Phase3ActionPlanDatasetTests(unittest.TestCase):
             self.assertTrue(all(not row.get("images") for row in mep_text_rows))
             self.assertTrue(all(row.get("source_image_materialized") is False for row in mep_text_rows))
             self.assertTrue(all(row.get("training_evidence_class") == "proposed_native_action_plan_from_source_description" for row in mep_text_rows))
+            bimcraft_mep = next(
+                row for row in mep_text_rows
+                if row["application"] == "bimcraft" and row["source_discipline"] == "hvac"
+            )
+            bimcraft_target = json.loads(bimcraft_mep["messages"][-1]["content"])
+            self.assertEqual(bimcraft_target["candidate_tool_id"], "bimcraft.execute")
+            self.assertEqual(bimcraft_target["discovery_tool_id"], "bimcraft.list_commands")
+            self.assertIn("live_mcp_schema", bimcraft_target["candidate_tool_status"])
+
             a201 = [row for row in records if row.get("source_sheet_id") == "A-201"]
             self.assertEqual({row["application"] for row in a201}, set(action_plans.HOSTS))
             self.assertEqual(len({row["source_image_sha256"] for row in a201}), 1)
