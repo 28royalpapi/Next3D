@@ -334,15 +334,18 @@
       "source_index_note": "The existing 12/14 source index includes G-001, A-101, A-201, A-202, A-203, A-301, A-401, A-501, A-601, S-101, E-101 and M-101. M-101 is one HVAC sheet only; exact level, original file bytes and same-building geometry alignment remain unverified. The two unindexed sheets and missing upper-floor electrical, upper-floor HVAC, and ground/upper plumbing sheets remain unresolved.",
       "approval_note": "The user has approved the four committed reference preview PNGs (A-201, A-202, E-101 and PL-DETAIL) for reference use. This approval does not admit original DXF/PDF/SVG files, establish the M-101 floor level, resolve the two missing index sheets, or satisfy the same-building MEP gap.",
       "download_audit": {
-        "workflow_run_id": 52309737807,
-        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52309737807",
+        "workflow_run_id": 52310065248,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
         "attempted_sheet_count": 12,
         "http_200_guard_decoys": 11,
         "http_429_rate_limited": 1,
         "accepted_original_source_file_count": 0,
         "artifact_size_bytes": 23641,
-        "audit_result": "NO_ORIGINAL_SOURCE_FILES_ACCEPTED",
-        "note": "The Innerscene API returned small R11/R12 DXFs whose sole TEXT entity states 'BULK DOWNLOADS ARE NOT ALLOWED'. These are guard decoys, not source drawings. The materializer now rejects them. M-101 returned HTTP 429. Do not use the decoy files for training or native reconstruction."
+        "audit_result": "NO_ORIGINAL_SOURCE_FILES_ACCEPTED_GUARD_DECOYS_REJECTED",
+        "note": "The Innerscene API returned small R11/R12 DXFs whose sole TEXT entity states 'BULK DOWNLOADS ARE NOT ALLOWED'. These are guard decoys, not source drawings. The materializer now rejects them. M-101 returned HTTP 429. Do not use the decoy files for training or native reconstruction.",
+        "corrected_guard_detection_run_id": 52310065248,
+        "superseded_unfiltered_run_id": 52309737807,
+        "superseded_run_note": "The earlier run's shallow DXF signature check accepted guard-decoy payloads. A follow-up ezdxf inspection found the sole TEXT entity states 'BULK DOWNLOADS ARE NOT ALLOWED'. Those files were never admitted or used; the corrected materializer rejects them and produced a manifest-only artifact."
       }
     },
     {
