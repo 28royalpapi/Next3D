@@ -4,7 +4,7 @@ This is an installed-application test, not a simulation. Run each test in the na
 
 ## 1. Prepare the current connector build
 
-Use branch nextai-native-connectors-20261228 from PR #23. The current tested Autodesk API build targets are AutoCAD 2027 and Revit 2027; do not infer support for other installed years from these builds.
+Use branch nextai-native-connectors-20261228 from PR #23. As of 2026-12-28, CI has passed the configured exact-year Autodesk API build matrix (20/20 modern year/runtime jobs), the 13/13 legacy Autodesk API matrix, and the 30/30 Windows prebuilt add-in/installer matrix. These cover AutoCAD 2015–2027 and Revit 2014–2027 where the matching Autodesk SDK/runtime lane is available. AutoCAD 2014 is included in installer discovery but its exact R19.1/.NET Framework 4.0 local SDK compile remains outstanding because the hosted Autodesk NuGet matrix starts at the AutoCAD 2015 SDK. These are compile/package checks only; they do not count as desktop acceptance in any installed host. The example commands below use 2027; use the matching installed target year and exact SDK when building locally.
 
 From the repository root on Windows, run:
 
@@ -73,4 +73,4 @@ For the Phase 3 Kaggle run, include that exact JSON file in a private Kaggle inp
 
 ## Phase 3 is a separate gate
 
-A native acceptance PASS is necessary but not sufficient for the 6,000-step GPU run. The Phase 3 dataset and the verified Phase 2 final adapter must also be present and validated in the Kaggle inputs. The repository status on 2026-12-27 records no complete Phase 3 training records and no Phase 2/Phase 3 inputs attached in committed kernel metadata. Check the live Kaggle UI independently; do not infer its attachment state from this repository. Keep the intended training budget at exactly 6,000 GPU steps. No CPU substitute is part of this workflow.
+A native acceptance PASS is necessary but not sufficient for the 6,000-step GPU run. The Phase 3 dataset and the verified Phase 2 final adapter must also be present and validated in the Kaggle inputs. The repository status on 2026-12-28 records no complete Phase 3 native training records. The Phase 2 final adapter, training result and configuration were retrieved from the Phase 2 Kaggle output and all four files matched the committed SHA-256 provenance; a private adapter dataset was created and its slug is now listed in the local Phase 3 kernel metadata. The Phase 3 kernel has not been pushed, so this dataset is not yet attached to a published kernel. The Phase 3 trace dataset and four-host acceptance gate are still missing. Keep the intended training budget at exactly 6,000 GPU steps. No CPU substitute is part of this workflow.
