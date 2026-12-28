@@ -26,6 +26,15 @@ public sealed class NextAIApplication : IExternalApplication
     private static System.Windows.Threading.DispatcherTimer? _handoffTimer;
     private static bool _handoffQueued;
     private static object? _nativeUiCatalog;
+    private static DateTime _lastNativeUiCatalogCaptureUtc = DateTime.MinValue;
+
+    private static void RefreshNativeUiCatalog(string version)
+    {
+        if (DateTime.UtcNow - _lastNativeUiCatalogCaptureUtc < TimeSpan.FromSeconds(5))
+            return;
+        _nativeUiCatalog = NativeRibbonCatalog.Capture("revit", version);
+        _lastNativeUiCatalogCaptureUtc = DateTime.UtcNow;
+    }
 
     public Result OnStartup(UIControlledApplication application)
     {
@@ -35,8 +44,7 @@ public sealed class NextAIApplication : IExternalApplication
         _page = new NextAIPage(_handler, _externalEvent, application.ControlledApplication.VersionNumber);
         application.RegisterDockablePane(new DockablePaneId(PaneGuid), "NextAI", new NextAIPaneProvider(_page));
         AddRibbonLauncher(application);
-        _nativeUiCatalog = NativeRibbonCatalog.Capture(
-            "revit", application.ControlledApplication.VersionNumber);
+        RefreshNativeUiCatalog(application.ControlledApplication.VersionNumber);
 
         // DockablePane.Show is deferred until Revit begins idling after the UI has loaded.
         // Keep the ribbon button as a fallback if Revit temporarily rejects startup docking.
@@ -96,6 +104,7 @@ public sealed class NextAIApplication : IExternalApplication
                 return;
             }
 
+            RefreshNativeUiCatalog(version);
             HostHandoffStore.WriteConnectorStatus(
                 "revit", "Autodesk Revit", version, "revit-dotnet", "0.2.0",
                 nativeUiCatalog: _nativeUiCatalog,

@@ -26,13 +26,22 @@ public sealed class NextAIExtension : IExtensionApplication
     private static bool _handoffQueued;
     private static bool _nativeActionQueued;
     private static object? _nativeUiCatalog;
+    private static DateTime _lastNativeUiCatalogCaptureUtc = DateTime.MinValue;
+
+    private static void RefreshNativeUiCatalog()
+    {
+        if (DateTime.UtcNow - _lastNativeUiCatalogCaptureUtc < TimeSpan.FromSeconds(5))
+            return;
+        _nativeUiCatalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version());
+        _lastNativeUiCatalogCaptureUtc = DateTime.UtcNow;
+    }
 
     public void Initialize()
     {
         Environment.SetEnvironmentVariable("NEXTAI_HOST_ID", "autocad");
-        // Capture the real loaded ribbon once per active host session. The catalogue
-        // is read-only context; it is not an execution or approval surface.
-        _nativeUiCatalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version());
+        // Take an initial read-only ribbon snapshot. The heartbeat refreshes it
+        // periodically after the UI finishes loading or the workspace changes.
+        RefreshNativeUiCatalog();
         // Register the active AutoCAD process and its observed Ribbon surface.
         // Failure to reach the optional local broker must not interrupt AutoCAD startup.
         _ = BrokerRegistration.RegisterAsync().ContinueWith(
@@ -78,6 +87,7 @@ public sealed class NextAIExtension : IExtensionApplication
     {
         try
         {
+            RefreshNativeUiCatalog();
             var doc = AcApp.DocumentManager.MdiActiveDocument;
             HostHandoffStore.WriteConnectorStatus("autocad", HostInfo.Product(), HostInfo.Version(),
                 "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog,
