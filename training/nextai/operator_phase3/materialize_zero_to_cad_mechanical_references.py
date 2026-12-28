@@ -84,14 +84,22 @@ def main() -> int:
         shutil.rmtree(output)
     output.mkdir(parents=True, exist_ok=True)
 
-    train_offsets = [0, 8000, 16000, 24000, 32000, 40000, 48000, 56000, 64000, 72000]
+    train_offsets = [int(index * 81015 / 50) for index in range(50)]
     train_rows: list[dict] = []
     for offset in train_offsets:
-        train_rows.extend(fetch_rows("train", offset, 25))
-        time.sleep(2.0)
+        train_rows.extend(fetch_rows("train", offset, 5))
+        time.sleep(0.5)
     train_rows = train_rows[:args.train_count]
-    validation_rows = fetch_rows("validation", 0, args.validation_count)
-    test_rows = fetch_rows("test", 0, args.test_count)
+    validation_rows = []
+    for offset in [0, 2000, 4000, 6000, 8000]:
+        validation_rows.extend(fetch_rows("validation", offset, 5))
+        time.sleep(0.5)
+    validation_rows = validation_rows[:args.validation_count]
+    test_rows = []
+    for offset in [0, 2000, 4000, 6000, 8000]:
+        test_rows.extend(fetch_rows("test", offset, 5))
+        time.sleep(0.5)
+    test_rows = test_rows[:args.test_count]
 
     splits = {"train": train_rows, "validation": validation_rows, "test": test_rows}
     seen_uuids: set[str] = set()
