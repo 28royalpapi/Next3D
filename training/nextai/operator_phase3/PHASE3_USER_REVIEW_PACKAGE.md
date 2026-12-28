@@ -22,7 +22,7 @@ Every plan example is explicitly labelled `NOT_EXECUTED_PLAN_ONLY` and contribut
 
 The real native connector acceptance remains essential, but it is a separate parallel/release workstream: each of AutoCAD, Revit, FreeCAD and BIMCraft must independently create/edit/undo/save/close/reopen and verify its own native project before the system is accepted as a working operator.
 
-**MEP source limitation:** the present approved sheets do not form the complete eight-sheet same-building architecture + ground/upper electrical + ground/upper HVAC + ground/upper plumbing package. The action-plan training may interpret E-101 and PL-DETAIL separately; it must not claim coordinated whole-building MEP coverage or invent missing sheets.
+**MEP source limitation:** the present approved sheets do not form the complete eight-sheet same-building architecture + ground/upper electrical + ground/upper HVAC + ground/upper plumbing package. The action-plan training may interpret E-101 and PL-DETAIL separately. It also includes nine CC0 MEP catalogue descriptions as text-only lessons (three HVAC, three electrical and three plumbing); their source DXF/image files are not materialized, so they are not visual examples. It must not claim coordinated whole-building MEP coverage or invent missing sheets.
 
 ## What this package is for
 
@@ -105,7 +105,7 @@ The Phase 3 repository contains four user-approved image previews and reference/
 - Nine CC0 MEP DXF references are listed (three electrical, three HVAC, three plumbing) and rendered to PNG by a builder. They are **not** one coordinated same-building package.
 - Mechanical reference images are materialised from a pinned MIT dataset that the builder describes as programmatically generated/parametric variants from 17 STEP families.
 
-The Kaggle notebook materialises the pinned architectural and mechanical image packs, and the action-plan builder copies and hash-verifies the four approved PNGs. The complete coordinated same-building MEP package remains missing; keep the individual sheets separate and do not claim the eight-sheet coverage gate is met. See `phase3_reference_asset_inventory.v1.json`.
+The Kaggle notebook materialises the pinned architectural and mechanical image packs, and the action-plan builder copies and hash-verifies the four approved PNGs. Nine CC0 MEP source descriptions are included as text-only planning lessons; their image/DXF bytes are not materialized. The complete coordinated same-building MEP package remains missing; keep the individual sheets separate and do not claim the eight-sheet coverage gate is met. See `phase3_reference_asset_inventory.v1.json`.
 
 ## What approval would and would not mean
 
