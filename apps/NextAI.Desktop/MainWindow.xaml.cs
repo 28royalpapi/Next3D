@@ -190,7 +190,7 @@ public partial class MainWindow : Window
                 string schemaHash = ReadString(selectedTool, "schema_sha256", "");
                 string argumentsJson = JsonSerializer.Serialize(new { floor_plan_json = args.FloorPlanJson });
                 string id = HostHandoffStore.PublishApprovedNativeAction(
-                    host.Id, version, documentId, toolId, schemaHash, argumentsJson);
+                    host.Id, version, documentId, toolId, schemaHash, argumentsJson, args.IdempotencyKey);
                 control.ReportProgress("Approved native floor plan queued for " + host.Name +
                     " (request " + id[..8] + "). Waiting for its native object receipt and verification.");
                 HostState.Text = "Queued · native floor plan";
@@ -215,7 +215,7 @@ public partial class MainWindow : Window
                 if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
                     throw new InvalidOperationException("The active native document/version is not available. Open a project and refresh the host context.");
                 string id = HostHandoffStore.PublishApprovedNativeAction(
-                    host.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson);
+                    host.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson, args.IdempotencyKey);
                 control.ReportProgress("Approved native operation queued for " + host.Name +
                     " (request " + id[..8] + "). Waiting for the application's execution and verification receipt.");
                 HostState.Text = "Queued · native operation";
