@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import unittest
 
 
@@ -13,7 +14,12 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_BRANCH = "nextai-native-connectors-20261228"
+EXPECTED_SOURCE_COMMIT = "177783e391ee3c1877740e59bc69622f1520bec8"
+
+
+def cell_source(notebook: dict, index: int) -> str:
+    source = notebook["cells"][index].get("source", "")
+    return "".join(source) if isinstance(source, list) else source
 
 
 class Phase3NotebookSyntaxTests(unittest.TestCase):
@@ -36,54 +42,56 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
                 source = "".join(source)
             source = source.replace("\r\n", "\n")
             first_line = next((line.strip() for line in source.splitlines() if line.strip()), "")
-            # The first code cell is intentionally a Kaggle %pip magic cell,
-            # not Python source. All ordinary Python cells must compile.
             if first_line.startswith("%") or first_line.startswith("!"):
                 continue
             compile(source, f"{NOTEBOOK.name}:cell-{index}", "exec")
             compiled += 1
         self.assertGreaterEqual(compiled, 7)
 
-    def test_phase3_launch_requires_four_host_gate_and_verifies_phase2_recovery(self):
-        cell4 = self.notebook["cells"][4].get("source", "")
-        cell5 = self.notebook["cells"][5].get("source", "")
-        cell7 = self.notebook["cells"][7].get("source", "")
-        if isinstance(cell4, list):
-            cell4 = "".join(cell4)
-        if isinstance(cell5, list):
-            cell5 = "".join(cell5)
-        if isinstance(cell7, list):
-            cell7 = "".join(cell7)
-        self.assertIn("native_connector_acceptance_gate.json", cell4)
-        self.assertIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE_NOT_PASS", cell4)
-        self.assertIn("phase2_final_adapter_provenance.v1.json", cell4)
-        self.assertIn("training_result_sha256", cell4)
-        self.assertIn("final_training_config_file_sha256", cell4)
-        self.assertIn("verified_recovery_from_final_adapter_provenance", cell4)
+    def test_planning_training_uses_reviewed_supervision_without_desktop_gate(self):
+        cell4 = cell_source(self.notebook, 4)
+        cell5 = cell_source(self.notebook, 5)
+        cell6 = cell_source(self.notebook, 6)
+        cell7 = cell_source(self.notebook, 7)
+
+        self.assertIn("nextai.phase3.drawing-to-native-action-plan.v2", cell4)
+        self.assertIn("full_training_coverage", cell4)
+        self.assertIn("native_execution_claimed", cell4)
+        self.assertNotIn("native_connector_acceptance_gate.json", cell4)
+        self.assertNotIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE_NOT_PASS", cell4)
+
+        self.assertIn("validate_action_plan_source", cell5)
+        self.assertIn("validate_operator_phase3_planning_manifest", cell5)
+        self.assertIn("NATIVE_DESKTOP_ACCEPTANCE_GATE=SEPARATE_RELEASE_GATE_NOT_REQUIRED_FOR_PLANNING_TRAINING", cell5)
         self.assertIn("PHASE2_FINAL_ADAPTER_FINGERPRINT_MISMATCH", cell5)
-        self.assertIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE=PASS", cell5)
-        self.assertIn("native_connector_acceptance_gate_sha256", cell7)
-        command_cell = self.notebook["cells"][6].get("source", "")
-        if isinstance(command_cell, list):
-            command_cell = "".join(command_cell)
-        self.assertIn("'--native-acceptance-gate'", command_cell)
+
+        self.assertIn('"--phase3-planning"', cell6)
+        self.assertIn('"--source-planning-data-dir"', cell6)
+        self.assertNotIn("--native-acceptance-gate", cell6)
+
+        self.assertIn("phase3_native_execution_evidence_claimed", cell7)
+        self.assertIn("NOT_EXECUTED_PLANNING_ONLY", (ROOT / "training" / "nextai" / "operator_phase3" / "prepare_action_plan_sft.py").read_text(encoding="utf-8"))
+        self.assertIn("native_connector_acceptance_gate_sha256", (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8"))
+
+    def test_native_execution_trace_training_keeps_four_host_gate(self):
         trainer = (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8")
-        self.assertIn("Phase 3 requires the four-host native desktop acceptance PASS report", trainer)
-        self.assertIn("native_connector_acceptance_gate_sha256", trainer)
-        self.assertIn("PASS_LOCAL_FOUR_HOST_GATE_REPORT_VERIFIED_BEFORE_KAGGLE", cell7)
+        self.assertIn(
+            "Native-execution Phase 3 requires the four-host native desktop acceptance PASS report.",
+            trainer,
+        )
+        self.assertIn("if args.phase3 and args.native_acceptance_gate is None:", trainer)
+        self.assertIn("validate_native_connector_acceptance_gate(args.native_acceptance_gate)", trainer)
+        self.assertIn("if args.phase3_planning and args.native_acceptance_gate is not None:", trainer)
+        self.assertIn("planning-supervision training must not claim or require a native desktop acceptance gate.", trainer.lower())
 
     def test_phase2_final_adapter_dataset_zip_is_safely_extracted_before_hash_search(self):
-        cell2 = self.notebook["cells"][2].get("source", "")
-        if isinstance(cell2, list):
-            cell2 = "".join(cell2)
+        cell2 = cell_source(self.notebook, 2)
         self.assertIn("safe_extract_zip", cell2)
         self.assertIn("phase2-final.zip", cell2)
         self.assertIn("UNSAFE_PHASE2_ZIP_MEMBER", cell2)
         self.assertIn("archive.extractall(destination)", cell2)
         self.assertIn("PHASE2_FINAL_ADAPTER_ZIP_EXTRACTED=PASS", cell2)
-        cell4 = self.notebook["cells"][4].get("source", "")
-        if isinstance(cell4, list):
-            cell4 = "".join(cell4)
+        cell4 = cell_source(self.notebook, 4)
         self.assertIn("search_roots = (INPUT_ROOT, WORK_ROOT)", cell4)
 
     def test_phase3_kernel_metadata_attaches_only_verified_phase2_adapter_input_so_far(self):
@@ -96,18 +104,28 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertEqual(metadata["enable_gpu"], True)
         self.assertEqual(metadata["machine_shape"], "NvidiaTeslaT4")
 
-    def test_preflight_cell_clones_current_native_connector_branch(self):
-        cell = self.notebook["cells"][3]
-        source = cell.get("source", "")
-        if isinstance(source, list):
-            source = "".join(source)
-        self.assertGreater(source.count("\n"), 10, "preflight cell must retain real line breaks")
-        self.assertIn(
-            f'SOURCE_BRANCH = "{EXPECTED_SOURCE_BRANCH}"',
-            source,
-        )
-        self.assertIn("test_native_connector_acceptance_receipt_contract.py", source)
-        self.assertNotIn("first.REPO_DIR", source)
+    def test_preflight_fetches_immutable_validated_source_commit(self):
+        cell3 = cell_source(self.notebook, 3)
+        self.assertGreater(cell3.count("\n"), 10, "preflight cell must retain real line breaks")
+        self.assertIn(f'SOURCE_COMMIT = "{EXPECTED_SOURCE_COMMIT}"', cell3)
+        self.assertRegex(cell3, r"git.*fetch.*--depth.*1")
+        self.assertIn('"checkout", "--detach", "FETCH_HEAD"', cell3)
+        self.assertIn("PLANNING_MANIFEST_BUILDER", cell3)
+        self.assertIn("test_phase3_action_plan_dataset.py", cell3)
+        self.assertNotIn("SOURCE_BRANCH =", cell3)
+
+    def test_training_profile_keeps_six_thousand_step_planning_budget_separate(self):
+        profile_path = ROOT / "training" / "nextai" / "operator_phase3" / "phase3_training_budget.v1.json"
+        profile = json.loads(profile_path.read_text(encoding="utf-8"))
+        planning = profile["planning_supervision"]
+        self.assertEqual(planning["optimizer_steps"], 6000)
+        self.assertEqual(planning["planned_train_records"], 2400)
+        self.assertEqual(planning["planned_validation_records"], 298)
+        self.assertEqual(planning["planned_test_records"], 298)
+        self.assertFalse(planning["native_execution_receipts_required"])
+        self.assertFalse(planning["four_host_desktop_acceptance_required"])
+        self.assertIn("native_execution_trace_launch_gate", profile["optimizer_steps"])
+        self.assertIn("planning_supervision_launch_gate", profile["optimizer_steps"])
 
 
 if __name__ == "__main__":
