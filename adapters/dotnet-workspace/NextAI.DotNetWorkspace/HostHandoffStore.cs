@@ -249,8 +249,45 @@ public static class HostHandoffStore
                 }
                 return (envelope, target);
             }
-            catch
+            catch (Exception ex)
             {
+                // Preserve a rejection receipt so the desktop can stop waiting and
+                // explain why an approved request was not executed.
+                try
+                {
+                    using JsonDocument rejected = JsonDocument.Parse(File.ReadAllText(target, Encoding.UTF8));
+                    JsonElement rejectedRequest = rejected.RootElement;
+                    string rejectedId = rejectedRequest.TryGetProperty("request_id", out JsonElement idNode)
+                        ? idNode.GetString() ?? "" : "";
+                    string rejectedOperationId = rejectedRequest.TryGetProperty("operation_id", out JsonElement operationNode)
+                        ? operationNode.GetString() ?? "" : "";
+                    if (rejectedId.Length == 32 && rejectedId.All(Uri.IsHexDigit) &&
+                        !string.IsNullOrWhiteSpace(rejectedOperationId))
+                    {
+                        var rejection = new
+                        {
+                            schema_version = "nextai.native-action-receipt.v1",
+                            request = rejectedRequest,
+                            result = new
+                            {
+                                request_id = rejectedId,
+                                operation_id = rejectedOperationId,
+                                host_id = host,
+                                status = "rejected",
+                                verified = false,
+                                native_operation = "not_executed",
+                                native_object_ids = Array.Empty<string>(),
+                                error = ex.Message,
+                                saved = false,
+                                save_reopen = "not_performed"
+                            },
+                            completed_at = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+                        };
+                        AtomicWrite(Path.Combine(RootDirectory, "native-actions", "results", rejectedId + ".json"),
+                            JsonSerializer.Serialize(rejection, new JsonSerializerOptions { WriteIndented = true }));
+                    }
+                }
+                catch { /* malformed queue items still get removed; no unverifiable receipt is written */ }
                 try { File.Delete(target); } catch { }
                 throw;
             }
