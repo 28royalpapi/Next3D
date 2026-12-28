@@ -1,20 +1,42 @@
-"""Validate Phase 3 drawing-grounded native action-plan supervision.
+"""Validate multi-sheet, paired Phase 3 drawing-to-native-action-plan supervision.
 
-Planning records are deliberately distinct from native execution receipts. This
-validator checks evidence linkage and schema conformity; it does not claim that
-a host executed the proposed actions.
+The validator accepts reviewed planning targets, never native execution receipts.
+It checks image bytes, drawing bundles, paired host outputs, tool/schema provenance,
+ordered actions, split integrity and the independent 6,000-step planning corpus.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 HOSTS = {"autocad", "revit", "freecad", "bimcraft"}
 SPLITS = {"train", "validation", "test"}
-SCHEMA = "nextai.phase3.drawing-to-native-action-plan.v1"
+SCHEMA = "nextai.phase3.drawing-to-native-action-plan.v2"
+BUDGET_PATH = Path(__file__).with_name("phase3_training_budget.v1.json")
+MEP_SHEETS = {
+    "ground_floor_architectural_plan",
+    "upper_floor_architectural_plan",
+    "ground_floor_electrical_plan",
+    "upper_floor_electrical_plan",
+    "ground_floor_hvac_mechanical_services_plan",
+    "upper_floor_hvac_mechanical_services_plan",
+    "ground_floor_plumbing_plan",
+    "upper_floor_plumbing_plan",
+}
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
@@ -25,9 +47,104 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def reference_bundle_sha256(images: list[dict[str, Any]]) -> str:
+    descriptor = [
+        {
+            "sha256": str(image["sha256"]).lower(),
+            "drawing_id": image["drawing_id"],
+            "sheet_id": image["sheet_id"],
+            "sheet_type": image["sheet_type"],
+            "discipline": image["discipline"],
+            "level": image["level"],
+            "source_type": image["source_type"],
+        }
+        for image in images
+    ]
+    return sha256_bytes(canonical_json(descriptor).encode("utf-8"))
+
+
+def requirements_sha256(requirements: dict[str, Any]) -> str:
+    return sha256_bytes(canonical_json(requirements).encode("utf-8"))
+
+
+def tool_catalogue_sha256(tools: list[dict[str, Any]]) -> str:
+    return sha256_bytes(canonical_json(tools).encode("utf-8"))
+
+
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def _validate_visual_inputs(record: dict[str, Any], root: Path) -> tuple[list[dict[str, Any]], list[str]]:
+    rid = str(record.get("record_id") or "<missing>")
+    images = record.get("reference_images")
+    require(isinstance(images, list) and images, f"{rid}: reference_images must be a non-empty ordered list")
+    hashes: list[str] = []
+    seen_sheets: set[tuple[str, str]] = set()
+    for index, item in enumerate(images):
+        require(isinstance(item, dict), f"{rid}: reference_images[{index}] must be an object")
+        for field in ("path", "sha256", "drawing_id", "sheet_id", "sheet_type",
+                      "discipline", "level", "source_type"):
+            require(item.get(field) not in (None, ""), f"{rid}: reference_images[{index}] missing {field}")
+        image_path = (root / str(item["path"])).resolve()
+        require(image_path.is_relative_to(root.resolve()) and image_path.is_file(),
+                f"{rid}: reference image is missing or escapes dataset root")
+        require(image_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"},
+                f"{rid}: unsupported visual input extension")
+        actual_hash = sha256_file(image_path)
+        require(actual_hash == str(item["sha256"]).lower(),
+                f"{rid}: reference image SHA-256 mismatch at {item['sheet_id']}")
+        try:
+            with Image.open(image_path) as visual:
+                visual.verify()
+        except Exception as exc:
+            raise ValueError(f"{rid}: reference image is not decodable ({item['sheet_id']}): {exc}") from exc
+        key = (str(item["drawing_id"]), str(item["sheet_id"]))
+        require(key not in seen_sheets, f"{rid}: duplicate drawing/sheet in reference_images: {key}")
+        seen_sheets.add(key)
+        hashes.append(actual_hash)
+    return images, hashes
+
+
+def _validate_catalogue(record: dict[str, Any], host: str) -> dict[str, Any]:
+    rid = str(record.get("record_id") or "<missing>")
+    catalogue = record.get("host_capability_catalogue") or {}
+    require(catalogue.get("host") == host, f"{rid}: capability catalogue host mismatch")
+    require(catalogue.get("application") and catalogue.get("application_version"),
+            f"{rid}: exact host application and version are required")
+    require(catalogue.get("catalogue_version"), f"{rid}: catalogue_version is required")
+    require(catalogue.get("catalogue_source") in {"versioned_adapter_contract", "live_host_runtime_capture"},
+            f"{rid}: unsupported or missing catalogue source provenance")
+    require(catalogue.get("catalogue_reference"), f"{rid}: catalogue source reference is required")
+    require(catalogue.get("captured_at"), f"{rid}: catalogue captured_at timestamp is required")
+    require(catalogue.get("catalogue_complete") is True,
+            f"{rid}: host capability catalogue must declare complete_for_task_scope")
+    require(catalogue.get("coverage_scope"), f"{rid}: catalogue coverage_scope is missing")
+    tools = catalogue.get("tools")
+    require(isinstance(tools, list) and tools, f"{rid}: host tool catalogue is empty")
+    calculated_catalogue_sha = tool_catalogue_sha256(tools)
+    require(catalogue.get("catalogue_sha256") == calculated_catalogue_sha,
+            f"{rid}: host capability catalogue SHA-256 mismatch")
+    tool_index: dict[str, dict[str, Any]] = {}
+    for tool in tools:
+        require(isinstance(tool, dict), f"{rid}: malformed tool descriptor")
+        tid = str(tool.get("tool_id") or "")
+        schema = tool.get("input_schema")
+        require(tid.startswith(host + "."), f"{rid}: tool ID {tid!r} is not namespaced for {host}")
+        require(isinstance(schema, dict), f"{rid}: tool ID/schema missing for {tid}")
+        require(tool.get("schema_version") and tool.get("schema_sha256"),
+                f"{rid}: tool schema version/hash missing for {tid}")
+        require(tool.get("purpose") and tool.get("preconditions") is not None
+                and tool.get("side_effects") is not None and tool.get("limitations") is not None
+                and tool.get("units") is not None and tool.get("verification_method"),
+                f"{rid}: capability explanation incomplete for {tid}")
+        canonical = canonical_json(schema).encode("utf-8")
+        require(sha256_bytes(canonical) == str(tool["schema_sha256"]).lower(),
+                f"{rid}: schema hash mismatch for {tid}")
+        require(tid not in tool_index, f"{rid}: duplicate tool ID {tid}")
+        tool_index[tid] = tool
+    return tool_index
 
 
 def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
@@ -40,55 +157,58 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     require(record.get("split") in SPLITS, f"{rid}: invalid split")
     host = record.get("host")
     require(host in HOSTS, f"{rid}: unsupported host")
-    require(record.get("task_family"), f"{rid}: task_family is required")
-    require(record.get("drawing_id") or (record.get("reference_image") or {}).get("drawing_id"),
-            f"{rid}: drawing identity is required")
-    require(record.get("discipline"), f"{rid}: discipline is required")
-    require(record.get("level"), f"{rid}: drawing level is required")
-    image = record.get("reference_image") or {}
-    image_path = (root / str(image.get("path") or "")).resolve()
-    require(image_path.is_file() and image_path.is_relative_to(root.resolve()),
-            f"{rid}: reference image is missing or escapes dataset root")
-    actual_hash = sha256_file(image_path)
-    require(actual_hash == str(image.get("sha256") or "").lower(),
-            f"{rid}: reference image SHA-256 mismatch")
-    require(image_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"},
-            f"{rid}: unsupported visual input")
+    task_family = str(record.get("task_family") or "")
+    budget = json.loads(BUDGET_PATH.read_text(encoding="utf-8"))["planning_supervision"]
+    task_map = budget["task_family_to_reference_group_family"]
+    require(task_family in task_map, f"{rid}: task_family is not part of the approved Phase 3 planning curriculum")
+    group = record.get("reference_group") or {}
+    group_family = str(group.get("family") or "")
+    require(group_family == task_map[task_family], f"{rid}: task family/reference group family mismatch")
+    expected_hosts = set(budget["reference_group_family_hosts"].get(group_family) or [])
+    require(expected_hosts, f"{rid}: reference group family has no host allocation")
+
+    requirements = record.get("confirmed_requirements") or {}
+    require(isinstance(requirements, dict) and requirements.get("confirmed") is True
+            and requirements.get("text") and requirements.get("source"),
+            f"{rid}: confirmed requirements text/source are required")
+    req_hash = requirements_sha256(requirements)
+    require(group.get("requirements_sha256") == req_hash,
+            f"{rid}: confirmed requirements SHA-256 mismatch")
+
+    images, hashes = _validate_visual_inputs(record, root)
+    calculated_bundle_sha = reference_bundle_sha256(images)
+    require(group.get("source_bundle_sha256") == calculated_bundle_sha,
+            f"{rid}: reference source-bundle SHA-256 mismatch")
+    require(group.get("id"), f"{rid}: immutable reference_group.id is required")
+
+    if group_family == "coordinated_mep_building":
+        sheet_types = {str(image["sheet_type"]) for image in images}
+        require(sheet_types == MEP_SHEETS,
+                f"{rid}: coordinated MEP group must contain all eight same-building sheets; got {sorted(sheet_types)}")
+    if group_family == "mechanical_component_assembly":
+        sheet_types = {str(image["sheet_type"]) for image in images}
+        require(any(token in sheet_types for token in ("dimensioned_orthographic", "dimensioned_sectioned_assembly")),
+                f"{rid}: mechanical component/assembly needs a dimensioned orthographic or sectioned view")
+
     interpretation = record.get("interpretation") or {}
     require(isinstance(interpretation.get("observations"), list) and interpretation["observations"],
             f"{rid}: no drawing-grounded observations")
+    require(isinstance(interpretation.get("dimensions"), list),
+            f"{rid}: dimensions must be explicit, including an empty list")
     require(isinstance(interpretation.get("unknowns"), list),
             f"{rid}: unknowns must be explicit, including an empty list")
-    require(interpretation.get("units"), f"{rid}: drawing units/unknown-unit status required")
+    require(interpretation.get("units") and interpretation.get("confidence") is not None,
+            f"{rid}: drawing units and confidence are required")
+    require(record.get("discipline") and record.get("level"),
+            f"{rid}: record discipline/level are required")
     principles = record.get("principles_applied")
     require(isinstance(principles, list) and principles,
             f"{rid}: no Phase 3 principles linked")
-    catalogue = record.get("host_capability_catalogue") or {}
-    require(catalogue.get("host") == host, f"{rid}: capability catalogue host mismatch")
-    require(catalogue.get("application") and catalogue.get("application_version"),
-            f"{rid}: exact host application and version are required")
-    require(catalogue.get("catalogue_version"), f"{rid}: capability catalogue version is required")
-    tools = catalogue.get("tools")
-    require(isinstance(tools, list) and tools, f"{rid}: host tool catalogue is empty")
-    tool_index = {}
-    for tool in tools:
-        tid = str(tool.get("tool_id") or "")
-        schema = tool.get("input_schema")
-        require(tid and isinstance(schema, dict), f"{rid}: tool ID/schema missing")
-        require(tool.get("schema_version") and tool.get("schema_sha256"),
-                f"{rid}: tool schema version/hash missing")
-        require(tool.get("purpose") and tool.get("preconditions") is not None
-                and tool.get("side_effects") is not None and tool.get("limitations") is not None
-                and tool.get("units") is not None and tool.get("verification_method"),
-                f"{rid}: capability explanation incomplete for {tid}")
-        canonical = json.dumps(schema, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-        require(hashlib.sha256(canonical).hexdigest() == tool["schema_sha256"],
-                f"{rid}: schema hash mismatch for {tid}")
-        require(tid not in tool_index, f"{rid}: duplicate tool ID {tid}")
-        tool_index[tid] = tool
+
+    tool_index = _validate_catalogue(record, host)
     actions = record.get("proposed_actions")
     require(isinstance(actions, list) and actions, f"{rid}: proposed action sequence is empty")
-    action_ids = set()
+    action_ids: set[str] = set()
     for index, action in enumerate(actions):
         aid = str(action.get("action_id") or "")
         tid = str(action.get("tool_id") or "")
@@ -112,23 +232,44 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
         require(isinstance(deps, list) and all(dep in action_ids for dep in deps),
                 f"{rid}: dependencies must refer to earlier actions only")
         action_ids.add(aid)
+
     review = record.get("review") or {}
     require(review.get("status") == "approved" and review.get("reviewer")
             and review.get("reviewed_at"), f"{rid}: record lacks attributable human approval")
-    return {"record_id": rid, "host": host, "split": record["split"],
-            "actions": len(actions), "image_sha256": actual_hash}
+    return {
+        "record_id": rid,
+        "host": host,
+        "split": record["split"],
+        "task_family": task_family,
+        "group_id": str(group["id"]),
+        "group_family": group_family,
+        "expected_hosts": sorted(expected_hosts),
+        "requirements_sha256": req_hash,
+        "source_bundle_sha256": calculated_bundle_sha,
+        "image_sha256s": hashes,
+        "curriculum_stage": budget["task_family_to_stage"][task_family],
+        "actions": len(actions),
+    }
 
 
-def validate_dataset(root: Path) -> dict[str, Any]:
+def validate_dataset(root: Path, *, require_full_training_coverage: bool = False) -> dict[str, Any]:
+    root = root.resolve()
     manifest_path = root / "dataset_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    budget = json.loads(BUDGET_PATH.read_text(encoding="utf-8"))["planning_supervision"]
     require(manifest.get("schema_version") == SCHEMA, "manifest schema mismatch")
     require(manifest.get("evidence_class") == "planning_supervision",
             "manifest must identify planning supervision, not execution traces")
-    records = []
-    seen = set()
-    image_split = {}
-    host_split_counts = {split: {host: 0 for host in HOSTS} for split in SPLITS}
+    records: list[dict[str, Any]] = []
+    seen_records: set[str] = set()
+    image_split: dict[str, str] = {}
+    group_split: dict[str, str] = {}
+    group_members: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    host_split_counts = {split: {host: 0 for host in sorted(HOSTS)} for split in sorted(SPLITS)}
+    host_stage_counts = {
+        split: defaultdict(Counter) for split in sorted(SPLITS)
+    }
+    group_family_counts = {split: Counter() for split in sorted(SPLITS)}
     for split in sorted(SPLITS):
         path = root / f"{split}.jsonl"
         require(path.is_file(), f"missing {split}.jsonl")
@@ -139,34 +280,111 @@ def validate_dataset(root: Path) -> dict[str, Any]:
             result = validate_record(record, root)
             require(result["split"] == split, f"{path}:{line_no}: split mismatch")
             key = result["record_id"]
-            require(key not in seen, f"duplicate record_id across dataset: {key}")
-            seen.add(key)
-            prior_split = image_split.setdefault(result["image_sha256"], split)
-            require(prior_split == split,
-                    f"reference image leakage across splits: {result['image_sha256']}")
+            require(key not in seen_records, f"duplicate record_id across dataset: {key}")
+            seen_records.add(key)
+            prior_group_split = group_split.setdefault(result["group_id"], split)
+            require(prior_group_split == split,
+                    f"reference group leakage across splits: {result['group_id']}")
+            for digest in result["image_sha256s"]:
+                prior_image_split = image_split.setdefault(digest, split)
+                require(prior_image_split == split,
+                        f"reference image leakage across splits: {digest}")
             host_split_counts[split][result["host"]] += 1
+            host_stage_counts[split][result["curriculum_stage"]][result["host"]] += 1
+            group_family_counts[split][result["group_family"]] += 1
+            group_members[result["group_id"]].append(result)
             records.append(result)
-    counts = {split: sum(r["split"] == split for r in records) for split in SPLITS}
+
     require(records, "planning dataset is empty")
-    require(all(counts[split] > 0 for split in SPLITS),
-            "train, validation and test must all contain reviewed planning records")
-    for split in SPLITS:
+    for group_id, members in group_members.items():
+        first = members[0]
+        expected_hosts = set(first["expected_hosts"])
+        actual_hosts = [member["host"] for member in members]
+        require(len(actual_hosts) == len(set(actual_hosts)),
+                f"reference group {group_id} contains duplicate host records")
+        require(set(actual_hosts) == expected_hosts,
+                f"reference group {group_id} incomplete: expected {sorted(expected_hosts)}, got {sorted(set(actual_hosts))}")
+        for member in members[1:]:
+            for field in ("split", "task_family", "group_family", "requirements_sha256",
+                          "source_bundle_sha256", "image_sha256s", "expected_hosts"):
+                require(member[field] == first[field],
+                        f"reference group {group_id} has inconsistent paired-host {field}")
+
+    counts = {split: sum(record["split"] == split for record in records) for split in sorted(SPLITS)}
+    group_counts = {split: sum(1 for group_id in group_members if group_split[group_id] == split)
+                    for split in sorted(SPLITS)}
+    family_counts = {
+        split: {family: int(group_family_counts[split].get(family, 0))
+                for family in sorted(budget["reference_group_family_hosts"])}
+        for split in sorted(SPLITS)
+    }
+    stage_counts = {
+        split: {
+            stage: {host: int(host_stage_counts[split][stage].get(host, 0)) for host in sorted(HOSTS)}
+            for stage in sorted({*budget["minimum_host_records_per_stage_per_split"]["train"].keys()})
+        }
+        for split in sorted(SPLITS)
+    }
+    for split in sorted(SPLITS):
         require(all(host_split_counts[split][host] > 0 for host in HOSTS),
                 f"{split} must contain records for all four native hosts")
-    declared = manifest.get("split_counts")
-    require(declared == counts, f"manifest split_counts mismatch: {declared} != {counts}")
-    return {"status": "PASS", "evidence_class": "planning_supervision",
-            "record_count": len(records), "split_counts": counts,
-            "host_counts": {host: sum(r["host"] == host for r in records) for host in HOSTS},
-            "host_split_counts": host_split_counts,
-            "native_execution_claimed": False}
+    require(manifest.get("split_counts") == counts,
+            f"manifest split_counts mismatch: {manifest.get('split_counts')} != {counts}")
+    require(manifest.get("group_counts") == group_counts,
+            f"manifest group_counts mismatch: {manifest.get('group_counts')} != {group_counts}")
+    require(manifest.get("family_group_counts") == family_counts,
+            f"manifest family_group_counts mismatch: {manifest.get('family_group_counts')} != {family_counts}")
+
+    if require_full_training_coverage:
+        require(manifest.get("full_training_coverage") is True,
+                "manifest must be explicitly prepared against the complete 6,000-step planning corpus budget")
+        for split in sorted(SPLITS):
+            minimum_groups = budget["minimum_groups_per_split"][split]
+            for family, minimum in minimum_groups.items():
+                actual = int(family_counts[split].get(family, 0))
+                require(actual >= int(minimum),
+                        f"{split} {family} groups below planning minimum: {actual} < {minimum}")
+            minimum_hosts = budget["minimum_host_records_per_stage_per_split"][split]
+            for stage, hosts in minimum_hosts.items():
+                for host, minimum in hosts.items():
+                    actual = int(stage_counts[split][stage].get(host, 0))
+                    require(actual >= int(minimum),
+                            f"{split} {stage}/{host} records below planning minimum: {actual} < {minimum}")
+            minimum_records = {
+                "train": int(budget["planned_train_records"]),
+                "validation": int(budget["planned_validation_records"]),
+                "test": int(budget["planned_test_records"]),
+            }[split]
+            require(counts[split] >= minimum_records,
+                    f"{split} record count below planning minimum: {counts[split]} < {minimum_records}")
+    else:
+        require(all(counts[split] > 0 for split in sorted(SPLITS)),
+                "train, validation and test must all contain reviewed planning records")
+
+    return {
+        "status": "PASS",
+        "evidence_class": "planning_supervision",
+        "record_count": len(records),
+        "split_counts": counts,
+        "group_counts": group_counts,
+        "family_group_counts": family_counts,
+        "host_counts": {host: sum(record["host"] == host for record in records) for host in sorted(HOSTS)},
+        "host_split_counts": host_split_counts,
+        "host_stage_counts": stage_counts,
+        "native_execution_claimed": False,
+        "full_training_coverage": bool(require_full_training_coverage),
+    }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, type=Path)
+    parser.add_argument("--require-full-training-coverage", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(validate_dataset(args.data_dir), indent=2))
+    print(json.dumps(
+        validate_dataset(args.data_dir, require_full_training_coverage=args.require_full_training_coverage),
+        indent=2,
+    ))
 
 
 if __name__ == "__main__":
