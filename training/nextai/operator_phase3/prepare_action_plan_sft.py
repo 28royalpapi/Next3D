@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Convert reviewed Phase 3 drawing-to-native-action plans into multimodal SFT rows.
+"""Convert fully reviewed Phase 3 planning supervision into image-conditioned SFT.
 
-The source corpus remains planning_supervision, never native execution evidence.
-Images are copied byte-for-byte into the prepared package and remain hash-pinned.
+By default this requires the complete independent planning corpus budget for the
+6,000-step run. Tests may call prepare_dataset(..., require_full_training_coverage=False)
+with small, synthetic fixtures; no CLI switch weakens the production gate.
 """
 from __future__ import annotations
 
@@ -16,9 +17,9 @@ from typing import Any
 from validate_action_plan_dataset import validate_dataset
 
 HERE = Path(__file__).resolve().parent
-CURRICULUM_PATH = HERE.parent / "operator_phase2" / "operator_step_curriculum.v1.json"
-OUTPUT_SCHEMA = "nextai.phase3.action-plan-sft.v1"
-RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v1"
+BUDGET_PATH = HERE / "phase3_training_budget.v1.json"
+OUTPUT_SCHEMA = "nextai.phase3.action-plan-sft.v2"
+RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v2"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 
@@ -36,39 +37,51 @@ def canonical_json(value: Any) -> str:
 
 
 def build_prompt(record: dict[str, Any]) -> str:
-    image = record["reference_image"]
     catalogue = record["host_capability_catalogue"]
     interpretation = record["interpretation"]
+    image_index = [
+        {
+            "order": i + 1,
+            "drawing_id": item["drawing_id"],
+            "sheet_id": item["sheet_id"],
+            "sheet_type": item["sheet_type"],
+            "discipline": item["discipline"],
+            "level": item["level"],
+            "source_type": item["source_type"],
+        }
+        for i, item in enumerate(record["reference_images"])
+    ]
     return (
-        "TASK: Interpret the supplied engineering drawing and produce a proposed, ordered "
-        "native action plan for the specified application. This is planning supervision only: "
-        "do not claim that any action has run, do not invent a native object ID or execution receipt, "
+        "TASK: Interpret every supplied reference image as one ordered engineering drawing/source bundle. "
+        "Apply the confirmed requirements and Phase 3 engineering principles, then produce a proposed, "
+        "ordered native action plan for the specified application. This is planning supervision only: "
+        "do not claim that any action has run, do not invent native object IDs or execution receipts, "
         "and do not use another application's tool IDs.\n\n"
-        f"Host: {record['host']}\n"
-        f"Application: {catalogue.get('application', 'not supplied')}\n"
-        f"Application version: {catalogue.get('application_version', 'not supplied')}\n"
+        f"Target host: {record['host']}\n"
         f"Task family: {record['task_family']}\n"
-        f"Drawing identity: {image.get('drawing_id', record.get('drawing_id', 'not supplied'))}\n"
-        f"Sheet identity: {image.get('sheet_id', record.get('sheet_id', 'not supplied'))}\n"
-        f"Discipline: {record.get('discipline', 'not supplied')}\n"
-        f"Level: {record.get('level', 'not supplied')}\n"
-        f"Drawing units/status: {interpretation.get('units')}\n\n"
-        "Drawing-grounded interpretation (observations, dimension text and locations, topology, "
-        "rooms/spaces, openings, annotations, confidence and known assumptions):\n"
+        f"Reference group: {record['reference_group']['id']} ({record['reference_group']['family']})\n"
+        f"Source bundle SHA-256: {record['reference_group']['source_bundle_sha256']}\n"
+        f"Confirmed requirements SHA-256: {record['reference_group']['requirements_sha256']}\n"
+        f"Confirmed requirements: {json.dumps(record['confirmed_requirements'], ensure_ascii=False, indent=2)}\n\n"
+        "Reference image order and sheet identities (the image payloads are supplied separately in this order):\n"
+        f"{json.dumps(image_index, ensure_ascii=False, indent=2)}\n\n"
+        f"Record discipline/level: {record['discipline']} / {record['level']}\n"
+        "Drawing-grounded interpretation (observations, exact dimension text and locations, room/space identity, "
+        "wall/opening relationships, symbols, annotations, confidence, explicit unknowns and assumptions):\n"
         f"{json.dumps(interpretation, ensure_ascii=False, indent=2)}\n\n"
         "Phase 3 engineering principles to apply:\n"
         f"{json.dumps(record['principles_applied'], ensure_ascii=False, indent=2)}\n\n"
-        "Host-native capability catalogue. Treat these IDs, schemas, parameter names, units, "
-        "preconditions and limitations as the only approved tools for this host/version. "
-        "Choose the appropriate tools and respect their constraints; do not invent operations:\n"
+        "Target-host native capability catalogue. Treat the supplied tool IDs, schemas, parameter names, "
+        "units, preconditions, side effects and limitations as the authoritative capabilities for this "
+        "host/application version and task scope. Select only these tools; do not invent operations:\n"
         f"{json.dumps(catalogue, ensure_ascii=False, indent=2)}\n\n"
-        "Return a JSON object with keys: host, task_family, interpretation_summary, "
-        "clarifications_required, assumptions, proposed_actions, and verification_plan. "
-        "Each proposed action must use an exact tool_id from this host catalogue, have schema-valid "
-        "arguments, explicit depends_on action IDs, expected_postconditions and verification_method. "
-        "Do not put coordinate-dependent actions after an unresolved dimensional/topological ambiguity. "
-        "When important information is missing, request clarification instead of guessing. "
-        "Do not claim execution or persistence."
+        "Return a JSON object with keys: host, task_family, reference_group_id, interpretation_summary, "
+        "clarifications_required, assumptions, proposed_actions, and verification_plan. Each proposed action "
+        "must use an exact tool_id from this host catalogue, have schema-valid arguments, explicit depends_on "
+        "action IDs, expected_postconditions and verification_method. Do not put coordinate-dependent actions "
+        "after an unresolved dimensional/topological ambiguity. When important information is missing, ask "
+        "for clarification instead of guessing. The same reference bundle must produce an independent plan "
+        "for each required host. Do not claim execution, native object creation, undo success or persistence."
     )
 
 
@@ -77,6 +90,7 @@ def build_completion(record: dict[str, Any]) -> str:
     payload = {
         "host": record["host"],
         "task_family": record["task_family"],
+        "reference_group_id": record["reference_group"]["id"],
         "interpretation_summary": {
             "observations": interpretation.get("observations", []),
             "dimensions": interpretation.get("dimensions", []),
@@ -87,16 +101,21 @@ def build_completion(record: dict[str, Any]) -> str:
         "assumptions": interpretation.get("assumptions", []),
         "proposed_actions": record["proposed_actions"],
         "verification_plan": record.get("verification_plan", [
-            "Inspect planned object types and geometry using the host-native inspection capability.",
-            "Verify dimensions, units, topology, hosted openings and level relationships against the drawing.",
-            "Treat all checks as proposed verification steps, not completed execution evidence."
+            "Inspect the proposed object types and geometry using the target host's native inspection capability.",
+            "Compare dimensions, units, topology, hosted openings, room relationships and level relationships with all supplied sheets.",
+            "Treat the checks as a proposed verification procedure, not completed execution evidence."
         ]),
         "execution_status": "NOT_EXECUTED_PLANNING_ONLY",
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
-def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
+def prepare_dataset(
+    source_root: Path,
+    output_root: Path,
+    *,
+    require_full_training_coverage: bool = True,
+) -> dict[str, Any]:
     source_root = source_root.resolve()
     output_root = output_root.resolve()
     if (
@@ -108,12 +127,15 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
     if output_root.exists() and any(output_root.iterdir()):
         raise FileExistsError(f"Output directory must be empty: {output_root}")
 
-    source_validation = validate_dataset(source_root)
+    source_validation = validate_dataset(
+        source_root,
+        require_full_training_coverage=require_full_training_coverage,
+    )
     source_manifest_path = source_root / "dataset_manifest.json"
     source_manifest_sha = sha256_file(source_manifest_path)
     source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
-    curriculum = json.loads(CURRICULUM_PATH.read_text(encoding="utf-8"))
-    scenario_map = curriculum.get("scenario_family_to_stage") or {}
+    planning_budget = json.loads(BUDGET_PATH.read_text(encoding="utf-8"))["planning_supervision"]
+    task_family_to_stage = planning_budget["task_family_to_stage"]
 
     output_root.mkdir(parents=True, exist_ok=True)
     image_hashes: dict[str, str] = {}
@@ -132,68 +154,75 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
                 if not line.strip():
                     continue
                 record = json.loads(line)
-                validate_dataset_record_against_source(record, split, source_root)
-                image = record["reference_image"]
-                relative_image = Path(str(image["path"]))
-                source_image = (source_root / relative_image).resolve()
-                output_image = (output_root / relative_image).resolve()
-                output_image.relative_to(output_root)
-                output_image.parent.mkdir(parents=True, exist_ok=True)
-                digest = str(image["sha256"]).lower()
-                if digest not in image_hashes:
-                    shutil.copy2(source_image, output_image)
-                    if sha256_file(output_image) != digest:
-                        raise ValueError(f"{record['record_id']}: copied image hash changed")
-                    image_hashes[digest] = str(relative_image.as_posix())
-                elif image_hashes[digest] != relative_image.as_posix():
-                    # Preserve one canonical byte-identical copy per image hash.
-                    canonical = output_root / image_hashes[digest]
-                    if not canonical.is_file() or sha256_file(canonical) != digest:
-                        raise ValueError(f"{record['record_id']}: canonical reference image copy is invalid")
-                    relative_image = Path(image_hashes[digest])
-
-                task_family = str(record["task_family"])
-                stage = scenario_map.get(task_family)
-                if stage not in curriculum.get("curriculum_stage_order", []):
-                    raise ValueError(
-                        f"{record['record_id']}: task_family {task_family!r} has no approved curriculum-stage mapping"
-                    )
+                if record.get("split") != split:
+                    raise ValueError(f"{record.get('record_id')}: record split does not match {split}")
+                if record.get("task_family") not in task_family_to_stage:
+                    raise ValueError(f"{record.get('record_id')}: unsupported Phase 3 task family")
+                image_refs: list[str] = []
+                image_metadata: list[dict[str, Any]] = []
+                for image in record["reference_images"]:
+                    relative_image = Path(str(image["path"]))
+                    source_image = (source_root / relative_image).resolve()
+                    source_image.relative_to(source_root)
+                    digest = str(image["sha256"]).lower()
+                    if digest not in image_hashes:
+                        output_image = (output_root / relative_image).resolve()
+                        output_image.relative_to(output_root)
+                        output_image.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(source_image, output_image)
+                        if sha256_file(output_image) != digest:
+                            raise ValueError(f"{record['record_id']}: copied image hash changed")
+                        image_hashes[digest] = str(relative_image.as_posix())
+                    image_ref = image_hashes[digest]
+                    image_refs.append(image_ref)
+                    image_metadata.append({
+                        "sha256": digest,
+                        "drawing_id": image["drawing_id"],
+                        "sheet_id": image["sheet_id"],
+                        "sheet_type": image["sheet_type"],
+                        "discipline": image["discipline"],
+                        "level": image["level"],
+                    })
+                stage = task_family_to_stage[record["task_family"]]
                 prompt = build_prompt(record)
                 completion = build_completion(record)
-                image_ref = str(relative_image.as_posix())
                 row = {
                     "schema_version": RECORD_SCHEMA,
                     "record_id": record["record_id"],
                     "phase": "operator_phase3_planning",
                     "split": split,
-                    "split_group": digest,
-                    "source_group_sha256": digest,
-                    "domain": f"phase3_action_plan_{record['host']}_{task_family}",
+                    "split_group": record["reference_group"]["id"],
+                    "source_group_sha256": record["reference_group"]["source_bundle_sha256"],
+                    "reference_group_family": record["reference_group"]["family"],
+                    "confirmed_requirements_sha256": record["reference_group"]["requirements_sha256"],
+                    "domain": f"phase3_action_plan_{record['host']}_{record['task_family']}",
                     "curriculum_stage": stage,
                     "host_scope": [record["host"]],
-                    "images": [image_ref],
+                    "images": image_refs,
+                    "image_metadata": image_metadata,
                     "messages": [
                         {
                             "role": "system",
                             "content": (
                                 "You are NextAI, a careful CAD/BIM engineering operator planner. "
-                                "Interpret drawing evidence, apply engineering principles, select only "
-                                "the active host's supplied native tools, respect parameter schemas and "
-                                "constraints, and ask for missing information. A proposed plan is not "
-                                "an executed host action."
+                                "Interpret all supplied sheets as one source bundle, apply confirmed "
+                                "requirements and engineering principles, select only the active host's "
+                                "supplied native tools, respect full parameter schemas and constraints, "
+                                "and ask for missing information. A proposed plan is not an executed action."
                             ),
                         },
                         {
                             "role": "user",
                             "content": [
-                                {"type": "image"},
+                                *({"type": "image"} for _ in image_refs),
                                 {"type": "text", "text": prompt},
                             ],
                         },
                         {"role": "assistant", "content": completion},
                     ],
                     "source_planning_record_id": record["record_id"],
-                    "source_reference_image_sha256": digest,
+                    "source_reference_image_sha256s": [item["sha256"] for item in image_metadata],
+                    "source_reference_group_id": record["reference_group"]["id"],
                 }
                 target.write(canonical_json(row) + "\n")
                 count += 1
@@ -214,11 +243,14 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
         "phase": "operator_phase3_planning",
         "source_evidence_class": "planning_supervision",
         "native_execution_claimed": False,
+        "full_training_coverage": bool(require_full_training_coverage),
         "source_dataset_manifest_sha256": source_manifest_sha,
         "source_dataset_schema_version": source_manifest["schema_version"],
         "source_validation": source_validation,
         "source_split_sha256": source_split_hashes,
         "split_counts": prepared_counts,
+        "group_counts": source_validation["group_counts"],
+        "family_group_counts": source_validation["family_group_counts"],
         "host_split_counts": prepared_host_counts,
         "distinct_reference_image_count": len(image_hashes),
         "artifacts": artifact_info,
@@ -226,6 +258,7 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
             "".join(artifact_info[split]["sha256"] for split in SPLITS).encode("ascii")
         ).hexdigest(),
         "training_rows_are_multimodal": True,
+        "supporting_sheet_images_preserved": True,
         "tool_catalogues_embedded_in_user_context": True,
         "native_execution_receipts_required_for_training": False,
         "native_connector_acceptance_remains_separate_release_gate": True,
@@ -236,24 +269,12 @@ def prepare_dataset(source_root: Path, output_root: Path) -> dict[str, Any]:
     return manifest
 
 
-def validate_dataset_record_against_source(record: dict[str, Any], split: str, root: Path) -> None:
-    if record.get("split") != split:
-        raise ValueError(f"{record.get('record_id')}: record split does not match {split}")
-    image = record.get("reference_image") or {}
-    path = (root / str(image.get("path") or "")).resolve()
-    path.relative_to(root.resolve())
-    if not path.is_file() or sha256_file(path) != image.get("sha256"):
-        raise ValueError(f"{record.get('record_id')}: source image is missing or its hash changed")
-    if not record.get("task_family"):
-        raise ValueError(f"{record.get('record_id')}: task_family is required")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-data-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
-    result = prepare_dataset(args.source_data_dir, args.output_dir)
+    result = prepare_dataset(args.source_data_dir, args.output_dir, require_full_training_coverage=True)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
