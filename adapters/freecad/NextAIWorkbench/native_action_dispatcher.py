@@ -44,6 +44,14 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["start", "end", "units", "coordinate_system"],
         "additionalProperties": False,
     }
+    floor_plan_schema = {
+        "type": "object",
+        "properties": {
+            "floor_plan_json": {"type": "string", "minLength": 10, "maxLength": 1_000_000},
+        },
+        "required": ["floor_plan_json"],
+        "additionalProperties": False,
+    }
     inspect_schema = {
         "type": "object",
         "properties": {},
@@ -51,6 +59,7 @@ def build_live_tools() -> list[dict[str, Any]]:
     }
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
+        _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
     ]
 
@@ -78,6 +87,80 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
     arguments = envelope.get("arguments")
     if not isinstance(arguments, Mapping):
         raise ValueError("FreeCAD native action arguments must be an object.")
+
+    if tool_id == "freecad.create_floor_plan":
+        floor_plan_json = arguments.get("floor_plan_json")
+        if not isinstance(floor_plan_json, str) or len(floor_plan_json) < 10:
+            raise ValueError("FreeCAD floor_plan_json must be a non-empty floor-plan contract string.")
+        spec = json.loads(floor_plan_json)
+        from floorplan_builder import build_floor_plan, build_multistorey_building
+        levels = spec.get("levels")
+        level_stack = spec.get("level_stack")
+        multi = ((isinstance(levels, list) and len(levels) > 1) or
+                 (isinstance(level_stack, Mapping) and
+                  isinstance(level_stack.get("levels"), list) and len(level_stack["levels"]) > 1))
+        builder_receipt = (build_multistorey_building(spec, user_approved=True)
+                           if multi else build_floor_plan(spec, user_approved=True))
+        doc.recompute()
+
+        object_names: set[str] = set()
+        def collect(value: Any, key: str = "") -> None:
+            if isinstance(value, Mapping):
+                for child_key, child_value in value.items():
+                    collect(child_value, str(child_key))
+            elif isinstance(value, (list, tuple)):
+                if key.endswith("_objects") or key in {
+                    "stair_objects", "slab_objects", "roof_objects", "native_objects",
+                    "dimension_objects", "room_labels", "wall_objects", "space_objects",
+                    "opening_objects", "elevation_views"
+                }:
+                    for item in value:
+                        if isinstance(item, str):
+                            object_names.add(item)
+                        else:
+                            collect(item, key)
+                else:
+                    for item in value:
+                        collect(item, key)
+            elif isinstance(value, str) and key in {
+                "building_part", "floor_slab", "elevation_page", "elevation_template"
+            }:
+                object_names.add(value)
+
+        collect(builder_receipt)
+        native_objects = []
+        for name in sorted(object_names):
+            obj = doc.getObject(name)
+            if obj is None:
+                raise RuntimeError("FreeCAD floor-plan builder returned missing native object " + name)
+            native_objects.append({"name": obj.Name, "label": obj.Label, "type_id": obj.TypeId})
+        if not native_objects:
+            raise RuntimeError("FreeCAD floor-plan builder returned no verifiable native document objects.")
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": (
+                "NextAI FreeCAD native Arch/Draft floor-plan builder transaction"
+                if not multi else
+                "NextAI FreeCAD coordinated multi-storey Arch/Part building builder transaction"
+            ),
+            "native_object_ids": [item["name"] for item in native_objects],
+            "native_objects": native_objects,
+            "builder_receipt": builder_receipt,
+            "verification": {
+                "native_objects_read_back": len(native_objects),
+                "document_recomputed": True,
+                "builder_status": builder_receipt.get("status"),
+            },
+            "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
+            "save_reopen": "not_performed",
+        }
 
     if tool_id == "freecad.inspect_document":
         objects = [
