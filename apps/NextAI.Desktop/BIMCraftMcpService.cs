@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using NextAI.DotNetWorkspace;
@@ -30,6 +31,8 @@ public sealed class BIMCraftMcpService : IDisposable
     private long _requestId;
     private string _serverVersion = "";
     private string _protocol = "";
+    private readonly string _sessionId = Guid.NewGuid().ToString("N");
+    private string _activeDocumentId = "";
     private Dictionary<string, JsonElement> _mcpTools = new(StringComparer.Ordinal);
     private JsonElement _nativeCommandCatalog;
     private volatile bool _disposed;
@@ -582,6 +585,46 @@ public sealed class BIMCraftMcpService : IDisposable
         // The standalone UI polls every two seconds; refresh the native-host heartbeat
         // even when no proposal is pending so the assistant shows the live connection.
         WriteHeartbeat(true);
+
+        var nativeAction = HostHandoffStore.TryClaimNextNativeAction("bimcraft");
+        if (nativeAction is not null)
+        {
+            JsonDocument nativeEnvelope = nativeAction.Value.Envelope;
+            string nativeProcessingPath = nativeAction.Value.ProcessingPath;
+            try
+            {
+                string nativeResult = ExecuteTypedNativeAction(nativeEnvelope.RootElement);
+                HostHandoffStore.CompleteNativeAction(
+                    nativeEnvelope.RootElement.GetProperty("request_id").GetString() ?? "",
+                    "bimcraft", nativeProcessingPath, nativeResult);
+                Message = "BIMCraft completed and verified the approved native action.";
+            }
+            catch (Exception ex)
+            {
+                string requestId = nativeEnvelope.RootElement.GetProperty("request_id").GetString() ?? "";
+                HostHandoffStore.CompleteNativeAction(requestId, "bimcraft", nativeProcessingPath,
+                    JsonSerializer.Serialize(new
+                    {
+                        request_id = requestId,
+                        host_id = "bimcraft",
+                        status = "failed",
+                        verified = false,
+                        native_operation = "not_completed_or_not_verified",
+                        native_object_ids = Array.Empty<string>(),
+                        error = ex.Message,
+                        saved = false,
+                        save_reopen = "not_performed"
+                    }));
+                Message = "BIMCraft native action failed: " + ex.Message;
+            }
+            finally
+            {
+                nativeEnvelope.Dispose();
+                try { WriteHeartbeat(IsConnected); } catch { }
+            }
+            return;
+        }
+
         var claimed = HostHandoffStore.TryClaimNext("bimcraft");
         if (claimed is null) return;
         JsonDocument envelope = claimed.Value.Envelope;
@@ -662,6 +705,212 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
+    private IReadOnlyList<object> BuildLiveNativeTools()
+    {
+        var tools = new List<object>();
+        var readOnly = new HashSet<string>(new[]
+        {
+            "desktop_context", "inspect_model", "list_commands", "query_elements"
+        }, StringComparer.Ordinal);
+        foreach (string name in new[] { "desktop_context", "inspect_model", "list_commands", "query_elements", "script" })
+        {
+            if (!_mcpTools.TryGetValue(name, out JsonElement liveTool) ||
+                !liveTool.TryGetProperty("inputSchema", out JsonElement schema) ||
+                schema.ValueKind != JsonValueKind.Object)
+                continue;
+            tools.Add(new
+            {
+                host = "bimcraft",
+                tool_id = "bimcraft." + name,
+                schema_version = "mcp-" + _protocol + "-" + _serverVersion,
+                schema = JsonSerializer.Deserialize<object>(schema.GetRawText()),
+                schema_sha256 = HostHandoffStore.ComputeSchemaHash(schema),
+                read_only = readOnly.Contains(name)
+            });
+        }
+        return tools;
+    }
+
+    private string ResolveActiveDocumentId()
+    {
+        string contextTool = _mcpTools.ContainsKey("desktop_context") ? "desktop_context" : "inspect_model";
+        JsonElement context = CallTool(contextTool, new { });
+        string explicitId = FindDocumentIdentity(context, 0);
+        if (!string.IsNullOrWhiteSpace(explicitId))
+            return "bimcraft:" + contextTool + ":" + explicitId;
+        using SHA256 sha = SHA256.Create();
+        byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(context.GetRawText()));
+        return "bimcraft:" + contextTool + ":sha256:" +
+            BitConverter.ToString(digest).Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private static string FindDocumentIdentity(JsonElement value, int depth)
+    {
+        if (depth > 8) return string.Empty;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (string key in new[] { "document_id", "project_id", "model_id", "file_path", "file_name" })
+                if (value.TryGetProperty(key, out JsonElement id) &&
+                    id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
+                    return key + ":" + id.GetString();
+            foreach (JsonProperty property in value.EnumerateObject())
+            {
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                {
+                    string nested = FindDocumentIdentity(property.Value, depth + 1);
+                    if (!string.IsNullOrWhiteSpace(nested)) return nested;
+                }
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in value.EnumerateArray())
+            {
+                string nested = FindDocumentIdentity(child, depth + 1);
+                if (!string.IsNullOrWhiteSpace(nested)) return nested;
+            }
+        }
+        return string.Empty;
+    }
+
+    private string ExecuteTypedNativeAction(JsonElement action)
+    {
+        string requestId = action.GetProperty("request_id").GetString() ?? "";
+        string expectedDocument = action.GetProperty("document_id").GetString() ?? "";
+        string activeDocument = ResolveActiveDocumentId();
+        if (!string.Equals(activeDocument, expectedDocument, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active BIMCraft project changed after approval. Refresh the native project context.");
+        string toolId = action.GetProperty("tool_id").GetString() ?? "";
+        if (!toolId.StartsWith("bimcraft.", StringComparison.Ordinal))
+            throw new InvalidOperationException("The action is not addressed to the BIMCraft native connector.");
+        string mcpName = toolId.Substring("bimcraft.".Length);
+        if (!_mcpTools.ContainsKey(mcpName))
+            throw new InvalidOperationException("BIMCraft no longer advertises MCP tool " + mcpName + ".");
+        JsonElement arguments = action.GetProperty("arguments");
+
+        // Read-only tools use the exact live input schema and return their actual
+        // MCP result. The only generic write tool exposed is BIMCraft's live script
+        // tool, which is dry-run first and constrained to live undoable edit commands.
+        if (mcpName != "script")
+        {
+            if (mcpName is not ("desktop_context" or "inspect_model" or "list_commands" or "query_elements"))
+                throw new InvalidOperationException("This BIMCraft MCP tool is not enabled by the NextAI native action policy.");
+            JsonElement observation = CallTool(mcpName, JsonDocument.Parse(arguments.GetRawText()).RootElement);
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, host_id = "bimcraft", host_version = _serverVersion,
+                document_id = activeDocument, tool_id = toolId, status = "succeeded", verified = true,
+                native_operation = "BIMCraft live MCP tools/call " + mcpName,
+                native_object_ids = Array.Empty<string>(), observation, saved = false,
+                save_reopen = "not_performed"
+            });
+        }
+
+        if (!arguments.TryGetProperty("text", out JsonElement textNode) ||
+            textNode.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException("BIMCraft script action requires its live MCP text parameter.");
+        string script = textNode.GetString() ?? "";
+        if (string.IsNullOrWhiteSpace(script) || script.Length > 250_000)
+            throw new InvalidDataException("BIMCraft native script text is empty or exceeds the allowed limit.");
+        if (arguments.TryGetProperty("atomic", out JsonElement atomic) && atomic.ValueKind == JsonValueKind.False)
+            throw new InvalidOperationException("NextAI only executes atomic BIMCraft command batches.");
+        ValidateLiveBimCraftScript(script);
+
+        JsonElement before = CallTool("inspect_model", new { });
+        JsonElement preview = CallTool("script", new { text = script, atomic = true, dry_run = true });
+        if (IndicatesFailure(preview))
+            throw new InvalidOperationException("BIMCraft native script dry-run failed: " + preview.GetRawText());
+        JsonElement execution = CallTool("script", new { text = script, atomic = true, dry_run = false });
+        if (IndicatesFailure(execution))
+            throw new InvalidOperationException("BIMCraft atomic native script failed: " + execution.GetRawText());
+        JsonElement after = CallTool("inspect_model", new { });
+        if (string.Equals(before.GetRawText(), after.GetRawText(), StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft execution returned without a changed model inspection; the native result is not verified.");
+        List<string> objectIds = CollectModelObjectIds(after);
+        if (objectIds.Count == 0)
+            throw new InvalidOperationException("BIMCraft model inspection did not expose native object identifiers; execution cannot be reported as verified.");
+        string[] commands = script.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim().Split(new[] { ' ', '\\t' }, 2, StringSplitOptions.RemoveEmptyEntries)[0])
+            .ToArray();
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, host_id = "bimcraft", host_version = _serverVersion,
+            document_id = activeDocument, tool_id = toolId, status = "succeeded", verified = true,
+            native_operation = "BIMCraft MCP script atomic execution; live commands: " + string.Join(", ", commands),
+            native_object_ids = objectIds, dry_run = preview, execution,
+            post_execution_inspection = after,
+            verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private void ValidateLiveBimCraftScript(string script)
+    {
+        Dictionary<string, JsonElement> records = LoadCommandRecords();
+        string[] lines = script.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0 || lines.Length > 500)
+            throw new InvalidDataException("BIMCraft native action must contain between 1 and 500 command lines.");
+        var forbidden = new HashSet<string>(new[]
+        {
+            "new_model", "open", "save", "undo", "redo", "script",
+            "pyaddin_save", "pyaddin_run", "pyaddin_button"
+        }, StringComparer.OrdinalIgnoreCase);
+        foreach (string raw in lines)
+        {
+            string line = raw.Trim();
+            int split = line.IndexOfAny(new[] { ' ', '\\t' });
+            if (split <= 0 || split == line.Length - 1)
+                throw new InvalidDataException("Every BIMCraft script line must contain a live command ID and a JSON parameter object.");
+            string commandId = line.Substring(0, split);
+            if (forbidden.Contains(commandId))
+                throw new InvalidOperationException("BIMCraft command " + commandId + " is forbidden by the native action policy.");
+            JsonElement record;
+            if (!records.TryGetValue(commandId, out record))
+                throw new InvalidOperationException("BIMCraft command is absent from the current live list_commands catalogue: " + commandId);
+            if (record.TryGetProperty("undoable", out JsonElement undoable) && undoable.ValueKind == JsonValueKind.False)
+                throw new InvalidOperationException("BIMCraft command is not undoable: " + commandId);
+            if (record.TryGetProperty("registration_kind", out JsonElement kind) &&
+                kind.ValueKind == JsonValueKind.String && kind.GetString() != "edit")
+                throw new InvalidOperationException("BIMCraft command is not registered as a native edit: " + commandId);
+            using JsonDocument parameters = JsonDocument.Parse(line.Substring(split).Trim());
+            if (parameters.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("BIMCraft command parameters must be a JSON object: " + commandId);
+        }
+    }
+
+    private static List<string> CollectModelObjectIds(JsonElement inspection)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        CollectModelObjectIds(inspection, ids, false, 0);
+        return ids.OrderBy(value => value, StringComparer.Ordinal).ToList();
+    }
+
+    private static void CollectModelObjectIds(JsonElement value, HashSet<string> ids, bool insideElementCollection, int depth)
+    {
+        if (depth > 20) return;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (insideElementCollection)
+            {
+                foreach (string key in new[] { "element_id", "object_id", "entity_id", "uuid", "id" })
+                    if (value.TryGetProperty(key, out JsonElement id) &&
+                        id.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                    {
+                        ids.Add(id.ToString());
+                        break;
+                    }
+            }
+            foreach (JsonProperty property in value.EnumerateObject())
+            {
+                bool collection = property.Name is "elements" or "objects" or "entities" or "items" or "components" or "instances";
+                CollectModelObjectIds(property.Value, ids, insideElementCollection || collection, depth + 1);
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement item in value.EnumerateArray())
+                CollectModelObjectIds(item, ids, insideElementCollection, depth + 1);
+    }
+
     public object CaptureNativeUiCatalog()
     {
         return new
@@ -683,6 +932,9 @@ public sealed class BIMCraftMcpService : IDisposable
                 actions_invoked = false
             },
             mcp_tools = _mcpTools.Values.Select(item => item.Clone()).ToArray(),
+            available_native_tools = BuildLiveNativeTools(),
+            document_id = _activeDocumentId,
+            session_id = _sessionId,
             native_command_catalog = _nativeCommandCatalog.ValueKind == JsonValueKind.Undefined
                 ? JsonSerializer.SerializeToElement(Array.Empty<object>())
                 : _nativeCommandCatalog.Clone()
@@ -691,9 +943,14 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private void WriteHeartbeat(bool connected)
     {
+        if (connected && IsConnected)
+            _activeDocumentId = ResolveActiveDocumentId();
         HostHandoffStore.WriteConnectorStatus(
             "bimcraft", "BIMCraft", _serverVersion, "bimcraft-local-mcp", AdapterVersion,
-            connected, connected ? CaptureNativeUiCatalog() : null);
+            connected, connected ? CaptureNativeUiCatalog() : null,
+            availableNativeTools: connected ? BuildLiveNativeTools() : null,
+            documentId: connected ? _activeDocumentId : string.Empty,
+            sessionId: connected ? _sessionId : null);
     }
 
     public void Dispose()
