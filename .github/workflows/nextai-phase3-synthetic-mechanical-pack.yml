@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install Parquet reader
+        run: python -m pip install --disable-pip-version-check pyarrow
       - name: Validate mechanical reference materializer
         run: python -m unittest discover -s tests/nextai -p 'test_phase3_mechanical_reference_materializer.py' -v
       - name: Fetch 300 Apache-2.0 Zero-to-CAD mechanical references
