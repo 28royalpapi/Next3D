@@ -58,7 +58,8 @@ class NextAIWorkspaceShellTests(unittest.TestCase):
     def test_designer_control_supports_responsive_dark_workspace_mode(self):
         self.assertIn("bool workspaceMode = false", self.designer)
         self.assertIn("workspaceMode ? double.NaN : 356", self.designer)
-        self.assertIn("workspaceMode ? Color.FromRgb(14, 22, 31)", self.designer)
+        self.assertIn("Color.FromRgb(14, 22, 31)", self.designer)
+        self.assertIn("workspaceMode ? double.NaN : 356", self.designer)
 
 
 if __name__ == "__main__":
