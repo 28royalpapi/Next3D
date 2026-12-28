@@ -606,6 +606,7 @@ public sealed class BIMCraftMcpService : IDisposable
                     JsonSerializer.Serialize(new
                     {
                         request_id = requestId,
+                        operation_id = nativeEnvelope.RootElement.GetProperty("operation_id").GetString() ?? "",
                         host_id = "bimcraft",
                         status = "failed",
                         verified = false,
@@ -776,6 +777,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private string ExecuteTypedNativeAction(JsonElement action)
     {
         string requestId = action.GetProperty("request_id").GetString() ?? "";
+        string operationId = action.GetProperty("operation_id").GetString() ?? "";
         string expectedDocument = action.GetProperty("document_id").GetString() ?? "";
         string activeDocument = ResolveActiveDocumentId();
         if (!string.Equals(activeDocument, expectedDocument, StringComparison.Ordinal))
@@ -798,7 +800,7 @@ public sealed class BIMCraftMcpService : IDisposable
             JsonElement observation = CallTool(mcpName, arguments.Clone());
             return JsonSerializer.Serialize(new
             {
-                request_id = requestId, host_id = "bimcraft", host_version = _serverVersion,
+                request_id = requestId, operation_id = operationId, host_id = "bimcraft", host_version = _serverVersion,
                 document_id = activeDocument, tool_id = toolId, status = "succeeded", verified = true,
                 native_operation = "BIMCraft live MCP tools/call " + mcpName,
                 native_object_ids = Array.Empty<string>(), observation, saved = false,
