@@ -325,7 +325,8 @@
     "The Phase 2 10,000-step final adapter, training result and training configuration have now been retrieved from Kaggle and independently SHA-256 verified. Their private Phase 2 adapter dataset has been created; read-back verification and attachment to the unpublished Phase 3 kernel remain pending.",
     "Do not use blind test images or their outputs in training, prompt tuning or dataset generation.",
     "A model fine-tune cannot replace missing SDK/API connector functionality, application permissions, native undo or persistence verification.",
-    "A successful Kaggle run does not prove that the Windows desktop operator works."
+    "A successful Kaggle run does not prove that the Windows desktop operator works.",
+    "Do not use the automated Innerscene DXF downloads as source data: 11 of 12 returned anti-bulk-download guard decoys and M-101 returned HTTP 429. Zero original DXF/PDF/SVG files were accepted; only individually authorized source files that pass signature and hash checks may be admitted."
   ],
   "reference_contract_file": "phase3_four_host_reconstruction_contract.v1.json",
   "user_requirement": "For every architecture or same-building MEP reference package, the exact same source drawing bundle and confirmed requirements must be independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using that host's own live native tools. Cross-host export/conversion is not a reconstruction.",
@@ -569,5 +570,15 @@
       "Implement connected Revit MEP systems and coordinated cross-host validation only after source dimensions, levels, types and user-approved requirements are available.",
       "Capture native MEP source-to-output action traces in each required host; schematic builders are not evidence of a coordinated engineering design."
     ]
+  },
+  "reference_source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "workflow_run_id": 52309737807,
+    "indexed_sheets_attempted": 12,
+    "anti_bulk_guard_decoys_rejected": 11,
+    "http_429": 1,
+    "accepted_original_files": 0,
+    "source_page_user_approval": "Four committed preview PNGs are approved for reference use; this does not approve the automated guard decoys or establish a complete 14-sheet source package.",
+    "next_action": "Obtain the original files through the site's permitted individual download workflow or an authorized source bundle, then validate file signatures, sheet identity, level and SHA-256 before training admission."
   }
 }
