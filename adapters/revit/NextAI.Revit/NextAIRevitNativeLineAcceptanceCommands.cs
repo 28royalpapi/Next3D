@@ -94,7 +94,7 @@ internal static class RevitNativeLineAcceptance
     {
         if (!long.TryParse(elementIdText, NumberStyles.None, CultureInfo.InvariantCulture, out long numericId))
             throw new InvalidDataException("The acceptance receipt contains an invalid Revit ElementId.");
-        ElementId id = new(numericId);
+        ElementId id = RevitNativeToolDispatcher.CreateElementId(numericId);
         if (document.GetElement(id) is not ModelCurve curve ||
             curve.Location is not LocationCurve location)
             throw new InvalidOperationException("The expected native Revit ModelCurve is missing.");
