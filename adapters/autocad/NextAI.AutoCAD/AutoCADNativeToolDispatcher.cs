@@ -222,11 +222,15 @@ internal static class AutoCADNativeToolDispatcher
 
         ObjectId objectId = database.GetObjectId(false, new Handle(rawHandle), 0);
         string layer;
+        Point3d previousStart;
+        Point3d previousEnd;
         using (document.LockDocument())
         using (Transaction transaction = database.TransactionManager.StartTransaction())
         {
             if (transaction.GetObject(objectId, OpenMode.ForWrite, false) is not Line line)
                 throw new InvalidOperationException("AutoCAD object handle does not identify a native LINE entity.");
+            previousStart = line.StartPoint;
+            previousEnd = line.EndPoint;
             line.StartPoint = start;
             line.EndPoint = end;
             layer = line.Layer;
@@ -250,6 +254,9 @@ internal static class AutoCADNativeToolDispatcher
             tool_id = "autocad.modify_line", status = "succeeded", verified = true,
             native_operation = "Autodesk.AutoCAD.DatabaseServices.Line endpoint edit in committed DWG transaction",
             native_object_ids = new[] { objectId.Handle.ToString() },
+            previous_geometry = new {
+                start_drawing_units = new[] { previousStart.X, previousStart.Y, previousStart.Z },
+                end_drawing_units = new[] { previousEnd.X, previousEnd.Y, previousEnd.Z } },
             geometry = new { start_drawing_units = new[] { start.X, start.Y, start.Z },
                 end_drawing_units = new[] { end.X, end.Y, end.Z }, length_mm = measured, layer },
             verification = new { object_read_back = true, endpoints_match = true },
