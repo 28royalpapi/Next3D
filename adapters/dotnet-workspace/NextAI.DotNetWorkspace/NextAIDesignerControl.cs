@@ -355,6 +355,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             message.IndexOf("validated", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("verified", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("rejected", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("could not queue", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("not completed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0)
