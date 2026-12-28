@@ -1091,6 +1091,43 @@ def conversation_batch_for_collator(
     }
 
 
+def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any], str]:
+    """Require a machine-readable PASS from the real four-host desktop receipt validator."""
+    gate_path = path.resolve()
+    if not gate_path.is_file():
+        raise ValueError("The four-host native connector acceptance gate report does not exist.")
+    try:
+        gate = json.loads(gate_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read the four-host native acceptance gate report: {exc}") from exc
+    if not isinstance(gate, dict):
+        raise ValueError("The four-host native acceptance gate report must be a JSON object.")
+
+    required_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    host_results = gate.get("hosts")
+    if (
+        gate.get("schema_version") != "nextai.native-connector-acceptance-gate.v1"
+        or gate.get("status") != "PASS"
+        or gate.get("phase3_gpu_training_authorized_by_native_gate") is not True
+        or not isinstance(host_results, dict)
+        or set(host_results) != required_hosts
+    ):
+        raise ValueError("Phase 3 requires an overall PASS covering exactly AutoCAD, Revit, FreeCAD and BIMCraft.")
+
+    for host in sorted(required_hosts):
+        result = host_results.get(host)
+        if (
+            not isinstance(result, dict)
+            or result.get("status") != "PASS"
+            or result.get("errors") not in ([], None)
+            or not isinstance(result.get("receipt"), str)
+            or not result.get("receipt", "").strip()
+        ):
+            raise ValueError(f"The native desktop acceptance gate is not a valid PASS for {host}.")
+
+    return gate, hashlib.sha256(gate_path.read_bytes()).hexdigest()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
@@ -1098,6 +1135,8 @@ def main() -> int:
                         help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
+    parser.add_argument("--native-acceptance-gate", type=Path,
+                        help="Four-host real-desktop PASS report from validate_nextai_native_connector_acceptance.py; mandatory for Phase 3 runs.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
@@ -1148,6 +1187,8 @@ def main() -> int:
     phase2_final_steps_completed = None
     phase2_cumulative_steps_completed = None
     phase2_receipt_adapter_fingerprint = None
+    native_connector_acceptance_gate = None
+    native_connector_acceptance_gate_sha256 = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -1195,6 +1236,18 @@ def main() -> int:
         parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
     if args.phase3 and args.phase2_final_receipt is None and not is_phase3_resume:
         parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
+    if args.phase3 and args.native_acceptance_gate is None:
+        parser.error("Phase 3 requires the four-host native desktop acceptance PASS report.")
+    if args.phase3:
+        try:
+            native_connector_acceptance_gate, native_connector_acceptance_gate_sha256 = (
+                validate_native_connector_acceptance_gate(args.native_acceptance_gate)
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.native_acceptance_gate is not None:
+        parser.error("--native-acceptance-gate is only valid with --phase3.")
+
     if not args.phase3 and args.phase2_final_receipt is not None:
         parser.error("--phase2-final-receipt is only valid with --phase3.")
     if args.initial_adapter is not None and args.resume_from_checkpoint is not None:
@@ -1221,6 +1274,11 @@ def main() -> int:
                     raise ValueError("Phase 3 resume dataset fingerprint differs from the original run.")
                 if previous_profile != phase3_profile_sha256:
                     raise ValueError("Phase 3 resume training profile differs from the original run.")
+                previous_gate_sha256 = str(
+                    resume_previous_config.get("native_connector_acceptance_gate_sha256") or ""
+                )
+                if previous_gate_sha256 != native_connector_acceptance_gate_sha256:
+                    raise ValueError("Phase 3 resume native desktop acceptance gate differs from the original verified run.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
                 phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
@@ -1500,6 +1558,11 @@ def main() -> int:
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_schema_version": (
+            native_connector_acceptance_gate.get("schema_version")
+            if args.phase3 and native_connector_acceptance_gate else None
+        ),
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
@@ -1652,6 +1715,11 @@ def main() -> int:
         "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if args.phase3 else None,
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if args.phase3 else None,
         "phase3_profile_sha256": phase3_profile_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
+        "native_connector_acceptance_gate_schema_version": (
+            native_connector_acceptance_gate.get("schema_version")
+            if args.phase3 and native_connector_acceptance_gate else None
+        ),
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if args.phase3 else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if args.phase3 else None,
         "phase2_final_steps_completed": phase2_final_steps_completed if args.phase3 else None,
