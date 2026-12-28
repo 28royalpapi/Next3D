@@ -972,9 +972,9 @@ public sealed class BIMCraftMcpService : IDisposable
         string afterHash = ModelSnapshotHash(after);
         if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft execution returned without a changed model inspection; the native result is not verified.");
-        List<string> objectIds = CollectModelObjectIds(after);
+        List<string> objectIds = CollectAffectedNativeObjectIds(before, after, execution);
         if (objectIds.Count == 0)
-            throw new InvalidOperationException("BIMCraft model inspection did not expose native object identifiers; execution cannot be reported as verified.");
+            throw new InvalidOperationException("BIMCraft native execution and post-inspection exposed no affected object identifiers; execution cannot be reported as verified.");
         string[] commands = script.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Trim().Split(new[] { ' ', '\t' }, 2, StringSplitOptions.RemoveEmptyEntries)[0])
             .ToArray();
@@ -1017,9 +1017,9 @@ public sealed class BIMCraftMcpService : IDisposable
         string afterHash = ModelSnapshotHash(after);
         if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft execute returned without a changed model inspection; the native operation is not verified.");
-        List<string> objectIds = CollectModelObjectIds(after);
+        List<string> objectIds = CollectAffectedNativeObjectIds(before, after, execution);
         if (objectIds.Count == 0)
-            throw new InvalidOperationException("BIMCraft post-execution inspection exposed no native object identifiers; this operation cannot be reported as verified.");
+            throw new InvalidOperationException("BIMCraft execution and post-inspection exposed no affected native object identifiers. The operation cannot be reported as verified.");
 
         return JsonSerializer.Serialize(new
         {
@@ -1078,6 +1078,8 @@ public sealed class BIMCraftMcpService : IDisposable
             ids.ValueKind == JsonValueKind.Array
             ? ids.EnumerateArray().Select(item => item.ToString()).ToArray()
             : Array.Empty<string>();
+        if (affectedIds.Length == 0)
+            throw new InvalidOperationException("The target BIMCraft action receipt contains no affected native object IDs; undo cannot return a truthful object receipt.");
         return JsonSerializer.Serialize(new
         {
             request_id = requestId, operation_id = operationId,
@@ -1085,7 +1087,7 @@ public sealed class BIMCraftMcpService : IDisposable
             document_id = activeDocument, tool_id = "bimcraft.undo_native_action",
             status = "succeeded", verified = true,
             native_operation = "BIMCraft live MCP execute command=undo",
-            native_object_ids = affectedIds.Length > 0 ? affectedIds : new[] { targetRequestId },
+            native_object_ids = affectedIds,
             undo_of_request_id = targetRequestId,
             pre_undo_model_sha256 = currentHash,
             restored_model_sha256 = restoredHash,
@@ -1119,9 +1121,9 @@ public sealed class BIMCraftMcpService : IDisposable
         string afterHash = ModelSnapshotHash(after);
         if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft did not show a changed model after the floor-plan script.");
-        List<string> ids = CollectModelObjectIds(after);
+        List<string> ids = CollectAffectedNativeObjectIds(before, after, execution);
         if (ids.Count == 0)
-            throw new InvalidOperationException("BIMCraft post-execution inspection returned no native model object IDs; the floor plan cannot be marked verified.");
+            throw new InvalidOperationException("BIMCraft floor-plan execution and post-inspection exposed no new native object identifiers; the floor plan cannot be marked verified.");
 
         return JsonSerializer.Serialize(new
         {
@@ -1181,6 +1183,20 @@ public sealed class BIMCraftMcpService : IDisposable
         var ids = new HashSet<string>(StringComparer.Ordinal);
         CollectModelObjectIds(inspection, ids, false, 0);
         return ids.OrderBy(value => value, StringComparer.Ordinal).ToList();
+    }
+
+    private static List<string> CollectAffectedNativeObjectIds(
+        JsonElement before, JsonElement after, JsonElement execution)
+    {
+        // Prefer exact IDs returned by the native execution result. If the host
+        // doesn't return them, only newly observed object IDs are accepted.
+        List<string> executionIds = CollectModelObjectIds(execution);
+        if (executionIds.Count > 0) return executionIds;
+        HashSet<string> beforeIds = CollectModelObjectIds(before).ToHashSet(StringComparer.Ordinal);
+        return CollectModelObjectIds(after)
+            .Where(id => !beforeIds.Contains(id))
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToList();
     }
 
     private static void CollectModelObjectIds(JsonElement value, HashSet<string> ids, bool insideElementCollection, int depth)
