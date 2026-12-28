@@ -15,6 +15,19 @@ internal static class RevitNativeToolDispatcher
     internal const string SchemaVersion = "revit-native-api-1.0.0";
     internal static readonly string SessionId = Guid.NewGuid().ToString("N");
 
+    // Revit 2021–2024 exposes ElementId(int); Revit 2025+ uses 64-bit IDs.
+    // Select the API-correct constructor at compile time for each pinned target runtime.
+    internal static ElementId CreateElementId(long value)
+    {
+#if NET8_0_OR_GREATER
+        return CreateElementId(value);
+#else
+        if (value < int.MinValue || value > int.MaxValue)
+            throw new InvalidDataException("The Revit 2021–2024 ElementId value exceeds the 32-bit API range.");
+        return new ElementId((int)value);
+#endif
+    }
+
     internal static string ActiveDocumentId(Document? document)
     {
         if (document is null) return string.Empty;
@@ -216,7 +229,7 @@ internal static class RevitNativeToolDispatcher
         if (!long.TryParse(ReadString(arguments, "element_id"), System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out long elementValue))
             throw new InvalidDataException("Revit element_id must be a numeric native ElementId.");
-        ElementId elementId = new ElementId(elementValue);
+        ElementId elementId = CreateElementId(elementValue);
         if (document.GetElement(elementId) is not ModelCurve modelCurve ||
             modelCurve.Location is not LocationCurve location)
             throw new InvalidOperationException("The requested Revit ElementId is not a native ModelCurve.");
@@ -349,7 +362,7 @@ internal static class RevitNativeToolDispatcher
                 if (!long.TryParse(value, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out long numeric))
                     throw new InvalidDataException("The target Revit ElementId is invalid: " + value);
-                ElementId id = new ElementId(numeric);
+                ElementId id = CreateElementId(numeric);
                 if (document.GetElement(id) is not null) elementIds.Add(id);
             }
             if (elementIds.Count == 0)
