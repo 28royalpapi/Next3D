@@ -205,6 +205,32 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_controlled_mechanical_seed_json_schemas_match_the_two_source_specs(self):
+        from jsonschema import Draft202012Validator
+
+        registry = json.loads((PHASE3_DIR / "nested_native_tool_contracts.v1.json").read_text(encoding="utf-8"))
+        schema = registry["contracts"]["controlled_mechanical_part_seed"]["spec_json_schema"]
+        validator = Draft202012Validator(schema)
+        for drawing_id in ("MCH-001", "MCH-002"):
+            spec = json.loads(
+                (PHASE3_DIR / "mechanical" / f"{drawing_id}_geometry_spec.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(list(validator.iter_errors(spec)), [], drawing_id)
+
+            wrong_units = json.loads(json.dumps(spec))
+            wrong_units["units"] = "in"
+            self.assertTrue(list(validator.iter_errors(wrong_units)), drawing_id + " wrong units")
+
+            wrong_hosts = json.loads(json.dumps(spec))
+            wrong_hosts["required_hosts"] = ["autocad", "revit"]
+            self.assertTrue(list(validator.iter_errors(wrong_hosts)), drawing_id + " wrong host allocation")
+
+        invalid_bracket = json.loads(
+            (PHASE3_DIR / "mechanical" / "MCH-001_geometry_spec.json").read_text(encoding="utf-8")
+        )
+        invalid_bracket["geometry"]["web_holes"]["diameter"] = 14
+        self.assertTrue(list(validator.iter_errors(invalid_bracket)))
+
     def test_mechanical_training_prompt_binds_only_autocad_and_freecad_native_part_schemas(self):
         family = "mechanical_part_assembly_interpretation"
         records = {
