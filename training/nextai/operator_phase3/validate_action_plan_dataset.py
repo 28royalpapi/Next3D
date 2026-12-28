@@ -40,6 +40,11 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     require(record.get("split") in SPLITS, f"{rid}: invalid split")
     host = record.get("host")
     require(host in HOSTS, f"{rid}: unsupported host")
+    require(record.get("task_family"), f"{rid}: task_family is required")
+    require(record.get("drawing_id") or (record.get("reference_image") or {}).get("drawing_id"),
+            f"{rid}: drawing identity is required")
+    require(record.get("discipline"), f"{rid}: discipline is required")
+    require(record.get("level"), f"{rid}: drawing level is required")
     image = record.get("reference_image") or {}
     image_path = (root / str(image.get("path") or "")).resolve()
     require(image_path.is_file() and image_path.is_relative_to(root.resolve()),
@@ -60,6 +65,9 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
             f"{rid}: no Phase 3 principles linked")
     catalogue = record.get("host_capability_catalogue") or {}
     require(catalogue.get("host") == host, f"{rid}: capability catalogue host mismatch")
+    require(catalogue.get("application") and catalogue.get("application_version"),
+            f"{rid}: exact host application and version are required")
+    require(catalogue.get("catalogue_version"), f"{rid}: capability catalogue version is required")
     tools = catalogue.get("tools")
     require(isinstance(tools, list) and tools, f"{rid}: host tool catalogue is empty")
     tool_index = {}
@@ -70,7 +78,8 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
         require(tool.get("schema_version") and tool.get("schema_sha256"),
                 f"{rid}: tool schema version/hash missing")
         require(tool.get("purpose") and tool.get("preconditions") is not None
-                and tool.get("limitations") is not None,
+                and tool.get("side_effects") is not None and tool.get("limitations") is not None
+                and tool.get("units") is not None and tool.get("verification_method"),
                 f"{rid}: capability explanation incomplete for {tid}")
         canonical = json.dumps(schema, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         require(hashlib.sha256(canonical).hexdigest() == tool["schema_sha256"],
@@ -103,8 +112,9 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
         require(isinstance(deps, list) and all(dep in action_ids for dep in deps),
                 f"{rid}: dependencies must refer to earlier actions only")
         action_ids.add(aid)
-    require(record.get("review") and record["review"].get("status") == "approved",
-            f"{rid}: record is not human-reviewed")
+    review = record.get("review") or {}
+    require(review.get("status") == "approved" and review.get("reviewer")
+            and review.get("reviewed_at"), f"{rid}: record lacks attributable human approval")
     return {"record_id": rid, "host": host, "split": record["split"],
             "actions": len(actions), "image_sha256": actual_hash}
 
@@ -128,8 +138,8 @@ def validate_dataset(root: Path) -> dict[str, Any]:
             record = json.loads(line)
             result = validate_record(record, root)
             require(result["split"] == split, f"{path}:{line_no}: split mismatch")
-            key = (result["record_id"], split)
-            require(key not in seen, f"duplicate record {key}")
+            key = result["record_id"]
+            require(key not in seen, f"duplicate record_id across dataset: {key}")
             seen.add(key)
             prior_split = image_split.setdefault(result["image_sha256"], split)
             require(prior_split == split,
