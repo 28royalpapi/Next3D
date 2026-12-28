@@ -291,13 +291,30 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
             self.assertEqual(len(row["images"]), 2)
-            mep_row = next(item for item in prepared_rows if item["reference_group_family"] == "coordinated_mep_building")
+            self.assertIn("nextai.multi-storey-building.v1", row["nested_contracts"]["multi_storey_building"]["contract_id"])
+            stair_schema = row["nested_contracts"]["multi_storey_building"]["staircase"]
+            self.assertIn("dog_leg", stair_schema["type"])
+            self.assertEqual(
+                set(row["nested_contracts"]["multi_storey_building"]["host_representation"]),
+                {"autocad"},
+            )
+            self.assertIn("nested_contract_registry_sha256", row)
+            mep_row = next(
+                item for item in prepared_rows
+                if item["reference_group_family"] == "coordinated_mep_building"
+                and item["host_scope"] == ["revit"]
+            )
             self.assertEqual(len(mep_row["images"]), 8)
+            mep_scope = mep_row["nested_contracts"]["mep_drawing_scope"]["revit"]
+            self.assertTrue(any("not connected Pipe systems" in item for item in mep_scope["limitations"]))
             mep_user = next(message for message in mep_row["messages"] if message["role"] == "user")
             self.assertEqual(
                 sum(1 for part in mep_user["content"] if part.get("type") == "image"),
                 8,
             )
+            mep_prompt = next(part["text"] for part in mep_user["content"] if part.get("type") == "text")
+            self.assertIn("not connected Pipe systems", mep_prompt)
+            self.assertIn("dog_leg", mep_prompt)
             self.assertTrue(all((output / image_path).is_file() for image_path in mep_row["images"]))
             ordered_indices, curriculum_report = build_progressive_curriculum_order(
                 prepared_rows,
