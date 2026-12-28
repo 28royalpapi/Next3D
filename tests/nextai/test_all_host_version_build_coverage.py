@@ -19,6 +19,8 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
         cls.modern_workflow = (ROOT / ".github/workflows/nextai-operator-toolbar-validation.yml").read_text(encoding="utf-8")
         cls.legacy_workflow = (ROOT / ".github/workflows/nextai-legacy-sdk-build.yml").read_text(encoding="utf-8")
         cls.freecad_workflow = (ROOT / ".github/workflows/nextai-windows-standalone.yml").read_text(encoding="utf-8")
+        cls.installer = (ROOT / "scripts/Install-NextAI-Connectors.ps1").read_text(encoding="utf-8")
+        cls.build_script = (ROOT / "scripts/build-nextai-windows-addins.ps1").read_text(encoding="utf-8")
         cls.acceptance = json.loads(
             (ROOT / "training/nextai/operator_phase3/native_desktop_operator_acceptance_matrix.v1.json").read_text(encoding="utf-8")
         )
@@ -108,9 +110,9 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
             with self.subTest(host=host):
                 cases = self.acceptance["hosts"][host]["version_acceptance_cases"]
                 years = {int(item["application_year"]) for item in cases}
-                start_year = 2015 if host == "autocad" else 2014
+                start_year = 2014
                 self.assertEqual(years, set(range(start_year, 2028)))
-                self.assertEqual(len(cases), 15 if host == "autocad" else 16)
+                self.assertEqual(len(cases), 16)
                 self.assertTrue(all(item["exact_host_test_required"] for item in cases))
                 self.assertTrue(all(item["actual_desktop_status"] == "NOT_RUN" for item in cases))
                 self.assertTrue(all("real_host_undo" in item["required_evidence"] or
@@ -118,6 +120,13 @@ class EveryHostVersionCoverageTests(unittest.TestCase):
                                     for item in cases))
         acad = self.acceptance["hosts"]["autocad"]["version_acceptance_cases"]
         revit = self.acceptance["hosts"]["revit"]["version_acceptance_cases"]
+        autocad_2014 = next(item for item in acad if item["application_year"] == "2014")
+        self.assertEqual(autocad_2014["variant"], "local_autodesk_19_1_net40")
+        self.assertEqual(autocad_2014["api_compile_status"], "LOCAL_EXACT_19_1_SDK_COMPILE_REQUIRED")
+        self.assertEqual(autocad_2014["actual_desktop_status"], "NOT_RUN")
+        self.assertIn("2014", self.acceptance["hosts"]["autocad"]["version_targets"])
+        self.assertIn('$autoCADYears = @("2014","2015"', self.installer)
+        self.assertIn('"2014" { return "net40" }', self.build_script)
         self.assertEqual(
             {item["variant"] for item in acad if item["application_year"] == "2025"},
             {"before_update_1.4_net8", "update_1.4_plus_net10"},
