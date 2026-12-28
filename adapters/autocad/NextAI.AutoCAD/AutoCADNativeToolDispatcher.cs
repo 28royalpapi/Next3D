@@ -275,7 +275,7 @@ internal static class AutoCADNativeToolDispatcher
     }
 
     private static Solid3d CreateMechanicalCylinder(
-        double length, double radius, Point3d basePoint, Vector3d rotateAxis,
+        double length, double radius, Point3d centerPoint, Vector3d rotateAxis,
         double rotateRadians, double scale)
     {
         var cylinder = new Solid3d();
@@ -283,7 +283,7 @@ internal static class AutoCADNativeToolDispatcher
         if (Math.Abs(rotateRadians) > 1e-12)
             cylinder.TransformBy(Matrix3d.Rotation(rotateRadians, rotateAxis, Point3d.Origin));
         cylinder.TransformBy(Matrix3d.Displacement(new Vector3d(
-            basePoint.X * scale, basePoint.Y * scale, basePoint.Z * scale)));
+            centerPoint.X * scale, centerPoint.Y * scale, centerPoint.Z * scale)));
         return cylinder;
     }
 
@@ -339,7 +339,7 @@ internal static class AutoCADNativeToolDispatcher
                     if (cx - holeD / 2 < 0 || cx + holeD / 2 > x || holeZ - holeD / 2 < baseT || holeZ + holeD / 2 > z)
                         throw new InvalidDataException("A web hole lies outside the web envelope.");
                     using (Solid3d cutter = CreateMechanicalCylinder(webT + 2, holeD / 2,
-                        new Point3d(cx, -1, holeZ), Vector3d.XAxis, -Math.PI / 2, scale))
+                        new Point3d(cx, webT / 2, holeZ), Vector3d.XAxis, -Math.PI / 2, scale))
                         shape.BooleanOperation(BooleanOperationType.BoolSubtract, cutter);
                 }
 
@@ -354,10 +354,10 @@ internal static class AutoCADNativeToolDispatcher
                         cx, slotY, baseT / 2, scale))
                         shape.BooleanOperation(BooleanOperationType.BoolSubtract, box);
                     using (Solid3d left = CreateMechanicalCylinder(baseT + 2, radius,
-                        new Point3d(cx - spacing / 2, slotY, -1), Vector3d.XAxis, 0, scale))
+                        new Point3d(cx - spacing / 2, slotY, baseT / 2), Vector3d.XAxis, 0, scale))
                         shape.BooleanOperation(BooleanOperationType.BoolSubtract, left);
                     using (Solid3d right = CreateMechanicalCylinder(baseT + 2, radius,
-                        new Point3d(cx + spacing / 2, slotY, -1), Vector3d.XAxis, 0, scale))
+                        new Point3d(cx + spacing / 2, slotY, baseT / 2), Vector3d.XAxis, 0, scale))
                         shape.BooleanOperation(BooleanOperationType.BoolSubtract, right);
                 }
                 return shape;
@@ -382,7 +382,7 @@ internal static class AutoCADNativeToolDispatcher
                     double length = PositiveSpecNumber(segment, "length");
                     double diameter = PositiveSpecNumber(segment, "diameter");
                     using (Solid3d cylinder = CreateMechanicalCylinder(length, diameter / 2,
-                        new Point3d(cursor, 0, 0), Vector3d.YAxis, Math.PI / 2, scale))
+                        new Point3d(cursor + length / 2, 0, 0), Vector3d.YAxis, Math.PI / 2, scale))
                     {
                         if (shape is null) shape = (Solid3d)cylinder.Clone();
                         else shape.BooleanOperation(BooleanOperationType.BoolUnite, cylinder);
