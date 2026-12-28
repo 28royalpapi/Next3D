@@ -61,7 +61,52 @@ The macro no longer closes an unrelated active FreeCAD document and will not ove
 
 BIMCraft's floor-plan builder now places native wall-hosted openings for the evidenced `Simple door` and `Fixed` window presets. It derives the placement point from the referenced room wall and offset, creates a dimensioned native type, and requires the live `type`, `door` and `window` commands to advertise the exact parameters before dry-run. Other presets are rejected until a matching live family/type is selected and verified. Revit now exposes `revit.create_mep_schematic`, which creates editable native DetailCurve/TextNote overlays on the active floor plan and supports receipt-bound undo; it is a 2D schematic tool, not connected Pipe/Duct/CableTray/Conduit systems. BIMCraft's live catalogue exposes native `pipe`, `duct`, `wire`, `ground_conductor`, `down_conductor` and `network` commands through generic `bimcraft.execute`; the composite cross-host MEP orchestration and engineering validation workflow is still outstanding. Do not count schematic overlays as connected MEP systems or engineering validation.
 
-## 6. Run the four-host acceptance gate
+## 6. Capture live host UI and tool-schema evidence
+
+The connector round-trip receipts above prove typed create/edit/native-undo/save/reopen. They do **not** replace the Phase 3 workspace capture. Every positive architecture, MEP, mechanical or edit/undo trace must also be tied to the same running host process/version, a captured screenshot, and the exact live native tool schema and observed UI/MCP surface.
+
+### AutoCAD and Revit
+
+1. Keep the target application open with the intended drawing/project and NextAI add-in active. The add-in refreshes `%LOCALAPPDATA%\NextAI\handoff\connectors\autocad.json` or `revit.json` with its recent live ribbon catalogue and available native tool schemas.
+2. From Windows, use a reviewed binding JSON that pins the exact application version and selects ribbon items by exact tab, panel and observed `id` or `command_parameter`. Each row must also pin the exact native tool ID/schema version and an exact Windows UI Automation locator (automation ID, or exact name + control type + parent path). Do not map controls by approximate labels.
+3. Build the host manifest:
+
+       python training/nextai/operator_phase3/build_phase3_host_session_manifest.py --host autocad --bindings C:\NextAI\phase3\autocad-reviewed-bindings.json --output C:\NextAI\phase3\autocad-session-manifest.json
+
+   For Revit, use `--host revit` and its own reviewed binding file. The builder checks the fresh connector heartbeat, exact version, live ribbon item, enabled/visible state, tool schema fingerprint and exact UIA locator. It fails closed on stale data, duplicate controls, missing tools or schema drift.
+4. With the matching CAD/BIM application in the foreground, capture the actual window:
+
+       python training/nextai/operator_phase3/capture_live_ui_evidence.py --session-manifest C:\NextAI\phase3\autocad-session-manifest.json --output-dir C:\NextAI\phase3\autocad-capture --evidence-root C:\NextAI\phase3
+
+   Use the Revit manifest/output paths for Revit. The script checks the foreground process identity, captures the active window, resolves exactly one enabled UIA control for every ribbon binding, and writes `phase3-ui-capture-bundle.json` plus screenshot/catalogue hashes.
+
+The reviewed binding file is a one-time per-version control-to-tool review. A new host version or changed ribbon/tool schema requires a new review and capture.
+
+### FreeCAD
+
+1. Start the required FreeCAD version, activate the actual workbench being captured (Draft, Sketcher, Part, PartDesign or Arch), and open the intended project.
+2. From FreeCAD's embedded Python console, run the following with the privacy decision for the current workspace:
+
+       from NextAIWorkbench.adapter import write_phase3_capture_manifest
+       result = write_phase3_capture_manifest(privacy_review={"contains_personal_data": False, "redaction_status": "not_needed"})
+       print(result)
+
+   Set `contains_personal_data=True` and `redaction_status="complete"` only after the screenshot/project has actually been redacted. The method reads the active workbench's live QAction/QToolBar state and exact NextAI tool registry; it executes no commands.
+3. Run `capture_live_ui_evidence.py` against the returned manifest path while that FreeCAD process is foregrounded. Capture each workbench separately. A Draft capture does not stand in for PartDesign or Sketcher.
+
+### BIMCraft
+
+1. Start BIMCraft with the same project open and the local Agent/MCP bridge connected in NextAI Desktop. The live bridge reports its exact MCP `tools/list`, `list_commands` catalogue, command parameter descriptions, and adapter tool schemas in the connector heartbeat.
+2. Build the manifest using the live bridge catalogue, explicit privacy review, and the observed BIMCraft executable name (use the actual process name shown in Task Manager):
+
+       python training/nextai/operator_phase3/build_phase3_host_session_manifest.py --host bimcraft --privacy-review C:\NextAI\phase3\bimcraft-privacy-review.json --process-name BIMCraft.exe --output C:\NextAI\phase3\bimcraft-session-manifest.json
+
+   Replace `BIMCraft.exe` with the exact observed executable name if it differs. This path binds live MCP tools and native command IDs to the advertised `bimcraft.execute` schema; it does not invent a visible ribbon button or invoke a command.
+3. Bring the actual BIMCraft window to the foreground and run `capture_live_ui_evidence.py` with the BIMCraft manifest. The screenshot and active process check are still required even though its callable surfaces are MCP commands.
+
+The capture bundle status is deliberately `CAPTURED_READ_ONLY_NOT_YET_A_NATIVE_EXECUTION_TRACE`. It becomes part of a positive training record only when it is paired with a successful host-specific action plan, native action receipts, before/edit/undo/restored state chain, and verified saved native project/reopen evidence. A screenshot/catalogue by itself is not a positive operator trace.
+
+## 7. Run the four-host acceptance gate
 
 After all four final host receipts exist, from the repository root run:
 
