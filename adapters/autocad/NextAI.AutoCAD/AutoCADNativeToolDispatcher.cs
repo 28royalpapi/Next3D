@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.Geometry;
+using Autodesk.AutoCAD.Runtime;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+
+namespace NextAI.AutoCAD;
+
+/// <summary>
+/// Live, host-owned AutoCAD tool schemas and transactional execution for typed NextAI actions.
+/// Toolbar observations are deliberately kept separate from these executable API capabilities.
+/// </summary>
+internal static class AutoCADNativeToolDispatcher
+{
+    internal const string SchemaVersion = "autocad-native-api-1.0.0";
+    internal static readonly string SessionId = Guid.NewGuid().ToString("N");
+
+    internal static IReadOnlyList<object> BuildLiveTools()
+    {
+        using JsonDocument lineSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "units":{"type":"string","enum":["mm","cm","m","in","ft"]},
+            "coordinate_system":{"type":"string","enum":["world"]},
+            "layer":{"type":"string","minLength":1,"maxLength":120}
+          },
+          "required":["start","end","units","coordinate_system"],
+          "additionalProperties":false
+        }
+        """);
+        using JsonDocument inspectSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{},"additionalProperties":false}
+        """);
+        return new object[]
+        {
+            DescribeTool("autocad.create_line", lineSchema.RootElement, false),
+            DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
+        };
+    }
+
+    private static object DescribeTool(string id, JsonElement schema, bool readOnly) => new
+    {
+        host = "autocad",
+        tool_id = id,
+        schema_version = SchemaVersion,
+        schema = JsonSerializer.Deserialize<object>(schema.GetRawText()),
+        schema_sha256 = HostHandoffStore.ComputeSchemaHash(schema),
+        read_only = readOnly
+    };
+
+    internal static string ActiveDocumentId(Document? document) =>
+        document is null ? string.Empty : document.Name;
+
+    internal static string Execute(Document document, JsonElement action)
+    {
+        string requestId = ReadString(action, "request_id");
+        string documentId = ReadString(action, "document_id");
+        string toolId = ReadString(action, "tool_id");
+        if (!string.Equals(document.Name, documentId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The active AutoCAD drawing changed after the action was approved. Refresh the host context.");
+        JsonElement arguments = action.GetProperty("arguments");
+
+        return toolId switch
+        {
+            "autocad.create_line" => CreateLine(document, requestId, arguments),
+            "autocad.inspect_drawing" => Inspect(document, requestId),
+            _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
+        };
+    }
+
+    private static string CreateLine(Document document, string requestId, JsonElement arguments)
+    {
+        Database database = document.Database;
+        string units = ReadString(arguments, "units");
+        if (ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidOperationException("AutoCAD line creation currently accepts only world coordinate system coordinates.");
+        double inputToMillimetres = units switch
+        {
+            "mm" => 1.0,
+            "cm" => 10.0,
+            "m" => 1000.0,
+            "in" => 25.4,
+            "ft" => 304.8,
+            _ => throw new InvalidOperationException("Unsupported line input unit: " + units)
+        };
+        double drawingUnitToMillimetres = database.Insunits switch
+        {
+            UnitsValue.Millimeters => 1.0,
+            UnitsValue.Centimeters => 10.0,
+            UnitsValue.Meters => 1000.0,
+            UnitsValue.Inches => 25.4,
+            UnitsValue.Feet => 304.8,
+            _ => throw new InvalidOperationException(
+                "The active DWG has unitless or unsupported INSUNITS. Set drawing units explicitly before native coordinate conversion.")
+        };
+        double scale = inputToMillimetres / drawingUnitToMillimetres;
+        Point3d start = ReadPoint(arguments.GetProperty("start"), scale);
+        Point3d end = ReadPoint(arguments.GetProperty("end"), scale);
+        if (start.DistanceTo(end) <= 1e-9)
+            throw new InvalidOperationException("A native AutoCAD line must have non-zero length.");
+
+        string layerName = arguments.TryGetProperty("layer", out JsonElement layerValue) &&
+            layerValue.ValueKind == JsonValueKind.String
+            ? (layerValue.GetString() ?? "NEXTAI-ASSISTANT").Trim()
+            : "NEXTAI-ASSISTANT";
+        if (string.IsNullOrWhiteSpace(layerName) || layerName.Length > 120)
+            throw new InvalidOperationException("The requested AutoCAD layer name is invalid.");
+
+        ObjectId lineId;
+        using (document.LockDocument())
+        using (Transaction transaction = database.TransactionManager.StartTransaction())
+        {
+            LayerTable layers = (LayerTable)transaction.GetObject(database.LayerTableId, OpenMode.ForRead);
+            ObjectId layerId;
+            if (layers.Has(layerName))
+            {
+                layerId = layers[layerName];
+            }
+            else
+            {
+                layers.UpgradeOpen();
+                var layer = new LayerTableRecord { Name = layerName };
+                layerId = layers.Add(layer);
+                transaction.AddNewlyCreatedDBObject(layer, true);
+            }
+
+            BlockTable blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+            var line = new Line(start, end) { LayerId = layerId };
+            lineId = modelSpace.AppendEntity(line);
+            transaction.AddNewlyCreatedDBObject(line, true);
+            transaction.Commit();
+        }
+
+        double expectedLength = ReadPoint(arguments.GetProperty("start"), inputToMillimetres).DistanceTo(
+            ReadPoint(arguments.GetProperty("end"), inputToMillimetres));
+        double actualLength;
+        Point3d actualStart;
+        Point3d actualEnd;
+        using (Transaction verify = database.TransactionManager.StartTransaction())
+        {
+            var created = verify.GetObject(lineId, OpenMode.ForRead, false) as Line
+                ?? throw new InvalidOperationException("AutoCAD committed the line but could not read its native object back.");
+            actualStart = created.StartPoint;
+            actualEnd = created.EndPoint;
+            actualLength = created.Length * drawingUnitToMillimetres;
+            if (Math.Abs(actualLength - expectedLength) > Math.Max(1e-6, expectedLength * 1e-9))
+                throw new InvalidOperationException("AutoCAD line length did not match the requested native geometry.");
+            verify.Commit();
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            host_id = "autocad",
+            host_version = HostInfo.Version(),
+            document_id = document.Name,
+            tool_id = "autocad.create_line",
+            status = "succeeded",
+            verified = true,
+            native_operation = "Autodesk.AutoCAD.DatabaseServices.Line appended to active DWG model space in a committed database transaction",
+            native_object_ids = new[] { lineId.Handle.ToString() },
+            transaction = new { committed = true, transaction_model = "AutoCAD Database Transaction" },
+            geometry = new
+            {
+                start_drawing_units = new[] { actualStart.X, actualStart.Y, actualStart.Z },
+                end_drawing_units = new[] { actualEnd.X, actualEnd.Y, actualEnd.Z },
+                length_mm = actualLength,
+                drawing_units = database.Insunits.ToString(),
+                input_units = units,
+                layer = layerName
+            },
+            verification = new { object_read_back = true, measured_length_matches = true },
+            saved = false,
+            save_reopen = "not_performed"
+        });
+    }
+
+    private static string Inspect(Document document, string requestId)
+    {
+        Database database = document.Database;
+        int entityCount;
+        using (Transaction transaction = database.TransactionManager.StartTransaction())
+        {
+            BlockTable table = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                table[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            entityCount = modelSpace.Cast<ObjectId>()
+                .Count(id => transaction.GetObject(id, OpenMode.ForRead, false) is Entity);
+            transaction.Commit();
+        }
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            host_id = "autocad",
+            host_version = HostInfo.Version(),
+            document_id = document.Name,
+            tool_id = "autocad.inspect_drawing",
+            status = "succeeded",
+            verified = true,
+            native_operation = "AutoCAD DatabaseServices model-space inspection",
+            native_object_ids = Array.Empty<string>(),
+            document = new { name = document.Name, entity_count = entityCount, units = database.Insunits.ToString() },
+            saved = false,
+            save_reopen = "not_performed"
+        });
+    }
+
+    private static Point3d ReadPoint(JsonElement value, double scale)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+            throw new InvalidDataException("AutoCAD points must contain exactly three coordinates.");
+        double[] coordinates = value.EnumerateArray().Select(item => item.GetDouble() * scale).ToArray();
+        if (coordinates.Any(item => double.IsNaN(item) || double.IsInfinity(item)))
+            throw new InvalidDataException("AutoCAD coordinates must be finite numbers.");
+        return new Point3d(coordinates[0], coordinates[1], coordinates[2]);
+    }
+
+    private static string ReadString(JsonElement value, string property) =>
+        value.TryGetProperty(property, out JsonElement item) && item.ValueKind == JsonValueKind.String
+            ? item.GetString() ?? string.Empty : string.Empty;
+}
+
+/// <summary>AutoCAD command-context entry point for queued typed native actions.</summary>
+public sealed class NextAINativeActionCommands
+{
+    internal static (JsonDocument Envelope, string ProcessingPath)? PendingAction;
+
+    [CommandMethod("NEXTAIPROCESSNATIVEACTION")]
+    public void ProcessNativeAction()
+    {
+        var document = AcApp.DocumentManager.MdiActiveDocument;
+        var pending = PendingAction;
+        PendingAction = null;
+        if (pending is null || document is null)
+        {
+            NextAIExtension.NativeActionFinished();
+            return;
+        }
+
+        JsonDocument envelope = pending.Value.Envelope;
+        string processingPath = pending.Value.ProcessingPath;
+        string requestId = envelope.RootElement.GetProperty("request_id").GetString() ?? string.Empty;
+        try
+        {
+            string result = AutoCADNativeToolDispatcher.Execute(document, envelope.RootElement);
+            HostHandoffStore.CompleteNativeAction(requestId, "autocad", processingPath, result);
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("AutoCAD verified the native operation. Object receipt recorded.");
+        }
+        catch (Exception ex)
+        {
+            string failed = JsonSerializer.Serialize(new
+            {
+                request_id = requestId,
+                host_id = "autocad",
+                status = "failed",
+                verified = false,
+                error = ex.Message,
+                native_operation = "not_completed",
+                native_object_ids = Array.Empty<string>(),
+                saved = false,
+                save_reopen = "not_performed"
+            });
+            HostHandoffStore.CompleteNativeAction(requestId, "autocad", processingPath, failed);
+            NextAIWorkspaceControl.ActiveDesigner?.ReportProgress("AutoCAD native action failed: " + ex.Message);
+            AcApp.ShowAlertDialog("NextAI did not complete the native AutoCAD action.\\n" + ex.Message);
+        }
+        finally
+        {
+            envelope.Dispose();
+            NextAIExtension.NativeActionFinished();
+        }
+    }
+}
