@@ -29,6 +29,12 @@ jobs:
         run: python -m py_compile training/nextai/operator_phase3/virtual_cad/cpu_geometry_backend.py
       - name: Run CPU-only virtual geometry tests
         run: python -m unittest discover -s tests/nextai -p "test_phase3_cpu_virtual_geometry.py" -v
+      - name: Run floor-plan opening contract tests
+        run: python -m unittest discover -s tests/universal-host -p "test_floorplan_openings.py" -v
+      - name: Run floor-plan training injection tests
+        run: python -m unittest discover -s tests/nextai -p "test_phase3_floorplan_training_contract.py" -v
+      - name: Run four-host architecture and MEP evidence gate tests
+        run: python -m unittest discover -s tests/nextai -p "test_phase3_four_host_reference_pairing.py" -v
       - name: Run CPU reconstruction smoke plan
         run: |
           python training/nextai/operator_phase3/virtual_cad/cpu_geometry_backend.py \
