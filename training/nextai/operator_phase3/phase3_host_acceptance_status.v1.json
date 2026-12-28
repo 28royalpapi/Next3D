@@ -244,7 +244,7 @@
   },
   "next_required_work": [
     "Complete the private Phase 2 adapter dataset read-back check and confirm its four files are visible in Kaggle.",
-    "Materialize and validate the original source drawing bytes for the four approved reference previews; locate the missing same-building MEP sheets and verify the M-101 level/source bytes.",
+    "Obtain the original CC0 source files through the site's permitted individual-download workflow or an authorized source bundle; reject anti-bulk guard decoys; reconcile the 14-sheet index and verify each file's sheet identity, floor level, dimensions and SHA-256.",
     "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
     "Execute native drawing operations in AutoCAD, Revit, FreeCAD and BIMCraft and verify edits, real undo, save, close, reopen and persistent model state.",
     "Complete architecture, coordinated same-building MEP, mechanical and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
@@ -323,5 +323,58 @@
     "freecad": "NEW_TYPED_LINE_RUNNER_NOT_RUN; EARLIER_CONTROLLED_NATIVE_EVIDENCE_REMAINS_VALID",
     "bimcraft": "NEW_TYPED_LINE_RUNNER_NOT_RUN; EARLIER_CONTROLLED_NATIVE_EVIDENCE_REMAINS_VALID",
     "required_sequence": "create -> edit same native object -> actual host undo -> verify restored geometry -> save -> close -> reopen -> verify same native identity and file hash"
+  },
+  "mep_capability_audit": {
+    "status": "PARTIAL_NATIVE_2D_SCHEMATIC_PARITY_COORDINATED_SYSTEMS_NOT_COMPLETE",
+    "autocad": {
+      "status": "IMPLEMENTED",
+      "scope": "Editable native 2D polylines, device symbols and labels in DWG; engineering validation explicitly not performed."
+    },
+    "freecad": {
+      "status": "IMPLEMENTED",
+      "scope": "Native Draft/Part schematic objects and labels; engineering validation explicitly not performed."
+    },
+    "revit": {
+      "status": "CODE_IMPLEMENTED_AND_WINDOWS_COMPILED",
+      "tool_id": "revit.create_mep_schematic",
+      "scope": "Creates editable native Revit DetailCurve and TextNote elements on the active floor plan, with explicit storey matching, room/device/route envelope validation, nonzero segments, route endpoint/device matching and receipt-bound native undo. It does not create connected Pipe/Duct/CableTray/Conduit systems."
+    },
+    "bimcraft": {
+      "status": "LIVE_NATIVE_COMMANDS_AVAILABLE_COMPOSITE_ORCHESTRATION_PENDING",
+      "commands": [
+        "pipe",
+        "duct",
+        "wire",
+        "ground_conductor",
+        "down_conductor",
+        "network",
+        "level",
+        "distribution_system",
+        "wire_type"
+      ],
+      "scope": "Live BIMCraft catalogue exposes native MEP and type/system/level commands through generic execute. Query live project choices; do not invent types or sizes."
+    },
+    "cross_host": {
+      "status": "NOT_COMPLETE",
+      "limitations": [
+        "No coordinated cross-host MEP orchestrator.",
+        "No connected Revit MEP system builder.",
+        "No source-driven engineering sizing, load/pressure calculations, code compliance or clash validation."
+      ]
+    },
+    "required_next": [
+      "Perform real Revit MEP schematic create/undo/save/reopen on the desktop.",
+      "Implement connected Revit Pipe/Duct/CableTray/Conduit systems only after source dimensions, levels and project types are verified.",
+      "Capture actual MEP source-to-output sessions and native receipts in each required host."
+    ]
+  },
+  "reference_source_materialization_audit": {
+    "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
+    "workflow_run_id": 52309737807,
+    "attempted_indexed_sheets": 12,
+    "anti_bulk_guard_decoys_rejected": 11,
+    "http_429_rate_limited": 1,
+    "accepted_original_source_files": 0,
+    "caveat": "The 11 returned DXFs contain the text 'BULK DOWNLOADS ARE NOT ALLOWED' and are not source drawings. They are rejected and excluded from training. M-101 returned HTTP 429."
   }
 }
