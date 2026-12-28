@@ -33,6 +33,8 @@ class Phase3MultimodalSmokeGateTests(unittest.TestCase):
         self.assertIn("trainer.compute_loss(model, inputs)", helper)
         self.assertIn("trainer.accelerator.backward(loss)", helper)
         self.assertIn('"optimizer_step_called": False', helper)
+        self.assertIn('"optimizer_created": False', helper)
+        self.assertIn('getattr(trainer, "optimizer", None) is not None', helper)
         self.assertIn("global_step_after", helper)
         self.assertIn("torch_module.cuda.synchronize()", helper)
         self.assertNotIn("optimizer.step(", helper)
@@ -53,6 +55,7 @@ class Phase3MultimodalSmokeGateTests(unittest.TestCase):
         self.assertIn("PHASE3_MULTIMODAL_GPU_SMOKE_TEST_NOT_PASS", final_cell)
         self.assertIn("phase3_multimodal_smoke_test_status", final_cell)
         self.assertIn("'phase3_multimodal_smoke_test': smoke_test", final_cell)
+        self.assertIn("optimizer_created", final_cell)
         self.assertIn("does not add to the exact 6,000 optimizer-step target", self.cells[0])
 
 
