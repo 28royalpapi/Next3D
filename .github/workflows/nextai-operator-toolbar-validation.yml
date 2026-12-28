@@ -25,6 +25,7 @@ on:
       - "tests/nextai/test_phase3_reference_image_bundle.py"
       - "tests/nextai/test_revit_mep_schematic_builder.py"
       - "tests/nextai/test_bimcraft_mep_command_surface.py"
+      - "tests/nextai/test_phase3_reference_source_materializer.py"
       - "docs/next-ai/catalogs/BIMCRAFT_NATIVE_COMMANDS.v1.json"
       - "tests/nextai/test_all_host_version_build_coverage.py"
       - "tests/freecad/**"
@@ -73,6 +74,8 @@ jobs:
         run: python -m unittest discover -s tests/nextai -p 'test_revit_mep_schematic_builder.py' -v
       - name: Test live BIMCraft MEP command surface
         run: python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_surface.py' -v
+      - name: Test safe Phase 3 reference source materializer
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_reference_source_materializer.py' -v
       - name: Run separate Phase 3 toolbar-action training standard tests
         run: python -m unittest discover -s tests/nextai -p 'test_toolbar_action_training_standard.py' -v
       - name: Run four-host real desktop create-edit-undo-save-reopen matrix tests
