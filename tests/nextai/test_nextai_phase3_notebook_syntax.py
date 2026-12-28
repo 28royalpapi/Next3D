@@ -44,6 +44,27 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
             compiled += 1
         self.assertGreaterEqual(compiled, 7)
 
+    def test_phase3_launch_requires_four_host_gate_and_verifies_phase2_recovery(self):
+        cell4 = self.notebook["cells"][4].get("source", "")
+        cell5 = self.notebook["cells"][5].get("source", "")
+        cell7 = self.notebook["cells"][7].get("source", "")
+        if isinstance(cell4, list):
+            cell4 = "".join(cell4)
+        if isinstance(cell5, list):
+            cell5 = "".join(cell5)
+        if isinstance(cell7, list):
+            cell7 = "".join(cell7)
+        self.assertIn("native_connector_acceptance_gate.json", cell4)
+        self.assertIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE_NOT_PASS", cell4)
+        self.assertIn("phase2_final_adapter_provenance.v1.json", cell4)
+        self.assertIn("training_result_sha256", cell4)
+        self.assertIn("final_training_config_file_sha256", cell4)
+        self.assertIn("verified_recovery_from_final_adapter_provenance", cell4)
+        self.assertIn("PHASE2_FINAL_ADAPTER_FINGERPRINT_MISMATCH", cell5)
+        self.assertIn("FOUR_HOST_NATIVE_ACCEPTANCE_GATE=PASS", cell5)
+        self.assertIn("native_connector_acceptance_gate_sha256", cell7)
+        self.assertIn("PASS_LOCAL_FOUR_HOST_GATE_REPORT_VERIFIED_BEFORE_KAGGLE", cell7)
+
     def test_preflight_cell_clones_current_native_connector_branch(self):
         cell = self.notebook["cells"][3]
         source = cell.get("source", "")
