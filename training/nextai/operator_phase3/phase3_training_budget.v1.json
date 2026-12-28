@@ -1,16 +1,16 @@
 {
   "schema_version": "nextai.phase3.training-budget.v1",
   "phase": "operator_phase3",
-  "status": "FIXED_6000_STEP_TARGET_USER_AGREED_PACKAGE_BLOCKED_NOT_SUBMITTED",
-  "purpose": "Operator training: bind the existing multimodal reasoning capability to live host observation, host-specific native tool selection, independently executed CAD/BIM reconstruction, correction, real undo and project persistence. This is not a broad engineering-knowledge course.",
+  "status": "ACTION_PLAN_TRAINING_MODE_SEPARATED_FROM_NATIVE_EXECUTION_RELEASE_GATE_NOT_SUBMITTED",
+  "purpose": "Phase 3 first teaches NextAI to interpret the existing approved engineering drawings, understand documented host-native tool capabilities and limitations, and prepare ordered independent host-specific native action plans. Actual CAD/BIM execution, iterative editing, undo and persistence are verified separately by the four native connectors and remain a native-operator release requirement.",
   "optimizer_steps": {
     "planned_additional_steps": 6000,
     "target_global_step": 6000,
     "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
     "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
-    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned and attached as a private Kaggle input, the four-host desktop acceptance gate passes, the Phase 3 dataset passes all trace/image/schema/state/round-trip and 3,500/350/350 trace/group checks, and a multimodal training smoke test passes.",
+    "launch_gate": "For action_plan mode, require: Phase 2 10,000-step final adapter and exact SHA-256 provenance; the generated nextai.phase3.drawing-action-plan-dataset.v1 manifest; all four host-specific image-conditioned plans and documented capability/principle lessons; pinned source-pack licences/revisions; leakage, asset and manifest hash checks; CUDA T4 preflight; and one real image-conditioned forward/backward smoke test with zero optimizer updates. Do not require four-host desktop acceptance before action-plan training. The strict 3,500/350/350 real native-session and desktop-receipt gate belongs to verified_native_trace mode and native-operator release.",
     "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
-    "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
+    "no_fallback_policy": "Never fabricate a native execution receipt, successful project, native object ID, undo or save/close/reopen event. Proposed action plans and documented capability lessons are valid planning supervision only and must remain explicitly labelled as NOT_EXECUTED_PLAN_ONLY; they contribute zero to the native execution trace quota. Never represent missing same-building MEP sheets or unsupported host functions as available."
   },
   "model": {
     "base_model": "Qwen/Qwen3.5-0.8B",
@@ -44,12 +44,14 @@
         "freecad": 200,
         "bimcraft": 200
       },
-      "objective": "Read actual active-application screenshots; identify host/version, visible ribbon/workbench/palette/MCP controls, icons/labels/panel paths and exact live native tool/schema bindings. Distinguish observation from execution permission.",
+      "objective": "Teach recognition of the supported host, version context, documented ribbon/workbench/MCP operations, each tool's purpose, argument meanings, preconditions, expected result and limitations. Distinguish source/documentation operation references from current live schemas; exact runtime inventories and schemas must be rediscovered before mutation.",
       "input_policy": {
         "engineering_reference_drawing_required": false,
-        "actual_active_host_screenshot_required": true,
-        "live_toolbar_ribbon_workbench_or_mcp_catalogue_required": true,
-        "all_four_hosts_individually_captured": true
+        "actual_active_host_screenshot_required_for_execution_trace_mode_only": true,
+        "documented_native_operation_catalogue_required": true,
+        "source_implemented_adapter_tool_capability_registry_required": true,
+        "live_toolbar_ribbon_workbench_or_mcp_catalogue_required_before_runtime_mutation": true,
+        "all_four_hosts_covered_independently": true
       }
     },
     {
@@ -63,10 +65,10 @@
         "freecad": 500,
         "bimcraft": 500
       },
-      "objective": "Reconstruct apartments, 1–10-bedroom programmes, large houses/mansions and multi-storey buildings from supplied plans. Preserve dimensions, walls, doors/windows, stairs, dog-leg/half-turn landings, floor openings, voids, roofs, elevations and sections. Produce real editable native output.",
+      "objective": "Interpret image-conditioned architectural drawings and prepare a structured drawing specification and independent host-specific action plan. Read dimensions, grids, rooms, wall topology, adjacency, real openings, stairs, landings, levels, slabs, voids and storey alignment. Keep source-confirmed values separate from proposed or unknown values. This training stage does not claim the host application executed or saved a native project.",
       "same_reference_four_host_rule": true,
       "reference_bundle": "same source architectural drawing package and requirements shared across all four host sessions",
-      "host_output_rule": "One separately created native project per host; no importing another host's completed output."
+      "host_output_rule": "One independent host-specific native action plan for each host from the same source image bytes and confirmed requirements. Actual DWG/RVT/FCStd/BIMCraft native project creation is verified later by the connector release tests; cross-host import/conversion does not count."
     },
     {
       "name": "same_building_coordinated_mep_reconstruction",
@@ -79,10 +81,10 @@
         "freecad": 300,
         "bimcraft": 300
       },
-      "objective": "From the same architectural building and floor references, create separate coordinated electrical, HVAC/mechanical-services and plumbing drawings/models. Preserve levels, rooms, shafts, openings, risers, devices, fixtures, equipment, routes, connectivity and clash checks.",
+      "objective": "Interpret electrical, HVAC/mechanical-services and plumbing drawing sheets, legends, room/level references, symbols, explicit devices and routes, then prepare safe host-specific schematic/native action plans. The admitted user-approved set currently provides one same-house ground-floor electrical sheet and a separate generic plumbing detail, not the complete coordinated eight-sheet same-building MEP package. Do not claim same-building MEP coordination, connected services, engineering sizing or code compliance from those incomplete inputs.",
       "same_reference_four_host_rule": true,
-      "reference_bundle": "ground floor + first/upper floor + same-building electrical + same-building HVAC/mechanical-services + same-building plumbing",
-      "host_output_rule": "The identical same-building sheet bundle is independently rebuilt in AutoCAD, Revit, FreeCAD and BIMCraft using each host's own live tools."
+      "reference_bundle": "Use admitted sheet-specific references with their correct provenance. E-101 is part of the approved 17 x 9 m house; PL-DETAIL is a separate generic kitchen/bathroom reference. Missing upper-floor electrical and matching ground/upper HVAC and plumbing sheets remain explicitly missing; do not merge unrelated sheets into a false coordinated package.",
+      "host_output_rule": "One host-specific proposed plan per application using the actual capability registry and limitations. Revit's current typed MEP schematic is DetailCurve/TextNote overlay, not connected Pipe/Duct/CableTray/Conduit; BIMCraft requires live MCP schemas. Actual coordinated system creation is a later connector/release capability."
     },
     {
       "name": "dimensioned_mechanical_parts_and_assemblies",
@@ -95,14 +97,17 @@
         "freecad": 500,
         "bimcraft": 0
       },
-      "objective": "Reconstruct dimensioned mechanical components/assemblies, orthographic views, sections, datums, holes, slots, radii, tolerances, solids and feature relationships in AutoCAD and FreeCAD. Revit and BIMCraft mechanical-services work is covered in the coordinated MEP stage; do not fabricate unsupported machining features.",
+      "objective": "Interpret dimensioned orthographic, section and isometric mechanical drawings; identify visible geometry, dimensions, datums, tolerances and feature dependencies; prepare separate native feature/action plans for AutoCAD and FreeCAD only. Current NextAI adapters do not yet expose every documented solid/PartDesign feature operation, so report adapter gaps instead of claiming those operations can execute.",
       "input_policy": {
         "dimensioned_mechanical_reference_images_required": true,
         "required_hosts": [
           "autocad",
           "freecad"
         ],
-        "revit_bimcraft_scope": "mechanical building-services/MEP in the coordinated MEP stage; do not fabricate machining-part capability"
+        "reference_pack": "Pinned MIT AS9100D/ASME Y14.5 image/reference pack (1,889 records, 17 base STEP assembly families; generated/parametric variants)",
+        "native_execution_evidence": false,
+        "production_certification_claimed": false,
+        "adapter_feature_coverage_must_be_checked": true
       }
     },
     {
@@ -116,12 +121,13 @@
         "freecad": 150,
         "bimcraft": 150
       },
-      "objective": "Modify existing objects, select accurately, recover geometry, use the host's real committed undo path, save, close, reopen and verify identical persisted state.",
+      "objective": "Teach how to plan an edit against an identified existing object, preserve unaffected constraints, require user approval, select the correct host-native modify/undo operation and verify the expected before/after state. Without a genuine application state/receipt this is action-planning supervision, not a claim that edit, undo or persistence has succeeded.",
       "input_policy": {
         "engineering_reference_drawing_required": false,
         "standalone_drawing_image_required": false,
-        "active_host_ui_capture_for_tool_grounding_required": true,
-        "required_data": "native before/edit/committed-undo/restored-state/save/close/reopen evidence"
+        "native_before_after_state_receipts_required_for_positive_execution_evidence": true,
+        "action_plan_only_examples_allowed_for_planning_supervision": true,
+        "native_execution_evidence": false
       }
     },
     {
@@ -135,7 +141,7 @@
         "freecad": 100,
         "bimcraft": 100
       },
-      "objective": "Complete the full observe, interpret, plan, approve, execute, inspect, edit, undo, save, close, reopen and verify loop from engineering reference to native project.",
+      "objective": "Train the full model-side sequence: observe the supplied drawing/context, interpret it, resolve uncertainties, check host tool capabilities, prepare an ordered native action plan, list preconditions and verification checks, and request approval before mutation. Actual execution, correction, native undo and save/close/reopen remain runtime connector acceptance tasks and must not be inferred from model outputs.",
       "same_reference_four_host_rule": true,
       "host_output_rule": "Complete the same reference-to-native task independently in all four hosts, with host-specific schemas and separate native output files."
     }
@@ -184,7 +190,11 @@
     "mechanical_seed_reference_groups": [
       "nextai-mechanical-bracket-reference-v1",
       "nextai-mechanical-stepped-shaft-reference-v1"
-    ]
+    ],
+    "applies_to_phase3_training_mode": "verified_native_trace",
+    "required_before_action_plan_training": false,
+    "required_before_native_operator_release": true,
+    "evidence_class_note": "The real native application execution trace contract remains unchanged for verified_native_trace training or release evidence. The action_plan mode uses its own schema and never counts plans as native sessions."
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",
@@ -222,7 +232,7 @@
     "edit_undo_records_do_not_require_an_engineering_reference_drawing": true,
     "no_cross_host_export_or_conversion_can_satisfy_a_pair": true,
     "same_reference_group_split_isolation_required": true,
-    "note": "The full data gate requires 469 architecture + 281 coordinated MEP + 250 mechanical part/assembly groups in train; 47+28+25 in validation and test. Architecture and MEP groups each have four independent host sessions. Mechanical groups have two independent sessions (AutoCAD and FreeCAD). The per-host unique session minimum remains 750/75/75; AutoCAD and FreeCAD exceed it because they also receive mechanical-part sessions. All group members remain in one split.",
+    "note": "These Windows capture, 3,500/350/350 native-session, project-lineage and four-host paired-reference quotas govern verified_native_trace admission and native-operator release. They are not pre-training gates for action_plan mode.",
     "mechanical_reference_reconstruction_hosts": [
       "autocad",
       "freecad"
@@ -299,7 +309,10 @@
       "upper_floor_hvac_mechanical_services_plan",
       "ground_floor_plumbing_plan",
       "upper_floor_plumbing_plan"
-    ]
+    ],
+    "applies_to_phase3_training_mode": "verified_native_trace",
+    "required_before_action_plan_training": false,
+    "required_before_native_operator_release": true
   },
   "verification": {
     "evaluate_every_optimizer_steps": 500,
@@ -508,9 +521,9 @@
       "Unchanged room boundaries, door/window positions and levels remain unchanged after an edit.",
       "A later natural-language revision correctly targets the previously created object without asking the user to repeat known context."
     ],
-    "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission.",
+    "note": "Floor-plan principles and interactive editing examples are included in action-plan supervision. No additional optimizer steps are added; total Phase 3 remains exactly 6,000.",
     "document": "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
-    "user_approval_status": "NOT_YET_APPROVED"
+    "user_approval_status": "PRINCIPLES_APPROVED_AS_PHASE3_TRAINING_CONTENT; the proposed 1,500-step numerical suballocation is not a separate run and does not increase or alter the fixed 6,000-step budget."
   },
   "user_approval": {
     "status": "APPROVED",
@@ -600,5 +613,125 @@
       "Synthetic reference assets do not count as native host sessions.",
       "Every admitted reference group must be paired with real host action receipts before it counts toward the 3,500/350/350 native-session quotas."
     ]
+  },
+  "action_plan_training_contract": {
+    "schema_version": "nextai.phase3.drawing-action-plan-dataset.v1",
+    "status": "REQUIRED_FOR_ACTION_PLAN_MODE",
+    "training_mode": "action_plan",
+    "optimizer_steps": 6000,
+    "evidence_class": "proposed_native_action_plan_and_documented_capability_supervision",
+    "native_execution_records": 0,
+    "native_trace_quota_contribution": 0,
+    "desktop_acceptance_required_before_training": false,
+    "desktop_acceptance_required_before_native_operator_release": true,
+    "input_sources": [
+      {
+        "source": "Four user-approved Phase 3 previews already committed in reference_images",
+        "sheets": [
+          "A-201",
+          "A-202",
+          "E-101",
+          "PL-DETAIL"
+        ],
+        "license": "CC0-1.0",
+        "handling": "Reuse exact committed image bytes and SHA-256. A-201/A-202/E-101 belong to the same 17 x 9 m house; PL-DETAIL is a separate generic plumbing detail."
+      },
+      {
+        "source": "Modified Swiss Dwellings enriched dataset",
+        "dataset_id": "philippds/modified-swiss-dwellings-enriched",
+        "revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+        "license": "CC-BY-4.0",
+        "split_counts": {
+          "train": 200,
+          "validation": 40,
+          "test": 50
+        },
+        "handling": "Source-derived apartment/building-complex plan images and room/access graph; coordinate units remain unknown and no metric geometry may be fabricated."
+      },
+      {
+        "source": "AS9100D/ASME Y14.5 mechanical drawing image reference pack",
+        "dataset_id": "Rokala/as9100d-asme-y145-vlm-dataset",
+        "revision": "aae6781d732c4d53383ed7e56213f61a5184e288",
+        "license": "MIT",
+        "source_split_counts": {
+          "train": 1342,
+          "validation": 335,
+          "test": 212
+        },
+        "host_pairing": {
+          "autocad": {
+            "train": 1342,
+            "validation": 335,
+            "test": 212
+          },
+          "freecad": {
+            "train": 1342,
+            "validation": 335,
+            "test": 212
+          },
+          "revit": 0,
+          "bimcraft": 0
+        },
+        "handling": "Generated/parametric variants from 17 base STEP families; image interpretation and proposed plans only, not native sessions or production-certified manufacturing data."
+      },
+      {
+        "source": "Phase 2 native operation reference catalogue",
+        "path": "training/nextai/operator_phase2/native_operation_reference_catalog.v1.json",
+        "operation_reference_count": 114,
+        "per_host": {
+          "autocad": 32,
+          "revit": 26,
+          "freecad": 27,
+          "bimcraft": 29
+        },
+        "handling": "Documentation-derived operation purpose/parameters, not live JSON schemas. Exact current runtime schemas must be rediscovered in the installed host before executing."
+      },
+      {
+        "source": "Phase 3 floor-plan and interactive-editing principles",
+        "path": "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
+        "handling": "Explicit room/wall topology, adjacency/access, doors, windows, stairs, levels, storey alignment, approval and iterative editing principles."
+      },
+      {
+        "source": "Shared host-native schema contracts",
+        "paths": [
+          "adapters/universal-host/floorplan_contract.py",
+          "adapters/universal-host/building_level_stack.py",
+          "adapters/universal-host/mep_drawing_generator.py"
+        ],
+        "handling": "Include actual fields, validation rules and known limits in plan supervision. No coordinates or dimensions may be invented."
+      }
+    ],
+    "required_training_capabilities": [
+      "Read source scale/units/title block, dimension strings, grids, room labels, linework and drawing symbols.",
+      "Produce an inspectable structured interpretation: measured dimensions, rooms, wall segments, openings, stair/landing/void relationships, MEP devices/routes and uncertainty.",
+      "Separate source-confirmed, visually measured, user-confirmed, proposed and unknown values; attach source pixel evidence/confidence to extracted facts.",
+      "Understand each native operation's purpose, inputs, parameter units, preconditions, expected result, side effects, undo and limitations.",
+      "Map only supported host-specific tools; never convert documentation parameter descriptions into invented JSON schemas.",
+      "Order dependent actions correctly and express the host composite builder schema (floor_plan_json or mep_drawing_json) where it is supported.",
+      "Preserve real wall/room/opening topology, access, dimensions, floor-level relationships and stair alignment.",
+      "Ask for missing scale, dimensions, type, level or selection when it affects safe geometry.",
+      "Identify connector gaps, such as current Revit MEP schematic overlay versus connected MEP systems, and dynamic BIMCraft MCP availability."
+    ],
+    "split_contract": {
+      "train": "source image families and building/assembly groups only",
+      "validation": "separate source groups; never gradient update",
+      "test": "held-out source groups; never gradient update or prompt-tune",
+      "same_source_group_must_not_cross_splits": true
+    },
+    "acceptance_checks": [
+      "all four hosts have independent image-conditioned drawing action plans",
+      "all four host plan outputs reference the same approved source image hashes per drawing",
+      "host plan tool IDs and capability claims are consistent with their host registry",
+      "native builder argument contracts and known missing fields are explicitly represented",
+      "no invented dimensions/coordinates/units or unsupported functions",
+      "same-building versus generic MEP provenance is preserved",
+      "mechanical assembly planning is allocated only to AutoCAD and FreeCAD",
+      "all records labelled NOT_EXECUTED_PLAN_ONLY; no native receipt or trace counts",
+      "image asset, split JSONL, source registry and dataset manifest hashes pass",
+      "6,000-step image-conditioned model smoke test passes with zero optimizer updates"
+    ],
+    "launch_gate": "Phase 2 final adapter SHA and receipt plus action-plan manifest/data integrity plus CUDA/T4 and image-conditioned zero-update smoke test. No four-host desktop acceptance receipt is required before action_plan training.",
+    "post_training_release_gate": "Run the actual AutoCAD, Revit, FreeCAD and BIMCraft connectors against the same required references. Verify native creation, semantic/geometry checks, editing, host undo, save, close, reopen, stable object identity and file hashes independently per host. A plan-only training receipt does not satisfy this release gate.",
+    "mep_limit": "Current admitted reference material does not form a complete same-building ground/upper architectural + electrical + HVAC + plumbing bundle. Train interpretation on the admitted electrical and generic plumbing sheets, preserve their separate provenance, and complete coordinated MEP source/connector coverage in the parallel runtime workstream."
   }
 }
