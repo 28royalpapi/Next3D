@@ -118,10 +118,10 @@ internal static class RevitNativeToolDispatcher
                 foreach (JsonProperty property in value.EnumerateObject()) Visit(property.Value, property.Name);
             else if (value.ValueKind == JsonValueKind.Array &&
                      key.EndsWith("_ids", StringComparison.OrdinalIgnoreCase))
-                foreach (JsonElement item in value.EnumerateArray())
-                    if (item.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(item.ToString());
+                foreach (JsonElement idItem in value.EnumerateArray())
+                    if (idItem.ValueKind is JsonValueKind.String or JsonValueKind.Number) ids.Add(idItem.ToString());
             else if (value.ValueKind == JsonValueKind.Array)
-                foreach (JsonElement item in value.EnumerateArray()) Visit(item, key);
+                foreach (JsonElement childItem in value.EnumerateArray()) Visit(childItem, key);
         }
         Visit(receipt.RootElement, "");
         return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
