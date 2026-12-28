@@ -18,6 +18,11 @@ public sealed record HostOption(string Id, string Name)
     public override string ToString() => Name;
 }
 
+public sealed record NativeToolDisplay(
+    string ToolId,
+    string Purpose,
+    string SchemaSummary);
+
 public partial class MainWindow : Window
 {
     private readonly NextAIRuntimeService _runtime = new();
@@ -204,7 +209,8 @@ public partial class MainWindow : Window
             host.Id,
             "detected by native connector",
             () => "Selected host: " + host.Name + ". Its active document remains the source of truth.",
-            question => BuildLiveHostQuestionContext(host.Id, host.Name, question));
+            question => BuildLiveHostQuestionContext(host.Id, host.Name, question),
+            workspaceMode: true);
         control.PlanApproved += (_, args) =>
         {
             try
@@ -663,8 +669,93 @@ public partial class MainWindow : Window
         HostState.Text = status is null ? host.Name + " · waiting for native app" : host.Name + " · connected";
         HostState.ToolTip = status is null
             ? "Open the native application after installing its NextAI connector. The assistant automatically detects a live connector."
-            : status.RootElement.GetProperty("product_name").GetString() + " " +
-              status.RootElement.GetProperty("application_version").GetString();
+            : ReadString(status.RootElement, "product_name", host.Name) + " " +
+              ReadString(status.RootElement, "application_version", "unknown");
+
+        RefreshWorkspaceContext(host, status);
+    }
+
+    private void RefreshWorkspaceContext(HostOption host, JsonDocument? connectorStatus)
+    {
+        string version = "not connected";
+        string documentId = "";
+        JsonElement tools = default;
+        JsonDocument? bimCraftCatalog = null;
+        try
+        {
+            if (host.Id == "bimcraft" && _bimCraft is { IsConnected: true })
+            {
+                bimCraftCatalog = JsonDocument.Parse(JsonSerializer.Serialize(_bimCraft.CaptureNativeUiCatalog()));
+                JsonElement root = bimCraftCatalog.RootElement;
+                version = ReadString(root, "application_version", _bimCraft.ServerVersion);
+                documentId = ReadString(root, "document_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement liveTools) &&
+                    liveTools.ValueKind == JsonValueKind.Array)
+                    tools = liveTools.Clone();
+            }
+            else if (connectorStatus is not null)
+            {
+                JsonElement root = connectorStatus.RootElement;
+                version = ReadString(root, "application_version", "unknown");
+                documentId = ReadString(root, "document_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement liveTools) &&
+                    liveTools.ValueKind == JsonValueKind.Array)
+                    tools = liveTools.Clone();
+            }
+
+            ActiveDocumentState.Text = string.IsNullOrWhiteSpace(documentId)
+                ? "No active native document is published by this host."
+                : "Document: " + documentId + Environment.NewLine + "Version: " + version;
+            ViewportHostLabel.Text = host.Name + (string.IsNullOrWhiteSpace(documentId)
+                ? " · waiting for live document"
+                : " · " + version + " · " + documentId);
+
+            var entries = new List<NativeToolDisplay>();
+            if (tools.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement tool in tools.EnumerateArray())
+                {
+                    string toolId = ReadString(tool, "tool_id",
+                        ReadString(tool, "name", ReadString(tool, "id", "")));
+                    if (string.IsNullOrWhiteSpace(toolId)) continue;
+                    string purpose = ReadString(tool, "description",
+                        ReadString(tool, "purpose",
+                            ReadString(tool, "native_operation", "Host-native operation discovered from the live connector.")));
+                    string schemaVersion = ReadString(tool, "schema_version", "schema version not supplied");
+                    string schemaHash = ReadString(tool, "schema_sha256",
+                        ReadString(tool, "schema_hash", "schema hash not supplied"));
+                    JsonElement schema = default;
+                    if (!tool.TryGetProperty("input_schema", out schema) &&
+                        !tool.TryGetProperty("inputSchema", out schema) &&
+                        !tool.TryGetProperty("schema", out schema))
+                        schema = default;
+                    string parameters = "";
+                    if (schema.ValueKind == JsonValueKind.Object &&
+                        schema.TryGetProperty("properties", out JsonElement properties) &&
+                        properties.ValueKind == JsonValueKind.Object)
+                        parameters = string.Join(", ", properties.EnumerateObject().Take(8).Select(item => item.Name));
+                    string summary = schemaVersion + " · " + schemaHash +
+                        (parameters.Length == 0 ? "" : " · " + parameters);
+                    entries.Add(new NativeToolDisplay(toolId, purpose, summary));
+                }
+            }
+            NativeToolsList.ItemsSource = entries
+                .OrderBy(item => item.ToolId, StringComparer.Ordinal)
+                .ToList();
+            if (entries.Count == 0)
+                ActiveDocumentState.Text += Environment.NewLine +
+                    "The connector has not published a typed native tool catalogue yet.";
+        }
+        catch (Exception ex)
+        {
+            NativeToolsList.ItemsSource = Array.Empty<NativeToolDisplay>();
+            ActiveDocumentState.Text = "Native context unavailable: " + ex.Message;
+            ViewportHostLabel.Text = host.Name + " · context unavailable";
+        }
+        finally
+        {
+            bimCraftCatalog?.Dispose();
+        }
     }
 
     private static bool IsHostConnected(string hostId)
