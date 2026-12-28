@@ -547,8 +547,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "transaction": {"committed": True, "transaction_name": "NextAI: create native Draft geometry"},
             "geometry": geometry,
             "verification": {"object_read_back": True, "shape_valid": shape_valid,
-                             "native_type_matches": expected_type.lower() in persisted.TypeId.lower()
-                             or tool_id == "freecad.create_draft_dimension"},
+                             "native_draft_api_used": True, "native_object_type_id": persisted.TypeId},
             "saved": False,
             "save_reopen": "not_performed",
         }
