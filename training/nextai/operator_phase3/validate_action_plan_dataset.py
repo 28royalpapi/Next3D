@@ -252,7 +252,12 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     }
 
 
-def validate_dataset(root: Path, *, require_full_training_coverage: bool = False) -> dict[str, Any]:
+def validate_dataset(
+    root: Path,
+    *,
+    require_full_training_coverage: bool = False,
+    require_passing_manifest: bool = True,
+) -> dict[str, Any]:
     root = root.resolve()
     manifest_path = root / "dataset_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -260,6 +265,17 @@ def validate_dataset(root: Path, *, require_full_training_coverage: bool = False
     require(manifest.get("schema_version") == SCHEMA, "manifest schema mismatch")
     require(manifest.get("evidence_class") == "planning_supervision",
             "manifest must identify planning supervision, not execution traces")
+    if require_passing_manifest:
+        require(manifest.get("status") == "PASS", "source planning manifest is not PASS")
+        require(manifest.get("full_training_coverage") is bool(require_full_training_coverage),
+                "source planning manifest full-training-coverage flag mismatch")
+    declared_split_hashes = manifest.get("source_split_sha256") or {}
+    for split in sorted(SPLITS):
+        split_path = root / f"{split}.jsonl"
+        require(split_path.is_file(), f"missing {split}.jsonl")
+        actual_split_hash = sha256_file(split_path)
+        require(declared_split_hashes.get(split) == actual_split_hash,
+                f"{split}.jsonl SHA-256 differs from source manifest")
     records: list[dict[str, Any]] = []
     seen_records: set[str] = set()
     image_split: dict[str, str] = {}
@@ -272,7 +288,6 @@ def validate_dataset(root: Path, *, require_full_training_coverage: bool = False
     group_family_counts = {split: Counter() for split in sorted(SPLITS)}
     for split in sorted(SPLITS):
         path = root / f"{split}.jsonl"
-        require(path.is_file(), f"missing {split}.jsonl")
         for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
