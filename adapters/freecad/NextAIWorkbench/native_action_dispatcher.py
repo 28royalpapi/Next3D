@@ -8,7 +8,7 @@ import uuid
 from typing import Any, Mapping
 
 
-SCHEMA_VERSION = "freecad-draft-api-1.0.0"
+SCHEMA_VERSION = "freecad-draft-api-1.1.0"
 SESSION_ID = uuid.uuid4().hex
 
 
@@ -123,6 +123,12 @@ def build_live_tools() -> list[dict[str, Any]]:
         "properties": {},
         "additionalProperties": False,
     }
+    mechanical_part_schema = {
+        "type": "object",
+        "properties": {"part_spec_json": {"type": "string", "minLength": 20, "maxLength": 100000}},
+        "required": ["part_spec_json"],
+        "additionalProperties": False,
+    }
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
         _tool("freecad.create_draft_wire", polyline_schema, read_only=False),
@@ -131,9 +137,124 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
+        _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
     ]
+
+
+def _build_controlled_mechanical_seed(App, Part, spec: Mapping[str, Any]):
+    drawing_id = str(spec.get("drawing_id") or "")
+    geometry = spec.get("geometry")
+    if not isinstance(geometry, Mapping):
+        raise ValueError("Mechanical part geometry must be an object.")
+
+    def positive(value, label):
+        if isinstance(value, bool):
+            raise ValueError(label + " must be positive and finite.")
+        number = float(value)
+        if not math.isfinite(number) or number <= 0:
+            raise ValueError(label + " must be positive and finite.")
+        return number
+
+    if drawing_id == "MCH-001":
+        x = positive(geometry.get("overall_x"), "overall_x")
+        y = positive(geometry.get("overall_y"), "overall_y")
+        z = positive(geometry.get("overall_z"), "overall_z")
+        base_t = positive(geometry.get("base_thickness"), "base_thickness")
+        web_t = positive(geometry.get("web_thickness"), "web_thickness")
+        web_h = positive(geometry.get("web_height_above_base"), "web_height_above_base")
+        holes, slots = geometry.get("web_holes"), geometry.get("base_slots")
+        if abs(base_t + web_h - z) > 1e-6 or web_t >= y:
+            raise ValueError("Bracket height or web thickness is inconsistent.")
+        if not isinstance(holes, Mapping) or not isinstance(slots, Mapping):
+            raise ValueError("Bracket web_holes and base_slots are required.")
+        if holes.get("type") != "through" or holes.get("axis") != "Y" or int(holes.get("count", 0)) != 2:
+            raise ValueError("Only the controlled two-hole transverse web pattern is supported.")
+        if slots.get("type") != "obround_through" or slots.get("axis") != "Z" or slots.get("orientation") != "X" or int(slots.get("count", 0)) != 2:
+            raise ValueError("Only the controlled two-slot through-base pattern is supported.")
+        hole_d = positive(holes.get("diameter"), "web hole diameter")
+        hole_z = positive(holes.get("centre_z_from_underside"), "web hole Z")
+        hole_xs, slot_xs = holes.get("centres_x_from_left"), slots.get("centres_x_from_left")
+        if not isinstance(hole_xs, list) or len(hole_xs) != 2 or not isinstance(slot_xs, list) or len(slot_xs) != 2:
+            raise ValueError("Exactly two web-hole and slot centre coordinates are required.")
+        slot_len = positive(slots.get("overall_length"), "slot overall_length")
+        slot_w = positive(slots.get("width"), "slot width")
+        slot_y = positive(slots.get("centre_y_from_front"), "slot centre_y")
+        if slot_w >= slot_len or slot_y - slot_w / 2 < 0 or slot_y + slot_w / 2 > y:
+            raise ValueError("Obround slot dimensions lie outside the base plate.")
+
+        shape = Part.makeBox(x, y, base_t).fuse(
+            Part.makeBox(x, web_t, web_h, App.Vector(0, 0, base_t))
+        )
+        for cx in hole_xs:
+            cx = float(cx)
+            if not math.isfinite(cx) or cx - hole_d / 2 < 0 or cx + hole_d / 2 > x or hole_z - hole_d / 2 < base_t or hole_z + hole_d / 2 > z:
+                raise ValueError("A web hole lies outside the web envelope.")
+            cutter = Part.makeCylinder(
+                hole_d / 2, web_t + 2,
+                App.Vector(cx, -1, hole_z), App.Vector(0, 1, 0)
+            )
+            shape = shape.cut(cutter)
+
+        radius = slot_w / 2
+        spacing = slot_len - slot_w
+        for cx in slot_xs:
+            cx = float(cx)
+            if not math.isfinite(cx) or cx - slot_len / 2 < 0 or cx + slot_len / 2 > x:
+                raise ValueError("An obround slot lies outside the base plate.")
+            left, right = cx - spacing / 2, cx + spacing / 2
+            cutter = Part.makeBox(
+                spacing, slot_w, base_t + 2,
+                App.Vector(left, slot_y - radius, -1)
+            )
+            cutter = cutter.fuse(Part.makeCylinder(
+                radius, base_t + 2, App.Vector(left, slot_y, -1), App.Vector(0, 0, 1)
+            ))
+            cutter = cutter.fuse(Part.makeCylinder(
+                radius, base_t + 2, App.Vector(right, slot_y, -1), App.Vector(0, 0, 1)
+            ))
+            shape = shape.cut(cutter)
+        return shape, (x, y, z), "MCH-001 L-shaped mounting bracket", None
+
+    if drawing_id == "MCH-002":
+        total = positive(geometry.get("overall_length"), "overall_length")
+        segments, keyway = geometry.get("segments_from_left"), geometry.get("keyway")
+        if not isinstance(segments, list) or len(segments) != 4 or not isinstance(keyway, Mapping):
+            raise ValueError("The controlled shaft requires four segments and one keyway.")
+        shape, cursor, key_segment = None, 0.0, None
+        for segment in segments:
+            if not isinstance(segment, Mapping):
+                raise ValueError("Malformed shaft segment.")
+            length = positive(segment.get("length"), "segment length")
+            diameter = positive(segment.get("diameter"), "segment diameter")
+            cylinder = Part.makeCylinder(
+                diameter / 2, length, App.Vector(cursor, 0, 0), App.Vector(1, 0, 0)
+            )
+            shape = cylinder if shape is None else shape.fuse(cylinder)
+            if segment.get("feature") == "central_body_with_keyway":
+                key_segment = (cursor, length, diameter)
+            cursor += length
+        if abs(cursor - total) > 1e-6 or key_segment is None:
+            raise ValueError("Shaft lengths must equal overall_length and identify the keyway body.")
+        kw = positive(keyway.get("width"), "keyway width")
+        kl = positive(keyway.get("length"), "keyway length")
+        kd = positive(keyway.get("depth"), "keyway depth")
+        start, body_len, body_d = key_segment
+        if kl > body_len or kw >= body_d or kd >= body_d / 2:
+            raise ValueError("The specified keyway does not fit the central shaft body.")
+        key_x = start + (body_len - kl) / 2
+        cutter = Part.makeBox(
+            kl, kw, kd + 0.1,
+            App.Vector(key_x, -kw / 2, body_d / 2 - kd)
+        )
+        shape = shape.cut(cutter)
+        max_d = max(float(segment["diameter"]) for segment in segments)
+        thread = geometry.get("thread")
+        thread_note = thread.get("designation") if isinstance(thread, Mapping) else None
+        return shape, (total, max_d, max_d), "MCH-002 stepped shaft with keyway", thread_note
+
+    raise ValueError("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.")
 
 
 def _point(vector_type, values: Any):
@@ -213,6 +334,67 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "verification": {"object_read_back": True, "shape_valid": True, "endpoints_match": True},
             "saved": False,
             "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.create_mechanical_part":
+        raw_spec = arguments.get("part_spec_json")
+        if not isinstance(raw_spec, str) or len(raw_spec) < 20:
+            raise ValueError("part_spec_json must contain a controlled dimensioned mechanical-part specification.")
+        spec = json.loads(raw_spec)
+        import Part
+        doc.openTransaction("NextAI: create native mechanical part")
+        try:
+            shape, expected, label, thread_note = _build_controlled_mechanical_seed(App, Part, spec)
+            shape = shape.removeSplitter()
+            if shape.isNull() or not shape.isValid() or len(shape.Solids) != 1 or shape.Volume <= 0:
+                raise RuntimeError("FreeCAD Boolean result is invalid or is not one positive-volume solid.")
+            bound = shape.BoundBox
+            actual = (float(bound.XLength), float(bound.YLength), float(bound.ZLength))
+            if any(abs(a - e) > 1e-5 for a, e in zip(actual, expected)):
+                raise RuntimeError("Mechanical-part bounding box mismatch: " +
+                                   json.dumps({"expected_mm": expected, "actual_mm": actual}))
+            feature = doc.addObject("Part::Feature", "NextAI_MechanicalPart")
+            feature.Label = label
+            feature.Shape = shape
+            feature.addProperty("App::PropertyString", "NextAIReferenceId", "NextAI")
+            feature.NextAIReferenceId = str(spec.get("reference_group_id") or spec.get("drawing_id") or "")
+            feature.addProperty("App::PropertyString", "NextAISpecJSON", "NextAI")
+            feature.NextAISpecJSON = json.dumps(spec, ensure_ascii=False, sort_keys=True)
+            feature.addProperty("App::PropertyString", "NextAIThreadRepresentation", "NextAI")
+            feature.NextAIThreadRepresentation = (
+                "nominal cylinder; no helical thread generated" if thread_note else "not applicable"
+            )
+            doc.recompute()
+            persisted = doc.getObject(feature.Name)
+            if persisted is None or persisted.Shape.isNull() or not persisted.Shape.isValid() or len(persisted.Shape.Solids) != 1:
+                raise RuntimeError("Native Part::Feature failed FreeCAD read-back validation.")
+            bb = persisted.Shape.BoundBox
+            measured = (float(bb.XLength), float(bb.YLength), float(bb.ZLength))
+            if any(abs(a - e) > 1e-5 for a, e in zip(measured, expected)):
+                raise RuntimeError("Native Part::Feature dimensions changed after recompute.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+        return {
+            "request_id": request_id, "operation_id": operation_id, "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()), "document_id": doc.Name,
+            "tool_id": tool_id, "status": "succeeded", "verified": True,
+            "native_operation": "FreeCAD Part workbench B-rep Boolean construction in a committed document transaction",
+            "native_object_ids": [persisted.Name],
+            "native_objects": [{"name": persisted.Name, "label": persisted.Label, "type_id": persisted.TypeId}],
+            "geometry": {"drawing_id": spec.get("drawing_id"), "units": "mm",
+                         "bounding_box_mm": {"x": measured[0], "y": measured[1], "z": measured[2]},
+                         "solid_count": len(persisted.Shape.Solids), "volume_mm3": float(persisted.Shape.Volume),
+                         "shape_valid": bool(persisted.Shape.isValid()), "thread_designation": thread_note,
+                         "thread_geometry": "not_generated" if thread_note else "not_applicable"},
+            "verification": {"native_object_read_back": True, "single_valid_solid": True,
+                             "bounding_box_matches_spec": True, "dimensions_measured_after_recompute": True},
+            "limitations": ["Controlled seed geometry only; not load-rated or release-for-manufacture.",
+                            "Material, fits, tolerances, finish and manufacturing process are not inferred.",
+                            "Thread designation is metadata; helical thread geometry is not generated."],
+            "saved": False, "save_reopen": "not_performed",
         }
 
     if tool_id == "freecad.create_floor_plan":
@@ -387,7 +569,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 raise RuntimeError("FreeCAD could not verify restoration of the previous Draft line geometry.")
         elif target_tool in {
             "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
-            "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic"
+            "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
+            "freecad.create_mechanical_part"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
             if not existing_names:
