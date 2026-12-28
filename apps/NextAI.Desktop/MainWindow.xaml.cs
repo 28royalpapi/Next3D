@@ -75,6 +75,7 @@ public partial class MainWindow : Window
     {
         if (SelectedHostId() != "bimcraft")
         {
+            VerifyBIMCraftReopenButton.IsEnabled = false;
             _bimCraft?.Dispose();
             _bimCraft = null;
             return;
@@ -89,6 +90,7 @@ public partial class MainWindow : Window
             await Task.Run(service.Start);
             _bimCraft = service;
             HostState.Text = "BIMCraft · connected";
+            VerifyBIMCraftReopenButton.IsEnabled = true;
             HostState.ToolTip = service.Message + Environment.NewLine +
                 "Live native commands: " + string.Join(", ", service.DiscoveredCommands.Take(25));
         }
@@ -97,6 +99,7 @@ public partial class MainWindow : Window
             _bimCraft?.Dispose();
             _bimCraft = null;
             HostState.Text = "BIMCraft · not connected";
+            VerifyBIMCraftReopenButton.IsEnabled = false;
             HostState.ToolTip = ex.Message;
             ModelState.ToolTip = "Keep the BIMCraft desktop project open and enable its local Agent bridge under File > Settings > Agents. NextAI searches standard install folders and falls back to PATH. " + ex.Message;
         }
@@ -104,6 +107,47 @@ public partial class MainWindow : Window
         {
             _bimCraftStarting = false;
             RefreshHost();
+        }
+    }
+
+    private async void VerifyBIMCraftReopen_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedHostId() != "bimcraft" || _bimCraft is not { IsConnected: true })
+        {
+            MessageBox.Show(this, "Connect NextAI to the active BIMCraft project first.",
+                "BIMCraft acceptance", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        MessageBoxResult confirmation = MessageBox.Show(
+            this,
+            "Have you saved the BIMCraft project after the native create/edit/undo test, closed that project, and reopened the exact same project in BIMCraft?\n\n" +
+            "NextAI will now inspect the currently open model, compare it with the recorded pre-edit state restored by BIMCraft's native undo, and hash the active BIMC project file.",
+            "Verify BIMCraft close/reopen acceptance",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirmation != MessageBoxResult.Yes) return;
+
+        VerifyBIMCraftReopenButton.IsEnabled = false;
+        try
+        {
+            string receipt = await Task.Run(() => _bimCraft.VerifyNativeUndoAfterReopen());
+            HostState.Text = "BIMCraft · native acceptance PASS";
+            HostState.ToolTip = "Native create/edit/undo and close/reopen state verified. Receipt: " + receipt;
+            MessageBox.Show(this,
+                "BIMCraft native acceptance passed. The reopened model matches the exact state restored by native undo.\n\nReceipt: " + receipt,
+                "BIMCraft acceptance PASS", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            HostState.Text = "BIMCraft · reopen verification blocked";
+            HostState.ToolTip = ex.Message;
+            MessageBox.Show(this, ex.Message, "BIMCraft acceptance not passed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            VerifyBIMCraftReopenButton.IsEnabled = _bimCraft is { IsConnected: true } &&
+                SelectedHostId() == "bimcraft";
         }
     }
 
