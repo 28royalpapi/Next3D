@@ -831,6 +831,11 @@ public sealed class BIMCraftMcpService : IDisposable
         try
         {
             using JsonDocument schema = JsonDocument.Parse(description);
+            if (schema.RootElement.ValueKind != JsonValueKind.Object ||
+                !schema.RootElement.TryGetProperty("type", out JsonElement schemaType) ||
+                schemaType.GetString() != "object")
+                throw new InvalidOperationException("BIMCraft command " + commandId +
+                    " parameter definition is not a JSON Schema object.");
             HostHandoffStore.ValidateNativeToolArguments(parameters, schema.RootElement);
         }
         catch (JsonException)
@@ -963,7 +968,9 @@ public sealed class BIMCraftMcpService : IDisposable
         if (IndicatesFailure(execution))
             throw new InvalidOperationException("BIMCraft atomic native script failed: " + execution.GetRawText());
         JsonElement after = CallTool("inspect_model", new { });
-        if (string.Equals(before.GetRawText(), after.GetRawText(), StringComparison.Ordinal))
+        string beforeHash = ModelSnapshotHash(before);
+        string afterHash = ModelSnapshotHash(after);
+        if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft execution returned without a changed model inspection; the native result is not verified.");
         List<string> objectIds = CollectModelObjectIds(after);
         if (objectIds.Count == 0)
@@ -976,7 +983,11 @@ public sealed class BIMCraftMcpService : IDisposable
             request_id = requestId, operation_id = operationId, host_id = "bimcraft", host_version = _serverVersion,
             document_id = activeDocument, tool_id = toolId, status = "succeeded", verified = true,
             native_operation = "BIMCraft MCP script atomic execution; live commands: " + string.Join(", ", commands),
-            native_object_ids = objectIds, dry_run = preview, execution,
+            native_object_ids = objectIds,
+            pre_execution_model_sha256 = beforeHash,
+            post_execution_model_sha256 = afterHash,
+            pre_execution_inspection = before,
+            dry_run = preview, execution,
             post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
             saved = false, save_reopen = "not_performed"
@@ -1104,7 +1115,9 @@ public sealed class BIMCraftMcpService : IDisposable
         if (IndicatesFailure(execution))
             throw new InvalidOperationException("BIMCraft atomic floor-plan execution failed: " + execution.GetRawText());
         JsonElement after = CallTool("inspect_model", new { });
-        if (string.Equals(before.GetRawText(), after.GetRawText(), StringComparison.Ordinal))
+        string beforeHash = ModelSnapshotHash(before);
+        string afterHash = ModelSnapshotHash(after);
+        if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
             throw new InvalidOperationException("BIMCraft did not show a changed model after the floor-plan script.");
         List<string> ids = CollectModelObjectIds(after);
         if (ids.Count == 0)
@@ -1117,9 +1130,12 @@ public sealed class BIMCraftMcpService : IDisposable
             document_id = activeDocument, tool_id = "bimcraft.create_floor_plan",
             status = "succeeded", verified = true,
             native_operation = "BIMCraft live MCP script atomic floor-plan command batch",
-            native_object_ids = ids, native_command_ids = script.Split('\n')
+            native_object_ids = ids,
+            pre_execution_model_sha256 = beforeHash,
+            post_execution_model_sha256 = afterHash,
+            native_command_ids = script.Split('\n')
                 .Select(line => line.Split(' ')[0]).ToArray(),
-            dry_run = preview, execution, post_execution_inspection = after,
+            pre_execution_inspection = before, dry_run = preview, execution, post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = ids.Count },
             saved = false, save_reopen = "not_performed",
             limitations = new[] { "The current BIMCraft floor-plan command builder rejects door/window openings until the live command catalogue provides and the adapter implements suitable native opening commands." }
