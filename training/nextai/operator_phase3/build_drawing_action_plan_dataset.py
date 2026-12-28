@@ -139,6 +139,169 @@ RUNTIME_TOOLS = {
     ],
 }
 
+FLOOR_PLAN_CONTRACT_REFERENCE = {
+    "schema_version": "1.0.0",
+    "units": "mm",
+    "required_fields": {
+        "envelope": {"width_mm": "measured building width", "depth_mm": "measured building depth"},
+        "wall_height_mm": "confirmed or explicitly approved proposed wall height",
+        "wall_thickness_mm": "confirmed or explicitly approved proposed wall thickness",
+        "rooms": {
+            "id": "unique stable room ID",
+            "name": "room label",
+            "rect": {
+                "x_mm": "room origin measured from floor-plan origin",
+                "y_mm": "room origin measured from floor-plan origin",
+                "width_mm": "room internal rectangle width",
+                "depth_mm": "room internal rectangle depth",
+            },
+            "space_type": "optional room category",
+            "adjacent_to": "optional list of connected room names/IDs; validated against shared boundary",
+            "target_area_m2": "optional target area checked against rectangle",
+            "min_area_m2": "optional lower area limit",
+            "max_area_m2": "optional upper area limit",
+            "ensuite_for_room_id": "optional reference to the bedroom served by an ensuite",
+            "dimension_status": "confirmed or proposed",
+            "grid_ref": "optional x_start/x_end/y_start/y_end reference to a defined grid",
+        },
+        "openings": {
+            "id": "unique opening ID",
+            "kind": "door or window",
+            "preset": {
+                "door": ["Simple door", "Glass door", "Sliding door"],
+                "window": ["Fixed", "Open 1-pane", "Open 2-pane", "Sash 2-pane", "Sliding 2-pane", "Sliding 4-pane", "Awning", "Opening only"],
+            },
+            "room_id": "room whose named wall contains the opening",
+            "wall": ["north", "south", "east", "west"],
+            "offset_mm": "distance along the selected room wall from its start corner",
+            "width_mm": "opening width",
+            "height_mm": "opening height",
+            "sill_height_mm": "required for window; zero for door",
+            "dimension_status": "confirmed or proposed",
+        },
+        "roof": {
+            "type": ["flat", "gable", "hip", "shed", "mansard"],
+            "pitch_degrees": "optional; source or user confirmed",
+            "thickness_mm": "optional; source or user confirmed",
+            "overhang_mm": "optional; source or user confirmed",
+            "ridge_direction": ["x", "y"],
+        },
+        "plot": {"width_mm": "optional measured site width", "depth_mm": "optional measured site depth"},
+        "floor_plate": {"x_mm": "optional offset from plot origin", "y_mm": "optional offset from plot origin", "width_mm": "must match envelope", "depth_mm": "must match envelope"},
+        "grid": {"x_axes": "axis IDs and coordinate_mm", "y_axes": "axis IDs and coordinate_mm"},
+    },
+    "validator_rules": [
+        "schema_version must be 1.0.0 and units must be explicitly mm",
+        "1 to 500 uniquely identified rooms; each is a rectangle or a valid grid_ref",
+        "rooms must remain within envelope, not overlap, and adjacency references must share a non-zero boundary",
+        "an exterior perimeter is generated once; overlapping/contiguous partition intervals are merged to avoid duplicate walls",
+        "openings must refer to an existing room and a named room-wall side; sizes and offset must fit the wall",
+        "openings on the same wall interval may not overlap",
+        "window sill plus height may not exceed wall height; door sill must be zero",
+        "an ensuite must reference an existing bedroom",
+        "optional roof geometry is constrained by declared type, pitch, thickness and overhang ranges",
+        "no source dimension absent from the drawing may be promoted to confirmed; mark approved assumptions as proposed",
+    ],
+    "geometry_limitations": [
+        "Current shared floor-plan contract represents room footprints as orthogonal rectangles/grid rectangles, not arbitrary room polygons or curved boundaries.",
+        "Wall segments are generated from the building perimeter and room rectangle boundaries; this is not a full general-purpose wall-topology editor.",
+        "Opening schema expresses room, wall side, offset, width, height and sill; leaf count, handing, hinge-side and swing direction are not yet fields in this shared contract.",
+        "The model must not use overlapping room boxes as a shortcut for wall and room topology.",
+    ],
+}
+MULTISTOREY_CONTRACT_REFERENCE = {
+    "schema_version": "1.0.0",
+    "units": "mm",
+    "top_level_fields": {
+        "plot": {"width_mm": "measured plot width", "depth_mm": "measured plot depth"},
+        "levels": [{
+            "level_id": "unique level ID",
+            "level_name": "unique readable storey name",
+            "floor_plate": {"x_mm": "plate origin on plot", "y_mm": "plate origin on plot", "width_mm": "plate width", "depth_mm": "plate depth"},
+            "floor_to_floor_height_mm": "confirmed or explicitly approved height to next level",
+            "clear_ceiling_height_mm": "clear ceiling height",
+            "slab_thickness_mm": "slab thickness",
+            "ceiling_service_zone_mm": "optional services zone",
+            "floor_plan": "independent single-storey floor-plan contract",
+        }],
+        "voids": [{
+            "id": "unique void ID",
+            "source_level_id": "lower level ID",
+            "upper_level_id": "upper level ID",
+            "rect": {"x_mm": "measured void origin", "y_mm": "measured void origin", "width_mm": "void width", "depth_mm": "void depth"},
+        }],
+        "staircases": [{
+            "source_level_id": "lower level ID",
+            "upper_level_id": "adjacent upper level ID",
+            "type": ["straight", "dog_leg", "half_turn"],
+            "clear_width_mm": "confirmed stair clear width",
+            "tread_depth_mm": "confirmed tread depth",
+            "landing_depth_mm": "confirmed landing depth",
+            "stairwell_rect": {"x_mm": "measured stairwell origin", "y_mm": "measured stairwell origin", "width_mm": "stairwell width", "depth_mm": "stairwell depth"},
+        }],
+    },
+    "validation": [
+        "every level has its own independent floor plate and floor-plan geometry",
+        "floor plates must fit inside the measured plot",
+        "clear height + slab + service zone must not exceed floor-to-floor height",
+        "voids open from a lower level to an existing upper level and fit within the upper plate",
+        "each adjacent level transition requires one compatible stair and a confirmed stairwell rectangle",
+    ],
+    "do_not_invent": [
+        "plot/setback measurements",
+        "floor-to-floor and clear ceiling heights",
+        "slab and service-zone thickness",
+        "stairwell dimensions and riser/tread/landing requirements",
+        "opening dimensions or void size",
+    ],
+}
+HOST_BUILDER_CAPABILITIES = {
+    "autocad": {
+        "floor_plan": "autocad.create_floor_plan accepts floor_plan_json and uses native DWG database transactions. The composite builder creates editable 2D perimeter/partition walls, opening symbols, room labels/dimensions and wall breaks. For a multi-storey levels[] contract, it creates separate 2D storey plans arranged side-by-side in one DWG and 2D straight/dog_leg/half_turn stair details.",
+        "not_provided": ["semantic BIM Room elements", "3D coordinated building", "3D stair objects", "floor slabs", "3D roof", "combined elevations"],
+        "multi_storey": "Supported as a coordinated 2D plan set only; each storey has an independent floor_plan and floor_plate.",
+    },
+    "revit": {
+        "floor_plan": "revit.create_floor_plan accepts floor_plan_json and uses native Revit transactions. It creates real Revit Walls, bounded Room elements, optional Room Tags, and wall-hosted Door/Window FamilyInstances if compatible family types are already loaded.",
+        "not_provided": ["3D Revit Stair elements", "floor slabs", "native roof", "elevation sheets", "connected Pipe/Duct/CableTray/Conduit systems"],
+        "multi_storey": "Creates native Revit levels, separate storey walls and Rooms, hosted openings and 2D stair detail curves on connected floor plans; stairs are NOT 3D Revit stair elements.",
+        "preconditions": ["active project has a basic wall type", "compatible door/window family symbols are loaded for each requested opening kind", "a valid floor-plan view can be resolved for each level"],
+    },
+    "freecad": {
+        "floor_plan": "freecad.create_floor_plan accepts a JSON floor-plan contract and creates Arch Wall, Arch Space, BuildingPart, Draft room labels/dimensions, hosted Arch door/window objects, and optional validated Part roof solids.",
+        "multi_storey": "The adapter detects multiple levels and calls build_multistorey_building: independent storeys, native floor slabs with stairwell/void openings, coordinated floor elevations and native solid straight/dog_leg/half_turn stair flights and landing. Native roof/elevation generation is supported where explicitly requested and valid.",
+        "preconditions": ["must run in FreeCAD's embedded GUI Python", "Draft and Arch workbenches/modules and Part must load", "valid native shapes are recomputed and checked"],
+    },
+    "bimcraft": {
+        "floor_plan": "Do not assume a generic composite builder exists. Inspect live MCP tools/list and list_commands, then bind each visible command to its exact current inputSchema and parameters.",
+        "multi_storey": "Only supported if live commands and schemas can represent independent levels, plates, wall/room/opening relationships and vertical connections.",
+        "preconditions": ["live BIMCraft instance connected", "exact current MCP command and schema verified", "command permitted by desktop approval/dry-run policy"],
+    },
+}
+MEP_CONTRACT_REFERENCE = {
+    "schema_version": "1.0.0",
+    "units": "mm",
+    "top_level": ["drawing_type", "envelope", "jurisdiction", "standards", "room_reference", "services", "layers", "elements", "routes", "engineering_validation"],
+    "device": ["id", "discipline", "element_type=device", "kind", "room_id", "x_mm", "y_mm", "label"],
+    "route": ["id", "discipline", "element_type=route", "kind", "points[{x_mm,y_mm}]", "from_device_id", "to_device_id", "label"],
+    "device_kinds": {
+        "electrical": ["lighting_point", "socket_outlet", "switch", "distribution_board", "special_load"],
+        "mechanical": ["supply_grille", "return_grille", "extract_grille", "fan_coil", "split_unit", "outdoor_unit", "mechanical_fan", "air_terminal"],
+        "plumbing": ["wc", "wash_basin", "shower", "bath", "kitchen_sink", "floor_drain", "water_heater", "cold_water_point", "hot_water_point", "soil_stack", "waste_stack", "vent_stack", "cleanout", "water_tank", "pump"],
+    },
+    "route_kinds": {
+        "electrical": ["lighting_circuit", "power_circuit", "containment"],
+        "mechanical": ["supply_duct", "return_duct", "extract_duct", "refrigerant_pair"],
+        "plumbing": ["cold_water", "hot_water", "soil", "waste", "vent", "rainwater"],
+    },
+    "validation_rules": [
+        "every device must have explicit coordinates, a valid room_id and a supported discipline-specific kind",
+        "every route needs at least two explicit mm points; optional endpoint IDs must identify devices of the same discipline and coincide with route endpoints",
+        "each requested discipline requires jurisdiction and its explicit standard/design basis",
+        "the drawing remains a schematic proposal pending independent engineering checks; no cable, breaker, load, duct, equipment, pipe, gradient or code sizing is performed",
+    ],
+}
+
 OPERATION_BINDINGS = {
     "autocad": {
         "acad.line": ("autocad.create_line", "direct_limited"),
