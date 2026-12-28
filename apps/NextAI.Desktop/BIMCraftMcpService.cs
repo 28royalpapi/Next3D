@@ -795,7 +795,7 @@ public sealed class BIMCraftMcpService : IDisposable
         {
             if (mcpName is not ("desktop_context" or "inspect_model" or "list_commands" or "query_elements"))
                 throw new InvalidOperationException("This BIMCraft MCP tool is not enabled by the NextAI native action policy.");
-            JsonElement observation = CallTool(mcpName, JsonDocument.Parse(arguments.GetRawText()).RootElement);
+            JsonElement observation = CallTool(mcpName, arguments.Clone());
             return JsonSerializer.Serialize(new
             {
                 request_id = requestId, host_id = "bimcraft", host_version = _serverVersion,
@@ -829,8 +829,8 @@ public sealed class BIMCraftMcpService : IDisposable
         List<string> objectIds = CollectModelObjectIds(after);
         if (objectIds.Count == 0)
             throw new InvalidOperationException("BIMCraft model inspection did not expose native object identifiers; execution cannot be reported as verified.");
-        string[] commands = script.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => line.Trim().Split(new[] { ' ', '\\t' }, 2, StringSplitOptions.RemoveEmptyEntries)[0])
+        string[] commands = script.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim().Split(new[] { ' ', '\t' }, 2, StringSplitOptions.RemoveEmptyEntries)[0])
             .ToArray();
         return JsonSerializer.Serialize(new
         {
@@ -847,7 +847,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private void ValidateLiveBimCraftScript(string script)
     {
         Dictionary<string, JsonElement> records = LoadCommandRecords();
-        string[] lines = script.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = script.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         if (lines.Length == 0 || lines.Length > 500)
             throw new InvalidDataException("BIMCraft native action must contain between 1 and 500 command lines.");
         var forbidden = new HashSet<string>(new[]
@@ -858,7 +858,7 @@ public sealed class BIMCraftMcpService : IDisposable
         foreach (string raw in lines)
         {
             string line = raw.Trim();
-            int split = line.IndexOfAny(new[] { ' ', '\\t' });
+            int split = line.IndexOfAny(new[] { ' ', '\t' });
             if (split <= 0 || split == line.Length - 1)
                 throw new InvalidDataException("Every BIMCraft script line must contain a live command ID and a JSON parameter object.");
             string commandId = line.Substring(0, split);
