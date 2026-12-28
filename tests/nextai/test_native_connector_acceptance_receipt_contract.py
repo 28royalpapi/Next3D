@@ -203,6 +203,7 @@ class NativeAcceptanceReceiptContractTests(unittest.TestCase):
             'create_schema_hash = state.GetProperty("create_schema_hash").GetString()',
             'edit_schema_hash = state.GetProperty("edit_schema_hash").GetString()',
             'edit_native_element_id = state.GetProperty("edit_native_element_id").GetString()',
+            'restored_geometry = state.GetProperty("restored_geometry").Clone()',
         ):
             self.assertIn(field, final_receipt_block)
 
