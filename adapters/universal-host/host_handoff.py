@@ -441,6 +441,19 @@ def claim_next_native_action(host_id: str, application_version: str,
     return None
 
 
+def read_native_action_result(request_id: str) -> dict[str, Any] | None:
+    """Read a completed local native action receipt without changing it."""
+    if (not isinstance(request_id, str) or len(request_id) != 32
+            or any(c not in "0123456789abcdef" for c in request_id)):
+        return None
+    path = root_dir() / "native-actions" / "results" / f"{request_id}.json"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def complete_native_action(envelope: Mapping[str, Any], processing_path: Path,
                            result: Mapping[str, Any]) -> dict:
     request_id = str(envelope.get("request_id", ""))
