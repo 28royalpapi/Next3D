@@ -1181,11 +1181,16 @@ def validate_phase3_action_plan_manifest(
             for item in dimensions
         ):
             raise ValueError(f"Phase 3 {sheet_id} dimension readings must retain their visual evidence status.")
-    for split in ("train", "validation"):
+    expected_sheets_by_split = {
+        "train": {"A-201", "A-202", "E-101"},
+        "validation": {"PL-DETAIL"},
+        "test": set(),
+    }
+    for split in ("train", "validation", "test"):
         split_path = data_dir / str((manifest.get("artifacts") or {}).get(split, {}).get("sft_path") or "")
         if not split_path.is_file():
             raise FileNotFoundError(f"Phase 3 {split} action-plan split is missing.")
-        required_sheet_ids = {"A-201", "A-202", "E-101", "PL-DETAIL"}
+        required_sheet_ids = expected_sheets_by_split[split]
         found_sheet_ids = set()
         for line in split_path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -1203,7 +1208,7 @@ def validate_phase3_action_plan_manifest(
                 if target_json.get("source_reading_targets") != reading_targets[sheet_id]:
                     raise ValueError(f"Phase 3 {sheet_id} training row does not carry the manifest's drawing-reading targets.")
         if found_sheet_ids != required_sheet_ids:
-            raise ValueError(f"Phase 3 {split} is missing one or more of the four approved drawing references.")
+            raise ValueError(f"Phase 3 {split} is missing one or more of its approved drawing references: {sorted(required_sheet_ids - found_sheet_ids)}")
     artifacts = manifest.get("artifacts") or {}
     host_counts = manifest.get("host_counts") or {}
     split_counts = manifest.get("split_counts") or {}
