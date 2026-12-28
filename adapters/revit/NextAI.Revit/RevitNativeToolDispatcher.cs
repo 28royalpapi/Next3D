@@ -38,6 +38,8 @@ internal static class RevitNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument detailCurveSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["active_view_plane"]}},"required":["start","end","units","coordinate_system"],"additionalProperties":false}""");
         using JsonDocument modifyCurveSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"start":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["element_id","start","end","units","coordinate_system"],"additionalProperties":false}""");
         using JsonDocument floorPlanSchema = JsonDocument.Parse(
@@ -49,6 +51,7 @@ internal static class RevitNativeToolDispatcher
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
+            DescribeTool("revit.create_detail_curve", detailCurveSchema.RootElement, false),
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
@@ -81,6 +84,7 @@ internal static class RevitNativeToolDispatcher
         return toolId switch
         {
             "revit.create_model_curve" => CreateModelCurve(uiapp, document, requestId, operationId, arguments),
+            "revit.create_detail_curve" => CreateDetailCurve(uiapp, document, requestId, operationId, arguments),
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
@@ -133,6 +137,74 @@ internal static class RevitNativeToolDispatcher
         }
         Visit(receipt.RootElement, "");
         return ids.OrderBy(value => value, StringComparer.Ordinal).ToArray();
+    }
+
+    private static string CreateDetailCurve(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "active_view_plane")
+            throw new InvalidOperationException("Revit detail curves must use millimetres on the active view plane.");
+        View view = uiapp.ActiveUIDocument.ActiveView;
+        if (view is null || view.IsTemplate || view is View3D)
+            throw new InvalidOperationException("Revit DetailCurve requires an active, non-template 2D view.");
+        XYZ startInput = ReadPoint(arguments.GetProperty("start"));
+        XYZ endInput = ReadPoint(arguments.GetProperty("end"));
+        XYZ start = ToInternal(startInput);
+        XYZ end = ToInternal(endInput);
+        if (start.DistanceTo(end) <= 1e-9)
+            throw new InvalidOperationException("A Revit DetailCurve must have non-zero length.");
+        XYZ normal = view.ViewDirection.Normalize();
+        double startDistance = Math.Abs(normal.DotProduct(start - view.Origin));
+        double endDistance = Math.Abs(normal.DotProduct(end - view.Origin));
+        if (startDistance > 1e-6 || endDistance > 1e-6)
+            throw new InvalidOperationException("Both detail-curve endpoints must lie on the active Revit view plane.");
+
+        ElementId detailId;
+        using (Transaction transaction = new Transaction(document, "NextAI: create native Revit detail curve"))
+        {
+            transaction.Start();
+            try
+            {
+                Autodesk.Revit.DB.Line line = Autodesk.Revit.DB.Line.CreateBound(start, end);
+                DetailCurve detail = document.Create.NewDetailCurve(view, line);
+                document.Regenerate();
+                if (document.GetElement(detail.Id) is not DetailCurve created ||
+                    created.OwnerViewId != view.Id ||
+                    created.GeometryCurve is null)
+                    throw new InvalidOperationException("Revit did not retain a native DetailCurve in the requested view.");
+                if (created.GeometryCurve.GetEndPoint(0).DistanceTo(start) > 1e-7 ||
+                    created.GeometryCurve.GetEndPoint(1).DistanceTo(end) > 1e-7)
+                    throw new InvalidOperationException("Revit DetailCurve endpoint verification failed.");
+                detailId = detail.Id;
+                transaction.Commit();
+            }
+            catch
+            {
+                if (transaction.GetStatus() == TransactionStatus.Started) transaction.RollBack();
+                throw;
+            }
+        }
+
+        if (document.GetElement(detailId) is not DetailCurve persisted ||
+            persisted.OwnerViewId != view.Id || persisted.GeometryCurve is null)
+            throw new InvalidOperationException("Revit could not read back the native DetailCurve after commit.");
+        double lengthMm = UnitUtils.ConvertFromInternalUnits(
+            persisted.GeometryCurve.Length, UnitTypeId.Millimeters);
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "revit",
+            host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_detail_curve", status = "succeeded", verified = true,
+            native_operation = "Autodesk.Revit.DB.Document.Create.NewDetailCurve in the active 2D view and a committed Revit Transaction",
+            native_object_ids = new[] { persisted.Id.ToString() },
+            native_unique_ids = new[] { persisted.UniqueId },
+            view = new { id = view.Id.ToString(), name = view.Name, view_type = view.ViewType.ToString() },
+            geometry = new { start_mm = new[] { startInput.X, startInput.Y, startInput.Z },
+                end_mm = new[] { endInput.X, endInput.Y, endInput.Z }, length_mm = lengthMm },
+            verification = new { detail_curve_read_back = true, owner_view_matches = true, endpoints_match = true },
+            saved = false, save_reopen = "not_performed"
+        });
     }
 
     private static string ModifyModelCurve(UIApplication uiapp, Document document, string requestId,
