@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 
 DATASET = "benikm91/synthetic-floorplans-with-furnitures-for-transcription"
@@ -75,7 +75,6 @@ def render_plan(row: dict) -> Image.Image:
     draw = ImageDraw.Draw(image)
     nodes = row.get("nodes", [])
     relationships = row.get("relationships", [])
-    font = ImageFont.load_default()
 
     # Walls first.
     for node in nodes:
@@ -107,45 +106,6 @@ def render_plan(row: dict) -> Image.Image:
         if kind == "window":
             draw.line([p1, p2], fill=0, width=2)
 
-    # Room labels: derive a safe label position from the bounding box of its border segments.
-    border_points: dict[int, list[tuple[float, float]]] = {}
-    for relation in relationships:
-        if relation.get("type") != "borders":
-            continue
-        pair = relation.get("nodes", [])
-        if len(pair) != 2:
-            continue
-        first, second = int(pair[0]), int(pair[1])
-        if first < 0 or first >= len(nodes) or second < 0 or second >= len(nodes):
-            continue
-        boundary_kinds = {"inside wall", "outside wall", "door", "outside door", "window"}
-        first_kind = str(nodes[first].get("class", "")).lower()
-        second_kind = str(nodes[second].get("class", "")).lower()
-        if first_kind in boundary_kinds and second_kind not in boundary_kinds:
-            boundary_index, room_index = first, second
-        elif second_kind in boundary_kinds and first_kind not in boundary_kinds:
-            boundary_index, room_index = second, first
-        else:
-            continue
-        boundary = nodes[boundary_index]
-        if "points" not in boundary or not isinstance(boundary.get("points"), list):
-            continue
-        border_points.setdefault(room_index, []).extend(
-            (float(p[0]), float(p[1])) for p in boundary["points"] if len(p) >= 2
-        )
-
-    for index, node in enumerate(nodes):
-        room_name = str(node.get("class", "")).lower()
-        if room_name in {"wall", "inside wall", "outside wall", "door", "outside door", "window"}:
-            continue
-        if not room_name:
-            continue
-        points = border_points.get(index, [])
-        if points:
-            x = int(round((min(p[0] for p in points) + max(p[0] for p in points)) * SCALE / 2))
-            y = int(round((min(p[1] for p in points) + max(p[1] for p in points)) * SCALE / 2))
-            draw.text((x, y), room_name.replace("_", " "), fill=80, font=font, anchor="mm")
-
     # Furniture is deliberately simplified to labelled bounding boxes; no unrecorded swing arcs are invented.
     furnishing = row.get("furnishing", {})
     for item in furnishing.get("items", []):
@@ -154,9 +114,7 @@ def render_plan(row: dict) -> Image.Image:
             continue
         x1, y1, x2, y2 = [int(round(float(v) * SCALE)) for v in box]
         draw.rectangle((x1, y1, x2, y2), outline=90, width=1)
-        kind = str(item.get("kind", ""))[:3]
-        if x2 - x1 >= 16 and y2 - y1 >= 10 and kind:
-            draw.text(((x1 + x2) // 2, (y1 + y2) // 2), kind, fill=90, font=font, anchor="mm")
+        # Semantic furniture classes remain in the structured record; keep the image uncluttered.
 
     return image
 
@@ -225,7 +183,7 @@ def main() -> int:
                     "scale_factor": SCALE,
                     "wall_width_px": 6,
                     "door_swing_arcs": "not_drawn_source_does_not_provide_hinge_or_swing_direction",
-                    "furniture": "simplified labelled bounding boxes",
+                    "furniture": "simplified unlabelled bounding boxes; semantic classes remain in JSON",
                     "changes": "independently rendered from structured CC-BY records; not the original dataset image",
                 },
                 "record": row,
