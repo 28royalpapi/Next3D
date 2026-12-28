@@ -22,7 +22,7 @@ from validate_action_plan_dataset import (
     validate_dataset,
     validate_record,
 )
-from prepare_action_plan_sft import prepare_dataset
+from prepare_action_plan_sft import prepare_dataset, nested_contracts_for_record
 from train_nextai import (
     validate_operator_phase3_planning_manifest,
     build_progressive_curriculum_order,
@@ -205,6 +205,44 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_mechanical_training_prompt_binds_only_autocad_and_freecad_native_part_schemas(self):
+        family = "mechanical_part_assembly_interpretation"
+        records = {
+            host: nested_contracts_for_record({"task_family": family, "host": host})
+            for host in ("autocad", "freecad")
+        }
+        for host, prepared in records.items():
+            self.assertEqual(set(prepared), {"controlled_mechanical_part_seed"})
+            contract = prepared["controlled_mechanical_part_seed"]
+            self.assertEqual(contract["target_host"], host)
+            self.assertEqual(contract["supported_seed_ids"], ["MCH-001", "MCH-002"])
+            self.assertEqual(set(contract["host_tools"]), {"autocad", "freecad"})
+            target = contract["host_tools"][host]
+            self.assertEqual(target["tool_id"], f"{host}.create_mechanical_part")
+            self.assertEqual(target["input_schema"]["required"], ["part_spec_json"])
+            self.assertEqual(
+                target["input_schema"]["properties"]["part_spec_json"],
+                {"type": "string", "minLength": 20, "maxLength": 100000},
+            )
+            self.assertTrue(target["schema_version"].endswith("-1.1.0"))
+            other = "freecad" if host == "autocad" else "autocad"
+            self.assertEqual(
+                contract["host_tools"][other]["tool_id"],
+                f"{other}.create_mechanical_part",
+            )
+        registry = json.loads((PHASE3_DIR / "nested_native_tool_contracts.v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            set(registry["task_family_contract_map"][family]),
+            {"controlled_mechanical_part_seed"},
+        )
+        budget = json.loads((PHASE3_DIR / "phase3_training_budget.v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            set(budget["planning_supervision"]["reference_group_family_hosts"]["mechanical_component_assembly"]),
+            {"autocad", "freecad"},
+        )
+        self.assertNotIn("revit", budget["planning_supervision"]["reference_group_family_hosts"]["mechanical_component_assembly"])
+        self.assertNotIn("bimcraft", budget["planning_supervision"]["reference_group_family_hosts"]["mechanical_component_assembly"])
+
     def create_valid_source_dataset(self, root: Path) -> None:
         records_by_split = {}
         for split in SPLITS:
