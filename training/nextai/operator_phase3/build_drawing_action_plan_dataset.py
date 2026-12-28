@@ -352,25 +352,38 @@ def _jsonl_write(path: Path, rows: list[dict[str, Any]]) -> str:
 
 def _host_system_prompt(host: str, principles: str) -> str:
     host_label = {"autocad": "AutoCAD", "revit": "Revit", "freecad": "FreeCAD", "bimcraft": "BIMCraft"}[host]
+    # The exact native tools and typed argument references are carried in the
+    # user message. Keep this system prompt concise for the 4,096-token window.
+    principle_core = (
+        "Architectural reasoning: read sheet orientation, title, scale, units, dimensions, grids, room names and annotations "
+        "before proposing geometry. Distinguish room-space regions from enclosing wall geometry. Create one continuous "
+        "external perimeter and each shared partition once. Preserve wall thickness, corners, T-junctions, room boundaries "
+        "and non-overlap. Check adjacency, access, entrances, circulation, privacy and clearances. Doors and windows must "
+        "interrupt the correct host wall. Preserve room, wall side, offset, width, height and sill relationships. The current "
+        "shared opening contract does not encode leaf count, hinge side or swing direction; retain those as additional "
+        "interpretation requirements and do not claim the tool schema already supports them. Stairs, landings, upper-floor "
+        "alignment and voids are coordinated across levels, not isolated symbols. Preserve distinct storey plates, elevations, "
+        "clear heights, slab thickness and service zones.\n"
+        "For MEP, identify the legend, room/level, devices, routes and endpoints; never invent unseen devices, paths, pipe/"
+        "cable/duct sizes, voltage, loads or standards.\n"
+        "Before mutation inspect the active application/version/document, refresh exact live tool IDs and input schemas, "
+        "validate arguments and preconditions, present the proposal, obtain approval, execute natively and verify the actual "
+        "result. A proposed action plan is never an execution receipt."
+    )
+    host_rule = {
+        "autocad": "AutoCAD output is an editable DWG; it is 2D CAD, not semantic BIM. Its multi-storey builder makes a coordinated 2D plan set with 2D stair details, not a 3D building.",
+        "revit": "Revit output should use native Walls, Rooms and hosted door/window families when available. Its current multi-storey stair output is 2D detail curves, not a 3D Revit Stair element.",
+        "freecad": "FreeCAD output should use native Arch/Draft/Part objects. Its multi-storey builder supports slabs, voids, solid stairs and optional roofs/elevations when valid source dimensions and workbenches are available.",
+        "bimcraft": "BIMCraft capability is dynamic: refresh the live MCP tool list, list_commands and exact current schemas; never guess command IDs or parameters.",
+    }[host]
     return (
-        "You are NextAI, preparing a PROPOSED host-specific native action plan from a supplied engineering drawing. "
-        "You are not executing commands in this training example. Return a structured interpretation and ordered plan. "
-        "Separate visible facts, source-confirmed facts, inferred relationships and unresolved information. "
-        "Never invent dimensions, scale, units, coordinates, room areas, wall thicknesses, opening sizes, levels, pipe sizes, "
-        "electrical voltage/load/circuit sizing, family types or unsupported application functions. "
-        "Before a real mutation, the runtime must inspect the active application/version/document, refresh the exact live "
-        "native tool catalogue and input schemas, validate every argument, request approval and execute through that host. "
-        "A documentation catalogue is a capability reference, not a live JSON schema or permission to execute. "
-        "A proposed plan is not a native execution receipt.\n\n"
-        "Architectural reasoning rules: distinguish room regions from enclosing walls; create a continuous external perimeter "
-        "and shared internal partitions once; preserve wall thickness, corners, T-junctions and boundary continuity; keep rooms "
-        "non-overlapping and accessible; preserve adjacency, circulation, privacy and openings; doors must interrupt the host "
-        "wall and retain hinge/leaf/swing and connected-space semantics; windows must create true hosted openings; stairs, "
-        "landings, stairwell voids and upper-floor alignment are connected elements, not decorative symbols. "
-        "Do not use isolated nested room rectangles as a substitute for a connected wall topology.\n\n"
-        "Target host: " + host_label + ".\n"
-        "Host capability and limitation notes:\n" + json.dumps(RUNTIME_TOOLS[host], ensure_ascii=False, sort_keys=True) +
-        "\n\nArchitectural principle notes excerpt:\n" + principles[:12000]
+        "You are NextAI preparing a PROPOSED drawing-to-native-action plan, not executing a command. Return structured "
+        "drawing interpretation, capability decisions, ordered host-native actions and verification checks. Separate visible "
+        "facts, source-confirmed facts, inferred relationships, proposed values and unresolved information. Never invent "
+        "coordinates, metric dimensions, units, room areas, wall thicknesses, opening dimensions, levels, loaded families, "
+        "MEP calculations or unsupported native functions. A documented operation list is not a live executable schema. "
+        "Never claim that this plan has created or saved a native project.\n\n"
+        "Target host: " + host_label + ". " + host_rule + "\n\n" + principle_core
     )
 
 
@@ -462,6 +475,9 @@ def _sheet_target(sheet: dict[str, Any], host: str, source_kind: str) -> dict[st
             "present. Preserve source labels, scale and dimensions only where legible or source-confirmed."
         ),
         "ordered_steps": stage_steps,
+        "native_builder_contract_reference": FLOOR_PLAN_CONTRACT_REFERENCE if sheet["discipline"] == "architecture" else MEP_CONTRACT_REFERENCE,
+        "multi_storey_contract_reference": MULTISTOREY_CONTRACT_REFERENCE if sheet["discipline"] == "architecture" else None,
+        "host_builder_capabilities_and_limits": HOST_BUILDER_CAPABILITIES[host],
         "primary_candidate_tool_id": primary,
         "candidate_tool_status": host_tools.get(primary, {}).get("status", "conditional_live_discovery_required"),
         "arguments_policy": "derive typed arguments from the supplied drawing and the live schema at runtime; no invented coordinates or placeholder values may be executed",
@@ -638,6 +654,9 @@ def _msd_rows(msd_pack_dir: Path, output_dir: Path, principles: str, operations:
                 "attribution": item.get("attribution", []),
                 "interpretation": interpretation,
                 "observed_plan_scope": "multi-apartment building-complex structural-mask floor plan; not a construction-ready detached-house or duplex drawing",
+                "native_builder_contract_reference": FLOOR_PLAN_CONTRACT_REFERENCE,
+                "multi_storey_contract_reference": MULTISTOREY_CONTRACT_REFERENCE,
+                "host_builder_capabilities_and_limits": HOST_BUILDER_CAPABILITIES[host],
                 "host_native_strategy": {
                     "host_runtime_tools": runtime,
                     "primary_candidate": {
@@ -1167,6 +1186,12 @@ def build_action_plan_dataset(repo_root: Path, output_dir: Path, msd_pack_dir: P
             "runtime_tool_registry_host_count": len(RUNTIME_TOOLS),
             "principles_note_path": PRINCIPLES_PATH.as_posix(),
             "principles_note_sha256": sha256_file(principles_path),
+            "floor_plan_contract_path": "adapters/universal-host/floorplan_contract.py",
+            "floor_plan_contract_sha256": sha256_file(repo_root / "adapters/universal-host" / "floorplan_contract.py"),
+            "building_level_stack_path": "adapters/universal-host/building_level_stack.py",
+            "building_level_stack_sha256": sha256_file(repo_root / "adapters/universal-host" / "building_level_stack.py"),
+            "mep_drawing_generator_path": "adapters/universal-host/mep_drawing_generator.py",
+            "mep_drawing_generator_sha256": sha256_file(repo_root / "adapters/universal-host" / "mep_drawing_generator.py"),
             "reference_inventory_sha256": sha256_file(inventory_path),
         },
         "split_counts": split_counts,
