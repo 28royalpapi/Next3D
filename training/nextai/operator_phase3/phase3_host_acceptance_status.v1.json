@@ -370,11 +370,13 @@
   },
   "reference_source_materialization_audit": {
     "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
-    "workflow_run_id": 52309737807,
+    "workflow_run_id": 52310065248,
     "attempted_indexed_sheets": 12,
     "anti_bulk_guard_decoys_rejected": 11,
     "http_429_rate_limited": 1,
     "accepted_original_source_files": 0,
-    "caveat": "The 11 returned DXFs contain the text 'BULK DOWNLOADS ARE NOT ALLOWED' and are not source drawings. They are rejected and excluded from training. M-101 returned HTTP 429."
+    "caveat": "The 11 returned DXFs contain the text 'BULK DOWNLOADS ARE NOT ALLOWED' and are not source drawings. They are rejected and excluded from training. M-101 returned HTTP 429.",
+    "corrected_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52310065248",
+    "superseded_unfiltered_run_id": 52309737807
   }
 }
