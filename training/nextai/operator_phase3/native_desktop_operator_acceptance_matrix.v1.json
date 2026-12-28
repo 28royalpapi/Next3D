@@ -98,7 +98,7 @@
         {
           "application_year": "2015",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -110,12 +110,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2016",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -127,12 +132,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2017",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -144,12 +154,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2018",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -161,12 +176,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2019",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -178,12 +198,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2020",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -195,7 +220,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2021",
@@ -212,7 +242,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2022",
@@ -229,7 +264,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2023",
@@ -246,7 +286,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2024",
@@ -263,7 +308,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -280,7 +330,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -297,7 +352,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -314,7 +374,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -331,7 +396,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2027",
@@ -348,9 +418,29 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         }
-      ]
+      ],
+      "api_compile_evidence": {
+        "legacy": {
+          "run_id": 52299935176,
+          "passed_jobs": 13,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+        },
+        "modern": {
+          "run_id": 52305716304,
+          "passed_jobs": 20,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+        },
+        "caveat": "API reference compilation is not installed-product desktop acceptance. AutoCAD 2014 still requires the exact local R19.1/.NET 4.0 SDK compile."
+      }
     },
     "revit": {
       "version_targets": "2014-2027; each installed year and required update must be tested independently.",
@@ -370,7 +460,7 @@
         {
           "application_year": "2014",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -382,12 +472,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2015",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -399,12 +494,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2016",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -416,12 +516,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2017",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -433,12 +538,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2018",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -450,12 +560,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2019",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -467,12 +582,17 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2020",
           "variant": "default",
-          "api_compile_status": "PENDING_OR_SPECIAL",
+          "api_compile_status": "PASS",
           "actual_desktop_status": "NOT_RUN",
           "exact_host_test_required": true,
           "required_evidence": [
@@ -484,7 +604,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52299935176,
+            "lane": "legacy_autodesk_api_compile",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+          }
         },
         {
           "application_year": "2021",
@@ -501,7 +626,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2022",
@@ -518,7 +648,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2023",
@@ -535,7 +670,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2024",
@@ -552,7 +692,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -569,7 +714,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2025",
@@ -586,7 +736,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -603,7 +758,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2026",
@@ -620,7 +780,12 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         },
         {
           "application_year": "2027",
@@ -637,9 +802,29 @@
             "real_host_undo",
             "independent_validation",
             "save_close_reopen"
-          ]
+          ],
+          "api_compile_evidence": {
+            "run_id": 52305716304,
+            "lane": "modern_year_runtime_api_matrix",
+            "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+          }
         }
-      ]
+      ],
+      "api_compile_evidence": {
+        "legacy": {
+          "run_id": 52299935176,
+          "passed_jobs": 13,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+        },
+        "modern": {
+          "run_id": 52305716304,
+          "passed_jobs": 20,
+          "failed_jobs": 0,
+          "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+        },
+        "caveat": "API reference compilation is not installed-product desktop acceptance. AutoCAD 2014 still requires the exact local R19.1/.NET 4.0 SDK compile."
+      }
     },
     "freecad": {
       "version_targets": "0.21.x, 1.0.x, 1.1.x and 26.3.x are the current probe targets; each exact release must pass independently.",

@@ -61,6 +61,21 @@ class NativeDesktopOperatorAcceptanceMatrixTests(unittest.TestCase):
                 self.assertTrue(cases)
                 self.assertTrue(all(case["actual_desktop_status"] == "NOT_RUN" for case in cases))
 
+    def test_legacy_autodesk_api_builds_are_recorded_separately_from_desktop_receipts(self):
+        autocad = self.matrix["hosts"]["autocad"]
+        revit = self.matrix["hosts"]["revit"]
+        auto_cases = {item["application_year"]: item for item in autocad["version_acceptance_cases"]}
+        revit_cases = {item["application_year"]: item for item in revit["version_acceptance_cases"]}
+        for year in ("2015", "2016", "2017", "2018", "2019", "2020"):
+            self.assertEqual(auto_cases[year]["api_compile_status"], "PASS")
+            self.assertEqual(auto_cases[year]["api_compile_evidence"]["run_id"], 52299935176)
+            self.assertEqual(auto_cases[year]["actual_desktop_status"], "NOT_RUN")
+        for year in ("2014", "2015", "2016", "2017", "2018", "2019", "2020"):
+            self.assertEqual(revit_cases[year]["api_compile_status"], "PASS")
+            self.assertEqual(revit_cases[year]["api_compile_evidence"]["run_id"], 52299935176)
+            self.assertEqual(revit_cases[year]["actual_desktop_status"], "NOT_RUN")
+        self.assertEqual(auto_cases["2014"]["api_compile_status"], "LOCAL_EXACT_19_1_SDK_COMPILE_REQUIRED")
+
     def test_version_acceptance_is_per_host_year_not_inferred_from_a_modern_build(self):
         for host in ("autocad", "revit"):
             target = self.matrix["hosts"][host]["version_targets"]

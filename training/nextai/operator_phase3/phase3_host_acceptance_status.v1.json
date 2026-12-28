@@ -222,15 +222,16 @@
     "phase2_final_adapter_attached_to_kaggle": false,
     "complete_phase3_training_record_count": 0,
     "reason": [
-      "The verified Phase 2 final adapter, training_result.json and training_config.json have been recovered by exact SHA-256 and uploaded as a private Kaggle dataset. Its seven-file read-back inventory passed. The dataset is listed in local Phase 3 kernel metadata but is not attached to a published kernel because the Phase 3 kernel has not been pushed.",
-      "The two host examples are controlled acceptance/smoke examples, not allocated train/validation/test records.",
-      "The four committed visual reference previews are not successful native reference-to-output reconstructions.",
-      "No completed four-host source/requirement pairing and split-isolation corpus exists.",
-      "Full quota remains unmet: 3500 train, 350 validation and 350 test native sessions/groups across the agreed four-host coverage."
+      "The Phase 2 final adapter private dataset is created and its seven-file inventory is read-back verified, but Phase 3 kernel is not published.",
+      "Synthetic architecture/MEP/mechanical candidate artifacts are reference-only; zero native sessions are supplied by those packs.",
+      "Four-host typed desktop receipts have not yet been captured from installed AutoCAD, Revit, FreeCAD and BIMCraft.",
+      "The full native session and paired source-reference quotas remain unmet: 3,500 train, 350 validation and 350 test native sessions/groups, with required family-specific cross-host reconstruction pairs.",
+      "The original source package remains incomplete: 11 anti-bulk guard decoys rejected, M-101 HTTP 429, zero original CC0 source files materialized."
     ],
     "phase2_final_adapter_dataset_created": true,
     "phase2_final_adapter_dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
-    "phase2_final_adapter_dataset_readback_verified": true
+    "phase2_final_adapter_dataset_readback_verified": true,
+    "phase2_final_adapter_attached_to_published_kaggle_kernel": false
   },
   "remaining_hosts": {
     "autocad": {
@@ -258,18 +259,18 @@
     "status": "OPEN_DRAFT_NOT_MERGED"
   },
   "ci_build_verification": {
-    "status": "AUTOMATED_VERSION_MATRIX_PASSED_DESKTOP_ACCEPTANCE_STILL_PENDING",
-    "expanded_autodesk_api_matrix": {
-      "run_id": 52305716304,
-      "passed": 20,
-      "failed": 0,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
-    },
+    "status": "AUTOMATED_API_AND_CONNECTOR_BUILDS_PASS_TYPED_DESKTOP_RECEIPTS_AND_NATIVE_DATASET_STILL_PENDING",
     "legacy_autodesk_api_matrix": {
       "run_id": 52299935176,
       "passed": 13,
       "failed": 0,
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+    },
+    "modern_autodesk_api_matrix": {
+      "run_id": 52305716304,
+      "passed": 20,
+      "failed": 0,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
     },
     "windows_prebuilt_addin_matrix": {
       "run_id": 52305354746,
@@ -277,23 +278,19 @@
       "failed": 0,
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305354746"
     },
-    "phase3_live_ui_capture_contract": {
-      "run_id": 52307086934,
-      "passed": 2,
-      "failed": 0,
-      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52307086934"
-    },
-    "caveat": "These are automated source/API/prebuilt builds and read-only UI-capture contract tests. They are not native acceptance runs in installed AutoCAD, Revit, FreeCAD or BIMCraft.",
-    "latest_contract": {
+    "native_connector_contract": {
       "run_id": 52324710618,
       "status": "PASS",
+      "jobs": 2,
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52324710618"
     },
-    "latest_ui_capture_contract": {
+    "phase3_live_ui_capture_contract": {
       "run_id": 52324710558,
       "status": "PASS",
+      "jobs": 2,
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52324710558"
-    }
+    },
+    "note": "Modern/legacy Autodesk API builds, connector builds and read-only capture contract pass. Exact-year desktop acceptance remains NOT_RUN. AutoCAD 2014 exact R19.1 local SDK compile is still required."
   },
   "phase2_final_adapter_dataset": {
     "status": "PRIVATE_DATASET_CREATED_AND_READBACK_VERIFIED",
@@ -453,8 +450,9 @@
         "test": 25
       },
       "native_session_count": 0,
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "unique_uuid_count": 300
     },
-    "note": "These separately built artifacts improve reference coverage and test materializers. They must remain outside the positive native trace dataset and do not reduce the 3,500/350/350 native-session gate."
+    "note": "Mechanical candidate artifact uploaded and verified by workflow; it contains synthetic CadQuery/STEP/STL reference assets, not native AutoCAD or FreeCAD action traces. None of the synthetic candidate packs are attached to the Phase 3 training kernel or admitted as positive Phase 3 native sessions."
   }
 }
