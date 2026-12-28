@@ -306,10 +306,15 @@ def publish_approved_multistorey_mep(
 
 
 
+def _canonical(value: Any) -> bytes:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+
+
 def _schema_sha256(schema: Mapping[str, Any]) -> str:
-    encoded = json.dumps(schema, ensure_ascii=False, sort_keys=True,
-                         separators=(",", ":"), allow_nan=False).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(_canonical(schema)).hexdigest()
 
 
 def publish_approved_native_action(host_id: str, application_version: str, document_id: str,
