@@ -96,6 +96,8 @@ def validate_autocad(receipt: dict[str, Any]) -> list[str]:
         errors.append("native_edit must be PASS")
     if receipt.get("previous_real_undo") != "PASS":
         errors.append("AutoCAD's actual UNDO must be PASS")
+    if not nonempty(receipt.get("undo_operation_id")) or receipt.get("undo_of_request_id") != receipt.get("edit_request_id"):
+        errors.append("AutoCAD undo operation ID/target request is missing or mismatched")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
     if not str(receipt.get("close_reopen", "")).startswith("PASS_"):
@@ -114,6 +116,8 @@ def validate_revit(receipt: dict[str, Any]) -> list[str]:
         errors.append("native_object_type must be Autodesk.Revit.DB.ModelCurve")
     if not str(receipt.get("native_undo", "")).startswith("PASS_REAL_REVIT"):
         errors.append("real Revit PostableCommand.Undo must be PASS")
+    if not nonempty(receipt.get("undo_operation_id")) or receipt.get("undo_of_request_id") != receipt.get("edit_request_id"):
+        errors.append("Revit undo operation ID/target request is missing or mismatched")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
     if not str(receipt.get("close_reopen", "")).startswith("PASS_"):
@@ -144,6 +148,8 @@ def validate_freecad(receipt: dict[str, Any]) -> list[str]:
             errors.append(f"{phase}.status must be PASS")
     if receipt.get("real_gui_undo") != "PASS":
         errors.append("FreeCAD's actual GUI Std_Undo must be PASS")
+    if not nonempty(receipt.get("undo_operation_id")) or receipt.get("undo_of_request_id") != by_phase.get("edit", {}).get("request_id"):
+        errors.append("FreeCAD undo operation ID/target request is missing or mismatched")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
     if not str(receipt.get("close_reopen", "")).startswith("PASS"):
@@ -176,6 +182,12 @@ def validate_bimcraft(receipt: dict[str, Any]) -> list[str]:
             errors.append(f"{phase}.status must be PASS")
     if receipt.get("native_undo") != "PASS":
         errors.append("BIMCraft live native undo and exact model-state restoration must be PASS")
+    if not nonempty(receipt.get("undo_request_id")) or not nonempty(receipt.get("undo_operation_id")):
+        errors.append("BIMCraft native undo request/operation IDs are missing")
+    if receipt.get("undo_of_request_id") != by_phase.get("edit", {}).get("request_id"):
+        errors.append("BIMCraft undo must target the exact verified edit request")
+    if not valid_sha(receipt.get("pre_edit_model_sha256")) or receipt.get("restored_model_sha256") != receipt.get("pre_edit_model_sha256"):
+        errors.append("BIMCraft native undo did not prove exact restoration of the pre-edit model snapshot")
     if receipt.get("save") != "PASS":
         errors.append("save must be PASS")
     if receipt.get("close_reopen") != "PASS":
