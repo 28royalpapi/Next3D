@@ -114,10 +114,12 @@ def run_gateway_action(doc, tool_id: str, arguments: dict) -> dict:
 
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    if App.ActiveDocument is not None:
-        App.closeDocument(App.ActiveDocument.Name)
+    # Never close or overwrite an unrelated user project.
     if PROJECT_PATH.exists():
-        PROJECT_PATH.unlink()
+        raise RuntimeError(
+            "The previous FreeCAD acceptance file already exists. Move it to an archive location before running a new test: "
+            + str(PROJECT_PATH)
+        )
 
     report = {
         "schema_version": "nextai.freecad.native-line-acceptance.v1",
