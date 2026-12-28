@@ -62,16 +62,24 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
         "source": "user-approved-project-brief",
         "text": "Reconstruct the approved reference drawing accurately and preserve its visible dimensions.",
     }
-    reference_images = [{
-        "path": f"{split}.png",
-        "sha256": image_hash,
-        "drawing_id": f"fixture-building-{split}",
-        "sheet_id": "A-101",
-        "sheet_type": "ground_floor_architectural_plan",
-        "discipline": "architecture",
-        "level": "ground_floor",
-        "source_type": "approved_reference_drawing",
-    }]
+    reference_images = []
+    for index, (sheet_id, sheet_type, level) in enumerate((
+        ("A-101", "ground_floor_architectural_plan", "ground_floor"),
+        ("A-102", "upper_floor_architectural_plan", "upper_floor"),
+    )):
+        image_path = root / f"{split}-{sheet_id}.png"
+        if not image_path.exists():
+            Image.new("RGB", (32, 24), color=(30 + index, 40, 60)).save(image_path, format="PNG")
+        reference_images.append({
+            "path": image_path.name,
+            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+            "drawing_id": f"fixture-building-{split}",
+            "sheet_id": sheet_id,
+            "sheet_type": sheet_type,
+            "discipline": "architecture",
+            "level": level,
+            "source_type": "approved_reference_drawing",
+        })
     catalogue_tools = [{
         "tool_id": tool_id,
         "schema_version": "1.0",
@@ -110,7 +118,7 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
         "split": split,
         "task_family": "architectural_plan_interpretation",
         "discipline": "architecture",
-        "level": "ground_floor",
+        "level": "multi_level",
         "host": host,
         "reference_images": reference_images,
         "confirmed_requirements": requirements,
@@ -147,11 +155,58 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
     }
 
 
+def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
+    record = reviewed_record(root, split, host)
+    sheet_definitions = [
+        ("A-201", "ground_floor_architectural_plan", "architecture", "ground_floor"),
+        ("A-202", "upper_floor_architectural_plan", "architecture", "upper_floor"),
+        ("E-101", "ground_floor_electrical_plan", "electrical", "ground_floor"),
+        ("E-102", "upper_floor_electrical_plan", "electrical", "upper_floor"),
+        ("M-101", "ground_floor_hvac_mechanical_services_plan", "mechanical_services", "ground_floor"),
+        ("M-102", "upper_floor_hvac_mechanical_services_plan", "mechanical_services", "upper_floor"),
+        ("P-101", "ground_floor_plumbing_plan", "plumbing", "ground_floor"),
+        ("P-102", "upper_floor_plumbing_plan", "plumbing", "upper_floor"),
+    ]
+    images = []
+    for index, (sheet_id, sheet_type, discipline, level) in enumerate(sheet_definitions):
+        image_path = root / f"{split}-mep-{sheet_id}.png"
+        if not image_path.exists():
+            Image.new("RGB", (32, 24), color=(80, 30 + index, 90)).save(image_path, format="PNG")
+        images.append({
+            "path": image_path.name,
+            "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+            "drawing_id": f"fixture-mep-building-{split}",
+            "sheet_id": sheet_id,
+            "sheet_type": sheet_type,
+            "discipline": discipline,
+            "level": level,
+            "source_type": "approved_reference_drawing",
+        })
+    record["task_family"] = "coordinated_mep_plan_interpretation"
+    record["discipline"] = "coordinated_mep"
+    record["level"] = "whole_building"
+    record["reference_images"] = images
+    record["reference_group"] = {
+        "id": f"fixture-mep-building-{split}",
+        "family": "coordinated_mep_building",
+        "requirements_sha256": requirements_sha256(record["confirmed_requirements"]),
+        "source_bundle_sha256": reference_bundle_sha256(images),
+    }
+    record["host_capability_catalogue"]["coverage_scope"] = ["coordinated_mep_plan_interpretation"]
+    record["host_capability_catalogue"]["catalogue_sha256"] = tool_catalogue_sha256(
+        record["host_capability_catalogue"]["tools"]
+    )
+    return record
+
+
 class ActionPlanDatasetTests(unittest.TestCase):
     def create_valid_source_dataset(self, root: Path) -> None:
         records_by_split = {}
         for split in SPLITS:
-            records = [reviewed_record(root, split, host) for host in HOSTS]
+            records = (
+                [reviewed_record(root, split, host) for host in HOSTS]
+                + [reviewed_mep_record(root, split, host) for host in HOSTS]
+            )
             records_by_split[split] = records
             (root / f"{split}.jsonl").write_text(
                 "".join(json.dumps(record) + "\n" for record in records),
@@ -160,7 +215,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
         family_counts = {
             split: {
                 "architectural_building": 1,
-                "coordinated_mep_building": 0,
+                "coordinated_mep_building": 1,
                 "edit_recovery_planning": 0,
                 "integrated_operator_planning": 0,
                 "mechanical_component_assembly": 0,
@@ -180,7 +235,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 "native_execution_claimed": False,
                 "full_training_coverage": False,
                 "split_counts": {split: len(records) for split, records in records_by_split.items()},
-                "group_counts": {split: 1 for split in SPLITS},
+                "group_counts": {split: 2 for split in SPLITS},
                 "family_group_counts": family_counts,
                 "source_split_sha256": split_hashes,
             }),
@@ -193,11 +248,11 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.create_valid_source_dataset(root)
             result = validate_dataset(root)
             self.assertEqual(result["status"], "PASS")
-            self.assertEqual(result["record_count"], 12)
+            self.assertEqual(result["record_count"], 24)
             self.assertFalse(result["native_execution_claimed"])
-            self.assertEqual(result["group_counts"], {"test": 1, "train": 1, "validation": 1})
+            self.assertEqual(result["group_counts"], {"test": 2, "train": 2, "validation": 2})
             self.assertTrue(all(
-                result["host_split_counts"][split][host] == 1
+                result["host_split_counts"][split][host] == 2
                 for split in SPLITS
                 for host in HOSTS
             ))
@@ -213,14 +268,25 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(manifest["source_evidence_class"], "planning_supervision")
             self.assertFalse(manifest["native_execution_claimed"])
             self.assertFalse(manifest["full_training_coverage"])
-            self.assertEqual(manifest["split_counts"], {"train": 4, "validation": 4, "test": 4})
-            row = json.loads((output / "train.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            self.assertEqual(manifest["split_counts"], {"train": 8, "validation": 8, "test": 8})
+            prepared_rows = [
+                json.loads(line)
+                for line in (output / "train.jsonl").read_text(encoding="utf-8").splitlines()
+            ]
+            row = prepared_rows[0]
             self.assertEqual(row["phase"], "operator_phase3_planning")
             self.assertEqual(row["host_scope"], ["autocad"])
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
-            self.assertEqual(len(row["images"]), 1)
-            self.assertTrue((output / row["images"][0]).is_file())
+            self.assertEqual(len(row["images"]), 2)
+            mep_row = next(item for item in prepared_rows if item["reference_group_family"] == "coordinated_mep_building")
+            self.assertEqual(len(mep_row["images"]), 8)
+            mep_user = next(message for message in mep_row["messages"] if message["role"] == "user")
+            self.assertEqual(
+                sum(1 for part in mep_user["content"] if part.get("type") == "image"),
+                8,
+            )
+            self.assertTrue(all((output / image_path).is_file() for image_path in mep_row["images"]))
             validation = validate_operator_phase3_planning_manifest(
                 manifest,
                 data_dir=output,
