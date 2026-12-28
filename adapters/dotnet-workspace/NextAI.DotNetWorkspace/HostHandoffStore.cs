@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace NextAI.DotNetWorkspace;
 
@@ -47,7 +49,8 @@ public static class HostHandoffStore
     }
 
     public static void WriteConnectorStatus(string hostId, string productName, string applicationVersion,
-        string adapterId, string adapterVersion, bool connected = true, object? nativeUiCatalog = null)
+        string adapterId, string adapterVersion, bool connected = true, object? nativeUiCatalog = null,
+        IReadOnlyList<object>? availableNativeTools = null, string? documentId = null, string? sessionId = null)
     {
         string host = ValidateHost(hostId);
         var value = new
@@ -56,6 +59,10 @@ public static class HostHandoffStore
             application_version = applicationVersion, adapter_id = adapterId,
             adapter_version = adapterVersion, operating_system = "windows",
             status = connected ? "connected" : "disconnected",
+            session_id = connected ? (sessionId ?? (host + ":" + adapterId + ":" + applicationVersion + ":" +
+                Environment.MachineName + ":" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture))) : null,
+            document_id = connected ? (documentId ?? string.Empty) : null,
+            available_native_tools = connected ? availableNativeTools : null,
             // Read-only UI observations are supplied to the local model as context,
             // never promoted to executable capabilities.
             native_ui_catalog = connected ? nativeUiCatalog : null,
@@ -86,6 +93,303 @@ public static class HostHandoffStore
         {
             return null;
         }
+    }
+
+
+    /// <summary>
+    /// Creates a typed native action only from the active host's recently published live tool registry.
+    /// This queues a request; it is not evidence that the host executed it.
+    /// </summary>
+    public static string PublishApprovedNativeAction(string hostId, string applicationVersion,
+        string documentId, string toolId, string schemaHash, string argumentsJson)
+    {
+        string host = ValidateHost(hostId);
+        using JsonDocument status = ReadConnectorStatus(host, maxAgeSeconds: 30)
+            ?? throw new InvalidOperationException("The target native application is not connected or its tool registry is stale.");
+        JsonElement statusRoot = status.RootElement;
+        string liveVersion = statusRoot.GetProperty("application_version").GetString() ?? "";
+        string liveDocument = statusRoot.TryGetProperty("document_id", out JsonElement docNode)
+            ? docNode.GetString() ?? "" : "";
+        string liveSession = statusRoot.TryGetProperty("session_id", out JsonElement sessionNode)
+            ? sessionNode.GetString() ?? "" : "";
+        if (!string.Equals(liveVersion, applicationVersion, StringComparison.Ordinal))
+            throw new InvalidOperationException("The requested host version no longer matches the connected native application.");
+        if (!string.Equals(liveDocument, documentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active native document changed. Refresh host context before executing this action.");
+        if (!statusRoot.TryGetProperty("available_native_tools", out JsonElement tools) ||
+            tools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The connected host has not published a live executable native-tool registry.");
+
+        JsonElement selected = default;
+        foreach (JsonElement item in tools.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty("tool_id", out JsonElement id) &&
+                string.Equals(id.GetString(), toolId, StringComparison.Ordinal))
+            {
+                selected = item;
+                break;
+            }
+        }
+        if (selected.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("The selected native tool is not advertised by the active host: " + toolId);
+        if (!string.Equals(selected.GetProperty("host").GetString(), host, StringComparison.Ordinal))
+            throw new InvalidOperationException("The selected native tool belongs to a different application.");
+        string currentHash = selected.GetProperty("schema_sha256").GetString() ?? "";
+        if (!string.Equals(currentHash, schemaHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The native tool schema changed after NextAI planned this action. Refresh the live tool catalogue.");
+        if (!selected.TryGetProperty("schema", out JsonElement schema) || schema.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("The selected native tool has no executable JSON input schema.");
+
+        using JsonDocument arguments = JsonDocument.Parse(argumentsJson);
+        if (arguments.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Native tool arguments must be a JSON object.");
+        string? schemaError = ValidateJsonSchema(arguments.RootElement, schema, "$");
+        if (schemaError != null)
+            throw new InvalidDataException("Native tool arguments failed live schema validation: " + schemaError);
+
+        bool readOnly = selected.TryGetProperty("read_only", out JsonElement readOnlyNode) &&
+            readOnlyNode.ValueKind == JsonValueKind.True;
+        string requestId = Guid.NewGuid().ToString("N");
+        string idempotencyKey = Guid.NewGuid().ToString("N");
+        var envelope = new
+        {
+            schema_version = "nextai.native-action.v1",
+            request_id = requestId,
+            session_id = liveSession,
+            host_id = host,
+            host_version = liveVersion,
+            document_id = liveDocument,
+            tool_id = toolId,
+            schema_hash = currentHash,
+            arguments = arguments.RootElement,
+            approval_required = !readOnly,
+            approval_status = readOnly ? "not_required" : "approved",
+            idempotency_key = idempotencyKey,
+            created_at = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            state = "queued"
+        };
+        string pending = Path.Combine(RootDirectory, "native-actions", "pending", host, requestId + ".json");
+        AtomicWrite(pending, JsonSerializer.Serialize(envelope, new JsonSerializerOptions { WriteIndented = true }));
+        return requestId;
+    }
+
+    /// <summary>Claims the next typed action for exactly one host process.</summary>
+    public static (JsonDocument Envelope, string ProcessingPath)? TryClaimNextNativeAction(string hostId)
+    {
+        string host = ValidateHost(hostId);
+        using JsonDocument? status = ReadConnectorStatus(host, maxAgeSeconds: 30);
+        if (status is null) return null;
+        string liveSession = status.RootElement.TryGetProperty("session_id", out JsonElement session)
+            ? session.GetString() ?? "" : "";
+        string pending = Path.Combine(RootDirectory, "native-actions", "pending", host);
+        string processing = Path.Combine(RootDirectory, "native-actions", "processing", host);
+        if (!Directory.Exists(pending)) return null;
+        Directory.CreateDirectory(processing);
+        foreach (string path in Directory.GetFiles(pending, "*.json").OrderBy(x => x, StringComparer.Ordinal))
+        {
+            string target = Path.Combine(processing, Path.GetFileName(path));
+            try { File.Move(path, target); } catch (IOException) { continue; }
+            try
+            {
+                JsonDocument envelope = JsonDocument.Parse(File.ReadAllText(target, Encoding.UTF8));
+                JsonElement root = envelope.RootElement;
+                bool valid = root.GetProperty("schema_version").GetString() == "nextai.native-action.v1" &&
+                    root.GetProperty("host_id").GetString() == host &&
+                    root.GetProperty("approval_status").GetString() is "approved" or "not_required" &&
+                    root.GetProperty("session_id").GetString() == liveSession;
+                if (!valid)
+                {
+                    envelope.Dispose();
+                    throw new InvalidDataException("Native action is stale, unapproved or addressed to another host session.");
+                }
+                return (envelope, target);
+            }
+            catch
+            {
+                try { File.Delete(target); } catch { }
+                throw;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Persists an execution receipt. Mutating operations cannot be marked successful
+    /// unless the host reports verified native objects and its actual native operation.
+    /// </summary>
+    public static void CompleteNativeAction(string requestId, string hostId, string processingPath, string resultJson)
+    {
+        string host = ValidateHost(hostId);
+        if (requestId.Length != 32 || requestId.Any(c => !Uri.IsHexDigit(c)))
+            throw new ArgumentException("Invalid native action request id.", nameof(requestId));
+        using JsonDocument envelope = JsonDocument.Parse(File.ReadAllText(processingPath, Encoding.UTF8));
+        using JsonDocument result = JsonDocument.Parse(resultJson);
+        JsonElement action = envelope.RootElement;
+        JsonElement body = result.RootElement;
+        if (action.GetProperty("request_id").GetString() != requestId ||
+            action.GetProperty("host_id").GetString() != host ||
+            body.GetProperty("request_id").GetString() != requestId ||
+            body.GetProperty("host_id").GetString() != host)
+            throw new InvalidDataException("Native execution receipt identity does not match the queued action.");
+        string state = body.GetProperty("status").GetString() ?? "";
+        if (state is not ("succeeded" or "failed" or "rejected"))
+            throw new InvalidDataException("Native execution receipt status must be succeeded, failed or rejected.");
+        if (state == "succeeded")
+        {
+            if (!body.TryGetProperty("verified", out JsonElement verified) || verified.ValueKind != JsonValueKind.True)
+                throw new InvalidDataException("A native operation cannot be reported successful without post-execution verification.");
+            if (!body.TryGetProperty("native_operation", out JsonElement operation) ||
+                string.IsNullOrWhiteSpace(operation.GetString()))
+                throw new InvalidDataException("A native success receipt must identify the actual host operation.");
+            bool mutating = action.GetProperty("approval_required").GetBoolean();
+            if (mutating && (!body.TryGetProperty("native_object_ids", out JsonElement objectIds) ||
+                objectIds.ValueKind != JsonValueKind.Array || objectIds.GetArrayLength() == 0))
+                throw new InvalidDataException("A mutating native success receipt must contain actual native object identifiers.");
+        }
+        var receipt = new
+        {
+            schema_version = "nextai.native-action-receipt.v1",
+            request = action,
+            result = body,
+            completed_at = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+        };
+        string destination = Path.Combine(RootDirectory, "native-actions", "results", requestId + ".json");
+        AtomicWrite(destination, JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }));
+        File.Delete(processingPath);
+    }
+
+    public static JsonDocument? ReadNativeActionResult(string requestId)
+    {
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length != 32 ||
+            requestId.Any(c => !Uri.IsHexDigit(c))) return null;
+        string path = Path.Combine(RootDirectory, "native-actions", "results", requestId + ".json");
+        try { return JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8)); }
+        catch (IOException) { return null; }
+        catch (JsonException) { return null; }
+    }
+
+    public static string ComputeSchemaHash(JsonElement schema)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            WriteCanonicalJson(writer, schema);
+        }
+        using SHA256 sha = SHA256.Create();
+        byte[] digest = sha.ComputeHash(stream.ToArray());
+        return BitConverter.ToString(digest).Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private static void WriteCanonicalJson(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (JsonProperty property in value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteCanonicalJson(writer, property.Value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (JsonElement item in value.EnumerateArray()) WriteCanonicalJson(writer, item);
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.String: writer.WriteStringValue(value.GetString()); break;
+            case JsonValueKind.Number:
+                if (value.TryGetInt64(out long integer)) writer.WriteNumberValue(integer);
+                else writer.WriteNumberValue(value.GetDouble());
+                break;
+            case JsonValueKind.True: writer.WriteBooleanValue(true); break;
+            case JsonValueKind.False: writer.WriteBooleanValue(false); break;
+            case JsonValueKind.Null: writer.WriteNullValue(); break;
+        }
+        writer.Flush();
+    }
+
+    private static string? ValidateJsonSchema(JsonElement value, JsonElement schema, string path)
+    {
+        if (schema.TryGetProperty("type", out JsonElement type))
+        {
+            string expected = type.ValueKind == JsonValueKind.String ? type.GetString() ?? "" : "";
+            bool match = expected switch
+            {
+                "object" => value.ValueKind == JsonValueKind.Object,
+                "array" => value.ValueKind == JsonValueKind.Array,
+                "string" => value.ValueKind == JsonValueKind.String,
+                "number" => value.ValueKind == JsonValueKind.Number,
+                "integer" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _),
+                "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+                "null" => value.ValueKind == JsonValueKind.Null,
+                _ => true
+            };
+            if (!match) return path + ": expected " + expected + ".";
+        }
+        if (schema.TryGetProperty("enum", out JsonElement values) && values.ValueKind == JsonValueKind.Array)
+        {
+            bool found = values.EnumerateArray().Any(item => item.GetRawText() == value.GetRawText());
+            if (!found) return path + ": value is outside the allowed enum.";
+        }
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (schema.TryGetProperty("required", out JsonElement required) && required.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement name in required.EnumerateArray())
+                    if (!value.TryGetProperty(name.GetString() ?? "", out _))
+                        return path + ": missing required property " + name.GetString() + ".";
+            JsonElement properties = schema.TryGetProperty("properties", out JsonElement props) ? props : default;
+            foreach (JsonProperty property in value.EnumerateObject())
+            {
+                if (properties.ValueKind == JsonValueKind.Object && properties.TryGetProperty(property.Name, out JsonElement child))
+                {
+                    string? error = ValidateJsonSchema(property.Value, child, path + "." + property.Name);
+                    if (error != null) return error;
+                }
+                else if (schema.TryGetProperty("additionalProperties", out JsonElement additional) &&
+                    additional.ValueKind == JsonValueKind.False)
+                    return path + ": additional property " + property.Name + " is not allowed.";
+            }
+        }
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            if (schema.TryGetProperty("minItems", out JsonElement min) && value.GetArrayLength() < min.GetInt32())
+                return path + ": array has fewer than minItems.";
+            if (schema.TryGetProperty("maxItems", out JsonElement max) && value.GetArrayLength() > max.GetInt32())
+                return path + ": array has more than maxItems.";
+            if (schema.TryGetProperty("items", out JsonElement items))
+            {
+                int index = 0;
+                foreach (JsonElement item in value.EnumerateArray())
+                {
+                    string? error = ValidateJsonSchema(item, items, path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]");
+                    if (error != null) return error;
+                    index++;
+                }
+            }
+        }
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            string valueText = value.GetString() ?? "";
+            if (schema.TryGetProperty("minLength", out JsonElement min) && valueText.Length < min.GetInt32())
+                return path + ": string is shorter than minLength.";
+            if (schema.TryGetProperty("maxLength", out JsonElement max) && valueText.Length > max.GetInt32())
+                return path + ": string is longer than maxLength.";
+            if (schema.TryGetProperty("pattern", out JsonElement pattern) &&
+                !Regex.IsMatch(valueText, pattern.GetString() ?? ".*"))
+                return path + ": string does not match the required pattern.";
+        }
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            double number = value.GetDouble();
+            if (schema.TryGetProperty("minimum", out JsonElement minimum) && number < minimum.GetDouble())
+                return path + ": value is below minimum.";
+            if (schema.TryGetProperty("maximum", out JsonElement maximum) && number > maximum.GetDouble())
+                return path + ": value is above maximum.";
+        }
+        return null;
     }
 
     public static string PublishApprovedFloorPlan(string hostId, string floorPlanJson)
