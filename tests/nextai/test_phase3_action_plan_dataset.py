@@ -305,17 +305,17 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 validate_record(wrong_units, root)
 
             wrong_source = json.loads(json.dumps(valid))
-            wrong_spec = json.loads(wrong_source["proposed_actions"][0]["arguments"]["part_spec_json"])
-            wrong_spec["reference_group_id"] = "unrelated-group"
-            wrong_source["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(wrong_spec)
+            wrong_source["reference_group"]["id"] = "unrelated-group"
             with self.assertRaisesRegex(ValueError, "reference_group_id differs"):
                 validate_record(wrong_source, root)
 
             wrong_drawing = json.loads(json.dumps(valid))
-            wrong_spec = json.loads(wrong_drawing["proposed_actions"][0]["arguments"]["part_spec_json"])
-            wrong_spec["drawing_id"] = "MCH-002"
-            wrong_drawing["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(wrong_spec)
-            with self.assertRaisesRegex(ValueError, "reference_group_id differs|drawing_id is absent"):
+            shaft_spec = json.loads(
+                (PHASE3_DIR / "mechanical" / "MCH-002_geometry_spec.json").read_text(encoding="utf-8")
+            )
+            wrong_drawing["reference_group"]["id"] = shaft_spec["reference_group_id"]
+            wrong_drawing["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(shaft_spec)
+            with self.assertRaisesRegex(ValueError, "drawing_id is absent"):
                 validate_record(wrong_drawing, root)
 
     def test_controlled_mechanical_seed_json_schemas_match_the_two_source_specs(self):
