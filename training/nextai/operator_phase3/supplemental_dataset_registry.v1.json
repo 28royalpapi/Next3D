@@ -473,5 +473,72 @@
     "Innerscene bulk-download guard DXFs must be rejected. Only permitted individual downloads can be admitted.",
     "Synthetic reference groups may be used for visual/geometry pretraining only; they do not count as real native host sessions.",
     "A reference group counts toward Phase 3 native-session quotas only after real host create/edit/undo/save/close/reopen evidence is captured and validated."
-  ]
+  ],
+  "generated_reference_artifacts": [
+    {
+      "id": "phase3-synthetic-architecture-563",
+      "family": "architecture",
+      "artifact_name": "nextai-phase3-synthetic-architecture-563-candidate",
+      "workflow_run_id": 52312904947,
+      "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52312904947",
+      "artifact_bytes": 4452277,
+      "sample_counts": {
+        "train": 469,
+        "validation": 47,
+        "test": 47
+      },
+      "status": "BUILT_REFERENCE_ONLY_NOT_ADMITTED",
+      "positive_native_session_count": 0,
+      "limitations": [
+        "Synthetic reference candidates only; not user-approved native sessions.",
+        "Every positive training record still requires real native host actions, independent validation and save/close/reopen evidence."
+      ]
+    },
+    {
+      "id": "phase3-zero-to-cad-mechanical-300",
+      "family": "mechanical_component_assembly",
+      "source": "ADSKAILab/Zero-To-CAD-100k",
+      "license": "Apache-2.0",
+      "artifact_name": "nextai-phase3-synthetic-mechanical-300-candidate",
+      "workflow_run_id": 52314186562,
+      "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52314186562",
+      "artifact_bytes": 59989383,
+      "sample_counts": {
+        "train": 250,
+        "validation": 25,
+        "test": 25
+      },
+      "status": "BUILT_REFERENCE_ONLY_NOT_ADMITTED",
+      "positive_native_session_count": 0,
+      "limitations": [
+        "CadQuery and rendered views are synthetic reference material, not native AutoCAD/FreeCAD toolbar receipts.",
+        "Apache-2.0 notices and attribution must accompany any redistribution.",
+        "Every positive record still requires independently executed AutoCAD and FreeCAD native output and geometry verification."
+      ]
+    },
+    {
+      "id": "phase3-synthetic-coordinated-mep-337",
+      "family": "coordinated_mep_building",
+      "source": "NextAI deterministic synthetic room-grid and MEP schematic generator",
+      "license": "Repository-generated synthetic reference material",
+      "artifact_name": "nextai-phase3-synthetic-mep-337-candidate",
+      "workflow_run_id": 52330407509,
+      "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52330407509",
+      "artifact_bytes": 48229953,
+      "sample_counts": {
+        "train": 281,
+        "validation": 28,
+        "test": 28
+      },
+      "status": "BUILT_REFERENCE_ONLY_NOT_ADMITTED",
+      "positive_native_session_count": 0,
+      "limitations": [
+        "All sheets are synthetic and not for construction.",
+        "Engineering validation is not performed and no code compliance is claimed.",
+        "Architectural plans are not human-approved; approval remains required before native host writes.",
+        "Every positive record still requires same-building four-host native reconstruction and independent checks."
+      ]
+    }
+  ],
+  "generated_reference_artifacts_note": "These CI artifacts are retained candidate reference bundles only. They do not satisfy the 3,500/350/350 native-session quota, do not change the launch gate, and must not be represented as completed native training data."
 }
