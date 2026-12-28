@@ -1061,13 +1061,13 @@ public sealed class BIMCraftMcpService : IDisposable
         JsonElement targetResult = target.RootElement.GetProperty("result");
         if (ReadJsonString(targetRequest, "host_id") != "bimcraft" ||
             ReadJsonString(targetResult, "host_id") != "bimcraft" ||
-            ReadString(targetResult, "document_id") != activeDocument ||
-            ReadString(targetResult, "status") != "succeeded" ||
+            ReadJsonString(targetResult, "document_id") != activeDocument ||
+            ReadJsonString(targetResult, "status") != "succeeded" ||
             !targetResult.TryGetProperty("verified", out JsonElement verified) ||
             verified.ValueKind != JsonValueKind.True)
             throw new InvalidOperationException("Only a verified successful BIMCraft action in the active project can be undone.");
-        string expectedBefore = ReadString(targetResult, "pre_execution_model_sha256");
-        string expectedAfter = ReadString(targetResult, "post_execution_model_sha256");
+        string expectedBefore = ReadJsonString(targetResult, "pre_execution_model_sha256");
+        string expectedAfter = ReadJsonString(targetResult, "post_execution_model_sha256");
         if (!Regex.IsMatch(expectedBefore, "^[0-9a-f]{64}$") ||
             !Regex.IsMatch(expectedAfter, "^[0-9a-f]{64}$"))
             throw new InvalidOperationException("The target BIMCraft receipt has no before/after model fingerprints and cannot be safely undone.");
