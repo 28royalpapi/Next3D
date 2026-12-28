@@ -886,7 +886,7 @@ public sealed class BIMCraftMcpService : IDisposable
         if (depth > 8) return string.Empty;
         if (value.ValueKind == JsonValueKind.Object)
         {
-            foreach (string key in new[] { "document_id", "project_id", "model_id", "file_path", "file_name" })
+            foreach (string key in new[] { "file_path", "project_path", "project_id", "model_id", "document_id", "file_name" })
                 if (value.TryGetProperty(key, out JsonElement id) &&
                     id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()))
                     return key + ":" + id.GetString();
@@ -1210,6 +1210,16 @@ public sealed class BIMCraftMcpService : IDisposable
             Message = "BIMCraft native undo succeeded, but no matching create receipt was found to stage the complete acceptance sequence.";
             return;
         }
+        if (!createObjectIds.Intersect(editObjectIds, StringComparer.Ordinal).Any())
+        {
+            Message = "BIMCraft native undo succeeded, but the create/edit receipts do not identify the same native object. Acceptance staging was withheld.";
+            return;
+        }
+        if (File.Exists(BimCraftAcceptancePendingPath) || File.Exists(BimCraftAcceptanceReceiptPath))
+        {
+            Message = "BIMCraft native undo succeeded. Archive the previous BIMCraft acceptance receipt before staging another acceptance run.";
+            return;
+        }
 
         JsonElement context = CallTool(_mcpTools.ContainsKey("desktop_context") ? "desktop_context" : "inspect_model", new { });
         string projectPath = FindDocumentFilePath(context);
@@ -1272,6 +1282,8 @@ public sealed class BIMCraftMcpService : IDisposable
         }
         using (stageDocument)
         {
+            if (File.Exists(BimCraftAcceptanceReceiptPath))
+                throw new InvalidOperationException("A previous BIMCraft acceptance receipt already exists. Archive it before recording a new run.");
             JsonElement stage = stageDocument.RootElement;
             if (ReadJsonString(stage, "status") != "AWAITING_USER_SAVE_CLOSE_REOPEN")
                 throw new InvalidOperationException("The BIMCraft acceptance stage is not awaiting save/close/reopen verification.");
