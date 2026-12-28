@@ -230,6 +230,10 @@ internal static class AutoCADNativeToolDispatcher
         });
     }
 
+    // .NET Framework 4.8 (AutoCAD 2021–2024) does not expose double.IsFinite.
+    // Keep the exact finite-number guard compatible with both net48 and modern .NET.
+    private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
     private static double UnitScaleToDrawing(Database database, string units)
     {
         double inputToMillimetres = units switch
@@ -332,7 +336,7 @@ internal static class AutoCADNativeToolDispatcher
         double scale = UnitScaleToDrawing(document.Database, ReadString(arguments, "units"));
         Point3d center = ReadPoint(arguments.GetProperty("center"), scale);
         double radius = arguments.GetProperty("radius").GetDouble() * scale;
-        if (!double.IsFinite(radius) || radius <= 0)
+        if (!IsFinite(radius) || radius <= 0)
             throw new InvalidDataException("Circle radius must be a positive finite number.");
         var circle = new Circle(center, Vector3d.ZAxis, radius);
         string layer = ReadString(arguments, "layer");
@@ -371,8 +375,8 @@ internal static class AutoCADNativeToolDispatcher
         double radius = arguments.GetProperty("radius").GetDouble() * scale;
         double startDegrees = arguments.GetProperty("start_angle_degrees").GetDouble();
         double endDegrees = arguments.GetProperty("end_angle_degrees").GetDouble();
-        if (!double.IsFinite(radius) || radius <= 0 ||
-            !double.IsFinite(startDegrees) || !double.IsFinite(endDegrees) ||
+        if (!IsFinite(radius) || radius <= 0 ||
+            !IsFinite(startDegrees) || !IsFinite(endDegrees) ||
             endDegrees <= startDegrees || endDegrees - startDegrees > 360)
             throw new InvalidDataException("Arc radius must be positive and its end angle must follow its start angle by no more than 360 degrees.");
         var arc = new Arc(center, radius, startDegrees * Math.PI / 180.0, endDegrees * Math.PI / 180.0);
