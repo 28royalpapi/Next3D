@@ -12,6 +12,8 @@ sys.path.insert(
 
 from validate_action_plan_dataset import SCHEMA, validate_dataset, validate_record
 from prepare_action_plan_sft import prepare_dataset
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "training" / "nextai"))
+from train_nextai import validate_operator_phase3_planning_manifest
 
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
@@ -156,6 +158,15 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
             self.assertTrue((output / row["images"][0]).is_file())
+            validation = validate_operator_phase3_planning_manifest(
+                manifest,
+                data_dir=output,
+                source_data_dir=root,
+                max_steps=6000,
+            )
+            self.assertEqual(validation["status"], "PASS")
+            self.assertEqual(validation["evidence_class"], "planning_supervision")
+            self.assertFalse(validation["native_execution_claimed"])
 
     def test_rejects_unreviewed_or_falsely_executed_records(self):
         with tempfile.TemporaryDirectory() as temp:
