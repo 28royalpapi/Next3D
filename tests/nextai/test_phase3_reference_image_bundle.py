@@ -67,7 +67,7 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertEqual(candidates["autodesk-snowdon-towers-multidiscipline-revit-sample"]["training_status"],
                          "REFERENCE_AND_DESKTOP_FIXTURE_CANDIDATE_RIGHTS_REVIEW_REQUIRED")
 
-    def test_newly_found_m101_hvac_source_is_tracked_but_not_admitted_as_complete_mep(self):
+    def test_existing_m101_hvac_source_is_tracked_once_but_not_admitted_as_complete_mep(self):
         candidate = next(
             item for item in self.registry["candidates"]
             if item["id"] == "innerscene-house-drafting-set-17x9m-14-sheet"
