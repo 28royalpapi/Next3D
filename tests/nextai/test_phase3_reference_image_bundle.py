@@ -72,6 +72,8 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
             item for item in self.registry["candidates"]
             if item["id"] == "innerscene-house-drafting-set-17x9m-14-sheet"
         )
+        self.assertEqual(len(candidate["sheets"]), 12)
+        self.assertEqual(sum(1 for sheet in candidate["sheets"] if sheet.get("sheet_id") == "M-101"), 1)
         m101 = next(
             sheet for sheet in candidate["sheets"]
             if sheet.get("sheet_id") == "M-101"
@@ -82,7 +84,7 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertEqual(m101["materialization_status"], "NOT_MATERIALIZED")
         self.assertFalse(m101["positive_training_eligible"])
         self.assertIn("upper-floor HVAC", candidate["source_index_note"])
-        self.assertIn("M-101", self.inventory["source_update_note"])
+        self.assertIn("M-101 was already present in the 12/14 source registry", self.inventory["source_update_note"])
         self.assertEqual(self.inventory["package_gate"]["status"],
                          "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS")
 
