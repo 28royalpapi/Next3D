@@ -449,6 +449,117 @@ def validate_operator_phase3_manifest(
     }
 
 
+def validate_operator_phase3_planning_manifest(
+    manifest: dict[str, Any],
+    *,
+    data_dir: Path,
+    source_data_dir: Path,
+    max_steps: int,
+) -> dict[str, Any]:
+    """Validate reviewed drawing-to-action-plan SFT separately from execution traces."""
+    if max_steps != PHASE3_OPERATOR_STEPS:
+        raise ValueError(
+            f"Phase 3 planning requires exactly {PHASE3_OPERATOR_STEPS} additional optimizer steps; "
+            f"received {max_steps}."
+        )
+    expected = {
+        "schema_version": "nextai.phase3.action-plan-sft.v1",
+        "record_schema_version": "nextai.phase3.action-plan-sft-record.v1",
+        "status": "PASS",
+        "phase": "operator_phase3_planning",
+        "source_evidence_class": "planning_supervision",
+        "native_execution_claimed": False,
+        "native_execution_receipts_required_for_training": False,
+        "native_connector_acceptance_remains_separate_release_gate": True,
+        "training_rows_are_multimodal": True,
+        "tool_catalogues_embedded_in_user_context": True,
+    }
+    mismatches = {
+        key: {"expected": value, "actual": manifest.get(key)}
+        for key, value in expected.items()
+        if manifest.get(key) != value
+    }
+    if mismatches:
+        raise ValueError(
+            "Phase 3 planning SFT manifest failed its evidence contract: "
+            + json.dumps(mismatches, ensure_ascii=False, sort_keys=True)
+        )
+
+    from operator_phase3.validate_action_plan_dataset import validate_dataset
+
+    source_root = source_data_dir.resolve()
+    source_manifest_path = source_root / "dataset_manifest.json"
+    if not source_manifest_path.is_file():
+        raise FileNotFoundError("Original planning_supervision dataset_manifest.json is missing.")
+    source_manifest_sha = hashlib.sha256(source_manifest_path.read_bytes()).hexdigest()
+    if source_manifest_sha != str(manifest.get("source_dataset_manifest_sha256") or ""):
+        raise ValueError("The source planning dataset manifest SHA-256 changed after SFT preparation.")
+    source_validation = validate_dataset(source_root)
+    if manifest.get("source_validation") != source_validation:
+        raise ValueError("Prepared SFT manifest does not match the revalidated source planning corpus.")
+
+    expected_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    split_counts = manifest.get("split_counts") or {}
+    host_split_counts = manifest.get("host_split_counts") or {}
+    artifacts = manifest.get("artifacts") or {}
+    verified_artifacts: dict[str, str] = {}
+    for split in ("train", "validation", "test"):
+        source_count = int(source_validation["split_counts"].get(split, 0))
+        if int(split_counts.get(split, -1)) != source_count or source_count <= 0:
+            raise ValueError(f"Prepared Phase 3 planning {split} count does not match the reviewed source.")
+        counts = host_split_counts.get(split) or {}
+        missing = {
+            host: int(counts.get(host, 0))
+            for host in expected_hosts
+            if int(counts.get(host, 0)) < 1
+        }
+        if missing:
+            raise ValueError(f"Prepared Phase 3 planning {split} lacks all-host coverage: {missing}")
+        entry = artifacts.get(split)
+        if not isinstance(entry, dict):
+            raise ValueError(f"Prepared Phase 3 planning manifest is missing {split} artifact metadata.")
+        relative = Path(str(entry.get("path") or ""))
+        if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+            raise ValueError(f"Prepared Phase 3 planning {split} path is unsafe.")
+        artifact_path = (data_dir / relative).resolve()
+        try:
+            artifact_path.relative_to(data_dir.resolve())
+        except ValueError as exc:
+            raise ValueError(f"Prepared Phase 3 planning {split} path escapes the dataset root.") from exc
+        if not artifact_path.is_file():
+            raise FileNotFoundError(f"Prepared Phase 3 planning {split} SFT file is missing.")
+        actual_sha = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+        if actual_sha != str(entry.get("sha256") or ""):
+            raise ValueError(f"Prepared Phase 3 planning {split} SFT SHA-256 mismatch.")
+        with artifact_path.open("r", encoding="utf-8") as handle:
+            count = sum(1 for line in handle if line.strip())
+        if count != source_count or int(entry.get("records", -1)) != source_count:
+            raise ValueError(f"Prepared Phase 3 planning {split} SFT record count mismatch.")
+        verified_artifacts[split] = actual_sha
+
+    fingerprint = hashlib.sha256(
+        "".join(verified_artifacts[split] for split in ("train", "validation", "test")).encode("ascii")
+    ).hexdigest()
+    if manifest.get("data_fingerprint") != fingerprint:
+        raise ValueError("Prepared Phase 3 planning SFT fingerprint mismatch.")
+    if int(manifest.get("distinct_reference_image_count", 0)) < 1:
+        raise ValueError("Prepared Phase 3 planning SFT contains no drawing images.")
+
+    return {
+        "status": "PASS",
+        "phase": "operator_phase3_planning",
+        "evidence_class": "planning_supervision",
+        "optimizer_steps_target": PHASE3_OPERATOR_STEPS,
+        "split_counts": {split: int(split_counts[split]) for split in ("train", "validation", "test")},
+        "host_split_counts": host_split_counts,
+        "source_dataset_manifest_sha256": source_manifest_sha,
+        "data_fingerprint": fingerprint,
+        "verified_artifacts": verified_artifacts,
+        "native_execution_claimed": False,
+        "held_out_test_used_for_gradient_updates": False,
+    }
+
+
 class IndexedJSONL:
     """Random-access JSONL dataset backed by a compact byte-offset index.
 
@@ -1229,7 +1340,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--phase3", action="store_true",
-                        help="Run the separate 6,000-step Phase 3 native reconstruction/operator fine-tune.")
+                        help="Run Phase 3 from actual native-execution traces; the four-host desktop gate remains mandatory.")
+    parser.add_argument("--phase3-planning", action="store_true",
+                        help="Run Phase 3 from reviewed drawing-to-native-action-plan supervision, without claiming native execution.")
+    parser.add_argument("--source-planning-data-dir", type=Path,
+                        help="Original planning_supervision dataset used to prepare the multimodal SFT --data-dir.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
     parser.add_argument("--native-acceptance-gate", type=Path,
@@ -1268,6 +1383,15 @@ def main() -> int:
     parser.add_argument("--save-merged-model", action="store_true",
                         help="Save a temporary merged 16-bit checkpoint for vision-projector Q8 export.")
     args = parser.parse_args()
+    if args.phase3 and args.phase3_planning:
+        parser.error("Choose either --phase3 (native execution evidence) or --phase3-planning (reviewed action plans), never both.")
+    is_phase3_run = bool(args.phase3 or args.phase3_planning)
+    if args.phase3_planning and args.source_planning_data_dir is None:
+        parser.error("--phase3-planning requires --source-planning-data-dir.")
+    if not args.phase3_planning and args.source_planning_data_dir is not None:
+        parser.error("--source-planning-data-dir is only valid with --phase3-planning.")
+    if args.phase3_planning and args.native_acceptance_gate is not None:
+        parser.error("Planning-supervision training must not claim or require a native desktop acceptance gate.")
 
     if args.max_steps == 0 or args.max_steps < -1 or args.num_train_epochs <= 0:
         parser.error("max-steps must be -1 or positive, and epochs must be positive")
