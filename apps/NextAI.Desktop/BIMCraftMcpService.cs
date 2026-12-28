@@ -1040,6 +1040,15 @@ public sealed class BIMCraftMcpService : IDisposable
         });
     }
 
+    private static string ReadJsonString(JsonElement value, string property)
+    {
+        return value.ValueKind == JsonValueKind.Object &&
+            value.TryGetProperty(property, out JsonElement node) &&
+            node.ValueKind == JsonValueKind.String
+                ? node.GetString() ?? string.Empty
+                : string.Empty;
+    }
+
     private string ExecuteNativeBimCraftUndo(string requestId, string operationId,
         string activeDocument, JsonElement arguments)
     {
@@ -1050,8 +1059,8 @@ public sealed class BIMCraftMcpService : IDisposable
             ?? throw new InvalidOperationException("The target BIMCraft native action receipt was not found.");
         JsonElement targetRequest = target.RootElement.GetProperty("request");
         JsonElement targetResult = target.RootElement.GetProperty("result");
-        if (ReadString(targetRequest, "host_id") != "bimcraft" ||
-            ReadString(targetResult, "host_id") != "bimcraft" ||
+        if (ReadJsonString(targetRequest, "host_id") != "bimcraft" ||
+            ReadJsonString(targetResult, "host_id") != "bimcraft" ||
             ReadString(targetResult, "document_id") != activeDocument ||
             ReadString(targetResult, "status") != "succeeded" ||
             !targetResult.TryGetProperty("verified", out JsonElement verified) ||
