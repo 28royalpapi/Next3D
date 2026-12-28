@@ -22,6 +22,7 @@ OUTPUT_SCHEMA = "nextai.phase3.action-plan-sft.v2"
 RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v2"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
+NESTED_CONTRACTS_PATH = HERE / "nested_native_tool_contracts.v1.json"
 
 
 def sha256_file(path: Path) -> str:
@@ -36,9 +37,19 @@ def canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def nested_contracts_for_record(record: dict[str, Any]) -> dict[str, Any]:
+    registry = json.loads(NESTED_CONTRACTS_PATH.read_text(encoding="utf-8"))
+    contract_ids = registry["task_family_contract_map"].get(record["task_family"], [])
+    return {
+        contract_id: registry["contracts"][contract_id]
+        for contract_id in contract_ids
+    }
+
+
 def build_prompt(record: dict[str, Any]) -> str:
     catalogue = record["host_capability_catalogue"]
     interpretation = record["interpretation"]
+    nested_contracts = nested_contracts_for_record(record)
     image_index = [
         {
             "order": i + 1,
@@ -75,6 +86,12 @@ def build_prompt(record: dict[str, Any]) -> str:
         "units, preconditions, side effects and limitations as the authoritative capabilities for this "
         "host/application version and task scope. Select only these tools; do not invent operations:\n"
         f"{json.dumps(catalogue, ensure_ascii=False, indent=2)}\n\n"
+        "Nested native-tool payload contracts. These govern structured JSON carried inside outer "
+        "string parameters such as floor_plan_json and mep_drawing_json. Apply the exact units, fields, "
+        "host-specific differences and geometry constraints. Do not assume that a 2D stair detail is "
+        "equivalent to a 3D BIM stair object; do not claim connected MEP systems where the host exposes "
+        "only editable schematic documentation:\n"
+        f"{json.dumps(nested_contracts, ensure_ascii=False, indent=2)}\n\n"
         "Return a JSON object with keys: host, task_family, reference_group_id, interpretation_summary, "
         "clarifications_required, assumptions, proposed_actions, and verification_plan. Each proposed action "
         "must use an exact tool_id from this host catalogue, have schema-valid arguments, explicit depends_on "
@@ -200,6 +217,8 @@ def prepare_dataset(
                     "host_scope": [record["host"]],
                     "images": image_refs,
                     "image_metadata": image_metadata,
+                    "nested_contracts": nested_contracts_for_record(record),
+                    "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
                     "messages": [
                         {
                             "role": "system",
@@ -260,6 +279,8 @@ def prepare_dataset(
         "training_rows_are_multimodal": True,
         "supporting_sheet_images_preserved": True,
         "tool_catalogues_embedded_in_user_context": True,
+        "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
+        "nested_contracts_embedded_in_user_context": True,
         "native_execution_receipts_required_for_training": False,
         "native_connector_acceptance_remains_separate_release_gate": True,
     }
