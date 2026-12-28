@@ -166,10 +166,17 @@ class Phase3HostSessionManifestBuilderTests(unittest.TestCase):
                 "read_only": True,
                 "actions_invoked": False,
                 "mcp_tools": [{"name": "execute", "inputSchema": execute_schema}],
-                "native_command_catalog": [{
-                    "id": "wall", "label": "Wall", "menu": "Architecture>Wall",
-                    "params": "points: Vec3[]; thickness?: number",
-                }],
+                "native_command_catalog": {
+                    "content": [{
+                        "type": "text",
+                        "text": json.dumps({
+                            "commands": [{
+                                "id": "wall", "label": "Wall", "menu": "Architecture>Wall",
+                                "params": "points: Vec3[]; thickness?: number",
+                            }]
+                        }),
+                    }]
+                },
             },
         }
         privacy = {

@@ -212,6 +212,50 @@ def build_autodesk_manifest(
     return _base_manifest(status, host_id, tools, surfaces, bindings_doc)
 
 
+def _collect_bimcraft_command_records(value: Any) -> list[dict[str, str]]:
+    """Find real list_commands records inside the MCP result's nested content."""
+    found: dict[str, dict[str, str]] = {}
+
+    def visit(node: Any) -> None:
+        if isinstance(node, Mapping):
+            command_id = str(node.get("id") or "").strip()
+            label = str(node.get("label") or "").strip()
+            if command_id:
+                parameter_value = None
+                for key in ("parameters", "params", "params_doc", "description"):
+                    if key in node:
+                        parameter_value = node[key]
+                        break
+                if parameter_value is not None:
+                    if isinstance(parameter_value, str):
+                        parameter_description = parameter_value.strip()
+                    else:
+                        parameter_description = json.dumps(
+                            parameter_value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                        )
+                    menu = str(node.get("menu") or "Native commands").strip()
+                    if command_id in found:
+                        _require(found[command_id] == {
+                            "id": command_id, "label": label, "menu": menu, "params": parameter_description
+                        }, f"Conflicting duplicate BIMCraft command record: {command_id}.")
+                    else:
+                        found[command_id] = {
+                            "id": command_id,
+                            "label": label,
+                            "menu": menu,
+                            "params": parameter_description,
+                        }
+            for child in node.values():
+                if isinstance(child, (Mapping, list, tuple)):
+                    visit(child)
+        elif isinstance(node, (list, tuple)):
+            for child in node:
+                visit(child)
+
+    visit(value)
+    return list(found.values())
+
+
 def build_bimcraft_manifest(
     status: Mapping[str, Any],
     privacy_doc: Mapping[str, Any],
@@ -234,9 +278,9 @@ def build_bimcraft_manifest(
         str(item.get("name") or "") for item in raw_mcp_tools
         if isinstance(item, Mapping) and isinstance(item.get("inputSchema"), Mapping)
     }
-    commands = catalogue.get("native_command_catalog")
-    _require(isinstance(commands, list) and commands,
-             "BIMCraft live list_commands catalogue is missing.")
+    commands = _collect_bimcraft_command_records(catalogue.get("native_command_catalog"))
+    _require(commands,
+             "BIMCraft live list_commands native-command catalogue is missing or contains no exact command/parameter records.")
     surfaces = []
     for name in sorted(mcp_names):
         key = ("bimcraft." + name, next((v for (tool, v) in tools if tool == "bimcraft." + name), ""))
@@ -260,10 +304,9 @@ def build_bimcraft_manifest(
     execute_key, execute = execute_tools[0]
     command_ids: set[str] = set()
     for index, command in enumerate(commands):
-        _require(isinstance(command, Mapping), f"native_command_catalog[{index}] is not an object.")
-        command_id = str(command.get("id") or "")
-        label = str(command.get("label") or "")
-        menu = str(command.get("menu") or "Native commands")
+        command_id = command["id"]
+        label = command["label"]
+        menu = command["menu"]
         _require(command_id and label and command_id not in command_ids,
                  f"BIMCraft native command {index} has missing or duplicate identity.")
         command_ids.add(command_id)
@@ -272,6 +315,7 @@ def build_bimcraft_manifest(
             "surface_type": "mcp_command",
             "label": label,
             "panel_path": [part.strip() for part in menu.split(">") if part.strip()],
+            "native_command_parameter_contract": command["params"],
             "native_command_identifier": command_id,
             "native_tool_id": execute_key[0],
             "tool_schema_version": execute_key[1],
