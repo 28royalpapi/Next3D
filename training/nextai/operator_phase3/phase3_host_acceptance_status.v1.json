@@ -1,8 +1,8 @@
 {
   "schema_version": "nextai.phase3.host-acceptance-status.v1",
-  "as_of": "2026-12-27",
+  "as_of": "2026-12-28",
   "repository": "28royalpapi/Next3D",
-  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
+  "branch": "nextai-native-connectors-20261228",
   "accepted_implementation": {
     "pull_request": 19,
     "url": "https://github.com/28royalpapi/Next3D/pull/19",
@@ -222,29 +222,91 @@
     "phase2_final_adapter_attached_to_kaggle": false,
     "complete_phase3_training_record_count": 0,
     "reason": [
+      "The verified Phase 2 final adapter, training_result.json and training_config.json have been recovered by exact SHA-256 and uploaded as a private Kaggle dataset; the dataset read-back check is still running and the Phase 3 kernel has not been pushed.",
       "The two host examples are controlled acceptance/smoke examples, not allocated train/validation/test records.",
-      "The captured workspace screenshots are not reference-image engineering tasks.",
+      "The four committed visual reference previews are not successful native reference-to-output reconstructions.",
       "No completed four-host source/requirement pairing and split-isolation corpus exists.",
       "Full quota remains unmet: 3500 train, 350 validation and 350 test native sessions/groups across the agreed four-host coverage."
-    ]
+    ],
+    "phase2_final_adapter_dataset_created": true,
+    "phase2_final_adapter_dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "phase2_final_adapter_dataset_readback_verified": false
   },
   "remaining_hosts": {
     "autocad": {
       "status": "NOT_RUN",
-      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+      "blocker": "No interactive Windows desktop with the licensed target AutoCAD installation is available in the current execution environment. The exact AutoCAD 2014/R19.1/net40 local SDK compile also remains outstanding; AutoCAD 2015-2027 API builds are covered by CI."
     },
     "revit": {
       "status": "NOT_RUN",
-      "blocker": "No interactive Windows desktop is available in the current execution environment; use an eligible Autodesk licence on a legitimate Windows VM."
+      "blocker": "No interactive Windows desktop with the licensed target Revit installation is available in the current execution environment. Revit 2014-2027 API builds are covered by CI, but desktop create/edit/undo/save/reopen receipts are still required."
     }
   },
   "next_required_work": [
-    "Provision an eligible licensed interactive Windows VM for AutoCAD and Revit; do not use cracked installers.",
-    "Capture actual in-app ribbon/menu controls, pixel bounds, command IDs, API parameter schemas and process/window screenshots for AutoCAD and Revit.",
-    "Execute native drawing operations in those hosts and verify edits, real undo, save, close, reopen and persistent model state.",
-    "Complete architecture, coordinated same-building MEP, mechanical, and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
+    "Complete the private Phase 2 adapter dataset read-back check and confirm its four files are visible in Kaggle.",
+    "Materialize and validate the original source drawing bytes for the four approved reference previews; locate the missing same-building MEP sheets and verify the M-101 level/source bytes.",
+    "Capture actual native Windows app sessions, visible UI surfaces, exact tools/schemas, successful action receipts and independent output files in each required host.",
+    "Execute native drawing operations in AutoCAD, Revit, FreeCAD and BIMCraft and verify edits, real undo, save, close, reopen and persistent model state.",
+    "Complete architecture, coordinated same-building MEP, mechanical and supplemental AutoCAD/FreeCAD electrical examples using actual reference drawings.",
     "Build and validate the agreed train/validation/test datasets and paired source/requirement hashes across all required hosts.",
-    "Attach verified Phase 2 final adapter and Phase 3 dataset inputs to Kaggle; perform preflight and only then submit the single 6000-step run."
+    "Attach the verified Phase 2 adapter, Phase 3 dataset and four-host acceptance gate to the Phase 3 Kaggle kernel; perform CPU/GPU preflight and only then submit the single 6000-step run."
   ],
-  "claims_boundary": "Both Linux hosts pass controlled visible-control activation and native execution/persistence examples. These are not full Phase 3 engineering-reference training records, do not meet the four-host train/validation/test quota, and do not establish that the trained NextAI model can yet independently reconstruct engineering drawings."
+  "claims_boundary": "The version-specific automated API/prebuilt matrices and Phase 2 artifact fingerprint recovery are verified. Earlier FreeCAD/BIMCraft controlled UI/native evidence remains valid. None of these substitutes for the four new typed desktop acceptance receipts, the complete Phase 3 native-session corpus or the final Kaggle launch gate.",
+  "pull_request": {
+    "number": 23,
+    "url": "https://github.com/28royalpapi/Next3D/pull/23",
+    "status": "OPEN_DRAFT_NOT_MERGED"
+  },
+  "ci_build_verification": {
+    "status": "AUTOMATED_VERSION_MATRIX_PASSED_DESKTOP_ACCEPTANCE_STILL_PENDING",
+    "expanded_autodesk_api_matrix": {
+      "run_id": 52305716304,
+      "passed": 20,
+      "failed": 0,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305716304"
+    },
+    "legacy_autodesk_api_matrix": {
+      "run_id": 52299935176,
+      "passed": 13,
+      "failed": 0,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52299935176"
+    },
+    "windows_prebuilt_addin_matrix": {
+      "run_id": 52305354746,
+      "passed": 30,
+      "failed": 0,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52305354746"
+    },
+    "phase3_live_ui_capture_contract": {
+      "run_id": 52307086934,
+      "passed": 2,
+      "failed": 0,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52307086934"
+    },
+    "caveat": "These are automated source/API/prebuilt builds and read-only UI-capture contract tests. They are not native acceptance runs in installed AutoCAD, Revit, FreeCAD or BIMCraft."
+  },
+  "phase2_final_adapter_dataset": {
+    "status": "PRIVATE_DATASET_UPLOAD_ACCEPTED_READBACK_VERIFICATION_IN_PROGRESS",
+    "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "kaggle_upload_run_id": 52306557084,
+    "dataset_sources_in_local_phase3_kernel_metadata": true,
+    "phase3_kernel_published_or_pushed": false,
+    "exact_sha256_verified_files": [
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "training_result.json",
+      "training_config.json"
+    ],
+    "post_training_report_cell": "ERROR_AFTER_TRAINING",
+    "domain_evaluation": "PENDING",
+    "note": "The adapter and its exact training result/configuration were retrieved from the Phase 2 Kaggle output and matched the committed provenance. A private Kaggle dataset was created from those files; it has not yet been attached to a published Phase 3 kernel."
+  },
+  "typed_native_acceptance": {
+    "status": "NOT_RUN_FOR_ALL_FOUR_HOSTS",
+    "autocad": "NOT_RUN",
+    "revit": "NOT_RUN",
+    "freecad": "NEW_TYPED_LINE_RUNNER_NOT_RUN; EARLIER_CONTROLLED_NATIVE_EVIDENCE_REMAINS_VALID",
+    "bimcraft": "NEW_TYPED_LINE_RUNNER_NOT_RUN; EARLIER_CONTROLLED_NATIVE_EVIDENCE_REMAINS_VALID",
+    "required_sequence": "create -> edit same native object -> actual host undo -> verify restored geometry -> save -> close -> reopen -> verify same native identity and file hash"
+  }
 }
