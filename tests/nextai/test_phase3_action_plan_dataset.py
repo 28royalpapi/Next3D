@@ -158,6 +158,89 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
     }
 
 
+def reviewed_mechanical_record(root: Path, split: str, host: str, drawing_id: str = "MCH-001") -> dict:
+    record = reviewed_record(root, split, host)
+    image_path = root / f"{split}-A-101.png"
+    spec = json.loads(
+        (PHASE3_DIR / "mechanical" / f"{drawing_id}_geometry_spec.json").read_text(encoding="utf-8")
+    )
+    image = {
+        "path": image_path.name,
+        "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+        "drawing_id": drawing_id,
+        "sheet_id": drawing_id,
+        "sheet_type": "dimensioned_orthographic",
+        "discipline": "mechanical",
+        "level": "part",
+        "source_type": "approved_reference_drawing",
+    }
+    record["record_id"] = f"{split}-{host}-{drawing_id}"
+    record["task_family"] = "mechanical_part_assembly_interpretation"
+    record["discipline"] = "mechanical"
+    record["level"] = "part"
+    record["reference_images"] = [image]
+    record["reference_group"] = {
+        "id": spec["reference_group_id"],
+        "family": "mechanical_component_assembly",
+        "requirements_sha256": requirements_sha256(record["confirmed_requirements"]),
+        "source_bundle_sha256": reference_bundle_sha256([image]),
+    }
+    record["interpretation"] = {
+        "observations": [
+            {"kind": "dimensioned_mechanical_part", "location": f"full drawing sheet {drawing_id}", "confidence": 0.99}
+        ],
+        "dimensions": [
+            {"text": "100 x 60 x 70 mm" if drawing_id == "MCH-001" else "120 mm overall length", "location": "drawing dimension strings"}
+        ],
+        "unknowns": ["Material, fits, tolerances and load rating are not specified."],
+        "assumptions": [],
+        "units": "mm",
+        "confidence": 0.99,
+    }
+    record["principles_applied"] = [
+        "preserve-explicit-dimensions",
+        "one-valid-native-solid",
+        "do-not-infer-unspecified-manufacturing-data",
+    ]
+    tool_id = f"{host}.create_mechanical_part"
+    schema = {
+        "type": "object",
+        "properties": {
+            "part_spec_json": {"type": "string", "minLength": 20, "maxLength": 100000}
+        },
+        "required": ["part_spec_json"],
+        "additionalProperties": False,
+    }
+    tool = {
+        "tool_id": tool_id,
+        "schema_version": "autocad-native-api-1.1.0" if host == "autocad" else "freecad-draft-api-1.1.0",
+        "input_schema": schema,
+        "schema_sha256": hashlib.sha256(
+            json.dumps(schema, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest(),
+        "purpose": "Create one controlled native mechanical-part solid from its explicit dimensioned specification.",
+        "units": "mm",
+        "preconditions": ["active writable native document"],
+        "side_effects": ["creates one native 3D solid in the active document"],
+        "limitations": ["controlled MCH-001/MCH-002 seeds only; not load-rated or manufacturing released"],
+        "verification_method": "read native solid back and measure extents and analytic volume",
+    }
+    catalogue = record["host_capability_catalogue"]
+    catalogue["coverage_scope"] = ["mechanical_part_assembly_interpretation"]
+    catalogue["catalogue_version"] = tool["schema_version"]
+    catalogue["tools"] = [tool]
+    catalogue["catalogue_sha256"] = tool_catalogue_sha256([tool])
+    record["proposed_actions"] = [{
+        "action_id": "create-controlled-mechanical-solid",
+        "tool_id": tool_id,
+        "arguments": {"part_spec_json": json.dumps(spec, ensure_ascii=False)},
+        "depends_on": [],
+        "expected_postconditions": ["one valid native solid with expected millimetre extents and analytic volume"],
+        "verification_method": "read native object back and compare extents and volume to the controlled specification",
+    }]
+    return record
+
+
 def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
     record = reviewed_record(root, split, host)
     sheet_definitions = [
@@ -205,6 +288,36 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_mechanical_record_validates_nested_spec_and_exact_source_group_binding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            valid = reviewed_mechanical_record(root, "train", "autocad", "MCH-001")
+            result = validate_record(valid, root)
+            self.assertEqual(result["group_family"], "mechanical_component_assembly")
+            self.assertEqual(result["expected_hosts"], ["autocad", "freecad"])
+            self.assertEqual(result["actions"], 1)
+
+            wrong_units = json.loads(json.dumps(valid))
+            wrong_spec = json.loads(wrong_units["proposed_actions"][0]["arguments"]["part_spec_json"])
+            wrong_spec["units"] = "in"
+            wrong_units["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(wrong_spec)
+            with self.assertRaisesRegex(ValueError, "nested mechanical specification"):
+                validate_record(wrong_units, root)
+
+            wrong_source = json.loads(json.dumps(valid))
+            wrong_spec = json.loads(wrong_source["proposed_actions"][0]["arguments"]["part_spec_json"])
+            wrong_spec["reference_group_id"] = "unrelated-group"
+            wrong_source["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(wrong_spec)
+            with self.assertRaisesRegex(ValueError, "reference_group_id differs"):
+                validate_record(wrong_source, root)
+
+            wrong_drawing = json.loads(json.dumps(valid))
+            wrong_spec = json.loads(wrong_drawing["proposed_actions"][0]["arguments"]["part_spec_json"])
+            wrong_spec["drawing_id"] = "MCH-002"
+            wrong_drawing["proposed_actions"][0]["arguments"]["part_spec_json"] = json.dumps(wrong_spec)
+            with self.assertRaisesRegex(ValueError, "reference_group_id differs|drawing_id is absent"):
+                validate_record(wrong_drawing, root)
+
     def test_controlled_mechanical_seed_json_schemas_match_the_two_source_specs(self):
         from jsonschema import Draft202012Validator
 
