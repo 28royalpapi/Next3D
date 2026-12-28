@@ -312,6 +312,8 @@ public sealed class NextAIRevitVerifyNativeReopenCommand : IExternalCommand
                 create_operation_id = state.GetProperty("create_operation_id").GetString(),
                 edit_request_id = state.GetProperty("edit_request_id").GetString(),
                 edit_operation_id = state.GetProperty("edit_operation_id").GetString(),
+                undo_operation_id = state.GetProperty("undo_operation_id").GetString(),
+                undo_of_request_id = state.GetProperty("undo_of_request_id").GetString(),
                 created_geometry_mm = new { length = 5000.0 },
                 edited_geometry_mm = new { length = 6000.0 },
                 native_object_type = "Autodesk.Revit.DB.ModelCurve",
