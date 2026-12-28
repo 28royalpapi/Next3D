@@ -714,11 +714,13 @@ public sealed class BIMCraftMcpService : IDisposable
         {
             "desktop_context", "inspect_model", "list_commands", "query_elements"
         }, StringComparer.Ordinal);
-        foreach (string name in new[] { "desktop_context", "inspect_model", "list_commands", "query_elements", "script" })
+        foreach (string name in new[] { "desktop_context", "inspect_model", "list_commands", "query_elements", "script", "execute" })
         {
             if (!_mcpTools.TryGetValue(name, out JsonElement liveTool) ||
                 !liveTool.TryGetProperty("inputSchema", out JsonElement schema) ||
                 schema.ValueKind != JsonValueKind.Object)
+                continue;
+            if (name == "execute" && !CanUseLiveBimCraftExecute(schema))
                 continue;
             tools.Add(new
             {
@@ -728,6 +730,20 @@ public sealed class BIMCraftMcpService : IDisposable
                 schema = JsonSerializer.Deserialize<object>(schema.GetRawText()),
                 schema_sha256 = HostHandoffStore.ComputeSchemaHash(schema),
                 read_only = readOnly.Contains(name)
+            });
+        }
+        if (CanUndoNativeBimCraftAction())
+        {
+            using JsonDocument undoSchema = JsonDocument.Parse(
+                """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
+            tools.Add(new
+            {
+                host = "bimcraft",
+                tool_id = "bimcraft.undo_native_action",
+                schema_version = "bimcraft-live-undo-" + _serverVersion + "-" + _protocol,
+                schema = JsonSerializer.Deserialize<object>(undoSchema.RootElement.GetRawText()),
+                schema_sha256 = HostHandoffStore.ComputeSchemaHash(undoSchema.RootElement),
+                read_only = false
             });
         }
         if (CanBuildNativeFloorPlan())
@@ -745,6 +761,83 @@ public sealed class BIMCraftMcpService : IDisposable
             });
         }
         return tools;
+    }
+
+    private static bool CanUseLiveBimCraftExecute(JsonElement schema)
+    {
+        if (schema.ValueKind != JsonValueKind.Object ||
+            !schema.TryGetProperty("properties", out JsonElement properties) ||
+            properties.ValueKind != JsonValueKind.Object ||
+            !properties.TryGetProperty("command", out JsonElement command) ||
+            !properties.TryGetProperty("params", out JsonElement parameters))
+            return false;
+        return command.TryGetProperty("type", out JsonElement commandType) &&
+            commandType.GetString() == "string" &&
+            parameters.TryGetProperty("type", out JsonElement parametersType) &&
+            parametersType.GetString() == "object";
+    }
+
+    private bool CanUndoNativeBimCraftAction()
+    {
+        if (!_mcpTools.TryGetValue("execute", out JsonElement execute) ||
+            !execute.TryGetProperty("inputSchema", out JsonElement schema) ||
+            !CanUseLiveBimCraftExecute(schema) ||
+            _nativeCommandCatalog.ValueKind == JsonValueKind.Undefined)
+            return false;
+        try
+        {
+            var records = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            CollectCommandRecords(_nativeCommandCatalog, records);
+            if (!records.TryGetValue("undo", out JsonElement undo)) return false;
+            string description = ParameterDescription(undo).Trim();
+            if (description.Length == 0 || description == "{}") return true;
+            try
+            {
+                using JsonDocument parameterSchema = JsonDocument.Parse(description);
+                JsonElement root = parameterSchema.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) return false;
+                bool noProperties = !root.TryGetProperty("properties", out JsonElement props) ||
+                    props.ValueKind != JsonValueKind.Object || !props.EnumerateObject().Any();
+                bool noRequired = !root.TryGetProperty("required", out JsonElement required) ||
+                    required.ValueKind != JsonValueKind.Array || required.GetArrayLength() == 0;
+                return noProperties && noRequired;
+            }
+            catch (JsonException)
+            {
+                return Regex.IsMatch(description, @"^no parameters?\.?$", RegexOptions.IgnoreCase);
+            }
+        }
+        catch { return false; }
+    }
+
+    private static string ModelSnapshotHash(JsonElement snapshot)
+    {
+        using SHA256 sha = SHA256.Create();
+        byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(snapshot.GetRawText()));
+        return BitConverter.ToString(digest).Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private static void ValidateLiveExecuteArguments(
+        Dictionary<string, JsonElement> records, string commandId, JsonElement parameters)
+    {
+        if (!records.TryGetValue(commandId, out JsonElement record))
+            throw new InvalidOperationException("BIMCraft live list_commands does not advertise command " + commandId + ".");
+        if (parameters.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("BIMCraft execute params must be a JSON object.");
+        string description = ParameterDescription(record).Trim();
+        if (description.Length == 0)
+            throw new InvalidOperationException("BIMCraft command " + commandId +
+                " does not publish a machine-readable parameter schema; NextAI will not guess its arguments.");
+        try
+        {
+            using JsonDocument schema = JsonDocument.Parse(description);
+            HostHandoffStore.ValidateNativeToolArguments(parameters, schema.RootElement);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("BIMCraft command " + commandId +
+                " exposes prose parameter documentation rather than a JSON Schema. This command cannot be safely executed by the typed operator yet.");
+        }
     }
 
     private bool CanBuildNativeFloorPlan()
@@ -827,13 +920,17 @@ public sealed class BIMCraftMcpService : IDisposable
         JsonElement arguments = action.GetProperty("arguments");
         if (mcpName == "create_floor_plan")
             return ExecuteFloorPlanNativeAction(requestId, operationId, activeDocument, arguments);
+        if (mcpName == "undo_native_action")
+            return ExecuteNativeBimCraftUndo(requestId, operationId, activeDocument, arguments);
+        if (mcpName == "execute")
+            return ExecuteLiveBimCraftCommand(requestId, operationId, activeDocument, arguments);
         if (!_mcpTools.ContainsKey(mcpName))
             throw new InvalidOperationException("BIMCraft no longer advertises MCP tool " + mcpName + ".");
 
         // Read-only tools use the exact live input schema and return their actual
         // MCP result. The only generic write tool exposed is BIMCraft's live script
         // tool, which is dry-run first and constrained to live undoable edit commands.
-        if (mcpName != "script")
+        if (mcpName is not ("script" or "execute"))
         {
             if (mcpName is not ("desktop_context" or "inspect_model" or "list_commands" or "query_elements"))
                 throw new InvalidOperationException("This BIMCraft MCP tool is not enabled by the NextAI native action policy.");
@@ -882,6 +979,108 @@ public sealed class BIMCraftMcpService : IDisposable
             native_object_ids = objectIds, dry_run = preview, execution,
             post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private string ExecuteLiveBimCraftCommand(string requestId, string operationId,
+        string activeDocument, JsonElement arguments)
+    {
+        if (!_mcpTools.TryGetValue("execute", out JsonElement executeTool) ||
+            !executeTool.TryGetProperty("inputSchema", out JsonElement schema) ||
+            !CanUseLiveBimCraftExecute(schema))
+            throw new InvalidOperationException("The running BIMCraft MCP server does not advertise the supported execute(command, params) schema.");
+        string commandId = arguments.TryGetProperty("command", out JsonElement commandNode) &&
+            commandNode.ValueKind == JsonValueKind.String ? commandNode.GetString() ?? "" : "";
+        if (string.IsNullOrWhiteSpace(commandId) || commandId == "undo" ||
+            !arguments.TryGetProperty("params", out JsonElement parameters))
+            throw new InvalidDataException("BIMCraft native execution requires a live command ID and parameter object; undo must use the dedicated receipt-bound action.");
+        Dictionary<string, JsonElement> records = LoadCommandRecords();
+        ValidateLiveExecuteArguments(records, commandId, parameters);
+        JsonElement before = CallTool("inspect_model", new { });
+        JsonElement execution = CallTool("execute", arguments.Clone());
+        if (IndicatesFailure(execution))
+            throw new InvalidOperationException("BIMCraft native execute command failed: " + execution.GetRawText());
+        JsonElement after = CallTool("inspect_model", new { });
+        string beforeHash = ModelSnapshotHash(before);
+        string afterHash = ModelSnapshotHash(after);
+        if (string.Equals(beforeHash, afterHash, StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft execute returned without a changed model inspection; the native operation is not verified.");
+        List<string> objectIds = CollectModelObjectIds(after);
+        if (objectIds.Count == 0)
+            throw new InvalidOperationException("BIMCraft post-execution inspection exposed no native object identifiers; this operation cannot be reported as verified.");
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId,
+            host_id = "bimcraft", host_version = _serverVersion,
+            document_id = activeDocument, tool_id = "bimcraft.execute",
+            status = "succeeded", verified = true,
+            native_operation = "BIMCraft live MCP tools/call execute command=" + commandId,
+            native_command_id = commandId,
+            native_object_ids = objectIds,
+            pre_execution_model_sha256 = beforeHash,
+            post_execution_model_sha256 = afterHash,
+            pre_execution_inspection = before,
+            execution,
+            post_execution_inspection = after,
+            verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
+            saved = false, save_reopen = "not_performed"
+        });
+    }
+
+    private string ExecuteNativeBimCraftUndo(string requestId, string operationId,
+        string activeDocument, JsonElement arguments)
+    {
+        if (!CanUndoNativeBimCraftAction())
+            throw new InvalidOperationException("The live BIMCraft MCP command catalogue does not expose a parameterless native undo command. Undo is unavailable for this running BIMCraft version.");
+        string targetRequestId = arguments.GetProperty("target_request_id").GetString() ?? "";
+        using JsonDocument target = HostHandoffStore.ReadNativeActionResult(targetRequestId)
+            ?? throw new InvalidOperationException("The target BIMCraft native action receipt was not found.");
+        JsonElement targetRequest = target.RootElement.GetProperty("request");
+        JsonElement targetResult = target.RootElement.GetProperty("result");
+        if (ReadString(targetRequest, "host_id") != "bimcraft" ||
+            ReadString(targetResult, "host_id") != "bimcraft" ||
+            ReadString(targetResult, "document_id") != activeDocument ||
+            ReadString(targetResult, "status") != "succeeded" ||
+            !targetResult.TryGetProperty("verified", out JsonElement verified) ||
+            verified.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("Only a verified successful BIMCraft action in the active project can be undone.");
+        string expectedBefore = ReadString(targetResult, "pre_execution_model_sha256");
+        string expectedAfter = ReadString(targetResult, "post_execution_model_sha256");
+        if (!Regex.IsMatch(expectedBefore, "^[0-9a-f]{64}$") ||
+            !Regex.IsMatch(expectedAfter, "^[0-9a-f]{64}$"))
+            throw new InvalidOperationException("The target BIMCraft receipt has no before/after model fingerprints and cannot be safely undone.");
+        JsonElement current = CallTool("inspect_model", new { });
+        string currentHash = ModelSnapshotHash(current);
+        if (!string.Equals(currentHash, expectedAfter, StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft model changed after the target action. A native undo would risk undoing an unrelated edit, so the request was rejected.");
+
+        JsonElement execution = CallTool("execute", new { command = "undo", @params = new { } });
+        if (IndicatesFailure(execution))
+            throw new InvalidOperationException("BIMCraft native undo command failed: " + execution.GetRawText());
+        JsonElement afterUndo = CallTool("inspect_model", new { });
+        string restoredHash = ModelSnapshotHash(afterUndo);
+        if (!string.Equals(restoredHash, expectedBefore, StringComparison.Ordinal))
+            throw new InvalidOperationException("BIMCraft native undo did not restore the exact pre-operation model snapshot.");
+        string[] affectedIds = targetResult.TryGetProperty("native_object_ids", out JsonElement ids) &&
+            ids.ValueKind == JsonValueKind.Array
+            ? ids.EnumerateArray().Select(item => item.ToString()).ToArray()
+            : Array.Empty<string>();
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId,
+            host_id = "bimcraft", host_version = _serverVersion,
+            document_id = activeDocument, tool_id = "bimcraft.undo_native_action",
+            status = "succeeded", verified = true,
+            native_operation = "BIMCraft live MCP execute command=undo",
+            native_object_ids = affectedIds.Length > 0 ? affectedIds : new[] { targetRequestId },
+            undo_of_request_id = targetRequestId,
+            pre_undo_model_sha256 = currentHash,
+            restored_model_sha256 = restoredHash,
+            execution,
+            post_undo_inspection = afterUndo,
+            verification = new { exact_pre_operation_model_restored = true, native_undo_command_invoked = true },
             saved = false, save_reopen = "not_performed"
         });
     }
