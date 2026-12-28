@@ -850,16 +850,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "NATIVE ACTION PLANNING CONTRACT: host_context.project.available_native_tools contains the exact currently " +
             "connected application's executable tool IDs, schema hashes and JSON input schemas. For a direct native edit " +
             "(for example creating a line or inspecting the active model), select ONLY one matching tool from that array. " +
-            "Return native_action with its exact tool_id, exact schema_hash, arguments conforming to that tool's input schema, " +
-            "and a short summary. Do not invent IDs, commands, parameters, or copy another host's operation. The structured " +
-            "response schema contains the live tool choices; if no suitable tool is offered, return native_action=null. " +
-            "Architectural floor-plan requests must continue through the existing validated floor_plan/building_spec approval " +
-            "flow and the connected specialist native builder; do not replace that specialist flow with arbitrary line calls. " +
-            "All native_action mutations wait for the user to press Approve. Do not claim an operation is executed until a " +
-            "host receipt confirms native object IDs and post-execution verification. For BIMCraft, use only commands in " +
-            "the currently observed list_commands catalogue and the live BIMCraft MCP script tool; the adapter performs " +
-            "dry-run and schema/command checks before atomic execution. Never return shell, Python, C#, macros or arbitrary " +
-            "source code as a native action.");
+            "Simple direct geometry and inspection requests do not require architectural intake questions: use the live " +
+            "native tool immediately when its required arguments are supplied, and ask only for missing arguments required " +
+            "by that exact schema. Return native_action with its exact tool_id, exact schema_hash, arguments conforming to " +
+            "that tool's input schema, and a short summary. Do not invent IDs, commands, parameters, or copy another host's " +
+            "operation. The structured response schema contains the live tool choices; if no suitable tool is offered, " +
+            "return native_action=null. Architectural floor-plan requests must continue through the existing validated " +
+            "floor_plan/building_spec approval flow and connected specialist native builders; do not replace that flow with " +
+            "arbitrary line calls. All native_action mutations wait for explicit user approval. Do not claim an operation " +
+            "is executed until a host receipt confirms its operation ID, native object IDs and post-execution verification. " +
+            "For BIMCraft, use only commands from the currently observed list_commands catalogue and its live MCP script " +
+            "tool; the adapter performs dry-run and command checks before atomic execution. Never return shell, Python, C#, " +
+            "macros or arbitrary source code as a native action.";
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
