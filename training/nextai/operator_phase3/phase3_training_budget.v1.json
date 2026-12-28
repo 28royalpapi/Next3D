@@ -1,14 +1,14 @@
 {
   "schema_version": "nextai.phase3.training-budget.v1",
   "phase": "operator_phase3",
-  "status": "FIXED_6000_STEP_TARGET_AGREED_PACKAGE_AWAITING_USER_REVIEW_NOT_SUBMITTED",
+  "status": "FIXED_6000_STEP_TARGET_USER_AGREED_PACKAGE_BLOCKED_NOT_SUBMITTED",
   "purpose": "Operator training: bind the existing multimodal reasoning capability to live host observation, host-specific native tool selection, independently executed CAD/BIM reconstruction, correction, real undo and project persistence. This is not a broad engineering-knowledge course.",
   "optimizer_steps": {
     "planned_additional_steps": 6000,
     "target_global_step": 6000,
     "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
     "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
-    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned, the Phase 3 dataset passes all trace/image/schema/state/round-trip checks, and a multimodal training smoke test passes.",
+    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned and attached as a private Kaggle input, the four-host desktop acceptance gate passes, the Phase 3 dataset passes all trace/image/schema/state/round-trip and 3,500/350/350 trace/group checks, and a multimodal training smoke test passes.",
     "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
     "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
   },
@@ -322,7 +322,7 @@
   },
   "warnings": [
     "The 6,000 steps are a proposed targeted fine-tuning budget, not a currently running job.",
-    "Do not run Phase 3 from the incomplete 5,200 Phase 2 checkpoint. Wait for the Phase 2 10,000-step final receipt and adapter hash.",
+    "The Phase 2 10,000-step final adapter, training result and training configuration have now been retrieved from Kaggle and independently SHA-256 verified. Their private Phase 2 adapter dataset has been created; read-back verification and attachment to the unpublished Phase 3 kernel remain pending.",
     "Do not use blind test images or their outputs in training, prompt tuning or dataset generation.",
     "A model fine-tune cannot replace missing SDK/API connector functionality, application permissions, native undo or persistence verification.",
     "A successful Kaggle run does not prove that the Windows desktop operator works."
@@ -510,5 +510,24 @@
     "note": "This is a suballocation within existing Phase 3 stages. It does not increase planned_additional_steps or alter the existing stage ranges. Approval and the full dataset gate are still required before Kaggle submission.",
     "document": "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
     "user_approval_status": "NOT_YET_APPROVED"
+  },
+  "user_approval": {
+    "status": "APPROVED",
+    "approved_optimizer_steps": 6000,
+    "approved_additional_steps_only": true,
+    "approval_basis": "The user explicitly directed continued preparation for the single 6,000-step Phase 3 Kaggle run; do not increase, combine or substitute the target.",
+    "approved_at": "2026-12-28"
+  },
+  "phase2_adapter_input": {
+    "status": "PRIVATE_KAGGLE_DATASET_CREATED_READBACK_VERIFICATION_IN_PROGRESS",
+    "dataset_slug": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "verified_files": [
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "training_result.json",
+      "training_config.json"
+    ],
+    "verification": "All four retrieved Phase 2 output files match committed SHA-256 provenance.",
+    "attachment_status": "The dataset slug is in the local Phase 3 kernel metadata; the Phase 3 kernel has not been pushed, so the dataset is not yet attached to a published kernel."
   }
 }
