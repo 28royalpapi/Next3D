@@ -17,7 +17,7 @@ The static adapter methods return the native API operations actually dispatched 
 
 Source: `adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs`
 
-Adapter schema version: `autocad-native-api-1.0.0`
+Adapter schema version: `autocad-native-api-1.1.0`
 
 | Native tool ID | Parameters and constraints | Appropriate use / verified behavior | Preconditions and limitations |
 |---|---|---|---|
@@ -28,10 +28,11 @@ Adapter schema version: `autocad-native-api-1.0.0`
 | `autocad.modify_line` | Hex object handle (1–32 chars), `start[3]`, `end[3]`, units as above, world coordinates. | Modify the identified native line in place. | Target handle must resolve to an editable Line in the active drawing; supported units; non-zero length; do not substitute a newly created line for an edit of the same object. |
 | `autocad.create_floor_plan` | `floor_plan_json` (10–1,000,000 chars); nested JSON contract is validated by the universal floor-plan/building-level contracts and AutoCAD builder. | Create native DWG floor-plan objects; dispatches to multi-storey builder when more than one level is supplied. | Must have a validated, user-approved floor-plan specification. The wrapper schema is a string envelope; the nested contract is the real geometry/room/opening/level specification. |
 | `autocad.create_mep_schematic` | `mep_drawing_json` (10–1,000,000 chars); nested MEP contract. | Create an editable native DWG MEP schematic overlay and return entity handles. | Explicit approval required. This builder does not perform engineering sizing, coordination or code compliance. Treat it as drawing reconstruction, not an engineering calculation. |
+| `autocad.create_mechanical_part` | `part_spec_json` (20–100,000 chars); nested `controlled_mechanical_part_seed` contract. | Create a native AutoCAD `Solid3d` for controlled MCH-001 bracket or MCH-002 stepped-shaft/keyway seed using Boolean unite/subtract operations; check read-back 3D extents in millimetres. | Active writable DWG with supported `INSUNITS`; only the two declared seed IDs are supported. Thread is a nominal cylinder plus metadata, not helical thread geometry. Not load-rated or release-for-manufacture. |
 | `autocad.undo_native_action` | `target_request_id`: exactly 32 lowercase hexadecimal characters. | Reverse a supported prior NextAI native action using its recorded request/receipt. | Requires a matching prior action receipt in the active document/session. It is not a generic, unscoped global Undo. |
 | `autocad.inspect_drawing` | No parameters. | Read-only model-space entity count and drawing units. | Active drawing required; read-only observation. |
 
-The dispatcher exposes nine typed operations. It does not expose every AutoCAD ribbon command as a NextAI executable action.
+The dispatcher exposes ten typed operations. It does not expose every AutoCAD ribbon command as a NextAI executable action.
 
 ## Revit
 
@@ -55,7 +56,7 @@ The current typed Revit dispatcher exposes seven operations. It does not current
 
 Source: `adapters/freecad/NextAIWorkbench/native_action_dispatcher.py`
 
-Adapter schema version: `freecad-draft-api-1.0.0`
+Adapter schema version: `freecad-draft-api-1.1.0`
 
 | Native tool ID | Parameters and constraints | Appropriate use / verified behavior | Preconditions and limitations |
 |---|---|---|---|
@@ -66,10 +67,11 @@ Adapter schema version: `freecad-draft-api-1.0.0`
 | `freecad.modify_draft_line` | Existing `object_name`, `start[3]`, `end[3]`, mm; document_world. | Modify the same Draft line object in place. | Named object must exist and be a supported Draft line in the current document. |
 | `freecad.create_floor_plan` | `floor_plan_json` string (10–1,000,000 chars), nested universal floor-plan contract. | Create native Arch/Draft floor-plan geometry; supports multi-storey builder and reads back all returned document objects after recompute. | Active writable FreeCAD document; user-approved, valid floor-plan/level-stack input. |
 | `freecad.create_mep_schematic` | `architectural_plan_json` and `mep_drawing_json` strings (each 10–1,000,000 chars). | Build editable native FreeCAD MEP schematic objects and verify returned shapes are non-null and valid. | Active writable document; valid paired architecture + MEP specifications. It is a schematic model, not a calculated/code-compliant installation design. |
+| `freecad.create_mechanical_part` | `part_spec_json` (20–100,000 chars); nested `controlled_mechanical_part_seed` contract. | Build one native `Part::Feature` solid using FreeCAD Part workbench boxes, cylinders and Boolean fuse/cut; recompute and validate solid count, shape validity and expected bounding extents. | Active writable document; only MCH-001 and MCH-002 controlled seed specs are supported. Thread is nominal-cylinder metadata only, not a helical thread. Not load-rated or release-for-manufacture. |
 | `freecad.undo_native_action` | 32-character lowercase hexadecimal `target_request_id`. | Reverse a supported prior NextAI action by its receipt. | Matching previous action/document required. |
 | `freecad.inspect_document` | No parameters. | Read-only active-document inspection. | Open FreeCAD document required. |
 
-The current typed FreeCAD dispatcher exposes nine operations. The current inventory is Draft primitives plus the floor-plan/MEP builders; do not infer that Sketcher constraints, PartDesign Body/Pad/Pocket/Revolve/Fillet/Chamfer or arbitrary FreeCAD GUI commands are already exposed through this typed handoff merely because FreeCAD itself supports them.
+The current typed FreeCAD dispatcher exposes ten operations. The current inventory is Draft primitives plus the floor-plan/MEP builders; do not infer that Sketcher constraints, PartDesign Body/Pad/Pocket/Revolve/Fillet/Chamfer or arbitrary FreeCAD GUI commands are already exposed through this typed handoff merely because FreeCAD itself supports them.
 
 ## BIMCraft
 
