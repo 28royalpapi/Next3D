@@ -63,6 +63,25 @@ class Phase3ReferenceSourceGateTests(unittest.TestCase):
         self.assertEqual(candidates["autodesk-snowdon-towers-multidiscipline-revit-sample"]["training_status"],
                          "REFERENCE_AND_DESKTOP_FIXTURE_CANDIDATE_RIGHTS_REVIEW_REQUIRED")
 
+    def test_newly_found_m101_hvac_source_is_tracked_but_not_admitted_as_complete_mep(self):
+        candidate = next(
+            item for item in self.registry["candidates"]
+            if item["id"] == "innerscene-house-drafting-set-17x9m-14-sheet"
+        )
+        m101 = next(
+            sheet for sheet in candidate["sheets"]
+            if sheet.get("sheet_id") == "M-101"
+        )
+        self.assertEqual(m101["discipline"], "hvac")
+        self.assertIn("52ca880f", m101["source_page_url"])
+        self.assertEqual(m101["license"], "CC0-1.0 public domain explicitly stated on source page")
+        self.assertEqual(m101["materialization_status"], "NOT_MATERIALIZED")
+        self.assertFalse(m101["positive_training_eligible"])
+        self.assertIn("upper-floor HVAC", candidate["source_index_note"])
+        self.assertIn("M-101", self.inventory["source_update_note"])
+        self.assertEqual(self.inventory["package_gate"]["status"],
+                         "BLOCKED_PENDING_ORIGINAL_SOURCE_MATERIALIZATION_MEP_COMPLETION_AND_WINDOWS_NATIVE_REPLAYS")
+
     def test_same_reference_host_replay_is_preserved_but_has_no_fake_seed(self):
         self.assertTrue(self.budget["reference_image_package"]["same_reference_image_bytes_across_all_required_hosts"])
         self.assertEqual(
