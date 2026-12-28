@@ -66,12 +66,13 @@ class FreeCADMechanicalNativeToolTests(unittest.TestCase):
 
     def test_bracket_seed_uses_native_part_box_and_boolean_feature_operations(self):
         FakePart.boxes = FakePart.cylinders = 0
-        shape, expected, label, thread_note = MODULE._build_controlled_mechanical_seed(
+        shape, expected, label, thread_note, expected_volume = MODULE._build_controlled_mechanical_seed(
             FakeApp, FakePart, self.load_spec("MCH-001")
         )
         self.assertEqual(expected, (100.0, 60.0, 70.0))
         self.assertIn("L-shaped mounting bracket", label)
         self.assertIsNone(thread_note)
+        self.assertAlmostEqual(expected_volume, 111859.29248889735, delta=0.01)
         self.assertGreaterEqual(shape.fusions, 1)
         self.assertEqual(shape.cuts, 4)
         self.assertGreater(FakePart.boxes, 0)
@@ -79,12 +80,13 @@ class FreeCADMechanicalNativeToolTests(unittest.TestCase):
 
     def test_stepped_shaft_seed_uses_four_native_cylinders_and_a_keyway_cut(self):
         FakePart.boxes = FakePart.cylinders = 0
-        shape, expected, label, thread_note = MODULE._build_controlled_mechanical_seed(
+        shape, expected, label, thread_note, expected_volume = MODULE._build_controlled_mechanical_seed(
             FakeApp, FakePart, self.load_spec("MCH-002")
         )
         self.assertEqual(expected, (120.0, 30.0, 30.0))
         self.assertIn("stepped shaft", label)
         self.assertEqual(thread_note, "M20 x 1.5")
+        self.assertAlmostEqual(expected_volume, 62445.97530957709, delta=0.01)
         self.assertEqual(FakePart.cylinders, 4)
         self.assertEqual(shape.cuts, 1)
 
