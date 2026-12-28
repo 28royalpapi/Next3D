@@ -19,6 +19,7 @@ HOSTS = {"autocad", "revit", "freecad", "bimcraft"}
 SPLITS = {"train", "validation", "test"}
 SCHEMA = "nextai.phase3.drawing-to-native-action-plan.v2"
 BUDGET_PATH = Path(__file__).with_name("phase3_training_budget.v1.json")
+NESTED_CONTRACTS_PATH = Path(__file__).with_name("nested_native_tool_contracts.v1.json")
 MEP_SHEETS = {
     "ground_floor_architectural_plan",
     "upper_floor_architectural_plan",
@@ -245,6 +246,8 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     actions = record.get("proposed_actions")
     require(isinstance(actions, list) and actions, f"{rid}: proposed action sequence is empty")
     action_ids: set[str] = set()
+    mechanical_part_action_count = 0
+    nested_registry: dict[str, Any] | None = None
     for index, action in enumerate(actions):
         aid = str(action.get("action_id") or "")
         tid = str(action.get("tool_id") or "")
@@ -262,12 +265,46 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
             raise ValueError("jsonschema is required to validate native action arguments") from exc
         require(not errors, f"{rid}: action {aid} arguments fail {tid} schema: " +
                 "; ".join(error.message for error in errors[:3]))
+        if tid.endswith(".create_mechanical_part"):
+            require(task_family == "mechanical_part_assembly_interpretation",
+                    f"{rid}: controlled mechanical-part tool is only admitted in the mechanical-part task family")
+            require(host in {"autocad", "freecad"},
+                    f"{rid}: mechanical machining parts are limited to AutoCAD and FreeCAD")
+            if nested_registry is None:
+                nested_registry = json.loads(NESTED_CONTRACTS_PATH.read_text(encoding="utf-8"))
+            nested_contract = nested_registry["contracts"].get("controlled_mechanical_part_seed") or {}
+            nested_schema = nested_contract.get("spec_json_schema")
+            require(isinstance(nested_schema, dict),
+                    f"{rid}: controlled mechanical-part nested JSON Schema is missing")
+            raw_spec = arguments.get("part_spec_json")
+            require(isinstance(raw_spec, str),
+                    f"{rid}: mechanical part_spec_json must be a JSON string")
+            try:
+                part_spec = json.loads(raw_spec)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{rid}: part_spec_json is not valid JSON: {exc}") from exc
+            nested_errors = sorted(
+                Draft202012Validator(nested_schema).iter_errors(part_spec),
+                key=lambda error: list(error.path),
+            )
+            require(not nested_errors,
+                    f"{rid}: nested mechanical specification fails controlled seed schema: " +
+                    "; ".join(error.message for error in nested_errors[:4]))
+            require(host in part_spec.get("required_hosts", []),
+                    f"{rid}: mechanical part specification does not declare the target host {host}")
+            mechanical_part_action_count += 1
         require(action.get("expected_postconditions"), f"{rid}: action postconditions missing")
         require(action.get("verification_method"), f"{rid}: verification method missing")
         deps = action.get("depends_on", [])
         require(isinstance(deps, list) and all(dep in action_ids for dep in deps),
                 f"{rid}: dependencies must refer to earlier actions only")
         action_ids.add(aid)
+
+    if task_family == "mechanical_part_assembly_interpretation":
+        require(host in {"autocad", "freecad"},
+                f"{rid}: mechanical part/assembly records must target AutoCAD or FreeCAD")
+        require(mechanical_part_action_count == 1,
+                f"{rid}: each mechanical record must contain exactly one schema-validated native create_mechanical_part action")
 
     review = record.get("review") or {}
     require(review.get("status") == "approved" and review.get("reviewer")
