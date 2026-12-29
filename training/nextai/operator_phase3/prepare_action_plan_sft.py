@@ -134,6 +134,7 @@ def build_completion(record: dict[str, Any]) -> str:
         },
         "clarifications_required": interpretation.get("unknowns", []),
         "assumptions": interpretation.get("assumptions", []),
+        "planning_disposition": record["planning_disposition"],
         "proposed_actions": record["proposed_actions"],
         "verification_plan": record.get("verification_plan", [
             "Inspect the proposed object types and geometry using the target host's native inspection capability.",
