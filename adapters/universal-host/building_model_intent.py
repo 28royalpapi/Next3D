@@ -112,8 +112,10 @@ def _validate_dimensions(items: Any) -> list[dict[str, Any]]:
         if not math.isfinite(value) or value < 0:
             raise BuildingModelIntentError(f"{field}.value_mm must be finite and non-negative.")
         status = _text(item.get("status"), field + ".status").casefold()
-        if status not in ALLOWED_STATUSES:
-            raise BuildingModelIntentError(f"{field}.status is unsupported.")
+        if status not in (ALLOWED_STATUSES - {"unknown"}):
+            raise BuildingModelIntentError(
+                f"{field}.status must be confirmed, derived, proposed or assumed; unknown dimensions belong in uncertainty_register."
+            )
         source = _text(item.get("source"), field + ".source")
         cleaned.append({
             "id": identifier, "target": target, "axis": axis,
