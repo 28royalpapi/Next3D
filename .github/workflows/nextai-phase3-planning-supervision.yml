@@ -40,6 +40,11 @@ jobs:
             training/nextai/operator_phase3/validate_action_plan_dataset.py \
             training/nextai/operator_phase3/prepare_action_plan_sft.py \
             training/nextai/operator_phase3/build_action_plan_dataset_manifest.py
+      - name: Recompute byte-level hashes of approved reference PNGs
+        run: |
+          python training/nextai/operator_phase3/audit_approved_reference_image_hashes.py \
+            --repo-root . \
+            --output phase3-approved-reference-image-hashes.json
       - name: Test planning dataset, conversion and trainer integration
         run: |
           python -m unittest discover \
@@ -54,3 +59,11 @@ jobs:
             -s tests/nextai \
             -p "test_phase3_multimodal_smoke_gate.py" \
             -v
+      - name: Upload approved-reference image hash audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-approved-reference-image-hashes
+          path: phase3-approved-reference-image-hashes.json
+          if-no-files-found: warn
+          retention-days: 30
