@@ -223,16 +223,33 @@ jobs:
             session_id = "ci-session"
             document_id = "ci-document"
             available_native_tools = @($syntheticTool, $syntheticFloorTool)
-            native_ui_catalog = @(@{
-              surface = "Ribbon"
-              panel = "Draw"
-              id = "LINE"
-              text = "Line"
-              tooltip = "Draw a straight line"
-              command = "LINE"
-              is_visible = $true
-              is_enabled = $true
-            })
+            native_ui_catalog = @{
+              schema_version = "1.0.0"
+              host_id = "autocad"
+              available = $true
+              read_only = $true
+              actions_invoked = $false
+              tab_count = 1
+              panel_count = 1
+              item_count = 1
+              catalogue_sha256 = "fixture-observation-only"
+              tabs = @(@{
+                title = "Home"
+                panels = @(@{
+                  title = "Draw"
+                  items = @(@{
+                    id = "LINE"
+                    text = "Line"
+                    tooltip = "Draw a straight line"
+                    command_parameter = "LINE"
+                    runtime_type = "RibbonButton"
+                    is_visible = $true
+                    is_enabled = $true
+                    is_checkable = $false
+                  })
+                })
+              })
+            }
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
           }
           $syntheticStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $connectorFixture -Encoding utf8
@@ -356,7 +373,7 @@ jobs:
             if ($catalogResponse.id -ne 14 -or $catalogue.observed_ui_catalogues.Count -ne 1 -or $catalogue.observed_ui_catalogues[0].execution_eligible -ne $false) {
               throw "Observed host UI controls were not returned as non-callable catalogue context."
             }
-            if ($catalogue.observed_ui_catalogues[0].controls[0].id -ne "LINE") {
+            if ($catalogue.observed_ui_catalogues[0].controls.controls[0].id -ne "LINE") {
               throw "The observed Ribbon Line control is missing from the read-only UI catalogue."
             }
             $promotedUiLabel = @($proxyResponses[1].result.tools | Where-Object { $_.name -eq "autocad.LINE" })
