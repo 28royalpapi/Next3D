@@ -19,7 +19,7 @@ from typing import Any
 
 
 USER_AGENT = "NextAI-IFC-Source-Auditor/1.0 (+https://github.com/28royalpapi/Next3D)"
-MAX_SOURCE_BYTES = 100 * 1024 * 1024
+MAX_SOURCE_BYTES = 200 * 1024 * 1024
 ENTITY_START = re.compile(r"#(\d+)\s*=\s*([A-Z][A-Z0-9_]*)\s*\(", re.IGNORECASE)
 SCHEMA_RE = re.compile(r"FILE_SCHEMA\s*\(\s*\((.*?)\)\s*\)", re.IGNORECASE | re.DOTALL)
 REF_RE = re.compile(r"#(\d+)")
