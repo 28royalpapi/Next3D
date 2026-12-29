@@ -33,6 +33,10 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         ]
         self.assertEqual(len(VIEWS._deduplicate_segments(segments)), 2)
 
+    def test_empty_ifc_storey_is_reported_as_nonrenderable_not_as_an_image(self):
+        self.assertEqual(VIEWS._view_status([]), "NO_RENDERABLE_GEOMETRY")
+        self.assertEqual(VIEWS._view_status([((0.0, 0.0), (1.0, 0.0))]), "RENDERED_REVIEW_CANDIDATE")
+
     def test_architecture_defaults_to_horizontal_section_and_can_use_explicit_footprint(self):
         self.assertEqual(VIEWS._resolve_view_mode("architecture"), "section")
         self.assertEqual(VIEWS._resolve_view_mode("mep"), "footprint")
