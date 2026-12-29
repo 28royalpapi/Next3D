@@ -89,7 +89,7 @@ The reproducible extraction script `training/nextai/operator_phase3/extract_amat
 | A1.2 | 553 | 373 | 59 | 5 | 10 | 21 | 24 | 49 |
 | A1.3 | 477 | 295 | 55 | 13 | 10 | 17 | 24 | 47 |
 
-The extraction is stored as `CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json` in the source-materialization artifact. Its local run SHA-256 is `509c09ebda0683b27484905999e36c7f6460b006579be7987dfef1f05ebf40f5` (parser ezdxf 1.4.4). It intentionally stores vector primitives and original handles instead of guessing semantic wall/room/opening categories from the source's partly generic/numeric layer names.
+The extraction is stored as `CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json` in the source-materialization artifact (1,031,803 bytes). Its Actions-artifact SHA-256 is `20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13` (parser ezdxf 1.4.4). A1.2 also contains 1 HATCH; A1.3 contains 1 HATCH and 1 ELLIPSE, included in the entity totals above. It intentionally stores vector primitives and original handles instead of guessing semantic wall/room/opening categories from the source's partly generic/numeric layer names.
 
 **Remaining geometry work:** identify and connect wall-face/centreline segments; classify the actual doors/windows and their clear widths/offsets; reconcile interior room polygons and stairwell/winder geometry across A1.2/A1.3/A3.0/A3.2/A4.0; and confirm the common datum. No wall type, opening schedule, room rectangle or stairwell rectangle has been fabricated.
 
