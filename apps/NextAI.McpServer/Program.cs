@@ -441,7 +441,7 @@ internal static class Program
         optional_top_level_fields = new[]
         {
             "building_name", "building_type", "storey_name", "plot",
-            "floor_plate", "grid", "openings", "roof", "design_status"
+            "floor_plate", "design_status"
         },
         execution = new
         {
@@ -454,6 +454,7 @@ internal static class Program
         {
             "Do not invent site dimensions, setbacks, wall thickness, openings, or code compliance.",
             "A schematic must be explicitly identified as unscaled by the user before submission.",
+            "This MCP convenience route accepts explicit rectangular room coordinates; grid_ref-only rooms, openings, roofs and multi-storey geometry are not yet supported by this route.",
             "This single-storey contract is not a substitute for the separately validated multi-storey workflow.",
             "The target host performs the full authoritative floor-plan contract validation before mutation."
         }
