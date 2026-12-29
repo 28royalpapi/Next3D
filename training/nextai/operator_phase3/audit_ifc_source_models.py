@@ -109,6 +109,8 @@ def step_string(value: str | None) -> str | None:
         return None
     if len(token) >= 2 and token[0] == "'" and token[-1] == "'":
         return token[1:-1].replace("''", "'")
+    if len(token) >= 2 and token[0] == "." and token[-1] == ".":
+        return token[1:-1]
     return token
 
 
@@ -252,7 +254,12 @@ def audit_candidate(registry: dict[str, Any], candidate_id: str) -> dict[str, An
     if not candidate:
         raise ValueError(f"Candidate not found in registry: {candidate_id}")
     revision = candidate.get("source_revision")
-    project = candidate_id.replace("ifc-bench-", "", 1)
+    source_page_url = candidate.get("source_page_url") or ""
+    path_parts = urllib.parse.urlparse(source_page_url).path.strip("/").split("/")
+    try:
+        project = path_parts[path_parts.index("projects") + 1]
+    except (ValueError, IndexError):
+        raise ValueError(f"{candidate_id} has no valid /projects/<slug> source_page_url")
     if not revision:
         raise ValueError(f"{candidate_id} has no pinned source_revision")
     files = []
