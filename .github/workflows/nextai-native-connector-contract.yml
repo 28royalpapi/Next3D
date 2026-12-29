@@ -527,6 +527,18 @@ jobs:
             read_only = $false
             schema = (ConvertFrom-Json -InputObject $bimCraftExecuteSchemaJson -AsHashtable)
           }
+          $bimCraftFloorSchemaJson = '{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}'
+          $bimCraftFloorSchemaDocument = [System.Text.Json.JsonDocument]::Parse($bimCraftFloorSchemaJson)
+          $bimCraftFloorSchemaHash = [NextAI.DotNetWorkspace.HostHandoffStore]::ComputeSchemaHash($bimCraftFloorSchemaDocument.RootElement)
+          $bimCraftFloorTool = @{
+            tool_id = "bimcraft.create_floor_plan"
+            host = "bimcraft"
+            description = "Compile and create approved single or multi-storey native BIMCraft architecture from the shared NextAI building contract."
+            schema_version = "bimcraft-live-command-builder-ci"
+            schema_sha256 = $bimCraftFloorSchemaHash
+            read_only = $false
+            schema = (ConvertFrom-Json -InputObject $bimCraftFloorSchemaJson -AsHashtable)
+          }
           $bimCraftCommandRecords = @(
             @{ id = "level"; parameters = "{elevation, name?, extent?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "type"; parameters = "{category, name, thickness?, width?, height?}"; registration_kind = "edit"; undoable = $true },
@@ -554,7 +566,7 @@ jobs:
             status = "connected"
             session_id = "ci-bimcraft-session"
             document_id = "ci-bimcraft-document"
-            available_native_tools = @($bimCraftExecuteTool)
+            available_native_tools = @($bimCraftExecuteTool,$bimCraftFloorTool)
             native_ui_catalog = @{
               schema_version = "1.0.0"
               host_id = "bimcraft"
@@ -805,6 +817,7 @@ jobs:
           }
           finally {
             $bimCraftExecuteSchemaDocument.Dispose()
+            $bimCraftFloorSchemaDocument.Dispose()
             foreach ($fixturePath in @($bimCraftConnectorFixture,$revitConnectorFixture,$freecadConnectorFixture)) {
               if ($fixturePath -and (Test-Path $fixturePath)) { Remove-Item $fixturePath -Force }
             }
