@@ -77,20 +77,33 @@ jobs:
               raise SystemExit(f"WEST_RIVERSIDE_REQUIRED_VIEWS_MISSING: {sorted(missing)}")
           if report.get("positive_training_eligible") is not False:
               raise SystemExit("WEST_RIVERSIDE_REVIEW_ONLY_GATE_BROKEN")
+          rendered = 0
+          nonrenderable = 0
           for view in report["views"]:
-              path = root / "views" / view["view_png"]
-              if not path.is_file() or path.stat().st_size == 0:
+              view["image_sha256"] = None
+              if view.get("view_status") != "RENDERED_REVIEW_CANDIDATE":
+                  nonrenderable += 1
+                  continue
+              image_path = root / "views" / view["view_png"]
+              if not image_path.is_file() or image_path.stat().st_size == 0:
                   raise SystemExit(f"MISSING_VIEW_IMAGE: {view['view_png']}")
-              view["image_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+              view["image_sha256"] = hashlib.sha256(image_path.read_bytes()).hexdigest()
+              rendered += 1
+          report["rendered_view_count"] = rendered
+          report["nonrenderable_view_count"] = nonrenderable
           (root / "views" / "view-extraction-report.json").write_text(
               json.dumps(report, indent=2) + "\n"
           )
           print(json.dumps({
-              "status": "PASS_REVIEW_ONLY",
-              "view_count": len(report["views"]),
+              "status": "PASS_REVIEW_ONLY" if nonrenderable == 0 else "PARTIAL_REVIEW_DIAGNOSTIC",
+              "view_records": len(report["views"]),
+              "rendered_images": rendered,
+              "nonrenderable_storeys": nonrenderable,
               "views": [
                   {"discipline": v["discipline"], "storey": v["storey"],
-                   "segments": v["segment_count"], "image_sha256": v["image_sha256"]}
+                   "status": v["view_status"], "segments": v["segment_count"],
+                   "image_sha256": v["image_sha256"],
+                   "geometry_skipped_sample": v.get("geometry_skipped_sample", [])[:5]}
                   for v in report["views"]
               ],
               "positive_training_eligible": False,
