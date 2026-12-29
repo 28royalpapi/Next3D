@@ -24,6 +24,8 @@ public sealed class NativeToolPaletteWindow : Window
         public string SchemaHash { get; set; } = "";
         public bool ReadOnly { get; set; }
         public string Category { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string SearchTerms { get; set; } = "";
     }
 
     private sealed class SurfaceEntry
@@ -215,12 +217,15 @@ public sealed class NativeToolPaletteWindow : Window
                 string id = ReadString(item, "tool_id");
                 string schemaVersion = ReadString(item, "schema_version");
                 string hash = ReadString(item, "schema_sha256");
+                string description = ReadString(item, "description");
                 if (!string.Equals(host, hostId, StringComparison.Ordinal) ||
                     !id.StartsWith(hostId + ".", StringComparison.Ordinal) ||
                     schemaVersion.Length == 0 || hash.Length != 64 ||
                     !item.TryGetProperty("schema", out JsonElement schema) ||
                     schema.ValueKind != JsonValueKind.Object)
                     continue;
+                string schemaTerms = schema.GetRawText();
+                string category = Categorise(id + " " + description + " " + schemaTerms);
                 _tools.Add(new ToolEntry
                 {
                     HostId = hostId,
@@ -229,7 +234,9 @@ public sealed class NativeToolPaletteWindow : Window
                     SchemaHash = hash,
                     ReadOnly = item.TryGetProperty("read_only", out JsonElement ro) &&
                         ro.ValueKind == JsonValueKind.True,
-                    Category = Categorise(id)
+                    Category = category,
+                    Description = description,
+                    SearchTerms = BuildToolSearchTerms(hostId, id, category, description, schemaTerms)
                 });
             }
         }
@@ -406,8 +413,7 @@ public sealed class NativeToolPaletteWindow : Window
         _toolItems.Children.Clear();
         var tools = _tools.Where(item =>
             filter.Length == 0 ||
-            item.ToolId.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
-            item.Category.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
+            item.SearchTerms.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
 
         _toolSummary.Text = _tools.Count == 0
             ? "No live typed tools were published by this connected host. Connect or refresh the native adapter; documentation and button labels are not executable permissions."
@@ -416,8 +422,11 @@ public sealed class NativeToolPaletteWindow : Window
             _toolItems.Children.Add(EmptyState("No executable tool matches this search."));
         foreach (ToolEntry tool in tools)
         {
-            string friendly = tool.ToolId.Substring(_hostId.Length + 1).Replace('_', ' ');
-            var card = MakeCard(tool.HostId.ToUpperInvariant() + "  •  " + tool.Category, friendly, tool.ToolId,
+            string friendly = tool.ToolId.Substring(tool.HostId.Length + 1).Replace('_', ' ');
+            var card = MakeCard(
+                tool.HostId.ToUpperInvariant() + "  •  " + tool.Category,
+                friendly,
+                string.IsNullOrWhiteSpace(tool.Description) ? tool.ToolId : tool.Description,
                 tool.SchemaVersion + " • " + (tool.ReadOnly ? "read-only" : "approval required"));
             var ask = new Button
             {
@@ -534,6 +543,46 @@ public sealed class NativeToolPaletteWindow : Window
             Padding = new Thickness(14),
             Child = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray }
         };
+    }
+
+    private static string BuildToolSearchTerms(
+        string hostId,
+        string toolId,
+        string category,
+        string description,
+        string schemaTerms)
+    {
+        string synonyms = category switch
+        {
+            "Inspect workspace" =>
+                "inspect inspection observe view model document query select selection measure dimension properties status context",
+            "Edit and recovery" =>
+                "undo redo rollback recover restore revert delete remove repair edit correction history",
+            "MEP / building services" =>
+                "mep building services electrical power lighting socket outlet cable conduit plumbing pipe water drainage sanitary fixture hvac heating cooling ventilation duct air conditioning sprinkler fire protection",
+            "Architecture / BIM" =>
+                "architecture architectural house home bungalow duplex apartment mansion residential floor plan floorplan room bedroom bathroom kitchen living dining wall partition door window opening stair stairs staircase dog leg landing ramp railing roof slab level storey story elevation section grid space building",
+            "Sketch constraints" =>
+                "sketch constraint coincident horizontal vertical perpendicular parallel tangent equal radius diameter lock fix dimension",
+            "2D drawing / sketch" =>
+                "2d drafting draw line segment polyline pline circle arc rectangle polygon ellipse spline wire point hatch outline profile",
+            "Modify geometry" =>
+                "modify edit move copy rotate mirror align join split array stretch scale trim extend offset fillet chamfer pattern erase delete geometry",
+            "Dimensions / annotation / sheets" =>
+                "dimension dimensions annotate annotation text label tag note leader layer detail sheet title block schedule callout",
+            "3D solids / mechanical" =>
+                "3d solid solids mechanical part component assembly bracket shaft hole slot pad pocket extrude revolve sweep loft fuse boolean fillet chamfer feature body",
+            "Views / sheets" =>
+                "view views section elevation camera render zoom projection drawing sheet visualization",
+            "Project / file" =>
+                "project file document save open close reopen import export publish",
+            _ => "native host operation tool"
+        };
+
+        return string.Join(" ", new[]
+        {
+            hostId, toolId, category, description, schemaTerms.Replace('_', ' '), synonyms
+        });
     }
 
     private static string Categorise(string id)
