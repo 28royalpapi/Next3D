@@ -51,7 +51,8 @@ public static class HostHandoffStore
 
     public static void WriteConnectorStatus(string hostId, string productName, string applicationVersion,
         string adapterId, string adapterVersion, bool connected = true, object? nativeUiCatalog = null,
-        IReadOnlyList<object>? availableNativeTools = null, string? documentId = null, string? sessionId = null)
+        IReadOnlyList<object>? availableNativeTools = null, string? documentId = null, string? sessionId = null,
+        object? nativeViewport = null)
     {
         string host = ValidateHost(hostId);
         var value = new
@@ -67,6 +68,9 @@ public static class HostHandoffStore
             // Read-only UI observations are supplied to the local model as context,
             // never promoted to executable capabilities.
             native_ui_catalog = connected ? nativeUiCatalog : null,
+            // Supplied only by an adapter that has identified the actual active model viewport child HWND.
+            // The standalone workspace must reject top-level application-frame handles.
+            native_viewport = connected ? nativeViewport : null,
             last_seen_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
         };
         string path = Path.Combine(RootDirectory, "connectors", host + ".json");
