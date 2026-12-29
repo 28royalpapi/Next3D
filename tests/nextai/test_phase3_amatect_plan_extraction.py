@@ -57,8 +57,9 @@ class AmatectDimensionAuditTests(unittest.TestCase):
         records = [
             {
                 "handle": "D1", "layer": "2", "entity_type": "INSERT",
-                "geometry": {"block_name": "door plan 30", "insert": {"local_mm": [1, 2, 0]},
+                "geometry": {"block_name": "door plan 30", "insert": {"local_mm": [1, 2, 0], "wcs_in": [10, 20, 0]},
                              "rotation_degrees": 90.0, "xscale": 1.0, "yscale": 1.0, "zscale": 1.0},
+                "bbox": {"min_wcs_in": [10, 20], "max_wcs_in": [12, 24]},
             },
             {
                 "handle": "W1", "layer": "0", "entity_type": "INSERT",
@@ -79,7 +80,7 @@ class AmatectDimensionAuditTests(unittest.TestCase):
                 "geometry": {"text": "LIVING ROOM", "position": {"local_mm": [9, 10, 0]}},
             },
         ]
-        result = EXTRACTOR.summarise_source_markers(records)
+        result = EXTRACTOR.summarise_source_markers(records, [0.0, 0.0])
         self.assertEqual(result["insert_count"], 3)
         self.assertEqual(result["insert_category_counts"]["door_symbol"], 1)
         self.assertEqual(result["insert_category_counts"]["window_symbol"], 1)
@@ -88,6 +89,8 @@ class AmatectDimensionAuditTests(unittest.TestCase):
         self.assertEqual(result["stair_annotation_count"], 1)
         self.assertEqual(result["insert_schedule"][0]["handle"], "D1")
         self.assertEqual(result["insert_schedule"][0]["rotation_degrees"], 90.0)
+        self.assertEqual(result["insert_schedule"][0]["transformed_source_bbox_local_mm"], [254.0, 508.0, 304.8, 609.6])
+        self.assertIn("bounding box", result["insert_schedule"][0]["placement_basis"])
         self.assertIn("HUMAN_RECONCILIATION", result["semantic_review_status"])
 
     def test_dimension_schedule_keeps_unmeasured_dimensions_explicit(self):
