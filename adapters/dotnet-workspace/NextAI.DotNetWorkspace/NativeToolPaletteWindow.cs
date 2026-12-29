@@ -17,21 +17,21 @@ public sealed class NativeToolPaletteWindow : Window
 {
     private sealed class ToolEntry
     {
-        public string ToolId { get; init; } = "";
-        public string SchemaVersion { get; init; } = "";
-        public string SchemaHash { get; init; } = "";
-        public bool ReadOnly { get; init; }
-        public string Category { get; init; } = "";
+        public string ToolId { get; set; } = "";
+        public string SchemaVersion { get; set; } = "";
+        public string SchemaHash { get; set; } = "";
+        public bool ReadOnly { get; set; }
+        public string Category { get; set; } = "";
     }
 
     private sealed class SurfaceEntry
     {
-        public string Label { get; init; } = "";
-        public string Location { get; init; } = "";
-        public string CommandId { get; init; } = "";
-        public bool Visible { get; init; }
-        public bool Enabled { get; init; }
-        public string Kind { get; init; } = "";
+        public string Label { get; set; } = "";
+        public string Location { get; set; } = "";
+        public string CommandId { get; set; } = "";
+        public bool Visible { get; set; }
+        public bool Enabled { get; set; }
+        public string Kind { get; set; } = "";
     }
 
     private readonly string _hostId;
