@@ -700,6 +700,7 @@ jobs:
 
           $revitMepSchemaJson = '{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}'
           $freecadMepSchemaJson = '{"type":"object","properties":{"architectural_plan_json":{"type":"string","minLength":10,"maxLength":1000000},"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["architectural_plan_json","mep_drawing_json"],"additionalProperties":false}'
+          $freecadMultiStoreyMepSchemaJson = '{"type":"object","properties":{"mep_package_json":{"type":"string","minLength":100,"maxLength":1000000}},"required":["mep_package_json"],"additionalProperties":false}'
           $revitConnectorFixture = Join-Path $bimCraftConnectorDirectory "revit.json"
           $freecadConnectorFixture = Join-Path $bimCraftConnectorDirectory "freecad.json"
           $revitStatus = @{
@@ -732,7 +733,8 @@ jobs:
             document_id = "ci-freecad-document"
             available_native_tools = @(
               (New-NextAiCiNativeTool "freecad" "freecad.create_floor_plan" "Create native FreeCAD Arch/Part single or multi-storey building geometry." $floorSchemaJson),
-              (New-NextAiCiNativeTool "freecad" "freecad.create_mep_schematic" "Create editable FreeCAD electrical, mechanical and plumbing schematic geometry." $freecadMepSchemaJson)
+              (New-NextAiCiNativeTool "freecad" "freecad.create_mep_schematic" "Create editable FreeCAD single-storey electrical, mechanical and plumbing schematic geometry." $freecadMepSchemaJson),
+              (New-NextAiCiNativeTool "freecad" "freecad.create_multistorey_mep_sheets" "Create separately approved editable MEP discipline sheets for every storey in a validated multi-storey building package." $freecadMultiStoreyMepSchemaJson)
             )
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
           }
@@ -974,9 +976,16 @@ jobs:
                 $freecadPlan.architecture.execution_profile.slab_open_to_below_voids -ne $true -or
                 $freecadPlan.architecture.execution_profile.native_stair_solids -ne $true -or
                 $freecadPlan.architecture.execution_profile.native_roof_solid -ne $true -or
-                $freecadPlan.mep.execution_profile.mode -ne "native_editable_2d_schematic" -or
-                $freecadPlan.mep.execution_profile.tool.tool_id -ne "freecad.create_mep_schematic") {
-              throw "FreeCAD host-specific 3D multi-storey or separate MEP schematic profile was not reported accurately."
+                $freecadPlan.mep.execution_profile.mode -ne "native_multi_storey_mep_sheet_package" -or
+                $freecadPlan.mep.execution_profile.status -ne "multi_storey_native_sheet_tool_available_engineering_coordination_not_verified" -or
+                $freecadPlan.mep.execution_profile.tool.tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.execution_profile.single_storey_tool.tool_id -ne "freecad.create_mep_schematic" -or
+                $freecadPlan.mep.required_native_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.required_native_tool_available -ne $true -or
+                $freecadPlan.mep.freecad_multi_storey_tool_available -ne $true -or
+                $freecadPlan.mep.multi_storey_scope_complete -ne $true -or
+                $freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -ne $false) {
+              throw "FreeCAD host-specific 3D multi-storey architecture or separately approved MEP sheet-package tool was not reported accurately."
             }
             $freecadPayload = $freecadPlan.architecture.compiled_payload_json | ConvertFrom-Json
             if ($freecadPayload.levels.Count -ne 2 -or
@@ -986,7 +995,8 @@ jobs:
               throw "FreeCAD 3D compiler did not preserve floors, stair transition, slab void and gable roof intent."
             }
             Write-Host "NEXTAI_FREECAD_NATIVE_3D_MULTI_STOREY_COMPILER=PASS"
-            Write-Host "NEXTAI_FREECAD_SEPARATE_MEP_SCHEMATIC_PROFILE=PASS"
+            Write-Host "NEXTAI_FREECAD_MULTI_STOREY_MEP_SHEET_TOOL_DISCOVERY=PASS"
+            Write-Host "NEXTAI_FREECAD_MEP_COORDINATION_LIMITS_EXPLICIT=PASS"
 
             $autocadResponse = $bimCraftResponses[4]
             if ($autocadResponse.result.isError -eq $true) {
