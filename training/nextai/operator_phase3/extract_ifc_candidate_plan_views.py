@@ -160,16 +160,39 @@ def _storey_assignments(model):
     return storeys, assigned
 
 
+def _safe_by_type(model, entity_type: str):
+    try:
+        return model.by_type(entity_type)
+    except RuntimeError:
+        # Some named IFC entities are schema-specific (e.g. IfcDistributionSystem
+        # is not defined in IFC2X3; its system grouping uses IfcSystem).
+        return []
+
+
 def _distribution_system_catalogue(model):
-    """Summarise actual IFC distribution-system groups and port relationships."""
+    """Summarise schema-supported IFC system groups and port relationships."""
     groups = defaultdict(list)
-    for relation in model.by_type("IfcRelAssignsToGroup"):
+    for relation in _safe_by_type(model, "IfcRelAssignsToGroup"):
         group = getattr(relation, "RelatingGroup", None)
         if group is not None:
             groups[group.id()].extend(list(getattr(relation, "RelatedObjects", None) or []))
 
+    system_type_used = None
+    systems_found = []
+    for candidate_type in ("IfcDistributionSystem", "IfcSystem"):
+        systems_found = _safe_by_type(model, candidate_type)
+        if systems_found:
+            system_type_used = candidate_type
+            break
+    if system_type_used is None:
+        # An empty collection may be valid. Report the most specific type
+        # supported by this file's schema rather than failing extraction.
+        schema = str(getattr(model, "schema", "")).upper()
+        system_type_used = "IfcSystem" if schema.startswith("IFC2X3") else "IfcDistributionSystem"
+        systems_found = _safe_by_type(model, system_type_used)
+
     systems = []
-    for system in model.by_type("IfcDistributionSystem"):
+    for system in systems_found:
         members = {member.id(): member for member in groups.get(system.id(), [])}
         type_counts = defaultdict(int)
         for member in members.values():
@@ -179,6 +202,7 @@ def _distribution_system_catalogue(model):
                 type_counts["Unknown"] += 1
         systems.append({
             "step_id": system.id(),
+            "entity_type": system_type_used,
             "name": getattr(system, "Name", None),
             "long_name": getattr(system, "LongName", None),
             "description": getattr(system, "Description", None),
@@ -188,9 +212,10 @@ def _distribution_system_catalogue(model):
             "assigned_member_type_counts": dict(sorted(type_counts.items())),
         })
 
-    connect_ports = model.by_type("IfcRelConnectsPorts")
-    port_to_element = model.by_type("IfcRelConnectsPortToElement")
+    connect_ports = _safe_by_type(model, "IfcRelConnectsPorts")
+    port_to_element = _safe_by_type(model, "IfcRelConnectsPortToElement")
     return {
+        "system_entity_type": system_type_used,
         "distribution_system_count": len(systems),
         "systems": sorted(systems, key=lambda item: (item["name"] or "", item["step_id"])),
         "port_connection_relationship_count": len(connect_ports),
@@ -200,7 +225,6 @@ def _distribution_system_catalogue(model):
             "system completeness, sizing, hydraulic balance or engineering correctness."
         ),
     }
-
 
 def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str):
     settings = ifcopenshell.geom.settings()
