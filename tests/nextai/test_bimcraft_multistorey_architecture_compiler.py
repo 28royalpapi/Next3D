@@ -54,6 +54,8 @@ class BimCraftMultiStoreyArchitectureCompilerTests(unittest.TestCase):
         self.assertIn("InsideFootprint(endX, endY)", method)
         self.assertIn("landings.Count == 0", method)
         self.assertIn("landing_depth_mm must equal clear_width_mm", method)
+        self.assertIn("Math.Ceiling(rise / riser)", method)
+        self.assertIn("explicit 180-degree returning landing", method)
 
     def test_stair_and_open_to_below_rectangles_become_upper_floor_openings(self):
         start = self.builder.index("private static string BuildMultiStoreyScript(")
