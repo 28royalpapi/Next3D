@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private NextAIDesignerControl? _assistant;
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
+    private string? _pendingPalettePrompt;
 
     public MainWindow()
     {
@@ -274,6 +275,65 @@ public partial class MainWindow : Window
         };
         _assistant = control;
         AssistantSurface.Content = control;
+        if (!string.IsNullOrWhiteSpace(_pendingPalettePrompt))
+        {
+            control.SetPromptText(_pendingPalettePrompt);
+            _pendingPalettePrompt = null;
+        }
+    }
+
+    private void AllHostTools_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var contexts = new List<JsonElement>();
+            foreach (HostOption host in HostSelector.Items.OfType<HostOption>())
+            {
+                using JsonDocument context = JsonDocument.Parse(
+                    BuildLiveHostQuestionContext(host.Id, host.Name, "__NEXTAI_NATIVE_PALETTE__"));
+                contexts.Add(context.RootElement.Clone());
+            }
+
+            string combined = JsonSerializer.Serialize(new { host_contexts = contexts });
+            var palette = new NativeToolPaletteWindow(
+                "workspace",
+                "All four native hosts",
+                combined,
+                (hostId, prompt) => SelectHostAndSetPrompt(hostId, prompt));
+            palette.Owner = this;
+            palette.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this,
+                "The connected host catalogues could not be combined. No native command was invoked.\n\n" + ex.Message,
+                "NextAI native tool palette",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void SelectHostAndSetPrompt(string hostId, string prompt)
+    {
+        HostOption? option = HostSelector.Items.OfType<HostOption>()
+            .FirstOrDefault(item => string.Equals(item.Id, hostId, StringComparison.Ordinal));
+        if (option is null)
+        {
+            MessageBox.Show(this, "The selected host is not part of this NextAI installation: " + hostId,
+                "NextAI", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (string.Equals(SelectedHostId(), hostId, StringComparison.Ordinal))
+        {
+            _assistant?.SetPromptText(prompt);
+            return;
+        }
+
+        // BuildAssistant runs synchronously when the host selector changes and
+        // consumes this queued prompt before the host-specific assistant is shown.
+        _pendingPalettePrompt = prompt;
+        HostSelector.SelectedItem = option;
     }
 
     private string BuildLiveHostQuestionContext(string hostId, string hostName, string question)
