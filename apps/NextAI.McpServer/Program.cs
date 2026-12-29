@@ -1002,6 +1002,11 @@ internal static class Program
             ? null
             : live.FirstOrDefault(tool => string.Equals(
                 tool.ToolId, host + ".create_mep_schematic", StringComparison.Ordinal));
+        NativeToolInfo? freecadMultiStoreyMepTool = host == "freecad"
+            ? live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, "freecad.create_multistorey_mep_sheets", StringComparison.Ordinal))
+            : null;
+        bool multiStoreyMepRequested = model.GetProperty("levels").GetArrayLength() > 1;
         NativeToolInfo? bimCraftExecuteTool = host == "bimcraft"
             ? live.FirstOrDefault(tool => string.Equals(
                 tool.ToolId, "bimcraft.execute", StringComparison.Ordinal))
@@ -1038,16 +1043,49 @@ internal static class Program
                 engineering_validation = "not_performed"
             };
         }
+        else if (host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null)
+        {
+            mepExecutionProfile = new
+            {
+                mode = "native_multi_storey_mep_sheet_package",
+                status = "multi_storey_native_sheet_tool_available_engineering_coordination_not_verified",
+                requested_disciplines = requestedMep,
+                tool = DescribeLiveTool(freecadMultiStoreyMepTool),
+                single_storey_tool = mepSchematicTool is null ? null : DescribeLiveTool(mepSchematicTool),
+                one_package_contains_separate_storey_and_discipline_sheets = true,
+                storey_elevation_and_floor_plate_offsets_are_part_of_the_package = true,
+                cross_level_service_network_coordination_verified = false,
+                connected_engineering_systems_verified = false,
+                engineering_validation = "not_performed"
+            };
+        }
+        else if (host == "freecad" && multiStoreyMepRequested && mepSchematicTool is not null)
+        {
+            mepExecutionProfile = new
+            {
+                mode = "single_storey_only",
+                status = "multi_storey_mep_tool_unavailable_single_storey_fallback_only",
+                requested_disciplines = requestedMep,
+                tool = DescribeLiveTool(mepSchematicTool),
+                multi_storey_tool_available = false,
+                cross_level_service_network_coordination_verified = false,
+                connected_engineering_systems_verified = false,
+                engineering_validation = "not_performed"
+            };
+        }
         else if (mepSchematicTool is not null)
         {
             mepExecutionProfile = new
             {
                 mode = "native_editable_2d_schematic",
-                status = "live_schematic_tool_available_not_connected_engineering_systems",
+                status = multiStoreyMepRequested
+                    ? "live_per_storey_schematic_tool_available_repeat_for_each_storey"
+                    : "live_schematic_tool_available_not_connected_engineering_systems",
                 requested_disciplines = requestedMep,
                 tool = DescribeLiveTool(mepSchematicTool),
+                execution_scope = multiStoreyMepRequested ? "one_storey_per_native_action" : "single_storey",
                 one_approved_drawing_contract_carries_all_requested_disciplines = true,
-                coordinated_same_building_execution_verified = false,
+                cross_level_service_network_coordination_verified = false,
                 connected_engineering_systems_verified = false,
                 engineering_validation = "not_performed"
             };
@@ -1190,20 +1228,37 @@ internal static class Program
             {
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
-                required_native_tool_id = host == "bimcraft" ? "bimcraft.execute" : host + ".create_mep_schematic",
+                requested_scope = multiStoreyMepRequested ? "multi_storey_building" : "single_storey",
+                required_native_tool_id = host == "bimcraft" ? "bimcraft.execute" :
+                    host == "freecad" && multiStoreyMepRequested ? "freecad.create_multistorey_mep_sheets" :
+                    host + ".create_mep_schematic",
                 required_native_tool_available = host == "bimcraft"
                     ? bimCraftExecuteTool is not null && bimCraftMepAllDisciplinesFound
-                    : mepSchematicTool is not null,
+                    : host == "freecad" && multiStoreyMepRequested
+                        ? freecadMultiStoreyMepTool is not null
+                        : mepSchematicTool is not null,
                 required_native_tool = host == "bimcraft"
                     ? bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool)
-                    : mepSchematicTool is null ? null : DescribeLiveTool(mepSchematicTool),
+                    : host == "freecad" && multiStoreyMepRequested
+                        ? freecadMultiStoreyMepTool is null ? null : DescribeLiveTool(freecadMultiStoreyMepTool)
+                        : mepSchematicTool is null ? null : DescribeLiveTool(mepSchematicTool),
+                freecad_multi_storey_tool_available = freecadMultiStoreyMepTool is not null,
                 execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
                 available = requestedMep.Length > 0 && (host == "bimcraft"
                     ? bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
-                    : mepSchematicTool is not null),
+                    : host == "freecad" && multiStoreyMepRequested
+                        ? freecadMultiStoreyMepTool is not null
+                        : mepSchematicTool is not null),
+                multi_storey_scope_complete = !multiStoreyMepRequested ||
+                    (host == "freecad" && freecadMultiStoreyMepTool is not null),
                 status = requestedMep.Length == 0 ? "not_requested" :
-                    host != "bimcraft" && mepSchematicTool is not null ? "separate_approval_gated_actions" :
+                    host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null
+                        ? "multi_storey_sheet_package_tool_available"
+                    : host == "freecad" && multiStoreyMepRequested
+                        ? "multi_storey_mep_tool_unavailable"
+                    : host != "bimcraft" && mepSchematicTool is not null
+                        ? multiStoreyMepRequested ? "per_storey_actions_only" : "separate_approval_gated_actions" :
                     host == "bimcraft" && bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
                         ? "live_native_mep_command_route_available_but_uncoordinated"
                         : host == "bimcraft" && bimCraftMepCommandFound
