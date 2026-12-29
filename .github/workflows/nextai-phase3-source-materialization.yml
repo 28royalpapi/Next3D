@@ -114,6 +114,65 @@ jobs:
           )
           print(json.dumps(report, indent=2, ensure_ascii=False))
           PY
+      - name: Download official original CAD DWG and verify native file signature
+        run: |
+          python - <<'PY'
+          import hashlib, json, re, urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path("phase3-reference-source-materialization/amatect-farmhouse-v001")
+          output = root / "CAD-SOURCE"
+          output.mkdir(parents=True, exist_ok=True)
+          url = "https://www.amatect.com/s/FarmhouseV-001a.dwg"
+          request = urllib.request.Request(
+              url,
+              headers={
+                  "User-Agent": "NextAI-Reference-Materializer/1.0 (+https://github.com/28royalpapi/Next3D)",
+                  "Accept": "application/octet-stream,*/*",
+              },
+          )
+          with urllib.request.urlopen(request, timeout=90) as response:
+              status = getattr(response, "status", 200)
+              content_type = response.headers.get("Content-Type", "")
+              content_length = response.headers.get("Content-Length")
+              if content_length and int(content_length) > 100 * 1024 * 1024:
+                  raise SystemExit(f"DWG_TOO_LARGE: {content_length} bytes")
+              data = response.read(100 * 1024 * 1024 + 1)
+          if len(data) > 100 * 1024 * 1024:
+              raise SystemExit(f"DWG_TOO_LARGE_AFTER_READ: {len(data)} bytes")
+          if not re.fullmatch(rb"AC10[0-9]{2}", data[:6]):
+              raise SystemExit(
+                  "OFFICIAL_CAD_DOWNLOAD_DID_NOT_RETURN_A_DWG_SIGNATURE: "
+                  + data[:32].hex()
+              )
+          destination = output / "FarmhouseV-001a.dwg"
+          destination.write_bytes(data)
+          manifest = {
+              "schema_version": "nextai.phase3.original-cad-source-materialization.v1",
+              "status": "DWG_BYTES_AND_SIGNATURE_VERIFIED_NOT_TRAINING_ADMITTED",
+              "source_page_url": "https://www.amatect.com/farmhouse",
+              "official_download_url": url,
+              "download_http_status": status,
+              "content_type": content_type,
+              "file": str(destination.relative_to(root)),
+              "bytes": len(data),
+              "dwg_signature": data[:6].decode("ascii"),
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "sha1": hashlib.sha1(data).hexdigest(),
+              "license": "CC BY-SA 3.0 as stated for the original farmhouse drawing set; retain attribution and share-alike obligations.",
+              "attribution": "Amatect / Jay Osborne (2014–2015), Farmhouse Drawing Set V-001.",
+              "training_eligible": False,
+              "reason": "Materialization and file signature do not replace commercial licence compatibility review, visual source review, host-specific plans or human approval.",
+              "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+          }
+          (output / "dwg-materialization-manifest.json").write_text(
+              json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
+
       - name: Upload original PDF, materialization manifest and review renders
         if: always()
         uses: actions/upload-artifact@v4
