@@ -251,7 +251,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         if entity_type != "IFCRELASSIGNSTOGROUP" or len(args) < 6:
             continue
         related_ids = [int(value) for value in REF_RE.findall(args[4])]
-        group_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[5])
+        group_match = re.fullmatch(r"\s*#(\d+)\s*", args[5])
         if not group_match:
             continue
         group_id = int(group_match.group(1))
