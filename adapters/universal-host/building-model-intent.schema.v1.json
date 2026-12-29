@@ -765,6 +765,53 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "run_path": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start_mm",
+            "end_mm",
+            "landings"
+          ],
+          "properties": {
+            "start_mm": {
+              "$ref": "#/$defs/point",
+              "description": "Confirmed first-riser centre point in building coordinates, millimetres."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/point",
+              "description": "Confirmed flight direction/target point in building coordinates, millimetres; must lie inside the confirmed stairwell footprint."
+            },
+            "landings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "after_risers",
+                  "turn_degrees"
+                ],
+                "properties": {
+                  "after_risers": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "turn_degrees": {
+                    "enum": [
+                      -180,
+                      -90,
+                      0,
+                      90,
+                      180
+                    ]
+                  }
+                }
+              },
+              "description": "Explicit landing locations and turns. Use an empty array only for a straight stair."
+            }
+          },
+          "description": "Required for BIMCraft native stair execution. Other host builders may use their own verified stair geometry route."
+        },
         "dimension_status": {
           "enum": [
             "confirmed",
