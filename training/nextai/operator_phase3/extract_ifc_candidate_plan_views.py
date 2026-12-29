@@ -419,7 +419,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     elevation_m=float(storey.Elevation or 0.0),
                     source_sha256=source_digest,
                     segments=detail["segments"],
-                    labels=detail["space_labels"] if discipline == "architecture" else [],
+                    labels=detail["space_labels"] if geometry_discipline == "architecture" else [],
                 )
                 results.append({
                     "file": file_name,
