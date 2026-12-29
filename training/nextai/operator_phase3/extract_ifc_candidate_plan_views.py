@@ -136,12 +136,13 @@ def _load_model(ifcopenshell, path: Path):
     return model
 
 
-def _storey_assignments(model):
+def _storey_assignments(model, selected_storeys: set[str] | None = None):
     assigned: dict[int, list[Any]] = defaultdict(list)
     storeys = {}
+    target_names = {name.casefold() for name in selected_storeys} if selected_storeys else TARGET_STOREYS
     for storey in model.by_type("IfcBuildingStorey"):
         name = (storey.Name or "").strip()
-        if name.casefold() not in TARGET_STOREYS:
+        if name.casefold() not in target_names:
             continue
         storeys[storey.id()] = storey
     # IFC2X3 commonly decomposes a storey into IfcSpace objects via
@@ -378,33 +379,42 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
             source_digest = sha256_bytes(raw)
             local_path = temp / file_name
             local_path.write_bytes(raw)
-            discipline = "architecture" if source_model.get("discipline") == "architecture" else "mep"
+            source_discipline = source_model.get("discipline", "mep")
+            geometry_discipline = "architecture" if source_discipline == "architecture" else "mep"
+            if source_discipline == "architecture":
+                display_discipline = "architecture"
+            elif source_discipline == "combined_mep":
+                display_discipline = "mep"
+            else:
+                display_discipline = f"mep-{source_discipline}"
+            selected_storeys = candidate.get("target_storeys_by_file", {}).get(file_name)
+            selected_storey_names = set(selected_storeys) if selected_storeys else None
             model = _load_model(ifcopenshell, local_path)
-            storeys, assignments = _storey_assignments(model)
+            storeys, assignments = _storey_assignments(model, selected_storey_names)
             source_model_summary = {
                 "file": file_name,
-                "discipline": discipline,
+                "discipline": source_discipline,
                 "source_sha256": source_digest,
                 "ifc_schema": getattr(model, "schema", None),
                 "storey_names": sorted(
                     (getattr(storey, "Name", None) or "") for storey in storeys.values()
                 ),
             }
-            if discipline == "mep":
+            if source_discipline != "architecture":
                 source_model_summary["distribution_systems"] = _distribution_system_catalogue(model)
             source_model_summaries.append(source_model_summary)
             for storey_id, storey in sorted(storeys.items(), key=lambda item: float(item[1].Elevation or 0.0)):
                 products = assignments.get(storey_id, [])
                 if not products:
                     continue
-                detail = _geometry_for_storey(ifcopenshell, model, products, storey, discipline)
-                image_stem = f"{discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
+                detail = _geometry_for_storey(ifcopenshell, model, products, storey, geometry_discipline)
+                image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
                 _render_view(
                     png_path, svg_path,
                     title="IFC-Bench Duplex — source model view candidate",
-                    discipline=discipline,
+                    discipline=display_discipline,
                     storey_name=storey.Name.strip(),
                     elevation_m=float(storey.Elevation or 0.0),
                     source_sha256=source_digest,
@@ -413,7 +423,8 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 )
                 results.append({
                     "file": file_name,
-                    "discipline": discipline,
+                    "discipline": display_discipline,
+                    "source_discipline": source_discipline,
                     "source_sha256": source_digest,
                     "ifc_schema": getattr(model, "schema", None),
                     "storey": storey.Name,
@@ -428,7 +439,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "accepted_product_type_counts": detail["accepted_product_type_counts"],
                     "geometry_skipped_count": len(detail["geometry_skipped"]),
                     "geometry_skipped_sample": detail["geometry_skipped"][:50],
-                    "room_labels": detail["space_labels"] if discipline == "architecture" else [],
+                    "room_labels": detail["space_labels"] if geometry_discipline == "architecture" else [],
                     "training_eligible": False,
                     "review_status": "PENDING_HUMAN_VISUAL_REVIEW",
                 })
