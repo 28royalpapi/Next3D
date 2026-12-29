@@ -47,6 +47,8 @@ public partial class MainWindow : Window
             RefreshHost();
             if (SelectedHostId() == "bimcraft" && _bimCraft is { IsConnected: true })
                 await _bimCraft.PollApprovedQueueAsync();
+            if (McpApprovalBridge.ProcessNextPendingRequest(this))
+                HostState.Text = "MCP proposal reviewed · native action not yet verified";
             RefreshHost();
         };
         _timer.Start();
