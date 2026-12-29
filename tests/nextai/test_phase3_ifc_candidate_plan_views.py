@@ -132,6 +132,48 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertEqual(result["port_connection_relationship_count"], 1)
         self.assertEqual(result["port_to_element_relationship_count"], 1)
 
+
+    def test_distribution_system_inventory_uses_ifc2x3_ifcsystem(self):
+        class FakeEntity:
+            def __init__(self, entity_id, name, ifc_type):
+                self._id = entity_id
+                self.Name = name
+                self._ifc_type = ifc_type
+
+            def id(self):
+                return self._id
+
+            def is_a(self):
+                return self._ifc_type
+
+        class FakeModel:
+            schema = "IFC2X3"
+
+            def __init__(self):
+                self.system = FakeEntity(10, "Domestic cold water", "IfcSystem")
+                self.pipe = FakeEntity(11, "Pipe", "IfcFlowSegment")
+                self.group = type("RelAssignsToGroup", (), {
+                    "RelatingGroup": self.system,
+                    "RelatedObjects": [self.pipe],
+                })()
+
+            def by_type(self, name):
+                if name == "IfcDistributionSystem":
+                    raise RuntimeError("Entity with name 'IfcDistributionSystem' not found in schema 'IFC2X3'")
+                if name == "IfcSystem":
+                    return [self.system]
+                if name == "IfcRelAssignsToGroup":
+                    return [self.group]
+                if name in {"IfcRelConnectsPorts", "IfcRelConnectsPortToElement"}:
+                    raise RuntimeError(f"Entity {name} is not available")
+                return []
+
+        result = VIEWS._distribution_system_catalogue(FakeModel())
+        self.assertEqual(result["system_entity_type"], "IfcSystem")
+        self.assertEqual(result["distribution_system_count"], 1)
+        self.assertEqual(result["systems"][0]["assigned_member_type_counts"], {"IfcFlowSegment": 1})
+        self.assertEqual(result["port_connection_relationship_count"], 0)
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
