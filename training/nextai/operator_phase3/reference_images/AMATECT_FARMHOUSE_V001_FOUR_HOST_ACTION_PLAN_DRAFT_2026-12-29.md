@@ -98,6 +98,19 @@ The extraction is stored as `CAD-SOURCE/converted/plan-vector-coordinate-audit.v
 
 **Remaining geometry work:** identify and connect wall-face/centreline segments; classify the actual doors/windows and their clear widths/offsets; reconcile interior room polygons and stairwell/winder geometry across A1.2/A1.3/A3.0/A3.2/A4.0; and confirm the common datum. No wall type, opening schedule, room rectangle or stairwell rectangle has been fabricated.
 
+
+## DWG vector dimension extraction update (29 December 2026)
+
+The pinned vector audit now retains the original DXF `DIMENSION` entity measurements and extension/dimension-line points instead of relying only on raster reading:
+
+- A1.2 first floor: **59 measured dimension entities**.
+- A1.3 second floor: **55 measured dimension entities**.
+- Both sheets independently contain a 384 in × 192 in principal envelope (32 ft × 16 ft; 9,753.6 × 4,876.8 mm).
+- The source audit records each dimension's DXF handle, source layer, dimension type, exact measurement in inches and millimetres, any text override, both extension points, and dimension-line point.
+- Audit artifact SHA-256: `20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13`.
+
+This is an important improvement over the raster-only draft, but it does **not** automatically identify which dimension belongs to a specific room, wall face/centreline, door/window opening or stair boundary. The semantic association and common coordinate transform remain review gates. Keep the source geometry as measured, not as invented room rectangles or host parameters.
+
 ## Host-specific native action plans
 
 Every host plan below is a separate native plan. Exact live versions, runtime tool schemas and host catalogue hashes still need to be captured from the installed applications before any action plan can be approved.
