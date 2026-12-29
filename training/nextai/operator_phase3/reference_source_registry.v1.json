@@ -2776,6 +2776,68 @@
         "visual_review_status": "AI_ASSISTED_TECHNICAL_REVIEW_COMPLETE_USER_VISUAL_APPROVAL_PENDING",
         "positive_training_eligible": false
       }
+    },
+    {
+      "id": "buildingsmart-duplex-original-four-model-source-set",
+      "source": "BSI (2020) Duplex Apartment Test Files, buildingSMART International; original files from Community-Sample-Test-Files",
+      "source_page_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/7ddf57a201f88a0c213d5322b02ed15e94a60a40/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment",
+      "source_repository": "https://github.com/buildingsmart-community/Community-Sample-Test-Files",
+      "source_revision": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "source_notice": "https://github.com/ara3d/bim-open-data/blob/main/samples/public/NOTICE.md",
+      "license": "Creative Commons Attribution 4.0 International (CC BY 4.0), stated in Ara3D BIM Open Data NOTICE for the exact pinned buildingSMART source files. Attribution: BSI (2020) Duplex Apartment Test Files, buildingSMART International; original authors; CC BY 4.0.",
+      "source_group_description": "Four original IFC exports from one Revit project: architecture, combined MEP, a separate electrical re-export, and rooms/spaces with heating. Same two-unit, two-storey duplex project; not a set of original authored 2D plan sheets.",
+      "media_type": "Four source IFC files, not an eight-sheet 2D drawing package. Model-derived views only after hash verification and discipline semantics review.",
+      "attribution": "BSI (2020) Duplex Apartment Test Files, buildingSMART International. (C) original authors, licensed CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.",
+      "source_models": [
+        {
+          "file": "Duplex_A_20110907.ifc",
+          "discipline": "architecture",
+          "bytes": 2380763,
+          "sha256": "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_A_20110907.ifc"
+        },
+        {
+          "file": "Duplex_MEP_20110907.ifc",
+          "discipline": "combined_mep",
+          "bytes": 17871432,
+          "sha256": "13976a8e223f177a6d7123679e4b02e750cd90c13f7bb20c593be125d9407119",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_MEP_20110907.ifc"
+        },
+        {
+          "file": "Duplex_Electrical_20121207.ifc",
+          "discipline": "electrical",
+          "bytes": 1602758,
+          "sha256": "d47b014ed5b3428496683ee75e4664013f6df8237ea571b8d13f877cea0b7a94",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_Electrical_20121207.ifc"
+        },
+        {
+          "file": "Duplex_M_20111024_ROOMS_AND_SPACES.ifc",
+          "discipline": "rooms_and_heating",
+          "bytes": 8781887,
+          "sha256": "3cd577ecff9daf91632789a408070251a431b198de7be47f64e01c7fda1be92b",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_M_20111024_ROOMS_AND_SPACES.ifc"
+        }
+      ],
+      "expected_upstream_SHA256_source": "https://raw.githubusercontent.com/ara3d/bim-open-data/main/samples/public/samples.json",
+      "status": "REGISTERED_PINNED_ORIGINAL_SOURCE_AUDIT_PENDING",
+      "training_status": "NOT_ADMITTED_SOURCE_AUDIT_AND_DISCIPLINE_VIEW_REVIEW_PENDING",
+      "positive_training_eligible": false,
+      "known_source_limitations": [
+        "The combined MEP file mixes plumbing, heating, electrical/fire-alarm fixtures and a small number of duct/conduit elements; IFC2X3 entity classes alone do not identify every run's discipline.",
+        "The separate electrical re-export contains electrical fixtures/devices but no cable/conduit runs; many device GlobalIds repeat those in the MEP file.",
+        "The combined MEP export and the separate electrical export have no IfcSystem/IfcZone/IfcDistributionPort entities or port connectivity, so connected services cannot be claimed.",
+        "The rooms-and-spaces export includes the heating system, not a separate plumbing or HVAC ventilation system.",
+        "There are only two round ducts in the combined MEP export and 18 conduit pieces; do not claim complete ventilation/cooling or full electrical circuit coverage without further type-level evidence.",
+        "The files are model exports, not the required eight original 2D drawings. Any derived plans are candidates and require visual approval."
+      ],
+      "next_gates": [
+        "Download all four raw files from the pinned source revision, verify exact byte count and SHA-256.",
+        "Inventory direct storey assignments, object type assignments, names, units, and duplicates across models.",
+        "Prove shared Level 1 and Level 2 storey identity and common coordinate registration.",
+        "Classify pipes, heating loops, ducts, conduits, electrical devices, plumbing fixtures and fire-alarm devices only from exact IFC type/name evidence.",
+        "Render separately labelled architecture, plumbing, heating, duct/conduit and electrical-device floor views for both shared levels.",
+        "Human visual review; admit only clearly scoped discipline candidates, not a complete coordinated MEP package unless all required categories are proved."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
