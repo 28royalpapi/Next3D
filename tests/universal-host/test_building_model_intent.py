@@ -102,6 +102,9 @@ class BuildingModelIntentTests(unittest.TestCase):
             "requires_clarification",
             schema["properties"]["planning_disposition"]["enum"],
         )
+        self.assertIn("planning_disposition", schema["required"])
+        self.assertIn("plot", schema["$defs"]["floorPlan"]["properties"])
+        self.assertIn("ridge_direction", schema["$defs"]["floorPlan"]["properties"]["roof"]["properties"])
         self.assertEqual(schema["properties"]["mutation_permitted"]["const"], False)
 
     def test_validates_two_storeys_and_distinguishes_dog_leg_from_open_well_half_turn(self):
