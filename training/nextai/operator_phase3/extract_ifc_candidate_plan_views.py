@@ -246,11 +246,15 @@ def _is_mep_product(product) -> bool:
     return False
 
 
-def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str):
+def _elevation_to_metres(elevation: float | None, unit_scale: float) -> float:
+    return float(elevation or 0.0) * float(unit_scale)
+
+
+def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str, length_unit_scale: float):
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
     settings.set(settings.CONVERT_BACK_UNITS, False)
-    plane_z = float(storey.Elevation or 0.0) + 1.0
+    plane_z = _elevation_to_metres(storey.Elevation, length_unit_scale) + 1.0
     mode = "section" if discipline == "architecture" else "projection"
     accepted_types = ARCHITECTURE_TYPES if discipline == "architecture" else MEP_TYPES
     line_segments = []
@@ -413,6 +417,8 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
             selected_storeys = candidate.get("target_storeys_by_file", {}).get(file_name)
             selected_storey_names = set(selected_storeys) if selected_storeys else None
             model = _load_model(ifcopenshell, local_path)
+            from ifcopenshell.util.unit import calculate_unit_scale
+            length_unit_scale = float(calculate_unit_scale(model))
             storeys, assignments = _storey_assignments(model, selected_storey_names)
             source_model_summary = {
                 "file": file_name,
@@ -430,7 +436,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 products = assignments.get(storey_id, [])
                 if not products:
                     continue
-                detail = _geometry_for_storey(ifcopenshell, model, products, storey, geometry_discipline)
+                detail = _geometry_for_storey(ifcopenshell, model, products, storey, geometry_discipline, length_unit_scale)
                 image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
@@ -439,7 +445,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     title=f"IFC-Bench {candidate_id.removeprefix('ifc-bench-').replace('-', ' ').title()} — source model view candidate",
                     discipline=display_discipline,
                     storey_name=storey.Name.strip(),
-                    elevation_m=float(storey.Elevation or 0.0),
+                    elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
                     source_sha256=source_digest,
                     segments=detail["segments"],
                     labels=detail["space_labels"] if geometry_discipline == "architecture" else [],
@@ -451,7 +457,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "source_sha256": source_digest,
                     "ifc_schema": getattr(model, "schema", None),
                     "storey": storey.Name,
-                    "storey_elevation_m": float(storey.Elevation or 0.0),
+                    "storey_elevation_m": _elevation_to_metres(storey.Elevation, length_unit_scale),
                     "view_mode": detail["mode"],
                     "cut_plane_z_m": detail["plane_z_m"],
                     "view_png": png_path.name,
