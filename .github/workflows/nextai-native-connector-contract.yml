@@ -110,13 +110,14 @@ jobs:
             '{"jsonrpc":"2.0","method":"notifications/initialized"}',
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}',
             '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nextai.floor_plan_contract","arguments":{}}}',
-            '{"jsonrpc":"2.0","id":4,"method":"ping"}'
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nextai.request_floor_plan","arguments":{"host":"autocad","tool_id":"autocad.create_floor_plan","schema_hash":"0000000000000000000000000000000000000000000000000000000000000000","floor_plan_json":"{}","action_summary":"CI invalid-plan rejection"}}}',
+            '{"jsonrpc":"2.0","id":5,"method":"ping"}'
           )
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 4) { throw "MCP stdio returned $($responses.Count) responses; expected 4 (notification has no response)." }
+          if ($responses.Count -ne 5) { throw "MCP stdio returned $($responses.Count) responses; expected 5 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -136,7 +137,10 @@ jobs:
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
-          if ($responses[3].id -ne 4) { throw "MCP ping response ID is invalid." }
+          if ($responses[3].id -ne 4 -or -not $responses[3].result.isError) {
+            throw "MCP floor-plan route did not fail closed on an invalid schema."
+          }
+          if ($responses[4].id -ne 5) { throw "MCP ping response ID is invalid." }
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
