@@ -175,14 +175,20 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
     if not isinstance(levels, list) or len(levels) < 2:
         raise ValueError("The native multi-storey MEP tool requires at least two explicitly identified storeys.")
     level_ids: list[str] = []
+    level_names: dict[str, str] = {}
     level_plates: dict[str, Mapping[str, Any]] = {}
+    level_elevations: dict[str, float] = {}
     for index, level in enumerate(levels):
         if not isinstance(level, Mapping):
             raise ValueError(f"drawings_by_level[{index}] must be an object.")
         level_id = str(level.get("level_id") or "").strip()
+        level_name = str(level.get("level_name") or "").strip()
         if not level_id or level_id in level_ids:
             raise ValueError("Every MEP storey must have a unique, non-empty level_id.")
+        if not level_name or level_name in level_names.values():
+            raise ValueError("Every MEP storey must have a unique, non-empty level_name.")
         level_ids.append(level_id)
+        level_names[level_id] = level_name
         plate = level.get("floor_plate")
         if not isinstance(plate, Mapping):
             raise ValueError(f"Storey '{level_id}' is missing its floor_plate metadata.")
@@ -192,7 +198,11 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
                 raise ValueError(f"Storey '{level_id}' floor_plate.{key} must be a finite number.")
         if float(plate["width_mm"]) <= 0 or float(plate["depth_mm"]) <= 0:
             raise ValueError(f"Storey '{level_id}' floor-plate width and depth must be positive.")
+        elevation = level.get("finished_floor_elevation_mm")
+        if isinstance(elevation, bool) or not isinstance(elevation, (int, float)) or not math.isfinite(float(elevation)):
+            raise ValueError(f"Storey '{level_id}' finished_floor_elevation_mm must be a finite number.")
         level_plates[level_id] = plate
+        level_elevations[level_id] = float(elevation)
 
     if package.get("level_count") != len(level_ids):
         raise ValueError("The package level_count does not match its explicit drawings_by_level entries.")
@@ -226,6 +236,13 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
             raise ValueError(f"Sheet '{sheet_id}' must contain exactly its labelled discipline.")
         if sheet.get("coordinate_space") != "floor_local":
             raise ValueError(f"Sheet '{sheet_id}' must preserve its explicit floor-local coordinate system.")
+        if str(sheet.get("level_name") or "").strip() != level_names[level_id]:
+            raise ValueError(f"Sheet '{sheet_id}' level_name differs from its approved building-level metadata.")
+        sheet_elevation = sheet.get("finished_floor_elevation_mm")
+        if isinstance(sheet_elevation, bool) or not isinstance(sheet_elevation, (int, float)) or not math.isfinite(float(sheet_elevation)):
+            raise ValueError(f"Sheet '{sheet_id}' finished_floor_elevation_mm must be a finite number.")
+        if abs(float(sheet_elevation) - level_elevations[level_id]) > 0.01:
+            raise ValueError(f"Sheet '{sheet_id}' finished-floor elevation differs from its approved building-level datum.")
         sheet_plate = sheet.get("floor_plate")
         if not isinstance(sheet_plate, Mapping):
             raise ValueError(f"Sheet '{sheet_id}' is missing its floor_plate metadata.")
