@@ -776,9 +776,11 @@ jobs:
             mode = "three_dimensional_massing"
             objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","stairs","roof")
           }
+          # Keep the run path within the stairwell rectangle declared by
+          # the shared fixture (x=4000..6000, y=2000..6000 mm).
           $bimCraftIntent.vertical_circulation[0].run_path = @{
-            start_mm = @(10000, 6600)
-            end_mm = @(10000, 9500)
+            start_mm = @(5000, 2500)
+            end_mm = @(5000, 5500)
             landings = @(@{ after_risers = 9; turn_degrees = 180 })
           }
           $bimCraftIntent.levels[1].voids = @(
