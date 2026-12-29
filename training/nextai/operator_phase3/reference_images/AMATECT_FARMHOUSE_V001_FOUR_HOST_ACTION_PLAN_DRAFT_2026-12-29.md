@@ -4,7 +4,12 @@
 **Evidence class:** planning-supervision candidate; no native execution is claimed.  
 **Reference group:** `amatect-virginia-farmhouse-v001-two-storey-architecture-review-01`  
 **Source:** Amatect / Jay Osborne, *Farmhouse Drawing Set V-001* (2014–2015).  
-**Source licence:** CC BY-SA 3.0. Training/model-distribution compatibility is not approved.
+**Source licence:** CC BY-SA 3.0. **Project-owner conditional approval is recorded for private/internal Phase 3 architecture-planning training use**, subject to attribution, modification notices and ShareAlike obligations. Public redistribution of an adapter trained on this source remains private or must use CC BY-SA 3.0 pending a separate legal release decision. See `licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md`.
+
+
+## Current source-use decision
+
+Private/internal architecture-planning use under CC BY-SA 3.0 is conditionally approved by the project owner and recorded in `licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md`. This resolves the earlier private-training licence hold. It does not approve visual interpretation, the candidate common datum, host plan details, public adapter distribution, or dataset admission. The current training eligibility remains false until the separate visual, geometry/semantic, host-plan and attributable human-review gates pass.
 
 ## Immutable source integrity
 
@@ -121,7 +126,7 @@ This five-sheet bundle is for **architecture only**. A1.5/A1.6 are reflected-cei
 
 ## Human decisions required before admission
 
-1. Explicitly approve or reject CC BY-SA 3.0 compatibility for intended NextAI training and any distributed/commercial weights. If accepted, retain attribution, source link, licence link, modification notice and share-alike obligations.
+1. The project owner has conditionally approved private/internal Phase 3 architecture-planning use under CC BY-SA 3.0. Preserve attribution, source/licence links, modification notices and ShareAlike conditions. Do not publicly distribute an adapter trained on this source under a proprietary licence without a separate legal release decision; keep it private or use CC BY-SA 3.0.
 2. Visually approve or reject the five-sheet architecture bundle; the full-resolution PDF and CAD-derived comparisons must be checked.
 3. Approve the common coordinate datum/origin transform.
 4. Review the vector-derived wall, room, door/window and winder-stair schedule against the original DWG and PDF.
