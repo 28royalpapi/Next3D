@@ -53,6 +53,43 @@ class AmatectDimensionAuditTests(unittest.TestCase):
         self.assertEqual(result["semantic_assignment_status"],
                          "NOT_REVIEWED_DIMENSIONS_ARE_SOURCE_GEOMETRY_NOT_ROOM_OR_WALL_LABELS")
 
+    def test_source_marker_schedule_classifies_named_blocks_and_annotations(self):
+        records = [
+            {
+                "handle": "D1", "layer": "2", "entity_type": "INSERT",
+                "geometry": {"block_name": "door plan 30", "insert": {"local_mm": [1, 2, 0]},
+                             "rotation_degrees": 90.0, "xscale": 1.0, "yscale": 1.0, "zscale": 1.0},
+            },
+            {
+                "handle": "W1", "layer": "0", "entity_type": "INSERT",
+                "geometry": {"block_name": "window plan 24", "insert": {"local_mm": [3, 4, 0]},
+                             "rotation_degrees": 0.0, "xscale": -1.0, "yscale": 1.0, "zscale": 1.0},
+            },
+            {
+                "handle": "P1", "layer": "5", "entity_type": "INSERT",
+                "geometry": {"block_name": "Sink - Kitchen - 2", "insert": {"local_mm": [5, 6, 0]},
+                             "rotation_degrees": 0.0, "xscale": 1.0, "yscale": 1.0, "zscale": 1.0},
+            },
+            {
+                "handle": "T1", "layer": "A-TEXT", "entity_type": "MTEXT",
+                "geometry": {"text": "16 RISERS @ 7.5\\"", "position": {"local_mm": [7, 8, 0]}},
+            },
+            {
+                "handle": "R1", "layer": "0", "entity_type": "MTEXT",
+                "geometry": {"text": "LIVING ROOM", "position": {"local_mm": [9, 10, 0]}},
+            },
+        ]
+        result = EXTRACTOR.summarise_source_markers(records)
+        self.assertEqual(result["insert_count"], 3)
+        self.assertEqual(result["insert_category_counts"]["door_symbol"], 1)
+        self.assertEqual(result["insert_category_counts"]["window_symbol"], 1)
+        self.assertEqual(result["insert_category_counts"]["plumbing_fixture_symbol"], 1)
+        self.assertEqual(result["room_label_count"], 1)
+        self.assertEqual(result["stair_annotation_count"], 1)
+        self.assertEqual(result["insert_schedule"][0]["handle"], "D1")
+        self.assertEqual(result["insert_schedule"][0]["rotation_degrees"], 90.0)
+        self.assertIn("human_reconciliation", result["semantic_review_status"])
+
     def test_dimension_schedule_keeps_unmeasured_dimensions_explicit(self):
         result = EXTRACTOR.summarise_dimensions([
             {
