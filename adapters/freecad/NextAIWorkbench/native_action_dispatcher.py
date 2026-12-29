@@ -789,6 +789,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             })
         if len({item["name"] for item in native_objects}) != len(native_objects):
             raise RuntimeError("FreeCAD multi-storey MEP verification did not return unique native objects.")
+        if not any(item["shape_present"] and item["shape_valid"] is True for item in native_objects):
+            raise RuntimeError("FreeCAD multi-storey MEP package returned no verified native geometric shapes.")
 
         return {
             "request_id": request_id,
