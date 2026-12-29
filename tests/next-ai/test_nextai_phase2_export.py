@@ -116,8 +116,6 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
 
     def test_recovery_zip_is_hash_pinned_and_only_extracts_final_adapter(self):
         adapter_config, training_result, training_config, resume_receipt = self.evidence()
-        training_result_bytes = json.dumps(training_result).encode()
-        training_config_bytes = json.dumps(training_config).encode()
         receipt_bytes = json.dumps(resume_receipt).encode()
         adapter_files = {
             "README.md": b"adapter notes",
@@ -128,6 +126,15 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             "tokenizer_config.json": b'{"tokenizer_class":"fixture"}',
             "processor_config.json": b'{"processor_class":"fixture"}',
         }
+        # The synthetic adapter_config.json has a different byte hash from the
+        # pinned production adapter. Bind both synthetic evidence documents to
+        # that fixture hash so the real production validator still checks the
+        # same lineage relationship without changing its expected constants.
+        synthetic_adapter_config_sha256 = digest(adapter_files["adapter_config.json"])
+        training_result["initial_adapter_fingerprint"]["adapter_config_sha256"] = synthetic_adapter_config_sha256
+        training_config["initial_adapter_fingerprint"]["adapter_config_sha256"] = synthetic_adapter_config_sha256
+        training_result_bytes = json.dumps(training_result).encode()
+        training_config_bytes = json.dumps(training_config).encode()
         files = {
             "training_result.json": training_result_bytes,
             "training_config.json": training_config_bytes,
