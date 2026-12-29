@@ -359,6 +359,11 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
         "image_sha256s": hashes,
         "curriculum_stage": budget["task_family_to_stage"][task_family],
         "actions": len(actions),
+        "planning_disposition": {
+            "status": disposition_status,
+            "mutation_permitted": mutation_permitted,
+            "clarification_questions": [question.strip() for question in clarification_questions],
+        },
     }
 
 
