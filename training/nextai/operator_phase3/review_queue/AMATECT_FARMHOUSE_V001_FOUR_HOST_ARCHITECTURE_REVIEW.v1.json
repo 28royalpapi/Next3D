@@ -10,16 +10,25 @@
     "source_relationship": "A1.2 and A1.3 are the first- and second-floor plans in the same 25-page Farmhouse Drawing Set V-001 PDF.",
     "source_bundle_order": [
       "A1.2",
-      "A1.3"
+      "A1.3",
+      "A3.0",
+      "A3.2",
+      "A4.0"
     ],
     "source_pdf_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
     "source_pdf_page_indices_zero_based": [
       5,
-      6
+      6,
+      17,
+      19,
+      20
     ],
     "source_pdf_page_numbers": [
       6,
-      7
+      7,
+      18,
+      20,
+      21
     ],
     "source_pdf_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
     "source_pdf_sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
@@ -39,45 +48,69 @@
         "sheet": "A1.3",
         "level": "second_floor",
         "page_number": 7,
-        "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283ba7d9b0a1c73d72e7b2f7"
+        "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283da7b9a0d1c73d72e7b2f7"
+      },
+      {
+        "sheet": "A3.0",
+        "level": "building_section",
+        "page_number": 18,
+        "sha256": "81dcfc4a37cd2a16a73caf6c8d2fde2cdce7097703d7e623aa14ef14400d3559"
+      },
+      {
+        "sheet": "A3.2",
+        "level": "stair_section",
+        "page_number": 20,
+        "sha256": "f5e3482960232b8aaa7c764ee0dfda227d528e74685fdf6ec8e9c70afa0d282f"
+      },
+      {
+        "sheet": "A4.0",
+        "level": "stair_and_wall_details",
+        "page_number": 21,
+        "sha256": "d2462d2be733c472721385d204d12a052eef27a13e82911dc8406fb297f7c742"
       }
     ],
-    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split."
+    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3/A3.0/A3.2/A4.0 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split."
   },
   "proposed_scope": {
     "task_family": "architectural_plan_interpretation",
     "requirement": "Faithfully reconstruct the first- and second-floor plan sheets from the supplied source images. Preserve the original room layout, wall/opening relationships, porch geometry, central stair, and annotated dimensions. Do not redesign, scale the PDF as a substitute for written dimensions, or infer unlabelled geometry.",
     "source_units": "imperial feet and inches",
-    "drawing_scale": "1/4 in = 1 ft, as printed on both plan sheets; written dimensions take precedence and the PDF general notes warn not to scale drawings.",
+    "drawing_scale": "A1.2/A1.3 print 1/4 in = 1 ft; sections/details state their own scales. The PDF general notes say not to scale drawings; written dimensions take precedence.",
     "confirmed_dimension_text": [
       {
         "sheet": "A1.2",
         "text": "32'",
-        "meaning": "overall horizontal dimension shown across the principal building plan",
+        "meaning": "overall horizontal dimension",
         "status": "visible_source_annotation"
       },
       {
         "sheet": "A1.2",
         "text": "16'",
-        "meaning": "overall depth dimension shown beside principal enclosed plan",
-        "status": "visible_source_annotation"
-      },
-      {
-        "sheet": "A1.3",
-        "text": "32'",
-        "meaning": "overall horizontal dimension shown across the second-floor plan",
-        "status": "visible_source_annotation"
-      },
-      {
-        "sheet": "A1.3",
-        "text": "16'",
-        "meaning": "overall depth dimension shown beside the second-floor plan",
+        "meaning": "overall principal enclosed plan depth",
         "status": "visible_source_annotation"
       },
       {
         "sheet": "A1.2",
         "text": "16 RISERS @ 7.5\"",
-        "meaning": "main internal stair flight annotation",
+        "meaning": "main internal stair flight",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "3 RISERS @ 7.5\"",
+        "meaning": "porch step annotation",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "32'",
+        "meaning": "overall horizontal dimension",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "16'",
+        "meaning": "overall principal enclosed plan depth",
         "status": "visible_source_annotation"
       },
       {
@@ -87,10 +120,58 @@
         "status": "visible_source_annotation"
       },
       {
-        "sheet": "A1.2",
-        "text": "3 RISERS @ 7.5\"",
-        "meaning": "porch step annotations",
-        "status": "visible_source_annotation"
+        "sheet": "A3.0",
+        "text": "+0'-0\"",
+        "meaning": "first-floor finish datum",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+10'-0\"",
+        "meaning": "second-floor finish elevation; 10 ft above first-floor finish",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+19'-0\"",
+        "meaning": "ceiling top-of-plate elevation",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+29'-2\"",
+        "meaning": "roof ridge elevation",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.2",
+        "text": "80\" MIN CLEAR",
+        "meaning": "stair/hall clearance note",
+        "status": "visible_section_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "10\" TYP",
+        "meaning": "typical stair tread depth",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "7-1/2\" TYP",
+        "meaning": "typical stair riser height",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "6\" MIN AT WINDER",
+        "meaning": "minimum winder depth at narrow end",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "2X4 WOOD STUDS @ 16\" OC",
+        "meaning": "typical interior/exterior wall framing note; finish build-ups differ by wall detail",
+        "status": "visible_wall_detail_annotation"
       }
     ],
     "observations": [
@@ -129,15 +210,53 @@
           "perimeter/interior walls, doors and swing arcs, windows"
         ],
         "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A3.0",
+        "level": "building_section",
+        "features": [
+          "first-floor finish +0'-0\"",
+          "second-floor finish +10'-0\"",
+          "ceiling top-of-plate +19'-0\"",
+          "roof ridge +29'-2\"",
+          "main bedroom, bedroom and living room section context",
+          "floor framing, roof framing and chimney relationship"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A3.2",
+        "level": "stair_section",
+        "features": [
+          "section through central hall and staircase",
+          "winder stair flight",
+          "open-to-living-room void",
+          "first-floor finish +0'-0\"",
+          "second-floor finish +10'-0\"",
+          "80 inch minimum stair/hall clearance note"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A4.0",
+        "level": "stair_and_wall_details",
+        "features": [
+          "stair section detail with winder platform construction",
+          "10 inch typical tread",
+          "7.5 inch typical riser",
+          "6 inch minimum at winder",
+          "typical exterior and interior wall build-ups"
+        ],
+        "confidence": "visually legible at full-page render"
       }
     ],
     "explicit_unknowns": [
-      "PDF vector geometry has not yet been converted into a validated source-coordinate schedule for each wall centreline/face and opening.",
-      "Coordinate datum/grid-to-origin mapping for each host is not approved.",
-      "Exact host wall types, wall thickness mapping, door/window family/type mapping and object host offsets must be confirmed before native actions.",
-      "The project has a 16-riser stair note, but floor-to-floor elevation, stairwell opening geometry, stair width and exact host representation must be reconciled with the relevant sections/details before modelling.",
-      "The PDF contains multiple sections/details referenced elsewhere in the set; their cross-sheet information has not yet been incorporated into this plan.",
-      "The drawing set is stated to be educational and not a construction contract or architectural service."
+      "The main floor-plan PDF vector geometry has not yet been converted into a reviewed wall-face/centreline, room-boundary and opening-coordinate schedule.",
+      "A local model origin must be selected and applied consistently; the source's grid symbols alone do not define a georeferenced project origin.",
+      "The exact horizontal winder/stairwell outline and slab/open-to-below boundary must be reconciled between A1.2, A1.3, A3.2 and A4.0 vector geometry.",
+      "Wall construction notes show 2x4 framing, but host-specific wall types must account for different interior, exterior, tile-wall and finish build-ups; do not map every wall to one generic thickness.",
+      "Exact door/window family/type mapping and host-specific offsets must be selected from each active host's available families/types.",
+      "This source set is explicitly educational and disclaims being a legal contract or architectural service; do not treat it as construction-certified design."
     ],
     "non_scope": "This is an architecture-only two-floor reference candidate. A1.5/A1.6 are reflected-ceiling/electrical sheets, not the eight-sheet coordinated same-building MEP package. The source explicitly treats HVAC/plumbing as design-build; no full-floor HVAC or plumbing sheets are supplied."
   },
@@ -146,8 +265,9 @@
     "mutation_permitted": false,
     "clarification_questions": [
       "Does the project approve CC BY-SA 3.0 share-alike material for internal training and any planned distributed/commercial model weights, subject to attribution and compatible licensing?",
-      "Approve A1.2 and A1.3 as architecture-only reference candidates after visually checking the full-resolution two-sheet review image.",
-      "Before coordinate-dependent native actions, approve the extracted vector geometry, datum/grid origin, wall/opening schedule and stair/level schedule."
+      "Approve A1.2/A1.3/A3.0/A3.2/A4.0 as the architecture-only five-sheet source bundle after checking the full-resolution sheet images.",
+      "Confirm the proposed local origin (bottom-left outside corner of the first-floor principal enclosed footprint) or specify a different grid datum.",
+      "Before coordinate-dependent actions, review the PDF vector-derived wall, room, opening and stairwell coordinate schedule and confirm host-specific wall/opening types."
     ]
   },
   "host_plans": [
@@ -161,9 +281,9 @@
       "preflight_sequence": [
         "Inspect the active DWG and its units/document identity.",
         "Capture exact installed AutoCAD version and live tool schemas/schema hashes.",
-        "Resolve the PDF/vector geometry into an explicitly reviewed coordinate and opening schedule."
+        "Resolve both floor-plan vectors, levels +0'-0\" / +10'-0\", the winder stair/open-to-below geometry and wall/opening schedule from A1.2/A1.3/A3.0/A3.2/A4.0."
       ],
-      "native_plan": "Use the native multi-storey floor-plan builder with separate first-floor and second-floor payloads only after the dimensions, coordinate origin, wall types and opening schedule are approved. Retain imperial source dimensions or record every explicit unit conversion.",
+      "native_plan": "Use the multi-storey native floor-plan path with distinct first/second floor payloads. Preserve the source's imperial dimensions and the 10 ft level separation; the present output is 2D side-by-side floor plans with 2D winder stair detail, not a 3D building.",
       "limitations": [
         "The current builder produces editable 2D storey plans arranged side-by-side and 2D stair details; it does not create a vertically stacked 3D building, native slabs, roof or elevations.",
         "Do not claim semantic BIM rooms or native 3D stairs from the current AutoCAD builder."
@@ -183,7 +303,7 @@
         "Capture exact installed Revit version and live tool schemas/schema hashes.",
         "Resolve levels, project units, wall types, hosted openings and room boundaries from the reviewed source geometry."
       ],
-      "native_plan": "Use the current native multi-storey builder only after a host-specific two-level payload has valid levels, wall types, bounded room geometry and hosted door/window type mappings.",
+      "native_plan": "Use the native multi-storey builder with first-floor level +0'-0\" and second-floor level +10'-0\" only after validated per-level wall, room and hosted-opening schedules are confirmed. The source's winder stair is not represented as a native Revit Stair by the current builder; keep that limitation explicit.",
       "limitations": [
         "The current builder creates Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families.",
         "The current stair representation is 2D detail curves, not a native Revit Stair; the builder does not create floor slabs, roof geometry or elevations."
@@ -203,7 +323,7 @@
         "Capture exact FreeCAD version, active workbench and live tool schemas/schema hashes.",
         "Resolve each level's geometry, floor plates, voids, datum and stairwell schedule."
       ],
-      "native_plan": "Use the FreeCAD native multi-storey builder only after a verified building specification provides independent floor plans, floor plates, plot, void schedule, adjacent-level elevations and stairwell geometry.",
+      "native_plan": "Use the FreeCAD multi-storey builder with level elevations +0'-0\" and +10'-0\", and the source-derived winder stair schedule, only after validated floor plates, void boundary, plot and stair geometry are supplied. Preserve the one-primary-stair-per-level-transition limit.",
       "limitations": [
         "The current builder creates native Arch/Part storeys, slabs, voids and staircase objects.",
         "It accepts one primary stair arrangement per adjacent storey transition; stairwell rectangle and vertical dimensions are mandatory."
@@ -220,7 +340,7 @@
         "Capture exact installed application version, active project context, live command IDs, input schemas and schema hashes.",
         "Verify that wall/floor/room/level and compatible hosted opening operations exist in this runtime."
       ],
-      "native_plan": "Construct a BIMCraft-only native command batch from the live runtime catalogue after the coordinate schedule and type/preset selections are approved. Run the live dry-run, execute atomically, re-inspect the project and record native object IDs.",
+      "native_plan": "After live MCP discovery, build independent first/second floor level plans with elevations +0'-0\" and +10'-0\" if the runtime exposes the required native fields and types. The source winder stair must remain blocked unless a live native stair command/schema is discovered.",
       "limitations": [
         "No static BIMCraft tool or command ID is assumed by this draft.",
         "The current documented multi-storey path covers levels, wall/floor types, walls, floors and rooms; staircase/roof/elevation support must be discovered, not presumed."
@@ -238,6 +358,6 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "CC BY-SA 3.0 compatibility, user visual approval, vector-to-coordinate reconciliation, host catalogues and attributable human plan review are pending. This draft is not an eligible dataset record."
+    "reason": "CC BY-SA 3.0 compatibility, user visual approval, coordinate-schedule extraction/review, exact host catalogues and attributable human plan review are pending. Source dimensions for the two levels and stair are now grounded in the added A3.0/A3.2/A4.0 sheets, but coordinate-dependent reconstruction remains blocked. This draft is not an eligible dataset record."
   }
 }
