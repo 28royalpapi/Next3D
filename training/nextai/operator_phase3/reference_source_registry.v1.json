@@ -2963,7 +2963,7 @@
             "segment_count": 856,
             "geometry_success_count": 37,
             "assigned_product_count": 103,
-            "sha256": ""
+            "sha256": "a1c4de3aa76b1f89ccae1f6d43fdb942ec157c458b1e14e64588c3f802fa2622"
           },
           {
             "discipline": "architecture",
@@ -2972,7 +2972,7 @@
             "segment_count": 1316,
             "geometry_success_count": 45,
             "assigned_product_count": 103,
-            "sha256": ""
+            "sha256": "5bed54be1e14b1716bcbf6eeb2887d8a7f700274b6a1ea49b9b76e978cf3c8b5"
           },
           {
             "discipline": "plumbing",
