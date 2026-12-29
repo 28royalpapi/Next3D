@@ -187,7 +187,7 @@ jobs:
           import hashlib, sys
           from pathlib import Path
           data = Path(sys.argv[1]).read_bytes()
-          git_blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+          git_blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
           expected = "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048"
           if git_blob_sha != expected:
               raise SystemExit(f"PINNED_LIBREDWG_ARCHIVE_GIT_BLOB_SHA_MISMATCH: {git_blob_sha}")
@@ -341,7 +341,7 @@ jobs:
               "captured_at_utc": datetime.now(timezone.utc).isoformat(),
           }
           report_path = dxf_path.parent / "source-geometry-audit.json"
-          report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+          report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
           print(json.dumps({
               "status": report["status"],
               "dwg_sha256": report["source"]["sha256"],
