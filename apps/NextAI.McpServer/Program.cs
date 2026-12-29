@@ -1231,7 +1231,8 @@ internal static class Program
                 requested_scope = multiStoreyMepRequested ? "multi_storey_building" : "single_storey",
                 execution_units = BuildMepExecutionUnits(
                     host, model, requestedMep, multiStoreyMepRequested,
-                    mepSchematicTool, freecadMultiStoreyMepTool),
+                    mepSchematicTool, freecadMultiStoreyMepTool,
+                    bimCraftExecuteTool, bimCraftCommands, bimCraftMepExecutionReady),
                 required_native_tool_id = host == "bimcraft" ? "bimcraft.execute" :
                     host == "freecad" && multiStoreyMepRequested ? "freecad.create_multistorey_mep_sheets" :
                     host + ".create_mep_schematic",
@@ -1317,7 +1318,10 @@ internal static class Program
         string[] requestedDisciplines,
         bool multiStoreyRequested,
         NativeToolInfo? perStoreyTool,
-        NativeToolInfo? freecadMultiStoreyTool)
+        NativeToolInfo? freecadMultiStoreyTool,
+        NativeToolInfo? bimCraftExecuteTool,
+        IReadOnlyCollection<BimCraftCommandInfo> bimCraftCommands,
+        bool bimCraftMepExecutionReady)
     {
         if (requestedDisciplines.Length == 0)
             return Array.Empty<object>();
@@ -1353,6 +1357,45 @@ internal static class Program
                     engineering_validation = "not_performed"
                 }
             };
+        }
+
+        if (host == "bimcraft")
+        {
+            if (!bimCraftMepExecutionReady || bimCraftExecuteTool is null)
+                return Array.Empty<object>();
+            var commandLookup = bimCraftCommands.ToDictionary(command => command.CommandId, StringComparer.Ordinal);
+            return levels.SelectMany((level, levelIndex) =>
+                requestedDisciplines.Select((discipline, disciplineIndex) =>
+                {
+                    var contracts = BimCraftCommandsForDiscipline(discipline)
+                        .Where(commandLookup.ContainsKey)
+                        .Select(commandId => commandLookup[commandId])
+                        .Where(command => command.RegistrationKind == "edit" &&
+                            command.Undoable == true && HasJsonObjectParameterSchema(command.Parameters))
+                        .Select(command => new
+                        {
+                            command_id = command.CommandId,
+                            parameter_schema_json = command.Parameters,
+                            registration_kind = command.RegistrationKind,
+                            undoable = command.Undoable
+                        }).ToArray();
+                    return (object)new
+                    {
+                        execution_unit_id = $"{level.LevelId}-{discipline}-mep",
+                        sequence = levelIndex * requestedDisciplines.Length + disciplineIndex + 1,
+                        scope = "one_storey_one_discipline_native_action",
+                        host_tool_id = bimCraftExecuteTool.ToolId,
+                        level_id = level.LevelId,
+                        level_name = level.LevelName,
+                        discipline,
+                        requested_disciplines = new[] { discipline },
+                        command_contracts = contracts,
+                        coordinate_space = "floor_local_with_explicit_level",
+                        approval_scope = "separate_user_approval_per_storey_and_discipline",
+                        cross_level_service_network_calculation = false,
+                        engineering_validation = "not_performed"
+                    };
+                })).ToArray();
         }
 
         if (perStoreyTool is null)
