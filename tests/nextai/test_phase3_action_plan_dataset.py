@@ -326,6 +326,19 @@ class ActionPlanDatasetTests(unittest.TestCase):
         )
         self.assertTrue(all(item["proposed_actions"] == [] for item in draft["host_plans"]))
         self.assertEqual(len(draft["reference_group"]["source_bundle_paths"]), 2)
+        requirements = draft["reference_group"]["confirmed_requirements"]
+        canonical_requirements = json.dumps(
+            requirements, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        self.assertEqual(
+            hashlib.sha256(canonical_requirements).hexdigest(),
+            draft["reference_group"]["confirmed_requirements_sha256"],
+        )
+        self.assertEqual(
+            draft["reference_group"]["confirmed_requirements_status"],
+            "PROJECT_DIRECTIVE_CONFIRMED_HASHED_2026-12-29",
+        )
+        self.assertNotIn("faithful reconstruction", draft["planning_disposition"]["clarification_questions"][0].lower())
         execution = draft["native_builder_capability_comparison"]
         self.assertIn("native multi-storey", execution["autocad"])
         self.assertIn("native multi-storey", execution["revit"])
