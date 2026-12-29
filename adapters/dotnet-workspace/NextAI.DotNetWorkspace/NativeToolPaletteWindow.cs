@@ -28,6 +28,7 @@ public sealed class NativeToolPaletteWindow : Window
     private sealed class SurfaceEntry
     {
         public string HostId { get; set; } = "";
+        public string Category { get; set; } = "";
         public string Label { get; set; } = "";
         public string Location { get; set; } = "";
         public string CommandId { get; set; } = "";
@@ -179,10 +180,19 @@ public sealed class NativeToolPaletteWindow : Window
         }
         _tools.Sort((a, b) =>
         {
+            int category = string.Compare(a.Category, b.Category, StringComparison.Ordinal);
+            if (category != 0) return category;
+            int host = string.Compare(a.HostId, b.HostId, StringComparison.Ordinal);
+            return host != 0 ? host : string.Compare(a.ToolId, b.ToolId, StringComparison.Ordinal);
+        });
+        _surfaces.Sort((a, b) =>
+        {
+            int category = string.Compare(a.Category, b.Category, StringComparison.Ordinal);
+            if (category != 0) return category;
             int host = string.Compare(a.HostId, b.HostId, StringComparison.Ordinal);
             if (host != 0) return host;
-            int category = string.Compare(a.Category, b.Category, StringComparison.Ordinal);
-            return category != 0 ? category : string.Compare(a.ToolId, b.ToolId, StringComparison.Ordinal);
+            int location = string.Compare(a.Location, b.Location, StringComparison.Ordinal);
+            return location != 0 ? location : string.Compare(a.Label, b.Label, StringComparison.Ordinal);
         });
     }
 
@@ -378,6 +388,7 @@ public sealed class NativeToolPaletteWindow : Window
         _surfaces.Add(new SurfaceEntry
         {
             HostId = hostId,
+            Category = Categorise(command + " " + cleanLabel),
             Label = cleanLabel,
             Location = cleanLocation,
             CommandId = command,
@@ -427,6 +438,7 @@ public sealed class NativeToolPaletteWindow : Window
         _surfaceItems.Children.Clear();
         var surfaces = _surfaces.Where(item =>
             filter.Length == 0 ||
+            item.Category.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
             item.Label.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
             item.HostId.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
             item.Location.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -442,7 +454,7 @@ public sealed class NativeToolPaletteWindow : Window
             string status = surface.Kind + " • " +
                 (surface.Visible ? "visible" : "visibility not confirmed") + " • " +
                 (surface.Enabled ? "enabled" : "not enabled / not confirmed");
-            var card = MakeCard(surface.HostId.ToUpperInvariant() + "  •  " + surface.Location, surface.Label,
+            var card = MakeCard(surface.Category + "  •  " + surface.HostId.ToUpperInvariant() + " / " + surface.Location, surface.Label,
                 surface.CommandId.Length > 0 ? surface.CommandId : "No command identifier exposed",
                 status);
             var ask = new Button
