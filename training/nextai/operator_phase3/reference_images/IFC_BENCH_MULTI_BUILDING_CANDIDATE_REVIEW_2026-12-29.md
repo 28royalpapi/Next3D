@@ -52,3 +52,30 @@ These priorities are for source review only; they are not training labels or a c
 - Keep planning supervision separate from execution evidence. Only real host sessions and verified receipts can prove native execution.
 
 **Current result:** five additional IFC-Bench source candidates are now indexed across the Sixty5, DigitalHub, Duplex, Dental Clinic and West Riverside groups. They improve our source options, but do not close the approved-image gap, do not satisfy the eight-sheet 2D MEP requirement by themselves, and do not make the Phase 3 planning dataset ready for Kaggle.
+
+
+## Raw IFC inspection — 2026-12-29
+
+### Duplex architecture — complete source-file text inspection
+
+The full 1,656,153-byte `arc.ifc` file was read from the pinned IFC-Bench repository revision and parsed for STEP entity records. This is direct source-file evidence, not just a project-card claim.
+
+- Schema: IFC2X3.
+- Units: metre, square metre and cubic metre.
+- Project/building: one `IfcProject` (`Duplex Apartment`) and one `IfcBuilding`.
+- Storeys: `T/FDN` at −1.25 m; `Level 1` at 0.0 m; `Level 2` at 3.1 m; `Roof` at 6.0 m.
+- Entity occurrences in the complete file: 21 `IfcSpace`, 56 `IfcWallStandardCase`, 14 `IfcDoor`, 24 `IfcWindow`, 2 `IfcStair`, 21 `IfcSlab`, 1 `IfcRoof`, 8 `IfcBeam`.
+
+This is a promising small two-storey architecture fixture with explicit space, wall, opening and stair entities. It is not user-approved as a visual reference, and it has not been independently reconstructed by any NextAI target host.
+
+### Duplex combined MEP — sampled source inspection
+
+The 11,129,368-byte `mep.ifc` header identifies IFC2X3 and `Autodesk Revit MEP 2011 - 1.0`. The sampled STEP ranges contain `IfcFlowSegment`, `IfcFlowFitting`, `IfcFlowController` and `IfcSpace` records. Only selected ranges were inspected; the complete component inventory, system types, storey coverage and geometry alignment against the architecture model remain unverified. No count derived from those samples is treated as a complete project quantity.
+
+### DigitalHub architecture — sampled source inspection
+
+The first 80,000 bytes of the 9,022,255-byte `arc.ifc` file identify IFC4, Autodesk Revit 2019 (DEU), the `DigitalHUB Liegenschaft` project, the `DigitalHub` building, and metric length/area/volume units. The inspected range contains three storey records: `B01_OKRD` at −3.37 m, `E00_OKRD` at −0.15 m and `E01_OKRD` at 3.75 m, plus 12 `IfcSpace` records. This is a minimum observed inventory from the initial text range, not a complete model parse. The separate heating, plumbing and ventilation models have not yet been raw-parsed.
+
+The exact inspection scope and source object references are also recorded against the relevant entries in `reference_source_registry.v1.json`.
+
+**Important:** none of this inspection creates approved reference images or planning targets. The next admission step remains reproducible model-view extraction, full source-model checks for the selected scope, human visual approval, and separately authored four-host native action plans.
