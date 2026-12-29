@@ -637,7 +637,7 @@ jobs:
           $freecadIntent.three_dimensional_intent.mode = "three_dimensional_massing"
           $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","roof")
           $freecadIntent.levels[1].voids = @(
-            @{ id = "upper-open-to-below"; rect = @{ x_mm = 3100; y_mm = 500; width_mm = 900; depth_mm = 900 } }
+            @{ id = "upper-open-to-below"; rect = @{ x_mm = 1000; y_mm = 7000; width_mm = 900; depth_mm = 900 } }
           )
           $freecadBuildingJson = ConvertTo-Json -InputObject $freecadIntent -Depth 50 -Compress
 
